@@ -46,3 +46,28 @@
   min-width: 0;
   flex: 1;
 }
+
+/* With the ribbon on, the document chip shares the ribbon's tab row instead of
+ * costing a strip of its own above it. #menubar leaves the flow (its File pill
+ * and theme picker are hidden anyway) and floats over the tab row's free right
+ * side, clear of the ribbon's own end tools (layout picker + chevron). The strip
+ * ignores the pointer so the tabs under it stay clickable; only the chip is
+ * interactive. Without the ribbon the 34px bar is unchanged. */
+body[data-ribbon] #app {
+  position: relative;
+}
+body[data-ribbon] #menubar {
+  position: absolute;
+  top: 0;
+  right: 72px;
+  left: auto;
+  width: 40%;
+  height: 26px;
+  padding: 0;
+  background: transparent;
+  border-bottom: 0;
+  pointer-events: none;
+}
+body[data-ribbon] #doc-chip {
+  pointer-events: auto;
+}

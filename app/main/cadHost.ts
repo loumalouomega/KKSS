@@ -3431,7 +3431,7 @@ export class CadHost {
       const quality = normalizeTessellationQuality(
         stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality, DEFAULT_TESSELLATION_QUALITY)
       );
-      const { groups, edges, points, tree, opOutcomes, opBuckets, guideIds, queryWarnings, warnings, assemblyPending, csgColors } =
+      const { groups, edges, points, tree, opOutcomes, opBuckets, guideIds, sketchEntities: rawSketchEntities, queryWarnings, warnings, assemblyPending, csgColors } =
         await cadCompute.loadBRepCachedInWorker(
           this.sessionId,
           this.runtimePath,
@@ -3462,12 +3462,23 @@ export class CadHost {
         this.currentEdits.slice(0, this.currentBakedThrough).map((o) => o.op)
       );
       this.lastOpOutcomes = rebased.opOutcomes;
+      // cad 3.44.0: the Browser gives each unconsumed sketch/2D op its own row,
+      // keyed by the final free face/edge ids that op produced. Like the op
+      // outcomes above, the kernel's indices are tail-relative; re-base them
+      // onto full-history rows so a sketch keeps its row after a save bakes
+      // the prefix. An empty list is omitted rather than posted as `[]` — the
+      // webview treats absent and empty alike, and the provider does the same.
+      const sketchEntities =
+        this.currentBakedThrough > 0 && rawSketchEntities
+          ? rawSketchEntities.map((s) => ({ ...s, op: s.op + this.currentBakedThrough }))
+          : rawSketchEntities;
       this.post({
         type: "geometry",
         autoFit,
         opOutcomes: rebased.opOutcomes,
         guideIds,
         opBuckets: rebased.opBuckets,
+        ...(sketchEntities && sketchEntities.length > 0 ? { sketchEntities } : {}),
         meshes: groups.flatMap((g) =>
           g.faces.map((f) => ({
             positions: encodeBuffer(f.buffers.positions),
@@ -3685,6 +3696,9 @@ export class CadHost {
         singleKeyCommands: stateStore.get(CAD_DEFAULT_KEYS.singleKeyCommands),
         navigationPreset: stateStore.get(CAD_DEFAULT_KEYS.navigationPreset),
         ribbon: stateStore.get(CAD_DEFAULT_KEYS.ribbon),
+        // cad 3.44.0: the Browser's Document group shows the tessellation
+        // quality and re-reads it from `viewerDefaults` on every geometry post.
+        tessellationQuality: stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality),
       }),
     });
   }

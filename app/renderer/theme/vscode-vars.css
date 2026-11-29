@@ -33,6 +33,7 @@
   --vscode-editorSuggestWidget-border: #454545;
   --vscode-editorSuggestWidget-foreground: #d4d4d4;
   --vscode-editorSuggestWidget-selectedBackground: #04395e;
+  --vscode-editorSuggestWidget-selectedForeground: #ffffff;
   --vscode-quickInput-background: #252526;
   --vscode-quickInput-foreground: #cccccc;
   --vscode-editorWidget-border: #454545;
@@ -124,6 +125,7 @@
   --vscode-editorSuggestWidget-border: #c8c8c8;
   --vscode-editorSuggestWidget-foreground: #616161;
   --vscode-editorSuggestWidget-selectedBackground: #0060c0;
+  --vscode-editorSuggestWidget-selectedForeground: #ffffff;
   --vscode-quickInput-background: #f3f3f3;
   --vscode-quickInput-foreground: #616161;
   --vscode-editorWidget-border: #c8c8c8;
@@ -200,6 +202,7 @@
   --vscode-editorSuggestWidget-border: #6fc3df;
   --vscode-editorSuggestWidget-foreground: #ffffff;
   --vscode-editorSuggestWidget-selectedBackground: #0f4a85;
+  --vscode-editorSuggestWidget-selectedForeground: #ffffff;
   --vscode-quickInput-background: #0c141f;
   --vscode-quickInput-foreground: #ffffff;
   --vscode-editorWidget-border: #6fc3df;
@@ -276,6 +279,7 @@
   --vscode-editorSuggestWidget-border: #0f4a85;
   --vscode-editorSuggestWidget-foreground: #292929;
   --vscode-editorSuggestWidget-selectedBackground: #0f4a85;
+  --vscode-editorSuggestWidget-selectedForeground: #ffffff;
   --vscode-quickInput-background: #ffffff;
   --vscode-quickInput-foreground: #292929;
   --vscode-editorWidget-border: #0f4a85;

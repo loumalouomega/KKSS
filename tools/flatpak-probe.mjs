@@ -14,7 +14,7 @@ const report = {
   runtimes: run("flatpak", ["list", "--runtime", "--columns=application,version,branch"]),
   unpackedOutput: existsSync(path.join(root, "out", "main.js")),
   nativeModule: existsSync(path.join(root, "node_modules", "node-pty")),
-  wasmWorkers: ["out/cad-runtime", "out/mmgWorker.js", "out/meshio"].map(p => ({ path: p, present: existsSync(path.join(root, p)) })),
+  wasmWorkers: ["out/cad-runtime", "out/mmgWorker.js", "out/meshio", "out/mdpa-core"].map(p => ({ path: p, present: existsSync(path.join(root, p)) })),
   requiredPermissions: ["--filesystem=home", "--filesystem=host", "--share=ipc", "--socket=x11", "--socket=wayland", "--device=dri", "--talk-name=org.freedesktop.Flatpak"],
   blockers: ["asar=false requires unpacked worker/WASM files", "node-pty needs a Flatpak-compatible native build", "external Kratos/uv/OpenFOAM launch needs a defined host boundary"],
 };

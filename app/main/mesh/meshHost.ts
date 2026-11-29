@@ -166,7 +166,18 @@ class FakeWebviewPanel {
     onDidReceiveMessage: (cb: MessageHandler) => { dispose(): void };
   };
 
-  constructor(private readonly view: WebContentsView, private readonly file: string) {
+  constructor(
+    private readonly view: WebContentsView,
+    private readonly file: string,
+    /**
+     * Every host → webview message, before it reaches the page. MeshHost uses
+     * it for `documentInfo`: since mesh 5.41.0 the provider's own
+     * `onDidChangeCustomDocument` fires only on the way *into* dirty (the
+     * clean transition is expressed by running VS Code's revert command), so
+     * the reporter's `dirty` field is the authoritative signal for the tab dot.
+     */
+    private readonly onPost?: (message: unknown) => void
+  ) {
     const panel = this;
     this.webview = {
       options: {},
@@ -176,6 +187,7 @@ class FakeWebviewPanel {
       cspSource: "kkss:",
       asWebviewUri: (uri: unknown) => uri,
       postMessage: (message: unknown) => {
+        this.onPost?.(message);
         if (process.env.KKSS_E2E) {
           const t = (message as { type?: string })?.type;
           console.log(`[mesh] host → webview: ${t}`);
@@ -517,6 +529,19 @@ export class MeshHost {
     this.setDirty(false);
   }
 
+  /**
+   * Runs the provider's `revertCustomDocument`, which is what VS Code's
+   * `workbench.action.files.revert` command would call on the active custom
+   * editor. mesh 5.41.0 uses that command only to clear its tab dot when the
+   * history returns to the save point; the session recognizes that one call
+   * (via its marker token) and keeps the redo tail without re-reading the
+   * file. A user-invoked revert still drops the edits and reloads, as before.
+   */
+  async revertDocument(): Promise<void> {
+    if (!this.currentDocument || !this.currentProvider) return;
+    await this.currentProvider.revertCustomDocument(this.currentDocument as never, DUMMY_TOKEN);
+  }
+
   /** Save without a modal prompt; retain the upstream operation recipe on failure. */
   async saveForShutdown(directory: string): Promise<void> {
     try { await this.saveDocument(); }
@@ -577,7 +602,19 @@ export class MeshHost {
    * which a bare `{uri, dispose(){}}` stand-in does not have.
    */
   private async resolveProviderFor(fsPath: string): Promise<void> {
-    const panel = new FakeWebviewPanel(this.view, fsPath);
+    const panel = new FakeWebviewPanel(this.view, fsPath, (message) => {
+      // mesh 5.41.0's dot follows the history back to the save point, but the
+      // provider expresses the clean half through VS Code's revert command
+      // (see vscodeShim's `workbench.action.files.revert`), not through
+      // `onDidChangeCustomDocument`. `documentInfo` is the reporter's own
+      // comparison of the applied ops against the saved prefix, so mirror it
+      // onto the host's dirty flag: the tab dot and the close/quit prompts
+      // then clear on undo-to-clean and on Clear.
+      const msg = message as { type?: string; dirty?: boolean };
+      if (msg?.type === "documentInfo" && typeof msg.dirty === "boolean") {
+        this.setDirty(msg.dirty);
+      }
+    });
     panel.onReveal(() => this.hooks.onReveal());
     this.currentPanel = panel;
     const isMdpa = path.extname(fsPath).toLowerCase() === ".mdpa";

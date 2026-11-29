@@ -331,7 +331,7 @@ resubmitted automatically.
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
   `@meshioplusplus/wasm` package (**20.1.0**, the version both submodules lock
-  and the one KKSS stages; cad 3.43.0 and mesh 5.40.0 declare `20.1.0`/`^20.1.0`,
+  and the one KKSS stages; cad 3.44.0 and mesh 5.42.0 declare `20.1.0`/`^20.1.0`,
   so the pairing is verified by `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`
   rather than by the pins agreeing — re-run both after either bump, and prefer
   re-aligning CAD over letting the skew grow;
@@ -497,7 +497,7 @@ resubmitted automatically.
   `mesh-overrides.css` hides `#file-menu` and `#theme-select` — but the markup
   still ships, because `webview/main.ts` looks those nodes up by id. Anything
   reachable **only** from that menu needs a native menu entry (that is why
-  File ▸ Save/Load Problem… exist). The strip itself stays visible since mesh
+  File ▸ Save/Load Problem… exist). With the ribbon on (`body[data-ribbon]`) the strip floats over the ribbon's tab row (`mesh-overrides.css`) so the chip costs no row of its own. The strip itself stays visible since mesh
   the UI redesign: it carries the **document chip** (`#doc-chip`, fed by the `documentInfo`
   message), which has no native equivalent. The same release added a full-width
   `#statusbar` (last child of `#app`; engine activity, counts, frame, last pick)
@@ -1689,6 +1689,15 @@ discovery (current sets: 113 CAD + 66 mesh + 4 aggregation + 44 app-owned
 workflow tools; 349 policy rows with the PDF reader server's twelve).
 
 **Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** cad's is a normal mapped registry row (default on both sides) plus `CAD_DEFAULT_KEYS.ribbon` and the `sendViewerDefaults` field. mesh's VS Code default is OFF but KKSS wants it ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so `kratos.preview.ribbon` is in `NOT_APPLICABLE` and KKSS has its own unmapped row (`meshViewer.ribbon`, store key `meshRibbon`, default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated page per load, and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
+
+**The cad 3.43.0 → 3.44.0 + mesh 5.40.0 → 5.42.0 jump (Browser sketch rows and per-helper Origin eyes, Document-group tessellation row; per-case additional solver settings, Overridden condition badges, history-following dirty dot, Rust/WASM `mdpa-core`, formula name completion; KKSS 2.40.0) needed three host seams, one command route, one staged artifact, prompt text and docs — no new setting and no policy row.**
+
+- **CAD host seam:** cad 3.44.0's Browser gives every unconsumed sketch/2D op its own row, keyed by the free face/edge ids that op produced. `CadHost` now destructures `sketchEntities` from the B-rep load, re-bases each `op` by `currentBakedThrough` exactly like `opOutcomes`/`opBuckets` (so a sketch keeps its row after a save bakes the prefix), and posts the list only when non-empty — the webview treats absent and empty alike. `sendViewerDefaults()` also carries `tessellationQuality`, which the Document group re-reads on every geometry post; the setting already existed, so the registry is untouched.
+- **Mesh dirty state:** mesh 5.41.0's tab dot follows the history back to the save point, but the provider no longer fires `onDidChangeCustomDocument` on the clean transition — it runs VS Code's `workbench.action.files.revert` instead. `FakeWebviewPanel` gained an `onPost` hook; `MeshHost.resolveProviderFor` mirrors `documentInfo.dirty` onto `setDirty()` (the reporter's own comparison against the saved prefix), so undo-to-clean, **Clear** and the close/quit prompts agree.
+- **Revert command:** `vscodeShim`'s `workbench.action.files.revert` routes to the new `revertMesh` hook, and `index.ts` runs `activeMeshHost()?.revertDocument()` → `revertCustomDocument`. The session recognizes its own marker-token call (dot clearing, history already at the save point) and no-ops it, keeping the redo tail and not re-reading the file; a real **File ▸ Revert File** still drops the edits and reloads.
+- **Packaging:** mesh 5.42.0's Rust/WASM core is a second beside-main.js tree. `esbuild.mjs` preflights `mesh/dist/mdpa-core/{mdpa_core.js,mdpa_core_bg.wasm}` and copies the directory to `out/mdpa-core/` (the loader resolves `__dirname/mdpa-core/`); `tools/flatpak-probe.mjs` probes it, `electron-builder.yml` ships `out/**` unchanged, and `test/meshMcpRuntime.test.ts` asserts `runtime.mdpaBackend === "rust-wasm"` plus `solverDocuments`/`overrides`. TypeScript remains the fallback.
+- **Policy: 113 CAD + 66 mesh + 4 mcp + 44 app + 110 kratos + 12 pdf = 349, unchanged.** Additional settings ride existing `case_validate`/`case_write_state`/`case_generate` arguments; the new `case_validate.overrides` and `problemtype_describe.solverDocuments` are response fields, and formula completion is webview-only.
+- **Upstream CSS defect still present in 5.42.0:** keep `tools/lib/cssRepair.mjs` and the 5.40–5.42 note in `development.md`.
 
 **The cad 3.42.0 → 3.43.0 + mesh 5.39.0 → 5.40.0 jump (meshio++ 20.0.0 → 20.1.0, CAD `meshiopp` volume engine, Adapt tetrahedra, `computeNormals`, `decimateVolume`, interface/adjacency kernels, `mesh_contact_pairs`; KKSS 2.39.0) needed one host field, one policy row, prompt text, one markup anchor and docs.**
 

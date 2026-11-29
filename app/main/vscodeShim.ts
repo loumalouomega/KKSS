@@ -122,6 +122,14 @@ export interface VscodeShimHooks {
    */
   saveMesh(fsPath: string): Promise<void>;
   /**
+   * Implements `workbench.action.files.revert` for the active mesh tab (mesh
+   * 5.41.0). The command addresses the active editor; the MeshHost runs the
+   * provider's `revertCustomDocument`, which the session turns into a no-op
+   * when it is only clearing VS Code's content-change dot (the history is
+   * already at the save point) and into a real revert otherwise.
+   */
+  revertMesh(): Promise<void>;
+  /**
    * Implements "kratos.materials.previewTables" (mesh 5.15.0): the Materials
    * form's **Preview tables** button and the palette/context-menu command open
    * one scientific plot per table of a materials JSON, grouped by input/output
@@ -146,6 +154,9 @@ let hooks: VscodeShimHooks = {
   },
   projectRoot: () => undefined,
   saveMesh: () => {
+    throw new Error("vscodeShim: hooks not configured");
+  },
+  revertMesh: () => {
     throw new Error("vscodeShim: hooks not configured");
   },
   previewMaterialTables: () => {
@@ -690,6 +701,15 @@ export const commands = {
       // opens one plot panel per table, so this must not throw.
       case "kratos.materials.previewTables": {
         await hooks.previewMaterialTables(args[0]);
+        return;
+      }
+      // mesh 5.41.0 runs this to clear VS Code's content-change dot when the
+      // history returns to the save point. VS Code addresses the active
+      // custom editor, so route it to the active mesh tab; the session's
+      // marker token makes that particular call a no-op (redo tail kept, file
+      // not re-read), while a real File ▸ Revert File still reverts.
+      case "workbench.action.files.revert": {
+        await hooks.revertMesh();
         return;
       }
       default:

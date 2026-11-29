@@ -99,6 +99,34 @@ it.skipIf(!fs.existsSync(server))('bundled mesh MCP preserves selection, edits a
     // artifact, which is why the backend is named.
     expect(capabilities.partitioning.available).toEqual(expect.arrayContaining(['sfc', 'kahip']));
     expect(capabilities.partitioning.backends.kahip).toBe('full');
+    // mesh 5.42.0 (roadmap item 87): the Rust/WASM mdpa-core is staged beside
+    // out/main.js, so the runtime reports the fast backend instead of the
+    // TypeScript fallback. The module also backs parse/write/summary, metrics
+    // and skin extraction; capabilities is the stable gate for all of them.
+    expect(capabilities.runtime.mdpaBackend).toBe('rust-wasm');
+    // mesh 5.42.0 (roadmap item 80): additionalSettings is keyed by solver
+    // document name, and problemtype_describe is where the valid names come
+    // from. A patch that overrides a path Generate already writes is reported
+    // back by case_validate as an override, never merged silently.
+    const described = await call('problemtype_describe', { problemtype: 'convectionDiffusion' });
+    expect(described.solverDocuments).toContain('ProjectParameters.json');
+    const patchState = {
+      ...described.defaultState,
+      additionalSettings: { 'ProjectParameters.json': '{"solver_settings":{"echo_level":2}}' },
+    };
+    const validated = await call('case_validate', { meshPath: source, state: patchState, quality: false });
+    expect(validated.overrides).toEqual(
+      expect.arrayContaining([{ document: 'ProjectParameters.json', path: 'solver_settings.echo_level', action: 'set' }])
+    );
+    const malformed = await call('case_validate', {
+      meshPath: source,
+      state: { ...described.defaultState, additionalSettings: { 'ProjectParameters.json': '{"solver_settings":' } },
+      quality: false,
+    });
+    expect(malformed.ok).toBe(false);
+    expect(malformed.findings).toEqual(
+      expect.arrayContaining([expect.objectContaining({ code: 'additional-settings-invalid' })])
+    );
     const tableFile = path.join(dir, 'force.csv');
     fs.writeFileSync(tableFile, 'Time [s],Force [N]\n0,1\n1,NA\n2,3\n');
     const table = await call('plot_table_read', { path: tableFile });

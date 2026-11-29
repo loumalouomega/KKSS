@@ -94,16 +94,22 @@ describe("script-free export report panel", () => {
   });
   it("preserves explicit open-beside navigation", async () => {
     const openWith = vi.fn();
-    __configureVscodeShim({ openWith, openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, previewMaterialTables() {} });
+    __configureVscodeShim({ openWith, openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, revertMesh: async () => {}, previewMaterialTables() {} });
     await commands.executeCommand("vscode.openWith", Uri.file("/run/result.vtk"), "kratos.vtkPreview", ViewColumn.Beside);
     expect(openWith).toHaveBeenCalledWith("/run/result.vtk", "kratos.vtkPreview", true);
   });
   it("routes mesh 5.15.0's material table preview to its hook", async () => {
     const previewMaterialTables = vi.fn();
-    __configureVscodeShim({ openWith: vi.fn(), openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, previewMaterialTables });
+    __configureVscodeShim({ openWith: vi.fn(), openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, revertMesh: async () => {}, previewMaterialTables });
     const request = { read: { tables: [] }, label: "Materials.json" };
     await commands.executeCommand("kratos.materials.previewTables", request);
     expect(previewMaterialTables).toHaveBeenCalledWith(request);
+  });
+  it("routes mesh 5.41.0's revert command to its hook", async () => {
+    const revertMesh = vi.fn();
+    __configureVscodeShim({ openWith: vi.fn(), openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, revertMesh, previewMaterialTables() {} });
+    await commands.executeCommand("workbench.action.files.revert");
+    expect(revertMesh).toHaveBeenCalledTimes(1);
   });
   it("supports only the upstream report's explicitly script-disabled panel", () => {
     expect(window.createWebviewPanel("kratos.exportReport", "Export report", 2, { enableScripts: false })).toEqual({ webview: { html: "" } });
