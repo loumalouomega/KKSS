@@ -102,6 +102,28 @@ async function shoot(page, file, sel) {
  * silently crop cad's menubar and its `#side` panel column. With the window
  * sized and the scale pinned (`prepareWindow`), the page IS the window.
  */
+/**
+ * Wait until a mesh page has really finished loading: the loading cover is gone,
+ * the status bar reports the model counts, and the render canvas fills its
+ * pane (prepareWindow resizes the window, and the viewers reframe on a
+ * ResizeObserver tick — a shot taken before that shows a partial viewport).
+ */
+async function settleMesh(page) {
+  await page.waitForFunction(() => {
+    const loading = document.getElementById("loading");
+    if (loading && getComputedStyle(loading).display !== "none" && !loading.hidden) return false;
+    const counts = document.getElementById("sb-count-model");
+    if (!counts || counts.hidden || !counts.textContent) return false;
+    const main = document.getElementById("main");
+    const canvas = main && main.querySelector("canvas");
+    if (!main || !canvas) return false;
+    const m = (canvas.parentElement || main).getBoundingClientRect();
+    const c = canvas.getBoundingClientRect();
+    return c.width >= m.width * 0.9 && c.height >= m.height * 0.9;
+  }, null, { timeout: 60_000 });
+  await sleep(1_500);
+}
+
 async function shootViewer(page, file) {
   await page.screenshot({ path: path.join(OUT, file) });
   console.log(`shot ${file}`);
@@ -283,6 +305,7 @@ async function sessionMdpa() {
     await page.waitForSelector("#app", { state: "attached", timeout: 15_000 });
     await sleep(2_500);
     prepared = await prepareWindow(app, deadline);
+    await settleMesh(page);
 
     await shootViewer(page, "mesh-viewer.png");
     await shoot(page, "mesh-outline.png", "#sidebar");
@@ -577,6 +600,11 @@ async function sessionVtk() {
     await page.waitForSelector("#app", { state: "attached", timeout: 15_000 });
     await sleep(2_500);
     prepared = await prepareWindow(app, deadline);
+    await settleMesh(page);
+    // The timeline frame is framed against the pre-resize viewport; re-frame.
+    await click(page, '[data-action="reset"]');
+    await page.mouse.move(700, 600); // off the toolbar: no hover highlight in the shot
+    await sleep(1_200);
 
     await shootViewer(page, "mesh-vtk-timeline.png");
   } finally {
