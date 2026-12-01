@@ -653,6 +653,7 @@ export type HomeToHost =
   | { type: "retrySimulationTools"; install: boolean }
   | { type: "installKratosSolver" }
   | { type: "workflow"; tool: string; args: Record<string, unknown> }
+  | { type: "queueTaskOutput"; taskId: string; offset?: number }
   | { type: "wizardStart"; kind: "example" | "own"; id?: string }
   | { type: "action"; action: HomeAction }
   | { type: "openRecent"; path: string; mode: Mode }
@@ -677,7 +678,7 @@ export interface RecoveryInfo {
 /** Messages pushed to the home-screen renderer. */
 export type HomeToWebview = { type: "recents"; entries: RecentEntry[] } | ProjectRootInfo
   | { type: "recovery"; entries: RecoveryInfo[] }
-  | { type: "workflowState" | "environmentReport" | "workflowResult"; value: unknown }
+  | { type: "workflowState" | "environmentReport" | "workflowResult" | "queueTaskOutput"; value: unknown }
   | { type: "workflowBusy"; busy: boolean }
   /** New Simulation wizard finished (studyId absent = cancelled); the form closes. */
   | { type: "wizardDone"; studyId?: string }

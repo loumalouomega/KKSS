@@ -179,6 +179,47 @@ body {
 .variant-row { display: flex; align-items: center; justify-content: space-between; gap: var(--ui-s-3); padding: var(--ui-s-2) 0; border-top: 1px solid var(--vscode-panel-border); }
 .variant-row-label { min-width: 0; color: var(--vscode-descriptionForeground); font-size: var(--ui-fs-sm); overflow-wrap: anywhere; }
 .variant-row-actions { display: flex; flex: 0 0 auto; gap: var(--ui-s-2); }
+.run-output-panel {
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--ui-r-sm);
+  padding: var(--ui-s-2) var(--ui-s-3);
+  background: var(--vscode-editor-background);
+}
+.run-output-panel > summary {
+  cursor: pointer;
+  font-size: var(--ui-fs-sm);
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+.run-output-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  margin-top: var(--ui-s-2);
+}
+.run-output-task-label { font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
+#run-output-task { flex: 1 1 auto; min-width: 0; }
+.run-output-meta {
+  margin-top: var(--ui-s-2);
+  font-size: var(--ui-fs-sm);
+  color: var(--vscode-descriptionForeground);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.run-output-log {
+  margin: var(--ui-s-2) 0 0;
+  padding: var(--ui-s-2);
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--ui-r-sm);
+  background: var(--vscode-sideBar-background);
+  color: var(--vscode-foreground);
+  font-family: var(--ui-font-mono);
+  font-size: var(--ui-fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 #workflow-error { color: var(--vscode-errorForeground); }
 
 @media (max-width: 820px) {
