@@ -5,6 +5,12 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.41.0] - 2026-12-01
+
+- feat: **live log, convergence and resource readout for queued solves.** Home's **Run output** panel displays a bounded 100 kB display-only tail of `stdout.log` (polled every 2 s while visible; remote solves read incrementally by byte offset over SSH via `remoteTailCommand`), the latest versioned convergence record (`step N, residual R`), and live solver process-tree CPU time and resident memory verified against the receipt's `startedAt` timestamp. Stdout remains display-only and never establishes convergence.
+- feat: active queue tasks mirror into the bottom panel's **Progress** tab (`outputBus.progress`) with a cancel handler calling `app__queue_cancel` and guaranteed `finish` on every terminal or disappeared-task path.
+- feat: `app__queue_inspect` accepts `tail: true` (with optional `taskId` and `maxBytes`) so the assistant can quote a failing or running solve's bounded tail, latest convergence step, and live resource usage.
+
 ## [2.40.0] - 2026-11-29
 
 - chore: update **CAD-Preview to 3.44.0** and **mesh to 5.42.0** (meshio++ stays 20.1.0). CAD's Browser gives every unconsumed sketch its own row with per-helper Origin eyes, and the Document group shows the tessellation quality in use. Mesh adds per-case **Additional solver settings**, **Overridden** badges on shared-node condition cards, a dirty dot that follows the history, a Rust/WASM `mdpa-core`, and name completion in formula inputs.
@@ -456,6 +462,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.41.0]: https://github.com/loumalouomega/KKSS/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/loumalouomega/KKSS/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/loumalouomega/KKSS/compare/v2.38.0...v2.39.0
 [2.38.0]: https://github.com/loumalouomega/KKSS/compare/v2.37.0...v2.38.0
