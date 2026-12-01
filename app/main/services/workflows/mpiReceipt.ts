@@ -12,7 +12,7 @@ export type MpiState = 'running' | 'succeeded' | 'failed' | 'cancelled' | 'uncer
 export interface MpiReceipt {
   version: 1; requestId: string; ownerId: string; launcher: MpiLauncher;
   ranks: number; threadsPerRank: number; state: MpiState;
-  pid?: number; exitCode?: number; effectiveRanks?: number; message?: string;
+  pid?: number; startedAt?: number; exitCode?: number; effectiveRanks?: number; message?: string;
 }
 
 const STATES: readonly MpiState[] = ['running', 'succeeded', 'failed', 'cancelled', 'uncertain'];
@@ -53,6 +53,7 @@ export function parseMpiReceipt(raw: unknown, task: Pick<Task, 'id' | 'studyId'>
     ranks: r.ranks, threadsPerRank: r.threadsPerRank, state,
   };
   if (positive(r.pid)) out.pid = r.pid;
+  if (typeof r.startedAt === 'number' && Number.isFinite(r.startedAt) && r.startedAt > 0) out.startedAt = r.startedAt;
   if (typeof r.exitCode === 'number' && Number.isInteger(r.exitCode)) out.exitCode = r.exitCode;
   if (typeof r.effectiveRanks === 'number' && Number.isInteger(r.effectiveRanks)) out.effectiveRanks = r.effectiveRanks;
   if (typeof r.message === 'string') out.message = r.message;
@@ -123,7 +124,8 @@ export function mpiRunScript(opts: {
     'trap : TERM',
     `d=$(cd ${shQuote(opts.dir)} 2>/dev/null && pwd) || exit 1`,
     `w() { printf '%s\\n' "$1" > "$d/receipt.json.tmp" && mv -f "$d/receipt.json.tmp" "$d/receipt.json"; }`,
-    `w '${head},"state":"running","pid":'$$'}'`,
+    `st=$(date +%s 2>/dev/null || echo 0)`,
+    `w '${head},"state":"running","pid":'$$',"startedAt":'$((st*1000))'}'`,
     'rm -rf "$d/ranks"; mkdir -p "$d/ranks"',
     `cd "$d/input" || { w '${head},"state":"failed","message":"Input directory is missing."}'; exit 1; }`,
     `KKSS_RUN_DIR="$d" OMP_NUM_THREADS=${threadsPerRank} ${envs.join(' ')} ${launcher} ${flag} ${ranks} sh -c ${shQuote(rank)} kkss-rank ${opts.argv.map(shQuote).join(' ')} > "$d/stdout.log" 2>&1`,

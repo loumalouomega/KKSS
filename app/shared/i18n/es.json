@@ -1178,5 +1178,13 @@
   "Hide {0}": "Ocultar {0}",
   "Hide Others": "Ocultar otros",
   "Show All": "Mostrar todo",
-  " (not available for CAD documents yet)": " (aún no disponible para documentos CAD)"
+  " (not available for CAD documents yet)": " (aún no disponible para documentos CAD)",
+  "Run output": "Salida de ejecución",
+  "Task": "Tarea",
+  "Queue task": "Tarea en cola",
+  "Solver output": "Salida del solucionador",
+  "Convergence: {0}": "Convergencia: {0}",
+  "Solver CPU {0} · RSS {1}": "CPU del solucionador {0} · RSS {1}",
+  "Showing last 100 kB": "Mostrando los últimos 100 kB",
+  "Display only — convergence comes from the solver monitor, not log lines.": "Solo visualización: la convergencia proviene del monitor del solucionador, no de las líneas del registro."
 }

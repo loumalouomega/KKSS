@@ -60,6 +60,7 @@ import { AssistantDefsStore } from "./services/chat/assistantDefsStore";
 import { HookEngine } from "./services/chat/hooksStore";
 import { getDefaultEnvironment } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { WorkflowService } from "./services/workflows/service";
+import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
@@ -267,20 +268,14 @@ const osNotifyDeps = {
   focus: () => focusMainWindow(),
 };
 function mirrorQueueProgress(snapshot: unknown): void {
-  const project = (snapshot as { project?: { studies?: Array<{ id: string; name: string }>; queue?: { tasks?: Array<{ id: string; studyId: string; kind: string; state: string; error?: string }> } } | null })?.project;
-  for (const task of project?.queue?.tasks ?? []) {
-    const key = `queue:${task.id}`;
-    const study = project?.studies?.find((s) => s.id === task.studyId)?.name ?? task.studyId;
-    const label = `${task.kind} · ${study}`;
-    if (task.state === "dispatching" || task.state === "running") {
-      progressRegistry.begin({ source: "queue", key, label });
-      trackedQueueTasks.add(key);
-    } else if (trackedQueueTasks.delete(key)) {
-      const state = task.state === "succeeded" ? "done" : task.state === "cancelled" ? "cancelled" : "failed";
-      progressRegistry.finishKey(key, state, task.error);
-      logMessage(state === "failed" ? "error" : "info", "queue", `${label}: ${task.state}${task.error ? ` — ${task.error}` : ""}`);
-    }
-  }
+  syncQueueProgress(
+    progressRegistry,
+    trackedQueueTasks,
+    snapshot,
+    (taskId) => { void callAppTool("app__queue_cancel", { taskId }).then(() => pushWorkflows()).catch((err) => logMessage("error", "queue", String(err))); },
+    logMessage,
+  );
+  const project = (snapshot as { project?: { queue?: { tasks?: Array<{ id: string; studyId: string; kind: string; state: string; error?: string }> } } | null })?.project;
   const tasks = project?.queue?.tasks ?? [];
   const notice = planNotice(previousTaskStates, tasks);
   previousTaskStates = new Map(tasks.map(t => [t.id, t.state]));
@@ -2111,6 +2106,14 @@ app.whenReady().then(() => {
         }
         void pushWorkflows();
       }).catch(error => sendHome({ type: "workflowError", message: String(error) }));
+      return;
+    }
+    if (msg.type === "queueTaskOutput") {
+      if (typeof msg.taskId === "string" && msg.taskId) {
+        void workflows?.queueTaskOutput(msg.taskId, { offset: typeof msg.offset === "number" ? msg.offset : undefined })
+          .then((value) => sendHome({ type: "queueTaskOutput", value }))
+          .catch((error) => sendHome({ type: "queueTaskOutput", value: { taskId: msg.taskId, error: String(error) } }));
+      }
       return;
     }
     if (msg.type === "wizardStart") {

@@ -19,7 +19,11 @@ import { ExecutionQueue, planRevision } from './queue';
 import type { Runner } from './queue';
 import { RemoteRunner, type RemoteSolveSpec } from './remoteRunner';
 import { MpiRunner, runLocalSh, type MpiSolveSpec } from './mpiRunner';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mpiPlanArgs, mpiResources, type MpiLauncher } from './mpiReceipt';
+import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseLatestConvergence, parsePsTree, PS_TREE_COMMAND, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
+import { parseRemoteTailOutput, readReceiptCommand, remoteTailCommand } from '../cloud/providerCore/sshCore';
 import type { SshRunner } from '../cloud/providers/ssh';
 import type { Receipt, Task, TaskState } from './contracts';
 import { BUILTIN_PROBLEMTYPES } from '../../../../mesh/src/problemtype/builtins';
@@ -1320,6 +1324,153 @@ export class WorkflowService {
     return out;
   }
 
+  /**
+   * Read bounded display-only stdout tail, latest versioned convergence record,
+   * and live solver process-tree CPU/RSS for one queued task. Stdout is never
+   * parsed for a convergence or completion verdict.
+   */
+  async queueTaskOutput(taskId: string, opts: { offset?: number; maxBytes?: number } = {}): Promise<TaskRunOutput> {
+    const store = this.store(), project = await store.read();
+    const task = project?.queue.tasks.find(t => t.id === taskId);
+    if (!task) throw new Error('Unknown queue task.');
+    const maxBytes = Math.min(MAX_RUN_OUTPUT_BYTES, Math.max(1, Math.floor(opts.maxBytes ?? MAX_RUN_OUTPUT_BYTES)));
+    const offset = typeof opts.offset === 'number' && Number.isSafeInteger(opts.offset) && opts.offset > 0 ? opts.offset : 0;
+    const base: TaskRunOutput = {
+      taskId: task.id, studyId: task.studyId, runId: task.runId, state: task.state,
+      stdout: '', offset: 0, totalBytes: 0, truncated: false, remote: false,
+    };
+    if (task.kind !== 'solve') {
+      return { ...base, note: `Live solver output is only available for solve tasks (this task is ${task.kind}).` };
+    }
+    const remote = this.deps.remote?.();
+    if (remote) {
+      const remoteDir = `kkss-runs/${task.studyId}-${task.runId}`;
+      const logRes = await remote.ssh(remote.host, remoteTailCommand(`${remoteDir}/stdout.log`, offset, maxBytes)).catch(() => undefined);
+      const parsedLog = logRes?.code === 0 ? parseRemoteTailOutput(logRes.stdout) : undefined;
+      let convergence: LiveConvergenceSummary | undefined;
+      for (const convName of ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl']) {
+        const convRes = await remote.ssh(remote.host, remoteTailCommand(`${remoteDir}/input/${convName}`, 0, 64_000)).catch(() => undefined);
+        const parsedConv = convRes?.code === 0 ? parseRemoteTailOutput(convRes.stdout) : undefined;
+        if (parsedConv?.chunk) {
+          convergence = parseLatestConvergence(parsedConv.chunk);
+          if (convergence) break;
+        }
+      }
+      let resources: LiveProcessResources | undefined;
+      if (task.state === 'running') {
+        const recRes = await remote.ssh(remote.host, readReceiptCommand(remoteDir)).catch(() => undefined);
+        if (recRes?.code === 0) {
+          try {
+            const raw = JSON.parse(recRes.stdout) as { pid?: unknown; startedAt?: unknown };
+            if (typeof raw.pid === 'number' && typeof raw.startedAt === 'number') {
+              const psRes = await remote.ssh(remote.host, PS_TREE_COMMAND).catch(() => undefined);
+              if (psRes?.code === 0) resources = parsePsTree(psRes.stdout, raw.pid, raw.startedAt);
+            }
+          } catch { /* ignore unreadable receipt */ }
+        }
+      }
+      return {
+        ...base,
+        remote: true,
+        stdout: parsedLog?.chunk ?? '',
+        offset: parsedLog ? parsedLog.totalBytes : offset,
+        totalBytes: parsedLog?.totalBytes ?? 0,
+        truncated: parsedLog ? parsedLog.startOffset > 0 : false,
+        ...(convergence ? { convergence } : {}),
+        ...(resources ? { resources } : {}),
+        ...(!parsedLog ? { note: 'No remote stdout.log yet.' } : {}),
+      };
+    }
+
+    // Local solve (either local MPI under .kkss/runs/<runId>/mpi or mesh__case_run under runDirectory)
+    const runDir = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.runDirectory, 'Run directory'), revision: '' });
+    const mpiDir = typeof task.args.mpiRanks === 'number' ? path.join(store.root, '.kkss', 'runs', task.runId, 'mpi') : undefined;
+    const logCandidates = [
+      ...(mpiDir ? [path.join(mpiDir, 'stdout.log')] : []),
+      path.join(runDir, 'stdout.log'),
+    ];
+    for (const entry of await fs.readdir(runDir, { withFileTypes: true }).catch(() => [])) {
+      if (entry.isFile() && /\.(kratosrun\.log|log|out)$/i.test(entry.name)) {
+        const full = path.join(runDir, entry.name);
+        if (!logCandidates.includes(full)) logCandidates.push(full);
+      }
+    }
+    let logFile: string | undefined;
+    for (const candidate of logCandidates) {
+      if (await fs.access(candidate).then(() => true, () => false)) { logFile = candidate; break; }
+    }
+    if (logFile) {
+      const handle = await fs.open(logFile, 'r');
+      try {
+        const { size } = await handle.stat();
+        const start = Math.max(0, size - maxBytes);
+        const len = size - start;
+        const buf = Buffer.alloc(len);
+        if (len > 0) await handle.read(buf, 0, len, start);
+        const capped = capUtf8Tail(buf, maxBytes);
+        base.stdout = capped.text;
+        base.offset = size;
+        base.totalBytes = size;
+        base.truncated = start > 0 || capped.truncated;
+      } finally { await handle.close(); }
+    } else {
+      base.note = 'No stdout.log written yet.';
+    }
+
+    // Latest versioned convergence record (display only)
+    const convDirs = [...(mpiDir ? [path.join(mpiDir, 'input')] : []), runDir];
+    for (const dir of convDirs) {
+      for (const convName of ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl']) {
+        const convPath = path.join(dir, convName);
+        try {
+          const handle = await fs.open(convPath, 'r');
+          try {
+            const { size } = await handle.stat();
+            const len = Math.min(size, 64_000);
+            const buf = Buffer.alloc(len);
+            if (len > 0) await handle.read(buf, 0, len, size - len);
+            const latest = parseLatestConvergence(buf.toString('utf8'));
+            if (latest) { base.convergence = latest; break; }
+          } finally { await handle.close(); }
+        } catch { /* optional */ }
+      }
+      if (base.convergence) break;
+    }
+
+    // Process-tree CPU time and RSS (trusted only with matching start time)
+    if (task.state === 'running' && process.platform !== 'win32') {
+      let pid: number | undefined;
+      let startedAt: number | undefined;
+      if (mpiDir) {
+        try {
+          const raw = JSON.parse(await fs.readFile(path.join(mpiDir, 'receipt.json'), 'utf8')) as { pid?: unknown; startedAt?: unknown };
+          if (typeof raw.pid === 'number') pid = raw.pid;
+          if (typeof raw.startedAt === 'number') startedAt = raw.startedAt;
+        } catch { /* ignore */ }
+      } else {
+        for (const entry of await fs.readdir(runDir, { withFileTypes: true }).catch(() => [])) {
+          if (!entry.isFile() || !entry.name.endsWith('.kratosrun.json')) continue;
+          try {
+            const parsed = parseRunJson(await fs.readFile(path.join(runDir, entry.name), 'utf8'));
+            if (parsed.sidecar?.pid && parsed.sidecar.startedAt) {
+              pid = parsed.sidecar.pid;
+              startedAt = parsed.sidecar.startedAt;
+              break;
+            }
+          } catch { /* ignore */ }
+        }
+      }
+      if (pid !== undefined && startedAt !== undefined) {
+        try {
+          const { stdout } = await promisify(execFile)('sh', ['-c', PS_TREE_COMMAND], { timeout: 3_000, maxBuffer: 2 * 1024 * 1024 });
+          const sampled = parsePsTree(stdout, pid, startedAt);
+          if (sampled) base.resources = sampled;
+        } catch { /* process exited or ps unavailable */ }
+      }
+    }
+    return base;
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -1505,7 +1656,20 @@ export class WorkflowService {
         }),
       tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
         { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),
-      tool('queue_inspect', 'Read the persistent queue and its task receipts.', {}, [], async () => (await this.store().read())?.queue ?? { paused: true, tasks: [] }),
+      tool('queue_inspect', 'Read the persistent queue and its task receipts. Set tail=true to also include a bounded display-only stdout tail, latest versioned convergence record and live solver CPU/memory for a solve task.',
+        { taskId: str, tail: { type: 'boolean' }, maxBytes: { type: 'integer', minimum: 1, maximum: MAX_RUN_OUTPUT_BYTES } }, [], async args => {
+          const queue = (await this.store().read())?.queue ?? { paused: true, tasks: [] };
+          if (args.tail !== true) return queue;
+          const requestedId = typeof args.taskId === 'string' && args.taskId ? args.taskId : undefined;
+          const target = requestedId
+            ? queue.tasks.find(t => t.id === requestedId)
+            : queue.tasks.find(t => t.kind === 'solve' && ['running', 'dispatching'].includes(t.state))
+              ?? [...queue.tasks].reverse().find(t => t.kind === 'solve');
+          if (!target) return { ...queue, output: null };
+          const maxBytes = typeof args.maxBytes === 'number' ? args.maxBytes : undefined;
+          const output = await this.queueTaskOutput(target.id, { maxBytes });
+          return { ...queue, output };
+        }),
       tool('queue_reorder', 'Reorder waiting tasks only; dependency order is validated before persistence.',
         { taskIds: { type: 'array', items: str } }, ['taskIds'], async args => {
           if (!Array.isArray(args.taskIds) || args.taskIds.some(id => typeof id !== 'string')) throw new Error('taskIds must be a string array.');
