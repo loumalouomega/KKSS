@@ -109,6 +109,11 @@ const required = [
   ["mesh/dist/flowgraph", "npm run package --prefix mesh"],
   // meshio++ WASM tree backing the extended mesh formats (meshio.ts).
   ["mesh/dist/meshio/src/index.mjs", "npm run package --prefix mesh"],
+  // mesh 5.42.0's Rust/WASM core (parse/write/summary/metrics/skin). Its
+  // loader (mesh/src/parser/mdpaWasm.ts) resolves `__dirname/mdpa-core/`, i.e.
+  // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
+  ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
+  ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
   // cad 1.3.0 moved OCCT/Gmsh/meshio++/fTetWild into a forked child process;
   // dist/mcp-server.js reaches them only through it (kernelClient.ts forks
   // `<extensionPath>/dist/kernel-worker.js`, and extensionPath for the chat
@@ -481,6 +486,12 @@ async function copyArtifacts() {
   // so CAD and the mesh viewer share ONE tested version. Both WASM variants
   // must be in that tree: the main process auto-selects the threaded one.
   fs.cpSync(path.join(__dirname, "mesh/dist/meshio"), out("meshio"), { recursive: true });
+  // mesh 5.42.0's Rust/WASM core is the same beside-main.js contract:
+  // mdpaWasm.ts loads `__dirname/mdpa-core/mdpa_core.js` (wasm-bindgen's Node
+  // target then reads `mdpa_core_bg.wasm` next to it). The module is optional
+  // upstream (TypeScript stays the fallback), but KKSS always stages it and
+  // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
+  fs.cpSync(path.join(__dirname, "mesh/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
   // float-tetwild-wasm, cad's fourth WASM kernel. Since cad 3.6.0 the
   // submodule's own build stages it into dist/ftetwild (scripts/runtimeAssets.mjs
   // is also what its .vsix checker verifies), so KKSS copies cad's staged tree

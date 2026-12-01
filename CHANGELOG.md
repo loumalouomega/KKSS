@@ -5,6 +5,15 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.40.0] - 2026-11-29
+
+- chore: update **CAD-Preview to 3.44.0** and **mesh to 5.42.0** (meshio++ stays 20.1.0). CAD's Browser gives every unconsumed sketch its own row with per-helper Origin eyes, and the Document group shows the tessellation quality in use. Mesh adds per-case **Additional solver settings**, **Overridden** badges on shared-node condition cards, a dirty dot that follows the history, a Rust/WASM `mdpa-core`, and name completion in formula inputs.
+- feat: **additional solver settings per case.** The Solution stage ends with one raw JSON box per solver document; the text is merged last with JSON Merge Patch rules (objects merge, other values replace, `null` removes), never touches materials or the driver, and refuses Generate by document and position when malformed. Preflight lists added paths and warns on overridden ones; `case_validate` reports `overrides`, `problemtype_describe` lists `solverDocuments`, and `case_write_state`/`case_generate` accept the `additionalSettings` map. Empty boxes leave generated files byte-identical (349 policy rows, unchanged).
+- feat: **Rust/WASM MDPA core.** Parsing, writing, the mesh summary scan, element-quality metrics and boundary-skin extraction run in `mdpa-core` when staged (~2.2× faster metrics, ~5.4× skin extraction on a million cells), with the TypeScript implementations as fallback and test oracle. The build stages `out/mdpa-core/` and `mesh_capabilities.runtime.mdpaBackend` reports which backend loaded.
+- fix: the mesh tab's unsaved dot now clears when undo returns the history to the save point — and with **Clear** — without dropping the redo tail or re-reading the file; a real **File ▸ Revert File** still reloads.
+- fix: with the ribbon on, mesh mode's document chip now sits on the ribbon's tab row instead of a strip of its own above it, giving the viewport that row back.
+- docs: the CAD and mesh guides cover sketch rows, tessellation quality, additional settings, the dirty-dot behaviour and the WASM core.
+
 ## [2.39.0] - 2026-11-16
 
 - chore: update **CAD-Preview to 3.43.0** and **mesh to 5.40.0**, and **meshio++ to 20.1.0** on both sides. CAD gains the **meshio++ volume** FE engine: the exact B-rep surface (or a mesh source's own skin) is meshed, filled with octree tetrahedra and graded by meshio++'s `adaptVolume`. Mesh gains **Adapt tetrahedra (size field)** in Mesh Modification ▸ Remeshing, `adaptVolume` in the command line and `mesh_transform`, plus `computeNormals`, `decimateVolume`, the `findInterface`/`splitInterface`/`regionAdjacency` kernels and a contact-pairing tool.
@@ -447,6 +456,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.40.0]: https://github.com/loumalouomega/KKSS/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/loumalouomega/KKSS/compare/v2.38.0...v2.39.0
 [2.38.0]: https://github.com/loumalouomega/KKSS/compare/v2.37.0...v2.38.0
 [2.37.0]: https://github.com/loumalouomega/KKSS/compare/v2.36.0...v2.37.0

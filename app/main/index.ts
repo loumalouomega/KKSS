@@ -1671,6 +1671,14 @@ app.whenReady().then(() => {
         }
       }
     },
+    // mesh 5.41.0's workbench.action.files.revert: VS Code's command targets
+    // the active group's active editor, which in KKSS is the active mesh tab.
+    // The provider's session recognizes the call it makes itself (to clear the
+    // tab dot) and no-ops it; there is nothing to do when no mesh tab is
+    // active, exactly as VS Code would find no custom editor to revert.
+    revertMesh: async () => {
+      await activeMeshHost()?.revertDocument();
+    },
     // mesh 5.15.0's kratos.materials.previewTables — the Materials form's
     // Preview tables button routes here through ptController. mesh's own host
     // half (materialsPreview.ts) reads the request or picks a file and opens
