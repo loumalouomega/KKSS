@@ -153,12 +153,19 @@ const studyPickerLabel = document.getElementById("study-picker-label") as HTMLEl
 const studyReadiness = document.getElementById("study-readiness") as HTMLElement;
 const environmentReport = document.getElementById("environment-report") as HTMLElement;
 const queueStatus = document.getElementById("queue-status") as HTMLElement;
+const runOutputPanel = document.getElementById("run-output-panel") as HTMLDetailsElement;
+const runOutputTask = document.getElementById("run-output-task") as HTMLSelectElement;
+const runOutputRefresh = document.getElementById("run-output-refresh") as HTMLButtonElement;
+const runOutputMeta = document.getElementById("run-output-meta") as HTMLElement;
+const runOutputLog = document.getElementById("run-output-log") as HTMLElement;
 const duplicateButton = document.getElementById("study-duplicate") as HTMLButtonElement;
 const planRunButton = document.getElementById("study-plan-run") as HTMLButtonElement;
 const rebuildStaleButton = document.getElementById("study-rebuild-stale") as HTMLButtonElement;
 const planSweepButton = document.getElementById("study-plan-sweep") as HTMLButtonElement;
 const planGeometrySweepButton = document.getElementById("study-plan-geometry-sweep") as HTMLButtonElement;
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
+let runOutputTimer: ReturnType<typeof setInterval> | undefined;
+let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
 let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
@@ -613,12 +620,148 @@ function renderWorkflow(raw: unknown): void {
   }
   const queue = value.project?.queue;
   const tasks = queue?.tasks ?? [];
-  const activeQueueTasks = tasks.filter(task => ["dispatching", "running", "uncertain"].includes(task.state));
   queueStatus.textContent = tasks.length
     ? t("Queue {0}: {1}", {0: queue?.paused ? t("paused") : t("running"), 1: tasks.map(task => `${translate(task.kind)} ${translate(task.state)}`).join(" · ")})
     : t("Queue empty.");
+  syncRunOutputPanel(tasks);
   refreshAvailability();
 }
+
+function formatCpu(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return "0 s";
+  if (seconds < 60) return `${seconds.toFixed(1)} s`;
+  const total = Math.floor(seconds);
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  return h > 0 ? `${h}h ${m}m ${s}s` : `${m}m ${s}s`;
+}
+
+function formatRss(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return "0 B";
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  if (bytes < 1024 ** 3) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+}
+
+function stopRunOutputPolling(): void {
+  if (runOutputTimer !== undefined) {
+    clearInterval(runOutputTimer);
+    runOutputTimer = undefined;
+  }
+}
+
+function requestRunOutput(resetOffset = false): void {
+  const taskId = runOutputTask.value;
+  if (!taskId) return;
+  if (resetOffset || runOutputState.taskId !== taskId) {
+    runOutputState = { taskId, offset: 0, text: "" };
+  }
+  api.post({ type: "queueTaskOutput", taskId, offset: runOutputState.offset });
+}
+
+function updateRunOutputTimer(): void {
+  stopRunOutputPolling();
+  if (runOutputPanel.hidden || !runOutputPanel.open || document.visibilityState !== "visible") return;
+  const taskId = runOutputTask.value;
+  if (!taskId) return;
+  const task = workflowSnapshot?.project?.queue?.tasks.find(item => item.id === taskId);
+  if (!task || !["dispatching", "running"].includes(task.state)) return;
+  runOutputTimer = setInterval(() => {
+    if (runOutputPanel.hidden || !runOutputPanel.open || document.visibilityState !== "visible") {
+      stopRunOutputPolling();
+      return;
+    }
+    requestRunOutput(false);
+  }, 2000);
+}
+
+function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; runId: string }[]): void {
+  if (!tasks.length) {
+    runOutputPanel.hidden = true;
+    stopRunOutputPolling();
+    runOutputTask.replaceChildren();
+    runOutputMeta.textContent = "";
+    runOutputLog.textContent = "";
+    runOutputState = { taskId: "", offset: 0, text: "" };
+    return;
+  }
+  runOutputPanel.hidden = false;
+  const previous = runOutputTask.value;
+  runOutputTask.replaceChildren();
+  for (const task of tasks) {
+    const option = document.createElement("option");
+    option.value = task.id;
+    option.textContent = `${translate(task.kind)} · ${translate(task.state)} · ${task.runId.slice(0, 8)}`;
+    runOutputTask.append(option);
+  }
+  const preferred = tasks.some(task => task.id === previous)
+    ? previous
+    : tasks.find(task => task.kind === "solve" && ["running", "dispatching"].includes(task.state))?.id
+      ?? [...tasks].reverse().find(task => task.kind === "solve")?.id
+      ?? tasks[tasks.length - 1].id;
+  const changed = preferred !== runOutputState.taskId;
+  runOutputTask.value = preferred;
+  if (runOutputPanel.open && changed) requestRunOutput(true);
+  updateRunOutputTimer();
+}
+
+function renderRunOutput(raw: unknown): void {
+  if (!raw || typeof raw !== "object") return;
+  const data = raw as {
+    taskId?: string;
+    stdout?: string;
+    offset?: number;
+    totalBytes?: number;
+    truncated?: boolean;
+    remote?: boolean;
+    convergence?: { label: string };
+    resources?: { processCount: number; cpuSeconds: number; rssBytes: number };
+    note?: string;
+    error?: string;
+  };
+  if (data.taskId && data.taskId !== runOutputTask.value) return;
+  if (data.error) {
+    runOutputMeta.textContent = data.error;
+    return;
+  }
+  const isNewTask = data.taskId !== runOutputState.taskId;
+  const nextText = data.remote && !isNewTask && runOutputState.offset > 0
+    ? (runOutputState.text + (data.stdout ?? "")).slice(-100_000)
+    : (data.stdout ?? "");
+  runOutputState = {
+    taskId: data.taskId ?? runOutputTask.value,
+    offset: typeof data.offset === "number" ? data.offset : 0,
+    text: nextText,
+  };
+  const metaParts: string[] = [];
+  if (data.convergence?.label) metaParts.push(t("Convergence: {0}", { 0: data.convergence.label }));
+  if (data.resources) {
+    metaParts.push(t("Solver CPU {0} · RSS {1}", { 0: formatCpu(data.resources.cpuSeconds), 1: formatRss(data.resources.rssBytes) }));
+  }
+  if (data.truncated) metaParts.push(t("Showing last 100 kB"));
+  if (data.note) metaParts.push(data.note);
+  metaParts.push(t("Display only — convergence comes from the solver monitor, not log lines."));
+  runOutputMeta.textContent = metaParts.join(" · ");
+  const nearBottom = runOutputLog.scrollHeight - runOutputLog.scrollTop - runOutputLog.clientHeight < 24;
+  runOutputLog.textContent = nextText;
+  if (nearBottom) runOutputLog.scrollTop = runOutputLog.scrollHeight;
+}
+
+runOutputPanel.addEventListener("toggle", () => {
+  if (runOutputPanel.open) {
+    requestRunOutput(true);
+    updateRunOutputTimer();
+  } else {
+    stopRunOutputPolling();
+  }
+});
+runOutputTask.addEventListener("change", () => {
+  if (runOutputPanel.open) requestRunOutput(true);
+  updateRunOutputTimer();
+});
+runOutputRefresh.addEventListener("click", () => requestRunOutput(true));
+document.addEventListener("visibilitychange", () => updateRunOutputTimer());
 
 document
   .getElementById("project-root-change")!
@@ -642,6 +785,7 @@ api.onMessage((raw) => {
   if (message?.type === "recovery") renderRecovery(message.entries);
   else if (message?.type === "projectRoot") renderProjectRoot(message);
   else if (message?.type === "workflowState") renderWorkflow(message.value);
+  else if (message?.type === "queueTaskOutput") renderRunOutput(message.value);
   else if (message?.type === "nextStep") renderChecklist(message.value);
   else if (message?.type === "wizardDone") { workflowPending = false; form.complete(); }
   else if (message?.type === "environmentReport") {

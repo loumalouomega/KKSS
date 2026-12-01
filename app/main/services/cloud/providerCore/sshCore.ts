@@ -180,7 +180,8 @@ export function remoteRunScript(opts: {
     // Absolute before the `cd` below: the run directory is relative to the login dir.
     `d=$(cd ${shQuote(opts.dir)} 2>/dev/null && pwd) || exit 1`,
     `w() { printf '%s\\n' "$1" > "$d/receipt.json.tmp" && mv -f "$d/receipt.json.tmp" "$d/receipt.json"; }`,
-    `w '${head},"state":"running","pid":'$$'}'`,
+    `st=$(date +%s 2>/dev/null || echo 0)`,
+    `w '${head},"state":"running","pid":'$$',"startedAt":'$((st*1000))'}'`,
     `cd "$d/input" || { w '${head},"state":"failed","message":"Input directory is missing."}'; exit 1; }`,
     `env ${envs.join(" ")} ${opts.argv.map(shQuote).join(" ")} > "$d/stdout.log" 2>&1`,
     "rc=$?",
@@ -229,3 +230,36 @@ export function parseOutputs(output: string): OutputRow[] {
 }
 export const cpuCountCommand = (): string => "nproc 2>/dev/null || getconf _NPROCESSORS_ONLN";
 export const kratosProbeCommand = (): string => "python3 -c 'import KratosMultiphysics'";
+
+/**
+ * Reads a bounded tail of a remote file starting from `offset` (clamped so at
+ * most `maxBytes` are transferred). Prints `KKSS_LOG_META <totalBytes> <startOffset>`
+ * on the first line followed by the raw bytes, so long logs are never re-downloaded.
+ */
+export function remoteTailCommand(remotePath: string, offset = 0, maxBytes = 100_000): string {
+  const safeOffset = Number.isSafeInteger(offset) && offset > 0 ? offset : 0;
+  const safeMax = Number.isSafeInteger(maxBytes) && maxBytes > 0 ? Math.min(maxBytes, 100_000) : 100_000;
+  const p = shQuote(remotePath);
+  return (
+    `f=${p}; [ -f "$f" ] || exit 44; ` +
+    `s=$(wc -c < "$f" | tr -d ' '); ` +
+    `o=${safeOffset}; m=${safeMax}; ` +
+    `if [ "$o" -gt "$s" ]; then o=0; fi; ` +
+    `min=$((s - m)); if [ "$min" -lt 0 ]; then min=0; fi; ` +
+    `if [ "$o" -lt "$min" ]; then o=$min; fi; ` +
+    `printf 'KKSS_LOG_META %s %s\\n' "$s" "$o"; ` +
+    `if [ "$o" -lt "$s" ]; then tail -c +"$((o + 1))" -- "$f"; fi`
+  );
+}
+
+export function parseRemoteTailOutput(stdout: string): { totalBytes: number; startOffset: number; chunk: string } | undefined {
+  const nl = stdout.indexOf("\n");
+  if (nl < 0) return undefined;
+  const m = /^KKSS_LOG_META (\d+) (\d+)$/.exec(stdout.slice(0, nl).trim());
+  if (!m) return undefined;
+  const totalBytes = Number(m[1]);
+  const startOffset = Number(m[2]);
+  if (!Number.isSafeInteger(totalBytes) || !Number.isSafeInteger(startOffset) || startOffset > totalBytes) return undefined;
+  return { totalBytes, startOffset, chunk: stdout.slice(nl + 1) };
+}
+

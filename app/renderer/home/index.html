@@ -58,6 +58,16 @@
         <button id="queue-cancel" class="btn-link" type="button" disabled data-i18n="Cancel task">Cancel task</button>
       </div>
       <div id="queue-status" aria-live="polite"></div>
+      <details id="run-output-panel" class="run-output-panel" hidden>
+        <summary data-i18n="Run output">Run output</summary>
+        <div class="run-output-controls">
+          <label class="run-output-task-label" for="run-output-task" data-i18n="Task">Task</label>
+          <select id="run-output-task" aria-label="Queue task" data-i18n-aria-label="Queue task"></select>
+          <button id="run-output-refresh" class="btn-link" type="button" data-i18n="Refresh">Refresh</button>
+        </div>
+        <div id="run-output-meta" class="run-output-meta" aria-live="polite"></div>
+        <pre id="run-output-log" class="run-output-log" aria-label="Solver output" data-i18n-aria-label="Solver output"></pre>
+      </details>
       <div id="variant-rows" role="region" aria-label="Variant rows" data-i18n-aria-label="Variant rows"></div>
       <div class="workflow-actions">
         <button id="study-open-geometry" class="btn-link" type="button" disabled data-i18n="Open geometry">Open geometry</button>
