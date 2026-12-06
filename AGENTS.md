@@ -130,9 +130,15 @@ region the case references (name-only comparison) is refused before its solve.
 
 Multi-parameter sweeps (`workflows/sweepExpansion.ts`) compute and cap the row
 count (50) before allocating rows, so an oversized grid is refused with its
-arithmetic; paired lists must have equal length. Comparison `parameterTables`
-keep a missing parameter or value as `null` — never zero — and the exported
-plot is an inline SVG with no script or external assets.
+arithmetic; paired lists must have equal length; space-filling `latinHypercube`
+and `sobol` designs sample 1–10 bounded numeric parameters deterministically
+from a recorded seed. Comparison `parameterTables` keep a missing parameter or
+value as `null` — never zero — and exported plots (`parameterPlotSvg`,
+`sensitivityBarSvg`, `responseSurfaceSvg`) are inline SVGs with no script or
+external assets. `workflows/sensitivity.ts` excludes `null` rows and refuses
+with "not enough runs" below `parameters + 2` valued rows; `workflows/responseSurface.ts`
+fits a 1D/2D quadratic interpolation explicitly labelled as an interpolation of
+solved runs only, never a predicted answer.
 
 The Home navigator exposes source relinking/copy-in, mesh/case navigation,
 single-run and parameter-sweep previews, queue pause/resume/cancel, run review,

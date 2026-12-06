@@ -1186,5 +1186,14 @@
   "Convergence: {0}": "Convergencia: {0}",
   "Solver CPU {0} · RSS {1}": "CPU del solucionador {0} · RSS {1}",
   "Showing last 100 kB": "Mostrando los últimos 100 kB",
-  "Display only — convergence comes from the solver monitor, not log lines.": "Solo visualización: la convergencia proviene del monitor del solucionador, no de las líneas del registro."
+  "Display only — convergence comes from the solver monitor, not log lines.": "Solo visualización: la convergencia proviene del monitor del solucionador, no de las líneas del registro.",
+  "Latin Hypercube": "Hipercubo latino",
+  "Sobol": "Sobol",
+  "Sample 1–10 parameters.": "Muestrea entre 1 y 10 parámetros.",
+  "Each sampled parameter needs [min, max] or {min, max} bounds with min < max.": "Cada parámetro muestreado necesita límites [min, max] o {min, max} con min < max.",
+  "Case settings to sweep as a JSON object (value lists for Grid/Paired, or [min, max] bounds for Latin Hypercube/Sobol):": "Ajustes del caso a barrer como objeto JSON (listas de valores para Cuadrícula/Emparejado, o límites [min, max] para Hipercubo latino/Sobol):",
+  "Sampled rows (1–50, for Latin Hypercube or Sobol):": "Filas muestreadas (1–50, para Hipercubo latino o Sobol):",
+  "Seed (integer, for Latin Hypercube or Sobol):": "Semilla (entero, para Hipercubo latino o Sobol):",
+  "Enter an integer between 1 and 50 for sample count.": "Introduce un entero entre 1 y 50 para el número de muestras.",
+  "Enter an integer for seed.": "Introduce un entero para la semilla."
 }
