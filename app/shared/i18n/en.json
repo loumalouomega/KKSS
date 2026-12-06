@@ -1186,5 +1186,14 @@
   "Convergence: {0}": "Convergence: {0}",
   "Solver CPU {0} · RSS {1}": "Solver CPU {0} · RSS {1}",
   "Showing last 100 kB": "Showing last 100 kB",
-  "Display only — convergence comes from the solver monitor, not log lines.": "Display only — convergence comes from the solver monitor, not log lines."
+  "Display only — convergence comes from the solver monitor, not log lines.": "Display only — convergence comes from the solver monitor, not log lines.",
+  "Latin Hypercube": "Latin Hypercube",
+  "Sobol": "Sobol",
+  "Sample 1–10 parameters.": "Sample 1–10 parameters.",
+  "Each sampled parameter needs [min, max] or {min, max} bounds with min < max.": "Each sampled parameter needs [min, max] or {min, max} bounds with min < max.",
+  "Case settings to sweep as a JSON object (value lists for Grid/Paired, or [min, max] bounds for Latin Hypercube/Sobol):": "Case settings to sweep as a JSON object (value lists for Grid/Paired, or [min, max] bounds for Latin Hypercube/Sobol):",
+  "Sampled rows (1–50, for Latin Hypercube or Sobol):": "Sampled rows (1–50, for Latin Hypercube or Sobol):",
+  "Seed (integer, for Latin Hypercube or Sobol):": "Seed (integer, for Latin Hypercube or Sobol):",
+  "Enter an integer between 1 and 50 for sample count.": "Enter an integer between 1 and 50 for sample count.",
+  "Enter an integer for seed.": "Enter an integer for seed."
 }

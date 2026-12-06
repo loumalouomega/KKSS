@@ -3,6 +3,8 @@ import { meshSensitivity, type MeshSensitivity } from './refinement';
 import type { Evidence, Json, Run, Study } from './contracts';
 import { fingerprint } from './project';
 import { parameterPlotSvg } from './parameterTable';
+import { sensitivityBarSvg, type SensitivityResult } from './sensitivity';
+import { responseSurfaceSvg, type ResponseSurfaceResult } from './responseSurface';
 
 export interface VariantRow {
   studyId: string; name: string; settings: Json; state: string; runId?: string;
@@ -23,6 +25,10 @@ export interface VariantComparison {
   quantities: QuantityComparison[]; findings: string[];
   /** Swept-parameter × quantity tables; additive, so version 2 documents without it still parse. */
   parameterTables?: import('./parameterTable').ParameterTable[];
+  /** Main-effect sensitivity summaries per compatible quantity; additive. */
+  sensitivity?: SensitivityResult[];
+  /** Quadratic response-surface interpolations (1–2 parameters); additive. */
+  responseSurfaces?: ResponseSurfaceResult[];
 }
 function paths(before: unknown, after: unknown, prefix = ''): string[] {
   if (fingerprint(before) === fingerprint(after)) return [];
@@ -117,5 +123,20 @@ export function comparisonHtml(comparison: VariantComparison): string {
       t.rows.map(row => [row.name, ...t.parameters.map(name => row.parameters[name] === null ? 'missing' : row.parameters[name]), row.value === null ? 'missing' : row.value]))
       + parameterPlotSvg(t) + (t.findings.length ? `<ul>${t.findings.map(f => `<li>${escape(f)}</li>`).join('')}</ul>` : '');
   }).join('');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Variant comparison — ${escape(comparison.parentName)}</title><style>body{font:15px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#222}table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}li{margin:.3rem 0}</style><h1>Variant comparison: ${escape(comparison.parentName)}</h1><p>Study type: ${escape(comparison.classification)}</p><h2>Runs</h2><table><thead><tr><th>Study</th><th>Process</th><th>Variation</th><th>Convergence</th><th>Elapsed</th><th>Input differences</th></tr></thead><tbody>${rowHtml}</tbody></table><h2>Setting changes</h2><ul>${changesHtml || '<li>No setting changes</li>'}</ul><h2>Compatible scalar quantities</h2><table><thead><tr><th>Definition</th><th>Unit</th><th>Values by row</th></tr></thead><tbody>${quantityHtml || '<tr><td colspan="3">No selected quantities</td></tr>'}</tbody></table><ul>${comparison.findings.map(finding => `<li>${escape(finding)}</li>`).join('')}</ul>${swept}${resources}${sensitivity}${jsonTwin(comparison)}</html>`;
+  const doeSensitivity = (comparison.sensitivity ?? []).map(s => {
+    const title = `Sensitivity: ${s.quantity.kind} ${s.quantity.field}/${s.quantity.component}${s.unit ? ` (${s.unit})` : ''}`;
+    if (!s.available) return `<h3>${escape(title)}</h3><p>${escape(s.reason ?? 'Unavailable')}</p>`;
+    return sensitivityBarSvg(s)
+      + table(title, ['Parameter', 'Normalized effect', 'Share (%)', 'Range'], s.effects.map(e => [e.parameter, Number(e.effect.toPrecision(4)), `${(e.share * 100).toFixed(1)}%`, `${e.min} … ${e.max}`]))
+      + (s.findings.length ? `<ul>${s.findings.map(f => `<li>${escape(f)}</li>`).join('')}</ul>` : '');
+  }).join('');
+  const doeSurface = (comparison.responseSurfaces ?? []).map(rs => {
+    const title = `Response surface: ${rs.quantity.kind} ${rs.quantity.field}/${rs.quantity.component}${rs.unit ? ` (${rs.unit})` : ''}`;
+    if (!rs.available) return `<h3>${escape(title)}</h3><p>${escape(rs.reason ?? 'Unavailable')}</p>`;
+    return responseSurfaceSvg(rs)
+      + `<p><em>${escape(rs.note)}</em> R²=${escape(rs.rSquared?.toFixed(4))}, RMSE=${escape(rs.rmse !== null ? Number(rs.rmse.toPrecision(4)) : 'n/a')}.</p>`
+      + table(`${title} — residuals`, ['Study', ...rs.axes.map(a => a.parameter), 'Actual', 'Fitted', 'Residual'],
+        rs.residuals.map(r => [r.name, ...r.point, r.actual, Number(r.fitted.toPrecision(5)), Number(r.residual.toPrecision(4))]));
+  }).join('');
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Variant comparison — ${escape(comparison.parentName)}</title><style>body{font:15px system-ui;max-width:1100px;margin:2rem auto;padding:0 1rem;color:#222}table{border-collapse:collapse;width:100%;margin:1rem 0}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}li{margin:.3rem 0}</style><h1>Variant comparison: ${escape(comparison.parentName)}</h1><p>Study type: ${escape(comparison.classification)}</p><h2>Runs</h2><table><thead><tr><th>Study</th><th>Process</th><th>Variation</th><th>Convergence</th><th>Elapsed</th><th>Input differences</th></tr></thead><tbody>${rowHtml}</tbody></table><h2>Setting changes</h2><ul>${changesHtml || '<li>No setting changes</li>'}</ul><h2>Compatible scalar quantities</h2><table><thead><tr><th>Definition</th><th>Unit</th><th>Values by row</th></tr></thead><tbody>${quantityHtml || '<tr><td colspan="3">No selected quantities</td></tr>'}</tbody></table><ul>${comparison.findings.map(finding => `<li>${escape(finding)}</li>`).join('')}</ul>${swept}${doeSensitivity}${doeSurface}${resources}${sensitivity}${jsonTwin(comparison)}</html>`;
 }

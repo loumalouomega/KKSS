@@ -1103,4 +1103,57 @@ describe('goal-seek iterates', () => {
     expect(await invoke('goal_seek_next', { ...spec, start: out.start, iterates: out.iterates })).toMatchObject({ kind: 'stopped' });
     expect(await invoke('goal_seek_next', { ...spec, start: 2, iterates: [] })).toEqual({ kind: 'next', x: 2 });
   });
+
+  it('previews deterministic space-filling sweeps and computes variants_sensitivity', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const resultFile = path.join(root, '.kkss', 'runs', 'run-0', 'result.vtu');
+    await fs.mkdir(path.dirname(resultFile), { recursive: true });
+    await fs.writeFile(resultFile, '<VTKFile>0</VTKFile>');
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'DoE', source: geometry }) as Study;
+    const lhs = await invoke('queue_parameter_sweep_preview', {
+      studyId: study.id, reuseMesh: false, sampling: 'latinHypercube', count: 6, seed: 11,
+      parameters: [{ path: 'values.problem.timeStep', min: 0.01, max: 0.1 }, { path: 'values.problem.endTime', min: 1, max: 5 }],
+    }) as { previewId: string; runCount: number; expansion: { sampling: string; count: number; seed: number } };
+    expect(lhs.runCount).toBe(6);
+    expect(lhs.expansion).toMatchObject({ sampling: 'latinHypercube', count: 6, seed: 11 });
+    await expect(invoke('queue_parameter_sweep_preview', {
+      studyId: study.id, reuseMesh: false, sampling: 'sobol', mode: 'grid', count: 4,
+      parameters: [{ path: 'values.problem.timeStep', min: 0.01, max: 0.1 }],
+    })).rejects.toThrow(/not both/);
+
+    const store = service.store();
+    const ref = reference(root, resultFile, await fileRevision(resultFile));
+    const source = reference(root, geometry, await fileRevision(geometry));
+    await store.update(p => {
+      const parent = p.studies[0];
+      parent.caseSettings = { load: 1 };
+      const mkRun = (s: Study, id: string, val: number): Run => ({
+        id, studyId: s.id, sourceRevision: source.revision, meshRevision: 'm', settings: s.caseSettings,
+        directory: `.kkss/runs/${id}`, state: 'succeeded', startedAt: 1, finishedAt: 2,
+        artifacts: [{ role: 'result', ownerId: id, reference: ref }],
+        evidence: { quantities: [{ field: 'DISPLACEMENT', kind: 'Nodal', component: 'X', region: 'Tip', time: 1, reduction: 'max', unit: 'm', value: val, runId: id, source: ref }] } as Evidence,
+      });
+      parent.runs.push(mkRun(parent, 'run-0', 10));
+      for (const load of [2, 3, 4, 5]) {
+        const child = duplicateStudy(parent, `load=${load}`, true, { load });
+        child.runs.push(mkRun(child, `run-${load}`, 10 * load));
+        p.studies.push(child);
+      }
+    });
+    const sens = await invoke('variants_sensitivity', { studyId: study.id }) as {
+      sensitivity: { available: boolean; rSquared: number; effects: { parameter: string; effect: number }[] }[];
+      responseSurfaces: { available: boolean; rSquared: number }[];
+    };
+    expect(sens.sensitivity[0].available).toBe(true);
+    expect(sens.sensitivity[0].rSquared).toBeCloseTo(1, 8);
+    expect(sens.sensitivity[0].effects[0]).toMatchObject({ parameter: 'load' });
+    expect(sens.sensitivity[0].effects[0].effect).toBeCloseTo(30, 8);
+    expect(sens.responseSurfaces[0].available).toBe(true);
+    expect(sens.responseSurfaces[0].rSquared).toBeCloseTo(1, 8);
+  });
 });

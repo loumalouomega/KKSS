@@ -40,7 +40,9 @@ import { makeReview, reviewHtml } from './review';
 import { compareVariants, comparisonHtml } from './comparison';
 import { GEOMETRY_ROW_CAP, geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from './geometrySweep';
 import { parameterTables } from './parameterTable';
-import { expandSweep, parseSweepMode, type SweepMode } from './sweepExpansion';
+import { computeSensitivity, type SensitivityResult } from './sensitivity';
+import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
+import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, type CarryOverReport } from './regionReferences';
 export interface WorkflowDeps {
   root(): string | undefined;
@@ -664,7 +666,13 @@ export class WorkflowService {
     }));
     const comparison = compareVariants(parent, candidates);
     const tables = parameterTables(comparison, studies);
-    if (tables.some(table => table.parameters.length)) comparison.parameterTables = tables;
+    if (tables.some(table => table.parameters.length)) {
+      comparison.parameterTables = tables;
+      const sensitivity = tables.map(table => computeSensitivity(table));
+      if (sensitivity.some(s => s.available || s.validRows > 0)) comparison.sensitivity = sensitivity;
+      const responseSurfaces = tables.map(table => computeResponseSurface(table));
+      if (responseSurfaces.some(rs => rs.available)) comparison.responseSurfaces = responseSurfaces;
+    }
     return { store, comparison };
   }
   private async invokeMcp(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -818,11 +826,19 @@ export class WorkflowService {
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runCount: built.length, reuseMesh: false, summary, expansion: { mode, count: expansion.count, summary: expansion.summary }, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, geometry: study.geometry })) };
   }
-  private async previewParameterQueue(studyId: string, reuseMesh: boolean, parameters: { name: string; values: Json[] }[], mode: SweepMode = 'grid'): Promise<Record<string, unknown>> {
-    for (const parameter of parameters) {
-      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/.test(parameter.name)) throw new Error('Parameter path must use dotted object keys.');
+  private async previewParameterQueue(
+    studyId: string,
+    reuseMesh: boolean,
+    parameters: { name: string; values: Json[] }[],
+    mode: SweepMode = 'grid',
+    sampled?: { parameters: SweepBoundParameter[]; sampling: SweepSampling; count: number; seed?: number },
+  ): Promise<Record<string, unknown>> {
+    const names = sampled ? sampled.parameters.map(p => p.name) : parameters.map(p => p.name);
+    for (const name of names) {
+      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/.test(name)) throw new Error('Parameter path must use dotted object keys.');
     }
-    const expansion = expandSweep(parameters, mode);
+    const sampledExpansion = sampled ? expandSampledSweep(sampled.parameters, sampled.sampling, sampled.count, sampled.seed) : undefined;
+    const expansion = sampledExpansion ?? expandSweep(parameters, mode);
     const project = await this.store().read();
     if (!project) throw new Error('Create a study before planning variants.');
     const source = this.study(project, studyId);
@@ -847,7 +863,12 @@ export class WorkflowService {
     });
     const preview = await this.previewVariantQueue(studyId, reuseMesh, rows);
     if (Array.isArray(preview.summary)) preview.summary = [`Sweep: ${expansion.summary} (cap 50, shown before anything is persisted)`, ...preview.summary as string[]];
-    return { ...preview, expansion: { mode, count: expansion.count, summary: expansion.summary } };
+    return {
+      ...preview,
+      expansion: sampledExpansion
+        ? { sampling: sampledExpansion.sampling, count: sampledExpansion.count, seed: sampledExpansion.seed, summary: sampledExpansion.summary }
+        : { mode, count: expansion.count, summary: expansion.summary },
+    };
   }
   private async enqueuePreview(previewId: string): Promise<{ planRevision: string; tasks: Task[] }> {
     const preview = this.previews.get(previewId);
@@ -1616,11 +1637,33 @@ export class WorkflowService {
           if (typeof args.reuseMesh !== 'boolean' || !Array.isArray(args.rows) || args.rows.some(row => !object(row) || typeof row.name !== 'string' || !object(row.settings))) throw new Error('Choose mesh reuse and provide explicit variant rows.');
           return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[]);
         }),
-      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths and values into a concrete paused-queue plan of up to 50 rows. Give either parameterPath + values (one parameter), or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists, row i takes value i of each). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs.',
+      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs.',
         { studyId: str, reuseMesh: { type: 'boolean' }, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
-          parameters: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'object', properties: { path: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} } }, required: ['path', 'values'], additionalProperties: false } },
-          mode: { enum: ['grid', 'paired'] } }, ['studyId', 'reuseMesh'], args => {
+          parameters: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', properties: { path: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} }, min: { type: 'number' }, max: { type: 'number' } }, required: ['path'], additionalProperties: false } },
+          mode: { enum: ['grid', 'paired'] },
+          sampling: { enum: ['latinHypercube', 'sobol'] },
+          count: { type: 'integer', minimum: 1, maximum: 50 },
+          seed: { type: 'integer' } }, ['studyId', 'reuseMesh'], args => {
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose mesh reuse and provide parameter values.');
+          const sampling = parseSweepSampling(args.sampling);
+          if (sampling) {
+            if (args.mode !== undefined) throw new Error('Give either mode or sampling, not both.');
+            if (args.parameterPath !== undefined || args.values !== undefined) throw new Error('Space-filling sampling requires parameters: [{path, min, max}].');
+            if (!Array.isArray(args.parameters)) throw new Error('Space-filling sampling requires parameters: [{path, min, max}].');
+            if (typeof args.count !== 'number' || !Number.isInteger(args.count)) throw new Error('Space-filling sampling requires an integer count (1–50).');
+            if (args.seed !== undefined && (typeof args.seed !== 'number' || !Number.isInteger(args.seed))) throw new Error('seed must be an integer.');
+            const bounds: SweepBoundParameter[] = args.parameters.map(entry => {
+              if (!object(entry) || typeof entry.path !== 'string' || typeof entry.min !== 'number' || typeof entry.max !== 'number') {
+                throw new Error('Each sampled parameter needs path, min, and max.');
+              }
+              if (entry.values !== undefined) throw new Error('Sampled parameters take min and max, not values.');
+              return { name: entry.path, min: entry.min, max: entry.max };
+            });
+            return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, [], 'grid', {
+              parameters: bounds, sampling, count: args.count, ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
+            });
+          }
+          if (args.count !== undefined || args.seed !== undefined) throw new Error('count and seed are only used with sampling ("latinHypercube" or "sobol").');
           if (args.parameters !== undefined && (args.parameterPath !== undefined || args.values !== undefined)) throw new Error('Give either parameters or parameterPath + values, not both.');
           const parameters = args.parameters !== undefined
             ? (Array.isArray(args.parameters) ? args.parameters.map(entry => {
@@ -1713,6 +1756,27 @@ export class WorkflowService {
         await writeFileAtomic(htmlFile, comparisonHtml(comparison));
         return { jsonFile, htmlFile, findings: comparison.findings };
       }),
+      tool('variants_sensitivity', 'Read-only: compute main-effect linear sensitivity (normalized [0, 1] parameter slopes and R²) and optional 1D/2D quadratic response-surface interpolation for a variant group. Missing values are excluded and counted; fewer than parameters + 2 valued rows returns "not enough runs", never a number. Response surfaces are labelled as interpolations of solved runs only.',
+        { studyId: str, field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: str, region: str, reduction: str, time: { type: 'number' },
+          axes: { type: 'array', minItems: 1, maxItems: 2, items: str } }, ['studyId'], async args => {
+          const { comparison } = await this.buildVariantComparison(text(args, 'studyId'));
+          const tables = comparison.parameterTables ?? [];
+          const filtered = tables.filter(t =>
+            (args.field === undefined || t.quantity.field === args.field)
+            && (args.kind === undefined || t.quantity.kind === args.kind)
+            && (args.component === undefined || t.quantity.component === args.component)
+            && (args.region === undefined || t.quantity.region === args.region)
+            && (args.reduction === undefined || t.quantity.reduction === args.reduction)
+            && (args.time === undefined || t.quantity.time === args.time)
+          );
+          const axes = Array.isArray(args.axes) ? args.axes.filter((a): a is string => typeof a === 'string') : undefined;
+          return {
+            parentStudyId: comparison.parentStudyId,
+            parentName: comparison.parentName,
+            sensitivity: filtered.map(t => computeSensitivity(t)),
+            responseSurfaces: filtered.map(t => computeResponseSurface(t, axes)),
+          };
+        }),
       tool('project_pack', 'Pack the project (.kkss/project.json plus every project-contained source, mesh, case input and, with includeRuns, run files) into one archive with SHA-256 hashes. External references are listed, never packed.', { outputPath: str, includeRuns: { type: 'boolean' } }, ['outputPath'], args => this.projectPack(args)),
       tool('project_unpack', 'Unpack a project archive into an empty destination folder after verifying every hash. Damaged or missing members are reported; nothing existing is overwritten and external references missing on this machine are returned as unresolvedExternal (studyId, role, path); a missing study source is repointed with app__study_relink_source once the unpacked folder is the selected project.', { archivePath: str, destination: str }, ['archivePath', 'destination'], args => this.projectUnpack(args)),
       tool('goal_seek_next', 'Read-only, stateless goal-seek step. Give the target, relTolerance, lower/upper bounds, maxStep, initialStep, maxSolves and the iterates solved so far ({x, y, state}; take y from app__variants_compare parameterTables, null if missing). Returns reached, next (the value to run next as a one-value app__queue_parameter_sweep_preview), stopped (an iterate failed, was uncertain or had no value) or notReached. It never solves anything and never interpolates an answer.',
