@@ -44,7 +44,7 @@ FROM ghcr.io/astral-sh/uv:0.12.10 AS uv-binary
 # Then: docker compose up --build   →   http://localhost:6080/
 
 # ---------------------------------------------------------------- builder ---
-FROM node:20-bookworm AS builder
+FROM node:22-bookworm AS builder
 
 WORKDIR /kkss
 

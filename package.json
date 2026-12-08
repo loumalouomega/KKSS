@@ -12,7 +12,7 @@
   },
   "main": "out/main.js",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "submodules:install": "npm ci --prefix cad && npm ci --prefix mesh",
@@ -96,6 +96,11 @@
     "minimatch@^10.2.5": "^11.0.10",
     "node-gyp": {
       "undici": "^6.28.1"
+    },
+    "@electron/asar": "^4.3.4",
+    "tar": "^8.1.5",
+    "temp": {
+      "rimraf": "^6.1.4"
     }
   },
   "allowScripts": {
