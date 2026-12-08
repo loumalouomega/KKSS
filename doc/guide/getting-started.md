@@ -424,7 +424,7 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | `Ctrl+E` | Export |
 | `Ctrl+Alt+S` / `Ctrl+Alt+O` | Save / Load a problem archive (Post-Processing) |
 | `Ctrl+Alt+R` | Reload the focused document from disk, replaying applied edits (Post-Processing) |
-| `Ctrl+Z` / `Ctrl+Shift+Z` | **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation; disabled on a CAD tab (use the Edits panel) |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation, a Pre-Processing tab its last edit (never past a save) |
 | `Ctrl+Alt+Z` / `Ctrl+Alt+Shift+Z` | Undo / Redo a mesh operation (Post-Processing); kept for one release beside `Ctrl+Z` |
 | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` | **Edit ▸ Cut / Copy / Paste / Select All** in whichever text field has focus (`Cmd` on macOS, where they only work through this menu) |
 | `Ctrl+Alt+P` | Screenshot the current view to PNG |

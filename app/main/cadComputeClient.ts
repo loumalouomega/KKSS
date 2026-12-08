@@ -280,6 +280,8 @@ export const cadCompute = {
   resolveBucketSelector: rpc<typeof entityFacts.resolveBucketSelector>("resolveBucketSelector"),
   synthesizeSelector: rpc<typeof entityFacts.synthesizeSelector>("synthesizeSelector"),
   resolvePartSelectors: rpc<typeof entityFacts.resolvePartSelectors>("resolvePartSelectors"),
+  // cad 3.45.0's face grow / similar selection.
+  selectEntitiesBRep: rpc<typeof entityFacts.selectEntitiesBRep>("selectEntitiesBRep"),
   hitTest: rpc<typeof hitTestService.hitTest>("hitTest"),
 
   // ---- Mesh health, primitives, region fitting --------------------------

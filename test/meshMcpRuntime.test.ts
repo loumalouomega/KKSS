@@ -86,6 +86,14 @@ it.skipIf(!fs.existsSync(server))('bundled mesh MCP preserves selection, edits a
     const graph = await call('mesh_graph', { path: source, outputPath: graphFile });
     expect(JSON.stringify(graph)).toMatch(/bandwidth/i);
     expect(fs.existsSync(graphFile)).toBe(true);
+    // mesh 5.43.0: a weighted combination of the fixture with itself is written
+    // as a new mesh, and the section tools expose their optional .csv output.
+    for (const name of ['mesh_section_resultant', 'mesh_linearize_stress']) {
+      expect(tools.find(t => t.name === name)?.inputSchema.properties).toHaveProperty('outputPath');
+    }
+    const combined = path.join(dir, 'combined.mdpa');
+    await call('mesh_combine', { terms: [{ path: source, factor: 1 }, { path: source, factor: 2 }], outputPath: combined });
+    expect(fs.existsSync(combined)).toBe(true);
     const capabilities = await call('mesh_capabilities');
     expect(JSON.stringify(capabilities)).toContain('vtk');
     expect(capabilities.exportFidelity.version).toBe(2);
@@ -93,7 +101,7 @@ it.skipIf(!fs.existsSync(server))('bundled mesh MCP preserves selection, edits a
     // mesh 5.40.0 (meshio++ 20.1): the graded tetrahedral remesher is live in
     // the staged tree, and the kernel list names its new companions.
     expect(capabilities.operations.available).toEqual(expect.arrayContaining([expect.stringMatching(/^adaptVolume/)]));
-    expect(capabilities.operations.available).toEqual(expect.arrayContaining([expect.stringMatching(/^computeNormals/), expect.stringMatching(/^decimateVolume/), expect.stringMatching(/^contactPairs/)]));
+    expect(capabilities.operations.available).toEqual(expect.arrayContaining([expect.stringMatching(/^computeNormals/), /* 5.43.0 folds decimateVolume into one entry */ expect.stringMatching(/^decimate .*volume/), expect.stringMatching(/^contactPairs/)]));
     // mesh 5.18.0: the partitioners are probed on real instantiations. The lean
     // build serves the Hilbert curve; KaHIP is linked only into the full
     // artifact, which is why the backend is named.

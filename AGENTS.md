@@ -339,7 +339,7 @@ resubmitted automatically.
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
   `@meshioplusplus/wasm` package (**20.1.0**, the version both submodules lock
-  and the one KKSS stages; cad 3.44.0 and mesh 5.42.0 declare `20.1.0`/`^20.1.0`,
+  and the one KKSS stages; cad 3.45.0 and mesh 5.43.0 declare `20.1.0`/`^20.1.0`,
   so the pairing is verified by `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`
   rather than by the pins agreeing — re-run both after either bump, and prefer
   re-aligning CAD over letting the skew grow;
@@ -1117,9 +1117,9 @@ resubmitted automatically.
   The one deliberate exception is **Edit** (`services/editMenu.ts`, pure template
   builders, tested in `test/editMenu.test.ts`): clipboard roles plus Undo/Redo
   routed by focus (`historyRoute`: a focused text field or the editor screen gets
-  the native command, a Post-Processing tab the mesh history, a CAD tab nothing,
-  so those items are disabled with the `noCadUndo` reason until CAD exposes an
-  embedder undo). The Window menu and, on macOS only, the application menu
+  the native command, a Post-Processing tab the mesh history, a CAD tab
+  `CadHost.dispatchHistory`, which posts the viewer's `undo`/`redo`; neither
+  viewer reports history state, so the items are never disabled). The Window menu and, on macOS only, the application menu
   live there too. Without roles, macOS Cmd+C/V/X/A/Z reach no text field.
 - **Chat sidebar: main process owns network + processes; MCP servers ship
   as-built.** `app/main/services/chat/` runs the LLM agent loop and spawns
@@ -1248,7 +1248,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 349-name key set, including the 110 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 354-name key set, including the 110 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is
@@ -1693,10 +1693,18 @@ CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
-discovery (current sets: 113 CAD + 66 mesh + 4 aggregation + 44 app-owned
-workflow tools; 349 policy rows with the PDF reader server's twelve).
+discovery (current sets: 114 CAD + 69 mesh + 4 aggregation + 45 app-owned
+workflow tools; 354 policy rows with the PDF reader server's twelve).
 
 **Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** cad's is a normal mapped registry row (default on both sides) plus `CAD_DEFAULT_KEYS.ribbon` and the `sendViewerDefaults` field. mesh's VS Code default is OFF but KKSS wants it ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so `kratos.preview.ribbon` is in `NOT_APPLICABLE` and KKSS has its own unmapped row (`meshViewer.ribbon`, store key `meshRibbon`, default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated page per load, and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
+
+**The cad 3.44.0 → 3.45.0 + mesh 5.42.0 → 5.43.0 jump (KKSS 2.42.0) needed two CAD host handlers, one setting, four policy rows, three theme variables and CAD Undo/Redo.**
+
+- **CAD host:** `resolveSelectorRequest` and `selectEntitiesRequest` are ported over `replayTail(effectiveEdits(), bakedThrough)` (a bucket query's op is re-based by the watermark); `selectEntitiesBRep` is bound in `cadComputeClient.ts`; `viewerDefaults` carries `keymap` (registry row `cadKeymap`, `stringMap`, an empty value unbinds). The new Part, plane and view fields round-trip through cad's own sidecar parsers.
+- **Mesh:** no host or shim code. The three new `kratos.mdpa.*` commands are registered only by mesh's `activate()`; the menu buttons act in the webview.
+- **Undo/Redo:** `CadHost.dispatchHistory` posts the viewer's existing `undo`/`redo` messages. The viewer reports no history state, so the items stay enabled. The rest of the 3.45.0 embedder contracts (command catalogue, selection, focused panel, camera) and mesh's are not wired.
+- **Policy: 114 CAD + 69 mesh + 4 mcp + 45 app + 110 kratos + 12 pdf = 354.** `select_entities` read; `mesh_section_resultant`/`mesh_linearize_stress` write and scoped; `mesh_combine` write and deliberately unscoped (nested source paths).
+- **Theme:** `--vscode-charts-blue`, `--vscode-charts-red`, `--vscode-contrastActiveBorder`. `cssRepair.mjs` is still needed.
 
 **The cad 3.43.0 → 3.44.0 + mesh 5.40.0 → 5.42.0 jump (Browser sketch rows and per-helper Origin eyes, Document-group tessellation row; per-case additional solver settings, Overridden condition badges, history-following dirty dot, Rust/WASM `mdpa-core`, formula name completion; KKSS 2.40.0) needed three host seams, one command route, one staged artifact, prompt text and docs — no new setting and no policy row.**
 

@@ -194,6 +194,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__check_interference: "read",
   cad__check_interference_all: "read",
   cad__resolve_selector: "read",
+  // cad 3.45.0: face grow / similar selection, facts only.
+  cad__select_entities: "read",
   cad__synthesize_selector: "read",
   cad__render_snapshot: "read",
   cad__render_ops_prefix: "read",
@@ -414,6 +416,11 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   mesh__case_estimate_timestep: "read",
   mesh__mesh_select: "write",
   mesh__mesh_probe: "write",
+  // mesh 5.43.0: the first two write a .csv only when given an outputPath;
+  // mesh_combine always writes the combined mesh.
+  mesh__mesh_section_resultant: "write",
+  mesh__mesh_linearize_stress: "write",
+  mesh__mesh_combine: "write",
   mesh__mesh_transform: "write",
   mesh__mesh_convert: "write",
   mesh__mesh_extract_submodelpart: "write",

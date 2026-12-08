@@ -345,7 +345,7 @@ export function installMenu(deps: MenuDeps): void {
   /**
    * Edit ▸ Undo/Redo. A focused text field (or the editor) gets the native
    * command, a Post-Processing tab drives the mesh operation history, and a
-   * CAD tab has no route yet (the item is disabled with its reason). On
+   * Pre-Processing tab the CAD edit history. On
    * Windows/Linux a menu accelerator only fires when the page did not consume
    * the key, so typing history is handled by the page itself; on macOS the
    * menu sees the key first, which is why this routes at all.
@@ -367,6 +367,8 @@ export function installMenu(deps: MenuDeps): void {
       if (focused && !focused.isDestroyed()) kind === "undo" ? focused.undo() : focused.redo();
     } else if (route === "mesh") {
       activeMeshHost()?.dispatchHistory(kind);
+    } else {
+      activeCadHost()?.dispatchHistory(kind);
     }
   };
 
@@ -649,7 +651,7 @@ export function installMenu(deps: MenuDeps): void {
         { role: "quit", label: t("Quit") },
       ],
     },
-    editMenu({ screen: () => main.screen(), history: (kind) => void routeHistory(kind) }) as Electron.MenuItemConstructorOptions,
+    editMenu({ history: (kind) => void routeHistory(kind) }) as Electron.MenuItemConstructorOptions,
     {
       label: t("&View"),
       submenu: [

@@ -284,6 +284,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
+| Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
 | Tessellation Quality | `cadPreview.tessellationQuality` | one of `draft`, `standard`, `fine` | `standard` | nextRun | `cadTessellationQuality` |
 | OpenSCAD Binary | `cadPreview.openscadBinary` | path | `openscad` | nextOpen | `cadOpenscadBinary` |
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
@@ -425,10 +426,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 45 | 19 | 26 | 0 |
-| `cad` | 113 | 50 | 63 | 59 |
+| `cad` | 114 | 51 | 63 | 59 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 66 | 25 | 41 | 33 |
+| `mesh` | 69 | 25 | 44 | 35 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (45)</summary>
@@ -483,7 +484,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (113)</summary>
+<details><summary><code>cad</code> (114)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -589,6 +590,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__screenshot_shape` | read | — |
 | `cad__search_standard_parts` | read | — |
 | `cad__segment_mesh_surface` | read | — |
+| `cad__select_entities` | read | — |
 | `cad__select_mesh_region` | read | — |
 | `cad__set_configuration` | write | paths: `path` |
 | `cad__set_edit_op_state` | write | paths: `path` |
@@ -731,7 +733,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (66)</summary>
+<details><summary><code>mesh</code> (69)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -758,6 +760,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_batch_transform` | write | paths: `paths`, `recipePath`, `outputDir` |
 | `mesh__mesh_capabilities` | read | — |
 | `mesh__mesh_check_tetrahedra` | read | — |
+| `mesh__mesh_combine` | write | — |
 | `mesh__mesh_compare` | write | paths: `pathA`, `pathB`, `outputPath` |
 | `mesh__mesh_contact_pairs` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_convert` | write | paths: `path`, `outputPath` |
@@ -775,6 +778,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_graph` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_info` | read | — |
 | `mesh__mesh_intersections` | read | — |
+| `mesh__mesh_linearize_stress` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_measure` | read | — |
 | `mesh__mesh_pack_series` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_periodic` | write | paths: `path`, `outputPath` |
@@ -782,6 +786,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_quality` | read | — |
 | `mesh__mesh_recover_flux` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_resample` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_section_resultant` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_select` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_size` | read | — |
 | `mesh__mesh_split` | write | paths: `path`, `outputDir` |

@@ -345,6 +345,17 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("Single-letter command keys in the viewer: E Extrude, R Revolve, F Fillet, C Chamfer, H Hole, M Move, S Shell, P Linear Pattern, Q Measure, and Shift+R to repeat the last command. Off by default; they never fire in a text field. Ctrl+K opens the command search regardless."),
     },
     {
+      id: "cadPreview.keymap",
+      label: t("Single-Key Shortcut Overrides"),
+      category: "CAD Viewer",
+      type: "stringMap",
+      storeKey: "cadKeymap",
+      default: {},
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "keymap" },
+      description: t("Overrides for the viewer's single-key shortcuts: a command id (such as extrude, fillet or measure-toggle) as the name and one character as the value, or an empty value to unbind it. The keyboard shortcuts sheet (?) reports unknown ids and duplicate keys."),
+    },
+    {
       id: "cadPreview.tessellationQuality",
       label: t("Tessellation Quality"),
       category: "CAD Viewer",

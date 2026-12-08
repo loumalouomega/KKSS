@@ -5,6 +5,14 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.42.0] - 2026-12-08
+
+- chore: update **CAD-Preview to 3.45.0** and **mesh to 5.43.0** (meshio++ stays 20.1.0). CAD adds viewport-editable refinement regions, Part material/role/axes, cylindrical and spherical coordinate systems, several section planes and a section box, entity id labels, selection by id list, face grow/similar selection and simulation role glyphs. Mesh adds load-case combinations and envelopes, section resultants and stress linearisation, mode-shape animation, view templates, derived flow quantities, tensor invariants, temporal statistics and spectra, and pyramid quality metrics.
+- feat: **Edit ▸ Undo / Redo now works on CAD tabs** (`Ctrl+Z` / `Ctrl+Shift+Z`), one edit-history step per request; a focused text field keeps its own undo.
+- feat: **Single-Key Shortcut Overrides** setting (`cadPreview.keymap`).
+- feat: four new assistant tools: `select_entities` (read), `mesh_section_resultant`, `mesh_linearize_stress` and `mesh_combine` (each asks first); 354 policy rows.
+- chore: agent skills moved from `.claude/skills` to `.agents/skills`, and the submodule-integration skill updated.
+
 ## [2.41.0] - 2026-12-01
 
 - feat: **live log, convergence and resource readout for queued solves.** Home's **Run output** panel displays a bounded 100 kB display-only tail of `stdout.log` (polled every 2 s while visible; remote solves read incrementally by byte offset over SSH via `remoteTailCommand`), the latest versioned convergence record (`step N, residual R`), and live solver process-tree CPU time and resident memory verified against the receipt's `startedAt` timestamp. Stdout remains display-only and never establishes convergence.
@@ -462,6 +470,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.42.0]: https://github.com/loumalouomega/KKSS/compare/v2.41.0...v2.42.0
 [2.41.0]: https://github.com/loumalouomega/KKSS/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/loumalouomega/KKSS/compare/v2.39.0...v2.40.0
 [2.39.0]: https://github.com/loumalouomega/KKSS/compare/v2.38.0...v2.39.0

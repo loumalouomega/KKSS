@@ -69,6 +69,16 @@ Post-Processing uses the same layout as [Pre-Processing](/guide/cad-mode#reading
 
 > The viewer's toolbar is **Reset · Pan · Quality · Field · Find · Inspect · Plots · Selection · View ▾ · Advanced ▾**: display toggles and Screenshot/Record live in **View ▾**; analysis/export/camera tools live in **Advanced ▾**. Clip is in the nav card. KKSS hides the extension's File pill and exposes file actions in the native **File** menu, including Import Mesh, grouped exports, Scientific Plot Builder, Save/Load Problem, Export Data Table, Pack Time Series and Undo/Redo (`Ctrl+Alt+Z` / `Ctrl+Alt+Shift+Z`, not the text editor's plain undo shortcuts).
 
+### Mesh Preview 5.43 additions
+
+All three panels are under **Advanced ▾**:
+
+- **Section resultant & linearisation…** integrates the traction on a cut plane (force and moment per SubModelPart) or splits the stress along a two-point path into membrane, bending and peak parts, with CSV export.
+- **Load combinations & envelopes…** shows a weighted combination or a max/min envelope of results on the same mesh. A different mesh is refused, and superposition holds only for linear analyses.
+- **Mode animation…** sweeps a vector result as a mode shape and views real/imaginary pairs as amplitude, phase or the value at a phase. It is display only.
+
+Also new: derived flow quantities (vorticity, Q-criterion, λ₂, pressure coefficient, wall shear), tensor invariants and principal directions, temporal statistics and frequency spectra, pyramid quality metrics, and an undoable surface/volume **decimate**. The assistant has `mesh_section_resultant`, `mesh_linearize_stress` and `mesh_combine`; each asks before running.
+
 ### Mesh Preview 5.41–5.42 additions
 
 - **Additional solver settings per case.** The Solution stage ends with an **Additional settings** card holding one raw JSON box per solver document (`ProjectParameters.json`, or the three coupled documents of a CoSimulation case). Each box is merged last into that document with JSON Merge Patch rules — objects merge, other values replace and `null` removes — and never touches the materials files or the driver. Empty boxes leave every built-in's output byte-identical; the text lives in the case state, so a half-typed value survives a reload. A malformed patch, a non-object or an unknown document name refuses Generate with the document and a line/column. Preflight lists each added path as information and each path the form already writes as a warning; `case_validate` returns the overridden paths as `overrides`, `problemtype_describe` lists the valid names as `solverDocuments`, and `case_generate`/`case_write_state` accept the map as `additionalSettings`. The patch is recorded in the preparation record and reported by `case_compare` as a setting difference.

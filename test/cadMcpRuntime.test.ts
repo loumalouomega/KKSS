@@ -41,6 +41,14 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       expect(draftFacts.faceCount).toBeGreaterThan(0);
       expect(draftFacts.counts.zeroDraft).toBeGreaterThan(0);
 
+      // cad 3.45.0: grow from one face of the block at 0 degrees (the seed only)
+      // and across every edge (all six faces).
+      const seed = await client.callTool({ name: "select_entities", arguments: { path: model, growFrom: "face-0", maxAngleDeg: 0 } });
+      expect(seed.isError, JSON.stringify(seed.content)).not.toBe(true);
+      expect(JSON.parse((seed.content as Array<{ type: string; text?: string }>).find(c => c.type === "text")!.text!).entityIds).toEqual(["face-0"]);
+      const grown = await client.callTool({ name: "select_entities", arguments: { path: model, growFrom: "face-0", maxAngleDeg: 180 } });
+      expect(JSON.parse((grown.content as Array<{ type: string; text?: string }>).find(c => c.type === "text")!.text!).count).toBe(6);
+
       // cad 3.30.0's kernel-free B-rep -> surface mesh, through the staged
       // full meshio++ artifact: block.stp closes with no open edges.
       const surface = path.join(dir, "block-surface.stl");
