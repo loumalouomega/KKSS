@@ -113,6 +113,8 @@ describe("scope table", () => {
       "mesh__case_run",
       "mesh__case_run_quantity",
       "mesh__case_stop",
+      // mesh 5.43.0: its source meshes are nested objects, so no row accounts for them.
+      "mesh__mesh_combine",
       // mesh 5.39.0: its `options` can carry a stepPath, so no row accounts for every path.
       "mesh__mesh_fit_cad_iterate",
       "mesh__plot_dataset",

@@ -286,6 +286,7 @@ export const CAD_DEFAULT_KEYS = {
   singleKeyCommands: cadKey("singleKeyCommands"),
   navigationPreset: cadKey("navigationPreset"),
   ribbon: cadKey("ribbon"),
+  keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
   openscadBinary: cadKey("openscadBinary"),
   openscadBackend: cadKey("openscadBackend"),
@@ -906,6 +907,14 @@ export class CadHost {
   }
 
   /** Opens `fsPath` in this mode's view (replaces any current document). */
+  /**
+   * Edit ▸ Undo/Redo on a CAD tab: the history lives in the webview's edits
+   * model, which saves the result back through `editsChanged`.
+   */
+  dispatchHistory(action: "undo" | "redo"): void {
+    if (this.doc) this.post({ type: action });
+  }
+
   openPath(fsPath: string): void {
     this.disposeSession();
     this.doc = { path: fsPath, route: routeFile(fsPath) };
@@ -2466,6 +2475,79 @@ export class CadHost {
       return;
     }
 
+    // cad 3.45.0: re-resolve a pinned selector query, and grow a face selection
+    // or find similar faces. Both are read-only kernel queries over the same
+    // replay tail the displayed geometry was built from.
+    if (msg.type === "resolveSelectorRequest") {
+      const epoch = this.epoch;
+      try {
+        const format = this.requireBRep("Selector re-resolution requires a B-rep source.");
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const tailEdits = replayTail(this.effectiveEdits(), this.currentBakedThrough);
+        let query = msg.query;
+        if (query.source.kind === "bucket") {
+          // The query addresses the persistent history; the kernel sees the tail.
+          const replayOp = query.source.op - this.currentBakedThrough;
+          if (!Number.isInteger(replayOp) || replayOp < 0 || replayOp >= tailEdits.length) {
+            throw new Error(`Selector op ${query.source.op} is outside the replayable edit tail.`);
+          }
+          query = { ...query, source: { ...query.source, op: replayOp } };
+        }
+        const resolved = await cadCompute.resolveBucketSelector(
+          this.runtimePath,
+          src.bytes,
+          src.format as OcctSourceFormat,
+          tailEdits,
+          query
+        );
+        if (epoch !== this.epoch) return;
+        this.post({ type: "resolveSelectorResult", requestId: msg.requestId, entityIds: resolved.ids });
+      } catch (err) {
+        if (epoch === this.epoch) {
+          this.post({ type: "resolveSelectorError", requestId: msg.requestId, message: (err as Error).message });
+        }
+      }
+      return;
+    }
+
+    if (msg.type === "selectEntitiesRequest") {
+      const epoch = this.epoch;
+      try {
+        const format = this.requireBRep("Face grow / similarity selection requires a B-rep source.");
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const result = await cadCompute.selectEntitiesBRep(
+          this.runtimePath,
+          src.bytes,
+          src.format as OcctSourceFormat,
+          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          msg.mode === "grow"
+            ? { growFrom: msg.entityId, maxAngleDeg: msg.maxAngleDeg }
+            : { similarTo: msg.entityId }
+        );
+        if (epoch !== this.epoch) return;
+        this.post({
+          type: "selectEntitiesReply",
+          requestId: msg.requestId,
+          entityIds: result.entityIds,
+          ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+        });
+      } catch (err) {
+        if (epoch === this.epoch) {
+          this.post({
+            type: "selectEntitiesReply",
+            requestId: msg.requestId,
+            entityIds: [],
+            error: (err as Error).message,
+          });
+        }
+      }
+      return;
+    }
+
     if (msg.type === "selectorSynthesizeRequest") {
       // The Edits panel's "Pin query" row. The webview sends the whole picked
       // set in one round trip and the host answers per id, so one refusal never
@@ -3699,6 +3781,7 @@ export class CadHost {
         // cad 3.44.0: the Browser's Document group shows the tessellation
         // quality and re-reads it from `viewerDefaults` on every geometry post.
         tessellationQuality: stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality),
+        keymap: stateStore.get(CAD_DEFAULT_KEYS.keymap),
       }),
     });
   }

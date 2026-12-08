@@ -21,11 +21,12 @@ git status --short
 git submodule status                    # old gitlinks
 git -C cad describe --tags --always
 git -C mesh describe --tags --always
-grep -n "declare \`20.1.0\`" CLAUDE.md   # meshio++ pin prose
+grep -n "meshioplusplus/wasm" cad/package.json mesh/package.json   # shared tree
+grep -n "meshio++ (extended mesh formats)" -A3 AGENTS.md          # pin prose
 ```
 
 Note the current app version (`package.json`), the last integration entry in
-`CLAUDE.md` (**Verified submodule integration**), and the previous integration
+`AGENTS.md` (**Verified submodule integration**), and the previous integration
 commit (`git log --oneline --grep="integrate CAD"`). Use it as the exemplar.
 
 ## 2. Move the gitlinks and install
@@ -72,6 +73,25 @@ Read the upstream `CHANGELOG.md` for both. Classify each change:
 - **Upstream defect** — CSS/markup repairs (`tools/lib/cssRepair.mjs`) stay
   until the gitlink moves past the fix; verify against the new tree.
 
+Run these cheap gates **right after the gitlink move**, before reading further
+diffs; together they find most of the work:
+
+```bash
+node tools/check-theme-vars.mjs   # new --vscode-* / --ds-* variables
+npx vitest run settingsRegistry chatToolPolicy webviewPages
+```
+
+The tool-name test reads `cad/src/mcpServer.ts` and `mesh/src/mcp/register.ts`,
+so it names every unclassified tool. Do not count new tools from the changelog:
+it can omit some.
+
+Before adding a shim case for a new command, check it is **reachable**: commands
+registered only in the submodule's `activate()` are never run here, and their
+menu buttons usually act inside the webview.
+
+Also read the changelog for contracts that unblock `doc/roadmap.md` items marked
+*needs upstream*, and ask whether to include them in the same PR.
+
 ## 4. Port the host seams
 
 - **CAD** (`app/main/cadHost.ts`): forward new fields from the compute result;
@@ -110,7 +130,7 @@ Update, in this order:
 1. `README.md` and `doc/index.md` feature blurbs.
 2. `doc/guide/cad-mode.md` / `doc/guide/mesh-mode.md` for user-visible changes;
    `doc/guide/development.md` for staging checks, CSS notes and version skew.
-3. `CLAUDE.md`: the meshio++ pin sentence and a new **Verified submodule
+3. `AGENTS.md`: the meshio++ pin sentence and a new **Verified submodule
    integration** entry above the previous one, naming the host seams, policy
    arithmetic and any retained workaround.
 4. `npm version <x.y.z> --no-git-tag-version` (minor for an integration bump),
@@ -123,7 +143,8 @@ npm run build          # submodules first: stages new artifacts
 npm run typecheck
 npm test
 npm run check:packaging
-npm run smoke          # env -u ELECTRON_RUN_AS_NODE DISPLAY=:0 on WSLg
+npm run smoke          # env -u ELECTRON_RUN_AS_NODE; needs a display or xvfb-run
+npm run e2e
 npm run docs:build
 ```
 
@@ -136,6 +157,7 @@ screenshots with `npm run docs:screenshots` if viewer markup changed.
 ## 8. Commit and PR
 
 ```bash
+git status --short; git -C cad status --short; git -C mesh status --short
 git add -A
 git commit -m "feat: integrate CAD-Preview <cad> and mesh <mesh> (meshio++ <ver>)"
 git push -u origin feat/submodules-cad-<a>-mesh-<b>
@@ -155,5 +177,13 @@ version bump. Link the session to the PR with the openchamber tool.
 - A new beside-`main.js` tree that is copied but not preflighted fails only at
   runtime (or silently falls back to TypeScript) — assert the reported backend
   in `test/meshMcpRuntime.test.ts`.
+- `npm run submodules:install` must follow the gitlink move, or the build
+  silently uses the old `node_modules`.
+- A capability string asserted in `test/meshMcpRuntime.test.ts` can be renamed or
+  merged upstream; check the kernel is still there before changing the pattern.
+- `test/docsReference.test.ts` fails after any settings or policy change until
+  `UPDATE_DOCS_REFERENCE=1 npx vitest run docsReference` regenerates the page.
+- A shell `echo` containing `->` redirects into a stray file inside the
+  submodule; check `git -C cad status` and `git -C mesh status` before staging.
 - A tag bump without `npm run package --prefix mesh` leaves the old
   `out/meshio/` in place and the MCP runtime tests keep passing against it.

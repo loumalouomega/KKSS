@@ -261,7 +261,7 @@ async function sessionCadMeshiopp() {
     // the collapsed Advanced settings group.
     await page.locator(".meshing-section-header", { hasText: "Advanced settings" }).click();
     await sleep(250);
-    const sizeMax = page.locator('#meshing-panel label.meshing-field', { hasText: 'Size max' }).locator('input');
+    const sizeMax = page.locator('#meshing-panel label.ui-field', { hasText: 'Size max' }).locator('input');
     await sizeMax.fill('2');
     await sizeMax.press('Tab');
     await page.evaluate(() => {

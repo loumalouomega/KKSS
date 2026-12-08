@@ -17,8 +17,8 @@ npm run build                # submodule bundles → app bundles → HTML gen �
 
 ## Launching under this environment
 
-`xvfb-run` is **not installed** here. This box is WSL2 with **WSLg**, which
-already exposes a real X display — use it directly instead of xvfb:
+Use `xvfb-run -a` when it is installed. Without it, run on a real X/Wayland
+display (check `echo $DISPLAY`; WSLg exposes `:0`):
 
 ```bash
 env -u ELECTRON_RUN_AS_NODE DISPLAY=:0 node tools/smoke.e2e.mjs
