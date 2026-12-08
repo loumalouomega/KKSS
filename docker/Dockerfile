@@ -54,6 +54,9 @@ WORKDIR /kkss
 COPY package.json package-lock.json ./
 COPY cad/package.json cad/package-lock.json ./cad/
 COPY mesh/package.json mesh/package-lock.json ./mesh/
+# node-gyp's tar compatibility package (package.json overrides.node-gyp.tar);
+# npm ci links it, so it must exist before the install.
+COPY tools/deps/node-gyp-tar/ ./tools/deps/node-gyp-tar/
 # The trailing install.js run forces the Electron binary download into
 # node_modules/electron/dist at build time — npm ci alone can leave it out, and
 # electron-builder needs it to assemble the packaged app below.

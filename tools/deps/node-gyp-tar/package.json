@@ -1,0 +1,11 @@
+{
+  "name": "tar",
+  "version": "8.1.5-kkss.1",
+  "private": true,
+  "description": "tar 8 plus the streaming tar.extract() form node-gyp still uses. Build-time only; see README.md.",
+  "license": "AGPL-3.0-or-later",
+  "main": "index.js",
+  "dependencies": {
+    "tar": "^8.1.5"
+  }
+}
