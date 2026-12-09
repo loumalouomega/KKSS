@@ -716,7 +716,13 @@ resubmitted automatically.
   entry** (embedded terminal, `app/main/services/terminal.ts`). It is N-API:
   never add an electron-rebuild step — Windows/macOS use its npm-shipped
   prebuilds, Linux compiles during `npm ci` (keep its `allowScripts` entry in
-  package.json or the binaries never materialize). It stays `external` in
+  package.json or the binaries never materialize). That compile runs the
+  hoisted `node-gyp` (via `@electron/rebuild`), which pipes the downloaded
+  Node headers into a file-less `tar.extract()` that tar 8 removed; tar 7 is
+  vulnerable, so `overrides.node-gyp.tar` points at the in-repo
+  `tools/deps/node-gyp-tar` (tar 8 + that one streaming form, copied into the
+  Docker image before `npm ci`; `test/nodeGypTarShim.test.ts`). Never pin
+  node-gyp back to tar 7. It stays `external` in
   esbuild's mainConfig and ships via the node-pty `files` rules in
   electron-builder.yml. Release CI builds on one runner per OS/arch because
   of it. **Never add a `files` list under `win:`** — a per-platform files
