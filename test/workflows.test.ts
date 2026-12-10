@@ -8,7 +8,7 @@ import { checkEnvironment, manualLaunchAvailability, PROBE_SCRIPT, type Probe } 
 import { duplicateStudy, fileRevision, fingerprint, previewVariants, ProjectStore, readiness, reference, resolveReference } from '../app/main/services/workflows/project';
 import { ExecutionQueue, planRevision } from '../app/main/services/workflows/queue';
 import { compareVariants, comparisonHtml } from '../app/main/services/workflows/comparison';
-import { buildEvidence, escapeHtml, mdpaCounts, parseStructuralConvergence, reviewHtml } from '../app/main/services/workflows/review';
+import { buildEvidence, escapeHtml, makeReview, mdpaCounts, parseStructuralConvergence, reviewHtml } from '../app/main/services/workflows/review';
 import { WorkflowService } from '../app/main/services/workflows/service';
 import { appTools, callAppTool, registerAppTools } from '../app/main/services/chat/appTools';
 import { caseFilePath, runFilePath } from '../mesh/src/problemtype/caseFile';
@@ -157,9 +157,86 @@ describe('portable project metadata', () => {
   });
 });
 
+describe('continue a stopped run from its restart files', () => {
+  /** A study with a mesh on disk, a terminal run beside it, and restart files in the run's solve directory. */
+  async function continueProject(root: string, options: { labels: number[]; meshMismatch?: boolean; runState?: Run['state'] } = { labels: [1, 2] }) {
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Cantilever', source: path.join(root, 'beam.step') }) as Study;
+    const meshPath = path.join(root, '.kkss/runs/src/input/beam.mdpa');
+    await fs.mkdir(path.dirname(meshPath), { recursive: true });
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    const runId = '11111111-2222-3333-4444-555555555555';
+    const run: Run = { id: runId, studyId: study.id, sourceRevision: study.source.revision,
+      meshRevision: options.meshMismatch ? 'a-different-mesh' : meshRevision,
+      settings: study.caseSettings, directory: `.kkss/runs/${runId}`, state: options.runState ?? 'cancelled', artifacts: [] };
+    for (const label of options.labels) {
+      const dir = path.join(root, `.kkss/runs/${runId}/solve/Structure__restart_files`);
+      await fs.mkdir(dir, { recursive: true });
+      await fs.writeFile(path.join(dir, `Structure_${label}.rest`), 'restart');
+    }
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = { kind: 'project', path: '.kkss/runs/src/input/beam.mdpa', revision: meshRevision };
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+      stored.runs.push(run);
+    });
+    return { service, invoke, study, runId, meshRevision };
+  }
+
+  it('refuses by name when the source wrote no restart files, the label is missing, or the mesh differs', async () => {
+    const root = await temp();
+    const { invoke, study, runId } = await continueProject(root, { labels: [] });
+    await expect(invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true, continueFrom: { runId } }))
+      .rejects.toThrow(/wrote no restart files/);
+    const second = await continueProject(await temp(), { labels: [1] });
+    await expect(second.invoke('queue_plan_preview', { studyId: second.study.id, reuseMesh: true, continueFrom: { runId: second.runId, label: 7 } }))
+      .rejects.toThrow(/no restart label 7/);
+    const third = await continueProject(await temp(), { labels: [1], meshMismatch: true });
+    await expect(third.invoke('queue_plan_preview', { studyId: third.study.id, reuseMesh: true, continueFrom: { runId: third.runId } }))
+      .rejects.toThrow(/different mesh/);
+    const fourth = await continueProject(await temp(), { labels: [1], runState: 'uncertain' });
+    await expect(fourth.invoke('queue_plan_preview', { studyId: fourth.study.id, reuseMesh: true, continueFrom: { runId: fourth.runId } }))
+      .rejects.toThrow(/only a run that has ended/);
+  });
+
+  it('previews a continued plan whose case starts from the frozen restart and enqueues it as a new study', async () => {
+    const root = await temp();
+    const { invoke, study, runId, service } = await continueProject(root);
+    const preview = await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true, continueFrom: { runId } }) as
+      { previewId: string; runId: string; restartedFrom: { runId: string; label: number }; tasks: Task[]; summary: string[] };
+    expect(preview.restartedFrom).toEqual({ runId, label: 2 }); // the latest label, frozen into the plan
+    expect(preview.summary.some(line => /restart label 2/.test(line))).toBe(true);
+    const generate = preview.tasks.find(t => t.kind === 'generate')!;
+    const solve = preview.tasks.find(t => t.kind === 'solve')!;
+    const from = (generate.args.caseState as { restart?: { from?: { runDirectory?: string; label?: number } } }).restart?.from;
+    expect(from).toEqual({ runDirectory: `../../${runId}/solve`, label: 2 }); // relative to the new case directory
+    expect(solve.args.restartedFrom).toEqual({ runId, label: 2 });
+    expect((await service.store().read())!.studies).toHaveLength(1); // the preview writes nothing
+    const queued = await invoke('queue_enqueue', { previewId: preview.previewId }) as { planRevision: string };
+    const project = (await service.store().read())!;
+    expect(project.studies).toHaveLength(2);
+    const continued = project.studies.find(s => s.id !== study.id)!;
+    expect(continued.parentId).toBe(study.id);
+    expect(continued.name).toContain('continued');
+    expect((continued.caseSettings as { restart?: { from?: { label?: number } } }).restart?.from?.label).toBe(2);
+    expect(queued.planRevision).toMatch(/^[a-f0-9]{64}$/);
+    // The new study's mesh is the source run's mesh, so the generator's own
+    // hash check passes at generation time.
+    expect(continued.mesh?.revision).toBe((project.studies.find(s => s.id === study.id))!.mesh?.revision);
+    // A later plain plan of the continued study starts from the same restart, and records it.
+    const again = await invoke('queue_plan_preview', { studyId: continued.id, reuseMesh: true }) as { tasks: Task[] };
+    expect(again.tasks.find(t => t.kind === 'solve')!.args.restartedFrom).toEqual({ runId, label: 2 });
+  });
+});
+
 describe('dependency-aware queue recovery', () => {
-  async function queueProject(root: string, tasks: Task[]): Promise<ProjectStore> {
-    const store = new ProjectStore(root);
+  async function queueProject(root: string, tasks: Task[]): Promise<ProjectStore> {    const store = new ProjectStore(root);
     await store.update(p => {
       p.studies.push(makeStudy()); p.activeStudyId = 'study-1'; p.queue.tasks = tasks;
     });
@@ -296,6 +373,23 @@ describe('run review evidence', () => {
     expect(evidence.mesh.nodes).toBe(1);
     expect(evidence.convergence.state).toBe('unavailable');
     expect(evidence.convergence.samples).toEqual([]);
+  });
+  it('names the predecessor of a continued run and keeps the chain in the review and its export', () => {
+    const continued: Run = { ...run, restartedFrom: { runId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', label: 2 } };
+    const evidence = buildEvidence(continued, 'Begin Nodes\n1 0 0 0\nEnd Nodes');
+    const finding = evidence.findings.find(f => f.message.includes('continues run'));
+    expect(finding?.severity).toBe('unavailable');
+    expect(finding?.target).toBe('results');
+    expect(finding?.message).toContain('aaaaaaaa');
+    expect(finding?.message).toContain('label 2');
+    expect(finding?.message).toMatch(/cover only the steps after that restart/);
+    const review = makeReview(1, makeStudy(), continued, 'Begin Nodes\n1 0 0 0\nEnd Nodes');
+    expect(review.restartedFrom).toEqual({ runId: 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', label: 2 });
+    const html = reviewHtml(review);
+    expect(html).toContain('aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee (restart label 2)');
+    expect(html).not.toContain('<script>'); // the id and label render escaped
+    const plain = buildEvidence(run);
+    expect(plain.findings.some(f => f.message.includes('continues run'))).toBe(false);
   });
   it('embeds quality and revision-checked preparation evidence while naming unavailable diagnostics', () => {
     const quality: Json = { overallOk: false, elementCount: 1, metrics: [{ key: 'edgeRatio', badEntityTotal: 1 }] };

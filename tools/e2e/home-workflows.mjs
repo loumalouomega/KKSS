@@ -58,6 +58,21 @@ await scenario('home-workflows', async c => {
   const vtk = '# vtk DataFile Version 3.0\nQuantity\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS 4 float\n0 0 0 1 0 0 0 1 0 0 0 1\nCELLS 1 5\n4 0 1 2 3\nCELL_TYPES 1\n10\nPOINT_DATA 4\nSCALARS TEMPERATURE float 1\nLOOKUP_TABLE default\n1 2 3 4\n';
   fs.writeFileSync(path.join(c.dir, resultPath), vtk);
   study.runs = [{ id: 'fixture-run', studyId: study.id, sourceRevision: study.source.revision, meshRevision: 'fixture', settings: study.caseSettings, directory, state: 'succeeded', artifacts: [{ role: 'result', ownerId: 'fixture-run', reference: { kind: 'project', path: resultPath, revision: createHash('sha256').update(vtk).digest('hex') } }] }];
+  // A mesh beside the run plus a restart folder make the run continueable
+  // (the service's snapshot checks: terminal, files present, a problemtype
+  // with restart support, and the study mesh still the run's).
+  const canonical = v => Array.isArray(v) ? v.map(canonical) : (v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v);
+  const fingerprint = value => createHash('sha256').update(JSON.stringify(canonical(value))).digest('hex');
+  const meshDir = path.join(c.dir, directory, 'input'); fs.mkdirSync(meshDir, { recursive: true });
+  const mdpa = 'Begin Nodes\nEnd Nodes\n'; fs.writeFileSync(path.join(meshDir, 'beam.mdpa'), mdpa);
+  const meshHash = createHash('sha256').update(mdpa).digest('hex');
+  study.mesh = { kind: 'project', path: `${directory}/input/beam.mdpa`, revision: meshHash };
+  study.meshSourceRevision = study.source.revision;
+  study.meshOptionsRevision = fingerprint(study.meshing);
+  study.runs[0].meshRevision = meshHash;
+  const restartDir = path.join(c.dir, directory, 'solve', 'Structure__restart_files');
+  fs.mkdirSync(restartDir, { recursive: true });
+  fs.writeFileSync(path.join(restartDir, 'Structure_1.rest'), 'restart');
   fs.writeFileSync(projectFile, JSON.stringify(p));
   app = await c.launch(); home = await c.page(app, 'home'); form = home.locator('#workflow-form');
   await home.locator('#study-evaluate-quantity:enabled').waitFor();
@@ -84,6 +99,18 @@ await scenario('home-workflows', async c => {
   const saved = project().studies[0].runs[0];
   assert.ok(saved.evidence, 'quantity evaluation persists evidence');
   assert.match(await home.locator('#run-review').textContent(), /"value": 4/);
+  // Continue row: a run that ended with restart files previews a continuation
+  // plan over a new study; cancelling the persist confirmation writes nothing.
+  await until(async () => !!(await home.locator('.variant-row .btn-link', { hasText: 'Continue row' }).count()), 'continue action appears');
+  await home.locator('.variant-row button', { hasText: 'Continue row' }).first().click();
+  await until(async () => /Continue Baseline/.test(await form.textContent()), 'continue confirmation');
+  await form.locator('[type=submit]').click();
+  await until(async () => /Queue preview/.test(await form.textContent()), 'continue preview shown', 60_000);
+  assert.match(await form.textContent(), /Continues run/);
+  assert.match(await form.textContent(), /restart label 1/);
+  const studiesBeforeContinue = project().studies.length;
+  await form.locator('[type=button]:not([type=submit]), .workflow-cancel').first().click().catch(() => {});
+  assert.equal(project().studies.length, studiesBeforeContinue, 'the cancelled continue preview persists nothing');
   // Review findings render as a list; those with a target carry a Show action (it opens the study stage in its viewer).
   await home.locator('#study-review-run:enabled').click();
   await until(async () => (await home.locator('#run-review-findings li').count()) > 0, 'review findings listed');

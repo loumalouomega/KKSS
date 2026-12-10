@@ -1,5 +1,7 @@
 import { validateRefinement, type Refinement } from './refinement';
 import { discoverOutputs, resultCompanions } from '../../../../mesh/src/problemtype/outputDiscovery';
+import { listRestartLabels } from '../../../../mesh/src/problemtype/restartFile';
+import { supportsRestart } from '../../../../mesh/src/problemtype/restart';
 import { availableParallelism } from 'node:os';
 import * as fs from 'node:fs/promises';
 import * as fsSync from 'node:fs';
@@ -83,6 +85,15 @@ function changedJsonPaths(before: unknown, after: unknown, prefix = ''): string[
 /** What a queue preview freezes about the runtime; `mpiRanks` joins only when set, so threaded plans keep their revision. */
 const runtimeFingerprint = (e: { python: string; installPath?: string; extraEnv?: Record<string, string>; threads?: number; mpiRanks?: number }): string =>
   fingerprint({ python: e.python, installPath: e.installPath ?? '', extraEnv: e.extraEnv ?? {}, threads: e.threads ?? 0, ...(e.mpiRanks ? { mpiRanks: e.mpiRanks } : {}) });
+/** The predecessor a case state's `restart.from` names, when it points at a
+ *  queue run's solve directory (the shape a continue plan writes). */
+const restartOrigin = (caseState: Json): { runId: string; label: number } | undefined => {
+  const restart = object(caseState) ? (caseState as Record<string, unknown>).restart : undefined;
+  const from = object(restart) ? restart.from : undefined;
+  if (!object(from) || typeof from.runDirectory !== 'string' || typeof from.label !== 'number') return undefined;
+  const match = /^\.\.\/\.\.\/([^/]+)\/solve$/.exec(from.runDirectory);
+  return match ? { runId: match[1], label: from.label } : undefined;
+};
 const solveSummary = (task?: Task): string => typeof task?.args.mpiRanks === 'number'
   ? `MPI: ${task.args.mpiRanks} ranks × ${task.args.mpiThreadsPerRank} threads (${task.args.mpiLauncher}, one node)`
   : `Solver threads: ${task?.args.threads}`;
@@ -218,8 +229,25 @@ export class WorkflowService {
     const reportKey = fingerprint({ baseKey: fingerprint({ ...this.deps.environment(), root: this.deps.root(), mesh: this.deps.activeMesh(), host: this.deps.remote?.()?.host }), problemtype: problemtypeId });
     if (this.report && this.report.key !== reportKey) this.report = undefined;
     this.queueContext = project?.queue.tasks.filter(t => ['dispatching', 'running', 'uncertain'].includes(t.state)).map(t => ({ id: t.id, studyId: t.studyId, runId: t.runId, kind: t.kind, state: t.state })) ?? [];
+    // Runs a Continue plan can build on: terminal, restart files present, a
+    // problemtype with restart support, and the study's current mesh still the
+    // one the run used (a restart needs the mesh byte for byte). Home renders
+    // the action from this map; the plan re-checks everything with reasons.
+    const continueable: Record<string, { labels: number[] }> = {};
+    for (const study of project?.studies ?? []) {
+      const problemtypeId = object(study.caseSettings) && typeof study.caseSettings.problemtypeId === 'string' ? study.caseSettings.problemtypeId : 'structural';
+      if (!supportsRestart(problemtypeId) || !study.mesh) continue;
+      for (const run of study.runs) {
+        if (!['succeeded', 'failed', 'cancelled'].includes(run.state) || run.meshRevision !== study.mesh.revision) continue;
+        try {
+          const labels = listRestartLabels(path.resolve(store.root, run.directory, 'solve'));
+          if (labels.length) continueable[run.id] = { labels };
+        } catch { /* An unreadable run directory offers no continue. */ }
+      }
+    }
     return { project: project ?? null, queuePlanRevision: project ? planRevision(project.queue.tasks) : undefined,
-      readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s)]))), environment: this.report?.value };
+      readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s)]))),
+      ...(Object.keys(continueable).length ? { continueable } : {}), environment: this.report?.value };
   }
   /** The active study's checklist (the `study_next_step` shape), or null with no project/study. Read-only. */
   async activeNextStep(): Promise<{ studyId: string; name: string; readiness: Record<string, string>; steps: ChecklistStep[]; next?: ChecklistStep } | null> {
@@ -652,7 +680,8 @@ export class WorkflowService {
       p.activeStudyId = currentStudy.id; p.activeRunId = currentRun.id;
     });
     this.deps.changed();
-    return { quantity, runId: run.id, sourceRevision: resultRevision };
+    return { quantity, runId: run.id, sourceRevision: resultRevision,
+      ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom }, note: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from restart label ${run.restartedFrom.label}; the value covers only the steps after that restart.` } : {}) };
   }
   private async buildVariantComparison(studyId: string) {
     const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
@@ -688,7 +717,7 @@ export class WorkflowService {
     }
     return message ? { text: message } : {};
   }
-  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string }> {
+  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label: number }): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number } }> {
     if (geometry && reuseMesh) throw new Error('A geometry sweep always re-meshes; mesh reuse is not possible.');
     if (reuseMesh && !study.mesh) throw new Error('This study has no mesh to reuse.');
     if (reuseMesh && (await readiness(store.root, study)).mesh !== 'ready') throw new Error('The study mesh is stale or missing; regenerate it or repair the study before reuse.');
@@ -697,6 +726,23 @@ export class WorkflowService {
     if (!problemtype) throw new Error(`Problemtype "${problemtypeId}" has no declared environment requirements or supported queue adapter.`);
     const runId = randomUUID();
     const runRoot = `.kkss/runs/${runId}`;
+    // A continue plan's case starts from the source run's restart files. The
+    // mesh generator resolves the source against the NEW case directory, so the
+    // reference is relative to it (`.kkss/runs/<new>/input` →
+    // `.kkss/runs/<source>/solve`), and the label is frozen here so the plan
+    // shows the exact restart it will load. Injected before every fingerprint
+    // that involves the case state, so the study's settings and the tasks agree.
+    let restartedFrom: { runId: string; label: number } | undefined;
+    if (restart) {
+      restartedFrom = { runId: restart.sourceRunId, label: restart.label };
+      caseState = { ...object(caseState) ? caseState as Record<string, unknown> : {}, restart: { ...(object(caseState) && object((caseState as Record<string, unknown>).restart) ? (caseState as Record<string, unknown>).restart as Record<string, unknown> : {}), from: { runDirectory: `../../${restart.sourceRunId}/solve`, label: restart.label } } } as Json;
+      study.caseSettings = caseState; // the generate task's caseSettingsRevision and the enqueued study must agree
+    } else {
+      // A continued study keeps `restart.from` in its settings, so every later
+      // plan (re-run, duplicate, sweep row) starts from that restart too and
+      // must record it.
+      restartedFrom = restartOrigin(caseState);
+    }
     // A geometry row meshes a private copy of the model. The copy has the base file's exact bytes, so it
     // keeps the base content revision; only its copied sidecar differs (the swept variable).
     const geometryTaskId = geometry ? randomUUID() : undefined;
@@ -753,9 +799,10 @@ export class WorkflowService {
     tasks.push({ id: solveTaskId, studyId: study.id, runId, kind: 'solve', resources: solveResources, dependencies: [generateTaskId],
       args: { mesh: meshPath, casePath, caseState, problemtype: problemtypeId, runDirectory: `${runRoot}/solve`, runtimeRevision, threads, ...mpiArgs,
         caseSettingsRevision: fingerprint(study.caseSettings), sourceRevision: study.source.revision,
+        ...(restartedFrom ? { restartedFrom } : {}),
         ...(reuseMesh ? { meshSource: study.mesh as unknown as Json, meshRevision: study.mesh!.revision } : {}) },
       inputRevision: fingerprint({ generationRevision, runtimeRevision }), requiredArtifacts: [], state: 'waiting' });
-    return { runId, tasks, problemtypeId, runtime: environment.python };
+    return { runId, tasks, problemtypeId, runtime: environment.python, caseState, ...(restartedFrom ? { restartedFrom } : {}) };
   }
   private async previewQueuePlan(studyId: string, reuseMesh: boolean): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
@@ -773,8 +820,55 @@ export class WorkflowService {
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh };
   }
-  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json }[], groupParentId?: string): Promise<Record<string, unknown>> {
+  /**
+   * Continue a stopped or finished run from its restart files (roadmap item:
+   * continue a stopped run from Home). The continue is an ordinary previewed
+   * plan over a NEW study — a duplicate of the source study whose case settings
+   * carry `restart.from` (the mesh generator resolves it against the new case
+   * directory and refuses with its own reasons at generation time: mesh hash,
+   * run receipt, restart files). The plan is refused here, with the reason,
+   * when the obvious preconditions already fail: mesh reuse (a restart needs
+   * the source run's mesh byte for byte), a problemtype without restart
+   * support, a source run that is not terminal, no restart files, a label the
+   * source did not write, or a mesh revision that differs from the study's.
+   * The new study is persisted only when the preview is enqueued (the sweep
+   * precedent), and its solve task carries the frozen predecessor identity.
+   */
+  private async previewContinueQueue(studyId: string, from: { runId: string; label?: number }): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const problemtypeId = object(source.caseSettings) && typeof source.caseSettings.problemtypeId === 'string' ? source.caseSettings.problemtypeId : 'structural';
+    if (!supportsRestart(problemtypeId)) throw new Error(`Restart is not available for the "${problemtypeId}" problemtype (supported: structural, fluid, convectionDiffusion).`);
+    const run = source.runs.find(row => row.id === from.runId);
+    if (!run) throw new Error('Pick one of this study\'s runs to continue.');
+    if (!['succeeded', 'failed', 'cancelled'].includes(run.state)) throw new Error(`The source run is ${run.state}; only a run that has ended can be continued.`);
+    const runDir = path.resolve(store.root, run.directory, 'solve');
+    const labels = listRestartLabels(runDir);
+    if (!labels.length) throw new Error(`Run ${from.runId.slice(0, 8)} wrote no restart files. Run the source with restart saving turned on, then continue from it.`);
+    const label = from.label ?? labels[labels.length - 1];
+    if (!labels.includes(label)) throw new Error(`The source run has no restart label ${label} (it wrote: ${labels.join(', ')}).`);
+    if (source.mesh && run.meshRevision !== source.mesh.revision) {
+      throw new Error('The source run used a different mesh than this study\'s current one (node and element order must match for a restart). Re-meshing cannot continue a run.');
+    }
+    const continued = duplicateStudy(source, `${source.name} continued`, true);
+    const built = await this.buildQueueTasks(store, continued, true, continued.caseSettings, undefined, { sourceRunId: run.id, label });
+    const previewId = randomUUID();
+    // The preview record anchors on the SOURCE study (which exists) so the
+    // enqueue-time revision check validates it; the new study rides `studies`
+    // and is persisted only when the preview is enqueued (the sweep precedent).
+    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings });
+    const summary = [
+      `Continues run ${run.id.slice(0, 8)} from restart label ${label} into a new study "${continued.name}".`,
+      `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`,
+      `Run directory: .kkss/runs/${built.runId}`,
+      'The mesh generator re-checks the restart source against the new case (mesh hash, run receipt, restart files) at generation time and refuses with its reason.',
+    ];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks: built.tasks, summary, studies: [continued] });
+    while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
+    return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
+  }
+  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json }[], groupParentId?: string): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning variants.');
     if (!rows.length || rows.length > 50) throw new Error('A sweep must contain 1–50 explicit variant rows.');
     const source = this.study(project, studyId);
@@ -1221,6 +1315,8 @@ export class WorkflowService {
         const meshRevision = meshArtifact?.reference.revision ?? study.mesh?.revision ?? 'missing';
         study.runs.push({ id: task.runId, studyId: study.id, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision, meshRevision,
           settings: task.args.caseState ?? null, directory: `.kkss/runs/${task.runId}`, state: task.state, artifacts: receipt.artifacts,
+          ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number'
+            ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number } } : {}),
           receipt, ...(receipt.outputFindings ? { outputFindings: receipt.outputFindings } : {}), ...(receipt.resources ? { resources: receipt.resources } : {}), ...(receipt.startedAt !== undefined ? { startedAt: receipt.startedAt } : {}), ...(receipt.finishedAt !== undefined ? { finishedAt: receipt.finishedAt } : {}) });
         p.activeStudyId = study.id; p.activeRunId = task.runId;
       }
@@ -1615,8 +1711,15 @@ export class WorkflowService {
         await writeFileAtomic(htmlFile, reviewHtml(review));
         return { jsonFile, htmlFile, findings: review.evidence.findings };
       }),
-      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' } }, ['studyId'], async args => {
+      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' },
+          continueFrom: { type: 'object', properties: { runId: str, label: { type: 'integer' } }, required: ['runId'], additionalProperties: false } }, ['studyId'], async args => {
+          if (args.continueFrom !== undefined) {
+            const from = object(args.continueFrom) ? args.continueFrom as { runId?: unknown; label?: unknown } : undefined;
+            if (!from || typeof from.runId !== 'string') throw new Error('continueFrom needs the source run id.');
+            if (from.label !== undefined && !Number.isInteger(from.label)) throw new Error('continueFrom label must be an integer.');
+            return this.previewContinueQueue(text(args, 'studyId'), { runId: from.runId, ...(typeof from.label === 'number' ? { label: from.label } : {}) });
+          }
           if (args.staleOnly === true) {
             const store = this.store(), project = await store.read();
             if (!project) throw new Error('Create a study before planning a run.');

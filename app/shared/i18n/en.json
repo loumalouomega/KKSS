@@ -58,6 +58,8 @@
   "Resume row": "Resume row",
   "Resume only {0} from the approved queue plan? Other waiting rows will stay held.\n\n{1}\nPlan revision: {2}": "Resume only {0} from the approved queue plan? Other waiting rows will stay held.\n\n{1}\nPlan revision: {2}",
   "Retry row": "Retry row",
+  "Continue row": "Continue row",
+  "Continue {0} from run {1}'s restart label {2} into a new study? Nothing runs before the plan is previewed and approved.": "Continue {0} from run {1}'s restart label {2} into a new study? Nothing runs before the plan is previewed and approved.",
   "Reuse {0}'s immutable mesh? Choose Cancel to regenerate it.": "Reuse {0}'s immutable mesh? Choose Cancel to regenerate it.",
   "No studies yet.": "No studies yet.",
   "Queue {0}: {1}": "Queue {0}: {1}",
