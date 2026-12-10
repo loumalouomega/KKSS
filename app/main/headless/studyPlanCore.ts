@@ -22,6 +22,7 @@
  */
 import { fingerprint } from "../services/workflows/project";
 import { planRevision } from "../services/workflows/queue";
+import { parseGuards, type RunGuards } from "../services/workflows/runGuards";
 import type { Json, Study, Task } from "../services/workflows/contracts";
 
 export interface PlanDocument {
@@ -135,11 +136,12 @@ export function assertPlanDocumentForEnqueue(doc: PlanDocument, liveStudyRevisio
 // ---- Sweep files -----------------------------------------------------------------
 
 export type ParsedSweep =
-  | { kind: "parameters"; reuseMesh: boolean; onNotConverged?: "hold"; parameters: { name: string; values: Json[] }[]; mode: "grid" | "paired" }
+  | { kind: "parameters"; reuseMesh: boolean; onNotConverged?: "hold"; guards?: RunGuards; parameters: { name: string; values: Json[] }[]; mode: "grid" | "paired" }
   | {
       kind: "parameters-sampled";
       reuseMesh: boolean;
       onNotConverged?: "hold";
+      guards?: RunGuards;
       sampled: {
         parameters: { name: string; min: number; max: number }[];
         sampling: "latinHypercube" | "sobol";
@@ -147,7 +149,7 @@ export type ParsedSweep =
         seed?: number;
       };
     }
-  | { kind: "geometry"; onNotConverged?: "hold"; variables: { name: string; values: Json[] }[]; mode: "grid" | "paired" };
+  | { kind: "geometry"; onNotConverged?: "hold"; guards?: RunGuards; variables: { name: string; values: Json[] }[]; mode: "grid" | "paired" };
 
 const PATH = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/;
 
@@ -166,13 +168,14 @@ function parseOnNotConverged(raw: unknown): "hold" | undefined {
 
 /**
  * Reads a `--sweep <file>` JSON document. Two shapes, mirroring the preview
- * tools: `{kind: "parameters", reuseMesh?, onNotConverged?, parameters: [{path, values}] | parameterPath+values | sampled..., mode?}`
- * or `{kind: "geometry", onNotConverged?, variables: [{name, values}] | variable+values, mode?}`.
+ * tools: `{kind: "parameters", reuseMesh?, onNotConverged?, guards?, parameters: [{path, values}] | parameterPath+values | sampled..., mode?}`
+ * or `{kind: "geometry", onNotConverged?, guards?, variables: [{name, values}] | variable+values, mode?}`.
  * Row caps (50) are enforced by the expansion itself, which reports its arithmetic.
  */
 export function parseSweepFile(raw: unknown): ParsedSweep {
   if (!record(raw)) throw new Error("The sweep file is not an object (expected JSON with kind, parameters or variables).");
   const onNotConverged = parseOnNotConverged(raw.onNotConverged);
+  const guards = raw.guards === undefined ? undefined : parseGuards(raw.guards);
   if (raw.kind === "geometry") {
     const mode = sweepMode(raw.mode);
     let variables: { name: string; values: Json[] }[];
@@ -188,7 +191,7 @@ export function parseSweepFile(raw: unknown): ParsedSweep {
       throw new Error('A geometry sweep needs variables: [{name, values}] (or variable + values).');
     }
     if (!variables.length) throw new Error("Provide at least one sweep variable.");
-    return { kind: "geometry", variables, mode, ...(onNotConverged ? { onNotConverged } : {}) };
+    return { kind: "geometry", variables, mode, ...(onNotConverged ? { onNotConverged } : {}), ...(guards ? { guards } : {}) };
   }
   if (raw.kind === "parameters" || raw.kind === undefined) {
     const reuseMesh = raw.reuseMesh === undefined ? true : raw.reuseMesh;
@@ -209,7 +212,7 @@ export function parseSweepFile(raw: unknown): ParsedSweep {
         if (entry.values !== undefined) throw new Error("Sampled parameters take min and max, not values.");
         return { name: entry.path, min: entry.min, max: entry.max };
       });
-      return { kind: "parameters-sampled", reuseMesh, sampled: { parameters, sampling, count: raw.count, ...(typeof raw.seed === "number" ? { seed: raw.seed } : {}) }, ...(onNotConverged ? { onNotConverged } : {}) };
+      return { kind: "parameters-sampled", reuseMesh, sampled: { parameters, sampling, count: raw.count, ...(typeof raw.seed === "number" ? { seed: raw.seed } : {}) }, ...(onNotConverged ? { onNotConverged } : {}), ...(guards ? { guards } : {}) };
     }
     const mode = sweepMode(raw.mode);
     if (raw.parameters !== undefined && (raw.parameterPath !== undefined || raw.values !== undefined))
@@ -229,7 +232,7 @@ export function parseSweepFile(raw: unknown): ParsedSweep {
       throw new Error("A parameter sweep needs parameters: [{path, values}] (or parameterPath + values).");
     }
     if (!parameters.length) throw new Error("Provide at least one sweep parameter.");
-    return { kind: "parameters", reuseMesh, parameters, mode, ...(onNotConverged ? { onNotConverged } : {}) };
+    return { kind: "parameters", reuseMesh, parameters, mode, ...(onNotConverged ? { onNotConverged } : {}), ...(guards ? { guards } : {}) };
   }
   throw new Error('The sweep file needs kind "parameters" or "geometry".');
 }

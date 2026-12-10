@@ -15,6 +15,13 @@ export interface Runner {
    * resumes or cancels; returning a reason never retries anything.
    */
   notConvergedHold?(task: Task, dependencies: Task[], store: ProjectStore): Promise<string | undefined>;
+  /**
+   * Optional guard check, consulted every tick for an active solve task.
+   * Returns the terminal receipt to record when a frozen run guard fired
+   * (the runner already stopped the run through the normal cancel path), or
+   * undefined when nothing fired. A returned receipt never retries the run.
+   */
+  guardCheck?(task: Task, store: ProjectStore): Promise<Receipt | undefined>;
 }
 const active = (task: Task) => ['dispatching', 'running', 'uncertain'].includes(task.state);
 const failed = (task: Task) => ['failed', 'cancelled', 'blocked'].includes(task.state);
@@ -119,6 +126,20 @@ export class ExecutionQueue {
       }
     }
 
+    // Guard pass: an active solve whose frozen guard fired is stopped first,
+    // so its dependents (and the next dispatch) see the terminal receipt.
+    for (const store of this.stores) {
+      for (const task of (await store.read())?.queue.tasks.filter(t => t.kind === 'solve' && (t.state === 'dispatching' || t.state === 'running')) ?? []) {
+        const receipt = await this.runner.guardCheck?.(task, store).catch(() => undefined);
+        if (!receipt) continue;
+        await store.update(p => {
+          const row = p.queue.tasks.find(t => t.id === task.id)!;
+          if (row.state !== 'dispatching' && row.state !== 'running') return;
+          row.state = receipt.state; row.receipt = receipt; if (receipt.message) row.error = receipt.message;
+        });
+      }
+    }
+
     for (const store of this.stores) {
       let snapshot = await store.read();
       if (snapshot?.queue.dispatchScope) {
@@ -135,6 +156,16 @@ export class ExecutionQueue {
       const dispatchScope = snapshot.queue.dispatchScope ? new Set(snapshot.queue.dispatchScope) : undefined;
       for (const task of snapshot.queue.tasks.filter(t => t.state === 'waiting' && (!dispatchScope || dispatchScope.has(t.id)))) {
         const dependencies = task.dependencies.map(id => snapshot.queue.tasks.find(t => t.id === id)!);
+        // A guard stop is the user's explicit stop policy, so a dependent of a
+        // guard-stopped run holds with the guard reason instead of blocking.
+        // Resume re-checks, like every other hold.
+        const guardHeld = dependencies.find(d => d.receipt?.guard && d.state === 'cancelled');
+        if (guardHeld?.receipt?.guard) {
+          const guard = guardHeld.receipt.guard;
+          const reason = `Held: run ${guardHeld.runId.slice(0, 8)} was stopped by guard (${guard.kind}): ${guard.detail} Resume re-checks; cancel these tasks or approve a new plan.`;
+          await store.update(p => { const row = p.queue.tasks.find(t => t.id === task.id)!; row.state = 'held'; row.error = reason; });
+          task.state = 'held'; continue;
+        }
         if (dependencies.some(failed)) {
           await store.update(p => { p.queue.tasks.find(t => t.id === task.id)!.state = 'blocked'; });
           task.state = 'blocked'; continue;

@@ -115,7 +115,8 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   if (extras.preparation?.reportUnavailableReason) findings.push({ severity: 'unavailable', message: extras.preparation.reportUnavailableReason, target: 'case' });
   if (!run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id)) findings.push({ severity: 'unavailable', message: 'No result file with a bounded content revision is attached to this run.', target: 'case' });
   for (const message of run.outputFindings ?? run.receipt?.outputFindings ?? []) findings.push({ severity: 'unavailable', message, target: 'case' });
-  if (run.receipt?.message) findings.push({ severity: 'unavailable', message: run.receipt.message, target: 'case' });
+  if (run.receipt?.message && !run.receipt.guard) findings.push({ severity: 'unavailable', message: run.receipt.message, target: 'case' });
+  if (run.receipt?.guard) findings.push({ severity: 'warning', message: `Stopped by guard (${run.receipt.guard.kind}): ${run.receipt.guard.detail}`, target: 'results' });
   const problemtype = run.settings && typeof run.settings === 'object' && !Array.isArray(run.settings) ? String(run.settings.problemtypeId ?? 'structural') : 'structural';
   const adapter = CONVERGENCE_ADAPTERS[problemtype];
   const monitor = convergenceText === undefined || !adapter ? undefined : parseStructuralConvergence(convergenceText, adapter);

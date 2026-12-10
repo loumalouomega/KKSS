@@ -27,6 +27,8 @@ describe("headless plan/enqueue CLI parsing", () => {
       .toMatchObject({ command: "plan", staleOnly: true, freshMesh: true, sweepFile: "s.json", output: "o.json" });
     expect(ok(["kkss", "--headless", "study", "plan", "/p", "--study", "s1", "--on-not-converged", "hold"]))
       .toMatchObject({ command: "plan", onNotConverged: "hold" });
+    expect(ok(["kkss", "--headless", "study", "plan", "/p", "--study", "s1", "--guards", '{"wallClockSeconds":60}']))
+      .toMatchObject({ command: "plan", guards: { wallClockSeconds: 60 } });
   });
   it("parses study enqueue with its approval fingerprint", () => {
     expect(ok(["kkss", "--headless", "study", "enqueue", "/p", "plan.json", "--plan", "abc"]))
@@ -42,8 +44,12 @@ describe("headless plan/enqueue CLI parsing", () => {
       ["--headless", "study", "run", "/p", "--sweep", "s.json"],
       ["--headless", "study", "run", "/p", "--stale-only"],
       ["--headless", "study", "run", "/p", "--on-not-converged", "hold"],
+      ["--headless", "study", "run", "/p", "--guards", '{"wallClockSeconds":60}'],
       ["--headless", "study", "enqueue", "/p", "plan.json", "--plan", "x", "--on-not-converged", "hold"],
+      ["--headless", "study", "enqueue", "/p", "plan.json", "--plan", "x", "--guards", '{"wallClockSeconds":60}'],
       ["--headless", "study", "plan", "/p", "--study", "s1", "--on-not-converged", "sometimes"],
+      ["--headless", "study", "plan", "/p", "--study", "s1", "--guards", '{"wallClockSeconds":0}'],
+      ["--headless", "study", "plan", "/p", "--study", "s1", "--guards", 'nope'],
     ]) {
       const r = parseHeadlessCli(argv);
       expect(r && !r.ok, JSON.stringify(argv)).toBe(true);
@@ -86,11 +92,14 @@ describe("plan documents", () => {
       .toMatchObject({ kind: "geometry", mode: "grid" });
     expect(parseSweepFile({ kind: "geometry", variable: "t", values: ["1"], onNotConverged: "hold" }))
       .toMatchObject({ kind: "geometry", onNotConverged: "hold" });
+    expect(parseSweepFile({ kind: "geometry", variable: "t", values: ["1"], guards: { wallClockSeconds: 60 } }))
+      .toMatchObject({ kind: "geometry", guards: { wallClockSeconds: 60 } });
     expect(parseSweepFile({ kind: "parameters", parameters: [{ path: "a", values: [1] }], onNotConverged: "continue" }))
       .toMatchObject({ kind: "parameters" });
     for (const bad of [{}, { kind: "nope" }, { kind: "parameters" }, { kind: "geometry", variables: [] },
       { kind: "parameters", parameters: [{ path: "9bad", values: [] }] },
       { kind: "parameters", onNotConverged: "sometimes", parameters: [{ path: "a", values: [1] }] },
+      { kind: "parameters", guards: { wallClockSeconds: -1 }, parameters: [{ path: "a", values: [1] }] },
       { kind: "parameters", sampling: "sobol", count: 5, parameters: [{ path: "a", values: [1] }] }]) {
       expect(() => parseSweepFile(bad), JSON.stringify(bad)).toThrow();
     }

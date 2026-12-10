@@ -55,6 +55,7 @@ export async function runHeadlessPlanCli(options: CliOptions, _outDir: string): 
       ...(options.staleOnly ? { staleOnly: true as const } : {}),
       ...(options.freshMesh ? { reuseMesh: false } : {}),
       ...(options.onNotConverged ? { onNotConverged: options.onNotConverged } : {}),
+      ...(options.guards ? { guards: options.guards } : {}),
       ...(sweep ? { sweep } : {}),
     });
     return emit(document);

@@ -123,6 +123,18 @@ instead of bypassing it. Goal-seek stops on a diverged iterate rather than
 stepping from it, and comparison parameter tables mark such values (with a
 finding and a marked plot point) instead of presenting them as converged.
 
+Plans carry optional run guards (`guards`, frozen into the solve task's args
+like the thread count; absent means no guard, so existing plans keep their
+fingerprint): a wall-clock limit, a divergence watchdog over the versioned
+convergence stream (a residual growing by a stated factor over a stated number
+of steps, or NaN), and a plateau stop when every saved monitor changed by less
+than a stated tolerance over a window of frames (`workflows/runGuards.ts`,
+pure). The queue checks an active solve every tick and fires the first guard
+through the normal cooperative-stop path, recording the guard on the receipt;
+review reads *stopped by guard*, never *converged*, and dependents hold with
+the guard reason instead of blocking. A guard without its data source never
+fires, and the preview says so before anything runs.
+
 Region references are matched **by name only** (`workflows/regionReferences.ts`):
 a lost region may be a rename or a delete plus an add, and nothing here can tell
 which until CAD emits Part rename/delete events (upstream work, the roadmap item *Region references survive geometry and mesh changes — CAD half*).

@@ -244,6 +244,7 @@ It takes no single-instance lock and writes no `state.json`, so it can run besid
 | `--fresh-mesh` | Rebuild the mesh even when the study has one to reuse (default: reuse) |
 | `--sweep <file>` | A JSON sweep file expanded before anything is persisted: `{kind: "parameters", reuseMesh?, parameters: [{path, values}] or parameterPath + values, mode?}` (or the `sampling` shape with `count`/`seed`), or `{kind: "geometry", variables: [{name, values}] or variable + values, mode?}` — the same 50-row caps and refusals as the interactive previews |
 | `--on-not-converged hold\|continue` | What dependents do when a solve's solver-published monitor reads diverged: hold them with the run, step and criterion named (default `continue`); a monitor that reads unavailable never holds |
+| `--guards <json>` | Optional run guards frozen into the solve args: `{"wallClockSeconds": 3600}`, `{"divergence": {"factor": 5, "windowSteps": 3}}`, `{"plateau": {"tolerance": 0.5, "windowFrames": 3}}` — an active solve is stopped through the cooperative-stop path when one fires, dependents hold, and a guard without its data source never fires |
 | `--settings <state.json>` | Read the runtime and the remote host the plan is frozen with (read only) |
 | `--python <path>` | Override the interpreter |
 | `--output <file>` | Also write the plan document here |
