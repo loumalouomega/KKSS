@@ -1170,7 +1170,7 @@ describe('shared workflow tools', () => {
 
 describe('goal-seek iterates', () => {
   it('walks the variant group, keeps missing quantities null and makes goal_seek_next stop', async () => {
-    type Iterate = { x: number; y: number | null; state: string };
+    type Iterate = { x: number; y: number | null; state: string; converged: boolean | null };
     const root = await temp(), geometry = path.join(root, 'beam.step'); await fs.writeFile(geometry, 'geometry');
     const resultFile = path.join(root, '.kkss', 'runs', 'run-p', 'result.vtu'); await fs.mkdir(path.dirname(resultFile), { recursive: true }); await fs.writeFile(resultFile, '<VTKFile>p</VTKFile>');
     const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
@@ -1190,7 +1190,7 @@ describe('goal-seek iterates', () => {
     const q = { parameterPath: 'load', field: 'DISPLACEMENT', kind: 'Nodal', component: 'magnitude', region: 'global', reduction: 'max', unit: 'm' };
     const out = await invoke('goal_seek_iterates', { studyId: failed.id, ...q }) as { start: number | null; iterates: Iterate[] };
     expect(out.start).toBe(2);
-    expect(out.iterates).toEqual([{ x: 1, y: 0.5, state: 'succeeded' }, { x: 2, y: null, state: 'failed' }, { x: 3, y: null, state: 'succeeded' }]);
+    expect(out.iterates).toEqual([{ x: 1, y: 0.5, state: 'succeeded', converged: null }, { x: 2, y: null, state: 'failed', converged: null }, { x: 3, y: null, state: 'succeeded', converged: null }]);
     expect((await invoke('goal_seek_iterates', { studyId: parent.id, ...q, unit: 'cm' }) as { iterates: Iterate[] }).iterates[0].y).toBeNull();
     expect((await invoke('goal_seek_iterates', { studyId: parent.id, ...q, parameterPath: 'nope' }) as { start: number | null }).start).toBeNull();
     const spec = { target: 1, relTolerance: 0.01, lower: 0, upper: 10, maxStep: 5, initialStep: 1, maxSolves: 5 };

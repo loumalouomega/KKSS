@@ -66,6 +66,39 @@ export interface ReviewEvidenceExtras {
   meshQualityUnavailableReason?: string;
   preparation?: Evidence['preparation'];
 }
+
+/** The monitor's verdict on one run, read only from the versioned solver monitor — never from the exit code or the log. */
+export type ConvergenceVerdict = 'converged' | 'diverged' | 'unavailable';
+export interface MonitorVerdict {
+  state: ConvergenceVerdict;
+  /** e.g. `kkss.structural-convergence/v2`, or `none` when no adapter applies. */
+  adapter: string;
+  /** Iteration of the first diverged step, when diverged. */
+  step?: number;
+  /** Criterion recorded on the first diverged step, when present. */
+  criterion?: string;
+  samples: number;
+}
+/**
+ * The verdict the queue's hold policy and the review share: `diverged` when any
+ * recorded step did not converge, `converged` only for a completed monitor of
+ * all-converged steps on a succeeded run, `unavailable` for anything else (no
+ * adapter, no monitor, truncated) — which is never treated as a failure.
+ */
+export function monitorVerdict(convergenceText: string | undefined, problemtype: string, runSucceeded: boolean): MonitorVerdict {
+  const adapter = CONVERGENCE_ADAPTERS[problemtype];
+  if (!adapter) return { state: 'unavailable', adapter: 'none', samples: 0 };
+  const monitor = convergenceText === undefined ? undefined : parseStructuralConvergence(convergenceText, adapter);
+  if (!monitor || monitor.invalid || monitor.samples.length === 0)
+    return { state: 'unavailable', adapter: `${adapter}/v${monitor?.version ?? 'unknown'}`, samples: monitor?.samples.length ?? 0 };
+  const diverged = monitor.samples.find(sample => sample.converged === false);
+  if (diverged)
+    return { state: 'diverged', adapter: `${adapter}/v${monitor.version}`, step: diverged.iteration,
+      ...(typeof diverged.criterion === 'string' ? { criterion: diverged.criterion } : {}), samples: monitor.samples.length };
+  if (runSucceeded && monitor.completed && monitor.samples.every(sample => sample.converged === true))
+    return { state: 'converged', adapter: `${adapter}/v${monitor.version}`, samples: monitor.samples.length };
+  return { state: 'unavailable', adapter: `${adapter}/v${monitor.version}`, samples: monitor.samples.length };
+}
 /** Where a finding's Show action goes: `study_open` stages. Absent means nothing to open. */
 export type FindingTarget = 'mesh' | 'case' | 'results';
 export function buildEvidence(run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Evidence {
@@ -82,24 +115,22 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   if (extras.preparation?.reportUnavailableReason) findings.push({ severity: 'unavailable', message: extras.preparation.reportUnavailableReason, target: 'case' });
   if (!run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id)) findings.push({ severity: 'unavailable', message: 'No result file with a bounded content revision is attached to this run.', target: 'case' });
   for (const message of run.outputFindings ?? run.receipt?.outputFindings ?? []) findings.push({ severity: 'unavailable', message, target: 'case' });
-  if (run.receipt?.message) findings.push({ severity: 'unavailable', message: run.receipt.message, target: 'case' });
+  if (run.receipt?.message && !run.receipt.guard) findings.push({ severity: 'unavailable', message: run.receipt.message, target: 'case' });
+  if (run.receipt?.guard) findings.push({ severity: 'warning', message: `Stopped by guard (${run.receipt.guard.kind}): ${run.receipt.guard.detail}`, target: 'results' });
   const problemtype = run.settings && typeof run.settings === 'object' && !Array.isArray(run.settings) ? String(run.settings.problemtypeId ?? 'structural') : 'structural';
   const adapter = CONVERGENCE_ADAPTERS[problemtype];
   const monitor = convergenceText === undefined || !adapter ? undefined : parseStructuralConvergence(convergenceText, adapter);
-  let convergence: Evidence['convergence'] = { adapter: 'none', state: 'unavailable', samples: [] };
+  const verdict = monitorVerdict(convergenceText, problemtype, run.state === 'succeeded');
+  let convergence: Evidence['convergence'] = { adapter: verdict.adapter, state: verdict.state, samples: monitor?.samples ?? [] };
   if (!adapter) {
     findings.push({ severity: 'unavailable', message: `Convergence diagnostics are unsupported for problemtype "${problemtype}".` });
   } else if (!monitor) {
     findings.push({ severity: 'unavailable', message: 'No versioned solver monitor is attached; process completion does not establish convergence.' });
   } else if (monitor.invalid || monitor.samples.length === 0) {
     findings.push({ severity: 'unavailable', message: `Solver convergence monitor is truncated, unsupported or empty (${monitor.invalid} invalid record(s)).`, target: 'results' });
-    convergence = { adapter: `${adapter}/v${monitor.version ?? 'unknown'}`, state: 'unavailable', samples: monitor.samples };
   } else {
-    const anyDiverged = monitor.samples.some(sample => sample.converged === false);
-    const state = anyDiverged ? 'diverged' : run.state === 'succeeded' && monitor.completed && monitor.samples.every(sample => sample.converged === true) ? 'converged' : 'unavailable';
-    convergence = { adapter: `${adapter}/v${monitor.version}`, state, samples: monitor.samples };
-    if (state === 'unavailable') findings.push({ severity: 'unavailable', message: 'The monitor does not establish numerical convergence of every step; linear solves, unpublished criteria and incomplete runs remain unavailable.', target: 'results' });
-    if (anyDiverged) findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
+    if (verdict.state === 'unavailable') findings.push({ severity: 'unavailable', message: 'The monitor does not establish numerical convergence of every step; linear solves, unpublished criteria and incomplete runs remain unavailable.', target: 'results' });
+    if (verdict.state === 'diverged') findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
   if (run.restartedFrom) findings.push({

@@ -4,7 +4,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Solving and results
 
-- **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead.
+- **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead. A plan preview can hold dependents when a solve's monitor reads diverged; a monitor that reads *unavailable* never holds. A plan preview can also carry run guards (wall-clock, divergence, plateau): a fired guard stops the run through the cooperative-stop path, review reads *stopped by guard*, and dependents hold instead of blocking.
 - **XDMF/HDF5 results written by Kratos 10.4.2–10.4.4 cannot be read back yet.** The solver writes a correct index with the documented settings, but the bundled meshio++ rejects Kratos's multi-file temporal layout. Use VTK or GiD output meanwhile.
 - **MPI runs are single-node and only stand-in verified.** No live MPI-enabled Kratos run has been recorded; multi-node launches are not supported.
 - **Thread counts are machine-specific.** The recorded benchmark is an observation, not evidence that more threads are faster.
@@ -22,7 +22,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 - **Remote (SSH) flows are verified from a Linux client against a loopback host only.** Windows and macOS clients, and a non-loopback host, are untested. Passwords and passphrases are never prompted (`BatchMode=yes`): use keys or an agent.
 - **Unsigned macOS builds** fall back to the releases page for updates; deb and rpm installs do too.
 - **The Kratos runtime installer is verified live on Linux only**; Windows and macOS have mocked coverage. The same applies to **Install Kratos solver…**: only x86-64 Linux installs from the hash lock, other platforms install the same pinned versions without hash verification.
-- **Headless study runs (`kkss --headless study run`) cover local solves only.** Solves on an ssh host are a GUI-session feature, and the run needs a plan you already persisted in KKSS — it never creates one.
+- **Headless study commands share the GUI's ssh runner, not its login.** With `--settings` naming `remote.kratosHost`, `study plan` records where solves run and `study run` dispatches them through the same checksum-verified remote runner — but a host that needs a password, passphrase or one-time code still cannot be used (`BatchMode`, no prompt; see the item on reusing an authenticated connection).
 - **The Docker image is a single-viewer streamed desktop**; hardware rendering and TigerVNC resize still need native runners.
 
 See also [Troubleshooting](/guide/troubleshooting).

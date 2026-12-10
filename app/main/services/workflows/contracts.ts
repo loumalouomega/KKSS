@@ -41,7 +41,7 @@ export interface Evidence {
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number }
-export interface Receipt { resources?: Resources; outputFindings?: string[]; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number }
+export interface Receipt { resources?: Resources; outputFindings?: string[]; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
 export interface Run {
   resources?: Resources;
   outputFindings?: string[];

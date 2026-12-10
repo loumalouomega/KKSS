@@ -214,6 +214,11 @@ function meshFields(ready: boolean): WorkflowField[] {
   return ready ? [{ name: "mesh", label: t("Mesh handling"), choices: [t("Reuse mesh"), t("Regenerate mesh")], value: t("Reuse mesh") }] : [];
 }
 function reuseMesh(values: Record<string, string>): boolean { return values.mesh === t("Reuse mesh"); }
+/** Hold-on-not-converged plan policy: absent and "continue" both mean today's behaviour, so only "hold" is sent. */
+function holdField(): WorkflowField {
+  return { name: "whenNotConverged", label: t("When a run does not converge:"), choices: [t("Continue dependents"), t("Hold dependents")], value: t("Continue dependents") };
+}
+function holdDependents(values: Record<string, string>): boolean { return values.whenNotConverged === t("Hold dependents"); }
 function meshReady(id: string): boolean {
   return (workflowSnapshot as { readiness?: Record<string, Record<string, string>> } | undefined)?.readiness?.[id]?.mesh === "ready";
 }
@@ -271,8 +276,8 @@ duplicateButton.addEventListener("click", () => {
 });
 planRunButton.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
-  form.open(t("Plan run"), meshFields(meshReady(study.id)), values => {
-    workflowCall("queue_plan_preview", { studyId: study.id, reuseMesh: reuseMesh(values) });
+  form.open(t("Plan run"), [...meshFields(meshReady(study.id)), holdField()], values => {
+    workflowCall("queue_plan_preview", { studyId: study.id, reuseMesh: reuseMesh(values), ...(holdDependents(values) ? { onNotConverged: "hold" } : {}) });
   });
 });
 rebuildStaleButton.addEventListener("click", () => {
@@ -323,19 +328,21 @@ planSweepButton.addEventListener("click", () => {
     { name: "count", label: t("Sampled rows (1–50, for Latin Hypercube or Sobol):"), value: "10" },
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
     ...meshFields(meshReady(study.id)),
+    holdField(),
   ], inputs => {
     const sampling = sweepSampling(inputs);
+    const policy = holdDependents(inputs) ? { onNotConverged: "hold" } : {};
     if (sampling) {
       const count = Number(inputs.count);
       const seed = Number(inputs.seed);
       if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error(t("Enter an integer between 1 and 50 for sample count."));
       if (!Number.isInteger(seed)) throw new Error(t("Enter an integer for seed."));
       const parameters = parseSweepBounds(inputs.parameters);
-      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed });
+      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy });
       return;
     }
     const parameters = parseSweepObject(inputs.parameters).map(entry => ({ path: entry.name, values: entry.values }));
-    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs) });
+    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy });
   });
 });
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {
@@ -343,9 +350,10 @@ document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", 
   form.open(t("Plan geometry sweep"), [
     { name: "variables", label: t("CAD document variables to sweep as a JSON object, one array of numbers or expressions per variable (the model must define them):"), value: '{"L": [10, 20, 30]}', multiline: true },
     { name: "combinations", label: t("Combine the lists as:"), choices: sweepModes(), value: t("All combinations") },
+    holdField(),
   ], inputs => {
     const variables = parseSweepObject(inputs.variables);
-    workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs) });
+    workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs), ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}) });
   });
 });
 document.getElementById("queue-resume")!.addEventListener("click", () => {

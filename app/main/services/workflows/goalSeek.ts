@@ -1,7 +1,11 @@
 // Goal-seek, pure half: the next parameter value from the
 // terminal, succeeded iterates only. An uncertain or failed iterate stops the
 // loop; a value is never interpolated between runs and reported as solved.
-export interface Iterate { x: number; y: number | null; state: 'succeeded' | 'failed' | 'uncertain' | 'cancelled' }
+export interface Iterate {
+  x: number; y: number | null; state: 'succeeded' | 'failed' | 'uncertain' | 'cancelled';
+  /** The solver-published monitor verdict behind a succeeded iterate: false means the value is not established. */
+  converged?: boolean | null;
+}
 export interface SeekSpec { target: number; relTolerance: number; lower: number; upper: number; maxStep: number; maxSolves: number; initialStep: number; start?: number }
 export type SeekDecision =
   | { kind: 'reached'; x: number; y: number }
@@ -20,6 +24,8 @@ export function nextIterate(history: Iterate[], s: SeekSpec): SeekDecision {
   validateSpec(s);
   const bad = history.find(h => h.state !== 'succeeded' || h.y === null || !Number.isFinite(h.y));
   if (bad) return { kind: 'stopped', reason: `Iterate at ${bad.x} ended ${bad.state === 'succeeded' ? 'without a finite value' : bad.state}; the loop does not continue from it.` };
+  const diverged = history.find(h => h.converged === false);
+  if (diverged) return { kind: 'stopped', reason: `Iterate at ${diverged.x} did not converge (solver monitor); the loop does not step from a value the solver says is not established.` };
   const last = history[history.length - 1];
   if (last) {
     const scale = Math.max(Math.abs(s.target), Number.MIN_VALUE);

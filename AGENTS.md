@@ -111,6 +111,31 @@ references explicit. Queue dispatch must persist intent before starting work,
 and an unconfirmed dispatch stays uncertain until its runner can reconcile it.
 Do not claim solver convergence from process exit alone.
 
+Plans carry an optional hold-on-not-converged policy (`onNotConverged: "hold"`,
+frozen into the solve task's args like the thread count; absent means continue,
+so existing plans keep their fingerprint). When a succeeded solve dependency with
+the policy has a monitor that reads `diverged`, its dependents are held with the
+run, the step and the criterion named; `unavailable` never holds, and a run that
+ended `uncertain` already blocks its dependents. The verdict comes from
+`review.ts`'s `monitorVerdict` alone — never the exit code or the log — and the
+queue re-checks the hold on every dispatch pass, so resume re-evaluates it
+instead of bypassing it. Goal-seek stops on a diverged iterate rather than
+stepping from it, and comparison parameter tables mark such values (with a
+finding and a marked plot point) instead of presenting them as converged.
+
+Plans carry optional run guards (`guards`, frozen into the solve task's args
+like the thread count; absent means no guard, so existing plans keep their
+fingerprint): a wall-clock limit, a divergence watchdog over the versioned
+convergence stream (a residual growing by a stated factor over a stated number
+of finite steps; non-finite residuals are excluded, so a window without enough
+finite samples never fires), and a plateau stop when every saved monitor changed by less
+than a stated tolerance over a window of frames (`workflows/runGuards.ts`,
+pure). The queue checks an active solve every tick and fires the first guard
+through the normal cooperative-stop path, recording the guard on the receipt;
+review reads *stopped by guard*, never *converged*, and dependents hold with
+the guard reason instead of blocking. A guard without its data source never
+fires, and the preview says so before anything runs.
+
 Region references are matched **by name only** (`workflows/regionReferences.ts`):
 a lost region may be a rename or a delete plus an add, and nothing here can tell
 which until CAD emits Part rename/delete events (upstream work, the roadmap item *Region references survive geometry and mesh changes — CAD half*).
@@ -1713,7 +1738,7 @@ resubmitted automatically.
 
 - **The study panel is navigation, never a document.** `services/studyPanelCore.ts` (pure) derives the chain from the workflow snapshot; `services/studyPanel.ts` only forwards validated `select`/`open` messages to `app__study_select`/`app__study_open`, so the readiness, ownership and approval rules live in one place. It is the third lazy right-hand `WebContentsView` (`kind: "study"`), mutually exclusive with Chat and Jobs and in the F6 order; `pushWorkflows()` keeps it current while hidden, and the shell learns its pressed state from the `panels` message, never from its own click. Chat parity: none (the same data is the `app__study_*` tools).
 - **The managed Kratos runtime follows the uv bootstrap's rules.** `services/workflows/solverRuntime.ts`: user-initiated and confirmed, no PATH/profile change, no administrator rights, no automatic upgrade; a failed or cancelled install deletes what it made and touches no setting; a verified runtime is reused; `kratos.pythonPath` is set only after the import check and, if it already holds another value, only on the user's answer. It installs from the `requirements.in`/`.lock` esbuild stages into `out/kratos/` — the image's own files, never a second list. **The lock is x86-64 glibc Linux, CPython 3.12 only:** that is the one platform that installs with `--require-hashes`; others install the pinned versions unhashed and the result names the weaker guarantee. Verified live on Linux (`test/solverRuntimeLive.test.ts`, opt-in); Windows/macOS are mocked (the roadmap item *Verify the Kratos runtime installers on real Windows and macOS*). The system prompt says the action exists and that the assistant cannot start it.
-- **`kkss --headless study run` never creates work.** It resumes the exact plan revision persisted in `.kkss/project.json` (an explicit `--plan` must equal it) and never previews, enqueues or edits; exit code 0 means every task *succeeded*, not that the solver converged — each run's review `convergence` is in the report and `--require-converged` makes "not established" fail. `index.ts` runs it as a command: no single-instance lock, no window, a throwaway Electron profile unless `--user-data-dir`, and the Kratos runtime settings come from `--settings <state.json>` read-only, so it can never rewrite a live `state.json`. A plan frozen with a different runtime is refused by the queue's own runtime-fingerprint check. Only the cad and mesh servers start; ssh-host solves are not supported. A task `held` after a resume was refused by validation. Chat parity: none (CI/batch).
+- **`kkss --headless study run` never creates work; `study plan` / `study enqueue` never start it.** `study run` resumes the exact plan revision persisted in `.kkss/project.json` (an explicit `--plan` must equal it) and never previews, enqueues or edits; exit code 0 means every task *succeeded*, not that the solver converged — each run's review `convergence` is in the report and `--require-converged` makes "not established" fail. `study plan` prints the portable plan document (`headless/studyPlanCore.ts`: approval fingerprint, sweep-file shapes) and writes nothing; `study enqueue --plan` validates it (self-consistency, the approval fingerprint, no drift since the preview) and persists it verbatim through the same `queue.enqueue`, paused. `index.ts` runs all three as commands: no single-instance lock, no window, a throwaway Electron profile unless `--user-data-dir`, and the Kratos runtime settings come from `--settings <state.json>` read-only, so they can never rewrite a live `state.json`. A plan frozen with a different runtime is refused by the queue's own runtime-fingerprint check. Only the cad and mesh servers start (plan/enqueue need none); with `--settings` naming `remote.kratosHost` the runner uses the same `solveRunner` selection as the app. A task `held` after a resume was refused by validation. Chat parity: none (CI/batch).
 - **Review findings carry a `target`, and Home offers Show.** `workflows/review.ts` stamps `mesh`/`case`/`results` on the findings that point at something to open; `renderer/home/findings.ts` (pure) re-validates it (the value crosses IPC) and `showArgs` builds the `study_open` call. A Show click leaves the review on screen. **Import Project Archive…** now asks, per study whose geometry is gone, for the replacement through `WorkflowService.relinkSource` — the one code path behind `app__study_relink_source`; mesh/handoff/run references are only listed.
 
 **Fit levels follow the measurements.** On the optimized hook (22 236 triangles, meshio++ 18.1.0) the kernel defaults leave 94.7 % of the area faceted; `refineSegmentation` + `refineTolerance 0.002` leaves 41.9 % in ~3 min (deviation ~0.4 % of the diagonal); `featureAngle`/`minPatchCells`/`segmentMethod: "primitive"` do not help; `freeformMode` (`adaptive`/`network`/`auto`) is 8–12× slower on a 3 000-triangle copy with a larger deviation, did not finish `auto` in 45 minutes on the full skin, and `refineSegmentation` + `adaptive` exceeds the CAD kernel worker's 300 s watchdog. So the picks (mesh `pickStepFit`, CAD Fit to CAD…, mirrored in `cadHost.handleFitMeshToCad` through `cad/src/fitToCadLevels.ts`) offer only *defaults* and *refine* — defaults first — and the freeform modes stay MCP options. `tools/e2e/optimization-run.mjs` passes the refine options so the tutorial's CAD figure shows analytic faces; `KKSS_OPT_FIT_MODE` / `KKSS_MCP_TIMEOUT_MS` are its experiment knobs.

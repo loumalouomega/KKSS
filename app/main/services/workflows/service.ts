@@ -37,8 +37,11 @@ import { latestResultFile } from '../../../../mesh/src/problemtype/runCore';
 import { meshStem } from '../../../../mesh/src/parser/meshFormats';
 import { PREPARATION_FILE, parsePreparationReport } from '../../../../mesh/src/problemtype/preparation';
 import { compareRuns } from '../../../../mesh/src/problemtype/runCompare';
+import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import { renderRunComparisonMarkdown } from '../../../../mesh/src/problemtype/runComparisonReport';
 import { makeReview, reviewHtml } from './review';
+import { monitorVerdict, parseStructuralConvergence } from './review';
+import { divergenceFired, parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
 import { compareVariants, comparisonHtml } from './comparison';
 import { GEOMETRY_ROW_CAP, geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from './geometrySweep';
 import { parameterTables } from './parameterTable';
@@ -46,6 +49,7 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, type CarryOverReport } from './regionReferences';
+import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -63,6 +67,24 @@ interface QueuePreview { projectRevision: number; studyRevision: string; studyId
 const text = (args: Record<string, unknown>, key: string): string => {
   if (typeof args[key] !== 'string' || !args[key].trim()) throw new Error(`${key} is required.`);
   return args[key];
+};
+/** The hold-on-not-converged plan policy: absent and "continue" both mean today's behaviour. */
+const onNotConvergedPolicy = (args: Record<string, unknown>): 'hold' | undefined => {
+  if (args.onNotConverged === undefined || args.onNotConverged === 'continue') return undefined;
+  if (args.onNotConverged === 'hold') return 'hold';
+  throw new Error(`onNotConverged must be "hold" or "continue", not ${JSON.stringify(args.onNotConverged)}.`);
+};
+/** Tool-schema fragment for the policy; the fingerprint binds it like the thread count. */
+const onNotConvergedSchema = { enum: ['hold', 'continue'] };
+/** Tool-schema fragment for run guards; frozen into solve args, so the fingerprint binds it like the thread count. */
+const guardsSchema = {
+  type: 'object',
+  properties: {
+    wallClockSeconds: { type: 'number' },
+    divergence: { type: 'object', properties: { factor: { type: 'number' }, windowSteps: { type: 'integer' } }, required: ['factor', 'windowSteps'], additionalProperties: false },
+    plateau: { type: 'object', properties: { tolerance: { type: 'number' }, windowFrames: { type: 'integer' } }, required: ['tolerance', 'windowFrames'], additionalProperties: false },
+  },
+  additionalProperties: false,
 };
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 class WorkflowToolError extends Error { constructor(message: string, readonly uncertain: boolean) { super(message); } }
@@ -94,9 +116,24 @@ const restartOrigin = (caseState: Json): { runId: string; label: number } | unde
   const match = /^\.\.\/\.\.\/([^/]+)\/solve$/.exec(from.runDirectory);
   return match ? { runId: match[1], label: from.label } : undefined;
 };
-const solveSummary = (task?: Task): string => typeof task?.args.mpiRanks === 'number'
+const guardSummary = (guards: unknown): string => {
+  if (!guards || typeof guards !== 'object' || Array.isArray(guards)) return '';
+  const parts: string[] = [];
+  const g = guards as Record<string, unknown>;
+  if (typeof g.wallClockSeconds === 'number') parts.push(`wall clock ${g.wallClockSeconds}s`);
+  const divergence = g.divergence as { factor?: unknown; windowSteps?: unknown } | undefined;
+  if (divergence && typeof divergence.factor === 'number' && typeof divergence.windowSteps === 'number')
+    parts.push(`divergence ×${divergence.factor}/${divergence.windowSteps} steps`);
+  const plateau = g.plateau as { tolerance?: unknown; windowFrames?: unknown } | undefined;
+  if (plateau && typeof plateau.tolerance === 'number' && typeof plateau.windowFrames === 'number')
+    parts.push(`plateau Δ${plateau.tolerance}/${plateau.windowFrames} frames`);
+  return parts.length ? `guards (${parts.join(', ')})` : '';
+};
+const solveSummary = (task?: Task): string => (typeof task?.args.mpiRanks === 'number'
   ? `MPI: ${task.args.mpiRanks} ranks × ${task.args.mpiThreadsPerRank} threads (${task.args.mpiLauncher}, one node)`
-  : `Solver threads: ${task?.args.threads}`;
+  : `Solver threads: ${task?.args.threads}`)
+  + (task?.args.onNotConverged === 'hold' ? ' · hold dependents when not converged' : '')
+  + (task?.args.guards && guardSummary(task.args.guards) ? ` · ${guardSummary(task.args.guards)}` : '');
 export class WorkflowService {
   private stores = new Map<string, ProjectStore>();
   private report?: { key: string; baseKey: string; value: EnvironmentReport };
@@ -112,8 +149,12 @@ export class WorkflowService {
       dispatch: (task, store) => this.solveRunner(task, store)?.dispatch(task, store) ?? this.dispatchQueuedTask(task, store),
       lookup: (task, store) => this.solveRunner(task, store)?.lookup(task, store) ?? this.lookupQueuedTask(task, store),
       cancel: (task, store) => this.solveRunner(task, store)?.cancel(task, store) ?? this.cancelQueuedTask(task, store),
+      notConvergedHold: (task, dependencies, store) => this.checkNotConvergedHold(task, dependencies, store),
+      guardCheck: (task, store) => this.checkRunGuards(task, store),
     } satisfies Runner, () => this.deps.remote?.() ? (RemoteRunner.lastCpuCount ?? 1) : availableParallelism());
   }
+  /** Last plateau evaluation per solve task: the MCP extraction runs at most this often. */
+  private readonly guardEvalAt = new Map<string, number>();
   /**
    * The ssh runner for a solve task while a remote Kratos host is set, else
    * undefined (local MCP path). Solves run `python3 MainKratos.py` from the
@@ -155,6 +196,166 @@ export class WorkflowService {
   }
   private solveRunner(task: Task, store: ProjectStore): Pick<Runner, 'dispatch' | 'lookup' | 'cancel'> | undefined {
     return this.mpiSolver(task, store) ?? this.remoteSolver(task, store);
+  }
+  /**
+   * The queue's hold check: a `succeeded` solve dependency carrying
+   * `onNotConverged: "hold"` holds its dependents when its versioned monitor
+   * reads `diverged`. `unavailable` never holds (only `diverged` does), and a
+   * run that ended `uncertain` never reaches this check. The monitor is read
+   * from the run's own directory — solver output no other run writes — so the
+   * check works before the run record is persisted.
+   */
+  private async checkNotConvergedHold(task: Task, dependencies: Task[], store: ProjectStore): Promise<string | undefined> {
+    for (const dependency of dependencies) {
+      if (dependency.kind !== 'solve' || dependency.state !== 'succeeded' || dependency.args.onNotConverged !== 'hold') continue;
+      const problemtype = typeof dependency.args.problemtype === 'string' ? dependency.args.problemtype : 'structural';
+      const text = await this.solveMonitorText(dependency, store);
+      const verdict = monitorVerdict(text, problemtype, true);
+      if (verdict.state !== 'diverged') continue;
+      const step = verdict.step !== undefined ? `step ${verdict.step}` : 'a recorded step';
+      const criterion = verdict.criterion ? ` (${verdict.criterion})` : '';
+      return `Held: run ${dependency.runId.slice(0, 8)} did not converge (${step}${criterion}). Resume re-checks the verdict, so cancel these tasks or approve a new plan.`;
+    }
+    return undefined;
+  }
+  /** The versioned monitor of a succeeded solve, local or remote; undefined when there is nothing to judge. */
+  private async solveMonitorText(task: Task, store: ProjectStore): Promise<string | undefined> {
+    const names = ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl'];
+    const remote = this.deps.remote?.();
+    const runsRemote = !!remote && (!!this.remoteSolver(task, store) || typeof task.args.mpiRanks === 'number');
+    if (runsRemote && remote) {
+      // The solver runs remotely, so the monitor is read over ssh, whole and
+      // bounded: a file bigger than the cap cannot be judged in full, which
+      // reads `unavailable` rather than a partial verdict.
+      const remoteDir = `kkss-runs/${task.studyId}-${task.runId}`;
+      for (const name of names) {
+        try {
+          const res = await remote.ssh(remote.host, remoteTailCommand(`${remoteDir}/input/${name}`, 0, 1_000_000));
+          if (res.code !== 0) continue;
+          const parsed = parseRemoteTailOutput(res.stdout);
+          if (!parsed?.chunk || parsed.totalBytes > 1_000_000) continue;
+          return parsed.chunk;
+        } catch { /* Unreadable monitor is unavailable evidence, not a hold. */ }
+      }
+      return undefined;
+    }
+    const runDir = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.runDirectory, 'Run directory'), revision: '' });
+    const mpiDir = typeof task.args.mpiRanks === 'number' ? path.join(store.root, '.kkss', 'runs', task.runId, 'mpi') : undefined;
+    const dirs = [...(mpiDir ? [path.join(mpiDir, 'input')] : []), runDir];
+    for (const dir of dirs) {
+      for (const name of names) {
+        try {
+          const file = path.join(dir, name);
+          const stat = await fs.stat(file);
+          if (stat.size > 4_000_000) continue;
+          const text = await fs.readFile(file, 'utf8');
+          if (text.trim()) return text;
+        } catch { /* Missing monitor is unavailable evidence, not a hold. */ }
+      }
+    }
+    return undefined;
+  }
+  /**
+   * The queue's guard pass for an active solve: each frozen guard is evaluated
+   * against the solver's own records, and the first one that fires stops the
+   * run through the normal cancel path (cooperative stop first, then the
+   * existing escalation). A guard without its data source never fires.
+   */
+  private async checkRunGuards(task: Task, store: ProjectStore): Promise<Receipt | undefined> {
+    let guards: RunGuards;
+    try { guards = parseGuards(task.args.guards); }
+    catch { return undefined; }
+    const problemtype = typeof task.args.problemtype === 'string' ? task.args.problemtype : 'structural';
+    if (guards.wallClockSeconds !== undefined) {
+      const started = await this.solveStartMs(task, store);
+      if (started !== undefined && wallClockFired(started, Date.now(), guards.wallClockSeconds)) {
+        return this.stopForGuard(task, store, { kind: 'wallClock', detail: `exceeded the ${guards.wallClockSeconds} s wall-clock limit` });
+      }
+    }
+    if (guards.divergence) {
+      const spec = guards.divergence;
+      const adapter = CONVERGENCE_ADAPTERS[problemtype];
+      const text = adapter ? await this.solveMonitorText(task, store) : undefined;
+      const samples = text === undefined ? [] : parseStructuralConvergence(text, adapter).samples.map(s => ({ iteration: s.iteration, residual: s.residual }));
+      const fire = divergenceFired(samples, spec);
+      if (fire) return this.stopForGuard(task, store, fire);
+    }
+    if (guards.plateau) {
+      const spec = guards.plateau;
+      const now = Date.now();
+      if (now - (this.guardEvalAt.get(task.id) ?? 0) >= PLATEAU_EVAL_MIN_MS) {
+        this.guardEvalAt.set(task.id, now);
+        const series = await this.plateauSeries(task, store);
+        if (series && plateauFired(series, spec)) {
+          return this.stopForGuard(task, store, { kind: 'plateau', detail: `all ${series.length} saved monitor${series.length === 1 ? '' : 's'} changed by less than ${spec.tolerance} over the last ${spec.windowFrames} frames` });
+        }
+      }
+    }
+    return undefined;
+  }
+  /** The solver's start time in ms: the reconciled receipt first, then the runner's own records. */
+  private async solveStartMs(task: Task, store: ProjectStore): Promise<number | undefined> {
+    if (typeof task.receipt?.startedAt === 'number') return task.receipt.startedAt;
+    const remote = this.deps.remote?.();
+    if (remote) {
+      try {
+        const res = await remote.ssh(remote.host, readReceiptCommand(`kkss-runs/${task.studyId}-${task.runId}`));
+        if (res.code === 0) {
+          const startedAt = (JSON.parse(res.stdout) as { startedAt?: unknown }).startedAt;
+          if (typeof startedAt === 'number') return startedAt;
+        }
+      } catch { /* No recorded start: the wall clock cannot be evaluated. */ }
+      return undefined;
+    }
+    try {
+      const receipt = JSON.parse(await fs.readFile(path.join(store.root, '.kkss', 'runs', task.runId, 'mpi', 'receipt.json'), 'utf8')) as { startedAt?: unknown };
+      if (typeof receipt.startedAt === 'number') return receipt.startedAt;
+    } catch { /* No recorded start: the wall clock cannot be evaluated. */ }
+    return undefined;
+  }
+  /**
+   * The study's saved monitors evaluated over the run's accumulating frames:
+   * the study's sidecar is copied beside the run's input mesh (run workspace,
+   * never user data) and read through the same extraction the review uses.
+   * Returns undefined when there is nothing to judge.
+   */
+  private async plateauSeries(task: Task, store: ProjectStore): Promise<(number | null)[][] | undefined> {
+    if (this.deps.remote?.()) return undefined;
+    const project = await store.read();
+    const study = project?.studies.find(s => s.id === task.studyId);
+    if (!study?.mesh) return undefined;
+    let sidecar: string;
+    try {
+      const meshFile = resolveReference(store.root, study.mesh);
+      sidecar = path.join(path.dirname(meshFile), `${meshStem(meshFile)}.kratosmonitors.json`);
+      const raw: unknown = JSON.parse(await fs.readFile(sidecar, 'utf8'));
+      if (!object(raw) || !Array.isArray(raw.monitors) || !raw.monitors.length) return undefined;
+    } catch { return undefined; }
+    let runMesh: string;
+    try {
+      runMesh = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.mesh, 'Mesh path'), revision: '' });
+      await fs.mkdir(path.dirname(runMesh), { recursive: true });
+      await fs.copyFile(sidecar, path.join(path.dirname(runMesh), `${meshStem(runMesh)}.kratosmonitors.json`));
+    } catch { return undefined; }
+    const report = await this.queuedTool(task, 'mesh__case_monitors', { meshPath: runMesh, action: 'evaluate', limit: 10000 }).catch(() => undefined);
+    if (!object(report) || report.available !== true || !Array.isArray(report.monitors)) return undefined;
+    const series = (report.monitors as unknown[]).map(entry => {
+      if (!object(entry) || !Array.isArray(entry.rows)) return [];
+      return (entry.rows as unknown[]).flatMap(row => {
+        if (!object(row) || !Array.isArray(row.values)) return [];
+        return (row.values as unknown[]).map(v => typeof v === 'number' && Number.isFinite(v) ? v : null);
+      });
+    });
+    return series.length ? series : undefined;
+  }
+  /** Stops a run for a fired guard through the normal cancel path and records the guard on the receipt. */
+  private async stopForGuard(task: Task, store: ProjectStore, guard: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string }): Promise<Receipt> {
+    const fresh = (await store.read())?.queue.tasks.find(t => t.id === task.id);
+    if (!fresh || (fresh.state !== 'dispatching' && fresh.state !== 'running')) return { version: 1, requestId: task.id, ownerId: task.studyId, state: 'uncertain', artifacts: [], message: 'The run settled before its guard could stop it.' };
+    const stopped = await (this.solveRunner(task, store)?.cancel(task, store) ?? this.cancelQueuedTask(task, store)).catch(() => undefined);
+    const base = stopped ?? { version: 1 as const, requestId: task.id, ownerId: task.studyId, state: 'uncertain' as const, artifacts: [] };
+    const message = `Stopped by guard (${guard.kind}): ${guard.detail} The last frame was finalized first; dependents stay held until the run is re-planned.`;
+    return { ...base, guard, message };
   }
   store(): ProjectStore {
     const root = this.deps.root();
@@ -717,7 +918,7 @@ export class WorkflowService {
     }
     return message ? { text: message } : {};
   }
-  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label: number }): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number } }> {
+  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number }; holdNote?: string; guardNote?: string }> {
     if (geometry && reuseMesh) throw new Error('A geometry sweep always re-meshes; mesh reuse is not possible.');
     if (reuseMesh && !study.mesh) throw new Error('This study has no mesh to reuse.');
     if (reuseMesh && (await readiness(store.root, study)).mesh !== 'ready') throw new Error('The study mesh is stale or missing; regenerate it or repair the study before reuse.');
@@ -800,11 +1001,35 @@ export class WorkflowService {
       args: { mesh: meshPath, casePath, caseState, problemtype: problemtypeId, runDirectory: `${runRoot}/solve`, runtimeRevision, threads, ...mpiArgs,
         caseSettingsRevision: fingerprint(study.caseSettings), sourceRevision: study.source.revision,
         ...(restartedFrom ? { restartedFrom } : {}),
+        ...(onNotConverged === 'hold' ? { onNotConverged: 'hold' } : {}),
+        ...(guards ? { guards: guards as Json } : {}),
         ...(reuseMesh ? { meshSource: study.mesh as unknown as Json, meshRevision: study.mesh!.revision } : {}) },
       inputRevision: fingerprint({ generationRevision, runtimeRevision }), requiredArtifacts: [], state: 'waiting' });
-    return { runId, tasks, problemtypeId, runtime: environment.python, caseState, ...(restartedFrom ? { restartedFrom } : {}) };
+    // `continue` is the default and stays absent, so existing plans keep their fingerprint.
+    const holdNote = onNotConverged === 'hold' && !CONVERGENCE_ADAPTERS[problemtypeId]
+      ? `Hold on non-convergence cannot be evaluated for problemtype "${problemtypeId}" (no monitor adapter); dependents will continue.` : undefined;
+    // A guard that cannot be evaluated never fires; the preview says so before anything runs.
+    let guardNote: string | undefined;
+    if (guards && (guards.divergence || guards.plateau)) {
+      const unevaluated: string[] = [];
+      if (guards.divergence && !CONVERGENCE_ADAPTERS[problemtypeId])
+        unevaluated.push(`the divergence guard cannot be evaluated for problemtype "${problemtypeId}" (no monitor adapter)`);
+      if (guards.plateau) {
+        let monitors = 0;
+        try {
+          if (study.mesh) {
+            const meshFile = resolveReference(store.root, study.mesh);
+            const raw: unknown = JSON.parse(await fs.readFile(path.join(path.dirname(meshFile), `${meshStem(meshFile)}.kratosmonitors.json`), 'utf8'));
+            if (object(raw) && Array.isArray(raw.monitors)) monitors = raw.monitors.length;
+          }
+        } catch { /* Previewed as unevaluable below. */ }
+        if (!monitors) unevaluated.push('the plateau guard needs saved monitors beside the study mesh; add them before the run');
+      }
+      if (unevaluated.length) guardNote = `Run guards requested but ${unevaluated.join(' and ')}; those guards will not fire.`;
+    }
+    return { runId, tasks, problemtypeId, runtime: environment.python, caseState, ...(restartedFrom ? { restartedFrom } : {}), ...(holdNote ? { holdNote } : {}), ...(guardNote ? { guardNote } : {}) };
   }
-  private async previewQueuePlan(studyId: string, reuseMesh: boolean): Promise<Record<string, unknown>> {
+  private async previewQueuePlan(studyId: string, reuseMesh: boolean, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a run.');
     const study = this.study(project, studyId);
@@ -812,10 +1037,10 @@ export class WorkflowService {
     const problemtype = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId);
     if (!problemtype) throw new Error(`Problemtype "${problemtypeId}" has no declared environment requirements or supported queue adapter.`);
     const caseState = study.caseSettings && object(study.caseSettings) ? JSON.parse(JSON.stringify(study.caseSettings)) as Json : JSON.parse(JSON.stringify(defaultCaseState(problemtype.decl))) as Json;
-    const built = await this.buildQueueTasks(store, study, reuseMesh, caseState);
+    const built = await this.buildQueueTasks(store, study, reuseMesh, caseState, undefined, undefined, onNotConverged, guards);
     const previewId = randomUUID();
     const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings });
-    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), 'One solve and one preparation task may overlap within the CPU budget.'];
+    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh };
@@ -834,7 +1059,7 @@ export class WorkflowService {
    * The new study is persisted only when the preview is enqueued (the sweep
    * precedent), and its solve task carries the frozen predecessor identity.
    */
-  private async previewContinueQueue(studyId: string, from: { runId: string; label?: number }): Promise<Record<string, unknown>> {
+  private async previewContinueQueue(studyId: string, from: { runId: string; label?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a run.');
     const source = this.study(project, studyId);
@@ -852,7 +1077,7 @@ export class WorkflowService {
       throw new Error('The source run used a different mesh than this study\'s current one (node and element order must match for a restart). Re-meshing cannot continue a run.');
     }
     const continued = duplicateStudy(source, `${source.name} continued`, true);
-    const built = await this.buildQueueTasks(store, continued, true, continued.caseSettings, undefined, { sourceRunId: run.id, label });
+    const built = await this.buildQueueTasks(store, continued, true, continued.caseSettings, undefined, { sourceRunId: run.id, label }, onNotConverged, guards);
     const previewId = randomUUID();
     // The preview record anchors on the SOURCE study (which exists) so the
     // enqueue-time revision check validates it; the new study rides `studies`
@@ -862,13 +1087,15 @@ export class WorkflowService {
       `Continues run ${run.id.slice(0, 8)} from restart label ${label} into a new study "${continued.name}".`,
       `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`,
       `Run directory: .kkss/runs/${built.runId}`,
+      ...(built.holdNote ? [built.holdNote] : []),
+      ...(built.guardNote ? [built.guardNote] : []),
       'The mesh generator re-checks the restart source against the new case (mesh hash, run receipt, restart files) at generation time and refuses with its reason.',
     ];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks: built.tasks, summary, studies: [continued] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
   }
-  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json }[], groupParentId?: string): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
+  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning variants.');
     if (!rows.length || rows.length > 50) throw new Error('A sweep must contain 1–50 explicit variant rows.');
     const source = this.study(project, studyId);
@@ -883,18 +1110,22 @@ export class WorkflowService {
       return study;
     });
     const built = await Promise.all(studies.map(async study => {
-      const plan = await this.buildQueueTasks(store, study, reuseMesh, study.caseSettings);
+      const plan = await this.buildQueueTasks(store, study, reuseMesh, study.caseSettings, undefined, undefined, onNotConverged, guards);
       return { study, ...plan };
     }));
     const previewId = randomUUID(), tasks = built.flatMap(plan => plan.tasks);
     const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings });
+    const holdNote = built.map(plan => plan.holdNote).find(Boolean);
+    const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${reuseMesh ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
+      ...(holdNote ? [holdNote] : []),
+      ...(guardNote ? [guardNote] : []),
       ...built.map(({ study, runId }) => `${study.name}: ${changedJsonPaths(baselineSettings, study.caseSettings).join(', ') || 'no setting differences'} → .kkss/runs/${runId}`)];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runCount: rows.length, reuseMesh, summary, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings) })) };
   }
-  private async previewGeometrySweep(studyId: string, variables: { name: unknown; values: unknown }[], mode: SweepMode = 'grid'): Promise<Record<string, unknown>> {
+  private async previewGeometrySweep(studyId: string, variables: { name: unknown; values: unknown }[], mode: SweepMode = 'grid', onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     if (!Array.isArray(variables) || variables.length < 1) throw new Error('Provide at least one variable.');
     const checked = variables.map(entry => variableExpressions(entry.name, entry.values));
     const expansion = expandSweep(checked.map(entry => ({ name: entry.name, values: entry.expressions })), mode);
@@ -908,13 +1139,17 @@ export class WorkflowService {
     const built = [];
     for (const swept of expansion.rows) {
       const row = duplicateStudy(base, `${base.name} ${swept.label}`, false, caseState);
-      const plan = await this.buildQueueTasks(store, row, false, caseState, { variables: swept.assignment as Record<string, string> });
+      const plan = await this.buildQueueTasks(store, row, false, caseState, { variables: swept.assignment as Record<string, string> }, undefined, onNotConverged, guards);
       built.push({ study: row, ...plan });
     }
     const previewId = randomUUID(), tasks = built.flatMap(plan => plan.tasks);
     const studyRevision = fingerprint({ source: base.source, mesh: base.mesh, meshing: base.meshing, caseSettings: base.caseSettings });
+    const holdNote = built.map(plan => plan.holdNote).find(Boolean);
+    const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`Sweep: ${expansion.summary} (cap ${GEOMETRY_ROW_CAP}, shown before anything is persisted)`, `${tasks.length} tasks for ${built.length} geometry rows`, 'Each row: copy the model into its run directory → set the variable there → mesh → generate → solve. Your model is never edited.',
       'If a row loses a region the case references (matched by name only), its solve is not started.',
+      ...(holdNote ? [holdNote] : []),
+      ...(guardNote ? [guardNote] : []),
       ...built.map(({ study, runId }) => `${study.name} → .kkss/runs/${runId}`)];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies: built.map(row => row.study) });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
@@ -926,6 +1161,8 @@ export class WorkflowService {
     parameters: { name: string; values: Json[] }[],
     mode: SweepMode = 'grid',
     sampled?: { parameters: SweepBoundParameter[]; sampling: SweepSampling; count: number; seed?: number },
+    onNotConverged?: 'hold' | 'continue',
+    guards?: RunGuards,
   ): Promise<Record<string, unknown>> {
     const names = sampled ? sampled.parameters.map(p => p.name) : parameters.map(p => p.name);
     for (const name of names) {
@@ -955,7 +1192,7 @@ export class WorkflowService {
       }
       return { name: row.label, settings: settings as Json };
     });
-    const preview = await this.previewVariantQueue(studyId, reuseMesh, rows);
+    const preview = await this.previewVariantQueue(studyId, reuseMesh, rows, undefined, onNotConverged, guards);
     if (Array.isArray(preview.summary)) preview.summary = [`Sweep: ${expansion.summary} (cap 50, shown before anything is persisted)`, ...preview.summary as string[]];
     return {
       ...preview,
@@ -976,6 +1213,100 @@ export class WorkflowService {
     const revision = await this.queue.enqueue(store, preview.tasks, preview.studies);
     await this.snapshot(); this.deps.changed();
     return { planRevision: revision, tasks: preview.tasks };
+  }
+  /**
+   * Headless `study plan`: the same previews Home shows, as a portable
+   * document. Nothing is persisted and no runner is called; the document's
+   * `planRevision` is the approval fingerprint `study enqueue --plan` must name.
+   */
+  async headlessPlanDocument(
+    studyId: string,
+    opts: { reuseMesh?: boolean; staleOnly?: boolean; sweep?: ParsedSweep; onNotConverged?: 'hold' | 'continue'; guards?: RunGuards },
+  ): Promise<PlanDocument> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const solvesRunOn = this.deps.remote?.()?.host;
+    const studyRevision = studyRevisionOf(source);
+    // Sweep previews keep their tasks in the previews map (the tool result
+    // carries variants/expansion only), so the document is built from the
+    // stored record — the same record `queue_enqueue` would persist.
+    const toDocument = (preview: Record<string, unknown>, reuseMesh: boolean): PlanDocument => {
+      const stored = typeof preview.previewId === 'string' ? this.previews.get(preview.previewId) : undefined;
+      if (stored) this.previews.delete(preview.previewId as string);
+      const tasks = (stored?.tasks ?? preview.tasks) as Task[];
+      const studies = (stored?.studies ?? (preview as { studies?: Study[] }).studies) as Study[] | undefined;
+      return buildPlanDocument({
+        studyId: source.id,
+        studyRevision: stored?.studyRevision ?? studyRevision,
+        tasks,
+        ...(studies?.length ? { studies } : {}),
+        summary: (stored?.summary ?? preview.summary) as string[],
+        runCount: typeof preview.runCount === 'number' ? preview.runCount : 1,
+        reuseMesh,
+        ...(solvesRunOn ? { solvesRunOn } : {}),
+        ...((preview as { readiness?: Record<string, string> }).readiness ? { readiness: (preview as { readiness?: Record<string, string> }).readiness! } : {}),
+        ...((preview as { reevaluate?: unknown }).reevaluate !== undefined ? { reevaluate: (preview as { reevaluate?: unknown }).reevaluate } : {}),
+        ...((preview as { rebuilds?: string }).rebuilds ? { rebuilds: (preview as { rebuilds?: string }).rebuilds! } : {}),
+        ...((preview as { expansion?: unknown }).expansion !== undefined ? { expansion: (preview as { expansion?: unknown }).expansion } : {}),
+        ...((preview as { variants?: unknown }).variants !== undefined ? { variants: (preview as { variants?: unknown }).variants } : {}),
+      });
+    };
+    if (opts.sweep) {
+      const sweep = opts.sweep;
+      const policy = opts.onNotConverged ?? sweep.onNotConverged;
+      const guards = opts.guards ?? sweep.guards;
+      if (sweep.kind === 'geometry') {
+        const preview = await this.previewGeometrySweep(studyId, sweep.variables as { name: unknown; values: unknown }[], sweep.mode, policy, guards);
+        return toDocument(preview, false);
+      }
+      if (sweep.kind === 'parameters-sampled') {
+        const preview = await this.previewParameterQueue(studyId, sweep.reuseMesh, [], 'grid', {
+          parameters: sweep.sampled.parameters, sampling: sweep.sampled.sampling, count: sweep.sampled.count,
+          ...(sweep.sampled.seed !== undefined ? { seed: sweep.sampled.seed } : {}),
+        }, policy, guards);
+        return toDocument(preview, sweep.reuseMesh);
+      }
+      const preview = await this.previewParameterQueue(studyId, sweep.reuseMesh, sweep.parameters, sweep.mode, undefined, policy, guards);
+      return toDocument(preview, sweep.reuseMesh);
+    }
+    if (opts.staleOnly === true) {
+      const state = await readiness(store.root, source);
+      const geometryOrMesh = [state.geometry, state.mesh].some(v => v !== 'ready');
+      const latest = source.runs[source.runs.length - 1];
+      const reevaluate = await staleQuantities(store.root, source);
+      if (!geometryOrMesh && state.case === 'ready' && latest?.state === 'succeeded' && latest.sourceRevision === source.source.revision && latest.meshRevision === source.mesh?.revision && latest.settings && fingerprint(latest.settings) === fingerprint(source.caseSettings) && true)
+        return buildPlanDocument({
+          studyId: source.id, studyRevision, tasks: [], summary: [], runCount: 0, reuseMesh: !geometryOrMesh,
+          ...(solvesRunOn ? { solvesRunOn } : {}),
+          readiness: state, reevaluate,
+          ...(reevaluate.length
+            ? { nothingToRebuild: true as const, note: 'Results are current but these saved quantities were evaluated on a changed result; re-run app__run_quantity_evaluate for each.' }
+            : { nothingToDo: true as const }),
+        });
+      const preview = await this.previewQueuePlan(source.id, !geometryOrMesh, opts.onNotConverged, opts.guards);
+      const doc = toDocument({ ...preview, staleOnly: true, readiness: state, reevaluate, rebuilds: geometryOrMesh ? 'mesh export, case generation and solve' : 'case generation and solve' }, !geometryOrMesh);
+      return doc;
+    }
+    const reuseMesh = opts.reuseMesh ?? true;
+    const preview = await this.previewQueuePlan(studyId, reuseMesh, opts.onNotConverged, opts.guards);
+    return toDocument(preview, reuseMesh);
+  }
+  /**
+   * Headless `study enqueue`: validates a plan document printed by
+   * `study plan` and persists it verbatim through `queue.enqueue`. Returns
+   * the approval fingerprint and the queue's new plan revision (for
+   * `study run --plan`).
+   */
+  async headlessEnqueueDocument(raw: unknown, expectedPlan: string): Promise<{ planRevision: string; queuePlanRevision: string; tasks: Task[] }> {
+    const doc = parsePlanDocument(raw);
+    const store = this.store(), project = await store.read();
+    const study = project?.studies.find(s => s.id === doc.studyId);
+    if (!project || !study) throw new Error('The plan study no longer exists. Build and approve a new concrete plan.');
+    assertPlanDocumentForEnqueue(doc, studyRevisionOf(study), expectedPlan);
+    const revision = await this.queue.enqueue(store, doc.tasks as Task[], doc.studies as Study[] | undefined);
+    await this.snapshot(); this.deps.changed();
+    return { planRevision: doc.planRevision, queuePlanRevision: revision, tasks: doc.tasks as Task[] };
   }
   private async queuedTool(task: Task, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const key = name.startsWith('cad__') ? 'cad' : 'mesh';
@@ -1711,14 +2042,16 @@ export class WorkflowService {
         await writeFileAtomic(htmlFile, reviewHtml(review));
         return { jsonFile, htmlFile, findings: review.evidence.findings };
       }),
-      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' },
+      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema,
           continueFrom: { type: 'object', properties: { runId: str, label: { type: 'integer' } }, required: ['runId'], additionalProperties: false } }, ['studyId'], async args => {
+          const policy = onNotConvergedPolicy(args);
+          const guardSpec = args.guards === undefined ? undefined : parseGuards(args.guards);
           if (args.continueFrom !== undefined) {
             const from = object(args.continueFrom) ? args.continueFrom as { runId?: unknown; label?: unknown } : undefined;
             if (!from || typeof from.runId !== 'string') throw new Error('continueFrom needs the source run id.');
             if (from.label !== undefined && !Number.isInteger(from.label)) throw new Error('continueFrom label must be an integer.');
-            return this.previewContinueQueue(text(args, 'studyId'), { runId: from.runId, ...(typeof from.label === 'number' ? { label: from.label } : {}) });
+            return this.previewContinueQueue(text(args, 'studyId'), { runId: from.runId, ...(typeof from.label === 'number' ? { label: from.label } : {}) }, policy, guardSpec);
           }
           if (args.staleOnly === true) {
             const store = this.store(), project = await store.read();
@@ -1729,25 +2062,27 @@ export class WorkflowService {
             const latest = study.runs[study.runs.length - 1];
             const reevaluate = await staleQuantities(store.root, study);
             if (!geometryOrMesh && state.case === 'ready' && latest?.state === 'succeeded' && latest.sourceRevision === study.source.revision && latest.meshRevision === study.mesh?.revision && latest.settings && fingerprint(latest.settings) === fingerprint(study.caseSettings) && true) return reevaluate.length ? { nothingToRebuild: true, readiness: state, reevaluate, note: 'Results are current but these saved quantities were evaluated on a changed result; re-run app__run_quantity_evaluate for each.' } : { nothingToDo: true, readiness: state };
-            const plan = await this.previewQueuePlan(study.id, !geometryOrMesh);
+            const plan = await this.previewQueuePlan(study.id, !geometryOrMesh, policy, guardSpec);
             return { ...plan, staleOnly: true, readiness: state, reevaluate, rebuilds: geometryOrMesh ? 'mesh export, case generation and solve' : 'case generation and solve' };
           }
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose whether to reuse the study mesh.');
-          return this.previewQueuePlan(text(args, 'studyId'), args.reuseMesh);
+          return this.previewQueuePlan(text(args, 'studyId'), args.reuseMesh, policy, guardSpec);
         }),
-      tool('queue_variants_preview', 'Preview a capped 1–50 row simulation sweep. Creates fresh variant identities only when enqueued; this preview does not write studies or launch tasks.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => {
+      tool('queue_variants_preview', 'Preview a capped 1–50 row simulation sweep. Creates fresh variant identities only when enqueued; this preview does not write studies or launch tasks. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => {
           if (typeof args.reuseMesh !== 'boolean' || !Array.isArray(args.rows) || args.rows.some(row => !object(row) || typeof row.name !== 'string' || !object(row.settings))) throw new Error('Choose mesh reuse and provide explicit variant rows.');
-          return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[]);
+          return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
-      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
+      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
           parameters: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', properties: { path: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} }, min: { type: 'number' }, max: { type: 'number' } }, required: ['path'], additionalProperties: false } },
           mode: { enum: ['grid', 'paired'] },
           sampling: { enum: ['latinHypercube', 'sobol'] },
           count: { type: 'integer', minimum: 1, maximum: 50 },
           seed: { type: 'integer' } }, ['studyId', 'reuseMesh'], args => {
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose mesh reuse and provide parameter values.');
+          const policy = onNotConvergedPolicy(args);
+          const guardSpec = args.guards === undefined ? undefined : parseGuards(args.guards);
           const sampling = parseSweepSampling(args.sampling);
           if (sampling) {
             if (args.mode !== undefined) throw new Error('Give either mode or sampling, not both.');
@@ -1764,7 +2099,7 @@ export class WorkflowService {
             });
             return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, [], 'grid', {
               parameters: bounds, sampling, count: args.count, ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
-            });
+            }, policy, guardSpec);
           }
           if (args.count !== undefined || args.seed !== undefined) throw new Error('count and seed are only used with sampling ("latinHypercube" or "sobol").');
           if (args.parameters !== undefined && (args.parameterPath !== undefined || args.values !== undefined)) throw new Error('Give either parameters or parameterPath + values, not both.');
@@ -1774,20 +2109,20 @@ export class WorkflowService {
                 return { name: entry.path, values: entry.values as Json[] };
               }) : (() => { throw new Error('parameters must be a list.'); })())
             : (typeof args.parameterPath === 'string' && Array.isArray(args.values) ? [{ name: args.parameterPath, values: args.values as Json[] }] : (() => { throw new Error('Provide parameters, or parameterPath and values.'); })());
-          return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode));
+          return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode), undefined, policy, guardSpec);
         }),
-      tool('queue_geometry_sweep_preview', 'Preview a 1–50 row geometry sweep over CAD document variables the model already defines. Give either variable + values (one variable), or variables: [{name, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists). Each row copies the model into its own run directory, sets the variables on the copy, then meshes, generates and solves. Writes nothing and starts nothing; your own files are never edited. A row that loses a region the case references is stopped before its solve (matched by name only).',
+      tool('queue_geometry_sweep_preview', 'Preview a 1–50 row geometry sweep over CAD document variables the model already defines. Give either variable + values (one variable), or variables: [{name, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists). Each row copies the model into its own run directory, sets the variables on the copy, then meshes, generates and solves. Writes nothing and starts nothing; your own files are never edited. A row that loses a region the case references is stopped before its solve (matched by name only). With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
         { studyId: str, variable: str, values: { type: 'array', minItems: 1, maxItems: GEOMETRY_ROW_CAP, items: {} },
           variables: { type: 'array', minItems: 1, maxItems: 4, items: { type: 'object', properties: { name: str, values: { type: 'array', minItems: 1, maxItems: GEOMETRY_ROW_CAP, items: {} } }, required: ['name', 'values'], additionalProperties: false } },
-          mode: { enum: ['grid', 'paired'] } }, ['studyId'], args => {
+          mode: { enum: ['grid', 'paired'] }, onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId'], args => {
           if (args.variables !== undefined && (args.variable !== undefined || args.values !== undefined)) throw new Error('Give either variables or variable + values, not both.');
           const variables = args.variables !== undefined
             ? (Array.isArray(args.variables) ? args.variables.map(entry => { if (!object(entry)) throw new Error('Each variable needs a name and values.'); return { name: entry.name, values: entry.values }; }) : (() => { throw new Error('variables must be a list.'); })())
             : [{ name: args.variable, values: args.values }];
-          return this.previewGeometrySweep(text(args, 'studyId'), variables, parseSweepMode(args.mode));
+          return this.previewGeometrySweep(text(args, 'studyId'), variables, parseSweepMode(args.mode), onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
-      tool('queue_retry_variant_preview', 'Preview one fresh retry row for a failed or cancelled variant. Keeps it in the same comparison group and never overwrites the previous run.',
-        { studyId: str, reuseMesh: { type: 'boolean' } }, ['studyId', 'reuseMesh'], async args => {
+      tool('queue_retry_variant_preview', 'Preview one fresh retry row for a failed or cancelled variant. Keeps it in the same comparison group and never overwrites the previous run. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires; a guard that cannot be evaluated never fires.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId', 'reuseMesh'], async args => {
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose whether to reuse the variant mesh.');
           const project = await this.store().read(); if (!project) throw new Error('No project.');
           const source = this.study(project, text(args, 'studyId'));
@@ -1798,7 +2133,7 @@ export class WorkflowService {
           if (!retryable) throw new Error('Only failed, cancelled or blocked variant rows can be retried.');
           const parentId = source.parentId ?? source.id;
           const retryNumber = project.studies.filter(study => study.parentId === parentId && study.name.startsWith(`${source.name} retry`)).length + 1;
-          return this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId);
+          return this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
       tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
         { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),
@@ -1882,15 +2217,15 @@ export class WorkflowService {
         }),
       tool('project_pack', 'Pack the project (.kkss/project.json plus every project-contained source, mesh, case input and, with includeRuns, run files) into one archive with SHA-256 hashes. External references are listed, never packed.', { outputPath: str, includeRuns: { type: 'boolean' } }, ['outputPath'], args => this.projectPack(args)),
       tool('project_unpack', 'Unpack a project archive into an empty destination folder after verifying every hash. Damaged or missing members are reported; nothing existing is overwritten and external references missing on this machine are returned as unresolvedExternal (studyId, role, path); a missing study source is repointed with app__study_relink_source once the unpacked folder is the selected project.', { archivePath: str, destination: str }, ['archivePath', 'destination'], args => this.projectUnpack(args)),
-      tool('goal_seek_next', 'Read-only, stateless goal-seek step. Give the target, relTolerance, lower/upper bounds, maxStep, initialStep, maxSolves and the iterates solved so far ({x, y, state}; take y from app__variants_compare parameterTables, null if missing). Returns reached, next (the value to run next as a one-value app__queue_parameter_sweep_preview), stopped (an iterate failed, was uncertain or had no value) or notReached. It never solves anything and never interpolates an answer.',
+      tool('goal_seek_next', 'Read-only, stateless goal-seek step. Give the target, relTolerance, lower/upper bounds, maxStep, initialStep, maxSolves and the iterates solved so far ({x, y, state, converged}; take y from app__variants_compare parameterTables, null if missing, and converged from the row). Returns reached, next (the value to run next as a one-value app__queue_parameter_sweep_preview), stopped (an iterate failed, was uncertain, had no value, or did not converge) or notReached. It never solves anything and never interpolates an answer.',
         { target: { type: 'number' }, relTolerance: { type: 'number' }, lower: { type: 'number' }, upper: { type: 'number' }, maxStep: { type: 'number' }, initialStep: { type: 'number' }, maxSolves: { type: 'integer' }, start: { type: 'number' },
-          iterates: { type: 'array', items: { type: 'object', properties: { x: { type: 'number' }, y: { type: ['number', 'null'] }, state: { enum: ['succeeded', 'failed', 'uncertain', 'cancelled'] } }, required: ['x', 'y', 'state'], additionalProperties: false } } },
+          iterates: { type: 'array', items: { type: 'object', properties: { x: { type: 'number' }, y: { type: ['number', 'null'] }, state: { enum: ['succeeded', 'failed', 'uncertain', 'cancelled'] }, converged: { type: ['boolean', 'null'] } }, required: ['x', 'y', 'state'], additionalProperties: false } } },
         ['target', 'relTolerance', 'lower', 'upper', 'maxStep', 'initialStep', 'maxSolves', 'iterates'], async args => {
           const { iterates, ...spec } = args as unknown as SeekSpec & { iterates: Iterate[] };
           if (!Array.isArray(iterates)) throw new Error('iterates must be an array.');
           return nextIterate(iterates, spec);
         }),
-      tool('goal_seek_iterates', 'Read-only: the goal-seek iterates already solved in a study\'s variant group (parent plus children), in creation order. For each study: x is the number at the dotted parameterPath of its caseSettings, y the value of the saved quantity matching the exact definition (field, kind, component, region, reduction, unit and, when given, time) on its latest run, only while that quantity\'s result revision is current; y is null when absent, never 0 or inferred. start is the selected study\'s current parameter value or null. Feed iterates and start to app__goal_seek_next. Writes nothing.',
+      tool('goal_seek_iterates', 'Read-only: the goal-seek iterates already solved in a study\'s variant group (parent plus children), in creation order. For each study: x is the number at the dotted parameterPath of its caseSettings, y the value of the saved quantity matching the exact definition (field, kind, component, region, reduction, unit and, when given, time) on its latest run, only while that quantity\'s result revision is current; y is null when absent, never 0 or inferred; converged is the solver monitor verdict behind the run (false means the value is not established). start is the selected study\'s current parameter value or null. Feed iterates and start to app__goal_seek_next. Writes nothing.',
         { studyId: str, parameterPath: str, field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: str, region: str, reduction: str, unit: str, time: { type: 'number' } },
         ['studyId', 'parameterPath', 'field', 'kind', 'component', 'region', 'reduction', 'unit'], async args => {
           const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
@@ -1906,20 +2241,23 @@ export class WorkflowService {
             return typeof current === 'number' && Number.isFinite(current) ? current : null;
           };
           const wantTime = typeof args.time === 'number' ? args.time : undefined;
-          const iterates: { x: number; y: number | null; state: Iterate['state'] }[] = [];
+          const iterates: { x: number; y: number | null; state: Iterate['state']; converged: boolean | null }[] = [];
           const skipped: string[] = [];
           for (const study of [parent, ...project.studies.filter(s => s.parentId === parent.id)]) {
             const x = numberAt(study), run = study.runs[study.runs.length - 1];
             if (x === null || !run) { skipped.push(study.name); continue; }
             let y: number | null = null;
+            let converged: boolean | null = null;
             try {
-              const quantities = (await this.buildRunReview(study.id, run.id)).review.evidence.quantities ?? [];
+              const evidence = (await this.buildRunReview(study.id, run.id)).review.evidence;
+              const quantities = evidence.quantities ?? [];
               const match = quantities.find(q => q.field === args.field && q.kind === args.kind && q.component === args.component && q.region === args.region
                 && q.reduction === args.reduction && q.unit === args.unit && (wantTime === undefined || q.time === wantTime));
               y = match && match.value !== null && Number.isFinite(match.value) ? match.value : null;
+              converged = evidence.convergence.state === 'converged' ? true : evidence.convergence.state === 'diverged' ? false : null;
             } catch { y = null; }
             const state: Iterate['state'] = run.state === 'succeeded' ? 'succeeded' : run.state === 'failed' ? 'failed' : run.state === 'cancelled' ? 'cancelled' : 'uncertain';
-            iterates.push({ x, y, state });
+            iterates.push({ x, y, state, converged });
           }
           return { start: numberAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
