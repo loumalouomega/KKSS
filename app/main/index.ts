@@ -24,6 +24,7 @@ import { RunManager } from "../../mesh/src/runManager";
 import { RecentMeshStore } from "../../mesh/src/recentMeshes";
 import { installMenu } from "./menu";
 import type { EditMenuHistoryState } from "./services/editMenu";
+import { editSurface, type ScreenState } from "./services/editSurface";
 import { modeForFile, modeForViewType, unsupportedSuffix } from "./router";
 import { DOCS_URL } from "./urls";
 import { osNotify } from "./services/osNotify";
@@ -837,17 +838,29 @@ function syncTabs(mode: Mode): void {
 /** The last view whose webContents reported focus (windows.ts's wireView). */
 let focusedViewRef: ViewRef | undefined;
 
+/** What the window is showing, for the Edit menu's surface resolver. */
+function screenState(): ScreenState {
+  if (!main) return { screen: "home", activeTabId: () => undefined, visible: { terminal: false, chat: false, study: false, jobs: false } };
+  return {
+    screen: main.screen(),
+    activeTabId: (mode) => main?.activeTabId(mode),
+    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible() },
+  };
+}
+
 /**
- * What the Edit menu's Undo/Redo should say, from the focused surface's own
- * report: a Post-Processing tab drives its viewer's `historyState` (mesh 5.43.0's
+ * What the Edit menu's Undo/Redo should say, from the surface the user is on:
+ * a Post-Processing tab drives its viewer's `historyState` (mesh 5.43.0's
  * embedder event, relayed by MeshHost), a Pre-Processing tab has no report and
  * stays enabled, and every native-text surface — including a mesh page's own
  * input field, reported by the page shim's `kkss-focus` — gets the native
- * command. Click time re-resolves the same facts (`routeHistory`), so a stale
- * build can only mis-label, never mis-route.
+ * command. `editSurface` prefers the focus report while it still names a
+ * visible surface and otherwise follows the screen. Click time re-resolves the
+ * same facts (`routeHistory`), so a stale build can only mis-label, never
+ * mis-route.
  */
 function editMenuState(): EditMenuHistoryState {
-  const ref = focusedViewRef;
+  const ref = editSurface(focusedViewRef, screenState());
   if (ref?.kind === "tab" && ref.mode === "mesh" && ref.tabId) {
     const host = meshHosts.get(ref.tabId);
     if (host) {

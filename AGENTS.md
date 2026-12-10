@@ -1135,7 +1135,12 @@ resubmitted automatically.
   `MeshHost`, whose `historyState()` plus a `kkss-focus` page report
   (`app/renderer/view/shim.ts` posts editable-focus changes through the shared
   `__kkss` bridge; `viewPreload.ts` relays it on the mode channel; CadHost
-  consumes and ignores it) feed `index.ts`'s `editMenuState()`. The menu is
+  consumes and ignores it) feed `index.ts`'s `editMenuState()`, which resolves
+  the surface through `services/editSurface.ts` (pure, `test/editSurface.test.ts`):
+  a focus report wins while it still names a surface that is on screen, and the
+  current screen otherwise — a headless launch (Xvfb, no window manager)
+  delivers no report at all, and a shell report never wins, so Undo must not
+  fall back to the native command while a document screen is what is shown. The menu is
   static once built, so every webContents `focus` event (`MainWindowHooks.
   onFocusChanged` from `wireView`'s existing listener), history report and page
   focus change funnels into `refreshHistoryMenuItems()` — fingerprint-gated, so

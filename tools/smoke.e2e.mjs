@@ -173,8 +173,11 @@ async function attempt(c) {
       sweep("initial");
       check(isMesh);
       checkRenderer(isMesh);
-      // The initial surface's focus event landed long before the handshake
-      // markers, so the Edit menu reflects it here.
+      // The Edit menu resolves its surface through services/editSurface.ts: a
+      // focus report wins while it names a visible view, and the current screen
+      // otherwise (a headless launch delivers no report at all, and a shell
+      // report never wins). So the menu describes this document screen here
+      // without the harness having to focus anything.
       if (isMesh) checkEdit("Undo (nothing to undo)", false, "Redo (nothing to redo)", false);
       else checkEdit("Undo", true, "Redo", true);
       // The two mode switches below get their own evaluates: a webContents
