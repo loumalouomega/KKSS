@@ -4,7 +4,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Solving and results
 
-- **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead.
+- **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead. A plan preview can hold dependents when a solve's monitor reads diverged; a monitor that reads *unavailable* never holds.
 - **XDMF/HDF5 results written by Kratos 10.4.2–10.4.4 cannot be read back yet.** The solver writes a correct index with the documented settings, but the bundled meshio++ rejects Kratos's multi-file temporal layout. Use VTK or GiD output meanwhile.
 - **MPI runs are single-node and only stand-in verified.** No live MPI-enabled Kratos run has been recorded; multi-node launches are not supported.
 - **Thread counts are machine-specific.** The recorded benchmark is an observation, not evidence that more threads are faster.

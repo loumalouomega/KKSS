@@ -7,6 +7,14 @@ export interface Runner {
   dispatch(task: Task, store: ProjectStore): Promise<Receipt>;
   lookup(task: Task, store: ProjectStore): Promise<Receipt | undefined>;
   cancel(task: Task, store: ProjectStore): Promise<Receipt>;
+  /**
+   * Optional hold check, consulted before dispatching a task whose dependencies
+   * all succeeded. Returns the reason the task must be held instead of
+   * dispatched (recorded on the task), or undefined to let dispatch proceed.
+   * The queue calls it on every pass, so a hold is re-evaluated until the user
+   * resumes or cancels; returning a reason never retries anything.
+   */
+  notConvergedHold?(task: Task, dependencies: Task[], store: ProjectStore): Promise<string | undefined>;
 }
 const active = (task: Task) => ['dispatching', 'running', 'uncertain'].includes(task.state);
 const failed = (task: Task) => ['failed', 'cancelled', 'blocked'].includes(task.state);
@@ -130,6 +138,14 @@ export class ExecutionQueue {
         if (dependencies.some(failed)) {
           await store.update(p => { p.queue.tasks.find(t => t.id === task.id)!.state = 'blocked'; });
           task.state = 'blocked'; continue;
+        }
+        // A hold is re-checked on every pass: there is nothing the user can
+        // correct that would change a solver-published verdict, so resume
+        // re-evaluates it instead of bypassing it.
+        const hold = await this.runner.notConvergedHold?.(task, dependencies, store).catch(e => String(e));
+        if (hold) {
+          await store.update(p => { const row = p.queue.tasks.find(t => t.id === task.id)!; row.state = 'held'; row.error = hold; });
+          task.state = 'held'; continue;
         }
         if (dependencies.some(t => t.state !== 'succeeded')) continue;
         if (!canDispatch(task, occupied, this.cpuBudget())) continue;

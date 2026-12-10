@@ -54,6 +54,7 @@ export async function runHeadlessPlanCli(options: CliOptions, _outDir: string): 
     const document = await workflows.headlessPlanDocument(options.study!, {
       ...(options.staleOnly ? { staleOnly: true as const } : {}),
       ...(options.freshMesh ? { reuseMesh: false } : {}),
+      ...(options.onNotConverged ? { onNotConverged: options.onNotConverged } : {}),
       ...(sweep ? { sweep } : {}),
     });
     return emit(document);

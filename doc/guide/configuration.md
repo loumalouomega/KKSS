@@ -243,6 +243,7 @@ It takes no single-instance lock and writes no `state.json`, so it can run besid
 | `--stale-only` | Derive mesh reuse from readiness (a stale or missing geometry/mesh rebuilds it, otherwise the mesh is reused); a study that is already current prints `nothingToDo` instead of a plan |
 | `--fresh-mesh` | Rebuild the mesh even when the study has one to reuse (default: reuse) |
 | `--sweep <file>` | A JSON sweep file expanded before anything is persisted: `{kind: "parameters", reuseMesh?, parameters: [{path, values}] or parameterPath + values, mode?}` (or the `sampling` shape with `count`/`seed`), or `{kind: "geometry", variables: [{name, values}] or variable + values, mode?}` — the same 50-row caps and refusals as the interactive previews |
+| `--on-not-converged hold\|continue` | What dependents do when a solve's solver-published monitor reads diverged: hold them with the run, step and criterion named (default `continue`); a monitor that reads unavailable never holds |
 | `--settings <state.json>` | Read the runtime and the remote host the plan is frozen with (read only) |
 | `--python <path>` | Override the interpreter |
 | `--output <file>` | Also write the plan document here |

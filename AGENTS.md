@@ -111,6 +111,18 @@ references explicit. Queue dispatch must persist intent before starting work,
 and an unconfirmed dispatch stays uncertain until its runner can reconcile it.
 Do not claim solver convergence from process exit alone.
 
+Plans carry an optional hold-on-not-converged policy (`onNotConverged: "hold"`,
+frozen into the solve task's args like the thread count; absent means continue,
+so existing plans keep their fingerprint). When a succeeded solve dependency with
+the policy has a monitor that reads `diverged`, its dependents are held with the
+run, the step and the criterion named; `unavailable` never holds, and a run that
+ended `uncertain` already blocks its dependents. The verdict comes from
+`review.ts`'s `monitorVerdict` alone — never the exit code or the log — and the
+queue re-checks the hold on every dispatch pass, so resume re-evaluates it
+instead of bypassing it. Goal-seek stops on a diverged iterate rather than
+stepping from it, and comparison parameter tables mark such values (with a
+finding and a marked plot point) instead of presenting them as converged.
+
 Region references are matched **by name only** (`workflows/regionReferences.ts`):
 a lost region may be a rename or a delete plus an add, and nothing here can tell
 which until CAD emits Part rename/delete events (upstream work, the roadmap item *Region references survive geometry and mesh changes — CAD half*).

@@ -7,7 +7,7 @@ const quantity = { field: "DISPLACEMENT", kind: "Nodal", component: "X", region:
 
 function makeTable(rows: { studyId: string; name: string; parameters: Record<string, number | string | null>; value: number | null }[], parameters?: string[]): ParameterTable {
   const cols = parameters ?? Object.keys(rows[0]?.parameters ?? {});
-  return { quantity, unit: "m", parameters: cols, rows, findings: [] };
+  return { quantity, unit: "m", parameters: cols, rows: rows.map(row => ({ ...row, convergence: "converged" as const })), findings: [] };
 }
 
 describe("computeSensitivity", () => {

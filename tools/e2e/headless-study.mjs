@@ -96,6 +96,13 @@ try {
   assert.equal(r.code, 4);
   r = run(['study', 'plan', planProject]);
   assert.equal(r.code, 3);
+  // --on-not-converged hold freezes the policy into the solve task; a bad value is usage.
+  r = run(['study', 'plan', planProject, '--study', 's1', '--fresh-mesh', '--on-not-converged', 'hold']);
+  assert.equal(r.code, 0, `${r.stderr}\n${r.stdout}`);
+  assert.equal(r.report.tasks.find((t) => t.kind === 'solve').args.onNotConverged, 'hold');
+  assert.match(r.report.summary.join('\n'), /hold dependents when not converged/);
+  r = run(['study', 'plan', planProject, '--study', 's1', '--on-not-converged', 'sometimes']);
+  assert.equal(r.code, 3);
 
   // Enqueue persists exactly the printed plan: paused, nothing started.
   const planDoc = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));

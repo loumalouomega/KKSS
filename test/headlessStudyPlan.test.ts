@@ -25,6 +25,8 @@ describe("headless plan/enqueue CLI parsing", () => {
     expect(o).toMatchObject({ command: "plan", project: "/p", study: "s1" });
     expect(ok(["kkss", "--headless", "study", "plan", "/p", "--study", "s1", "--stale-only", "--fresh-mesh", "--sweep", "s.json", "--output", "o.json"]))
       .toMatchObject({ command: "plan", staleOnly: true, freshMesh: true, sweepFile: "s.json", output: "o.json" });
+    expect(ok(["kkss", "--headless", "study", "plan", "/p", "--study", "s1", "--on-not-converged", "hold"]))
+      .toMatchObject({ command: "plan", onNotConverged: "hold" });
   });
   it("parses study enqueue with its approval fingerprint", () => {
     expect(ok(["kkss", "--headless", "study", "enqueue", "/p", "plan.json", "--plan", "abc"]))
@@ -39,6 +41,9 @@ describe("headless plan/enqueue CLI parsing", () => {
       ["--headless", "study", "enqueue", "/p", "plan.json", "--plan", "x", "--study", "s1"],
       ["--headless", "study", "run", "/p", "--sweep", "s.json"],
       ["--headless", "study", "run", "/p", "--stale-only"],
+      ["--headless", "study", "run", "/p", "--on-not-converged", "hold"],
+      ["--headless", "study", "enqueue", "/p", "plan.json", "--plan", "x", "--on-not-converged", "hold"],
+      ["--headless", "study", "plan", "/p", "--study", "s1", "--on-not-converged", "sometimes"],
     ]) {
       const r = parseHeadlessCli(argv);
       expect(r && !r.ok, JSON.stringify(argv)).toBe(true);
@@ -79,8 +84,13 @@ describe("plan documents", () => {
       .toMatchObject({ kind: "parameters-sampled" });
     expect(parseSweepFile({ kind: "geometry", variable: "t", values: ["1", "2"] }))
       .toMatchObject({ kind: "geometry", mode: "grid" });
+    expect(parseSweepFile({ kind: "geometry", variable: "t", values: ["1"], onNotConverged: "hold" }))
+      .toMatchObject({ kind: "geometry", onNotConverged: "hold" });
+    expect(parseSweepFile({ kind: "parameters", parameters: [{ path: "a", values: [1] }], onNotConverged: "continue" }))
+      .toMatchObject({ kind: "parameters" });
     for (const bad of [{}, { kind: "nope" }, { kind: "parameters" }, { kind: "geometry", variables: [] },
       { kind: "parameters", parameters: [{ path: "9bad", values: [] }] },
+      { kind: "parameters", onNotConverged: "sometimes", parameters: [{ path: "a", values: [1] }] },
       { kind: "parameters", sampling: "sobol", count: 5, parameters: [{ path: "a", values: [1] }] }]) {
       expect(() => parseSweepFile(bad), JSON.stringify(bad)).toThrow();
     }
@@ -113,6 +123,20 @@ describe("headless plan and enqueue through the real service", () => {
       await service.store().update((p) => { p.studies.find((s) => s.id === study.id)!.meshing = { changed: true, again: 1 }; });
       await expect(service.headlessEnqueueDocument(doc2, doc2.planRevision)).rejects.toThrow(/changed after preview/);
       expect(((await service.snapshot()) as { project: { queue: { tasks: unknown[] } } }).project.queue.tasks).toHaveLength(3);
+    } finally { await fs.rm(root, { recursive: true, force: true }); }
+  });
+  it("freezes the hold policy in a headless document", async () => {
+    const root = await temp();
+    try {
+      const service = serviceFor(root);
+      const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find((t) => t.name === `app__${name}`)!.invoke(args);
+      await fs.writeFile(path.join(root, "beam.step"), "geometry");
+      const study = (await invoke("study_create", { name: "Beam", source: path.join(root, "beam.step") })) as { id: string };
+      const doc = await service.headlessPlanDocument(study.id, { reuseMesh: false, onNotConverged: "hold" });
+      expect(doc.tasks.find(t => t.kind === "solve")!.args.onNotConverged).toBe("hold");
+      expect(doc.summary.join("\n")).toMatch(/hold dependents when not converged/);
+      const enqueued = await service.headlessEnqueueDocument(JSON.parse(JSON.stringify(doc)), doc.planRevision);
+      expect(enqueued.queuePlanRevision).toBe(planRevision((await service.snapshot() as { project: { queue: { tasks: unknown[] } } }).project.queue.tasks as never));
     } finally { await fs.rm(root, { recursive: true, force: true }); }
   });
   it("expands a geometry sweep file without persisting it", async () => {
