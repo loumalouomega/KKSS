@@ -65,6 +65,12 @@ export interface MainWindowHooks {
    *  only ever turns it into a user prompt after a generous delay. */
   onViewUnresponsive?: (ref: ViewRef) => void;
   onViewResponsive?: (ref: ViewRef) => void;
+  /**
+   * A view's webContents gained focus. The Electron menu is static once built,
+   * so the Edit menu's Undo/Redo — whose labels and disabled states describe
+   * the focused surface — need to know when focus moved.
+   */
+  onFocusChanged?: (ref: ViewRef) => void;
 }
 
 export interface MainWindow {
@@ -266,7 +272,10 @@ export function createMainWindow(
   };
   const wireView = (view: WebContentsView, ref: ViewRef) => {
     const wc = view.webContents;
-    wc.on("focus", () => { intendedFocus = view; });
+    wc.on("focus", () => {
+      intendedFocus = view;
+      hooks.onFocusChanged?.(ref);
+    });
     wc.on("did-finish-load", () => {
       wc.setZoomFactor(currentZoom);
       if (intendedFocus === view || wc.isFocused()) focus(view);

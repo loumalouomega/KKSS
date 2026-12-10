@@ -1,8 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { appMenu, editMenu, historyRoute, windowMenu, type MenuTemplateItem } from "../app/main/services/editMenu";
+import { appMenu, editMenu, historyMenuItems, historyRoute, windowMenu, type EditMenuHistoryState, type MenuTemplateItem } from "../app/main/services/editMenu";
 import { unexplainedDisabledItems, type MenuNode } from "../app/main/services/menuAvailability";
 
-const deps = (calls: string[] = []) => ({ history: (k: "undo" | "redo") => void calls.push(k) });
+const deps = (calls: string[] = []) => ({
+  history: (k: "undo" | "redo") => void calls.push(k),
+  state: (): EditMenuHistoryState => ({ route: "native", canUndo: true, canRedo: true }),
+});
 const items = (m: MenuTemplateItem) => m.submenu ?? [];
 
 describe("history routing", () => {
@@ -38,6 +41,84 @@ describe("Edit menu", () => {
     const [undo, redo] = items(menu);
     expect(undo.enabled).not.toBe(false);
     expect(redo.enabled).not.toBe(false);
+    expect(unexplainedDisabledItems([menu as MenuNode])).toEqual([]);
+  });
+});
+
+describe("dynamic Undo/Redo from the focused viewer's history report", () => {
+  it("names the operation a Post-Processing tab would undo", () => {
+    const [undo, redo] = historyMenuItems(
+      { route: "mesh", canUndo: true, canRedo: false, undoLabel: "Translate" },
+      () => {}
+    );
+    expect(undo.label).toBe("Undo Translate");
+    expect(redo.label).toBe("Redo (nothing to redo)");
+    expect(undo.enabled).toBe(true);
+    expect(redo.enabled).toBe(false);
+  });
+
+  it("carries the redo label once a direction is available again", () => {
+    const [undo, redo] = historyMenuItems(
+      { route: "mesh", canUndo: false, canRedo: true, redoLabel: "Smooth" },
+      () => {}
+    );
+    expect(undo.label).toBe("Undo (nothing to undo)");
+    expect(redo.label).toBe("Redo Smooth");
+    expect(undo.enabled).toBe(false);
+    expect(redo.enabled).toBe(true);
+  });
+
+  it("explains a disabled item and stays enabled when there is something to undo", () => {
+    const [undo] = historyMenuItems({ route: "mesh", canUndo: false, canRedo: true }, () => {});
+    expect(undo.label).toBe("Undo (nothing to undo)");
+    expect(undo.enabled).toBe(false);
+    // The acceptance sweep's rule: every disabled item carries its reason.
+    expect(unexplainedDisabledItems([undo as MenuNode], ["Edit"])).toEqual([]);
+  });
+
+  it("falls back to plain labels when the report carries none", () => {
+    const [undo, redo] = historyMenuItems({ route: "mesh", canUndo: true, canRedo: true }, () => {});
+    expect(undo.label).toBe("Undo");
+    expect(redo.label).toBe("Redo");
+    expect(undo.enabled).toBe(true);
+    expect(redo.enabled).toBe(true);
+  });
+
+  it("keeps the native and CAD routes plain and enabled", () => {
+    for (const route of ["native", "cad"] as const) {
+      const [undo, redo] = historyMenuItems({ route, canUndo: false, canRedo: false }, () => {});
+      expect(undo.label).toBe("Undo");
+      expect(redo.label).toBe("Redo");
+      expect(undo.enabled).not.toBe(false);
+      expect(redo.enabled).not.toBe(false);
+      // No `enabled` key at all — the items never disable outside a mesh tab.
+      expect("enabled" in undo).toBe(false);
+      expect("enabled" in redo).toBe(false);
+    }
+  });
+
+  it("routes every click through the shared history callback", () => {
+    const calls: string[] = [];
+    const [undo, redo] = historyMenuItems({ route: "mesh", canUndo: true, canRedo: true }, (k) => void calls.push(k));
+    undo.click?.();
+    redo.click?.();
+    expect(calls).toEqual(["undo", "redo"]);
+  });
+
+  it("keeps the standard accelerators in every state", () => {
+    const [undo, redo] = historyMenuItems({ route: "mesh", canUndo: true, canRedo: true }, () => {});
+    expect(undo.accelerator).toBe("CmdOrCtrl+Z");
+    expect(redo.accelerator).toBe("CmdOrCtrl+Shift+Z");
+  });
+
+  it("renders an explained, disabled mesh state through the whole Edit menu", () => {
+    const menu = editMenu({
+      history: () => {},
+      state: () => ({ route: "mesh", canUndo: false, canRedo: false }),
+    });
+    const [undo, redo] = items(menu);
+    expect(undo.enabled).toBe(false);
+    expect(redo.enabled).toBe(false);
     expect(unexplainedDisabledItems([menu as MenuNode])).toEqual([]);
   });
 });

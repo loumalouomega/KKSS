@@ -255,6 +255,12 @@ export interface MeshHostHooks {
   onReveal(): void;
   /** The dirty flag changed — mesh 3.18.0's unsaved-edit tracking. */
   onDirtyChanged(): void;
+  /**
+   * The viewer posted a fresh history report (mesh 5.43.0's `historyState`
+   * embedder event) or the page's editable focus changed. index.ts rebuilds
+   * the Edit menu's Undo/Redo from `historyState()` when this tab is focused.
+   */
+  onHistoryChanged(): void;
 }
 
 /** Crash-recovery wiring (services/recovery.ts); absent in tests/headless tools. */
@@ -279,6 +285,16 @@ export class MeshHost {
   private currentPath: string | undefined;
   private pendingOpen: string | undefined;
   private dirtyFlag = false;
+  /**
+   * The focused viewer's last `historyState` report (mesh 5.43.0's embedder
+   * event: canUndo/canRedo plus the operation labels) and whether an editable
+   * element in the page currently holds focus (the page shim's `kkss-focus`
+   * posts — the one focus change no webContents event sees, and the one that
+   * keeps the Edit menu's static disabled state from swallowing a text
+   * field's undo). Both start "nothing" until the first report arrives.
+   */
+  private historyReport: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string } = { canUndo: false, canRedo: false };
+  private pageFocusEditable = false;
   /** Per-tab checkpoint identity; stable for this host's lifetime. */
   private readonly checkpointId = `mesh-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
   private checkpointTimer: NodeJS.Timeout | undefined;
@@ -374,10 +390,28 @@ export class MeshHost {
     this.currentDocument?.dispose();
     this.currentDocument = undefined;
     this.currentProvider = undefined;
+    this.historyReport = { canUndo: false, canRedo: false };
+    this.pageFocusEditable = false;
   }
 
   get currentFile(): string | undefined {
     return this.currentPath;
+  }
+
+  /**
+   * The last viewer history report plus the page's editable focus, for the
+   * Edit menu's dynamic Undo/Redo. Only meaningful for the focused tab —
+   * index.ts resolves which one that is.
+   */
+  historyState(): { route: "mesh"; canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string; editable: boolean } {
+    return {
+      route: "mesh",
+      canUndo: this.historyReport.canUndo,
+      canRedo: this.historyReport.canRedo,
+      ...this.historyReport.undoLabel ? { undoLabel: this.historyReport.undoLabel } : {},
+      ...this.historyReport.redoLabel ? { redoLabel: this.historyReport.redoLabel } : {},
+      editable: this.pageFocusEditable,
+    };
   }
 
   /** mesh 3.18.0: true while this tab holds an applied-but-unsaved edit. */
@@ -443,6 +477,17 @@ export class MeshHost {
   }
 
   private dispatch(msg: { type?: string }): void {
+    // The page shim's editable-focus report (app/renderer/view/shim.ts): the
+    // one focus change inside a page no webContents event sees. Not a provider
+    // message — consumed here, never delivered.
+    if (msg?.type === "kkss-focus") {
+      const editable = (msg as { editable?: unknown }).editable === true;
+      if (this.pageFocusEditable !== editable) {
+        this.pageFocusEditable = editable;
+        this.hooks.onHistoryChanged();
+      }
+      return;
+    }
     if (msg?.type === "ready" && this.pendingOpen) {
       // Fresh page load for a newly opened document: resolve the provider
       // now (it subscribes onDidReceiveMessage), then deliver "ready" so its
@@ -477,6 +522,7 @@ export class MeshHost {
     this.currentDocument = undefined;
     this.currentProvider = undefined;
     this.setDirty(false);
+    this.historyReport = { canUndo: false, canRedo: false }; // the viewer re-posts on ready
     this.currentPath = fsPath;
     this.pendingOpen = fsPath;
     this.hooks.onTitle(path.basename(fsPath));
@@ -613,6 +659,21 @@ export class MeshHost {
       const msg = message as { type?: string; dirty?: boolean };
       if (msg?.type === "documentInfo" && typeof msg.dirty === "boolean") {
         this.setDirty(msg.dirty);
+      }
+      // mesh 5.43.0's `historyState` embedder event rides every history
+      // change (and the page's ready handshake). Kept verbatim for the Edit
+      // menu's "Undo <operation>" labels and disabled states.
+      else if (msg?.type === "historyState") {
+        const { canUndo, canRedo, undoLabel, redoLabel } = msg as {
+          canUndo?: unknown; canRedo?: unknown; undoLabel?: unknown; redoLabel?: unknown;
+        };
+        this.historyReport = {
+          canUndo: canUndo === true,
+          canRedo: canRedo === true,
+          ...(typeof undoLabel === "string" && undoLabel ? { undoLabel } : {}),
+          ...(typeof redoLabel === "string" && redoLabel ? { redoLabel } : {}),
+        };
+        this.hooks.onHistoryChanged();
       }
     });
     panel.onReveal(() => this.hooks.onReveal());

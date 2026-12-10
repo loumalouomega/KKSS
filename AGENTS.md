@@ -1124,8 +1124,25 @@ resubmitted automatically.
   builders, tested in `test/editMenu.test.ts`): clipboard roles plus Undo/Redo
   routed by focus (`historyRoute`: a focused text field or the editor screen gets
   the native command, a Post-Processing tab the mesh history, a CAD tab
-  `CadHost.dispatchHistory`, which posts the viewer's `undo`/`redo`; neither
-  viewer reports history state, so the items are never disabled). The Window menu and, on macOS only, the application menu
+  `CadHost.dispatchHistory`, which posts the viewer's `undo`/`redo`). The two
+  items are stateful, not static: mesh 5.43.0's `historyState` embedder event
+  (posted on `ready` and on every history change) rides the fake panel's
+  existing `onPost` seam — the one that mirrors `documentInfo.dirty` — into
+  `MeshHost`, whose `historyState()` plus a `kkss-focus` page report
+  (`app/renderer/view/shim.ts` posts editable-focus changes through the shared
+  `__kkss` bridge; `viewPreload.ts` relays it on the mode channel; CadHost
+  consumes and ignores it) feed `index.ts`'s `editMenuState()`. The menu is
+  static once built, so every webContents `focus` event (`MainWindowHooks.
+  onFocusChanged` from `wireView`'s existing listener), history report and page
+  focus change funnels into `refreshHistoryMenuItems()` — fingerprint-gated, so
+  a background tab's op rebuilds nothing. The items read "Undo <operation>" /
+  "Redo <operation>" (the viewer's own op label, untranslated upstream content)
+  and disable with "(nothing to undo)"/"(nothing to redo)" only on the mesh
+  route; a CAD tab reports no history and stays enabled, and every native-text
+  surface stays enabled because the click-time `routeHistory` — not the static
+  `enabled` — is what decides where the key goes. The old **File ▸ Undo/Redo
+  Mesh Operation** items and their `Ctrl+Alt+Z`/`Ctrl+Alt+Shift+Z` accelerators
+  are gone. The Window menu and, on macOS only, the application menu
   live there too. Without roles, macOS Cmd+C/V/X/A/Z reach no text field.
 - **Chat sidebar: main process owns network + processes; MCP servers ship
   as-built.** `app/main/services/chat/` runs the LLM agent loop and spawns

@@ -7,8 +7,12 @@
 // composer, Settings, the Home forms or the editor, and the packaged app had no
 // Window or application menu at all. Undo is the one entry that is not a plain
 // role: a viewer canvas ignores the native command, so it is routed by focus
-// (`historyRoute`) between the native handler and the two viewers' histories.
+// (`historyRoute`) between the native handler and the two viewers' histories —
+// and the focused Post-Processing tab's own history report (`historyState`,
+// relayed by MeshHost) turns the items into "Undo <operation>" and disables
+// them when there is nothing to undo.
 import { t } from "../../shared/i18n";
+import { historyAvailability, withReason } from "./menuAvailability";
 
 /** Structural subset of Electron.MenuItemConstructorOptions this file emits. */
 export interface MenuTemplateItem {
@@ -37,17 +41,72 @@ export function historyRoute(ctx: { screen: string; editableFocused: boolean }):
   return "native";
 }
 
+/**
+ * What the *focused* surface reports about its history, resolved by the caller
+ * (it needs Electron) at menu-build time. The mesh half is mesh 5.43.0's
+ * `historyState` embedder event, relayed by MeshHost; a CAD tab reports nothing
+ * and keeps the items enabled; every native-text surface is always enabled.
+ * `undoLabel`/`redoLabel` are the viewer's own op labels — upstream content,
+ * passed through untranslated.
+ */
+export interface EditMenuHistoryState {
+  route: HistoryRoute;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel?: string;
+  redoLabel?: string;
+}
+
 export interface EditMenuDeps {
   /** Runs the routed undo/redo; the caller resolves focus (it needs Electron). */
   history(kind: "undo" | "redo"): void;
+  /** The focused surface's history state, resolved fresh per build. */
+  state(): EditMenuHistoryState;
+}
+
+/** The two Undo/Redo items for one resolved state. Mesh tabs carry the op
+ *  label and the nothing-to-undo/redo reasons; every other route stays plain
+ *  and enabled (a CAD tab has no history report — dispatchHistory no-ops on
+ *  nothing, and a text field's undo state is unknowable at build time). */
+export function historyMenuItems(
+  state: EditMenuHistoryState,
+  history: EditMenuDeps["history"]
+): [MenuTemplateItem, MenuTemplateItem] {
+  const mesh = state.route === "mesh";
+  const reasons = historyAvailability(state);
+  const label = (kind: "undo" | "redo"): string => {
+    const opLabel = kind === "undo" ? state.undoLabel : state.redoLabel;
+    const available = kind === "undo" ? state.canUndo : state.canRedo;
+    // The op label only ever names an available operation — upstream's own
+    // report omits the label when the direction is exhausted, and a disabled
+    // item naming an op that is not there would read as a bug.
+    const base = mesh && available && opLabel
+      ? t(kind === "undo" ? "Undo {0}" : "Redo {0}", { 0: opLabel })
+      : t(kind === "undo" ? "Undo" : "Redo");
+    return withReason(base, reasons[kind]);
+  };
+  const undo: MenuTemplateItem = {
+    label: label("undo"),
+    accelerator: "CmdOrCtrl+Z",
+    ...(mesh ? { enabled: state.canUndo } : {}),
+    click: () => history("undo"),
+  };
+  const redo: MenuTemplateItem = {
+    label: label("redo"),
+    accelerator: "CmdOrCtrl+Shift+Z",
+    ...(mesh ? { enabled: state.canRedo } : {}),
+    click: () => history("redo"),
+  };
+  return [undo, redo];
 }
 
 export function editMenu(deps: EditMenuDeps): MenuTemplateItem {
+  const [undo, redo] = historyMenuItems(deps.state(), deps.history);
   return {
     label: t("&Edit"),
     submenu: [
-      { label: t("Undo"), accelerator: "CmdOrCtrl+Z", click: () => deps.history("undo") },
-      { label: t("Redo"), accelerator: "CmdOrCtrl+Shift+Z", click: () => deps.history("redo") },
+      undo,
+      redo,
       { type: "separator" },
       { role: "cut", label: t("Cut") },
       { role: "copy", label: t("Copy") },

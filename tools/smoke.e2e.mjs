@@ -148,18 +148,126 @@ async function attempt(c) {
         const bad = unexplained(Menu.getApplicationMenu().items);
         if (bad.length) throw new Error(`Disabled menu items with no reason (${where}): ${bad.join("; ")}`);
       };
+      // Undo/Redo moved to the Edit menu, routed by focus: the File menu no
+      // longer carries the old mesh-parity items, and the focused viewer's
+      // history report (mesh 5.43.0's historyState embedder event) names the
+      // operation and disables the items when there is nothing to undo. A
+      // freshly opened document has none; a CAD tab reports nothing and stays
+      // enabled.
+      const legacyUndo = ["Undo Mesh Operation", "Redo Mesh Operation"].filter((label) => find(label));
+      if (legacyUndo.length) throw new Error(`File menu still carries the old undo items: ${legacyUndo.join(", ")}`);
+      const editMenuItems = Menu.getApplicationMenu().items.find((i) => i.label === "&Edit")?.submenu?.items;
+      if (!editMenuItems) throw new Error("No Edit menu");
+      const editItem = (label) => editMenuItems.find((i) => i.label === label || i.label.startsWith(`${label} (`));
+      const checkEdit = (undoLabel, undoEnabled, redoLabel, redoEnabled) => {
+        const u = editItem("Undo");
+        const r = editItem("Redo");
+        if (!u || !r) throw new Error("Edit menu has no Undo/Redo items");
+        if (u.label !== undoLabel || (u.enabled ?? true) !== undoEnabled) {
+          throw new Error(`Edit ▸ Undo: got "${u.label}" (enabled ${u.enabled ?? true}), wanted "${undoLabel}" (enabled ${undoEnabled})`);
+        }
+        if (r.label !== redoLabel || (r.enabled ?? true) !== redoEnabled) {
+          throw new Error(`Edit ▸ Redo: got "${r.label}" (enabled ${r.enabled ?? true}), wanted "${redoLabel}" (enabled ${redoEnabled})`);
+        }
+      };
       sweep("initial");
       check(isMesh);
       checkRenderer(isMesh);
-      find("Pre-Processing (CAD)").click();
-      check(false);
-      checkRenderer(false);
-      sweep("CAD mode");
-      find("Post-Processing (Mesh)").click();
-      check(true);
-      checkRenderer(true);
-      sweep("mesh mode");
+      // The initial surface's focus event landed long before the handshake
+      // markers, so the Edit menu reflects it here.
+      if (isMesh) checkEdit("Undo (nothing to undo)", false, "Redo (nothing to redo)", false);
+      else checkEdit("Undo", true, "Redo", true);
+      // The two mode switches below get their own evaluates: a webContents
+      // 'focus' event may land a tick after setScreen's focus() call, and the
+      // Edit menu describes the FOCUSED surface — the await gap guarantees it
+      // has. Everything a menu click updates synchronously (mode, renderer
+      // radio, disabled reasons) can stay in one turn.
     }, c.windowUrl === "/renderer/mesh/");
+
+    await app.evaluate(({ Menu }) => {
+      const find = (label, menu = Menu.getApplicationMenu()) => {
+        for (const item of menu.items) {
+          if (item.label === label || item.label.startsWith(`${label} (`)) return item;
+          if (item.submenu) {
+            const found = find(label, item.submenu);
+            if (found) return found;
+          }
+        }
+      };
+      find("Pre-Processing (CAD)").click();
+    });
+    await app.evaluate(({ Menu }) => {
+      const find = (label, menu = Menu.getApplicationMenu()) => {
+        for (const item of menu.items) {
+          if (item.label === label || item.label.startsWith(`${label} (`)) return item;
+          if (item.submenu) {
+            const found = find(label, item.submenu);
+            if (found) return found;
+          }
+        }
+      };
+      const explained = [/\([^)]+\)\s*$/, /\s\u2014\s.+$/];
+      const unexplained = (items, trail = []) => items.flatMap((item) => {
+        if (item.type === "separator") return [];
+        const label = (item.label ?? "").replace(/&/g, "");
+        const here = [...trail, label || item.role || "?"];
+        const bad = item.enabled === false && !String(item.id ?? "").startsWith("info:") && !explained.some((re) => re.test(label))
+          ? [here.join(" > ")] : [];
+        return [...bad, ...(item.submenu ? unexplained(item.submenu.items, here) : [])];
+      });
+      if (find("Pack Time Series Into One File…")?.enabled !== false) throw new Error("Packing menu should be disabled in CAD mode");
+      const bad = unexplained(Menu.getApplicationMenu().items);
+      if (bad.length) throw new Error(`Disabled menu items with no reason (CAD mode): ${bad.join("; ")}`);
+      const editMenuItems = Menu.getApplicationMenu().items.find((i) => i.label === "&Edit")?.submenu?.items;
+      const u = editMenuItems?.find((i) => i.label === "Undo");
+      const r = editMenuItems?.find((i) => i.label === "Redo");
+      if (u?.label !== "Undo" || u?.enabled !== true) throw new Error(`Edit ▸ Undo on a CAD tab should be plain and enabled, got "${u?.label}" (enabled ${u?.enabled})`);
+      if (r?.label !== "Redo" || r?.enabled !== true) throw new Error(`Edit ▸ Redo on a CAD tab should be plain and enabled, got "${r?.label}" (enabled ${r?.enabled})`);
+      const renderer = find("3D Renderer");
+      if (renderer?.enabled !== false) throw new Error("3D Renderer should be disabled in CAD mode");
+    });
+    await app.evaluate(({ Menu }) => {
+      const find = (label, menu = Menu.getApplicationMenu()) => {
+        for (const item of menu.items) {
+          if (item.label === label || item.label.startsWith(`${label} (`)) return item;
+          if (item.submenu) {
+            const found = find(label, item.submenu);
+            if (found) return found;
+          }
+        }
+      };
+      find("Post-Processing (Mesh)").click();
+    });
+    await app.evaluate(({ Menu }) => {
+      const find = (label, menu = Menu.getApplicationMenu()) => {
+        for (const item of menu.items) {
+          if (item.label === label || item.label.startsWith(`${label} (`)) return item;
+          if (item.submenu) {
+            const found = find(label, item.submenu);
+            if (found) return found;
+          }
+        }
+      };
+      const explained = [/\([^)]+\)\s*$/, /\s\u2014\s.+$/];
+      const unexplained = (items, trail = []) => items.flatMap((item) => {
+        if (item.type === "separator") return [];
+        const label = (item.label ?? "").replace(/&/g, "");
+        const here = [...trail, label || item.role || "?"];
+        const bad = item.enabled === false && !String(item.id ?? "").startsWith("info:") && !explained.some((re) => re.test(label))
+          ? [here.join(" > ")] : [];
+        return [...bad, ...(item.submenu ? unexplained(item.submenu.items, here) : [])];
+      });
+      if (find("Pack Time Series Into One File…")?.enabled !== true) throw new Error("Packing menu should be enabled in mesh mode");
+      const bad = unexplained(Menu.getApplicationMenu().items);
+      if (bad.length) throw new Error(`Disabled menu items with no reason (mesh mode): ${bad.join("; ")}`);
+      const editMenuItems = Menu.getApplicationMenu().items.find((i) => i.label === "&Edit")?.submenu?.items;
+      const u = editMenuItems?.find((i) => i.label === "Undo (nothing to undo)");
+      const r = editMenuItems?.find((i) => i.label === "Redo (nothing to redo)");
+      if (!u || u.enabled !== false) throw new Error(`Edit ▸ Undo on a fresh mesh tab should be "Undo (nothing to undo)" and disabled`);
+      if (!r || r.enabled !== false) throw new Error(`Edit ▸ Redo on a fresh mesh tab should be "Redo (nothing to redo)" and disabled`);
+      const renderer = find("3D Renderer");
+      if (renderer?.enabled !== true) throw new Error("3D Renderer should be enabled in mesh mode");
+    });
 
     // Settings ▸ UI Theme reaches every view live: the viewers only follow it
     // through VS Code's body classes, so assert the class on the viewer page
