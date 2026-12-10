@@ -103,6 +103,13 @@ try {
   assert.match(r.report.summary.join('\n'), /hold dependents when not converged/);
   r = run(['study', 'plan', planProject, '--study', 's1', '--on-not-converged', 'sometimes']);
   assert.equal(r.code, 3);
+  // --guards freezes the stop policy into the solve task and names what it cannot evaluate.
+  r = run(['study', 'plan', planProject, '--study', 's1', '--fresh-mesh', '--guards', JSON.stringify({ wallClockSeconds: 3600, divergence: { factor: 5, windowSteps: 5 } })]);
+  assert.equal(r.code, 0, `${r.stderr}\n${r.stdout}`);
+  assert.deepEqual(r.report.tasks.find((t) => t.kind === 'solve').args.guards, { wallClockSeconds: 3600, divergence: { factor: 5, windowSteps: 5 } });
+  assert.match(r.report.summary.join('\n'), /guards \(wall clock 3600s, divergence ×5\/5 steps\)/);
+  r = run(['study', 'plan', planProject, '--study', 's1', '--guards', '{"wallClockSeconds":0}']);
+  assert.equal(r.code, 3);
 
   // Enqueue persists exactly the printed plan: paused, nothing started.
   const planDoc = JSON.parse(fs.readFileSync(path.join(dir, 'plan.json'), 'utf8'));
