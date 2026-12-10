@@ -1,6 +1,8 @@
 // Why a menu item is disabled. One function per condition so
 // the label suffix cannot drift from the `enabled` flag. Pure; the caller
 // translates the returned key.
+import { translate } from "../../shared/i18n";
+
 export type UnavailableKey =
   | "postOnly"
   | "needsMeshDocument"
@@ -8,13 +10,33 @@ export type UnavailableKey =
   | "noRemoteHosts"
   | "needsClientId"
   | "notConnected"
-  | "noProjectRoot";
+  | "noProjectRoot"
+  | "noUndo"
+  | "noRedo";
 
 export interface AvailabilityContext { mode: "cad" | "mesh"; screen: string; hasMeshFile: boolean }
 
 /** Post-Processing-only actions (`enabled: !inCad()` in the menu). */
 export function postProcessingOnly(ctx: AvailabilityContext): UnavailableKey | undefined {
   return ctx.mode === "cad" ? "postOnly" : undefined;
+}
+
+/**
+ * Edit ▸ Undo/Redo availability for the *focused* surface, resolved by the
+ * caller from the viewers' history reports. A Post-Processing tab reports its
+ * operation history (mesh 5.43.0's `historyState` embedder event); a
+ * Pre-Processing tab reports nothing, so its items stay enabled there and on
+ * every native-text surface.
+ */
+export function historyAvailability(state: { route: string; canUndo: boolean; canRedo: boolean }): {
+  undo: UnavailableKey | undefined;
+  redo: UnavailableKey | undefined;
+} {
+  if (state.route !== "mesh") return { undo: undefined, redo: undefined };
+  return {
+    undo: state.canUndo ? undefined : "noUndo",
+    redo: state.canRedo ? undefined : "noRedo",
+  };
 }
 
 /** Actions that need an open mesh document on the Post-Processing screen. */
@@ -55,7 +77,16 @@ export const UNAVAILABLE_SUFFIX = {
   needsClientId: " (set the Client ID first)",
   notConnected: " (not connected)",
   noProjectRoot: " (no project folder set)",
+  noUndo: " (nothing to undo)",
+  noRedo: " (nothing to redo)",
 } as const satisfies Record<UnavailableKey, string>;
+
+/** One shared implementation for the "Label (reason)" suffix, so every caller
+ *  — the native menu's items and the Edit menu's dynamic Undo/Redo — keeps the
+ *  `enabled` flag and the label's reason from drifting apart. */
+export function withReason(label: string, reason: UnavailableKey | undefined): string {
+  return reason ? label + translate(UNAVAILABLE_SUFFIX[reason]) : label;
+}
 
 /** Labels that already explain themselves without going through a reason key. */
 const SELF_EXPLAINING = [/\([^)]+\)\s*$/, /\s—\s.+$/];

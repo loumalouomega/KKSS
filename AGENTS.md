@@ -189,8 +189,12 @@ settings. Live VTK and GiD acceptance passed. For XDMF/HDF5, Kratos 10.4.2–10.
 `single_mesh_xdmf_output_process` fails by default (its XDMF step ignores
 `mock_hdf5_file_io`, and `TimeLabel()` drops the time label of any file stem ending
 in `e`); `tools/workflows/outputs.mjs` documents the settings that avoid both and
-live-verifies solver + discovery. The read-back is still open: meshio++ (16.31.0 and
-16.32.0) rejects Kratos's multi-file temporal XDMF, so the harness records an explicit
+live-verifies solver + discovery. The read-back is still open: meshio++ rejects
+Kratos's multi-file temporal XDMF — re-verified on **20.1.0** (2026-12-10, the
+release both submodules lock) with the same
+`XDMF: temporal collection carries no mesh grid`, and probes show the gap is
+the temporal collection itself: flat multi-file and single-file minimal
+temporal indexes are refused in the same way — so the harness records an explicit
 `read-back` failure rather than claiming acceptance (`doc/roadmap.md`).
 
 Mesh-sensitivity metadata is revision-bound and records characteristic size,
@@ -1124,8 +1128,30 @@ resubmitted automatically.
   builders, tested in `test/editMenu.test.ts`): clipboard roles plus Undo/Redo
   routed by focus (`historyRoute`: a focused text field or the editor screen gets
   the native command, a Post-Processing tab the mesh history, a CAD tab
-  `CadHost.dispatchHistory`, which posts the viewer's `undo`/`redo`; neither
-  viewer reports history state, so the items are never disabled). The Window menu and, on macOS only, the application menu
+  `CadHost.dispatchHistory`, which posts the viewer's `undo`/`redo`). The two
+  items are stateful, not static: mesh 5.43.0's `historyState` embedder event
+  (posted on `ready` and on every history change) rides the fake panel's
+  existing `onPost` seam — the one that mirrors `documentInfo.dirty` — into
+  `MeshHost`, whose `historyState()` plus a `kkss-focus` page report
+  (`app/renderer/view/shim.ts` posts editable-focus changes through the shared
+  `__kkss` bridge; `viewPreload.ts` relays it on the mode channel; CadHost
+  consumes and ignores it) feed `index.ts`'s `editMenuState()`, which resolves
+  the surface through `services/editSurface.ts` (pure, `test/editSurface.test.ts`):
+  a focus report wins while it still names a surface that is on screen, and the
+  current screen otherwise — a headless launch (Xvfb, no window manager)
+  delivers no report at all, and a shell report never wins, so Undo must not
+  fall back to the native command while a document screen is what is shown. The menu is
+  static once built, so every webContents `focus` event (`MainWindowHooks.
+  onFocusChanged` from `wireView`'s existing listener), history report and page
+  focus change funnels into `refreshHistoryMenuItems()` — fingerprint-gated, so
+  a background tab's op rebuilds nothing. The items read "Undo <operation>" /
+  "Redo <operation>" (the viewer's own op label, untranslated upstream content)
+  and disable with "(nothing to undo)"/"(nothing to redo)" only on the mesh
+  route; a CAD tab reports no history and stays enabled, and every native-text
+  surface stays enabled because the click-time `routeHistory` — not the static
+  `enabled` — is what decides where the key goes. The old **File ▸ Undo/Redo
+  Mesh Operation** items and their `Ctrl+Alt+Z`/`Ctrl+Alt+Shift+Z` accelerators
+  are gone. The Window menu and, on macOS only, the application menu
   live there too. Without roles, macOS Cmd+C/V/X/A/Z reach no text field.
 - **Chat sidebar: main process owns network + processes; MCP servers ship
   as-built.** `app/main/services/chat/` runs the LLM agent loop and spawns
@@ -2682,6 +2708,8 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 `workflows/goalSeek.ts` is the pure goal-seek core behind the read-only, stateless `app__goal_seek_next`: secant steps only on a finite positive slope, clipped, bounded, solve-capped; any non-succeeded or valueless iterate ends the loop (`stopped`), and no answer is ever interpolated between runs. `SeekSpec.start` seeds the first iterate (clamped to the bounds); the read-only `app__goal_seek_iterates` walks the parent study plus its variants in creation order, reads the number at the dotted `caseSettings` path and the saved quantity whose definition matches exactly and whose result revision is current on the latest run (a missing quantity is `y: null`, never 0, and makes `goal_seek_next` stop; studies with no value or no run are listed as `skipped`), and returns the parameter's current value as `start`. Home's **Goal seek** chains the two; a `next` result opens the usual one-value `queue_parameter_sweep_preview` confirmation, so the user still approves enqueue and start — it never auto-starts.
 
 `workflows/checklist.ts` (pure) turns `readiness()` into the study checklist behind the read-only `app__study_next_step`: ordered steps, everything after an unmet step is `blocked`, an uncertain run reads `redo` with an inspect-first message, and nothing is computed or started. Home's **New simulation** wizard (`app/renderer/home/wizard.ts`, pure, mirrors `EXAMPLES` ids/labels with a family table pinned by `test/wizard.test.ts`) picks a physics family, then an example or the user's own geometry; main (`wizardStart`) extracts the example through `services/examples.ts`'s `extractExample()` (returns the entry path, opens nothing, records no recents) and creates the study with `app__study_create`. `pushWorkflows()` also pushes `WorkflowService.activeNextStep()` to Home (the **Next steps** list, blocked steps disabled with their `why`) and caches `nextStepContext()` for the chat's synchronous `currentFiles().nextStep`; the suffix line stays out of `SYSTEM_PROMPT`.
+
+**Continuing a run from its restart files.** `app__queue_plan_preview` takes `continueFrom: {runId, label?}` (`previewContinueQueue`): the continue is an ordinary previewed plan over a **new study** — a `duplicateStudy` of the source whose case settings gain `restart.from` (`{runDirectory: '../../<sourceRunId>/solve', label}`; the mesh generator resolves it against the new case directory and refuses with its own reasons at generation time: mesh hash, run receipt, restart files). The preview refuses with the reason when mesh reuse is impossible, the problemtype has no restart support, the source run is not terminal, it wrote no restart files (`listRestartLabels` over `.kkss/runs/<runId>/solve`), the label was not written, or the run's recorded mesh revision differs from the study's current one; the label defaults to the source's latest and is **frozen into the plan** (`buildQueueTasks`'s `restart` parameter injects it into the case state before every fingerprint that touches it, and mutates the study's case settings like the geometry precedent, so the generate task's `caseSettingsRevision` and the enqueued study agree). The preview record anchors on the SOURCE study (`studyId: source.id`) so the enqueue-time revision check validates it; the new study rides `studies` and is persisted only when the preview is enqueued (the sweep precedent). The solve task's args carry the frozen `restartedFrom` and the reconciliation records it on the run (`Run.restartedFrom`), the review surfaces it as a finding (target `results`: the value covers only the steps after the restart) plus a provenance row, and `app__run_quantity_evaluate` returns it with a note. Home's **Continue row** renders from the snapshot's `continueable` map (terminal runs with restart files, a restart-capable problemtype, the study mesh still the run's); the plan re-checks everything with reasons. **Verified live** (`tools/workflows/restartVerify.mjs`, Kratos 10.4.3, the tier-4 runtime — also the solver run mesh roadmap item 29 was waiting for): the published structural cantilever at 20 steps with a save-every-step `save_restart_process` was stopped through the cooperative stop at label 3, a continued case loaded it and reached the uninterrupted reference's final max DISPLACEMENT **exactly** (difference 0.0), and `case_status` reported `restartedFrom {requestId, label}`; the finer ramp also improved the beam-reference error from 1.79 % (8 steps) to 0.28 %. A continued study keeps `restart.from` in its settings, so every later plan of it (re-run, duplicate, sweep row) starts from that restart too; `restartOrigin()` derives `restartedFrom` from the case state so those runs record it. `test/workflows.test.ts` covers the refusals, the frozen identity, the relative path and the enqueue-persists-new-study rule; the opt-in `test/tier4Continue.test.ts` (same switches as `tier4Acceptance.test.ts`) drives the whole guided path against real Kratos.
 
 ## Project archive
 

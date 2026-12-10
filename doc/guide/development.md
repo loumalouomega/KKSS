@@ -122,7 +122,7 @@ Queued solve tasks freeze `kratos.threads` into their arguments, revision and ve
 
 `refinement.ts` converts user-declared revision-bound sizes into metres and computes unequal-ratio observed order, Richardson extrapolation and safety-factor 1.25 GCI. Comparisons require identical solver settings/resource allocations, geometry revision, compatible definitions/units, distinct meshes, current statistics and explicit sizing, comparability and asymptotic assumptions. Four-level asymptotic consistency uses a visible 10% heuristic; a failed check clears all estimates. HTML review/comparison reports render escaped tables and include an offline JSON twin.
 
-`tools/workflows/benchmark.mjs` repeats every published tutorial solver not marked `benchmark: false` in `tools/tutorials/cases.mjs` at 1, 2, 4 and all available CPUs (the recorded run in `doc/public/benchmarks/thread-benchmark.json` covers five single-physics cases), verifies solver physics/thread receipts/monitor closure, and records coordinator event-loop delay as a responsiveness proxy. `tools/workflows/outputs.mjs` runs live VTK, GiD and XDMF/HDF5 output and quantity acceptance against the pinned tutorial interpreter; materials come from `tools/tutorials/cases.mjs` rather than the published fixtures. The XDMF case reports solver, discovery (entrypoint plus every `.h5` companion) and read-back separately: at present it passes the first two and records a `read-back` failure, because meshio++ rejects Kratos's temporal XDMF (see the roadmap). Kratos's HDF5 application needs the MPICH-ABI `libmpi.so.12` (the `mpich` wheel's `lib/` directory on `LD_LIBRARY_PATH`), and on 10.4.2–10.4.4 the stock `single_mesh_xdmf_output_process` fails (`Failed to open file`) because its XDMF step opens the mesh file for real in `exclusive` mode, while `TimeLabel()` loses the time of any file whose stem ends in `e` — a model part called `Structure` collapses every step to time 0. The harness therefore sets `file_settings` `{file_name: "<model_part_name>_results-<time>", file_access_mode: "read_write"}` and `HDF5_USE_FILE_LOCKING=FALSE`, which yields a correct index. Set `KKSS_TUTORIAL_PYTHON` (and `LD_LIBRARY_PATH` as above), then run `npm run workflows:benchmark -- doc/public/benchmarks/thread-benchmark.json` and `npm run workflows:outputs`. Timing samples are machine-specific; the benchmark reports them without treating higher thread counts as inherently faster.
+`tools/workflows/benchmark.mjs` repeats every published tutorial solver not marked `benchmark: false` in `tools/tutorials/cases.mjs` at 1, 2, 4 and all available CPUs (the recorded run in `doc/public/benchmarks/thread-benchmark.json` covers five single-physics cases), verifies solver physics/thread receipts/monitor closure, and records coordinator event-loop delay as a responsiveness proxy. `tools/workflows/outputs.mjs` runs live VTK, GiD and XDMF/HDF5 output and quantity acceptance against the pinned tutorial interpreter; materials come from `tools/tutorials/cases.mjs` rather than the published fixtures. The XDMF case reports solver, discovery (entrypoint plus every `.h5` companion) and read-back separately: at present it passes the first two and records a `read-back` failure, because meshio++ still rejects Kratos's temporal XDMF — re-verified on 20.1.0, the release both submodules lock (2026-12-10), and probes show even a minimal standard flat temporal index is refused, so the gap is meshio++'s temporal-collection support itself (see the roadmap). `node tools/workflows/xdmfProbe.mjs` re-checks the reader against three minimal temporal shapes (Kratos-like nested, flat multi-file, flat single-file) without a solver run — re-run it after any meshio++ bump before re-running the harness. Kratos's HDF5 application needs the MPICH-ABI `libmpi.so.12` (the `mpich` wheel's `lib/` directory on `LD_LIBRARY_PATH`), and on 10.4.2–10.4.4 the stock `single_mesh_xdmf_output_process` fails (`Failed to open file`) because its XDMF step opens the mesh file for real in `exclusive` mode, while `TimeLabel()` loses the time of any file whose stem ends in `e` — a model part called `Structure` collapses every step to time 0. The harness therefore sets `file_settings` `{file_name: "<model_part_name>_results-<time>", file_access_mode: "read_write"}` and `HDF5_USE_FILE_LOCKING=FALSE`, which yields a correct index. Set `KKSS_TUTORIAL_PYTHON` (and `LD_LIBRARY_PATH` as above), then run `npm run workflows:benchmark -- doc/public/benchmarks/thread-benchmark.json` and `npm run workflows:outputs`. Timing samples are machine-specific; the benchmark reports them without treating higher thread counts as inherently faster.
 
 On the recorded AMD Ryzen 7 255 system (16 available CPUs), three-run median solve times in milliseconds were:
 
@@ -138,11 +138,32 @@ The median coordinator p99 delay was 20.5 ms at a 20 ms sampling resolution; it 
 
 The real structural cantilever acceptance harness is opt-in because it launches Gmsh and Kratos. After building the app and submodules and preparing the repository's isolated Python 3.12/Kratos runtime, run:
 
+The runtime is a uv venv at the path both harnesses default to, with the tutorial applications plus the XDMF stack (all pins are on the same Kratos 10.4.3 build; `mpich` supplies the MPICH-ABI `libmpi.so.12` Kratos's HDF5 application links, taken from the venv's own `lib/`):
+
+```sh
+uv venv --python 3.12 node_modules/.cache/kkss-tier4/runtime
+uv pip install --python node_modules/.cache/kkss-tier4/runtime/bin/python \
+  KratosMultiphysics==10.4.3 \
+  KratosStructuralMechanicsApplication==10.4.3 \
+  KratosFluidDynamicsApplication==10.4.3 \
+  KratosConvectionDiffusionApplication==10.4.3 \
+  KratosCompressiblePotentialFlowApplication==10.4.3 \
+  KratosShallowWaterApplication==10.4.3 \
+  KratosRANSApplication==10.4.3 \
+  KratosLinearSolversApplication==10.4.3 \
+  KratosHDF5Application==10.4.3 \
+  h5py mpich
+```
+
+Run the harnesses with `LD_LIBRARY_PATH="$PWD/node_modules/.cache/kkss-tier4/runtime/lib"` (verified live on 2026-12-10 with mpich 5.0.2 and numpy 2.5.5; `KratosMultiphysics.HDF5Application` imports cleanly and the outputs harness's solver runs succeed). The harnesses default to that interpreter (`KKSS_TUTORIAL_PYTHON` / `KKSS_TIER4_PYTHON` override it), so only `LD_LIBRARY_PATH` needs setting:
+
 ```sh
 KKSS_RUN_TIER4_ACCEPTANCE=1 \
 KKSS_TIER4_PYTHON="$PWD/node_modules/.cache/kkss-tier4/runtime/bin/python" \
 npx vitest run test/tier4Acceptance.test.ts
 ```
+
+`test/tier4Continue.test.ts` (same switches) solves a cantilever with restart saving through the queue, continues it from a middle restart label and requires the same final displacement. `node tools/workflows/restartVerify.mjs` checks the layer below it: a run stopped mid-way through the mesh MCP server, continued, and compared with an uninterrupted one.
 
 The harness imports the CAD fixture through the actual CAD MCP server, generates a tetrahedral mesh, generates and solves the structural case through the shared workflow service, reviews solver residual evidence, evaluates tip displacement, duplicates the solved study, then resumes a two-row parameter sweep across a service restart. The Euler–Bernoulli reference displacement for its 18 × 4 × 5 mm cantilever is approximately 0.00059986 mm; the first-order tetrahedral result is accepted within a 25% discretization tolerance (the recorded run was within 2%). The separate workflow tests cover interrupted dispatch, dependency failures, owner-scoped cancellation, moved projects, unknown schemas, and immutable run snapshots.
 

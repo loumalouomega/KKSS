@@ -102,6 +102,10 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     if (anyDiverged) findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
+  if (run.restartedFrom) findings.push({
+    severity: 'unavailable',
+    message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from restart label ${run.restartedFrom.label}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
+  });
   const quantities = savedQuantities.filter(quantity => quantity.runId === run.id && run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id && artifact.reference.kind === quantity.source.kind && artifact.reference.path === quantity.source.path && artifact.reference.revision === quantity.source.revision));
   if (!quantities.length) findings.push({ severity: 'unavailable', message: 'No current scalar quantity evaluation is saved for this run.', target: 'results' });
   if (staleQuantityCount) findings.push({ severity: 'unavailable', message: `${staleQuantityCount} saved quantity evaluation(s) refer to an older result revision and are omitted.`, target: 'results' });
@@ -115,6 +119,8 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
 export interface Review {
   resources?: Run['resources'];
   refinement?: Run['refinement'];
+  /** The predecessor when this run continued from another run's restart files. */
+  restartedFrom?: Run['restartedFrom'];
   version: 1; projectRevision: number; studyId: string; studyName: string;
   sourceRevision: string; meshRevision: string; settings: Run['settings'];
   run: { id: string; state: Run['state']; startedAt?: number; finishedAt?: number };
@@ -126,6 +132,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
     settings: structuredClone(run.settings),
+    ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom } } : {}),
     run: { id: run.id, state: run.state, ...(run.startedAt !== undefined ? { startedAt: run.startedAt } : {}), ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}) },
     evidence, artifacts: structuredClone(run.artifacts),
     ...((run.resources ?? run.receipt?.resources) ? { resources: run.resources ?? run.receipt?.resources } : {}), ...(run.refinement ? { refinement: run.refinement } : {}),
@@ -138,7 +145,7 @@ export function reviewHtml(review: Review): string {
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
-    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Refinement', review.refinement]])
+    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
     + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]));

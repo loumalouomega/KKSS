@@ -707,6 +707,11 @@ export class CadHost {
     liveHosts.add(this);
     ipcMain.on("cad:toHost", (event, msg: WebviewToHost) => {
       if (event.sender !== view.webContents) return;
+      // The page shim's editable-focus report (app/renderer/view/shim.ts) is
+      // KKSS's own message, not the provider's protocol: consumed here. A CAD
+      // tab's Undo/Redo stay enabled regardless (no history report), so this
+      // only keeps the message out of the message table below.
+      if ((msg as { type?: string })?.type === "kkss-focus") return;
       void this.onMessage(msg);
     });
   }

@@ -76,19 +76,48 @@ await scenario('mesh-submodule-features', async c => {
   await selection.getByRole('button', { name: 'Delete entities', exact: true }).click();
   await until(async () => await mesh.locator('#sb-count-model').textContent() !== beforeDelete, 'entity removed from model');
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 0'), 'deleted selection becomes empty');
+  // Edit ▸ Undo names the operation once the viewer's historyState report
+  // lands (mesh 5.43.0's embedder event) — read-only assertion here; the
+  // click path through the app menu is exercised in mesh-423's undo below.
+  await app.evaluate(({ Menu }, label) => {
+    const find = (items) => {
+      for (const i of items) {
+        if (i.label === label) return i;
+        if (i.submenu) { const f = find(i.submenu.items); if (f) return f; }
+      }
+    };
+    const item = find(Menu.getApplicationMenu().items);
+    if (!item || !item.enabled) throw new Error(`Edit ▸ Undo should be "${label}" and enabled`);
+  }, 'Undo Delete selected entities');
   assert.equal(await selection.getByRole('button', { name: 'Export', exact: true }).isDisabled(), true);
   assert.equal(await mesh.locator('#sel-seed-name').inputValue(), 'Draft selection');
   await mesh.locator('#sel-seed-name').focus();
-  await menu(app, 'Undo Mesh Operation');
+  // With a page input focused, Edit ▸ Undo is the text undo — the mesh
+  // history's undo is the page's own button, clicked without moving focus
+  // (dispatchEvent keeps the input focused), which is the property this block
+  // guards: an operation undo must not disturb the page's own input.
+  await mesh.locator('#edit-undo').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await until(async () => await mesh.locator('#sb-count-model').textContent() === beforeDelete, 'undo restores model counts');
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 1'), 'undo restores deleted entity');
   assert.equal(await selection.getByRole('button', { name: 'Export', exact: true }).isEnabled(), true);
   assert.equal(await mesh.locator('#sel-seed-name').inputValue(), 'Draft selection');
   assert.equal(await mesh.locator('#sel-seed-name').evaluate(el => document.activeElement === el), true);
-  await menu(app, 'Redo Mesh Operation');
+  await mesh.locator('#edit-redo').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 0'), 'redo updates selection immediately');
-  await menu(app, 'Undo Mesh Operation');
+  await mesh.locator('#edit-undo').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 1'), 'undo restores selection again');
+  // The page shim's kkss-focus report keeps the static Edit menu honest: with
+  // the page input focused, Edit ▸ Undo describes the native route and stays
+  // enabled even though the mesh history has nothing left to undo (the
+  // in-page focus change no webContents event sees, the one that would
+  // otherwise swallow a text field's Cmd+Z on macOS).
+  await app.evaluate(({ Menu }) => {
+    const edit = Menu.getApplicationMenu().items.find((i) => i.label === "&Edit");
+    const undo = edit?.submenu?.items.find((i) => i.label.startsWith("Undo"));
+    if (undo?.label !== "Undo" || undo?.enabled !== true) {
+      throw new Error(`Edit ▸ Undo with a page input focused should be plain "Undo" and enabled, got "${undo?.label}" (enabled ${undo?.enabled})`);
+    }
+  });
   await menu(app, 'Reload from Disk');
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 1'), 'reload preserves resolved selection');
   await selection.getByTitle('Close', { exact: true }).click();

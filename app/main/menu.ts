@@ -15,10 +15,10 @@ import type { MeshHost } from "./mesh/meshHost";
 import type { Mode, Screen } from "./ipc";
 import { showQuickPick, showInputBox } from "./services/quickPick";
 import { showAbout } from "./services/about";
-import { appMenu, editMenu, historyRoute, windowMenu } from "./services/editMenu";
+import { appMenu, editMenu, historyRoute, windowMenu, type EditMenuHistoryState } from "./services/editMenu";
 import { showLicense } from "./services/license";
 import { showManual } from "./services/manual";
-import { clearProjectRoot, INFO_ID_PREFIX, managedSetting, needsClientId, needsConnection, needsMeshDocument, needsRemoteHost, postProcessingOnly, UNAVAILABLE_SUFFIX, type AvailabilityContext, type UnavailableKey } from "./services/menuAvailability";
+import { clearProjectRoot, INFO_ID_PREFIX, managedSetting, needsClientId, needsConnection, needsMeshDocument, needsRemoteHost, postProcessingOnly, withReason, type AvailabilityContext, type UnavailableKey, UNAVAILABLE_SUFFIX } from "./services/menuAvailability";
 import { EXAMPLES } from "./services/examplesCore";
 import { showChangelog } from "./services/whatsNew";
 import { stateStore } from "./services/stateStore";
@@ -142,9 +142,14 @@ export interface MenuDeps {
     copyConfig(): void;
     regenerateToken(): void;
   };
+  /**
+   * What the *focused* surface reports about its operation history, for the
+   * Edit menu's dynamic Undo/Redo labels and disabled states. Resolved fresh
+   * per menu build (index.ts) from the focused tab's viewer report; the
+   * click-time `routeHistory` below stays the authority for where a click goes.
+   */
+  historyState(): EditMenuHistoryState;
 }
-
-const withReason = (label: string, reason: UnavailableKey | undefined) => (reason ? label + translate(UNAVAILABLE_SUFFIX[reason]) : label);
 
 /**
  * A registry enum as a radio submenu — the quick toggles kept in the native
@@ -599,29 +604,6 @@ export function installMenu(deps: MenuDeps): void {
         },
         { type: "separator" },
         {
-          // mesh 3.18.0's kratos.mesh.undo/redo (Ctrl+Z / Ctrl+Shift+Z
-          // upstream). NOT bound to those keys here: KKSS has no VS Code
-          // keybinding service to gate them on "a mesh preview is focused" the
-          // way upstream's `when` clause does, and an Electron menu
-          // accelerator is captured globally, ahead of the focused webview —
-          // binding Ctrl+Z here would silently break the text editor's own
-          // undo. Ctrl+Alt+Z matches this file's existing convention for
-          // mesh-parity commands with no natural KKSS-level shortcut (Reload
-          // from Disk, Save/Load Problem, Screenshot). The sidebar's own
-          // Undo/Redo buttons remain the mouse route.
-          label: withReason(t("Undo Mesh Operation"), postProcessingOnly(avail())),
-          accelerator: "CmdOrCtrl+Alt+Z",
-          enabled: !postProcessingOnly(avail()),
-          click: () => void activeMeshHost()?.dispatchHistory("undo"),
-        },
-        {
-          label: withReason(t("Redo Mesh Operation"), postProcessingOnly(avail())),
-          accelerator: "CmdOrCtrl+Alt+Shift+Z",
-          enabled: !postProcessingOnly(avail()),
-          click: () => void activeMeshHost()?.dispatchHistory("redo"),
-        },
-        { type: "separator" },
-        {
           label: t("Save Problem…"),
           accelerator: "CmdOrCtrl+Alt+S",
           click: () => void activeMeshHost()?.dispatchMenu({ type: "menuSaveProblem" }),
@@ -651,7 +633,7 @@ export function installMenu(deps: MenuDeps): void {
         { role: "quit", label: t("Quit") },
       ],
     },
-    editMenu({ history: (kind) => void routeHistory(kind) }) as Electron.MenuItemConstructorOptions,
+    editMenu({ history: (kind) => void routeHistory(kind), state: deps.historyState }) as Electron.MenuItemConstructorOptions,
     {
       label: t("&View"),
       submenu: [

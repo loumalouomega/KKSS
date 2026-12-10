@@ -65,4 +65,28 @@ window.kkssAppearance?.onChange(() => {
   if (select?.value === "auto") select.dispatchEvent(new Event("change"));
 });
 
+// Report editable-focus changes to the host as `kkss-focus`. Focus moving
+// between the viewer canvas and one of the page's own text fields fires no
+// webContents event, yet it is exactly what decides whether Edit ▸ Undo means
+// "text undo" (the native route) or the viewer's operation history — and on
+// macOS the menu accelerator preempts the page, so a stale disabled state
+// would swallow Cmd+Z in the field. Change-detected: one post per transition,
+// not per focus event. MeshHost routes it into the Edit menu; CadHost ignores
+// it (its items carry no disabled state).
+const isEditable = (a: Element | null): boolean =>
+  !!a && ((a as HTMLElement).isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+let editableFocused = isEditable(document.activeElement);
+const reportEditableFocus = (): void => {
+  const now = isEditable(document.activeElement);
+  if (now !== editableFocused) {
+    editableFocused = now;
+    bridge.post({ type: "kkss-focus", editable: now });
+  }
+};
+document.addEventListener("focusin", reportEditableFocus, true);
+document.addEventListener("focusout", () => {
+  // focusout fires before activeElement moves; re-check on the next task.
+  setTimeout(reportEditableFocus, 0);
+}, true);
+
 export {};

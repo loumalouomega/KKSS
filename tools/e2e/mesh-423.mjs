@@ -168,11 +168,14 @@ internalField uniform ${value};
   await menu(app, 'Import Mesh…');
   await until(async () => /24 nodes/.test(await mesh.locator('#sb-count-model').textContent()), 'both files imported without welding');
   assert.match(await mesh.locator('#doc-chip-unsaved').textContent(), /1 unsaved edit/);
-  await menu(app, 'Undo Mesh Operation');
+  // Undo/Redo moved to the Edit menu (routed by focus) — the mesh page's own
+  // history buttons are the mouse route here; the app-menu route is asserted
+  // in the field-conversion undo below.
+  await mesh.locator('#edit-undo').click();
   await until(async () => await mesh.locator('#sb-count-model').textContent() === originalCounts, 'one undo removes both imports');
-  await menu(app, 'Redo Mesh Operation');
+  await mesh.locator('#edit-redo').click();
   await until(async () => /24 nodes/.test(await mesh.locator('#sb-count-model').textContent()), 'redo restores imports');
-  await menu(app, 'Undo Mesh Operation');
+  await mesh.locator('#edit-undo').click();
   await until(async () => await mesh.locator('#sb-count-model').textContent() === originalCounts, 'restore original duct');
   assert.equal(fs.readFileSync(file, 'utf8'), duct);
 
@@ -308,7 +311,11 @@ internalField uniform ${value};
   await until(async () => await fields.locator('option').filter({ hasText: 'p_Pa [Pa]' }).count() === 1, 'density field writes a new Pa field');
   await fields.locator('select').first().selectOption({ label: 'p_Pa [Pa] (Elemental, scalar)' });
   await until(async () => near(await rangeMid(), 1000), 'pressure uses per-entity density, not the constant');
-  await menu(app, 'Undo Mesh Operation');
+  // Edit ▸ Undo now carries the operation's name and is enabled with the
+  // viewer focused (the form clicks above left an editable-focus report, and
+  // the apply-button click left the page focused): the app-menu route for the
+  // mesh history.
+  await menu(app, 'Undo Convert kinematic pressure to Pa');
   await until(async () => await fields.locator('option').filter({ hasText: 'p_Pa [Pa]' }).count() === 0, 'pressure conversion is undoable');
   assert.equal(fs.readFileSync(path.join(foamDir, '0', 'p'), 'utf8').includes('internalField uniform 1;'), true);
   assert.deepEqual(errors, [], 'no renderer, shim or CSP failures');

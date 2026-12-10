@@ -583,7 +583,7 @@ function renderChecklist(value: unknown): void {
 function renderWorkflow(raw: unknown): void {
   workflow.hidden = false;
   if (!raw || typeof raw !== "object") { studyPickerLabel.hidden = true; selectedStudy = undefined; activeStates = {}; refreshAvailability(); return; }
-  const value = raw as { project?: { studies?: { id: string; name: string; parentId?: string; handoff?: { units?: { length?: string | null } }; runs?: { id: string; state?: string; artifacts: { role: string }[] }[] }[]; activeStudyId?: string; activeRunId?: string; queue?: { paused: boolean; tasks: { id: string; studyId: string; kind: string; state: string; runId: string }[] } }; readiness?: Record<string, Record<string, string>>; queuePlanRevision?: string; environment?: { manual?: { available: boolean }; requirementsComplete?: boolean } };
+  const value = raw as { project?: { studies?: { id: string; name: string; parentId?: string; handoff?: { units?: { length?: string | null } }; runs?: { id: string; state?: string; artifacts: { role: string }[] }[] }[]; activeStudyId?: string; activeRunId?: string; queue?: { paused: boolean; tasks: { id: string; studyId: string; kind: string; state: string; runId: string }[] } }; readiness?: Record<string, Record<string, string>>; queuePlanRevision?: string; continueable?: Record<string, { labels: number[] }>; environment?: { manual?: { available: boolean }; requirementsComplete?: boolean } };
   manualRuntimeAvailable = value.environment ? !!value.environment.manual?.available && value.environment.requirementsComplete !== false : undefined;
   workflowSnapshot = value;
   const hasProject = !!value.project;
@@ -647,6 +647,21 @@ function renderWorkflow(raw: unknown): void {
           });
         });
         actions.append(retry);
+      }
+      // Continue a run that ended with restart files (the guided counterpart of
+      // mesh 5.38.0's Restart card): a previewed plan over a new study whose
+      // solve starts from the source run's restart. The service re-checks every
+      // precondition with reasons; this button only gates on what the snapshot
+      // already verified.
+      const continueable = value.continueable?.[runId ?? ""];
+      if (continueable && manualRuntimeAvailable !== false) {
+        const label = continueable.labels[continueable.labels.length - 1];
+        const cont = document.createElement("button"); cont.type = "button"; cont.className = "btn-link"; cont.textContent = t("Continue row");
+        cont.addEventListener("click", () => {
+          confirmAction(t("Continue row"), t("Continue {0} from run {1}'s restart label {2} into a new study? Nothing runs before the plan is previewed and approved.", { 0: study.name, 1: (runId ?? "").slice(0, 8), 2: String(label) }), () =>
+            workflowCall("queue_plan_preview", { studyId: study.id, reuseMesh: true, continueFrom: { runId, label } }));
+        });
+        actions.append(cont);
       }
       row.append(actions); variantContainer.append(row);
     }

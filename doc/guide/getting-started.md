@@ -87,6 +87,7 @@ Set **Settings → Kratos → Solver threads** to a positive OpenMP allocation, 
 | **Pause queue**, **Resume queue**, **Cancel task** | Holds the queue, restarts it, or cancels the selected task | `app__queue_pause`, `app__queue_resume`, `app__queue_cancel` |
 | **Run output** | Shows a bounded 100 kB display-only tail of `stdout.log` (polled every 2 s while visible; remote solves read incrementally by byte offset over SSH), the latest versioned convergence record (`step N, residual R`), and live solver process-tree CPU time and RSS; active queue tasks also appear in the bottom panel's **Progress** tab with cancel support | `app__queue_inspect` (`tail: true`) |
 | **Resume row**, **Retry row** | Starts one waiting variant row; previews a fresh-identity retry for a failed row | `app__queue_resume_row`, `app__queue_retry_variant_preview` |
+| **Continue row** | Continues a run that ended and wrote restart files (structural, fluid and convection-diffusion cases): previews a plan over a **new study** whose solve starts from that run's restart label. Refused with the reason when the source wrote no restart files or its mesh differs from the study's current one; the mesh generator re-checks the source (mesh hash, run receipt, restart files) at generation time. The continued run's review and quantity evaluations name the predecessor and cover only the steps after the restart. The source must have been run with **Save restart files** on. | `app__queue_plan_preview` (`continueFrom`) |
 | **Import latest run** | Imports a terminal run as an immutable input snapshot | `app__study_import_run` |
 | **Review run**, **Export review** | Offline review of a run; JSON/HTML export. Findings are listed under the review, and each one that points at something to open has a **Show** action — mesh findings open the attached mesh, setup and run-output findings open the case, convergence and quantity findings open the run's results (a preflight finding in the Post-Processing sidebar is already clickable there). | `app__run_review`, `app__run_review_export` |
 | **Compare runs** | Facts-only report for two runs of one study | `app__run_compare` |
@@ -424,8 +425,7 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | `Ctrl+E` | Export |
 | `Ctrl+Alt+S` / `Ctrl+Alt+O` | Save / Load a problem archive (Post-Processing) |
 | `Ctrl+Alt+R` | Reload the focused document from disk, replaying applied edits (Post-Processing) |
-| `Ctrl+Z` / `Ctrl+Shift+Z` | **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation, a Pre-Processing tab its last edit (never past a save) |
-| `Ctrl+Alt+Z` / `Ctrl+Alt+Shift+Z` | Undo / Redo a mesh operation (Post-Processing); kept for one release beside `Ctrl+Z` |
+| `Ctrl+Z` / `Ctrl+Shift+Z` | **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation (the item names it — *Undo Smooth*), a Pre-Processing tab its last edit (never past a save). A Post-Processing tab with nothing to undo disables the item, labelled *nothing to undo* |
 | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` | **Edit ▸ Cut / Copy / Paste / Select All** in whichever text field has focus (`Cmd` on macOS, where they only work through this menu) |
 | `Ctrl+Alt+P` | Screenshot the current view to PNG |
 | `Ctrl+0` | Back to the home screen (main menu) |

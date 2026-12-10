@@ -23,6 +23,8 @@ import { FlowgraphController } from "../../mesh/src/flowgraphController";
 import { RunManager } from "../../mesh/src/runManager";
 import { RecentMeshStore } from "../../mesh/src/recentMeshes";
 import { installMenu } from "./menu";
+import type { EditMenuHistoryState } from "./services/editMenu";
+import { editSurface, type ScreenState } from "./services/editSurface";
 import { modeForFile, modeForViewType, unsupportedSuffix } from "./router";
 import { DOCS_URL } from "./urls";
 import { osNotify } from "./services/osNotify";
@@ -833,6 +835,62 @@ function syncTabs(mode: Mode): void {
   saveSessionSoon();
 }
 
+/** The last view whose webContents reported focus (windows.ts's wireView). */
+let focusedViewRef: ViewRef | undefined;
+
+/** What the window is showing, for the Edit menu's surface resolver. */
+function screenState(): ScreenState {
+  if (!main) return { screen: "home", activeTabId: () => undefined, visible: { terminal: false, chat: false, study: false, jobs: false } };
+  return {
+    screen: main.screen(),
+    activeTabId: (mode) => main?.activeTabId(mode),
+    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible() },
+  };
+}
+
+/**
+ * What the Edit menu's Undo/Redo should say, from the surface the user is on:
+ * a Post-Processing tab drives its viewer's `historyState` (mesh 5.43.0's
+ * embedder event, relayed by MeshHost), a Pre-Processing tab has no report and
+ * stays enabled, and every native-text surface — including a mesh page's own
+ * input field, reported by the page shim's `kkss-focus` — gets the native
+ * command. `editSurface` prefers the focus report while it still names a
+ * visible surface and otherwise follows the screen. Click time re-resolves the
+ * same facts (`routeHistory`), so a stale build can only mis-label, never
+ * mis-route.
+ */
+function editMenuState(): EditMenuHistoryState {
+  const ref = editSurface(focusedViewRef, screenState());
+  if (ref?.kind === "tab" && ref.mode === "mesh" && ref.tabId) {
+    const host = meshHosts.get(ref.tabId);
+    if (host) {
+      const h = host.historyState();
+      if (!h.editable) {
+        return {
+          route: "mesh",
+          canUndo: h.canUndo,
+          canRedo: h.canRedo,
+          ...(h.undoLabel ? { undoLabel: h.undoLabel } : {}),
+          ...(h.redoLabel ? { redoLabel: h.redoLabel } : {}),
+        };
+      }
+    }
+  }
+  if (ref?.kind === "tab" && ref.mode === "cad") return { route: "cad", canUndo: true, canRedo: true };
+  return { route: "native", canUndo: true, canRedo: true };
+}
+
+/** Fingerprint-gated menu rebuild: focus events, `historyState` reports and the
+ *  page's kkss-focus posts all funnel here, and only a state that actually
+ *  changed rebuilds the (whole, static) template. */
+let lastHistoryFingerprint: string | undefined;
+function refreshHistoryMenuItems(): void {
+  const fp = JSON.stringify(editMenuState());
+  if (fp === lastHistoryFingerprint) return;
+  lastHistoryFingerprint = fp;
+  refreshMenu();
+}
+
 // cadHostHooks closes over no specific tab, so one object serves every cad tab.
 // meshHostHooks does (onReveal has to focus *this* tab), so it is a factory.
 const cadHostHooks = {
@@ -900,6 +958,11 @@ const meshHostHooks = (tabId: string) => ({
   },
   // mesh 3.18.0's unsaved-edit tracking — refresh the tab strip's dirty dot.
   onDirtyChanged: () => syncTabs("mesh"),
+  // mesh 5.43.0's historyState event (or the page's kkss-focus report):
+  // refreshHistoryMenuItems() resolves the Edit menu's Undo/Redo from the
+  // focused tab's host, so a history change only rebuilds when it moves the
+  // fingerprint — a background tab's op costs nothing.
+  onHistoryChanged: () => refreshHistoryMenuItems(),
 });
 
 /** Creates a new (focused) tab for `mode`: its WebContentsView + Host. */
@@ -1627,6 +1690,13 @@ app.whenReady().then(() => {
     onViewCrash,
     onViewUnresponsive: (ref) => { eventLog.event("unresponsive", viewKey(ref)); if (!quitting) unresponsiveGuard.unresponsive(viewKey(ref), ref); },
     onViewResponsive: (ref) => { eventLog.event("responsive", viewKey(ref)); unresponsiveGuard.responsive(viewKey(ref)); },
+    // The Edit menu's Undo/Redo describe the focused surface (labels, disabled
+    // states), and the Electron menu is static once built — every focus move
+    // re-resolves the state and rebuilds only when it differs.
+    onFocusChanged: (ref) => {
+      focusedViewRef = ref;
+      refreshHistoryMenuItems();
+    },
   });
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
@@ -1965,9 +2035,15 @@ app.whenReady().then(() => {
       copyConfig: () => void copyMetaServerConfig(),
       regenerateToken: () => void regenerateMetaServerToken(),
     },
+    // The focused surface's history report for the Edit menu's Undo/Redo —
+    // resolved per build in editMenuState() above.
+    historyState: () => editMenuState(),
   };
   refreshMenu = () => installMenu(menuDeps);
   refreshMenu();
+  // Baseline the fingerprint with the first real build, so a focus event that
+  // re-resolves to the same state does not rebuild for nothing.
+  lastHistoryFingerprint = JSON.stringify(editMenuState());
   // The OS can toggle full screen itself (title-bar button, F11 on some desktops).
   main.win.on("enter-full-screen", () => refreshMenu());
   main.win.on("leave-full-screen", () => refreshMenu());
