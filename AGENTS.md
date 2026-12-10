@@ -127,7 +127,8 @@ Plans carry optional run guards (`guards`, frozen into the solve task's args
 like the thread count; absent means no guard, so existing plans keep their
 fingerprint): a wall-clock limit, a divergence watchdog over the versioned
 convergence stream (a residual growing by a stated factor over a stated number
-of steps, or NaN), and a plateau stop when every saved monitor changed by less
+of finite steps; non-finite residuals are excluded, so a window without enough
+finite samples never fires), and a plateau stop when every saved monitor changed by less
 than a stated tolerance over a window of frames (`workflows/runGuards.ts`,
 pure). The queue checks an active solve every tick and fires the first guard
 through the normal cooperative-stop path, recording the guard on the receipt;
