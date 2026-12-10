@@ -47,7 +47,7 @@ function fake(tasks: T[], behavior: { onResume?: (tasks: T[]) => void; review?: 
   };
   return { wf, calls, state };
 }
-const options = (over: Partial<CliOptions> = {}): CliOptions => ({ project: "/p", timeoutSeconds: 60, review: true, requireConverged: false, onPrompt: "deny", ...over });
+const options = (over: Partial<CliOptions> = {}): CliOptions => ({ command: "run", project: "/p", timeoutSeconds: 60, review: true, requireConverged: false, onPrompt: "deny", ...over });
 let now = 0;
 const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
 

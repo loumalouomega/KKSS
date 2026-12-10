@@ -46,6 +46,7 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, type CarryOverReport } from './regionReferences';
+import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -976,6 +977,98 @@ export class WorkflowService {
     const revision = await this.queue.enqueue(store, preview.tasks, preview.studies);
     await this.snapshot(); this.deps.changed();
     return { planRevision: revision, tasks: preview.tasks };
+  }
+  /**
+   * Headless `study plan`: the same previews Home shows, as a portable
+   * document. Nothing is persisted and no runner is called; the document's
+   * `planRevision` is the approval fingerprint `study enqueue --plan` must name.
+   */
+  async headlessPlanDocument(
+    studyId: string,
+    opts: { reuseMesh?: boolean; staleOnly?: boolean; sweep?: ParsedSweep },
+  ): Promise<PlanDocument> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const solvesRunOn = this.deps.remote?.()?.host;
+    const studyRevision = studyRevisionOf(source);
+    // Sweep previews keep their tasks in the previews map (the tool result
+    // carries variants/expansion only), so the document is built from the
+    // stored record — the same record `queue_enqueue` would persist.
+    const toDocument = (preview: Record<string, unknown>, reuseMesh: boolean): PlanDocument => {
+      const stored = typeof preview.previewId === 'string' ? this.previews.get(preview.previewId) : undefined;
+      if (stored) this.previews.delete(preview.previewId as string);
+      const tasks = (stored?.tasks ?? preview.tasks) as Task[];
+      const studies = (stored?.studies ?? (preview as { studies?: Study[] }).studies) as Study[] | undefined;
+      return buildPlanDocument({
+        studyId: source.id,
+        studyRevision: stored?.studyRevision ?? studyRevision,
+        tasks,
+        ...(studies?.length ? { studies } : {}),
+        summary: (stored?.summary ?? preview.summary) as string[],
+        runCount: typeof preview.runCount === 'number' ? preview.runCount : 1,
+        reuseMesh,
+        ...(solvesRunOn ? { solvesRunOn } : {}),
+        ...((preview as { readiness?: Record<string, string> }).readiness ? { readiness: (preview as { readiness?: Record<string, string> }).readiness! } : {}),
+        ...((preview as { reevaluate?: unknown }).reevaluate !== undefined ? { reevaluate: (preview as { reevaluate?: unknown }).reevaluate } : {}),
+        ...((preview as { rebuilds?: string }).rebuilds ? { rebuilds: (preview as { rebuilds?: string }).rebuilds! } : {}),
+        ...((preview as { expansion?: unknown }).expansion !== undefined ? { expansion: (preview as { expansion?: unknown }).expansion } : {}),
+        ...((preview as { variants?: unknown }).variants !== undefined ? { variants: (preview as { variants?: unknown }).variants } : {}),
+      });
+    };
+    if (opts.sweep) {
+      const sweep = opts.sweep;
+      if (sweep.kind === 'geometry') {
+        const preview = await this.previewGeometrySweep(studyId, sweep.variables as { name: unknown; values: unknown }[], sweep.mode);
+        return toDocument(preview, false);
+      }
+      if (sweep.kind === 'parameters-sampled') {
+        const preview = await this.previewParameterQueue(studyId, sweep.reuseMesh, [], 'grid', {
+          parameters: sweep.sampled.parameters, sampling: sweep.sampled.sampling, count: sweep.sampled.count,
+          ...(sweep.sampled.seed !== undefined ? { seed: sweep.sampled.seed } : {}),
+        });
+        return toDocument(preview, sweep.reuseMesh);
+      }
+      const preview = await this.previewParameterQueue(studyId, sweep.reuseMesh, sweep.parameters, sweep.mode);
+      return toDocument(preview, sweep.reuseMesh);
+    }
+    if (opts.staleOnly === true) {
+      const state = await readiness(store.root, source);
+      const geometryOrMesh = [state.geometry, state.mesh].some(v => v !== 'ready');
+      const latest = source.runs[source.runs.length - 1];
+      const reevaluate = await staleQuantities(store.root, source);
+      if (!geometryOrMesh && state.case === 'ready' && latest?.state === 'succeeded' && latest.sourceRevision === source.source.revision && latest.meshRevision === source.mesh?.revision && latest.settings && fingerprint(latest.settings) === fingerprint(source.caseSettings) && true)
+        return buildPlanDocument({
+          studyId: source.id, studyRevision, tasks: [], summary: [], runCount: 0, reuseMesh: !geometryOrMesh,
+          ...(solvesRunOn ? { solvesRunOn } : {}),
+          readiness: state, reevaluate,
+          ...(reevaluate.length
+            ? { nothingToRebuild: true as const, note: 'Results are current but these saved quantities were evaluated on a changed result; re-run app__run_quantity_evaluate for each.' }
+            : { nothingToDo: true as const }),
+        });
+      const preview = await this.previewQueuePlan(source.id, !geometryOrMesh);
+      const doc = toDocument({ ...preview, staleOnly: true, readiness: state, reevaluate, rebuilds: geometryOrMesh ? 'mesh export, case generation and solve' : 'case generation and solve' }, !geometryOrMesh);
+      return doc;
+    }
+    const reuseMesh = opts.reuseMesh ?? true;
+    const preview = await this.previewQueuePlan(studyId, reuseMesh);
+    return toDocument(preview, reuseMesh);
+  }
+  /**
+   * Headless `study enqueue`: validates a plan document printed by
+   * `study plan` and persists it verbatim through `queue.enqueue`. Returns
+   * the approval fingerprint and the queue's new plan revision (for
+   * `study run --plan`).
+   */
+  async headlessEnqueueDocument(raw: unknown, expectedPlan: string): Promise<{ planRevision: string; queuePlanRevision: string; tasks: Task[] }> {
+    const doc = parsePlanDocument(raw);
+    const store = this.store(), project = await store.read();
+    const study = project?.studies.find(s => s.id === doc.studyId);
+    if (!project || !study) throw new Error('The plan study no longer exists. Build and approve a new concrete plan.');
+    assertPlanDocumentForEnqueue(doc, studyRevisionOf(study), expectedPlan);
+    const revision = await this.queue.enqueue(store, doc.tasks as Task[], doc.studies as Study[] | undefined);
+    await this.snapshot(); this.deps.changed();
+    return { planRevision: doc.planRevision, queuePlanRevision: revision, tasks: doc.tasks as Task[] };
   }
   private async queuedTool(task: Task, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const key = name.startsWith('cad__') ? 'cad' : 'mesh';

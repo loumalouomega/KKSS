@@ -32,7 +32,10 @@ export const EXIT_NAMES: Record<number, string> = {
 };
 const exitName = (code: number): string => EXIT_NAMES[code] ?? "failed";
 
+export type HeadlessCommand = "run" | "plan" | "enqueue";
+
 export interface CliOptions {
+  command: HeadlessCommand;
   project: string;
   study?: string;
   plan?: string;
@@ -48,20 +51,34 @@ export interface CliOptions {
   /** What a path that would ask the user does. `deny` is the only value: a headless run never prompts, it fails `refused` naming the question. */
   onPrompt: "deny";
   userDataDir?: string;
+  /** `study plan` only: derive mesh reuse from readiness instead of reusing unconditionally. */
+  staleOnly?: boolean;
+  /** `study plan` only: rebuild the mesh even when the study has one to reuse. */
+  freshMesh?: boolean;
+  /** `study plan` only: a JSON sweep file (parameters or geometry) expanded before anything is persisted. */
+  sweepFile?: string;
+  /** `study enqueue` only: the plan document `study plan` printed. */
+  documentFile?: string;
 }
 
 export type ParseResult = { ok: true; options: CliOptions } | { ok: false; error: string };
 
-const VALUE_FLAGS = new Set(["--study", "--plan", "--timeout", "--settings", "--python", "--output", "--user-data-dir", "--on-prompt"]);
-const BOOL_FLAGS = new Set(["--no-review", "--require-converged"]);
+const VALUE_FLAGS = new Set(["--study", "--plan", "--timeout", "--settings", "--python", "--output", "--user-data-dir", "--on-prompt", "--sweep"]);
+const BOOL_FLAGS = new Set(["--no-review", "--require-converged", "--stale-only", "--fresh-mesh"]);
 const DEFAULT_TIMEOUT_SECONDS = 24 * 3600;
+
+const RUN_USAGE = "Usage: kkss --headless study run <project> [--study <id>] [--plan <revision>] [--timeout <seconds>] [--settings <state.json>] [--python <path>] [--on-prompt deny] [--output <file>] [--no-review] [--require-converged] [--user-data-dir <dir>]";
+const PLAN_USAGE = "Usage: kkss --headless study plan <project> --study <id> [--stale-only] [--fresh-mesh] [--sweep <file>] [--settings <state.json>] [--python <path>] [--output <file>] [--user-data-dir <dir>]";
+const ENQUEUE_USAGE = "Usage: kkss --headless study enqueue <project> <plan-file> --plan <fingerprint> [--settings <state.json>] [--output <file>] [--user-data-dir <dir>]";
 
 /** `undefined` when argv is not a headless command at all; a failed parse says what to fix. */
 export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefined {
   const at = argv.indexOf("--headless");
   if (at < 0) return undefined;
   const rest = argv.slice(at + 1);
-  if (rest[0] !== "study" || rest[1] !== "run") return { ok: false, error: "Usage: kkss --headless study run <project> [--study <id>] [--plan <revision>] [--timeout <seconds>] [--settings <state.json>] [--python <path>] [--on-prompt deny] [--output <file>] [--no-review] [--require-converged] [--user-data-dir <dir>]" };
+  if (rest[0] !== "study" || (rest[1] !== "run" && rest[1] !== "plan" && rest[1] !== "enqueue"))
+    return { ok: false, error: `Usage: kkss --headless study (run|plan|enqueue) … (${RUN_USAGE}; ${PLAN_USAGE}; ${ENQUEUE_USAGE})` };
+  const command = rest[1] as HeadlessCommand;
   const positional: string[] = [];
   const values = new Map<string, string>();
   const flags = new Set<string>();
@@ -79,15 +96,70 @@ export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefin
     if (arg.startsWith("--")) return { ok: false, error: `Unknown option ${arg}.` };
     positional.push(arg);
   }
+  if (command === "plan") {
+    if (positional.length !== 1) return { ok: false, error: `Give exactly one project folder. ${PLAN_USAGE}` };
+    if (!values.has("--study")) return { ok: false, error: `--study <id> is required to plan. ${PLAN_USAGE}` };
+    if (values.has("--plan")) return { ok: false, error: `--plan names an already-persisted revision; a plan prints a fresh fingerprint instead. ${PLAN_USAGE}` };
+    if (values.has("--timeout") || flags.has("--no-review") || flags.has("--require-converged"))
+      return { ok: false, error: `A plan prints a document and starts nothing; --timeout/--no-review/--require-converged belong to study run. ${PLAN_USAGE}` };
+    const onPrompt = values.get("--on-prompt") ?? "deny";
+    if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
+    return {
+      ok: true,
+      options: {
+        command,
+        project: positional[0],
+        study: values.get("--study"),
+        timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
+        ...(values.has("--settings") ? { settings: values.get("--settings") } : {}),
+        ...(values.has("--python") ? { python: values.get("--python") } : {}),
+        ...(values.has("--output") ? { output: values.get("--output") } : {}),
+        ...(values.has("--sweep") ? { sweepFile: values.get("--sweep") } : {}),
+        onPrompt: "deny",
+        review: true,
+        requireConverged: false,
+        ...(values.has("--user-data-dir") ? { userDataDir: values.get("--user-data-dir") } : {}),
+        ...(flags.has("--stale-only") ? { staleOnly: true } : {}),
+        ...(flags.has("--fresh-mesh") ? { freshMesh: true } : {}),
+      },
+    };
+  }
+  if (command === "enqueue") {
+    if (positional.length !== 2) return { ok: false, error: `Give the project folder and the plan document study plan printed. ${ENQUEUE_USAGE}` };
+    if (!values.has("--plan")) return { ok: false, error: `--plan <fingerprint> (the fingerprint study plan printed) is required to persist a plan. ${ENQUEUE_USAGE}` };
+    if (values.has("--study") || values.has("--sweep") || values.has("--timeout") || values.has("--python") || flags.size)
+      return { ok: false, error: `study enqueue takes only --plan, --settings, --output and --user-data-dir. ${ENQUEUE_USAGE}` };
+    const onPrompt = values.get("--on-prompt") ?? "deny";
+    if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
+    return {
+      ok: true,
+      options: {
+        command,
+        project: positional[0],
+        documentFile: positional[1],
+        plan: values.get("--plan"),
+        timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
+        ...(values.has("--settings") ? { settings: values.get("--settings") } : {}),
+        ...(values.has("--output") ? { output: values.get("--output") } : {}),
+        onPrompt: "deny",
+        review: true,
+        requireConverged: false,
+        ...(values.has("--user-data-dir") ? { userDataDir: values.get("--user-data-dir") } : {}),
+      },
+    };
+  }
   if (positional.length !== 1) return { ok: false, error: "Give exactly one project folder." };
   const onPrompt = values.get("--on-prompt") ?? "deny";
   if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
   const timeoutText = values.get("--timeout");
   const timeout = timeoutText === undefined ? DEFAULT_TIMEOUT_SECONDS : Number(timeoutText);
   if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 30 * 24 * 3600) return { ok: false, error: "--timeout must be a positive number of seconds (at most 30 days)." };
+  if (values.has("--sweep") || flags.has("--stale-only") || flags.has("--fresh-mesh"))
+    return { ok: false, error: `--sweep/--stale-only/--fresh-mesh belong to study plan, not study run. ${RUN_USAGE}` };
   return {
     ok: true,
     options: {
+      command,
       project: positional[0],
       ...(values.has("--study") ? { study: values.get("--study") } : {}),
       ...(values.has("--plan") ? { plan: values.get("--plan") } : {}),

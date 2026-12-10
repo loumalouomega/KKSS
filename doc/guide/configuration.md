@@ -223,7 +223,7 @@ Note that the user-data dir is **not** inside your project folder, so syncing a 
 | `--study <id>` | Wait for and report only that study's tasks (the plan resumes as a whole) |
 | `--plan <revision>` | Refuse unless this is the persisted plan revision |
 | `--timeout <seconds>` | Wall-clock limit (default 24 h). On expiry the queue is paused and running tasks are cancelled |
-| `--settings <state.json>` | Read the Kratos interpreter, install path, extra environment, thread and rank settings from a saved `state.json` (read only) — the plan froze them, and a different runtime is refused with the queue's usual message |
+| `--settings <state.json>` | Read the Kratos interpreter, install path, extra environment, thread and rank settings from a saved `state.json` (read only) — the plan froze them, and a different runtime is refused with the queue's usual message. When it also names `remote.kratosHost`, solves run on that host over ssh through the same runner the app uses |
 | `--python <path>` | Override the interpreter |
 | `--output <file>` | Also write the report here |
 | `--no-review` | Skip the run reviews |
@@ -231,15 +231,32 @@ Note that the user-data dir is **not** inside your project folder, so syncing a 
 | `--require-converged` | Fail unless every run's review establishes convergence |
 | `--user-data-dir <dir>` | The Electron profile; without it a throwaway one is used |
 
-It takes no single-instance lock and writes no `state.json`, so it can run beside a live KKSS; use a project folder that session is not also running. Only the CAD and mesh tool servers start. Solves on an ssh host (**Settings ▸ Remote**) are not supported headless.
+It takes no single-instance lock and writes no `state.json`, so it can run beside a live KKSS; use a project folder that session is not also running. Only the CAD and mesh tool servers start. With `remote.kratosHost` set, solves run on that host (preparation tasks stay local); the host must already be reachable without a password prompt (`BatchMode`), as in the GUI.
+
+### Headless plan creation
+
+`kkss --headless study plan <project> --study <id> [options]` prints the same preview document Home shows (tasks, resources, the plan fingerprint) and writes nothing; `kkss --headless study enqueue <project> <plan-file> --plan <fingerprint>` persists exactly that plan in the paused queue and starts nothing — the two-step confirmation the interactive flow has, as two commands.
+
+| Option (`plan`) | Meaning |
+| --- | --- |
+| `--study <id>` | Required: the study to plan |
+| `--stale-only` | Derive mesh reuse from readiness (a stale or missing geometry/mesh rebuilds it, otherwise the mesh is reused); a study that is already current prints `nothingToDo` instead of a plan |
+| `--fresh-mesh` | Rebuild the mesh even when the study has one to reuse (default: reuse) |
+| `--sweep <file>` | A JSON sweep file expanded before anything is persisted: `{kind: "parameters", reuseMesh?, parameters: [{path, values}] or parameterPath + values, mode?}` (or the `sampling` shape with `count`/`seed`), or `{kind: "geometry", variables: [{name, values}] or variable + values, mode?}` — the same 50-row caps and refusals as the interactive previews |
+| `--settings <state.json>` | Read the runtime and the remote host the plan is frozen with (read only) |
+| `--python <path>` | Override the interpreter |
+| `--output <file>` | Also write the plan document here |
+| `--user-data-dir <dir>` | The Electron profile; without it a throwaway one is used |
+
+`study enqueue` takes only `--plan` (the fingerprint `study plan` printed — required, so the fingerprint lands in CI logs as the acknowledgment), `--settings`, `--output` and `--user-data-dir`. It refuses an edited document, a fingerprint mismatch, or a study that changed since the plan was printed, and reports the queue's new plan revision for `study run --plan`. Exit codes follow the table below: `0` for a printed document or a persisted plan, `4` for any refusal, `3` for bad usage.
 
 | Exit code | Meaning |
 | --- | --- |
-| `0` | `ok`: every task `succeeded` — this is not numerical convergence; read each run's `convergence` |
+| `0` | `ok` (run: every task `succeeded` — this is not numerical convergence; read each run's `convergence`; plan: the document; enqueue: the plan is persisted, paused) |
 | `1` | `failed`: a task failed, was blocked or refused by validation |
 | `2` | `uncertain`: a task ended `uncertain` (never retried automatically) |
 | `3` | `options`: bad usage, or the folder holds no KKSS project |
-| `4` | `refused`: no persisted plan, a `--plan` mismatch, or the queue refused the plan |
+| `4` | `refused`: no persisted plan, a `--plan` mismatch, an edited plan document, drift since the preview, or the queue refused the plan |
 | `5` | `timedOut` |
 | `6` | `notConverged`: succeeded, but `--require-converged` was not met |
 | `7` | `cancelled`: the only tasks that did not succeed were cancelled |

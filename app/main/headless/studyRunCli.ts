@@ -12,7 +12,8 @@ import { KratosRuntime } from "../services/chat/kratosRuntime";
 import { McpHub, waitForServers } from "../services/chat/mcpHub";
 import { WorkflowService } from "../services/workflows/service";
 import { EXIT, EXIT_NAMES, runStudy, type CliOptions, type HeadlessWorkflow, type StudyRunReport } from "./studyRunCore";
-import { environmentFromSettings, loadSettings } from "./studyRunSettings";
+import { spawnSsh } from "../services/cloud/providers/ssh";
+import { headlessEnvironment } from "./headlessService";
 
 /** Runs the command and returns the process exit code; the caller exits. */
 export async function runHeadlessStudyCli(options: CliOptions, outDir: string): Promise<number> {
@@ -26,8 +27,9 @@ export async function runHeadlessStudyCli(options: CliOptions, outDir: string): 
   if (!fs.existsSync(path.join(root, ".kkss", "project.json"))) {
     return emit({ version: 1, project: root, outcome: "error", exitCode: EXIT.usage, exitName: EXIT_NAMES[EXIT.usage], started: false, message: "The project folder holds no KKSS project (.kkss/project.json).", tasks: [], runs: [] });
   }
-  const environment = environmentFromSettings(loadSettings(options.settings), { python: options.python });
+  const { environment, remoteHost } = headlessEnvironment({ settingsFile: options.settings, python: options.python, userDataDir: app.getPath("userData"), outDir });
   // Only the servers a queued plan uses: preparation tasks go through cad and mesh, solves through mesh.
+  // With `remote.kratosHost` set, solves run on that host over ssh through the same `solveRunner` the app uses.
   const hub = new McpHub(outDir, undefined, ["cad", "mesh"]);
   const workflows = new WorkflowService({
     root: () => root,
@@ -37,7 +39,7 @@ export async function runHeadlessStudyCli(options: CliOptions, outDir: string): 
     open: async () => undefined,
     changed: () => undefined,
     callMcpTool: (name, args) => hub.ensureStarted().callToolRaw(name, args),
-    remote: () => undefined, // ssh solves are a GUI-session feature for now
+    remote: () => (remoteHost ? { host: remoteHost, ssh: spawnSsh } : undefined),
     toolReady: (key) => hub.statuses().some((s) => s.key === key && s.state === "ready"),
     prepareQueue: () => waitForServers(hub, ["cad", "mesh"]),
   });

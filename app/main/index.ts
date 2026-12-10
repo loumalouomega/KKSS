@@ -104,6 +104,8 @@ import type { ListedRecovery } from "./services/recoveryCore";
 import { configureChildEnv, externalProcessEnv } from "./services/childEnv";
 import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
+import { runHeadlessPlanCli } from "./headless/studyPlanCli";
+import { runHeadlessEnqueueCli } from "./headless/studyEnqueueCli";
 
 // Must happen before app is ready.
 registerSchemes();
@@ -126,7 +128,7 @@ managedConfig(); // Validate operator configuration before opening any documents
  * Every harness profile is separate from the developer's ~/.config/kkss.
  */
 /**
- * `kkss --headless study run …` is a command, not a session: it builds no window,
+ * `kkss --headless study (run|plan|enqueue) …` is a command, not a session: it builds no window,
  * takes no instance lock (it must not forward to or fight a running app) and, with
  * no `--user-data-dir` of its own, uses a throwaway profile so it can never touch the
  * live `state.json`. See headless/studyRunCore.ts.
@@ -2474,11 +2476,13 @@ app.on("window-all-closed", () => {
 
 app.on("quit", () => { if (headlessExitCode) process.exitCode = headlessExitCode; });
 
-// `kkss --headless study run`: run once, print the JSON report, exit with its code.
+// `kkss --headless study (run|plan|enqueue)`: run once, print the JSON report, exit with its code.
 if (headlessCli) {
   void app.whenReady().then(async () => {
     if (!headlessCli.ok) { console.error(headlessCli.error); app.exit(3); return; }
-    const code = await runHeadlessStudyCli(headlessCli.options, __dirname);
+    const code = headlessCli.options.command === "plan" ? await runHeadlessPlanCli(headlessCli.options, __dirname)
+      : headlessCli.options.command === "enqueue" ? await runHeadlessEnqueueCli(headlessCli.options, __dirname)
+      : await runHeadlessStudyCli(headlessCli.options, __dirname);
     app.exit(code);
   });
 }

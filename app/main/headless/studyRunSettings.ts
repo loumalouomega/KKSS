@@ -10,6 +10,7 @@ import * as fs from "node:fs";
 import { computeKratosEnv, defaultPythonPath, resolveKratosInstall } from "../../../mesh/src/problemtype/kratosEnv";
 import { effective, entryById } from "../services/settings/registry";
 import { externalProcessEnv } from "../services/childEnv";
+import { isValidHost } from "../services/cloud/providerCore/sshCore";
 
 export interface HeadlessEnvironment {
   python: string;
@@ -57,4 +58,15 @@ export function environmentFromSettings(
     installPath: installPath || undefined,
     extraEnv,
   };
+}
+
+/**
+ * The ssh host `study plan`/`study run` solves on, from the same saved
+ * `state.json` (`Settings ▸ Remote ▸ Run Kratos tools on`). An invalid value
+ * is ignored rather than passed to ssh, where a leading `-` would read as an
+ * option — the GUI's `kratosRemoteHost()` rule.
+ */
+export function remoteFromSettings(settings: Record<string, unknown>): string | undefined {
+  const host = read<string>(settings, "remote.kratosHost").trim();
+  return host && isValidHost(host) ? host : undefined;
 }
