@@ -699,14 +699,22 @@ export type ShellToHost =
   | { type: "openFile" }
   | { type: "setZoom"; factor: number }
   | { type: "toastButton"; id: number; button: string }
+  /** The toolbar's project-root chip — opens the folder picker. */
+  | { type: "chooseProjectRoot" };
+
+/** Messages posted by the tab-strip overlay renderer (app/renderer/tabs/).
+ * Tab actions moved here with the strip; the toolbar row never sends them. */
+export type TabsToHost =
+  | { type: "tabsReady" }
   /** "+" in the tab strip — creates an empty tab for `mode` and focuses it. */
   | { type: "newTab"; mode: Mode }
   /** ✕ on a tab — closes it (no dirty-prompt; see AGENTS.md's tabs invariant). */
   | { type: "closeTab"; mode: Mode; tabId: string }
   /** Clicking a tab — focuses it. */
   | { type: "selectTab"; mode: Mode; tabId: string }
-  /** The toolbar's project-root chip — opens the folder picker. */
-  | { type: "chooseProjectRoot" };
+  /** The strip's measured content width (CSS px), so main can size the
+   *  overlay view and clear the same width in the webview's menubar. */
+  | { type: "tabsWidth"; width: number };
 
 /** One tab's shell-visible state (tab strip row). */
 export interface ShellTabInfo {
@@ -728,12 +736,16 @@ export type ShellToWebview =
   | { type: "screen"; screen: Screen }
   /** Editor-only — cad/mesh report their per-tab titles via `tabs` instead. */
   | { type: "title"; view: "editor"; fileName: string | null; dirty?: boolean }
-  /** Full resync of one mode's tab strip — sent on open/close/focus/rename. */
-  | { type: "tabs"; mode: Mode; tabs: ShellTabInfo[]; activeTabId: string | undefined }
   | { type: "zoom"; factor: number }
   | { type: "toast"; id: number; kind: "info" | "warning" | "error" | "progress"; text: string; buttons?: string[] }
   | { type: "toastUpdate"; id: number; text?: string; done?: boolean }
   | ProjectRootInfo;
+
+/** Messages sent to the tab-strip overlay renderer. */
+export type TabsToWebview =
+  | { type: "screen"; screen: Screen }
+  /** Full resync of one mode's tab strip — sent on open/close/focus/rename. */
+  | { type: "tabs"; mode: Mode; tabs: ShellTabInfo[]; activeTabId: string | undefined };
 
 /** Server-owned simulation records; all timestamps are Unix seconds. */
 export interface KratosJob {

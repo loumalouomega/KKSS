@@ -5,7 +5,7 @@ await scenario('viewers-export', async c => {
   const cadFile = c.copy('cad/examples/STP/block.stp');
   const meshFile = c.copy('mesh/example/MDPA/double_arch.mdpa');
   const exported = path.join(c.dir, 'exported.mdpa');
-  const app = await c.launch(meshFile); const shell = await c.page(app, 'shell');
+  const app = await c.launch(meshFile); const shell = await c.page(app, 'shell'); const tabs = await c.page(app, 'tabs');
   const mesh = await c.page(app, 'mesh');
   for (const id of ['app', 'toolbar', 'sidebar', 'viewport', 'menubar']) await mesh.locator(`#${id}`).waitFor();
   await mesh.locator('#doc-chip-name').getByText('double_arch.mdpa', { exact: true }).waitFor();
@@ -33,16 +33,16 @@ await scenario('viewers-export', async c => {
     await cad.locator('#meshing-export').click();
     await until(() => fs.existsSync(exported) && fs.statSync(exported).mtimeMs > before && /End Nodes/.test(fs.readFileSync(exported, 'utf8')) && /End Elements/.test(fs.readFileSync(exported, 'utf8')), 'CAD exported complete mesh', 120_000);
     assert.match(fs.readFileSync(exported, 'utf8'), /Begin Nodes/);
-    await until(async () => (await shell.locator('.tab.active').textContent()).includes('exported.mdpa'), 'export activates mesh');
+    await until(async () => (await tabs.locator('.tab.active').textContent()).includes('exported.mdpa'), 'export activates mesh');
     await refreshed;
-    assert.equal(await shell.locator('.tab').count(), 2, 'repeat export must reuse the clean tab');
+    assert.equal(await tabs.locator('.tab').count(), 2, 'repeat export must reuse the clean tab');
     await until(async () => {
       for (const p of app.windows().filter(p => p.url().includes('/renderer/mesh/'))) {
         if (await p.locator('#doc-chip-name').textContent().catch(() => '') === 'exported.mdpa' && await p.locator('#sb-count-model').isVisible()) { exportedView = p; return true; }
       }
       return false;
     }, 'exported document rendered');
-    await shell.locator('.tab').first().click();
-    assert.match(await shell.locator('.tab.active').textContent(), /double_arch.mdpa/);
+    await tabs.locator('.tab').first().click();
+    assert.match(await tabs.locator('.tab.active').textContent(), /double_arch.mdpa/);
   }
 });

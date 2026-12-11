@@ -7,7 +7,7 @@ await scenario('mesh-replacement', async c => {
   const second = c.copy('mesh/example/MDPA/double_arch.mdpa', 'second.mdpa');
   const original = fs.readFileSync(first, 'utf8');
   console.log('mesh replacement: launch');
-  const app = await c.launch(first); const shell = await c.page(app, 'shell');
+  const app = await c.launch(first); const shell = await c.page(app, 'shell'); const tabs = await c.page(app, 'tabs');
   let mesh = await c.page(app, 'mesh');
   const ready = async name => {
     await until(async () => {
@@ -19,7 +19,7 @@ await scenario('mesh-replacement', async c => {
   };
   const dirty = async () => {
     await mesh.evaluate(() => window.__kkss.post({ type: 'applyOp', op: 'translate', dx: 1, dy: 0, dz: 0 }));
-    await shell.locator('.tab.active .ui-dot').waitFor();
+    await tabs.locator('.tab.active .ui-dot').waitFor();
   };
   const decision = async response => app.evaluate(({ dialog }, response) => {
     globalThis.replacementDialogs = [];
@@ -43,7 +43,7 @@ await scenario('mesh-replacement', async c => {
   await ready('first.mdpa'); await dirty(); await decision(2);
   await selectFile(app, second); await menu(app, 'Open…');
   await until(async () => await count() === 1, 'menu replacement asks');
-  await shell.locator('.tab.active .ui-dot').waitFor();
+  await tabs.locator('.tab.active .ui-dot').waitFor();
   assert.equal(fs.readFileSync(first, 'utf8'), original);
   assert.equal(await mesh.locator('#doc-chip-name').textContent(), 'first.mdpa');
   await decision(2); await shell.locator('#open-btn').click();
@@ -89,7 +89,7 @@ await scenario('mesh-replacement', async c => {
   await dirty(); fs.unlinkSync(first); fs.mkdirSync(first);
   await decision(0); await selectFile(app, second); await shell.locator('#open-btn').click();
   await until(async () => await count() >= 1, 'save failure attempted');
-  await shell.locator('.tab.active .ui-dot').waitFor();
+  await tabs.locator('.tab.active .ui-dot').waitFor();
   await until(async () => (await shell.locator('body').textContent()).includes('EISDIR') || (await shell.locator('body').textContent()).includes('directory'), 'save failure surfaced');
   assert.equal(await mesh.locator('#doc-chip-name').textContent(), 'first.mdpa');
   console.log('mesh replacement: restore-file');
@@ -99,6 +99,6 @@ await scenario('mesh-replacement', async c => {
   console.log('mesh replacement: clean-open');
   await decision(2); await selectFile(app, first); await shell.locator('#open-btn').click(); await ready('first.mdpa'); assert.equal(await count(), 0);
   console.log('mesh replacement: new-tab');
-  await shell.locator('.tab-new').click(); await selectFile(app, second); await shell.locator('#open-btn').click(); await ready('second.mdpa');
-  assert.equal(await shell.locator('.tab').count(), 2); assert.equal(await count(), 0);
+  await tabs.locator('.tab-new').click(); await selectFile(app, second); await shell.locator('#open-btn').click(); await ready('second.mdpa');
+  assert.equal(await tabs.locator('.tab').count(), 2); assert.equal(await count(), 0);
 });

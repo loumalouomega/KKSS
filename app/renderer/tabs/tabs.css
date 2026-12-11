@@ -1,0 +1,66 @@
+/* Row of open-document tabs for the active mode screen (cad/mesh only). This is
+ * its own WebContentsView floating over the mode view's menu-bar row — the
+ * shell reserves no row for it (windows.ts overlays it instead), and the
+ * webview's menubar clears its measured width through --kkss-tabs-width
+ * (mesh-overrides.css / cad-overrides.css), so the two read as one bar.
+ * The rules below moved here verbatim from shell.css. */
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  /* The view is opaque and sized to the strip's measured width, so paint the
+   * same background behind it — a rounding sliver reads as the strip itself. */
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+}
+
+#tab-strip {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ui-s-0);
+  height: 34px;
+  padding: var(--ui-s-1) var(--ui-s-2) 0;
+  box-sizing: border-box;
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+  border-bottom: 1px solid var(--vscode-panel-border);
+  overflow-x: auto;
+}
+
+.tab {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  flex: 0 0 auto;
+  max-width: 220px;
+  padding: 0 var(--ui-s-1) 0 var(--ui-s-4);
+  border-bottom: 2px solid transparent;
+  border-radius: var(--ui-r-sm) var(--ui-r-sm) 0 0;
+  font-size: var(--ui-fs-md);
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+  cursor: pointer;
+}
+.tab:hover {
+  background: var(--vscode-toolbar-hoverBackground);
+  color: var(--vscode-foreground);
+}
+.tab.active {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  border-bottom-color: var(--vscode-focusBorder);
+  color: var(--vscode-foreground);
+}
+.tab-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab .icon-btn {
+  width: 20px;
+  height: 20px;
+}
+.tab-new {
+  align-self: center;
+}
+
+button.tab-label { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; }

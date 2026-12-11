@@ -922,6 +922,18 @@ export class CadHost {
     if (this.doc) this.post({ type: action });
   }
 
+  /**
+   * Clears the tab-strip overlay's width in the webview's menubar
+   * (--kkss-tabs-width). Sent straight over the view channel: shim.ts consumes
+   * it before the bundle, which ignores the unknown type. Bypasses post() on
+   * purpose — this is a layout ping, not an open/document event.
+   */
+  setTabsWidth(cssPx: number): void {
+    if (!this.view.webContents.isDestroyed()) {
+      this.view.webContents.send("cad:toWebview", { type: "tabsWidth", width: cssPx });
+    }
+  }
+
   openPath(fsPath: string): void {
     this.disposeSession();
     this.doc = { path: fsPath, route: routeFile(fsPath) };

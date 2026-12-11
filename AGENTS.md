@@ -651,10 +651,16 @@ resubmitted automatically.
   `setVisible()` precedent, just N-of-a-kind instead of one singleton per
   mode — only the focused tab of the active mode screen is ever visible or
   bounded; a hidden tab keeps its camera/edit-history/scroll state untouched
-  and never reloads on a tab switch. The tab strip itself is plain DOM
-  painted inside the `shell` WebContentsView (no view of its own);
-  `app/main/windows.ts`'s `TAB_STRIP_HEIGHT` is reserved in `layout()` only
-  while a mode screen (which actually has tabs) is active. `app/main/index.ts`
+  and never reloads on a tab switch. The tab strip is its own overlay
+  `WebContentsView` (`app/renderer/tabs/`, `tabs:toHost`/`tabs:toWebview`)
+  floating over the mode view's menu-bar row — same level as the File bar —
+  sized to its measured content width (reported by ResizeObserver; main clamps
+  it to half the window) and hidden with the mode screens; the webview's
+  menubar clears the same width through `--kkss-tabs-width` (set from shim.ts
+  on load via `initialState` and on every tabsWidth host message, both bundles
+  ignoring the unknown type). Restacked above the mode views on every
+  `openTab`; part of the F6 order after the shell; crash recovery reloads the
+  page and replays state from tabsReady. `app/main/index.ts`
   is the tab orchestrator: `createTab(mode)` builds the view + Host together
   (never split across two owners mid-construction), `cadHosts`/`meshHosts`
   are `Map<tabId, Host>`, and `activeCadHost()`/`activeMeshHost()` resolve

@@ -15,6 +15,7 @@ await scenario('cad-save', async c => {
 
   const app = await c.launch(step);
   const shell = await c.page(app, 'shell');
+  const tabs = await c.page(app, 'tabs');
   const cad = await c.page(app, 'cad');
   await cad.locator('#doc-chip-name').getByText('part.stp', { exact: true }).waitFor();
 
@@ -32,7 +33,7 @@ await scenario('cad-save', async c => {
   const asked = () => app.evaluate(() => globalThis.dialogLog);
   const edit = (page, ops) => page.evaluate(ops => window.__kkss.post({ type: 'editsChanged', ops, variables: [] }), ops);
   const move = (target, x) => ({ op: 'translate', targets: [target], vec: [x, 0, 0] });
-  const dot = () => shell.locator('.tab.active .ui-dot');
+  const dot = () => tabs.locator('.tab.active .ui-dot');
 
   console.log('cad save: first save asks, then bakes');
   await edit(cad, [move('solid-0', 10)]);
@@ -72,13 +73,13 @@ await scenario('cad-save', async c => {
   await edit(cad, [move('solid-0', 10), move('solid-0', 5), move('solid-0', 1)]);
   await dot().waitFor();
   await answer({ Save: 2 });
-  await shell.locator('.tab.active .tab-close').click();
+  await tabs.locator('.tab.active .tab-close').click();
   await until(async () => (await asked()).includes("Save|Don't Save|Cancel"), 'close asks');
-  assert.equal(await shell.locator('.tab', { hasText: 'part.stp' }).count(), 1, 'Cancel keeps the tab');
+  assert.equal(await tabs.locator('.tab', { hasText: 'part.stp' }).count(), 1, 'Cancel keeps the tab');
   const beforeDiscard = fs.readFileSync(step);
   await answer({ Save: 1 });
-  await shell.locator('.tab.active .tab-close').click();
-  await until(async () => (await shell.locator('.tab', { hasText: 'part.stp' }).count()) === 0, "Don't Save closes the tab");
+  await tabs.locator('.tab.active .tab-close').click();
+  await until(async () => (await tabs.locator('.tab', { hasText: 'part.stp' }).count()) === 0, "Don't Save closes the tab");
   assert.deepEqual(fs.readFileSync(step), beforeDiscard, "Don't Save leaves the source alone");
   assert.equal(sidecar(step).ops.length, 3, "Don't Save still keeps the edits beside the file");
   assert.equal(sidecar(step).bakedThrough, 2);
@@ -90,9 +91,9 @@ await scenario('cad-save', async c => {
   await reopened.locator('#doc-chip-name').getByText('part.stp', { exact: true }).waitFor();
   await dot().waitFor();
   await answer({ Save: 0, 'Save in place': 0 });
-  await shell.locator('.tab.active .tab-close').click();
+  await tabs.locator('.tab.active .tab-close').click();
   await until(async () => sidecar(step).bakedThrough === 3, 'Save bakes the remaining tail');
-  await until(async () => (await shell.locator('.tab', { hasText: 'part.stp' }).count()) === 0, 'Save then closes the tab');
+  await until(async () => (await tabs.locator('.tab', { hasText: 'part.stp' }).count()) === 0, 'Save then closes the tab');
 
   console.log('cad save: a mesh source bakes inside the recoverable transaction');
   await selectFile(app, stl);

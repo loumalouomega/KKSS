@@ -1,9 +1,8 @@
 /*
- * Shell page: the 40px toolbar (SHELL_HEIGHT) and the 34px tab strip
- * (TAB_STRIP_HEIGHT) — both heights are constants in app/main/windows.ts, which
- * multiplies them by the zoom factor, so they are fixed here too. Buttons,
- * segmented control, toasts, spinner and dividers come from ../theme/kkss-ui.css;
- * this file holds only the layout and the tab strip.
+ * Shell page: the 40px toolbar (SHELL_HEIGHT, a constant in
+ * app/main/windows.ts, which multiplies it by the zoom factor, so it is fixed
+ * here too). Buttons, segmented control, toasts, spinner and dividers come
+ * from ../theme/kkss-ui.css; this file holds only the toolbar layout.
  */
 html,
 body {
@@ -92,56 +91,5 @@ body {
   white-space: nowrap;
 }
 
-/* Row of open-document tabs for the active mode screen (cad/mesh only — hidden
-   on home/editor). Painted inside this same shell page rather than a separate
-   WebContentsView; app/main/windows.ts reserves its height only while a mode
-   screen is active. The active tab lifts quietly and carries a 2px accent rule. */
-#tab-strip {
-  display: flex;
-  align-items: stretch;
-  gap: var(--ui-s-0);
-  height: 34px;
-  padding: var(--ui-s-1) var(--ui-s-2) 0;
-  box-sizing: border-box;
-  background: var(--vscode-editorGroupHeader-tabsBackground);
-  border-bottom: 1px solid var(--vscode-panel-border);
-  overflow-x: auto;
-}
-
-.tab {
-  display: flex;
-  align-items: center;
-  gap: var(--ui-s-2);
-  flex: 0 0 auto;
-  max-width: 220px;
-  padding: 0 var(--ui-s-1) 0 var(--ui-s-4);
-  border-bottom: 2px solid transparent;
-  border-radius: var(--ui-r-sm) var(--ui-r-sm) 0 0;
-  font-size: var(--ui-fs-md);
-  white-space: nowrap;
-  color: var(--vscode-descriptionForeground);
-  cursor: pointer;
-}
-.tab:hover {
-  background: var(--vscode-toolbar-hoverBackground);
-  color: var(--vscode-foreground);
-}
-.tab.active {
-  background: var(--vscode-list-inactiveSelectionBackground);
-  border-bottom-color: var(--vscode-focusBorder);
-  color: var(--vscode-foreground);
-}
-.tab-label {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tab .icon-btn {
-  width: 20px;
-  height: 20px;
-}
-.tab-new {
-  align-self: center;
-}
-
-button.tab-label { border: 0; background: transparent; color: inherit; font: inherit; padding: 0; cursor: pointer; }
+/* The tab strip used to be a second row of this page; it is now its own overlay
+ * view sharing the viewer menu-bar row (app/renderer/tabs/). */

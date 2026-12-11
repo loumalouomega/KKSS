@@ -1,0 +1,14 @@
+/*
+ * KKSS-only overrides for the CAD webview, linked after the submodule's own
+ * viewer.css (tools/webviewMarkup.ts) — the same pattern as
+ * mesh-overrides.css. The submodule is consumed verbatim, so anything KKSS
+ * needs to look different lives here.
+ *
+ * The tab strip is KKSS's own overlay view floating over this menubar row, so
+ * the menubar clears the strip's measured width through --kkss-tabs-width
+ * (set from shim.ts on every tabsWidth host message). Without it the File
+ * menu would sit underneath the tabs.
+ */
+#menubar {
+  padding-left: var(--kkss-tabs-width, 0px);
+}
