@@ -13,11 +13,11 @@ await scenario('recovery', async c => {
   const checkpointFiles = () => sessionDirs().flatMap(d => fs.readdirSync(path.join(recoveryDir, d)).filter(f => f.endsWith('.ops.json')).map(f => path.join(recoveryDir, d, f)));
 
   console.log('recovery: checkpoint while running, then crash');
-  let app = await c.launch(mesh); let shell = await c.page(app, 'shell');
+  let app = await c.launch(mesh); let shell = await c.page(app, 'shell'); let tabs = await c.page(app, 'tabs');
   let meshPage = await c.page(app, 'mesh');
   await until(async () => /\d/.test(await meshPage.locator('#sb-count-model').textContent().catch(() => '')), 'mesh loaded');
   await meshPage.evaluate(() => window.__kkss.post({ type: 'applyOp', op: 'translate', dx: 1, dy: 0, dz: 0 }));
-  await shell.locator('.tab.active .ui-dot').waitFor();
+  await tabs.locator('.tab.active .ui-dot').waitFor();
   await until(() => checkpointFiles().length === 1, 'operation recipe checkpointed');
   const before = fs.readFileSync(mesh, 'utf8');
   const child = app.process(); // the Playwright handle is unusable once the process is gone
@@ -34,11 +34,11 @@ await scenario('recovery', async c => {
   entry('gone', 'editor', { originalPath: path.join(c.dir, 'deleted.py'), content: 'x', sourceMtimeMs: 1, sourceSize: 1 });
 
   console.log('recovery: offered on Home, nothing applied');
-  app = await c.launch(); shell = await c.page(app, 'shell');
+  app = await c.launch(); shell = await c.page(app, 'shell'); tabs = await c.page(app, 'tabs');
   await shell.locator('#home-btn').click(); const home = await c.page(app, 'home');
   await home.locator('#recovery').waitFor({ state: 'visible' });
   assert.equal(await home.locator('.recovery-row').count(), 3);
-  assert.equal(await shell.locator('.tab .ui-dot').count(), 0, 'no tab was opened by the offer');
+  assert.equal(await tabs.locator('.tab .ui-dot').count(), 0, 'no tab was opened by the offer');
   const rows = home.locator('.recovery-row');
   const meshRow = rows.filter({ hasText: 'crash.mdpa' });
   const goneRow = rows.filter({ hasText: 'deleted.py' });
@@ -47,8 +47,8 @@ await scenario('recovery', async c => {
 
   console.log('recovery: restore the mesh operations into a new tab');
   await meshRow.locator('button', { hasText: 'Restore into a new tab' }).click();
-  await shell.locator('.tab.active .ui-dot').waitFor();
-  await until(async () => (await shell.locator('.tab.active').textContent()).includes('crash.mdpa'), 'restored tab is active');
+  await tabs.locator('.tab.active .ui-dot').waitFor();
+  await until(async () => (await tabs.locator('.tab.active').textContent()).includes('crash.mdpa'), 'restored tab is active');
   // The old entry goes only once the restored tab has re-checkpointed the same work.
   await until(() => !fs.existsSync(path.join(recoveryDir, crashed)), 'crashed session discarded after re-checkpoint');
   assert.equal(checkpointFiles().length, 1, 'the live tab now holds the checkpoint');

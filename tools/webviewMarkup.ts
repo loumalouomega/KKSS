@@ -206,7 +206,7 @@ fs.writeFileSync(
     title: "KKSS — CAD Preview",
     csp: CAD_CSP,
     bundle: "viewer.js",
-    css: ["viewer.css"],
+    css: ["viewer.css", "cad-overrides.css"],
     body: `  ${viewerBodyHtml()}`,
   })
 );

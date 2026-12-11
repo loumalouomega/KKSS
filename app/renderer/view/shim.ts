@@ -10,7 +10,7 @@ import "../appearance";
 
 interface KkssBridge {
   post(message: unknown): void;
-  initialState?: { theme?: string; flowgraphOrientation?: string };
+  initialState?: { theme?: string; flowgraphOrientation?: string; tabsWidth?: number };
 }
 
 declare global {
@@ -65,6 +65,14 @@ window.kkssAppearance?.onChange(() => {
   if (select?.value === "auto") select.dispatchEvent(new Event("change"));
 });
 
+// The tab-strip overlay floats over this page's menu-bar row from the first
+// paint, so seed its clearance synchronously too (live tabsWidth messages keep
+// it current afterwards).
+const initialTabsWidth = bridge.initialState?.tabsWidth;
+if (typeof initialTabsWidth === "number" && Number.isFinite(initialTabsWidth) && initialTabsWidth > 0) {
+  document.documentElement.style.setProperty("--kkss-tabs-width", `${initialTabsWidth}px`);
+}
+
 // Report editable-focus changes to the host as `kkss-focus`. Focus moving
 // between the viewer canvas and one of the page's own text fields fires no
 // webContents event, yet it is exactly what decides whether Edit ▸ Undo means
@@ -88,5 +96,16 @@ document.addEventListener("focusout", () => {
   // focusout fires before activeElement moves; re-check on the next task.
   setTimeout(reportEditableFocus, 0);
 }, true);
+
+// The tab-strip overlay view floats over this page's menu-bar row, so the bar
+// clears the strip's measured width through --kkss-tabs-width (main pushes it
+// on every tab change; 0 hides the clearance). Consumed here, before either
+// viewer bundle — both ignore the unknown message type.
+window.addEventListener("message", (event: MessageEvent) => {
+  const msg = event.data as { type?: string; width?: number } | null;
+  if (msg?.type === "tabsWidth" && typeof msg.width === "number" && Number.isFinite(msg.width)) {
+    document.documentElement.style.setProperty("--kkss-tabs-width", `${Math.max(0, msg.width)}px`);
+  }
+});
 
 export {};

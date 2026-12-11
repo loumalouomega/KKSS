@@ -256,6 +256,7 @@ const preloadConfig = {
   entryPoints: [
     "app/preload/viewPreload.ts",
     "app/preload/shellPreload.ts",
+    "app/preload/tabsPreload.ts",
     "app/preload/pickerPreload.ts",
     "app/preload/homePreload.ts",
     "app/preload/aboutPreload.ts",
@@ -282,6 +283,7 @@ const preloadConfig = {
 const shellRendererConfig = {
   entryPoints: [
     "app/renderer/shell/shell.ts",
+    "app/renderer/tabs/tabs.ts",
     "app/renderer/picker/picker.ts",
     "app/renderer/home/home.ts",
     "app/renderer/about/about.ts",
@@ -350,6 +352,9 @@ async function copyArtifacts() {
     // generated page links it first (tools/webviewMarkup.ts).
     ["mesh/media/design-system.css", out("renderer/mesh/design-system.css")],
     ["mesh/media/style.css", out("renderer/mesh/style.css")],
+    // KKSS-only overrides for the CAD webview (same pattern as mesh-overrides
+    // below, linked by tools/webviewMarkup.ts after the submodule's own CSS).
+    ["app/renderer/theme/cad-overrides.css", out("renderer/cad/cad-overrides.css")],
     // mesh 5.44.0's headless `view_render` (headlessRender.ts findMediaDir):
     // the render page loads `media/webview.js` + the two stylesheets through a
     // file:// media base resolved by walking up from the bundled server's
@@ -441,6 +446,10 @@ async function copyArtifacts() {
     ["app/renderer/theme/kkss-ui.css", out("renderer/theme/kkss-ui.css")],
     ["app/renderer/shell/index.html", out("renderer/shell/index.html")],
     ["app/renderer/shell/shell.css", out("renderer/shell/shell.css")],
+    // The tab-strip overlay view: same staging as the shell page whose row it
+    // used to be (index.html + tabs.css beside the tabs.js bundle above).
+    ["app/renderer/tabs/index.html", out("renderer/tabs/index.html")],
+    ["app/renderer/tabs/tabs.css", out("renderer/tabs/tabs.css")],
     ["app/renderer/picker/picker.html", out("renderer/picker/picker.html")],
     ["app/renderer/picker/picker.css", out("renderer/picker/picker.css")],
     ["app/renderer/home/index.html", out("renderer/home/index.html")],

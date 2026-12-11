@@ -14,10 +14,11 @@ await scenario('output-panel', async c => {
   if (shotDir && process.platform !== 'win32') c.seed({ terminalShell: '/bin/sh' });
   const app = await c.launch(cadFile);
   const shell = await c.page(app, 'shell');
+  const tabs = await c.page(app, 'tabs');
   if (shotDir) await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1760, 1100));
   const cad = await c.page(app, 'cad');
   await cad.waitForSelector('#app', { state: 'attached' });
-  await until(async () => (await shell.locator('.tab.active').textContent())?.includes('bull'), 'the model opens');
+  await until(async () => (await tabs.locator('.tab.active').textContent())?.includes('bull'), 'the model opens');
 
   await shell.locator('#terminal-btn').click();
   const panel = await c.page(app, 'terminal');

@@ -195,6 +195,13 @@ describe.skipIf(!built)("generated webview pages", () => {
     expect(overrides).toBeGreaterThan(style);
   });
 
+  it("links the CAD overrides after the submodule stylesheet", () => {
+    // cad-overrides.css clears the tab-strip overlay width in #menubar; it must
+    // come after viewer.css to win, like the mesh overrides above.
+    const html = read("cad");
+    expect(html.indexOf("cad-overrides.css")).toBeGreaterThan(html.indexOf("./viewer.css"));
+  });
+
   it("keeps vtk.js blob workers allowed in the mesh CSP", () => {
     expect(read("mesh")).toContain("worker-src blob:");
   });
@@ -257,5 +264,24 @@ describe.skipIf(!fs.existsSync(path.join(outDir, "chat", "index.html")))("chat s
     ]) {
       expect(html()).toContain(anchor);
     }
+  });
+});
+
+/**
+ * The tab-strip overlay shares the viewer menu-bar row, so its build inputs
+ * (page, bundle, preload) and the node tabs.ts looks up by id are pinned like
+ * the chat page above.
+ */
+describe.skipIf(!fs.existsSync(path.join(outDir, "tabs", "index.html")))("tab strip overlay page", () => {
+  const html = () => fs.readFileSync(path.join(outDir, "tabs", "index.html"), "utf8");
+
+  it("keeps the shell-grade CSP", () => {
+    expect(html()).toContain(
+      `content="default-src 'none'; style-src kkss:; script-src kkss:; img-src kkss: data:"`
+    );
+  });
+
+  it("carries the node tabs.ts looks up by id", () => {
+    expect(html()).toContain('id="tab-strip"');
   });
 });

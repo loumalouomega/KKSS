@@ -71,3 +71,13 @@ body[data-ribbon] #menubar {
 body[data-ribbon] #doc-chip {
   pointer-events: auto;
 }
+
+/* The tab-strip overlay view floats over this bar's left end at the same
+ * level, so the bar clears the strip's measured width through
+ * --kkss-tabs-width (shim.ts sets it on every tabsWidth host message; 0 when
+ * the strip is hidden). The ribbon row above sets its own padding, so this
+ * must come last. */
+#menubar,
+body[data-ribbon] #menubar {
+  padding-left: var(--kkss-tabs-width, 0px);
+}

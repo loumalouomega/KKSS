@@ -8,13 +8,12 @@ export interface LayoutInput {
   width: number;
   height: number;
   zoom: number;
-  /** Fixed chrome sizes at zoom 1 (windows.ts constants). */
+  /** Fixed chrome sizes at zoom 1 (windows.ts constants). The overlay
+   *  tab-strip view floats over the mode view and reserves no layout row —
+   *  windows.ts sizes it from TAB_STRIP_HEIGHT directly. */
   shellHeight: number;
-  tabStripHeight: number;
   terminalHeight: number;
   sidebarWidth: number;
-  /** A mode screen (cad/mesh) is active, so its tab strip is reserved. */
-  hasTabs: boolean;
   terminalShown: boolean;
   sidebarShown: boolean;
   /** Presentation mode: only the focused content keeps any bounds. */
@@ -37,8 +36,7 @@ export function layoutMetrics(i: LayoutInput): LayoutResult {
   const z = (n: number) => Math.round(n * i.zoom);
   const pres = i.presentation;
   const shellH = pres ? 0 : z(i.shellHeight);
-  const tabsH = !pres && i.hasTabs ? z(i.tabStripHeight) : 0;
-  const chromeH = shellH + tabsH;
+  const chromeH = shellH;
   const sidebar = !pres && i.sidebarShown ? Math.min(z(i.sidebarWidth), Math.floor(i.width / 2)) : 0;
   const bodyWidth = Math.max(0, i.width - sidebar);
   const panel = !pres && i.terminalShown ? z(i.terminalHeight) : 0;

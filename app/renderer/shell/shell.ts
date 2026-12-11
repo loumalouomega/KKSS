@@ -1,8 +1,9 @@
 import "../localization";
 import { t } from "../../shared/i18n";
 /** Shell toolbar: mode toggle, Open button, project-root chip, current-file
- *  title, toasts, tab strip. */
-import type { Mode, Screen, ShellTabInfo, ShellToWebview } from "../../main/ipc";
+ *  title, toasts. (The tab strip used to live here; it is now its own overlay
+ *  view sharing the viewer menu-bar row — see app/renderer/tabs/.) */
+import type { Screen, ShellToWebview } from "../../main/ipc";
 import { TOOLBAR_ICONS, type ToolbarIconId } from "./shellIcons";
 import { glyph } from "../glyphs";
 
@@ -41,7 +42,6 @@ const rootBtn = byId<HTMLButtonElement>("root-btn");
 const fileTitle = byId<HTMLSpanElement>("file-title");
 const zoomSelect = byId<HTMLSelectElement>("zoom-select");
 const toasts = byId<HTMLDivElement>("toasts");
-const tabStrip = byId<HTMLDivElement>("tab-strip");
 
 // Interface-scale presets — kept in sync with ZOOM_PRESETS in app/main/windows.ts.
 const ZOOM_PRESETS = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
@@ -76,12 +76,6 @@ let editorTitle: string | null = null;
 let editorDirty = false;
 let screen: Screen = "home";
 
-/** Per-mode tab-strip state, resynced wholesale on every "tabs" message. */
-const tabState: Record<Mode, { tabs: ShellTabInfo[]; activeTabId: string | undefined }> = {
-  cad: { tabs: [], activeTabId: undefined },
-  mesh: { tabs: [], activeTabId: undefined },
-};
-
 /** The unsaved-changes marker (replaces the " ●" text glyph). */
 function dirtyDot(): HTMLSpanElement {
   const dot = document.createElement("span");
@@ -102,84 +96,9 @@ function renderMode(): void {
     if (editorTitle && editorDirty) fileTitle.append(dirtyDot());
     return;
   }
-  // cad/mesh titles live in the tab strip now — this spacer stays blank there.
+  // cad/mesh titles live in the tab-strip overlay now — this spacer stays
+  // blank there.
   fileTitle.textContent = "";
-}
-
-/** Rebuilds the tab-strip row for whichever mode screen is active. */
-function renderTabStrip(): void {
-  const activeScreen = screen;
-  if (activeScreen !== "cad" && activeScreen !== "mesh") {
-    tabStrip.hidden = true;
-    return;
-  }
-  const mode = activeScreen;
-  tabStrip.hidden = false;
-  const focusId = (document.activeElement as HTMLElement)?.closest<HTMLElement>("[data-tab-id]")?.dataset.tabId;
-  const focusClose = document.activeElement?.classList.contains("tab-close");
-  tabStrip.innerHTML = "";
-  const { tabs, activeTabId } = tabState[mode];
-  for (const tab of tabs) {
-    const row = document.createElement("div");
-    row.className = tab.id === activeTabId ? "tab active" : "tab";
-    row.setAttribute("role", "presentation");
-    row.dataset.tabId = tab.id;
-    row.addEventListener("keydown", event => {
-      if (!(event.target as HTMLElement).classList.contains("tab-label")) return;
-      const index = tabs.indexOf(tab);
-      const target = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1]
-        : event.key === "ArrowRight" ? tabs[(index + 1) % tabs.length] : event.key === "ArrowLeft" ? tabs[(index + tabs.length - 1) % tabs.length] : undefined;
-      if (target) {
-        event.preventDefault();
-        tabStrip.querySelector<HTMLElement>(`[data-tab-id="${target.id}"] .tab-label`)?.focus();
-        api.post({ type: "selectTab", mode, tabId: target.id });
-      } else if (event.key === "Enter" || event.key === " ") { event.preventDefault(); row.click(); }
-      else if (event.key === "Delete") { event.preventDefault(); api.post({ type: "closeTab", mode, tabId: tab.id }); }
-    });
-    // A cloud document's real home is the remote folder, not the staging path,
-    // so that is what the tooltip says.
-    row.title = tab.cloud
-      ? `${tab.cloud.provider} · ${tab.cloud.name}`
-      : (tab.fileName ?? t("Untitled"));
-    row.addEventListener("click", () => api.post({ type: "selectTab", mode, tabId: tab.id }));
-
-    const label = document.createElement("button");
-    label.type = "button";
-    label.className = "tab-label";
-    label.setAttribute("role", "tab");
-    label.setAttribute("aria-selected", String(tab.id === activeTabId));
-    label.tabIndex = tab.id === activeTabId ? 0 : -1;
-    const cloudMark = tab.cloud ? "☁ " : "";
-    label.textContent = `${cloudMark}${tab.fileName ?? t("Untitled")}`;
-    row.appendChild(label);
-    if (tab.dirty) row.appendChild(dirtyDot());
-
-    const close = document.createElement("button");
-    close.className = "tab-close icon-btn";
-    close.tabIndex = tab.id === activeTabId ? 0 : -1;
-    close.innerHTML = glyph("x", "sm");
-    close.title = t("Close tab");
-    close.setAttribute("aria-label", t("Close tab"));
-    close.addEventListener("click", (event) => {
-      event.stopPropagation();
-      api.post({ type: "closeTab", mode, tabId: tab.id });
-    });
-    row.appendChild(close);
-
-    tabStrip.appendChild(row);
-  }
-
-  const add = document.createElement("button");
-  add.className = "tab-new icon-btn";
-  add.innerHTML = glyph("plus");
-  add.setAttribute("aria-label", t("New tab"));
-  add.title = mode === "cad" ? t("New pre-processing tab") : t("New post-processing tab");
-  add.addEventListener("click", () => api.post({ type: "newTab", mode }));
-  tabStrip.appendChild(add);
-  if (focusId) {
-    const target = tabStrip.querySelector<HTMLElement>(`[data-tab-id="${focusId}"]`) ?? tabStrip.querySelector<HTMLElement>(".tab.active");
-    target?.querySelector<HTMLElement>(focusClose ? ".tab-close" : ".tab-label")?.focus();
-  }
 }
 
 homeBtn.addEventListener("click", () => api.post({ type: "goHome" }));
@@ -197,7 +116,6 @@ api.onMessage((raw) => {
     case "screen":
       screen = msg.screen;
       renderMode();
-      renderTabStrip();
       break;
     case "title":
       editorTitle = msg.fileName;
@@ -213,10 +131,6 @@ api.onMessage((raw) => {
         rootBtn.title = t("Project root: {0}\nClick to change", {0: msg.display ?? msg.label});
       }
       rootBtn.hidden = !msg.label;
-      break;
-    case "tabs":
-      tabState[msg.mode] = { tabs: msg.tabs, activeTabId: msg.activeTabId };
-      if (screen === msg.mode) renderTabStrip();
       break;
     case "zoom":
       setZoomValue(msg.factor);

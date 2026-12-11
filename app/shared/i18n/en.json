@@ -736,6 +736,8 @@
   "Could not reach the sign-in service: {0}": "Could not reach the sign-in service: {0}",
   "The sign-in service returned {0}.": "The sign-in service returned {0}.",
   "Toolbar reloaded after a crash.": "Toolbar reloaded after a crash.",
+  "Tab bar reloaded.": "Tab bar reloaded.",
+  "Tab bar crashed — reloaded.": "Tab bar crashed — reloaded.",
   "Downloading {0}…": "Downloading {0}…",
   "Downloading {0}… {1} / {2} MB": "Downloading {0}… {1} / {2} MB",
   "Downloading {0}… {1} MB": "Downloading {0}… {1} MB",

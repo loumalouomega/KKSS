@@ -736,6 +736,8 @@
   "Could not reach the sign-in service: {0}": "No se pudo acceder al servicio de inicio de sesión: {0}",
   "The sign-in service returned {0}.": "El servicio de inicio de sesión devolvió {0}.",
   "Toolbar reloaded after a crash.": "Se volvió a cargar la barra de herramientas después de un fallo.",
+  "Tab bar reloaded.": "Se volvió a cargar la barra de pestañas.",
+  "Tab bar crashed — reloaded.": "La barra de pestañas falló; se volvió a cargar.",
   "Downloading {0}…": "Descargando {0}…",
   "Downloading {0}… {1} / {2} MB": "Descargando {0}… {1} / {2} MB",
   "Downloading {0}… {1} MB": "Descargando {0}… {1} MB",
