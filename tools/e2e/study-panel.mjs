@@ -18,6 +18,7 @@ await scenario('study-panel', async c => {
   assert.equal(JSON.parse(fs.readFileSync(path.join(c.dir, '.kkss/project.json'), 'utf8')).studies.length, 1);
 
   const shell = await c.page(app, 'shell');
+  const tabs = await c.page(app, 'tabs');
   await shell.locator('#mode-cad, [data-mode=cad]').first().click();
   await shell.locator('#study-btn').click();
   const study = await c.page(app, 'study');
@@ -34,7 +35,7 @@ await scenario('study-panel', async c => {
   // Open geometry shows the model in the CAD viewer.
   await study.locator('.stage').nth(0).locator('button').click();
   await until(async () => /block/i.test(await shell.locator('#file-title').textContent() ?? '') ||
-    (await shell.locator('.tab-title, .tab').allTextContents()).some(t => /block/i.test(t)), 'geometry opened in its viewer');
+    (await tabs.locator('.tab-title, .tab').allTextContents()).some(t => /block/i.test(t)), 'geometry opened in its viewer');
 
   // Shares the right-hand slot: opening Chat closes the panel.
   await shell.locator('#chat-btn').click();

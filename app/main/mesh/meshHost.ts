@@ -562,6 +562,15 @@ export class MeshHost {
   }
 
   /**
+   * Clears the tab-strip overlay's width in the webview's menubar
+   * (--kkss-tabs-width). shim.ts consumes it before the bundle, which ignores
+   * the unknown type — the same channel every host→webview message takes.
+   */
+  setTabsWidth(cssPx: number): void {
+    void this.currentPanel?.webview.postMessage({ type: "tabsWidth", width: cssPx });
+  }
+
+  /**
    * Saves this tab's active document through the provider's own
    * `saveCustomDocument` — the vscodeShim's `saveMesh` hook's whole reason for
    * existing: mesh 3.18.0 routes File ▸ Save through `vscode.workspace.save`,

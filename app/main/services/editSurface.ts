@@ -10,7 +10,7 @@
 // what is actually on screen and prefers the screen whenever the report cannot
 // name a visible surface.
 
-export type SurfaceKind = "shell" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
+export type SurfaceKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
 
 export interface SurfaceRef {
   kind: SurfaceKind;
@@ -29,6 +29,9 @@ export function surfaceOnScreen(ref: SurfaceRef, state: ScreenState): boolean {
   switch (ref.kind) {
     case "tab":
       return !!ref.mode && state.screen === ref.mode && !!ref.tabId && ref.tabId === state.activeTabId(ref.mode);
+    case "tabs":
+      // The strip overlays the active mode view's menu-bar row.
+      return state.screen === "cad" || state.screen === "mesh";
     case "home":
       return state.screen === "home";
     case "editor":
@@ -57,11 +60,11 @@ export function screenSurface(state: ScreenState): SurfaceRef {
 }
 
 /**
- * The surface the menu describes. A shell report never wins: the shell is
- * always visible and carries no text history, so honoring it would pin Undo to
- * the native command while a document screen is plainly the surface — exactly
- * what a headless run exposes.
+ * The surface the menu describes. A shell or tabs report never wins: neither
+ * carries text history, so honoring one would pin Undo to the native command
+ * while a document screen is plainly the surface — exactly what a headless run
+ * exposes.
  */
 export function editSurface(focused: SurfaceRef | undefined, state: ScreenState): SurfaceRef {
-  return focused && focused.kind !== "shell" && surfaceOnScreen(focused, state) ? focused : screenSurface(state);
+  return focused && focused.kind !== "shell" && focused.kind !== "tabs" && surfaceOnScreen(focused, state) ? focused : screenSurface(state);
 }

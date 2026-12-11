@@ -17,11 +17,15 @@ describe("Edit menu surface", () => {
     expect(surfaceOnScreen({ kind: "terminal" }, state())).toBe(false);
   });
 
-  it("ignores the shell: always visible, but never the document's undo", () => {
+  it("ignores shell and tab strip: always visible, but never the document's undo", () => {
     expect(editSurface({ kind: "shell" }, state())).toEqual(meshTab);
+    expect(editSurface({ kind: "tabs" }, state())).toEqual(meshTab);
     expect(editSurface({ kind: "shell" }, state({ screen: "cad" }))).toEqual({ kind: "tab", mode: "cad", tabId: "cad-1" });
+    expect(editSurface({ kind: "tabs" }, state({ screen: "cad" }))).toEqual({ kind: "tab", mode: "cad", tabId: "cad-1" });
     // On a screen with no tabs the shell is the honest answer.
     expect(editSurface({ kind: "shell" }, state({ activeTabId: () => undefined }))).toEqual({ kind: "shell" });
+    expect(surfaceOnScreen({ kind: "tabs" }, state())).toBe(true);
+    expect(surfaceOnScreen({ kind: "tabs" }, state({ screen: "home" }))).toBe(false);
   });
 
   it("falls back to the screen when the report is stale", () => {

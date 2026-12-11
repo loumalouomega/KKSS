@@ -1,7 +1,7 @@
 import { nextRegion } from "../shared/focus";
 /**
  * Main window: one BaseWindow hosting stacked WebContentsViews —
- * a slim shell toolbar (mode toggle, Open, title, toasts, tab strip), the two
+ * a slim shell toolbar (mode toggle, Open, title, toasts), the two
  * mode screens (cad = CAD-Preview webview, mesh = MDPA/VTK webview), a
  * full-window home screen (main menu) shown on launch and via "Home", plus
  * lazily created panels shared by both modes: a bottom terminal and
@@ -13,9 +13,10 @@ import { nextRegion } from "../shared/focus";
  * precedent, just N-of-a-kind instead of one singleton. Only the active
  * mode's active tab is ever visible/bounded; every other tab (same mode or
  * the other one) stays hidden with its camera/history/scroll state intact —
- * nothing reloads on a tab switch. The tab strip itself is plain DOM inside
- * the `shell` WebContentsView (which already spans the window's full width),
- * not a view of its own.
+ * nothing reloads on a tab switch. The tab strip is its own overlay view
+ * floating over the mode view's menu-bar row (same level as the File bar),
+ * sized to its measured content width; the webview's menubar clears that
+ * width through --kkss-tabs-width.
  */
 import { BaseWindow, WebContentsView } from "electron";
 import * as path from "path";
@@ -42,7 +43,7 @@ export interface Tab {
 }
 
 /** Which of the window's views a crash report is about. */
-export type ViewKind = "shell" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
+export type ViewKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
 
 /** Identifies a view to the crash handler. `mode`/`tabId` are set for "tab". */
 export interface ViewRef {
@@ -78,6 +79,8 @@ export interface MainWindow {
   shell: WebContentsView;
   home: WebContentsView;
   editor: WebContentsView;
+  /** The tab-strip overlay view (one for both modes; main syncs its content). */
+  tabStrip: WebContentsView;
   /** Open tabs for `mode`, in creation order. */
   tabs: (mode: Mode) => readonly Tab[];
   /** The focused tab within `mode`'s screen, if any are open. */
@@ -106,6 +109,10 @@ export interface MainWindow {
   /** Reloads one view's page — crash recovery for the views index.ts holds no
    *  reference to (terminal/chat are private, and tabs are keyed by id). */
   reloadView: (ref: ViewRef) => void;
+  /** Content width the tab strip last measured (CSS px, zoomed units) — main
+   *  forwards it to the webview menubar clearance and re-runs layout, which
+   *  sizes the overlay view to it (clamped to the window). */
+  setTabsWidth: (cssPx: number) => void;
   /** Current interface scale (applied to every view + the chrome bounds). */
   zoom: () => number;
   /** Scales every view's content and the chrome constants; clamped to presets. */
@@ -176,9 +183,24 @@ export function createMainWindow(
     },
   });
 
+  // The tab strip: its own overlay view floating over the active mode view's
+  // menu-bar row (same level as the File bar), sized to its measured content.
+  // Opaque and exactly content-wide, so no transparency tricks and no clicks
+  // leaking through to the webview beneath; the menubar clears the same width
+  // through --kkss-tabs-width instead.
+  const tabStrip = new WebContentsView({
+    webPreferences: {
+      preload: path.join(outDir, "preload", "tabsPreload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+
   win.contentView.addChildView(shell);
   win.contentView.addChildView(editor);
   win.contentView.addChildView(home); // topmost so far: covers shell + editor
+  win.contentView.addChildView(tabStrip); // above the mode views (added later), below home
 
   let currentMode: Mode = "cad";
   let currentScreen: Screen = "home";
@@ -197,21 +219,31 @@ export function createMainWindow(
   // chrome (shell bar, tab strip, terminal, chat) must scale in lockstep or it
   // would clip.
   let currentZoom = clampZoom(initialZoom);
+  // Last measured tab-strip content width (CSS px, i.e. zoomed units — the
+  // same units the webview menubar clearance uses). Bounds are DIP, so layout
+  // divides by the zoom; the strip never takes more than half the window.
+  let tabsWidthCss = 0;
+  const tabsVisible = (): boolean =>
+    !presentation && (currentScreen === "cad" || currentScreen === "mesh");
 
   const layout = () => {
     const { width, height } = win.getContentBounds();
-    // The tab strip is DOM painted inside `shell`'s own page, so its height is
-    // reserved by growing `shell`'s bounds, not by a view of its own — only
-    // while a mode screen (which actually has tabs) is active.
+    // The tab strip is its own overlay view now (it used to be a second shell
+    // row), so no height is reserved for it — the mode view starts right under
+    // the 40px toolbar and the strip floats over its menu-bar row.
     const m = layoutMetrics({
       width, height, zoom: currentZoom,
-      shellHeight: SHELL_HEIGHT, tabStripHeight: TAB_STRIP_HEIGHT,
+      shellHeight: SHELL_HEIGHT,
       terminalHeight: TERMINAL_HEIGHT, sidebarWidth: CHAT_WIDTH,
-      hasTabs: currentScreen === "cad" || currentScreen === "mesh",
       terminalShown, sidebarShown: chatShown || jobsShown || studyShown,
       presentation,
     });
     shell.setBounds(m.shell);
+    const tabsW = tabsVisible()
+      ? Math.min(Math.max(0, Math.round(tabsWidthCss / currentZoom)), Math.floor(width / 2))
+      : 0;
+    tabStrip.setBounds({ x: 0, y: m.shell.height, width: tabsW, height: Math.round(TAB_STRIP_HEIGHT * currentZoom) });
+    tabStrip.setVisible(tabsVisible());
     // Only the focused tab of each mode ever needs real bounds — every other
     // tab (same mode or the other one) is hidden via setVisible(false).
     const activeCad = activeTab.cad ? findTab("cad", activeTab.cad) : undefined;
@@ -251,7 +283,9 @@ export function createMainWindow(
     if (currentScreen === "home") return [home];
     const content = currentScreen === "editor" ? editor : tabs[currentMode].find(t => t.id === activeTab[currentMode])?.view;
     if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
-    return [shell, content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : null]
+    // The tab strip is an overlay view of its own now: it joins the F6 order
+    // right after the shell, floating over the content's menu-bar row.
+    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : null]
       .filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
   };
   const focused = () => regions().find(v => v.webContents.isFocused());
@@ -320,6 +354,7 @@ export function createMainWindow(
   };
 
   wireView(shell, { kind: "shell" });
+  wireView(tabStrip, { kind: "tabs" });
   wireView(home, { kind: "home" });
   wireView(editor, { kind: "editor" });
 
@@ -335,6 +370,9 @@ export function createMainWindow(
     const tab: Tab = { id: `${mode}-${nextTabId++}`, view };
     tabs[mode].push(tab);
     win.contentView.addChildView(view);
+    // Keep the overlay tab strip above the mode views (child order is
+    // back-to-front) and the home screen above everything.
+    win.contentView.addChildView(tabStrip);
     win.contentView.addChildView(home); // keep the home screen topmost
     wireView(view, { kind: "tab", mode, tabId: tab.id });
     view.setVisible(false); // shown only once focused, via setActiveTab
@@ -482,7 +520,7 @@ export function createMainWindow(
     home.setVisible(screen === "home");
     editor.setVisible(screen === "editor");
     applyTabVisibility();
-    // The tab strip's reserved height only applies to cad/mesh screens (see
+    // The overlay tab strip is only visible on cad/mesh screens (see
     // layout()), so switching to/from them must re-run it.
     layout();
     if (changed || !focused()) focus(screen === "home" ? home : screen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
@@ -495,7 +533,9 @@ export function createMainWindow(
         ? mode && tabId
           ? findTab(mode, tabId)?.view
           : undefined
-        : { shell, home, editor, terminal, chat, jobs, study }[kind];
+        : kind === "tabs"
+          ? tabStrip
+          : { shell, home, editor, terminal, chat, jobs, study }[kind];
     if (view && !view.webContents.isDestroyed()) view.webContents.reload();
   };
 
@@ -503,6 +543,7 @@ export function createMainWindow(
     currentZoom = clampZoom(factor);
     const live: (WebContentsView | null)[] = [
       shell,
+      tabStrip,
       home,
       editor,
       ...tabs.cad.map((t) => t.view),
@@ -517,13 +558,24 @@ export function createMainWindow(
     return currentZoom;
   };
 
+  /** Records the strip's measured content width and re-runs layout, which
+   *  sizes the overlay view to it. Called from index.ts's tabsWidth handler. */
+  const setTabsWidth = (cssPx: number): void => {
+    const next = Number.isFinite(cssPx) ? Math.max(0, cssPx) : 0;
+    if (next === tabsWidthCss) return;
+    tabsWidthCss = next;
+    layout();
+  };
+
   void shell.webContents.loadURL("kkss://app/renderer/shell/index.html");
+  void tabStrip.webContents.loadURL("kkss://app/renderer/tabs/index.html");
   void home.webContents.loadURL("kkss://app/renderer/home/index.html");
   void editor.webContents.loadURL("kkss://app/renderer/editor/index.html");
 
   return {
     win,
     shell,
+    tabStrip,
     home,
     editor,
     tabs: (mode) => tabs[mode],
@@ -543,6 +595,7 @@ export function createMainWindow(
     chatVisible: () => chatShown,
     toggleChat,
     reloadView,
+    setTabsWidth,
     zoom: () => currentZoom,
     setZoom,
     presentation: () => presentation,

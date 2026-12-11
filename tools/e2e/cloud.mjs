@@ -9,7 +9,8 @@ for (const mode of ['success', 'fail', 'stall']) await scenario(`cloud-${mode}`,
   const picker = await c.page(app, 'picker');
   await clickPickerOption(picker.getByRole('option', { name: 'cloud.mdpa', exact: true }));
   const shell = await c.page(app, 'shell');
-  await until(async () => (await shell.locator('.tab.active').textContent()).includes('cloud.mdpa'));
+  const tabs = await c.page(app, 'tabs');
+  await until(async () => (await tabs.locator('.tab.active').textContent()).includes('cloud.mdpa'));
   const manifestPath = path.join(c.profile, 'cloud-cache', 'manifest.json');
   const entries = () => JSON.parse(fs.readFileSync(manifestPath, 'utf8')).entries;
   await until(() => fs.existsSync(manifestPath));
@@ -22,7 +23,7 @@ for (const mode of ['success', 'fail', 'stall']) await scenario(`cloud-${mode}`,
   // Parking on Home avoids SwiftShader's documented ReadPixels stall wedging
   // Electron shutdown after the mesh handshake has already completed.
   await shell.locator('#home-btn').click();
-  await until(async () => await shell.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
+  await until(async () => await tabs.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
   let exited = false; app.process().once('exit', () => { exited = true; });
   const quittingAt = Date.now();
   const quit = quitApp(app, 20_000); quit.catch(() => {});
@@ -63,7 +64,8 @@ await scenario('cloud-restore-evicted', async c => {
   const picker = await c.page(app, 'picker');
   await clickPickerOption(picker.getByRole('option', { name: 'cloud.mdpa', exact: true }));
   const shell = await c.page(app, 'shell');
-  await until(async () => (await shell.locator('.tab.active').textContent()).includes('cloud.mdpa'));
+  const tabs = await c.page(app, 'tabs');
+  await until(async () => (await tabs.locator('.tab.active').textContent()).includes('cloud.mdpa'));
   await until(() => fs.existsSync(manifestPath));
   const key = Object.keys(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).entries)[0];
   const staged = path.join(cacheDir, key);
@@ -73,7 +75,7 @@ await scenario('cloud-restore-evicted', async c => {
   await until(() => { try { return !!session()?.mesh?.cloud?.[staged]; } catch { return false; } }, 'session records the cloud ref');
   // Same quit routine as the upload scenarios: park on Home so SwiftShader cannot wedge shutdown.
   await shell.locator('#home-btn').click();
-  await until(async () => await shell.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
+  await until(async () => await tabs.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
   await quitApp(app, 20_000);
   assert.ok(session().mesh.cloud[staged], 'the ref survives the quit');
 
@@ -86,7 +88,8 @@ await scenario('cloud-restore-evicted', async c => {
   await until(() => fs.existsSync(manifestPath) && Object.keys(JSON.parse(fs.readFileSync(manifestPath, 'utf8')).entries).includes(key), 'the manifest entry is rebuilt');
   assert.ok(session().mesh.files.includes(staged), 'the document is back in its saved tab');
   const shell2 = await c.page(relaunched, 'shell');
+  const tabs2 = await c.page(relaunched, 'tabs');
   await shell2.locator('#home-btn').click();
-  await until(async () => await shell2.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
+  await until(async () => await tabs2.locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
   await quitApp(relaunched, 20_000);
 });

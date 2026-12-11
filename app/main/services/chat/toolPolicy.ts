@@ -443,6 +443,11 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // generate writes the mesh, the placed body, the recipe and the case files.
   mesh__wind_tunnel_plan: "read",
   mesh__wind_tunnel_generate: "write",
+  // mesh 5.44.0's headless view rendering: always writes a PNG at outputPath
+  // (required), so `write` by the outputPath rule — and deliberately unscoped
+  // in toolPaths.ts: viewPath/workspaceDirs are arbitrary paths a project
+  // grant could not account for, the mesh_combine precedent.
+  mesh__view_render: "write",
 
   // ---- the aggregation layer's own synthetic tools (4) --------------------
   // Served in-process by McpManager.callMetaTool; they only ever list or read.

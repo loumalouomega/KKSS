@@ -182,6 +182,26 @@ describe("modeForFile", () => {
       expect(modeForFile(f, "cad")).toBe("cad");
       expect(modeForFile(f, "mesh")).toBe("mesh");
     }
+    // meshio++ 21.0.0: .3mf joins the mesh registry (native read) while cad
+    // keeps its three.js display-only route — same overlap shape as STEP/glTF.
+    expect(routeFile("a.3mf")?.strategy).toBe("three");
+    expect(modeForFile("a.3mf", "cad")).toBe("cad");
+    expect(modeForFile("a.3mf", "mesh")).toBe("mesh");
+  });
+
+  it("routes meshio++ 21.0.0's new readers to mesh regardless of active mode", () => {
+    // ADCIRC, ANSYS, FreeSurfer, GIFTI, LAS, Nek5000, OpenVDB, Plot3D, PyFR,
+    // SELAFIN, UGRID NetCDF and the parallel VTK XML siblings. Cad's router
+    // claims none of these (its fileRouter diff is empty across the bump).
+    for (const f of [
+      "a.grd", "a.14", "a.cas", "a.fld", "a.gii", "a.las", "a.re2",
+      "a.pyfrm", "a.slf", "a.srf", "a.nc", "a.p3d", "a.p3dfmt",
+      "a.pial", "a.white", "a.inflated", "a.orig", "a.smoothwm", "a.sphere",
+      "a.vdb", "a.pvti", "a.pvtr", "a.pvts",
+    ]) {
+      expect(modeForFile(f, "cad")).toBe("mesh");
+      expect(modeForFile(f, "mesh")).toBe("mesh");
+    }
   });
 
   it("returns undefined for unsupported files", () => {

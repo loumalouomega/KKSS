@@ -8,6 +8,9 @@ Pre-Processing mode embeds the full [CAD-Preview](https://loumalouomega.github.i
 
 ## What you can do
 
+- **CAD-Preview 3.46 additions (meshio++ 21.0.1)**:
+  - **Filled prism layers.** `MeshOptions.prismLayers` under the Mesh-CAD engine now grows the layers inward and fills the volume behind the cap with Gmsh tetrahedra into a full volume mesh (wedges + tets, welded node-for-node). The inward toggle is gone — layers are always grown inward here — and the report names interior tets, kept cap triangles and fill/enclosed volumes.
+  - **meshio++ 21.0.0 → 21.0.1.** Typings-only plus a Netgen `.vol` export fix; `availableFormats()` reports 99 read / 98 write formats. STEP/IGES stay on the host OCCT path — routing is unchanged.
 - **CAD-Preview 3.45 additions**:
   - **Selection.** Right-click a face to grow the selection across smooth neighbours up to an angle, or to select similar faces. The **Select** menu also takes a typed or pasted id list (`face-3 face-7..12`) and can label entity ids on the model. The assistant has `select_entities`.
   - **Parts** carry an optional named material, simulation role (inlet, outlet, wall, …) and local coordinate system; **View ▸ Role glyphs** draws the roles. A role is a description: it applies no boundary condition.

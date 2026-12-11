@@ -94,10 +94,11 @@ import { __configureVscodeShim } from "./vscodeShim";
 import { openMesh } from "../../mesh/src/meshExport";
 import { previewMaterialTables } from "../../mesh/src/materialsPreview";
 import { latestResultFile } from "../../mesh/src/problemtype/runCore";
+import { lastStageOutputFolder } from "../../mesh/src/problemtype/outputDiscovery";
 import { groupVtkFiles, findGroupForFile } from "../../mesh/src/parser/vtkFileGroup";
 import { TIMELINE_EXTENSIONS } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
-import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost } from "./ipc";
+import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
 import { RecoveryService } from "./services/recovery";
 import { classifyRestore } from "./services/recoveryCore";
 import type { ListedRecovery } from "./services/recoveryCore";
@@ -253,6 +254,23 @@ function closeMayPrompt(): boolean {
 function sendShell(message: unknown): void {
   if (!main || main.win.isDestroyed() || main.shell.webContents.isDestroyed()) return;
   main.shell.webContents.send("shell:toWebview", message);
+}
+
+/** Posts to the tab-strip overlay view (its own channel, not the shell's). */
+function sendTabs(message: TabsToWebview): void {
+  if (!main || main.win.isDestroyed() || main.tabStrip.webContents.isDestroyed()) return;
+  main.tabStrip.webContents.send("tabs:toWebview", message);
+}
+
+/** Last measured tab-strip content width (CSS px) — seeded into every viewer
+ *  page load via initialState and pushed live on every tabsWidth report. */
+let lastTabsWidthCss = 0;
+
+/** Forwards the strip width to the focused mode's webview menubar clearance. */
+function pushTabsWidth(): void {
+  const mode = main?.mode();
+  if (mode === "cad") activeCadHost()?.setTabsWidth(lastTabsWidthCss);
+  else if (mode === "mesh") activeMeshHost()?.setTabsWidth(lastTabsWidthCss);
 }
 
 function sendHome(message: HomeToWebview): void {
@@ -726,6 +744,11 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
         toast("warning", userInitiated ? t("{0} reloaded.", {0: label}) : t("Text editor crashed — reloaded."));
       }
       break;
+    case "tabs":
+      // The strip replays its whole state from tabsReady, so a reload loses
+      // nothing but the in-flight width report (re-sent by its ResizeObserver).
+      toast("info", userInitiated ? t("Tab bar reloaded.") : t("Tab bar crashed — reloaded."));
+      break;
     case "terminal":
       toast("info", t("Terminal panel reloaded — the shell session is still running (scrollback lost)."));
       break;
@@ -832,7 +855,7 @@ function syncTabs(mode: Mode): void {
       dirty: host?.isDirty(),
     };
   });
-  sendShell({ type: "tabs", mode, tabs, activeTabId: main.activeTabId(mode) });
+  sendTabs({ type: "tabs", mode, tabs, activeTabId: main.activeTabId(mode) });
   // The choke point for every open/close/focus/title change in a mode.
   saveSessionSoon();
 }
@@ -1023,9 +1046,12 @@ function createTab(mode: Mode) {
  * mesh 5.11.0 added `outputFolder`: an optimization case writes its design
  * fields into the folder its optimization_parameters.json names rather than
  * `vtk_output`, and its Design-fields button opens exactly that.
+ * mesh 5.44.0 (multi-stage roadmap item 57): a staged case writes one folder
+ * per stage, and opening "the results" means the LAST stage's folder
+ * (`lastStageOutputFolder`), the final state of the run.
  */
 function openLatestResults(caseDir: string, options?: { excludeNewest?: boolean; outputFolder?: string }): void {
-  const folder = options?.outputFolder ?? "vtk_output";
+  const folder = options?.outputFolder ?? lastStageOutputFolder(caseDir) ?? "vtk_output";
   const outDir = path.join(caseDir, folder);
   let names: string[] = [];
   try {
@@ -1394,6 +1420,11 @@ function setScreen(screen: Screen): void {
   main.setScreen(screen);
   refreshMenu();
   sendShell({ type: "screen", screen });
+  // The tab strip shows whichever mode screen is active, so it follows every
+  // screen switch too. A mode switch also changes which webview needs the
+  // current width clearance.
+  sendTabs({ type: "screen", screen });
+  pushTabsWidth();
   saveSessionSoon();
   if (screen === "cad" || screen === "mesh") {
     const id = main.activeTabId(screen);
@@ -1761,6 +1792,7 @@ app.whenReady().then(() => {
         mode,
         theme: stateStore.get("sceneTheme", "auto"),
         flowgraphOrientation: effective(orientation, stateStore.get(orientation.storeKey!)),
+        tabsWidth: lastTabsWidthCss,
       };
     });
   }
@@ -2249,10 +2281,9 @@ app.whenReady().then(() => {
         shellUp = true;
         shellUpCallbacks.splice(0).forEach((run) => run());
         // The shell page may finish loading after a CLI file-open already ran
-        // (or after a reload) — replay the current screen + tab strips + zoom.
+        // (or after a reload) — replay the current screen + zoom. Tab strips
+        // replay from the tabs page's own tabsReady handshake below.
         sendShell({ type: "screen", screen: main.screen() });
-        syncTabs("cad");
-        syncTabs("mesh");
         sendShell({ type: "zoom", factor: main.zoom() });
         pushProjectRoot();
         if (deferredShellToast) {
@@ -2299,6 +2330,24 @@ app.whenReady().then(() => {
       case "toastButton":
         handleToastButton(msg.id, msg.button);
         break;
+      case "chooseProjectRoot":
+        void chooseProjectRoot();
+        break;
+    }
+  });
+
+  ipcMain.on("tabs:toHost", (_event, raw) => {
+    const msg = raw as TabsToHost;
+    if (!main || main.win.isDestroyed()) return;
+    if (_event.sender !== main.tabStrip.webContents) return;
+    switch (msg.type) {
+      case "tabsReady":
+        // The tabs page may finish loading after tabs already opened (or after
+        // a reload) — replay the current screen + both strips, like shellReady.
+        sendTabs({ type: "screen", screen: main.screen() });
+        syncTabs("cad");
+        syncTabs("mesh");
+        break;
       case "newTab":
         newTab(msg.mode);
         break;
@@ -2308,8 +2357,10 @@ app.whenReady().then(() => {
       case "selectTab":
         selectTab(msg.mode, msg.tabId);
         break;
-      case "chooseProjectRoot":
-        void chooseProjectRoot();
+      case "tabsWidth":
+        lastTabsWidthCss = msg.width;
+        main.setTabsWidth(msg.width);
+        pushTabsWidth();
         break;
     }
   });

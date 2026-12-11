@@ -285,7 +285,9 @@ export const CAD_DEFAULT_KEYS = {
   upAxis: cadKey("upAxis"),
   singleKeyCommands: cadKey("singleKeyCommands"),
   navigationPreset: cadKey("navigationPreset"),
-  ribbon: cadKey("ribbon"),
+  // cad 3.46.0 flipped the upstream ribbon default to off while KKSS keeps it
+  // on: no `vscode` mapping (NOT_APPLICABLE), so the store key is literal.
+  ribbon: "cadRibbon",
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
   openscadBinary: cadKey("openscadBinary"),
@@ -918,6 +920,18 @@ export class CadHost {
    */
   dispatchHistory(action: "undo" | "redo"): void {
     if (this.doc) this.post({ type: action });
+  }
+
+  /**
+   * Clears the tab-strip overlay's width in the webview's menubar
+   * (--kkss-tabs-width). Sent straight over the view channel: shim.ts consumes
+   * it before the bundle, which ignores the unknown type. Bypasses post() on
+   * purpose — this is a layout ping, not an open/document event.
+   */
+  setTabsWidth(cssPx: number): void {
+    if (!this.view.webContents.isDestroyed()) {
+      this.view.webContents.send("cad:toWebview", { type: "tabsWidth", width: cssPx });
+    }
   }
 
   openPath(fsPath: string): void {

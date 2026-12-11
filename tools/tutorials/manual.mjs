@@ -122,9 +122,13 @@ async function setMeshZoom(app, factor) {
  * Steps the mesh viewer's zoom down until the whole Problemtype stack, its Generate button included, sits inside
  * the sidebar. At 1500 px the stack is taller than the sidebar and a taller window does not reflow the viewer here.
  * Returns the zoom that was applied (null at 100%).
+ *
+ * The clip math in sectionShot compensates the zoom (bounding boxes come back in zoomed units and are scaled back
+ * up), so a lower zoom fits more stack at the same image scale instead of shrinking the capture. 0.7 was measured
+ * against mesh 5.44.0's coupled stacks (FSI/CoSimulation reach ~2760 px with every card expanded).
  */
 async function fitStackByZoom(app, mesh, locators) {
-  for (const factor of [1, 0.9, 0.85, 0.8]) {
+  for (const factor of [1, 0.9, 0.85, 0.8, 0.75, 0.7]) {
     await setMeshZoom(app, factor);
     await sleep(800);
     await locators[0].scrollIntoViewIfNeeded();
@@ -138,7 +142,7 @@ async function fitStackByZoom(app, mesh, locators) {
     console.log(`  zoom ${factor}: cards bottom ${Math.round(bottom)}, sidebar bottom ${Math.round(side.y + side.height)}`);
     if (bottom + 6 <= side.y + side.height) return factor < 1 ? factor : null;
   }
-  throw new Error('the Problemtype stack does not fit the sidebar even at 80% zoom');
+  throw new Error('the Problemtype stack does not fit the sidebar even at 70% zoom');
 }
 
 /** One case's setup: CAD geometry, exported MDPA, Problemtype values, Generate. */
@@ -185,8 +189,12 @@ async function setupCase(c, shots, log) {
       return false;
     }, 'exported mesh catalog', 60_000);
     // Tall enough for the whole setup to sit in one sidebar view, and a wider
-    // sidebar so labels are not cut.
-    await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1440, 1500));
+    // sidebar so labels are not cut. 2400 was measured against mesh 5.44.0:
+    // the fluid-family stacks (fluid, RANS, two-fluids, FSI) reach ~2440 px
+    // with every card expanded (Stages, temporal tables and field-source
+    // initials on top of already-tall forms), CoSimulation ~2960 px, so 1500
+    // no longer fits them even at 80% zoom; the floor below is 70%.
+    await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1440, 2400));
     await mesh.evaluate(() => { const side = document.querySelector('#sidebar'); if (side) side.style.width = '380px'; });
     await sleep(800);
     await mesh.locator('#pt-select').selectOption(c.problemtype);
