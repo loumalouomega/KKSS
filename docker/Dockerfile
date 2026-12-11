@@ -24,7 +24,7 @@ RUN git clone --depth 1 --branch "v${CADDY_VERSION}" https://github.com/caddyser
       -require=golang.org/x/net@v0.62.0 \
       -require=golang.org/x/text@v0.42.0 \
       -require=google.golang.org/grpc@v1.83.2 \
-      -require=github.com/klauspost/compress@v1.18.7 \
+      -require=github.com/klauspost/compress@v1.20.2 \
       -require=github.com/go-jose/go-jose/v4@v4.1.6 \
  && go mod tidy \
  && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /usr/bin/caddy ./cmd/caddy
