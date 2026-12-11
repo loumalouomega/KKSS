@@ -68,3 +68,12 @@ export const MESH_VIEW_SIDECAR = ".kratosview.json";
  * stop) and must never be uploaded.
  */
 export const MESH_MONITORS_SIDECAR = ".kratosmonitors.json";
+
+/**
+ * mesh 5.44.0's rule-defined SubModelParts in `<stem>.kratosrules.json` (see
+ * mesh/src/parser/rulePartsIO.ts). The rule beside its mesh: membership is
+ * re-derived after every topology-changing operation, so losing it on a cloud
+ * round-trip would silently turn a live rule into frozen ids. Staged/synced
+ * like the view and monitor sidecars.
+ */
+export const MESH_RULES_SIDECAR = ".kratosrules.json";

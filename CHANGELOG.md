@@ -5,6 +5,15 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.43.0] - 2026-12-11
+
+- chore: update **CAD-Preview to 3.46.0** and **mesh to 5.44.0** (meshio++ 20.1.0 → 21.0.1). CAD fills prism layers into a full volume mesh. Mesh adds rule-defined SubModelParts that survive remeshing, headless `view_render`, shell/beam sections with local axes, MP4 recording, contact authoring, multi-stage analyses, time-dependent values and field-based initial conditions, plus 14 new readable and 11 new writable meshio++ formats (3MF reads natively and joins the active-mode overlap).
+- feat: `cadPreview.ribbon` default stays on while upstream flips to off — the setting is now unmapped (`NOT_APPLICABLE`) like `kratos.preview.ribbon`, with no stored-value migration.
+- feat: new assistant tool `mesh__view_render` (write, unscoped): headless PNG rendering of a saved view, served from the staged `out/media/` tree; without a Chromium it answers `supported: false`.
+- feat: `<stem>.kratosrules.json` sidecar staged and synced like the view and monitor sidecars, so rule-defined parts survive cloud round-trips.
+- feat: opening results lands on a multi-stage case's last stage (`lastStageOutputFolder`); guided contact solves ship `KratosContactStructuralMechanicsApplication` in the managed runtime.
+- docs: format counts, routing and associations re-derived (79 readable / 65 writable, 113/74 suffixes, 138 routed); guides cover the new mesh and CAD capabilities.
+
 ## [2.42.0] - 2026-12-08
 
 - chore: update **CAD-Preview to 3.45.0** and **mesh to 5.43.0** (meshio++ stays 20.1.0). CAD adds viewport-editable refinement regions, Part material/role/axes, cylindrical and spherical coordinate systems, several section planes and a section box, entity id labels, selection by id list, face grow/similar selection and simulation role glyphs. Mesh adds load-case combinations and envelopes, section resultants and stress linearisation, mode-shape animation, view templates, derived flow quantities, tensor invariants, temporal statistics and spectra, and pyramid quality metrics.
@@ -470,6 +479,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.43.0]: https://github.com/loumalouomega/KKSS/compare/v2.42.0...v2.43.0
 [2.42.0]: https://github.com/loumalouomega/KKSS/compare/v2.41.0...v2.42.0
 [2.41.0]: https://github.com/loumalouomega/KKSS/compare/v2.40.0...v2.41.0
 [2.40.0]: https://github.com/loumalouomega/KKSS/compare/v2.39.0...v2.40.0

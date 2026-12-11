@@ -25,6 +25,7 @@ import {
   MESH_RUN_SIDECAR,
   MESH_VIEW_SIDECAR,
   MESH_MONITORS_SIDECAR,
+  MESH_RULES_SIDECAR,
 } from "../sidecarSuffixes";
 import type { CloudRef, ProviderId } from "./cloudCore";
 
@@ -110,6 +111,7 @@ export function isSidecarOf(modelName: string, candidate: string): boolean {
   if (CAD_SIDECAR_SUFFIXES.some((suffix) => candidate === `${modelName}${suffix}`)) return true;
   if (candidate === `${meshStem(modelName)}${MESH_RUN_SIDECAR}`) return true;
   if (candidate === `${meshStem(modelName)}${MESH_MONITORS_SIDECAR}`) return true;
+  if (candidate === `${meshStem(modelName)}${MESH_RULES_SIDECAR}`) return true;
   return candidate === `${meshStem(modelName)}${MESH_VIEW_SIDECAR}`;
 }
 
@@ -170,5 +172,6 @@ export function sidecarNamesFor(modelName: string): string[] {
     `${meshStem(modelName)}${MESH_RUN_SIDECAR}`,
     `${meshStem(modelName)}${MESH_VIEW_SIDECAR}`,
     `${meshStem(modelName)}${MESH_MONITORS_SIDECAR}`,
+    `${meshStem(modelName)}${MESH_RULES_SIDECAR}`,
   ];
 }

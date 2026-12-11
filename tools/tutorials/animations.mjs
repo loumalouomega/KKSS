@@ -117,7 +117,18 @@ export async function captureAnimation(entry, out) {
 
 export async function captureAnimations(out = path.join(root, 'doc/public/screenshots'), selected = []) {
   for (const entry of series().filter((s) => !selected.length || selected.some((name) => s.file.includes(name)))) {
-    await captureAnimation(entry, out);
+    // A case with no solver output locally (the two-fluids solver does not
+    // ship, so it can never be generated here) is skipped with a warning and
+    // its committed GIF stands — the gallery.mjs precedent for missing series.
+    try {
+      await captureAnimation(entry, out);
+    } catch (error) {
+      if (/no solver output/.test(error.message)) {
+        console.log(`animation ${entry.file}: skipped, ${error.message.split('\n')[0]}`);
+        continue;
+      }
+      throw error;
+    }
   }
 }
 

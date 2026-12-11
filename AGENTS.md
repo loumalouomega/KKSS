@@ -215,8 +215,9 @@ settings. Live VTK and GiD acceptance passed. For XDMF/HDF5, Kratos 10.4.2–10.
 `mock_hdf5_file_io`, and `TimeLabel()` drops the time label of any file stem ending
 in `e`); `tools/workflows/outputs.mjs` documents the settings that avoid both and
 live-verifies solver + discovery. The read-back is still open: meshio++ rejects
-Kratos's multi-file temporal XDMF — re-verified on **20.1.0** (2026-12-10, the
-release both submodules lock) with the same
+Kratos's multi-file temporal XDMF — re-verified on **21.0.1** (2026-12-11, the
+release both submodules lock; the Kratos 10.4.3 live solver + discovery run was
+verified on 20.1.0, 2026-12-10) with the same
 `XDMF: temporal collection carries no mesh grid`, and probes show the gap is
 the temporal collection itself: flat multi-file and single-file minimal
 temporal indexes are refused in the same way — so the harness records an explicit
@@ -367,8 +368,8 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**20.1.0**, the version both submodules lock
-  and the one KKSS stages; cad 3.45.0 and mesh 5.43.0 declare `20.1.0`/`^20.1.0`,
+  `@meshioplusplus/wasm` package (**21.0.1**, the version both submodules lock
+  and the one KKSS stages; cad 3.46.0 and mesh 5.44.0 declare `^21.0.1`/`^21.0.1`,
   so the pairing is verified by `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`
   rather than by the pins agreeing — re-run both after either bump, and prefer
   re-aligning CAD over letting the skew grow;
@@ -1750,10 +1751,22 @@ CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
-discovery (current sets: 114 CAD + 69 mesh + 4 aggregation + 45 app-owned
-workflow tools; 354 policy rows with the PDF reader server's twelve).
+discovery (current sets: 114 CAD + 70 mesh + 4 aggregation + 45 app-owned
+workflow tools; 355 policy rows with the PDF reader server's twelve).
 
-**Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** cad's is a normal mapped registry row (default on both sides) plus `CAD_DEFAULT_KEYS.ribbon` and the `sendViewerDefaults` field. mesh's VS Code default is OFF but KKSS wants it ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so `kratos.preview.ribbon` is in `NOT_APPLICABLE` and KKSS has its own unmapped row (`meshViewer.ribbon`, store key `meshRibbon`, default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated page per load, and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
+**Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** Both submodules default theirs OFF upstream (cad flipped to off in 3.46.0) while KKSS wants them ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so both are in `NOT_APPLICABLE` and KKSS owns each default through its own unmapped row (`meshViewer.ribbon` → `meshRibbon`, `cadPreview.ribbon` → `cadRibbon`, both default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated mesh page per load, `CadHost.sendViewerDefaults()` carries the CAD one from the literal store key (no `vscode` mapping, so `CAD_DEFAULT_KEYS.ribbon` is the string `"cadRibbon"`), and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
+
+**The cad 3.45.0 → 3.46.0 + mesh 5.43.0 → 5.44.0 jump (meshio++ 20.1.0 → 21.0.1, filled prism layers, rule-defined SubModelParts, headless `view_render`, shell/beam sections, contact authoring, multi-stage analyses, temporal values and field initials; KKSS 2.43.0) needed two registry/host seams, one policy row, one sidecar, one results-folder default, one staged media tree, format associations and a runtime application.**
+
+- **Ribbon default flip:** cad 3.46.0 flipped `cadPreview.ribbon`'s default to `false` while KKSS keeps it ON — the `kratos.preview.ribbon` precedent. `cadPreview.ribbon` moves to `NOT_APPLICABLE`, loses its `vscode` mapping, and `CAD_DEFAULT_KEYS.ribbon` becomes the literal `"cadRibbon"` (`cadKey()` resolves through the mapping and would throw at module load). Store key unchanged, so no stored-value migration.
+- **Mesh host seams:** `index.ts`'s `openLatestResults` defaults to mesh's vscode-free `lastStageOutputFolder(caseDir) ?? "vtk_output"` (multi-stage roadmap item 57: one `vtk_output_<stage>/` per stage, opening means the last stage). No other host or shim code: the new `kratos.mdpa.shellSections`/`localAxes` commands are `activate()`-only like the 3.45.0 trio, and rule re-derivation, contact pairs, stages, temporal values and field initials all ride existing tools (`case_write_state`/`case_generate`/`case_validate`/`problemtype_describe` response fields and `mesh_info` `ruleParts`).
+- **Headless rendering:** `view_render` (write) renders a saved/inline/sidecar/template view to a PNG via headless Chromium, or answers `supported: false` with the reason. Its page loads `media/webview.js` + the two stylesheets through `findMediaDir` (walk-up from the server's directory), unreachable in KKSS's layout — so `esbuild.mjs` stages `out/media/` (the same three `mesh/media/` files; the style copy gets the same `cssRepair` pass), with a flatpak-probe entry. Deliberately unscoped in `toolPaths.ts` (`viewPath`/`workspaceDirs` are arbitrary paths, the `mesh_combine` precedent).
+- **Policy: 114 CAD + 70 mesh + 4 mcp + 45 app + 110 kratos + 12 pdf = 355.** `mesh__view_render` write and unscoped.
+- **Cloud:** `<stem>.kratosrules.json` joins `sidecarSuffixes.ts` + `cachePathCore.sidecarNamesFor`/`isSidecarOf` (the `.kratosview`/`.kratosmonitors` precedent) so rule sidecars survive Drive/Dropbox/OneDrive/ssh round-trips instead of silently degrading to frozen ids.
+- **Formats:** meshio++ 21.0.0 adds 14 readable / 11 writable formats (79/65; 113/74 suffixes, 138 routed associations): ADCIRC, ANSYS Fluent, FreeSurfer, GIFTI, LAS, Nek5000, OpenVDB, Plot3D, PyFR, SELAFIN, UGRID NetCDF, parallel VTK XML; 3MF reads natively and joins the STEP/glTF active-mode overlap (`router.ts` unchanged; `.3mf` pinned in `router.test.ts`). `electron-builder.yml` gains 23 associations; format tables and counts updated.
+- **Runtime:** `KratosContactStructuralMechanicsApplication==10.4.3` joins `docker/kratos/requirements.in` (+ regenerated hash lock), the Dockerfile import check, `check-licenses.py` and the tier-4 venv (RANS precedent) — guided contact solves need it at the solver.
+- **Prompt + docs:** `chatService.ts` gains the 5.44 capability sentences (view_render, rule parts, contact, stages, temporal values, field initials, shell/beam/axes, MP4) and the CAD prism-fill note; `cad-mode.md`, `mesh-mode.md`, `file-formats.md`, `development.md` (21.0.1 pin, eight-file tree, `out/media/`, `NOT_APPLICABLE` ribbon, `cssRepair` 5.40–5.44 note) updated. Live multi-stage verification deferred (upstream ran fluid stages only) — recorded here, not run.
+- **Upstream CSS defect still present in 5.44.0:** keep `tools/lib/cssRepair.mjs` and the 5.40–5.44 note in `development.md`.
 
 **The cad 3.44.0 → 3.45.0 + mesh 5.42.0 → 5.43.0 jump (KKSS 2.42.0) needed two CAD host handlers, one setting, four policy rows, three theme variables and CAD Undo/Redo.**
 

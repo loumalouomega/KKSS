@@ -10,3 +10,6 @@ KratosShallowWaterApplication==10.4.3
 # The tutorials' turbulent (RANS) case and the structural eigenvalue case.
 KratosRANSApplication==10.4.3
 KratosLinearSolversApplication==10.4.3
+# mesh 5.44.0's structural contact authoring: guided contact solves need the
+# ContactStructuralMechanicsApplication at the solver (RANS precedent).
+KratosContactStructuralMechanicsApplication==10.4.3

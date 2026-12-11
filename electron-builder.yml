@@ -275,6 +275,55 @@ fileAssociations:
     name: KKSS compressed libMesh document
   - ext: z88
     name: KKSS Z88 document
+  # meshio++ 21.0.0 formats (mesh 5.44.0): ADCIRC, ANSYS, FreeSurfer, GIFTI,
+  # LAS, Nek5000, OpenVDB, Plot3D, PyFR, SELAFIN, UGRID NetCDF and the
+  # parallel VTK XML image/rectilinear/structured siblings of pvtp/pvtu.
+  - ext: 14
+    name: KKSS ADCIRC document
+  - ext: grd
+    name: KKSS ADCIRC document
+  - ext: cas
+    name: KKSS ANSYS document
+  - ext: fld
+    name: KKSS Nek5000 document
+  - ext: gii
+    name: KKSS GIFTI document
+  - ext: las
+    name: KKSS LAS document
+  - ext: re2
+    name: KKSS Nek5000 document
+  - ext: pyfrm
+    name: KKSS PyFR document
+  - ext: slf
+    name: KKSS SELAFIN document
+  - ext: srf
+    name: KKSS SELAFIN document
+  - ext: nc
+    name: KKSS UGRID document
+  - ext: p3d
+    name: KKSS Plot3D document
+  - ext: p3dfmt
+    name: KKSS Plot3D document
+  - ext: pial
+    name: KKSS FreeSurfer document
+  - ext: white
+    name: KKSS FreeSurfer document
+  - ext: inflated
+    name: KKSS FreeSurfer document
+  - ext: orig
+    name: KKSS FreeSurfer document
+  - ext: smoothwm
+    name: KKSS FreeSurfer document
+  - ext: sphere
+    name: KKSS FreeSurfer document
+  - ext: vdb
+    name: KKSS OpenVDB document
+  - ext: pvti
+    name: KKSS parallel VTK XML document
+  - ext: pvtr
+    name: KKSS parallel VTK XML document
+  - ext: pvts
+    name: KKSS parallel VTK XML document
   - ext: cad.json
     name: KKSS CAD JSON document
 protocols:

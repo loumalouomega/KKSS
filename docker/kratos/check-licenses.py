@@ -4,7 +4,8 @@ import json
 names = ['KratosMultiphysics', 'KratosStructuralMechanicsApplication',
          'KratosFluidDynamicsApplication', 'KratosConvectionDiffusionApplication',
          'KratosCompressiblePotentialFlowApplication', 'KratosShallowWaterApplication',
-         'KratosRANSApplication', 'KratosLinearSolversApplication']
+         'KratosRANSApplication', 'KratosLinearSolversApplication',
+         'KratosContactStructuralMechanicsApplication']
 result = []
 for name in names:
     dist = m.distribution(name)

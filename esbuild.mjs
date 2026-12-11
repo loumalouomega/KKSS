@@ -350,6 +350,16 @@ async function copyArtifacts() {
     // generated page links it first (tools/webviewMarkup.ts).
     ["mesh/media/design-system.css", out("renderer/mesh/design-system.css")],
     ["mesh/media/style.css", out("renderer/mesh/style.css")],
+    // mesh 5.44.0's headless `view_render` (headlessRender.ts findMediaDir):
+    // the render page loads `media/webview.js` + the two stylesheets through a
+    // file:// media base resolved by walking up from the bundled server's
+    // directory. In KKSS that is out/mcpServer.js (__dirname = out/), so the
+    // tree is staged as out/media/ — the same three files the interactive page
+    // uses above, without KKSS's overrides (the render page links only the
+    // upstream pair). Without it the tool answers supported:false.
+    ["mesh/media/webview.js", out("media/webview.js")],
+    ["mesh/media/design-system.css", out("media/design-system.css")],
+    ["mesh/media/style.css", out("media/style.css")],
     // KKSS-only overrides, linked last: the app has a native menu bar, so the
     // webview's own in-flow menubar is emitted (main.ts queries its nodes) but
     // hidden.

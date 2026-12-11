@@ -123,6 +123,9 @@ describe("scope table", () => {
       "mesh__plot_preset",
       "mesh__problemtype_describe",
       "mesh__problemtype_list",
+      // mesh 5.44.0: viewPath/workspaceDirs are arbitrary paths, so no row
+      // accounts for every one (the mesh_combine precedent).
+      "mesh__view_render",
     ]);
     const kratosUnscoped = Object.entries(TOOL_ACCESS)
       .filter(([name, access]) => access === "write" && name.startsWith("kratos__") && !(name in SCOPED_TOOL_PATH_ARGS))

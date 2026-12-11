@@ -285,7 +285,9 @@ export const CAD_DEFAULT_KEYS = {
   upAxis: cadKey("upAxis"),
   singleKeyCommands: cadKey("singleKeyCommands"),
   navigationPreset: cadKey("navigationPreset"),
-  ribbon: cadKey("ribbon"),
+  // cad 3.46.0 flipped the upstream ribbon default to off while KKSS keeps it
+  // on: no `vscode` mapping (NOT_APPLICABLE), so the store key is literal.
+  ribbon: "cadRibbon",
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
   openscadBinary: cadKey("openscadBinary"),

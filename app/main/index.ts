@@ -94,6 +94,7 @@ import { __configureVscodeShim } from "./vscodeShim";
 import { openMesh } from "../../mesh/src/meshExport";
 import { previewMaterialTables } from "../../mesh/src/materialsPreview";
 import { latestResultFile } from "../../mesh/src/problemtype/runCore";
+import { lastStageOutputFolder } from "../../mesh/src/problemtype/outputDiscovery";
 import { groupVtkFiles, findGroupForFile } from "../../mesh/src/parser/vtkFileGroup";
 import { TIMELINE_EXTENSIONS } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
@@ -1023,9 +1024,12 @@ function createTab(mode: Mode) {
  * mesh 5.11.0 added `outputFolder`: an optimization case writes its design
  * fields into the folder its optimization_parameters.json names rather than
  * `vtk_output`, and its Design-fields button opens exactly that.
+ * mesh 5.44.0 (multi-stage roadmap item 57): a staged case writes one folder
+ * per stage, and opening "the results" means the LAST stage's folder
+ * (`lastStageOutputFolder`), the final state of the run.
  */
 function openLatestResults(caseDir: string, options?: { excludeNewest?: boolean; outputFolder?: string }): void {
-  const folder = options?.outputFolder ?? "vtk_output";
+  const folder = options?.outputFolder ?? lastStageOutputFolder(caseDir) ?? "vtk_output";
   const outDir = path.join(caseDir, folder);
   let names: string[] = [];
   try {

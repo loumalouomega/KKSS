@@ -230,6 +230,22 @@ kratoscompressiblepotentialflowapplication==10.4.3 \
     --hash=sha256:cbe631db7e0ab7037be703d1e772075cd36e06d117978013ea2066969c2ef079 \
     --hash=sha256:cc96f1d849d830324fbd80d25fa5e898e8a3bebd64b171a7ac2582e1b0cfe50b
     # via -r docker/kratos/requirements.in
+kratoscontactstructuralmechanicsapplication==10.4.3 \
+    --hash=sha256:0457ab79912a8c483e60081a08b080013ec62fbfeeb81c55449a76d3be0bcc68 \
+    --hash=sha256:0e83c1aba0580c00f296cf49e4aca2cbe0458836d09dae6d7342343841c88a3e \
+    --hash=sha256:14f22dd12f337fd7d8b4a24d7e04bb5ad8d48a9d069131974f4e7cb12b557365 \
+    --hash=sha256:1ea5bd7a6006414cd75515adb2fa67fbb59b60ac10bfba2fe47459e39899ad0b \
+    --hash=sha256:2581d1aaa11e3ed0d1a78e45c2421009a6a0253fcdcaa8fee949efe849db05d9 \
+    --hash=sha256:289ef7308f7dafa082f72fab18aa2359cf85dbffd8d08d897777e46091b08ad2 \
+    --hash=sha256:34c329efd15e20feeb902289fe6f589dc8d1c0f3f2e862dc3fa5bf32070e058e \
+    --hash=sha256:40ac0d5a84e882ddd7dc534489298a4a645dc1340f224964f8ab28e65da760e9 \
+    --hash=sha256:47572324867caf20fd173aa8bc51613c214ce0fbff9b6b4393365f60d75f2fb4 \
+    --hash=sha256:ba5b69882cc2fc496f570cd8304e6354aaf671c925b70a85ca40e4c639775680 \
+    --hash=sha256:bdc047781281073f5bd37cb1d69aa8034ec2eb864cca5347cf0f77b411ab58c1 \
+    --hash=sha256:c6eacbe863fedfd34d260e85f056734d07296e305e0c55991699aef03315b43b \
+    --hash=sha256:c9f0af6f7901bcce71264d906474b1c812288dcd09eb1ef70ed3f8326391bd02 \
+    --hash=sha256:cf351a51a6e0254df2bebfa547314b02f9f65df6c16c275456d7b492da911fb8
+    # via -r docker/kratos/requirements.in
 kratosconvectiondiffusionapplication==10.4.3 \
     --hash=sha256:0a99b57bceb3a5036d7abb1c6bdbf309986a4327cd3116debd24a83174c1545b \
     --hash=sha256:0eca78f97782a30e093ee87a21d16fccf7d6254175d47ddfe523cb7b096e79fa \
@@ -299,6 +315,7 @@ kratosmultiphysics==10.4.3 \
     # via
     #   -r docker/kratos/requirements.in
     #   kratoscompressiblepotentialflowapplication
+    #   kratoscontactstructuralmechanicsapplication
     #   kratosconvectiondiffusionapplication
     #   kratosfluiddynamicsapplication
     #   kratoslinearsolversapplication
@@ -352,7 +369,9 @@ kratosstructuralmechanicsapplication==10.4.3 \
     --hash=sha256:e8b2a0ef02a208252e380c16ccd65ae483a2006c7cc4b6a139c6341bc3f4aa0b \
     --hash=sha256:eb65beb1f3828477e915643f69e6029ff682aa22baf9ea151ec80deee00efa12 \
     --hash=sha256:f7bf00a74562d999128bbb6c993f16232d075df50ef5ef01918e71dfc2db3e5f
-    # via -r docker/kratos/requirements.in
+    # via
+    #   -r docker/kratos/requirements.in
+    #   kratoscontactstructuralmechanicsapplication
 markdown-it-py==4.2.0 \
     --hash=sha256:04a21681d6fbb623de53f6f364d352309d4094dd4194040a10fd51833e418d49 \
     --hash=sha256:9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a

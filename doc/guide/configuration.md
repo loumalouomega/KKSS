@@ -448,7 +448,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad` | 114 | 51 | 63 | 59 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 69 | 25 | 44 | 35 |
+| `mesh` | 70 | 25 | 45 | 35 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (45)</summary>
@@ -752,7 +752,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (69)</summary>
+<details><summary><code>mesh</code> (70)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -823,6 +823,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__problem_unpack` | write | paths: `archivePath`, `destDir` |
 | `mesh__problemtype_describe` | write | — |
 | `mesh__problemtype_list` | write | — |
+| `mesh__view_render` | write | — |
 | `mesh__wind_tunnel_generate` | write | paths: `bodyPath`, `bodies.path`, `outputFolder` |
 | `mesh__wind_tunnel_plan` | read | — |
 

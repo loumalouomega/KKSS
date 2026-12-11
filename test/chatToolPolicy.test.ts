@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 114 cad + 69 mesh tools + 4 in-process mcp__ tools + 45 app__ tools
+    // 114 cad + 70 mesh tools + 4 in-process mcp__ tools + 45 app__ tools
     // + 110 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(354);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(355);
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
     expect(TOOL_ACCESS.app__messages_tail).toBe("read");
@@ -248,7 +248,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(69);
+    expect(mesh).toHaveLength(70);
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
@@ -267,6 +267,8 @@ describe("the table itself", () => {
     // mesh 5.40.0 (meshio++ 20.1): the contact pairing writes only with an
     // outputPath, but the name-keyed table cannot see arguments.
     expect(TOOL_ACCESS.mesh__mesh_contact_pairs).toBe("write");
+    // mesh 5.44.0 headless rendering: always writes its PNG, never scoped.
+    expect(TOOL_ACCESS.mesh__view_render).toBe("write");
     expect(meta).toHaveLength(4);
     expect(app).toHaveLength(45);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
@@ -562,6 +564,7 @@ describe("the table itself", () => {
       "mesh__problem_unpack",
       "mesh__problemtype_describe",
       "mesh__problemtype_list",
+      "mesh__view_render",
       "mesh__wind_tunnel_generate",
     ]);
   });

@@ -102,6 +102,8 @@ export interface SettingEntry {
  * submodules' package.json to have a registry entry.
  */
 export const NOT_APPLICABLE: Readonly<Record<string, string>> = {
+  "cadPreview.ribbon":
+    "Upstream default flipped to off in 3.46.0; KKSS keeps the ribbon on by default through its own `cadRibbon` row. The shim serves viewer defaults from the store, never from a mapped setting.",
   "kratos.showWhatsNew":
     "Read only by mesh's activate(), which KKSS never calls; KKSS's own What's New toggle is general.showWhatsNew.",
   "kratos.preview.autoSave":
@@ -323,6 +325,9 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("How the mouse and trackpad navigate the 3D view. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms."),
     },
     {
+      // No `vscode` mapping on purpose: cad 3.46.0 flipped the upstream
+      // default to off, while KKSS keeps it on; the registry test requires
+      // mapped defaults to agree (the kratos.preview.ribbon precedent).
       id: "cadPreview.ribbon",
       label: t("Ribbon (Pre-Processing)"),
       category: "CAD Viewer",
@@ -330,7 +335,6 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       storeKey: "cadRibbon",
       default: true,
       applies: "nextOpen",
-      vscode: { section: "cadPreview", key: "ribbon" },
       description: t("Show the ribbon (the tabbed command strip under the toolbar) when a model opens. Hiding or showing it in a model is remembered with that model and wins over this setting."),
     },
     {
