@@ -257,6 +257,99 @@ export function formatRssBytes(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
 }
 
+/**
+ * The PowerShell query the Windows sampler runs: children of the solver PID to
+ * a bounded depth, carrying working set, CPU time and creation time. The pure
+ * parser below owns the PID-reuse check against `CreationDate`.
+ */
+export const WIN_TREE_SCRIPT = [
+  '$out = New-Object System.Collections.Generic.List[object]',
+  'function Tree([int]$id, [int]$depth) {',
+  '  if ($depth -gt 8) { return }',
+  '  Get-CimInstance Win32_Process -Filter ("ParentProcessId=" + $id) -ErrorAction SilentlyContinue | ForEach-Object { $out.Add($_); Tree([int]$_.ProcessId, $depth + 1) }',
+  '}',
+  'Tree(%PID%, 0)',
+  '$out | Select-Object ProcessId,ParentProcessId,WorkingSetSize,KernelModeTime,UserModeTime,CreationDate | ConvertTo-Json -Compress',
+].join('\n');
+
+interface WinRow { pid: number; ppid: number; wsBytes: number; cpuSeconds: number; creationMs: number | undefined }
+
+/** `\/Date(1700000000000)\/` (Windows PowerShell 5) or an ISO timestamp (PowerShell 7). */
+function parseWinCreation(raw: unknown): number | undefined {
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  if (typeof raw !== 'string' || !raw) return undefined;
+  const dotNet = /\/Date\((\d+)(?:[+-]\d{4})?\)\//.exec(raw);
+  if (dotNet) return Number(dotNet[1]);
+  const parsed = Date.parse(raw);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+/**
+ * Sample CPU time and resident set across a solver process tree from
+ * `WIN_TREE_SCRIPT` output (`ConvertTo-Json` of Win32_Process rows).
+ *
+ * Same PID-reuse invariant as `parsePsTree`: the root's `CreationDate` must
+ * match `expectedStartMs` within `toleranceMs`, else the PID is not trusted
+ * and the result is `undefined`. A missing creation date on the ROOT is a
+ * refusal, never a pass.
+ */
+export function parseWindowsProcessTree(
+  jsonText: string,
+  rootPid: number,
+  expectedStartMs: number | undefined,
+  nowMs = Date.now(),
+  toleranceMs = PID_START_TOLERANCE_MS,
+): LiveProcessResources | undefined {
+  if (!Number.isSafeInteger(rootPid) || rootPid <= 1) return undefined;
+  if (typeof expectedStartMs !== 'number' || !Number.isFinite(expectedStartMs) || expectedStartMs <= 0) return undefined;
+  let parsed: unknown;
+  try { parsed = JSON.parse(jsonText); } catch { return undefined; }
+  const rowsRaw: unknown[] = Array.isArray(parsed) ? parsed : parsed && typeof parsed === 'object' ? [parsed] : [];
+  const byPid = new Map<number, WinRow>();
+  const children = new Map<number, number[]>();
+  for (const raw of rowsRaw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) continue;
+    const row = raw as Record<string, unknown>;
+    const pid = Number(row.ProcessId), ppid = Number(row.ParentProcessId), ws = row.WorkingSetSize;
+    if (!Number.isSafeInteger(pid) || pid <= 0 || !Number.isSafeInteger(ppid) || ppid < 0) continue;
+    if (!Number.isFinite(ws) || (ws as number) < 0) continue;
+    const kernel = Number(row.KernelModeTime), user = Number(row.UserModeTime);
+    const cpuSeconds = (Number.isFinite(kernel) ? kernel : 0) + (Number.isFinite(user) ? user : 0);
+    const creationMs = parseWinCreation(row.CreationDate);
+    byPid.set(pid, { pid, ppid, wsBytes: ws as number, cpuSeconds: cpuSeconds / 1e7, creationMs });
+    let kids = children.get(ppid);
+    if (!kids) { kids = []; children.set(ppid, kids); }
+    kids.push(pid);
+  }
+  const root = byPid.get(rootPid);
+  if (!root) return undefined;
+  if (root.creationMs === undefined || Math.abs(root.creationMs - expectedStartMs) > toleranceMs) return undefined;
+  let cpuSeconds = 0;
+  let wsBytes = 0;
+  let processCount = 0;
+  const visited = new Set<number>();
+  const queue = [rootPid];
+  while (queue.length > 0) {
+    const current = queue.shift()!;
+    if (visited.has(current)) continue;
+    visited.add(current);
+    const row = byPid.get(current);
+    if (!row) continue;
+    processCount++;
+    cpuSeconds += row.cpuSeconds;
+    wsBytes += row.wsBytes;
+    for (const childPid of children.get(current) ?? []) {
+      if (!visited.has(childPid)) queue.push(childPid);
+    }
+  }
+  return {
+    pid: rootPid,
+    processCount,
+    cpuSeconds: Math.round(cpuSeconds * 10) / 10,
+    rssBytes: Math.round(wsBytes),
+  };
+}
+
 export interface QueueSnapshotLike {
   project?: {
     studies?: Array<{ id: string; name: string }>;

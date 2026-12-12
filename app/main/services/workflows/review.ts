@@ -1,4 +1,5 @@
 import { table, jsonTwin } from './reportHtml';
+import { formatRssBytes } from './runOutputCore';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
@@ -176,7 +177,7 @@ export function reviewHtml(review: Review): string {
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
-    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
+    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
     + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]));

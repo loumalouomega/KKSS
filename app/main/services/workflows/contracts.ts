@@ -1,4 +1,5 @@
 import type { Refinement } from './refinement';
+import type { StudyParameter } from './studyParameters';
 /** Portable workflow contracts. Absolute runtime paths never identify a study. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Reference = { kind: 'project' | 'external'; path: string; revision: string };
@@ -40,7 +41,7 @@ export interface Evidence {
   quantities: Quantity[];
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
-export interface Resources { requestedThreads: number; effectiveThreads?: number }
+export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
 export interface Receipt { resources?: Resources; outputFindings?: string[]; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
 export interface Run {
   resources?: Resources;
@@ -56,6 +57,8 @@ export interface Study {
   id: string; name: string; source: Reference; meshing: Json; mesh?: Reference;
   meshSourceRevision?: string; meshOptionsRevision?: string; caseSettings: Json;
   caseMeshRevision?: string; runs: Run[]; parentId?: string; handoff?: Handoff;
+  /** Named study parameters bound to CAD variables and case-setting paths. */
+  parameters?: StudyParameter[];
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }

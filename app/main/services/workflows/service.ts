@@ -24,7 +24,19 @@ import { MpiRunner, runLocalSh, type MpiSolveSpec } from './mpiRunner';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mpiPlanArgs, mpiResources, type MpiLauncher } from './mpiReceipt';
-import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseLatestConvergence, parsePsTree, PS_TREE_COMMAND, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
+import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseLatestConvergence, parsePsTree, parseWindowsProcessTree, PS_TREE_COMMAND, WIN_TREE_SCRIPT, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
+import {
+  budgetRefusal,
+  budgetSummary,
+  budgetWarning,
+  countFrames,
+  estimateDisk,
+  formatRssBytes,
+  frameBytesFromMesh,
+  frameBytesFromRun,
+  mergePeakResources,
+  type DiskEstimate,
+} from './runBudgets';
 import { parseRemoteTailOutput, readReceiptCommand, remoteTailCommand } from '../cloud/providerCore/sshCore';
 import type { SshRunner } from '../cloud/providers/ssh';
 import type { Receipt, Task, TaskState } from './contracts';
@@ -50,6 +62,18 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, type CarryOverReport } from './regionReferences';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
+import { buildStudyJournal, expectedPlanKinds, parseStudyJournal, type JournalStep, type JournalStepReport, type StudyJournal } from './studyJournal';
+import { CAD_SIDECAR, CAD_SIDECAR_SUFFIXES } from '../sidecarSuffixes';
+import {
+  cadVariableNamesFromSidecar,
+  parametersFingerprint,
+  parseStudyParameters,
+  previewParameters,
+  resolveParameterValues,
+  studyBindsCadVariables,
+  type ParameterDocs,
+  type StudyParameter,
+} from './studyParameters';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -464,6 +488,7 @@ export class WorkflowService {
     this.queueTimer = setInterval(() => {
       void (async () => {
         await this.queue.tick();
+        for (const store of this.stores.values()) await this.trackPeakRss(store).catch(() => undefined);
         for (const store of this.stores.values()) await this.persistTerminalQueueRuns(store);
         await this.snapshot();
         this.deps.changed();
@@ -1029,6 +1054,180 @@ export class WorkflowService {
     }
     return { runId, tasks, problemtypeId, runtime: environment.python, caseState, ...(restartedFrom ? { restartedFrom } : {}), ...(holdNote ? { holdNote } : {}), ...(guardNote ? { guardNote } : {}) };
   }
+  /**
+   * The documents a study's parameter table resolves against. CAD variable
+   * names come from the `.edits.json` sidecar beside the source (an optional
+   * override text, so a journal replay validates against the recorded
+   * sidecars before they are copied). Absent or broken means none — a
+   * binding that names a variable then reports, never guesses.
+   */
+  private async parameterDocs(store: ProjectStore, study: Study, sidecarText?: string): Promise<ParameterDocs> {
+    let text = sidecarText;
+    if (text === undefined) {
+      try { text = await fs.readFile(`${resolveReference(store.root, study.source)}${CAD_SIDECAR.edits}`, 'utf8'); }
+      catch { text = undefined; }
+    }
+    return { caseSettings: study.caseSettings, meshing: study.meshing, cadVariables: cadVariableNamesFromSidecar(text) };
+  }
+  /**
+   * The single-study plan path every preview shares: resolves the study's
+   * parameter table, then builds. Case/meshing targets are already ordinary
+   * settings by the time the queue sees them; CAD-variable bindings turn the
+   * plan into a geometry row (a private copy with the values set, then mesh →
+   * generate → solve), so mesh reuse is refused rather than silently dropped.
+   */
+  private async buildPlanWithParameters(store: ProjectStore, study: Study, reuseMesh: boolean, baseCaseState: Json, onNotConverged?: 'hold' | 'continue', guards?: RunGuards, sidecarText?: string): Promise<{ built: { runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; holdNote?: string; guardNote?: string }; parameterNote?: string; reuseMesh: boolean }> {
+    const params = study.parameters ?? [];
+    if (!params.length) {
+      return { built: await this.buildQueueTasks(store, study, reuseMesh, baseCaseState, undefined, undefined, onNotConverged, guards), reuseMesh };
+    }
+    if (study.caseSettings === null || !object(study.caseSettings)) {
+      throw new Error('This study has no case settings; set them before planning with parameters.');
+    }
+    const preview = previewParameters(params, await this.parameterDocs(store, study, sidecarText));
+    if (preview.findings.length) {
+      throw new Error(`Study parameters cannot be resolved: ${preview.findings.map(f => f.message).join(' ')}`);
+    }
+    if (Object.keys(preview.variables).length) {
+      if (reuseMesh) {
+        const names = [...new Set(params.flatMap(p => p.targets).filter(t => t.kind === 'cadVariable').map(t => (t as { name: string }).name))];
+        throw new Error(`This study binds CAD document variable(s) ${names.join(', ')} through study parameters; the mesh cannot be reused — regenerate it.`);
+      }
+      const planStudy = { ...study, meshing: preview.meshing, caseSettings: preview.settings };
+      const names = Object.keys(preview.variables);
+      return {
+        built: await this.buildQueueTasks(store, planStudy, false, preview.settings, { variables: preview.variables }, undefined, onNotConverged, guards),
+        parameterNote: `Study parameters bind CAD variable(s) ${names.join(', ')}: the model is copied with those values before meshing.`,
+        reuseMesh: false,
+      };
+    }
+    const planStudy = { ...study, meshing: preview.meshing, caseSettings: preview.settings };
+    return { built: await this.buildQueueTasks(store, planStudy, reuseMesh, preview.settings, undefined, undefined, onNotConverged, guards), reuseMesh };
+  }
+  /** The revision a parameter preview and apply are bound to: the proposed table. */
+  private parametersRevisionOf(study: Study): string {
+    return parametersFingerprint(study.parameters ?? []);
+  }
+  /**
+   * Free bytes on the filesystem holding `dir`. `fs.statfs` first (Node ≥ 18.15,
+   * all platforms); a POSIX `df -P` fallback; `undefined` when neither answers,
+   * which the estimate records as its own unavailability. Instance field so the
+   * budget tests can pin the number instead of the machine's disk.
+   */
+  private freeDisk: (dir: string) => Promise<number | undefined> = async (dir: string): Promise<number | undefined> => {
+    try {
+      const stats = await fs.statfs(dir);
+      const free = Number(stats.bavail) * Number(stats.bsize);
+      return Number.isFinite(free) && free >= 0 ? free : undefined;
+    } catch { /* fall through to df */ }
+    if (process.platform === 'win32') return undefined;
+    try {
+      const { stdout } = await promisify(execFile)('df', ['-Pk', dir], { timeout: 5_000 });
+      const line = stdout.trim().split(/\r?\n/).pop();
+      if (!line) return undefined;
+      const cols = line.split(/\s+/);
+      if (cols.length < 4) return undefined;
+      const freeKiB = Number(cols[3]);
+      return Number.isFinite(freeKiB) && freeKiB >= 0 ? freeKiB * 1024 : undefined;
+    } catch { return undefined; }
+  };
+  /** The per-frame measurement for a study's plan: the latest run's result files, else the attached mesh. */
+  private async measureFrameBytes(store: ProjectStore, study: Study, plannedFrames: number): Promise<ReturnType<typeof frameBytesFromRun> | ReturnType<typeof frameBytesFromMesh>> {
+    const latest = [...study.runs].reverse().find(run => run.artifacts.some(a => a.role === 'result' && a.ownerId === run.id));
+    if (latest) {
+      let total = 0, counted = 0, missing = 0;
+      for (const artifact of latest.artifacts.filter(a => a.role === 'result' && a.ownerId === latest.id)) {
+        try {
+          const file = resolveReference(store.root, artifact.reference);
+          const stat = await fs.stat(file);
+          total += stat.size;
+          counted++;
+        } catch { missing++; }
+      }
+      if (total > 0) {
+        const measured = frameBytesFromRun(total, plannedFrames);
+        if (measured) return { ...measured, note: `${measured.note}${missing ? ` (${missing} result file(s) unreadable and skipped)` : ''}` };
+      }
+    }
+    if (study.mesh) {
+      try {
+        const stat = await fs.stat(resolveReference(store.root, study.mesh));
+        return frameBytesFromMesh(stat.size);
+      } catch { /* fall through to unavailable */ }
+    }
+    return undefined;
+  }
+  /** The plan preview's disk estimate: frames, measured frame size, measured free space. */
+  private async outputEstimateFor(store: ProjectStore, study: Study, caseState: Json): Promise<DiskEstimate> {
+    const frames = countFrames(caseState);
+    const bytes = 'unavailable' in frames ? undefined : await this.measureFrameBytes(store, study, frames.frames);
+    const free = await this.freeDisk(store.root);
+    return estimateDisk(frames, bytes, free);
+  }
+  /** Applies one estimate to a preview: refusal above nine tenths, summary plus warning otherwise. */
+  private applyBudget(estimate: DiskEstimate, rowNote?: string): string[] {
+    if (estimate.available) {
+      const refusal = budgetRefusal(estimate);
+      if (refusal) throw new Error(rowNote ? `${rowNote} ${refusal}` : refusal);
+    }
+    const lines = [budgetSummary(estimate)];
+    if (estimate.available) {
+      const warning = budgetWarning(estimate);
+      if (warning) lines.push(warning);
+    }
+    return lines;
+  }
+  private async studyParametersRead(studyId: string): Promise<unknown> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const study = this.study(project, studyId);
+    const params = parseStudyParameters(study.parameters ?? []);
+    const preview = previewParameters(params, await this.parameterDocs(store, study));
+    return { studyId: study.id, parameters: params, values: preview.values, rows: preview.rows, findings: preview.findings, parametersRevision: this.parametersRevisionOf(study) };
+  }
+  /**
+   * Previewed parameter edits: without `apply` this shows old → new for every
+   * bound target and the first mismatch; with `apply` and the
+   * `expectedParametersRevision` from the preview it lands as one
+   * revision-bound store write (case settings, meshing, and the table
+   * itself — CAD variables are never written to the model, only consumed at
+   * plan time). A finding blocks applying; nothing is partially applied.
+   */
+  private async setStudyParameters(args: Record<string, unknown>): Promise<unknown> {
+    const proposed = parseStudyParameters(args.parameters);
+    const apply = args.apply === true;
+    if (apply && typeof args.expectedParametersRevision !== 'string') {
+      throw new Error('expectedParametersRevision (from app__study_parameters) is required to apply.');
+    }
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const study = this.study(project, text(args, 'studyId'));
+    const preview = previewParameters(proposed, await this.parameterDocs(store, study));
+    if (!apply) {
+      return { applied: false, rows: preview.rows, findings: preview.findings,
+        wouldChange: preview.rows.filter(r => r.status === 'applied').length,
+        proposedRevision: parametersFingerprint(proposed),
+        note: 'Nothing was written. Re-call with apply=true and expectedParametersRevision to apply.' };
+    }
+    if (parametersFingerprint(proposed) !== args.expectedParametersRevision) {
+      throw new Error('The parameter table changed since it was previewed. Read it again before applying.');
+    }
+    if (preview.findings.length) {
+      throw new Error(`Study parameters cannot be applied: ${preview.findings.map(f => f.message).join(' ')}`);
+    }
+    return this.change(p => {
+      const current = this.study(p, text(args, 'studyId'));
+      if (parametersFingerprint(current.parameters ?? []) === parametersFingerprint(proposed) &&
+          fingerprint(current.caseSettings) === fingerprint(preview.settings) &&
+          fingerprint(current.meshing) === fingerprint(preview.meshing)) {
+        return { applied: true, rows: preview.rows, parametersRevision: parametersFingerprint(proposed), note: 'The table already held these values; nothing changed.' };
+      }
+      current.parameters = structuredClone(proposed);
+      current.caseSettings = JSON.parse(JSON.stringify(preview.settings)) as Json;
+      current.meshing = JSON.parse(JSON.stringify(preview.meshing)) as Json;
+      return { applied: true, rows: preview.rows, parametersRevision: parametersFingerprint(proposed) };
+    });
+  }
   private async previewQueuePlan(studyId: string, reuseMesh: boolean, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a run.');
@@ -1037,13 +1236,16 @@ export class WorkflowService {
     const problemtype = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId);
     if (!problemtype) throw new Error(`Problemtype "${problemtypeId}" has no declared environment requirements or supported queue adapter.`);
     const caseState = study.caseSettings && object(study.caseSettings) ? JSON.parse(JSON.stringify(study.caseSettings)) as Json : JSON.parse(JSON.stringify(defaultCaseState(problemtype.decl))) as Json;
-    const built = await this.buildQueueTasks(store, study, reuseMesh, caseState, undefined, undefined, onNotConverged, guards);
+    const plan = await this.buildPlanWithParameters(store, study, reuseMesh, caseState, onNotConverged, guards);
+    const built = plan.built;
+    const estimate = await this.outputEstimateFor(store, study, built.caseState);
+    const estimateLines = this.applyBudget(estimate);
     const previewId = randomUUID();
-    const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings });
-    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), 'One solve and one preparation task may overlap within the CPU budget.'];
+    const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null });
+    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh };
+    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate };
   }
   /**
    * Continue a stopped or finished run from its restart files (roadmap item:
@@ -1076,26 +1278,36 @@ export class WorkflowService {
     if (source.mesh && run.meshRevision !== source.mesh.revision) {
       throw new Error('The source run used a different mesh than this study\'s current one (node and element order must match for a restart). Re-meshing cannot continue a run.');
     }
+    if (studyBindsCadVariables(source.parameters)) {
+      throw new Error('This study binds CAD document variables through study parameters; a restart needs the source run\'s mesh byte for byte. Remove the bindings to continue this run.');
+    }
+    if ((source.parameters ?? []).length) {
+      const continuedPreview = previewParameters(source.parameters ?? [], await this.parameterDocs(store, source));
+      if (continuedPreview.findings.length) {
+        throw new Error(`Study parameters cannot be resolved: ${continuedPreview.findings.map(f => f.message).join(' ')}`);
+      }
+    }
     const continued = duplicateStudy(source, `${source.name} continued`, true);
     const built = await this.buildQueueTasks(store, continued, true, continued.caseSettings, undefined, { sourceRunId: run.id, label }, onNotConverged, guards);
     const previewId = randomUUID();
     // The preview record anchors on the SOURCE study (which exists) so the
     // enqueue-time revision check validates it; the new study rides `studies`
     // and is persisted only when the preview is enqueued (the sweep precedent).
-    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings });
+    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
     const summary = [
       `Continues run ${run.id.slice(0, 8)} from restart label ${label} into a new study "${continued.name}".`,
       `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`,
       `Run directory: .kkss/runs/${built.runId}`,
       ...(built.holdNote ? [built.holdNote] : []),
       ...(built.guardNote ? [built.guardNote] : []),
+      ...this.applyBudget(await this.outputEstimateFor(store, source, built.caseState)),
       'The mesh generator re-checks the restart source against the new case (mesh hash, run receipt, restart files) at generation time and refuses with its reason.',
     ];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks: built.tasks, summary, studies: [continued] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
   }
-  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
+  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json; assignments?: Record<string, number> }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning variants.');
     if (!rows.length || rows.length > 50) throw new Error('A sweep must contain 1–50 explicit variant rows.');
     const source = this.study(project, studyId);
@@ -1104,26 +1316,78 @@ export class WorkflowService {
     if (!baseDecl) throw new Error(`Problemtype "${baseType}" has no declared variant schema.`);
     const baselineSettings: Json = source.caseSettings && object(source.caseSettings) ? source.caseSettings : JSON.parse(JSON.stringify(defaultCaseState(baseDecl))) as Json;
     if (rows.some(row => !object(row.settings) || row.settings.problemtypeId !== undefined && row.settings.problemtypeId !== baseType)) throw new Error('Variant rows must keep the source problemtype and provide a case settings object.');
-    const studies = rows.map(row => {
+    const table = source.parameters ?? [];
+    // A row sets a bound path explicitly only through its parameter: moving
+    // it both ways would silently drop one of them.
+    const boundBy = new Map<string, string>();
+    for (const param of table) {
+      for (const target of param.targets) {
+        if (target.kind === 'caseSettings') boundBy.set(`caseSettings.${target.path}`, param.name);
+      }
+    }
+    const docs = await this.parameterDocs(store, source);
+    const built = await Promise.all(rows.map(async row => {
+      for (const changed of changedJsonPaths(baselineSettings, row.settings)) {
+        const owner = boundBy.get(`caseSettings.${changed}`);
+        if (owner && !(row.assignments && Object.prototype.hasOwnProperty.call(row.assignments, owner))) {
+          throw new Error(`Variant row "${row.name}" sets "${changed}", which study parameter "${owner}" also binds; move it through the parameter instead.`);
+        }
+      }
       const study = duplicateStudy(source, row.name, reuseMesh, row.settings);
       if (groupParentId) study.parentId = groupParentId;
-      return study;
-    });
-    const built = await Promise.all(studies.map(async study => {
-      const plan = await this.buildQueueTasks(store, study, reuseMesh, study.caseSettings, undefined, undefined, onNotConverged, guards);
-      return { study, ...plan };
+      const preview = previewParameters(table, { caseSettings: row.settings, meshing: study.meshing, cadVariables: docs.cadVariables }, row.assignments);
+      if (preview.findings.length) {
+        throw new Error(`Variant row "${row.name}": ${preview.findings.map(f => f.message).join(' ')}`);
+      }
+      study.caseSettings = preview.settings;
+      study.meshing = preview.meshing;
+      const rowVariables = preview.variables;
+      const rowReuse = Object.keys(rowVariables).length ? false : reuseMesh;
+      if (Object.keys(rowVariables).length && reuseMesh) {
+        throw new Error(`Variant row "${row.name}" moves a CAD-bound parameter; regenerate the mesh instead of reusing it.`);
+      }
+      const plan = await this.buildQueueTasks(store, study, rowReuse, preview.settings,
+        Object.keys(rowVariables).length ? { variables: rowVariables } : undefined, undefined, onNotConverged, guards);
+      return { study, rowVariables, ...plan };
     }));
     const previewId = randomUUID(), tasks = built.flatMap(plan => plan.tasks);
-    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings });
+    const effectiveReuse = built.some(plan => Object.keys(plan.rowVariables).length) ? false : reuseMesh;
+    // One disk estimate across every row: each row's own frame plan against the
+    // shared per-frame measurement (the source study's previous run or mesh),
+    // so a 50-row sweep is refused before anything is persisted when it would
+    // not fit. Unavailable per row is stated once, not repeated.
+    const rowEstimates: DiskEstimate[] = [];
+    let totalBytes = 0, totalFrames = 0, firstUnavailable: string | undefined;
+    for (const plan of built) {
+      const estimate = await this.outputEstimateFor(store, source, plan.caseState);
+      rowEstimates.push(estimate);
+      if (estimate.available) { totalBytes += estimate.totalBytes; totalFrames += estimate.frames; }
+      else firstUnavailable ??= estimate.reason;
+    }
+    const combined: DiskEstimate = firstUnavailable !== undefined || totalBytes === 0
+      ? { available: false, reason: firstUnavailable ?? 'no row produced an estimate' }
+      : {
+          available: true,
+          frames: totalFrames,
+          bytesPerFrame: rowEstimates.find(e => e.available)!.bytesPerFrame,
+          totalBytes,
+          freeBytes: rowEstimates.find(e => e.available)!.freeBytes,
+          fraction: rowEstimates.find(e => e.available)!.freeBytes > 0 ? totalBytes / rowEstimates.find(e => e.available)!.freeBytes : Number.POSITIVE_INFINITY,
+          basis: rowEstimates.find(e => e.available)!.basis,
+          notes: [`summed over ${rows.length} variant row(s)`, ...rowEstimates.find(e => e.available)!.notes],
+        };
+    const estimateLines = this.applyBudget(combined, `The ${rows.length}-row sweep's combined output:`);
+    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
-    const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${reuseMesh ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
+    const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${effectiveReuse ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
       ...(holdNote ? [holdNote] : []),
       ...(guardNote ? [guardNote] : []),
-      ...built.map(({ study, runId }) => `${study.name}: ${changedJsonPaths(baselineSettings, study.caseSettings).join(', ') || 'no setting differences'} → .kkss/runs/${runId}`)];
-    this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies });
+      ...estimateLines,
+      ...built.map(({ study, runId, rowVariables }) => `${study.name}: ${changedJsonPaths(baselineSettings, study.caseSettings).join(', ') || 'no setting differences'}${Object.keys(rowVariables).length ? `; CAD variables ${Object.entries(rowVariables).map(([name, expression]) => `${name} = ${expression}`).join(', ')}` : ''} → .kkss/runs/${runId}`)];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies: built.map(plan => plan.study) });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runCount: rows.length, reuseMesh, summary, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings) })) };
+    return { previewId, studyId, runCount: rows.length, reuseMesh: effectiveReuse, summary, outputEstimate: combined, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings) })) };
   }
   private async previewGeometrySweep(studyId: string, variables: { name: unknown; values: unknown }[], mode: SweepMode = 'grid', onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     if (!Array.isArray(variables) || variables.length < 1) throw new Error('Provide at least one variable.');
@@ -1132,6 +1396,9 @@ export class WorkflowService {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a geometry sweep.');
     const base = this.study(project, studyId);
+    if (studyBindsCadVariables(base.parameters)) {
+      throw new Error('This study binds CAD document variables through study parameters; a geometry sweep sets variables directly. Sweep the parameter by name instead.');
+    }
     const problemtypeId = object(base.caseSettings) && typeof base.caseSettings.problemtypeId === 'string' ? base.caseSettings.problemtypeId : 'structural';
     const decl = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId)?.decl;
     if (!decl) throw new Error(`Problemtype "${problemtypeId}" has no declared parameter schema.`);
@@ -1143,17 +1410,34 @@ export class WorkflowService {
       built.push({ study: row, ...plan });
     }
     const previewId = randomUUID(), tasks = built.flatMap(plan => plan.tasks);
-    const studyRevision = fingerprint({ source: base.source, mesh: base.mesh, meshing: base.meshing, caseSettings: base.caseSettings });
+    // The per-frame measurement rides the base study (previous run or mesh
+    // file); every row shares the case's frame plan, so the combined estimate
+    // is per-row frames × rows against the one mesh measurement.
+    const baseEstimate = await this.outputEstimateFor(store, base, caseState);
+    const rowsCombined: DiskEstimate = !baseEstimate.available
+      ? baseEstimate
+      : {
+          ...baseEstimate,
+          frames: baseEstimate.frames * built.length,
+          totalBytes: Math.ceil(baseEstimate.bytesPerFrame * baseEstimate.frames * built.length),
+          fraction: baseEstimate.freeBytes > 0
+            ? Math.ceil(baseEstimate.bytesPerFrame * baseEstimate.frames * built.length) / baseEstimate.freeBytes
+            : Number.POSITIVE_INFINITY,
+          notes: [`summed over ${built.length} geometry row(s)`, ...baseEstimate.notes],
+        };
+    const estimateLines = this.applyBudget(rowsCombined, `The ${built.length}-row geometry sweep's combined output:`);
+    const studyRevision = fingerprint({ source: base.source, mesh: base.mesh, meshing: base.meshing, caseSettings: base.caseSettings, parameters: base.parameters ?? null });
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`Sweep: ${expansion.summary} (cap ${GEOMETRY_ROW_CAP}, shown before anything is persisted)`, `${tasks.length} tasks for ${built.length} geometry rows`, 'Each row: copy the model into its run directory → set the variable there → mesh → generate → solve. Your model is never edited.',
       'If a row loses a region the case references (matched by name only), its solve is not started.',
       ...(holdNote ? [holdNote] : []),
       ...(guardNote ? [guardNote] : []),
+      ...estimateLines,
       ...built.map(({ study, runId }) => `${study.name} → .kkss/runs/${runId}`)];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies: built.map(row => row.study) });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runCount: built.length, reuseMesh: false, summary, expansion: { mode, count: expansion.count, summary: expansion.summary }, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, geometry: study.geometry })) };
+    return { previewId, studyId, runCount: built.length, reuseMesh: false, summary, outputEstimate: rowsCombined, expansion: { mode, count: expansion.count, summary: expansion.summary }, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, geometry: study.geometry })) };
   }
   private async previewParameterQueue(
     studyId: string,
@@ -1165,35 +1449,51 @@ export class WorkflowService {
     guards?: RunGuards,
   ): Promise<Record<string, unknown>> {
     const names = sampled ? sampled.parameters.map(p => p.name) : parameters.map(p => p.name);
-    for (const name of names) {
-      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/.test(name)) throw new Error('Parameter path must use dotted object keys.');
-    }
-    const sampledExpansion = sampled ? expandSampledSweep(sampled.parameters, sampled.sampling, sampled.count, sampled.seed) : undefined;
-    const expansion = sampledExpansion ?? expandSweep(parameters, mode);
     const project = await this.store().read();
     if (!project) throw new Error('Create a study before planning variants.');
     const source = this.study(project, studyId);
+    // A swept name is a study parameter when the table defines it, else a
+    // dotted case-settings path. The parameter wins on a collision, and the
+    // summary says which each name resolved to.
+    const paramByName = new Map((source.parameters ?? []).map(p => [p.name, p]));
+    const resolutions = new Map<string, 'parameter' | 'path'>();
+    for (const name of names) {
+      if (paramByName.has(name)) { resolutions.set(name, 'parameter'); continue; }
+      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/.test(name)) throw new Error('Sweep names a study parameter or a dotted case-settings path.');
+      resolutions.set(name, 'path');
+    }
+    const sampledExpansion = sampled ? expandSampledSweep(sampled.parameters, sampled.sampling, sampled.count, sampled.seed) : undefined;
+    const expansion = sampledExpansion ?? expandSweep(parameters, mode);
     const problemtypeId = object(source.caseSettings) && typeof source.caseSettings.problemtypeId === 'string' ? source.caseSettings.problemtypeId : 'structural';
     const decl = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId)?.decl;
     if (!decl) throw new Error(`Problemtype "${problemtypeId}" has no declared parameter schema.`);
     const base = source.caseSettings && object(source.caseSettings) ? source.caseSettings : defaultCaseState(decl) as unknown as Json;
     const rows = expansion.rows.map(row => {
       const settings = JSON.parse(JSON.stringify(base)) as Record<string, unknown>;
-      for (const [parameterPath, value] of Object.entries(row.assignment)) {
-        const keys = parameterPath.split('.');
+      const assignments: Record<string, number> = {};
+      for (const [key, value] of Object.entries(row.assignment)) {
+        if (resolutions.get(key) === 'parameter') {
+          if (typeof value !== 'number' || !Number.isFinite(value)) {
+            throw new Error(`Sweep values for study parameter "${key}" must be finite numbers.`);
+          }
+          assignments[key] = value;
+          continue;
+        }
+        const keys = key.split('.');
         let target = settings;
-        for (const key of keys.slice(0, -1)) {
-          if (!object(target[key])) throw new Error(`Parameter path "${parameterPath}" does not exist in the case settings.`);
-          target = target[key] as Record<string, unknown>;
+        for (const part of keys.slice(0, -1)) {
+          if (!object(target[part])) throw new Error(`Parameter path "${key}" does not exist in the case settings.`);
+          target = target[part] as Record<string, unknown>;
         }
         const last = keys[keys.length - 1];
-        if (!(last in target)) throw new Error(`Parameter path "${parameterPath}" does not exist in the case settings.`);
+        if (!(last in target)) throw new Error(`Parameter path "${key}" does not exist in the case settings.`);
         target[last] = value;
       }
-      return { name: row.label, settings: settings as Json };
+      return { name: row.label, settings: settings as Json, ...(Object.keys(assignments).length ? { assignments } : {}) };
     });
     const preview = await this.previewVariantQueue(studyId, reuseMesh, rows, undefined, onNotConverged, guards);
-    if (Array.isArray(preview.summary)) preview.summary = [`Sweep: ${expansion.summary} (cap 50, shown before anything is persisted)`, ...preview.summary as string[]];
+    const resolved = [...resolutions.entries()].filter(([, kind]) => kind === 'parameter').map(([name]) => name);
+    if (Array.isArray(preview.summary)) preview.summary = [`Sweep: ${expansion.summary} (cap 50, shown before anything is persisted)${resolved.length ? `; ${resolved.map(name => `"${name}" is a study parameter`).join(', ')}` : ''}`, ...preview.summary as string[]];
     return {
       ...preview,
       expansion: sampledExpansion
@@ -1206,7 +1506,7 @@ export class WorkflowService {
     if (!preview) throw new Error('That queue preview expired. Preview the concrete plan again.');
     const store = this.store(), project = await store.read();
     const study = project?.studies.find(s => s.id === preview.studyId);
-    if (!project || !study || fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings }) !== preview.studyRevision) {
+    if (!project || !study || fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null }) !== preview.studyRevision) {
       throw new Error('Study inputs changed after preview. Build and approve a new concrete plan.');
     }
     this.previews.delete(previewId);
@@ -1273,9 +1573,14 @@ export class WorkflowService {
     if (opts.staleOnly === true) {
       const state = await readiness(store.root, source);
       const geometryOrMesh = [state.geometry, state.mesh].some(v => v !== 'ready');
+      // Parameter-bound CAD variables only take effect through a fresh mesh,
+      // and nothing records which values produced the current one — so a
+      // study that binds them is never already current.
+      const bindsCadVariables = studyBindsCadVariables(source.parameters);
+      const rebuildMesh = geometryOrMesh || bindsCadVariables;
       const latest = source.runs[source.runs.length - 1];
       const reevaluate = await staleQuantities(store.root, source);
-      if (!geometryOrMesh && state.case === 'ready' && latest?.state === 'succeeded' && latest.sourceRevision === source.source.revision && latest.meshRevision === source.mesh?.revision && latest.settings && fingerprint(latest.settings) === fingerprint(source.caseSettings) && true)
+      if (!bindsCadVariables && !geometryOrMesh && state.case === 'ready' && latest?.state === 'succeeded' && latest.sourceRevision === source.source.revision && latest.meshRevision === source.mesh?.revision && latest.settings && fingerprint(latest.settings) === fingerprint(source.caseSettings) && true)
         return buildPlanDocument({
           studyId: source.id, studyRevision, tasks: [], summary: [], runCount: 0, reuseMesh: !geometryOrMesh,
           ...(solvesRunOn ? { solvesRunOn } : {}),
@@ -1284,8 +1589,8 @@ export class WorkflowService {
             ? { nothingToRebuild: true as const, note: 'Results are current but these saved quantities were evaluated on a changed result; re-run app__run_quantity_evaluate for each.' }
             : { nothingToDo: true as const }),
         });
-      const preview = await this.previewQueuePlan(source.id, !geometryOrMesh, opts.onNotConverged, opts.guards);
-      const doc = toDocument({ ...preview, staleOnly: true, readiness: state, reevaluate, rebuilds: geometryOrMesh ? 'mesh export, case generation and solve' : 'case generation and solve' }, !geometryOrMesh);
+      const preview = await this.previewQueuePlan(source.id, !rebuildMesh, opts.onNotConverged, opts.guards);
+      const doc = toDocument({ ...preview, staleOnly: true, readiness: state, reevaluate, rebuilds: rebuildMesh ? 'mesh export, case generation and solve' : 'case generation and solve' }, !rebuildMesh);
       return doc;
     }
     const reuseMesh = opts.reuseMesh ?? true;
@@ -1307,6 +1612,234 @@ export class WorkflowService {
     const revision = await this.queue.enqueue(store, doc.tasks as Task[], doc.studies as Study[] | undefined);
     await this.snapshot(); this.deps.changed();
     return { planRevision: doc.planRevision, queuePlanRevision: revision, tasks: doc.tasks as Task[] };
+  }
+  /**
+   * Roadmap item "Replay a study from its recorded steps": the export records
+   * the chain, the preview validates it, and the replay below rebuilds it.
+   * The replayed study always starts from a project-local copy of the source
+   * (the file it was read from is only ever read), and the plan is enqueued
+   * paused — nothing solves until `study run`. Only the cad/mesh MCP path the
+   * queue already uses can start that work.
+   */
+  async studyJournalExport(studyId: string): Promise<StudyJournal> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const study = this.study(project, studyId);
+    const sourceFile = resolveReference(store.root, study.source);
+    let sourceRevision: string;
+    try { sourceRevision = await fileRevision(sourceFile); }
+    catch { throw new Error('The study geometry is missing; relink it before exporting a journal.'); }
+    if (sourceRevision !== study.source.revision) {
+      throw new Error('The study geometry changed since it was recorded; relink or refresh it before exporting a journal.');
+    }
+    let mesh: Study['mesh'] | null = null;
+    if (study.mesh) {
+      let meshFile: string;
+      try { meshFile = resolveReference(store.root, study.mesh); }
+      catch { throw new Error('The attached mesh reference is invalid; re-attach it before exporting a journal.'); }
+      let meshRevision: string;
+      try { meshRevision = await fileRevision(meshFile); }
+      catch { throw new Error('The attached mesh is missing; re-attach it before exporting a journal.'); }
+      if (meshRevision !== study.mesh.revision) {
+        throw new Error('The attached mesh changed since it was recorded; re-attach it before exporting a journal.');
+      }
+      mesh = study.mesh;
+    }
+    // The sidecars beside the source, verbatim: the `.edits.json` op list with
+    // its `bakedThrough` watermark plus Parts/planes/layers and the rest, so
+    // the replay reproduces the recorded model exactly. Absent is absent.
+    const sidecars: Record<string, string> = {};
+    for (const suffix of CAD_SIDECAR_SUFFIXES) {
+      try {
+        const content = await fs.readFile(`${sourceFile}${suffix}`, 'utf8');
+        if (content.length > 1_000_000) throw new Error(`The ${suffix} sidecar is larger than the 1 MB journal cap.`);
+        sidecars[suffix] = content;
+      } catch (error) {
+        if (error instanceof Error && error.message.endsWith('journal cap.')) throw error;
+      }
+    }
+    const edits = sidecars['.edits.json'];
+    if (edits !== undefined) {
+      let parsed: unknown;
+      try { parsed = JSON.parse(edits); }
+      catch { throw new Error('The model edits sidecar is not valid JSON; repair it before exporting a journal.'); }
+      if (!object(parsed) || !Array.isArray((parsed as { ops?: unknown }).ops)) {
+        throw new Error('The model edits sidecar holds no op list; repair it before exporting a journal.');
+      }
+    }
+    if (study.caseSettings === null || !object(study.caseSettings)) {
+      throw new Error('This study has no case settings; set them before exporting a journal.');
+    }
+    const problemtypeId = (study.caseSettings as Record<string, unknown>).problemtypeId;
+    if (typeof problemtypeId !== 'string' || !BUILTIN_PROBLEMTYPES.some(pt => pt.decl.id === problemtypeId)) {
+      throw new Error('This study names no known problemtype; set the case before exporting a journal.');
+    }
+    const reuseMesh = !!mesh;
+    // A study that binds CAD document variables always replays from the
+    // source: nothing records whether the attached mesh used those values,
+    // so reusing it would silently skip the bindings. The journal then
+    // carries no mesh and the plan regenerates it — stated, not silent.
+    const bindsCadVariables = studyBindsCadVariables(study.parameters);
+    let replayable = true, reason: string | undefined;
+    if (study.geometry) {
+      replayable = false;
+      reason = 'A geometry-sweep row replays its swept variables, not its chain: duplicate the row or plan a new sweep instead.';
+    } else if (restartOrigin(study.caseSettings)) {
+      replayable = false;
+      reason = 'A continued study replays its restart, not its chain: continue from the source run instead.';
+    }
+    const params = parseStudyParameters(study.parameters ?? []);
+    const recordedMesh = bindsCadVariables ? null : mesh;
+    const recordedReuse = !!recordedMesh;
+    return buildStudyJournal({
+      sourceProjectId: project.id,
+      study: { name: study.name, source: study.source, meshing: study.meshing, mesh: recordedMesh, caseSettings: study.caseSettings, problemtypeId, ...(params.length ? { parameters: params } : {}) },
+      sidecars,
+      plan: { kinds: expectedPlanKinds(recordedReuse), runCount: 1, reuseMesh: recordedReuse, replayable, ...(replayable ? {} : { reason: reason! }) },
+    });
+  }
+  /** One ordered replay validation against the selected project; writes nothing. */
+  private async checkJournalReplay(journal: StudyJournal, name: string): Promise<{ steps: JournalStepReport[]; firstMismatch?: { step: JournalStep; finding: string }; reuseMesh: boolean }> {
+    const store = this.store();
+    const steps: JournalStepReport[] = [
+      { step: 'journal', ok: true, detail: `Version-1 journal of "${journal.study.name}", created ${journal.createdAt}.` },
+    ];
+    const fail = (step: JournalStep, finding: string): { steps: JournalStepReport[]; firstMismatch: { step: JournalStep; finding: string }; reuseMesh: boolean } => {
+      steps.push({ step, ok: false, finding });
+      return { steps, firstMismatch: { step, finding }, reuseMesh: !!journal.study.mesh };
+    };
+    const project = await store.read();
+    if (!project) {
+      steps.push({ step: 'project', ok: true, detail: 'No project yet; replay creates one.' });
+    } else if (project.id === journal.sourceProjectId) {
+      return fail('project', 'Replay into the source project is refused; duplicate the study there instead.');
+    } else {
+      steps.push({ step: 'project', ok: true, detail: `Replaying into the selected project (${project.studies.length} studies).` });
+    }
+    if (project?.studies.some(s => s.name === name)) {
+      return fail('study', `A study named "${name}" already exists; replay with a different name.`);
+    }
+    steps.push({ step: 'study', ok: true, detail: `The replayed study will be named "${name}".` });
+    let sourceFile: string;
+    try { sourceFile = resolveReference(store.root, journal.study.source); }
+    catch { return fail('source', 'The journal geometry source is not a safe project-relative path.'); }
+    try {
+      const revision = await fileRevision(sourceFile);
+      if (revision !== journal.study.source.revision) {
+        return fail('source', `The geometry file differs from the recorded revision ${journal.study.source.revision} (actual ${revision}); place the recorded file before replaying.`);
+      }
+    } catch (error) {
+      if (error instanceof Error && error.message.startsWith('The geometry file differs')) return fail('source', error.message);
+      return fail('source', `The geometry file is missing at ${sourceFile}; place the recorded file before replaying.`);
+    }
+    steps.push({ step: 'source', ok: true, detail: `Geometry matches revision ${journal.study.source.revision.slice(0, 12)}.` });
+    if (!journal.study.mesh) {
+      steps.push({ step: 'mesh', ok: true, detail: 'No attached mesh; the plan regenerates it.' });
+    } else {
+      let meshFile: string;
+      try { meshFile = resolveReference(store.root, journal.study.mesh); }
+      catch { return fail('mesh', 'The journal mesh reference is not a safe project-relative path.'); }
+      try {
+        const revision = await fileRevision(meshFile);
+        if (revision !== journal.study.mesh.revision) {
+          return fail('mesh', `The mesh file differs from the recorded revision ${journal.study.mesh.revision} (actual ${revision}); place the recorded file before replaying.`);
+        }
+      } catch (error) {
+        if (error instanceof Error && error.message.startsWith('The mesh file differs')) return fail('mesh', error.message);
+        return fail('mesh', `The mesh file is missing at ${meshFile}; place the recorded file before replaying.`);
+      }
+      steps.push({ step: 'mesh', ok: true, detail: `Mesh matches revision ${journal.study.mesh.revision.slice(0, 12)}.` });
+    }
+    if (!object(journal.study.meshing)) return fail('meshing', "The journal's mesh recipe is not a JSON object.");
+    steps.push({ step: 'meshing', ok: true, detail: 'The mesh recipe parses.' });
+    const caseSettings = journal.study.caseSettings;
+    if (!object(caseSettings)) return fail('case', "The journal's case settings are not a JSON object.");
+    const problemtypeId = (caseSettings as Record<string, unknown>).problemtypeId;
+    if (typeof problemtypeId !== 'string' || !BUILTIN_PROBLEMTYPES.some(pt => pt.decl.id === problemtypeId)) {
+      return fail('case', `The journal names no known problemtype (${JSON.stringify(problemtypeId)}).`);
+    }
+    if (problemtypeId !== journal.study.problemtypeId) {
+      return fail('case', 'The journal case settings disagree with its recorded problemtype.');
+    }
+    steps.push({ step: 'case', ok: true, detail: `Case settings for problemtype "${problemtypeId}".` });
+    if (!journal.plan.replayable) {
+      return fail('plan', journal.plan.reason ?? 'This plan is recorded, not replayed.');
+    }
+    const reuseMesh = !!journal.study.mesh;
+    try {
+      const meshing = JSON.parse(JSON.stringify(journal.study.meshing)) as Json;
+      const state = JSON.parse(JSON.stringify(caseSettings)) as Json;
+      const transient: Study = { id: randomUUID(), name, source: journal.study.source, meshing, caseSettings: state, runs: [],
+        ...(journal.study.parameters?.length ? { parameters: journal.study.parameters } : {}),
+        ...(journal.study.mesh ? { mesh: journal.study.mesh, meshSourceRevision: journal.study.source.revision,
+          meshOptionsRevision: fingerprint(meshing), caseMeshRevision: journal.study.mesh.revision } : {}) };
+      // The journal's sidecars are authoritative here: they are what the
+      // replay copies beside the source before building.
+      const plan = await this.buildPlanWithParameters(store, transient, reuseMesh, state,
+        undefined, undefined, journal.sidecars['.edits.json']);
+      const kinds = plan.built.tasks.map(t => t.kind);
+      if (kinds.join(',') !== journal.plan.kinds.join(',')) {
+        return fail('plan', `The rebuilt plan (${kinds.join(' → ')}) no longer matches the recorded shape (${journal.plan.kinds.join(' → ')}); export a fresh journal.`);
+      }
+      steps.push({ step: 'plan', ok: true, detail: `${kinds.length} tasks: ${kinds.join(' → ')}${plan.parameterNote ? ` ${plan.parameterNote}` : ''}; the preview is enqueued paused, nothing starts.` });
+    } catch (error) {
+      return fail('plan', error instanceof Error ? error.message : String(error));
+    }
+    return { steps, reuseMesh };
+  }
+  /** Read-only: the ordered replay steps plus the first mismatch, without writing anything. */
+  private async studyReplayPreview(args: Record<string, unknown>): Promise<unknown> {
+    const journal = parseStudyJournal(args.journal);
+    const name = typeof args.name === 'string' && args.name.trim() ? args.name.trim() : journal.study.name;
+    const checked = await this.checkJournalReplay(journal, name);
+    return { studyName: name, reuseMesh: checked.reuseMesh, kinds: journal.plan.kinds, runCount: 1,
+      steps: checked.steps, ...(checked.firstMismatch ? { firstMismatch: checked.firstMismatch } : { ready: true }) };
+  }
+  /**
+   * Headless `study replay`: validates a journal printed by
+   * `app__study_journal_export` against the target project, copies the source
+   * and its sidecars into `.kkss/sources/` beside the new study (the file it
+   * was read from is only ever read), and persists the rebuilt plan verbatim
+   * through the same `queue.enqueue` the interactive preview uses — paused,
+   * nothing started.
+   */
+  async headlessReplayDocument(raw: unknown, name?: string): Promise<{ studyId: string; studyName: string; tasks: Task[]; queuePlanRevision: string }> {
+    const journal = parseStudyJournal(raw);
+    const store = this.store();
+    const targetName = typeof name === 'string' && name.trim() ? name.trim() : journal.study.name;
+    if (!targetName) throw new Error('A replayed study needs a name.');
+    const checked = await this.checkJournalReplay(journal, targetName);
+    if (checked.firstMismatch) throw new Error(`Replay stopped at the ${checked.firstMismatch.step} step: ${checked.firstMismatch.finding}`);
+    const reuseMesh = checked.reuseMesh;
+    const sourceFile = resolveReference(store.root, journal.study.source);
+    const newId = randomUUID();
+    const directory = path.join(store.root, '.kkss', 'sources');
+    const target = path.join(directory, `${newId}${path.extname(sourceFile)}`);
+    await fs.mkdir(directory, { recursive: true });
+    const temp = `${target}.${randomUUID()}.tmp`;
+    try { await fs.copyFile(sourceFile, temp, fsConstants.COPYFILE_EXCL); await fs.rename(temp, target); }
+    catch (error) { await fs.rm(temp, { force: true }); throw error; }
+    for (const [suffix, content] of Object.entries(journal.sidecars)) {
+      await writeFileAtomic(`${target}${suffix}`, content);
+    }
+    const revision = await fileRevision(target);
+    if (revision !== journal.study.source.revision) {
+      throw new Error('The copied geometry differs from the recorded revision; nothing was persisted.');
+    }
+    const meshing = JSON.parse(JSON.stringify(journal.study.meshing)) as Json;
+    const caseSettings = JSON.parse(JSON.stringify(journal.study.caseSettings)) as Json;
+    const meshRef = journal.study.mesh ? reference(store.root, resolveReference(store.root, journal.study.mesh), journal.study.mesh.revision) : undefined;
+    const study: Study = { id: newId, name: targetName, source: reference(store.root, target, revision),
+      meshing, caseSettings, runs: [],
+      ...(journal.study.parameters?.length ? { parameters: journal.study.parameters } : {}),
+      ...(meshRef ? { mesh: meshRef, meshSourceRevision: revision, meshOptionsRevision: fingerprint(meshing), caseMeshRevision: meshRef.revision } : {}) };
+    const plan = await this.buildPlanWithParameters(store, study, reuseMesh, JSON.parse(JSON.stringify(caseSettings)) as Json);
+    if (plan.built.tasks.map(t => t.kind).join(',') !== journal.plan.kinds.join(',')) {
+      throw new Error('The rebuilt plan no longer matches the recorded shape; export a fresh journal.');
+    }
+    const queuePlanRevision = await this.queue.enqueue(store, plan.built.tasks, [study]);
+    await this.snapshot(); this.deps.changed();
+    return { studyId: study.id, studyName: targetName, tasks: plan.built.tasks, queuePlanRevision };
   }
   private async queuedTool(task: Task, name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const key = name.startsWith('cad__') ? 'cad' : 'mesh';
@@ -1648,7 +2181,11 @@ export class WorkflowService {
           settings: task.args.caseState ?? null, directory: `.kkss/runs/${task.runId}`, state: task.state, artifacts: receipt.artifacts,
           ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number'
             ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number } } : {}),
-          receipt, ...(receipt.outputFindings ? { outputFindings: receipt.outputFindings } : {}), ...(receipt.resources ? { resources: receipt.resources } : {}), ...(receipt.startedAt !== undefined ? { startedAt: receipt.startedAt } : {}), ...(receipt.finishedAt !== undefined ? { finishedAt: receipt.finishedAt } : {}) });
+          receipt, ...(receipt.outputFindings ? { outputFindings: receipt.outputFindings } : {}), ...((): { resources?: NonNullable<Run['resources']> } => {
+            const peak = this.peakRss.get(task.id);
+            const merged = peak === undefined ? receipt.resources : mergePeakResources(receipt.resources, peak, task.args.threads) ?? receipt.resources;
+            return merged ? { resources: merged } : {};
+          })(), ...(receipt.startedAt !== undefined ? { startedAt: receipt.startedAt } : {}), ...(receipt.finishedAt !== undefined ? { finishedAt: receipt.finishedAt } : {}) });
         p.activeStudyId = study.id; p.activeRunId = task.runId;
       }
     });
@@ -1886,37 +2423,62 @@ export class WorkflowService {
     }
 
     // Process-tree CPU time and RSS (trusted only with matching start time)
-    if (task.state === 'running' && process.platform !== 'win32') {
-      let pid: number | undefined;
-      let startedAt: number | undefined;
-      if (mpiDir) {
-        try {
-          const raw = JSON.parse(await fs.readFile(path.join(mpiDir, 'receipt.json'), 'utf8')) as { pid?: unknown; startedAt?: unknown };
-          if (typeof raw.pid === 'number') pid = raw.pid;
-          if (typeof raw.startedAt === 'number') startedAt = raw.startedAt;
-        } catch { /* ignore */ }
-      } else {
-        for (const entry of await fs.readdir(runDir, { withFileTypes: true }).catch(() => [])) {
-          if (!entry.isFile() || !entry.name.endsWith('.kratosrun.json')) continue;
-          try {
-            const parsed = parseRunJson(await fs.readFile(path.join(runDir, entry.name), 'utf8'));
-            if (parsed.sidecar?.pid && parsed.sidecar.startedAt) {
-              pid = parsed.sidecar.pid;
-              startedAt = parsed.sidecar.startedAt;
-              break;
-            }
-          } catch { /* ignore */ }
-        }
-      }
-      if (pid !== undefined && startedAt !== undefined) {
-        try {
-          const { stdout } = await promisify(execFile)('sh', ['-c', PS_TREE_COMMAND], { timeout: 3_000, maxBuffer: 2 * 1024 * 1024 });
-          const sampled = parsePsTree(stdout, pid, startedAt);
-          if (sampled) base.resources = sampled;
-        } catch { /* process exited or ps unavailable */ }
-      }
+    if (task.state === 'running') {
+      const sampled = await this.sampleLocalSolver(runDir, mpiDir);
+      if (sampled) base.resources = sampled;
     }
     return base;
+  }
+
+  /** Process-tree CPU/RSS of a local solve; the root PID is trusted only with its recorded start time. */
+  private async sampleLocalSolver(runDir: string, mpiDir: string | undefined): Promise<LiveProcessResources | undefined> {
+    let pid: number | undefined;
+    let startedAt: number | undefined;
+    if (mpiDir) {
+      try {
+        const raw = JSON.parse(await fs.readFile(path.join(mpiDir, 'receipt.json'), 'utf8')) as { pid?: unknown; startedAt?: unknown };
+        if (typeof raw.pid === 'number') pid = raw.pid;
+        if (typeof raw.startedAt === 'number') startedAt = raw.startedAt;
+      } catch { /* ignore */ }
+    } else {
+      for (const entry of await fs.readdir(runDir, { withFileTypes: true }).catch(() => [])) {
+        if (!entry.isFile() || !entry.name.endsWith('.kratosrun.json')) continue;
+        try {
+          const parsed = parseRunJson(await fs.readFile(path.join(runDir, entry.name), 'utf8'));
+          if (parsed.sidecar?.pid && parsed.sidecar.startedAt) {
+            pid = parsed.sidecar.pid;
+            startedAt = parsed.sidecar.startedAt;
+            break;
+          }
+        } catch { /* ignore */ }
+      }
+    }
+    if (pid === undefined || startedAt === undefined) return undefined;
+    try {
+      if (process.platform === 'win32') {
+        const { stdout } = await promisify(execFile)('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', WIN_TREE_SCRIPT.replace('%PID%', String(pid))], { timeout: 8_000, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
+        return parseWindowsProcessTree(stdout, pid, startedAt);
+      }
+      const { stdout } = await promisify(execFile)('sh', ['-c', PS_TREE_COMMAND], { timeout: 3_000, maxBuffer: 2 * 1024 * 1024 });
+      return parsePsTree(stdout, pid, startedAt);
+    } catch { return undefined; /* process exited or the sampler is unavailable */ }
+  }
+
+  /** Running peak resident set per local solve task, sampled on the queue tick. */
+  private peakRss = new Map<string, number>();
+  private async trackPeakRss(store: ProjectStore): Promise<void> {
+    if (this.deps.remote?.()) return;
+    const project = await store.read();
+    if (!project) return;
+    for (const task of project.queue.tasks) {
+      if (task.kind !== 'solve' || task.state !== 'running' || typeof task.args.runDirectory !== 'string') continue;
+      try {
+        const runDir = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.runDirectory, 'Run directory'), revision: '' });
+        const mpiDir = typeof task.args.mpiRanks === 'number' ? path.join(store.root, '.kkss', 'runs', task.runId, 'mpi') : undefined;
+        const sampled = await this.sampleLocalSolver(runDir, mpiDir);
+        if (sampled && sampled.rssBytes > (this.peakRss.get(task.id) ?? 0)) this.peakRss.set(task.id, sampled.rssBytes);
+      } catch { /* sampling is best effort */ }
+    }
   }
 
   tools(): AppTool[] {
@@ -1975,7 +2537,11 @@ export class WorkflowService {
           return { studyId: current.id, source: current.source };
         });
       }),
+      tool('study_journal_export', 'Record one study chain as a versioned journal: geometry reference and revision, CAD edit ops with the baked watermark, the sidecars beside the source, the mesh reference when the study has one, and the problemtype, case settings and single-study plan shape. Writes nothing.', { studyId: str }, ['studyId'], args => this.studyJournalExport(text(args, 'studyId'))),
+      tool('study_replay_preview', 'Read-only: validate a study journal against the selected project without writing anything. Returns the ordered replay steps and the first mismatch (missing or changed geometry/mesh, an existing study name, a sweep or restart plan that is recorded, not replayed). Replay into the source project is refused. Starting a replay stays a user action.', { journal: { type: 'object' }, name: { type: 'string' } }, ['journal'], args => this.studyReplayPreview(args)),
       tool('study_set_settings', 'Set a study’s meshing options or a case-state snapshot. Changing meshing options makes the attached mesh stale.', { studyId: str, meshing: { type: 'object' }, caseSettings: { type: ['object', 'null'] } }, ['studyId'], args => this.change(p => this.setStudySettings(p, text(args, 'studyId'), args))),
+      tool('study_parameters', 'Read-only: the study’s named parameters with resolved values and per-target status. Each parameter is a number or an expression over earlier parameters, bound to dotted caseSettings/meshing paths or CAD document variables. A binding whose target no longer exists is reported, never silently dropped.', { studyId: str }, ['studyId'], args => this.studyParametersRead(text(args, 'studyId'))),
+      tool('study_parameters_set', 'Preview, then with apply=true persist, a study’s named-parameter table as one revision-bound edit. Without apply this only previews: resolved values, old → new for every bound target, and the first mismatch. Applying needs expectedParametersRevision from the preview and refuses on any finding; CAD variables are never written to the model, only consumed at plan time through a private copy.', { studyId: str, parameters: { type: 'array' }, apply: { type: 'boolean' }, expectedParametersRevision: str }, ['studyId', 'parameters'], args => this.setStudyParameters(args)),
       tool('study_import_run', 'Import the attached mesh’s latest completed, failed or cancelled run as an immutable study snapshot; live and unverified orphaned runs are rejected.', { studyId: str }, ['studyId'], args => this.importRun(args)),
       tool('variants_create', 'Create up to 50 explicit study variants from a preview. This creates studies only; it does not queue or run a solve.', { studyId: str, reuseMesh: { type: 'boolean' }, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => this.change(p => {
         const reuseMesh = args.reuseMesh;
@@ -2073,7 +2639,7 @@ export class WorkflowService {
           if (typeof args.reuseMesh !== 'boolean' || !Array.isArray(args.rows) || args.rows.some(row => !object(row) || typeof row.name !== 'string' || !object(row.settings))) throw new Error('Choose mesh reuse and provide explicit variant rows.');
           return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
-      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
+      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths — or study parameter names, which apply to all of the parameter\'s targets — into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
         { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
           parameters: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', properties: { path: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} }, min: { type: 'number' }, max: { type: 'number' } }, required: ['path'], additionalProperties: false } },
           mode: { enum: ['grid', 'paired'] },
@@ -2225,13 +2791,22 @@ export class WorkflowService {
           if (!Array.isArray(iterates)) throw new Error('iterates must be an array.');
           return nextIterate(iterates, spec);
         }),
-      tool('goal_seek_iterates', 'Read-only: the goal-seek iterates already solved in a study\'s variant group (parent plus children), in creation order. For each study: x is the number at the dotted parameterPath of its caseSettings, y the value of the saved quantity matching the exact definition (field, kind, component, region, reduction, unit and, when given, time) on its latest run, only while that quantity\'s result revision is current; y is null when absent, never 0 or inferred; converged is the solver monitor verdict behind the run (false means the value is not established). start is the selected study\'s current parameter value or null. Feed iterates and start to app__goal_seek_next. Writes nothing.',
+      tool('goal_seek_iterates', 'Read-only: the goal-seek iterates already solved in a study\'s variant group (parent plus children), in creation order. For each study: x is the value of the named study parameter (when the study defines it) or the number at the dotted parameterPath of its caseSettings, y the value of the saved quantity matching the exact definition (field, kind, component, region, reduction, unit and, when given, time) on its latest run, only while that quantity\'s result revision is current; y is null when absent, never 0 or inferred; converged is the solver monitor verdict behind the run (false means the value is not established). start is the selected study\'s current parameter value or null. Feed iterates and start to app__goal_seek_next. Writes nothing.',
         { studyId: str, parameterPath: str, field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: str, region: str, reduction: str, unit: str, time: { type: 'number' } },
         ['studyId', 'parameterPath', 'field', 'kind', 'component', 'region', 'reduction', 'unit'], async args => {
           const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
           const selected = this.study(project, text(args, 'studyId')), parent = selected.parentId ? project.studies.find(s => s.id === selected.parentId) : selected;
           if (!parent) throw new Error('The parent study is missing; relink the variant group first.');
           const dotted = text(args, 'parameterPath');
+          // A swept name is a study parameter when the study defines it, else
+          // a dotted case-settings path — the same precedence the sweep
+          // preview uses, resolved per study of the group.
+          const parameterValueAt = async (study: Study): Promise<{ found: boolean; value: number | null }> => {
+            if (!(study.parameters ?? []).some(p => p.name === dotted)) return { found: false, value: null };
+            const { values } = resolveParameterValues(study.parameters ?? []);
+            const value = values[dotted];
+            return { found: true, value: typeof value === 'number' && Number.isFinite(value) ? value : null };
+          };
           const numberAt = (study: Study): number | null => {
             let current: unknown = study.caseSettings;
             for (const part of dotted.split('.')) {
@@ -2240,11 +2815,15 @@ export class WorkflowService {
             }
             return typeof current === 'number' && Number.isFinite(current) ? current : null;
           };
+          const valueAt = async (study: Study): Promise<number | null> => {
+            const param = await parameterValueAt(study);
+            return param.found ? param.value : numberAt(study);
+          };
           const wantTime = typeof args.time === 'number' ? args.time : undefined;
           const iterates: { x: number; y: number | null; state: Iterate['state']; converged: boolean | null }[] = [];
           const skipped: string[] = [];
           for (const study of [parent, ...project.studies.filter(s => s.parentId === parent.id)]) {
-            const x = numberAt(study), run = study.runs[study.runs.length - 1];
+            const x = await valueAt(study), run = study.runs[study.runs.length - 1];
             if (x === null || !run) { skipped.push(study.name); continue; }
             let y: number | null = null;
             let converged: boolean | null = null;
@@ -2259,7 +2838,7 @@ export class WorkflowService {
             const state: Iterate['state'] = run.state === 'succeeded' ? 'succeeded' : run.state === 'failed' ? 'failed' : run.state === 'cancelled' ? 'cancelled' : 'uncertain';
             iterates.push({ x, y, state, converged });
           }
-          return { start: numberAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
+          return { start: await valueAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
       tool('study_next_step', 'Read-only: the geometry → mesh → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();

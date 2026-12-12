@@ -94,6 +94,7 @@ export async function readiness(root: string, study: Study): Promise<Record<stri
 }
 export function duplicateStudy(source: Study, name: string, reuseMesh: boolean, settings: Json = source.caseSettings): Study {
   return { id: randomUUID(), name, parentId: source.id, source: structuredClone(source.source),
+    ...(source.parameters ? { parameters: structuredClone(source.parameters) } : {}),
     meshing: structuredClone(source.meshing), caseSettings: structuredClone(settings), runs: [],
     ...(reuseMesh ? { mesh: source.mesh && structuredClone(source.mesh), meshSourceRevision: source.meshSourceRevision, meshOptionsRevision: source.meshOptionsRevision, caseMeshRevision: source.caseMeshRevision,
       ...(source.handoff ? { handoff: structuredClone(source.handoff) } : {}) } : {}) };

@@ -107,6 +107,7 @@ import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
 import { runHeadlessPlanCli } from "./headless/studyPlanCli";
 import { runHeadlessEnqueueCli } from "./headless/studyEnqueueCli";
+import { runHeadlessReplayCli } from "./headless/studyReplayCli";
 
 // Must happen before app is ready.
 registerSchemes();
@@ -2527,12 +2528,13 @@ app.on("window-all-closed", () => {
 
 app.on("quit", () => { if (headlessExitCode) process.exitCode = headlessExitCode; });
 
-// `kkss --headless study (run|plan|enqueue)`: run once, print the JSON report, exit with its code.
+// `kkss --headless study (run|plan|enqueue|replay)`: run once, print the JSON report, exit with its code.
 if (headlessCli) {
   void app.whenReady().then(async () => {
     if (!headlessCli.ok) { console.error(headlessCli.error); app.exit(3); return; }
     const code = headlessCli.options.command === "plan" ? await runHeadlessPlanCli(headlessCli.options, __dirname)
       : headlessCli.options.command === "enqueue" ? await runHeadlessEnqueueCli(headlessCli.options, __dirname)
+      : headlessCli.options.command === "replay" ? await runHeadlessReplayCli(headlessCli.options, __dirname)
       : await runHeadlessStudyCli(headlessCli.options, __dirname);
     app.exit(code);
   });

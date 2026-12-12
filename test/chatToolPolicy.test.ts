@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 114 cad + 70 mesh tools + 4 in-process mcp__ tools + 45 app__ tools
+    // 114 cad + 70 mesh tools + 4 in-process mcp__ tools + 49 app__ tools
     // + 110 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(355);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(359);
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
     expect(TOOL_ACCESS.app__messages_tail).toBe("read");
@@ -270,7 +270,7 @@ describe("the table itself", () => {
     // mesh 5.44.0 headless rendering: always writes its PNG, never scoped.
     expect(TOOL_ACCESS.mesh__view_render).toBe("write");
     expect(meta).toHaveLength(4);
-    expect(app).toHaveLength(45);
+    expect(app).toHaveLength(49);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
     expect(kratos).toHaveLength(110);
     const pdf = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("pdf__"));
@@ -451,6 +451,7 @@ describe("the table itself", () => {
       "app__study_import_handoff",
       "app__study_import_run",
       "app__study_open",
+      "app__study_parameters_set",
       "app__study_region_rename",
       "app__study_relink_reference",
       "app__study_relink_source",

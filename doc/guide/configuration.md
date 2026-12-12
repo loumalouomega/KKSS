@@ -252,13 +252,19 @@ It takes no single-instance lock and writes no `state.json`, so it can run besid
 
 `study enqueue` takes only `--plan` (the fingerprint `study plan` printed — required, so the fingerprint lands in CI logs as the acknowledgment), `--settings`, `--output` and `--user-data-dir`. It refuses an edited document, a fingerprint mismatch, or a study that changed since the plan was printed, and reports the queue's new plan revision for `study run --plan`. Exit codes follow the table below: `0` for a printed document or a persisted plan, `4` for any refusal, `3` for bad usage.
 
+### Headless study replay
+
+`kkss --headless study replay <project> <journal-file> [--name <study>] [options]` rebuilds one study from a journal `app__study_journal_export` printed and persists the rebuilt plan in the paused queue — nothing is started. Every replay step is validated before anything runs: the journal shape, replay into the source project (refused — duplicate the study there instead), the replayed study name, the geometry file's bytes against the recorded revision, the mesh file's bytes when the study has one, the mesh recipe, the case settings and problemtype, and the rebuilt plan against the recorded shape (task kinds in order, one run). A geometry-sweep row or a continued study is recorded but not replayed. Place the recorded geometry (and mesh, when the study has one) at the same project-relative path before replaying. The source and its sidecars are copied into the new project's `.kkss/sources/` beside the new study (the file they were read from is only ever read); the rebuilt study and its paused plan are persisted through the same `queue.enqueue` the interactive preview uses. Resume with `study run --plan <queue revision>`.
+
+`study replay` takes only `--name` (to replay under a different study name than the recorded one), `--settings`, `--output` and `--user-data-dir`. It refuses with the failed step named, and reports the new study id and the queue's plan revision. An attached-mesh study replays by verifying and reusing the mesh; a study recorded without one regenerates it through the queue's mesh task.
+
 | Exit code | Meaning |
 | --- | --- |
 | `0` | `ok` (run: every task `succeeded` — this is not numerical convergence; read each run's `convergence`; plan: the document; enqueue: the plan is persisted, paused) |
 | `1` | `failed`: a task failed, was blocked or refused by validation |
 | `2` | `uncertain`: a task ended `uncertain` (never retried automatically) |
 | `3` | `options`: bad usage, or the folder holds no KKSS project |
-| `4` | `refused`: no persisted plan, a `--plan` mismatch, an edited plan document, drift since the preview, or the queue refused the plan |
+| `4` | `refused`: no persisted plan, a `--plan` mismatch, an edited plan document, drift since the preview, a failed replay step, or the queue refused the plan |
 | `5` | `timedOut` |
 | `6` | `notConverged`: succeeded, but `--require-converged` was not met |
 | `7` | `cancelled`: the only tasks that did not succeed were cancelled |
@@ -444,14 +450,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 45 | 19 | 26 | 0 |
+| `app` | 49 | 22 | 27 | 0 |
 | `cad` | 114 | 51 | 63 | 59 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 70 | 25 | 45 | 35 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (45)</summary>
+<details><summary><code>app</code> (49)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -486,13 +492,17 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_duplicate` | write | — |
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |
+| `app__study_journal_export` | read | — |
 | `app__study_list` | read | — |
 | `app__study_next_step` | read | — |
 | `app__study_open` | write | — |
+| `app__study_parameters` | read | — |
+| `app__study_parameters_set` | write | — |
 | `app__study_region_references` | read | — |
 | `app__study_region_rename` | write | — |
 | `app__study_relink_reference` | write | — |
 | `app__study_relink_source` | write | — |
+| `app__study_replay_preview` | read | — |
 | `app__study_select` | write | — |
 | `app__study_set_settings` | write | — |
 | `app__variants_compare` | read | — |
