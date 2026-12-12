@@ -168,7 +168,7 @@ const planGeometrySweepButton = document.getElementById("study-plan-geometry-swe
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
-let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | undefined;
+let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
 let selectedRunId: string | undefined;
@@ -254,7 +254,8 @@ function workflowCall(tool: string, args: Record<string, unknown>, keepReview = 
   workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
-    : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview" : undefined;
+    : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
+    : tool === "study_parameters_set" && args.apply !== true ? "parameters-preview" : undefined;
   workflowPending = true; form.setBusy(true);
   workflowError.hidden = true;
   api.post({ type: "workflow", tool: `app__${tool}`, args });
@@ -409,6 +410,18 @@ document.getElementById("study-set-case")!.addEventListener("click", () => {
 });
 document.getElementById("study-import-run")!.addEventListener("click", () => {
   if (selectedStudy) workflowCall("study_import_run", { studyId: selectedStudy.id });
+});
+let pendingParameters: { studyId: string; parameters: unknown } | undefined;
+document.getElementById("study-parameters")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Study parameters"), [
+    { name: "parameters", label: t("Parameters as a JSON list of {name, expression, targets} (targets: {kind: caseSettings|meshing, path} or {kind: cadVariable, name}):"), value: "[]", multiline: true },
+  ], values => {
+    let parsed: unknown;
+    try { parsed = JSON.parse(values.parameters); } catch { throw new Error(t("Enter a JSON array.")); }
+    pendingParameters = { studyId: study.id, parameters: parsed };
+    workflowCall("study_parameters_set", { studyId: study.id, parameters: parsed });
+  });
 });
 for (const [id, tool] of [["study-review-run", "run_review"], ["study-export-review", "run_review_export"]] as const) {
   (document.getElementById(id) as HTMLButtonElement).addEventListener("click", () => {
@@ -943,6 +956,28 @@ api.onMessage((raw) => {
         t("Move {0} reference(s) from {1} to {2} in this study's case settings? Names only: the mesh is not changed.", {0: String(preview.wouldChange), 1: rename.from, 2: rename.to}),
         () => workflowCall("study_region_rename", { ...request, apply: true, expectedSettingsRevision: preview.settingsRevision }));
       (document.getElementById("run-review") as HTMLElement).textContent = t("{0} reference(s) would change.", {0: String(preview.wouldChange ?? 0)});
+      return;
+    }
+    if (workflowAction === "parameters-preview" && value && typeof value === "object" && pendingParameters) {
+      workflowAction = undefined;
+      const preview = value as { applied?: boolean; rows?: { parameter: string; expression: string; value: number | null; target: { kind: string; path?: string; name?: string }; oldValue?: number; status: string }[]; findings?: { message: string }[]; wouldChange?: number; proposedRevision?: string };
+      const request = pendingParameters; pendingParameters = undefined;
+      const describe = (row: NonNullable<typeof preview.rows>[number]): string =>
+        row.target.kind === "cadVariable" ? t("CAD variable {0}", {0: row.target.name ?? ""})
+        : `${row.target.kind === "meshing" ? t("mesh options") : t("case settings")} ${row.target.path ?? ""}`;
+      const lines = (preview.rows ?? []).map(row =>
+        `${row.parameter} = ${row.value === null ? "?" : String(row.value)} → ${describe(row)}` +
+        (row.status === "unchanged" ? t(" (already {0})", {0: String(row.oldValue)})
+          : row.status === "applied" ? `: ${String(row.oldValue)} → ${String(row.value)}` : ` (${row.status})`));
+      const review = document.getElementById("run-review") as HTMLElement;
+      if (preview.findings?.length) {
+        review.textContent = t("Study parameters:\n{0}\n{1}", {0: lines.join("\n"), 1: preview.findings.map(f => f.message).join("\n")});
+        return;
+      }
+      if (preview.proposedRevision && preview.wouldChange) confirmAction(t("Apply parameters"),
+        t("Study parameters:\n{0}\n\nApply these bindings as one revision-bound edit? CAD variables are never written to the model.", {0: lines.join("\n")}),
+        () => workflowCall("study_parameters_set", { studyId: request.studyId, parameters: request.parameters, apply: true, expectedParametersRevision: preview.proposedRevision }));
+      review.textContent = t("Study parameters:\n{0}", {0: lines.join("\n") || t("No parameters.")});
       return;
     }
     if (workflowAction === "queue-preview" && value && typeof value === "object") {

@@ -33,7 +33,7 @@ export const EXIT_NAMES: Record<number, string> = {
 };
 const exitName = (code: number): string => EXIT_NAMES[code] ?? "failed";
 
-export type HeadlessCommand = "run" | "plan" | "enqueue";
+export type HeadlessCommand = "run" | "plan" | "enqueue" | "replay";
 
 export interface CliOptions {
   command: HeadlessCommand;
@@ -62,27 +62,32 @@ export interface CliOptions {
   onNotConverged?: "hold" | "continue";
   /** `study plan` only: stop an active solve when a guard fires (JSON: wallClockSeconds, divergence, plateau). */
   guards?: RunGuards;
+  /** `study replay` only: the journal `app__study_journal_export` printed. */
+  journalFile?: string;
+  /** `study replay` only: override the recorded study name. */
+  name?: string;
   /** `study enqueue` only: the plan document `study plan` printed. */
   documentFile?: string;
 }
 
 export type ParseResult = { ok: true; options: CliOptions } | { ok: false; error: string };
 
-const VALUE_FLAGS = new Set(["--study", "--plan", "--timeout", "--settings", "--python", "--output", "--user-data-dir", "--on-prompt", "--sweep", "--on-not-converged", "--guards"]);
+const VALUE_FLAGS = new Set(["--study", "--plan", "--timeout", "--settings", "--python", "--output", "--user-data-dir", "--on-prompt", "--sweep", "--on-not-converged", "--guards", "--name"]);
 const BOOL_FLAGS = new Set(["--no-review", "--require-converged", "--stale-only", "--fresh-mesh"]);
 const DEFAULT_TIMEOUT_SECONDS = 24 * 3600;
 
 const RUN_USAGE = "Usage: kkss --headless study run <project> [--study <id>] [--plan <revision>] [--timeout <seconds>] [--settings <state.json>] [--python <path>] [--on-prompt deny] [--output <file>] [--no-review] [--require-converged] [--user-data-dir <dir>]";
 const PLAN_USAGE = "Usage: kkss --headless study plan <project> --study <id> [--stale-only] [--fresh-mesh] [--sweep <file>] [--on-not-converged hold|continue] [--guards <json>] [--settings <state.json>] [--python <path>] [--output <file>] [--user-data-dir <dir>]";
 const ENQUEUE_USAGE = "Usage: kkss --headless study enqueue <project> <plan-file> --plan <fingerprint> [--settings <state.json>] [--output <file>] [--user-data-dir <dir>]";
+const REPLAY_USAGE = "Usage: kkss --headless study replay <project> <journal-file> [--name <study>] [--settings <state.json>] [--output <file>] [--user-data-dir <dir>]";
 
 /** `undefined` when argv is not a headless command at all; a failed parse says what to fix. */
 export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefined {
   const at = argv.indexOf("--headless");
   if (at < 0) return undefined;
   const rest = argv.slice(at + 1);
-  if (rest[0] !== "study" || (rest[1] !== "run" && rest[1] !== "plan" && rest[1] !== "enqueue"))
-    return { ok: false, error: `Usage: kkss --headless study (run|plan|enqueue) … (${RUN_USAGE}; ${PLAN_USAGE}; ${ENQUEUE_USAGE})` };
+  if (rest[0] !== "study" || (rest[1] !== "run" && rest[1] !== "plan" && rest[1] !== "enqueue" && rest[1] !== "replay"))
+    return { ok: false, error: `Usage: kkss --headless study (run|plan|enqueue|replay) … (${RUN_USAGE}; ${PLAN_USAGE}; ${ENQUEUE_USAGE}; ${REPLAY_USAGE})` };
   const command = rest[1] as HeadlessCommand;
   const positional: string[] = [];
   const values = new Map<string, string>();
@@ -105,6 +110,7 @@ export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefin
     if (positional.length !== 1) return { ok: false, error: `Give exactly one project folder. ${PLAN_USAGE}` };
     if (!values.has("--study")) return { ok: false, error: `--study <id> is required to plan. ${PLAN_USAGE}` };
     if (values.has("--plan")) return { ok: false, error: `--plan names an already-persisted revision; a plan prints a fresh fingerprint instead. ${PLAN_USAGE}` };
+    if (values.has("--name")) return { ok: false, error: `--name belongs to study replay, not study plan. ${PLAN_USAGE}` };
     if (values.has("--timeout") || flags.has("--no-review") || flags.has("--require-converged"))
       return { ok: false, error: `A plan prints a document and starts nothing; --timeout/--no-review/--require-converged belong to study run. ${PLAN_USAGE}` };
     const onPrompt = values.get("--on-prompt") ?? "deny";
@@ -145,7 +151,7 @@ export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefin
   if (command === "enqueue") {
     if (positional.length !== 2) return { ok: false, error: `Give the project folder and the plan document study plan printed. ${ENQUEUE_USAGE}` };
     if (!values.has("--plan")) return { ok: false, error: `--plan <fingerprint> (the fingerprint study plan printed) is required to persist a plan. ${ENQUEUE_USAGE}` };
-    if (values.has("--study") || values.has("--sweep") || values.has("--on-not-converged") || values.has("--guards") || values.has("--timeout") || values.has("--python") || flags.size)
+    if (values.has("--study") || values.has("--sweep") || values.has("--on-not-converged") || values.has("--guards") || values.has("--timeout") || values.has("--python") || values.has("--name") || flags.size)
       return { ok: false, error: `study enqueue takes only --plan, --settings, --output and --user-data-dir. ${ENQUEUE_USAGE}` };
     const onPrompt = values.get("--on-prompt") ?? "deny";
     if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
@@ -166,14 +172,37 @@ export function parseHeadlessCli(argv: readonly string[]): ParseResult | undefin
       },
     };
   }
+  if (command === "replay") {
+    if (positional.length !== 2) return { ok: false, error: `Give the project folder and the journal file app__study_journal_export printed. ${REPLAY_USAGE}` };
+    if (values.has("--study") || values.has("--sweep") || values.has("--on-not-converged") || values.has("--guards") || values.has("--timeout") || values.has("--python") || values.has("--plan") || flags.size)
+      return { ok: false, error: `study replay takes only --name, --settings, --output and --user-data-dir. ${REPLAY_USAGE}` };
+    const onPrompt = values.get("--on-prompt") ?? "deny";
+    if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
+    return {
+      ok: true,
+      options: {
+        command,
+        project: positional[0],
+        journalFile: positional[1],
+        ...(values.has("--name") ? { name: values.get("--name") } : {}),
+        timeoutSeconds: DEFAULT_TIMEOUT_SECONDS,
+        ...(values.has("--settings") ? { settings: values.get("--settings") } : {}),
+        ...(values.has("--output") ? { output: values.get("--output") } : {}),
+        onPrompt: "deny",
+        review: true,
+        requireConverged: false,
+        ...(values.has("--user-data-dir") ? { userDataDir: values.get("--user-data-dir") } : {}),
+      },
+    };
+  }
   if (positional.length !== 1) return { ok: false, error: "Give exactly one project folder." };
   const onPrompt = values.get("--on-prompt") ?? "deny";
   if (onPrompt !== "deny") return { ok: false, error: `--on-prompt only accepts deny, not ${onPrompt}.` };
   const timeoutText = values.get("--timeout");
   const timeout = timeoutText === undefined ? DEFAULT_TIMEOUT_SECONDS : Number(timeoutText);
   if (!Number.isFinite(timeout) || timeout <= 0 || timeout > 30 * 24 * 3600) return { ok: false, error: "--timeout must be a positive number of seconds (at most 30 days)." };
-  if (values.has("--sweep") || values.has("--on-not-converged") || values.has("--guards") || flags.has("--stale-only") || flags.has("--fresh-mesh"))
-    return { ok: false, error: `--sweep/--stale-only/--fresh-mesh/--on-not-converged/--guards belong to study plan, not study run. ${RUN_USAGE}` };
+  if (values.has("--sweep") || values.has("--on-not-converged") || values.has("--guards") || values.has("--name") || flags.has("--stale-only") || flags.has("--fresh-mesh"))
+    return { ok: false, error: `--sweep/--stale-only/--fresh-mesh/--on-not-converged/--guards/--name belong to study plan or study replay, not study run. ${RUN_USAGE}` };
   return {
     ok: true,
     options: {

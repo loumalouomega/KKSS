@@ -56,7 +56,7 @@ const record = (v: unknown): v is Record<string, unknown> =>
 
 /** The revision `enqueuePreview` binds a preview to: the study's live inputs. */
 export function studyRevisionOf(study: Study): string {
-  return fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings });
+  return fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null });
 }
 
 /** Approval fingerprint: tasks (+ new studies + host). Tasks already carry ids, so fresh ids mean a fresh fingerprint. */

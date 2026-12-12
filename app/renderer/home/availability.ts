@@ -52,6 +52,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-plan-geometry-sweep"] = study(runtime);
   // Rebuild stale previews against the selected study, so it needs one.
   out["study-rebuild-stale"] = study(undefined);
+  out["study-parameters"] = study(undefined);
 
   out["study-open-geometry"] = study(s.states.geometry === "ready" ? undefined : "geometryNotReady");
   out["study-open-mesh"] = study(meshReady ? undefined : "meshNotReady");
