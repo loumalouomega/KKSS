@@ -668,6 +668,8 @@ export class CadHost {
    *  replayed against the loaded body. Read from the sidecar and advanced by
    *  File ▸ Save (`saveDocument`) or by another process (`cad__save_model`). */
   private currentBakedThrough = 0;
+  /** A File ▸ Save bake committed in this session (reset with the document). */
+  private bakedThisSession = false;
   private currentParts: Part[] = [];
   private currentLayers: Layer[] = [];
   /** Never-recycled `layer-N` allocation counter, persisted in the sidecar. */
@@ -1149,6 +1151,7 @@ export class CadHost {
       this.currentBakedThrough = before;
       throw err;
     }
+    this.bakedThisSession = true;
   }
 
   /** Persists and posts whichever of Parts/annotations/layers a save's rebind changed. */
@@ -1226,6 +1229,7 @@ export class CadHost {
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
+    this.bakedThisSession = false;
     this.currentParts = [];
     this.currentLayers = [];
     this.currentLayersNextId = 0;
@@ -3641,7 +3645,11 @@ export class CadHost {
       // epoch-guarded; `cadPreview.showStepColors: false` opts out.
       if (effectiveFormat === "step") {
         const wanted = stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false;
-        if (!wanted || ops.length > 0) {
+        // Never on the reload that follows a File ▸ Save bake: a second STEPCAF
+        // read in the same OCCT instance right after the save's STEP write is the
+        // known kernel SIGSEGV on the reload after a second save (CI cad-save),
+        // the same crash `deferAssemblyTree: false` works around above.
+        if (!wanted || ops.length > 0 || this.bakedThisSession) {
           this.post({ type: "faceColours", colours: [] });
         } else {
           // Awaited, not fire-and-forget: the read shares the one OCCT
