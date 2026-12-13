@@ -69,6 +69,16 @@ Post-Processing uses the same layout as [Pre-Processing](/guide/cad-mode#reading
 
 > The viewer's toolbar is **Reset · Pan · Quality · Field · Find · Inspect · Plots · Selection · View ▾ · Advanced ▾**: display toggles and Screenshot/Record live in **View ▾**; analysis/export/camera tools live in **Advanced ▾**. Clip is in the nav card. KKSS hides the extension's File pill and exposes file actions in the native **File** menu, including Import Mesh, grouped exports, Scientific Plot Builder, Save/Load Problem, Export Data Table and Pack Time Series. Undo/Redo live in the **Edit** menu (`Ctrl+Z` / `Ctrl+Shift+Z`), routed by focus: a text field gets the text undo, the viewer's operation history gets the mesh undo — the item names the operation and is disabled when there is nothing to undo.
 
+### Mesh Preview 5.45 additions (meshio++ 21.1.0)
+
+- **Rust core in the viewer.** The Quality panel, Mesh-size panel and Face-normals defects run the same WebAssembly kernels the host uses (`media/mdpa-core/`, fetched once per page); a missing or refused module silently keeps the TypeScript path.
+- **Worst-cell navigation and sliver collapse.** Each quality metric card steps through its worst elements (◂ Previous / Next ▸); **Collapse slivers** (sidebar form, command line, `mesh_transform` `collapseSlivers`) collapses elements below a fraction of the median by their shortest edge and refuses, counting them, any collapse that would invert a neighbour.
+- **Apply displacement** (Mesh Modification, `applyDisplacement`, `mesh_transform`): moves every node by a scale times a chosen Nodal vector field — a node missing from the field is refused by name.
+- **Virtual strain gauge**, **colour range from the field histogram**, **Follow this node** and an **Undeformed outline** for the Deformed mode; **view templates** listed in the View menu.
+- **Run guards.** Tracked runs can stop themselves on a wall-clock limit, a divergence watchdog or a plateau of every saved monitor (**Settings ▸ Kratos**, or `case_run` `guards`); a guard stop reads *cancelled* with the guard named, never *converged*. Runs started from a terminal with a generated driver are adopted too.
+- **Medit solutions and OpenSCAD.** `.sol`/`.solb` open through their sibling `.mesh`/`.meshb` (and `mesh_convert` `meditSol: true` writes the companion); `.csg` opens as the solid's triangulation through the full meshio++ artifact (a `.scad` script stays CAD-only).
+- Also: a suggested end time from the flow-through time, Rayleigh α/β helper and a time-step table in the dynamic group, and one monitor plotted against another (assistant `plot_preset` `monitorPair`).
+
 ### Mesh Preview 5.44 additions (meshio++ 21.0.0 → 21.0.1)
 
 - **Rule-defined SubModelParts that survive remeshing.** **New SubModelPart from set** on a predicate set (formula, field window, property or quality) keeps its rule beside the mesh in `<stem>.kratosrules.json` and re-derives membership after every topology-changing operation and reload; `mesh_info` lists each rule with live counts. An empty rule restores the last ids and is flagged; `case_validate` reports it as an error and `case_generate` refuses.

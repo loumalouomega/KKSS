@@ -9,28 +9,47 @@
  * rewriting the served page.
  *
  * Two properties are defended here. First, vtk.js is the untouched default:
- * with it selected the served page must be byte-for-byte the generated one, and
- * the CSP must gain nothing (upstream's "nothing weakens the default"). Second,
- * VTK-wasm's widening must be exactly what `webviewChrome.buildCsp` does — one
- * `'wasm-unsafe-eval'`, never `'unsafe-eval'` — since a rewrite that quietly
- * widened more would be a CSP regression the generated page cannot show.
+ * with it selected the served page must be byte-for-byte the generated one
+ * (mesh 5.45.0 made `'wasm-unsafe-eval'` unconditional, so the generated CSP
+ * already carries it and the rewrite must not touch the CSP at all). Second,
+ * the CSP must never contain `'unsafe-eval'` — a rewrite that quietly widened
+ * it would be a CSP regression the generated page cannot show.
  */
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { applyLocale, applyRenderer, applyRibbon, rendererAssetsPresent, rendererDecision } from "../app/main/mesh/rendererPage";
+import { applyLocale, applyMdpaCore, applyRenderer, applyRibbon, rendererAssetsPresent, rendererDecision } from "../app/main/mesh/rendererPage";
 
 /** A stand-in for the generated page: the anchors the rewrite relies on. The
  *  body is emitted BARE by `tools/webviewMarkup.ts`, which is the case that has
  *  to work; a tagged one is covered too, since that is what upstream emits. */
 const PAGE = [
-  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src kkss: https: data: blob:; style-src kkss: \'unsafe-inline\'; script-src kkss:; worker-src blob:; connect-src kkss: blob: data:" />',
+  '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src kkss: https: data: blob:; style-src kkss: \'unsafe-inline\'; script-src kkss: \'wasm-unsafe-eval\'; worker-src blob:; connect-src kkss: blob: data:" />',
   "<body>",
   '<div id="app"></div>',
 ].join("\n");
 
 const TAGGED_PAGE = PAGE.replace("<body>", '<body data-theme="dark">');
+
+describe("applyMdpaCore", () => {
+  it("is the identity without the staged webview core", () => {
+    expect(applyMdpaCore(PAGE, false)).toBe(PAGE);
+  });
+
+  it("carries data-mdpa-core-base the way buildPreviewHtml does, beside the renderer attributes", () => {
+    expect(applyMdpaCore(PAGE, true)).toContain('<body data-mdpa-core-base="./mdpa-core">');
+    expect(applyMdpaCore(TAGGED_PAGE, true)).toContain('<body data-theme="dark" data-mdpa-core-base="./mdpa-core">');
+    const both = applyMdpaCore(applyRenderer(PAGE, { renderer: "vtkwasm", base: "./vtk-wasm" }), true);
+    expect(both).toContain('data-renderer="vtkwasm" data-vtk-wasm-base="./vtk-wasm" data-mdpa-core-base="./mdpa-core"');
+    // The CSP is not this function's business.
+    expect(both.match(/wasm-unsafe-eval/g)).toHaveLength(1);
+  });
+
+  it("fails loudly when the body anchor is gone", () => {
+    expect(() => applyMdpaCore("<html></html>", true)).toThrow(/<body>/);
+  });
+});
 
 describe("applyLocale", () => {
   const LOCALE_PAGE =
@@ -94,8 +113,9 @@ describe("applyRenderer", () => {
     expect(applyRenderer(TAGGED_PAGE, { renderer: "vtkwasm", base: "./vtk-wasm" })).toContain(
       '<body data-theme="dark" data-renderer="vtkwasm" data-vtk-wasm-base="./vtk-wasm">'
     );
-    // buildCsp's one addition, and nothing else.
+    // The CSP is left exactly as generated: one wasm token, never a second one.
     expect(html).toContain("script-src kkss: 'wasm-unsafe-eval'");
+    expect(html.match(/wasm-unsafe-eval/g)).toHaveLength(1);
     expect(html).not.toContain("'unsafe-eval'");
     expect(html).toContain("connect-src kkss: blob: data:");
   });
@@ -107,7 +127,7 @@ describe("applyRenderer", () => {
     const html = applyRenderer(PAGE, { renderer: "vtkjs", fallbackReason: "assets-missing" });
     expect(html).toContain('data-renderer-fallback="assets-missing"');
     expect(html).not.toContain('data-renderer="vtkwasm"');
-    expect(html).not.toContain("wasm-unsafe-eval");
+    expect(html.match(/wasm-unsafe-eval/g)).toHaveLength(1);
   });
 
   it("fails loudly rather than silently serving the default", () => {
@@ -123,12 +143,6 @@ describe("applyRenderer", () => {
         base: "./vtk-wasm",
       }),
     ).toThrow(/<body>/);
-    expect(() =>
-      applyRenderer('<meta content="default-src \'none\'" /><body data-theme="dark">', {
-        renderer: "vtkwasm",
-        base: "./vtk-wasm",
-      }),
-    ).toThrow(/script-src/);
   });
 });
 

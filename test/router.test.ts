@@ -150,18 +150,37 @@ describe("modeForFile", () => {
     }
   });
 
-  it("routes the OpenSCAD formats to cad mode, on the occt strategy", () => {
+  it("routes the OpenSCAD formats on the occt strategy, with .csg shared since mesh 5.45.0", () => {
     // cad 1.12.0. `.csg` is OpenSCAD's fully evaluated form, built kernel-side
-    // into an opaque base shape; `.scad` is converted to it on open by a
-    // user-installed openscad binary. The strategy matters as much as the mode:
-    // "meshio" would send them to post mode, which cannot read either.
-    for (const f of ["a.csg", "a.scad", "A.CSG", "A.SCAD"]) {
+    // into an opaque base shape; `.scad` is converted to it on open by the WASM
+    // port or a user-installed openscad binary. The strategy matters as much as
+    // the mode: "meshio" would send them to post mode, which cannot read a
+    // `.scad` script at all.
+    for (const f of ["a.scad", "A.SCAD"]) {
       expect(routeFile(f)?.strategy).toBe("occt");
       expect(modeForFile(f, "cad")).toBe("cad");
       expect(modeForFile(f, "mesh")).toBe("cad");
     }
+    // meshio++ 21.1.0 (mesh 5.45.0) reads `.csg` through the full artifact, so
+    // it is now a shared format like .step: cad keeps the occt strategy, which
+    // lets the ACTIVE mode win — a mesh tab opens it as a skin, CAD as a solid.
+    for (const f of ["a.csg", "A.CSG"]) {
+      expect(routeFile(f)?.strategy).toBe("occt");
+      expect(modeForFile(f, "cad")).toBe("cad");
+      expect(modeForFile(f, "mesh")).toBe("mesh");
+    }
     expect(routeFile("a.csg")?.format).toBe("csg");
     expect(routeFile("a.scad")?.format).toBe("scad");
+  });
+
+  it("routes Medit solution files to mesh mode (they attach to a sibling mesh)", () => {
+    // mesh 5.45.0 (roadmap item 75): `.sol`/`.solb` hold values, not geometry,
+    // and only mesh reads them (through their sibling .mesh/.meshb).
+    for (const f of ["a.sol", "a.solb", "A.SOL"]) {
+      expect(routeFile(f)).toBeUndefined();
+      expect(modeForFile(f, "cad")).toBe("mesh");
+      expect(modeForFile(f, "mesh")).toBe("mesh");
+    }
   });
 
   it("resolves compound extensions by longest suffix, not by the last dot", () => {

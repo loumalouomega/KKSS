@@ -142,7 +142,7 @@ console.log(`host: WebAssembly.Suspending (JSPI) ${jspi ? "available" : "MISSING
 
 const base = await run("vtk.js (default)", "vtkjs");
 check("vtk.js: page carries no renderer attribute", base.renderer === null, String(base.renderer));
-check("vtk.js: CSP is not widened", !base.csp.includes("wasm-unsafe-eval"));
+check("vtk.js: CSP carries no unsafe-eval (wasm token is unconditional since mesh 5.45.0)", base.csp.includes("script-src kkss: 'wasm-unsafe-eval'") && !base.csp.includes("'unsafe-eval'"));
 check("vtk.js: drawn by vtk.js", !base.wasmCanvas && base.anyCanvas > 0, `${base.anyCanvas} canvas(es)`);
 // View ▸ 3D Renderer: present, mesh-only, both options offered, vtk.js checked.
 check("menu: 3D Renderer is offered in Post-Processing", base.menu?.enabled === true);
@@ -161,7 +161,7 @@ if (jspi) {
   const wasm = await run("VTK-wasm", "vtkwasm");
   check("VTK-wasm: page asks for the backend", wasm.renderer === "vtkwasm", String(wasm.renderer));
   check("VTK-wasm: base URI points at the runtime", wasm.base === "./vtk-wasm", String(wasm.base));
-  check("VTK-wasm: CSP widened by exactly one token", wasm.csp.includes("script-src kkss: 'wasm-unsafe-eval'") && !wasm.csp.includes("'unsafe-eval'"));
+  check("VTK-wasm: CSP carries exactly one wasm token", wasm.csp.includes("script-src kkss: 'wasm-unsafe-eval'") && !wasm.csp.includes("'unsafe-eval'") && wasm.csp.match(/wasm-unsafe-eval/g).length === 1);
   check("VTK-wasm: scene drawn by VTK", wasm.wasmCanvas, wasm.wasmCanvas ? "" : "no #vtk-wasm-canvas (boot fell back)");
 } else {
   console.log("SKIP VTK-wasm: this host has no WebAssembly JSPI, so the runtime cannot start here");

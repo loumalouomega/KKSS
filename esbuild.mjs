@@ -65,6 +65,12 @@ const required = [
   // it from a URL derived from its own script URL and manifoldNode.ts reads it
   // as wasmBinary — same "a real file, not an inline bundle" reason as Draco.
   ["cad/dist/manifold/manifold.wasm", "npm run build --prefix cad"],
+  // cad 3.47.0's Rust/WASM compute core (copyCadCore): the Node glue is loaded
+  // from `<dirname>/cad-core/`, the webview fetches the same .wasm from
+  // `../dist/cad-core/` beside its own script URL. Every caller falls back to
+  // TypeScript when absent, but KKSS always stages it (like out/mdpa-core/).
+  ["cad/dist/cad-core/cad_core.js", "npm run build --prefix cad"],
+  ["cad/dist/cad-core/cad_core_bg.wasm", "npm run build --prefix cad"],
   // cad 3.11.0's MMG remeshing kernel (mmgService.ts getMmg joins
   // extensionPath/dist/mmg-core.wasm) — built by cad's own esbuild copy.
   ["cad/dist/mmg-core.wasm", "npm run build --prefix cad"],
@@ -114,6 +120,10 @@ const required = [
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
   ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
   ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
+  // mesh 5.45.0 also runs that core in the webview: the --target web .wasm is
+  // fetched from `data-mdpa-core-base` (rendererPage.ts). The glue is bundled
+  // into webview.js, so only the binary is staged.
+  ["mesh/media/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
   // cad 1.3.0 moved OCCT/Gmsh/meshio++/fTetWild into a forked child process;
   // dist/mcp-server.js reaches them only through it (kernelClient.ts forks
   // `<extensionPath>/dist/kernel-worker.js`, and extensionPath for the chat
@@ -576,6 +586,21 @@ async function copyArtifacts() {
   fs.cpSync(path.join(__dirname, "cad/dist/manifold"), out("cad-runtime/dist/manifold"), { recursive: true });
   fs.cpSync(path.join(__dirname, "cad/dist/manifold"), out("manifold"), { recursive: true });
   fs.cpSync(path.join(__dirname, "cad/dist/manifold"), out("renderer/dist/manifold"), { recursive: true });
+  // cad 3.47.0's Rust/WASM compute core (crates/cad-core): the same three
+  // landing places as Manifold. `cadCoreWasm.ts` reads `<dirname>/cad-core/`
+  // (compute worker out/, kernel worker + MCP out/cad-runtime/dist/), and the
+  // webview's `cadCoreWasm.webview.ts` fetches `../dist/cad-core/cad_core_bg.wasm`
+  // from out/renderer/cad/viewer.js. The webview needs only the .wasm.
+  fs.cpSync(path.join(__dirname, "cad/dist/cad-core"), out("cad-core"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "cad/dist/cad-core"), out("cad-runtime/dist/cad-core"), { recursive: true });
+  fs.mkdirSync(out("renderer/dist/cad-core"), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "cad/dist/cad-core/cad_core_bg.wasm"), out("renderer/dist/cad-core/cad_core_bg.wasm"));
+  // mesh 5.45.0's webview Rust core (fetched via data-mdpa-core-base). One copy
+  // beside the interactive page, one beside the headless view_render page.
+  for (const dst of ["renderer/mesh/mdpa-core", "media/mdpa-core"]) {
+    fs.mkdirSync(out(dst), { recursive: true });
+    fs.copyFileSync(path.join(__dirname, "mesh/media/mdpa-core/mdpa_core_bg.wasm"), out(dst, "mdpa_core_bg.wasm"));
+  }
   // mesh 4.8.0's experimental VTK-wasm renderer runtime:
   // the hash-verified, eval-free patched glue, its .wasm and both licence
   // notices, staged by mesh's production build. Served from beside the mesh

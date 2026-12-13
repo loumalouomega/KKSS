@@ -290,6 +290,7 @@ export const CAD_DEFAULT_KEYS = {
   ribbon: "cadRibbon",
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
+  showStepColors: cadKey("showStepColors"),
   openscadBinary: cadKey("openscadBinary"),
   openscadBackend: cadKey("openscadBackend"),
   openscadLibraryPaths: cadKey("openscadLibraryPaths"),
@@ -2440,7 +2441,10 @@ export class CadHost {
           this.runtimePath,
           src.bytes,
           src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough)
+          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          // cad 3.47.0: the opt-in sampled self-intersection fact (checkbox,
+          // session-only, default off). Strictly `=== true` like the provider.
+          { selfIntersection: msg.selfIntersection === true }
         );
         if (epoch !== this.epoch) return;
         for (const warning of scadWarnings) this.post({ type: "status", text: warning });
@@ -3630,6 +3634,25 @@ export class CadHost {
           .catch(() => {
             /* flat tree stays */
           });
+      }
+      // cad 3.47.0 STEP per-face colours, display-only (provider.handleBRep).
+      // Only for an UNEDITED STEP document: a topology-changing op renumbers
+      // `face-N`, so any replayed op posts an empty list to clear. Non-fatal,
+      // epoch-guarded; `cadPreview.showStepColors: false` opts out.
+      if (effectiveFormat === "step") {
+        const wanted = stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false;
+        if (!wanted || ops.length > 0) {
+          this.post({ type: "faceColours", colours: [] });
+        } else {
+          void cadCompute
+            .readStepFaceColours(this.runtimePath, bytes)
+            .then((report) => {
+              if (epoch === this.epoch) this.post({ type: "faceColours", colours: report?.colours ?? [] });
+            })
+            .catch(() => {
+              /* default colours stay */
+            });
+        }
       }
       // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
       // other source): the caller decides whether they become Parts —

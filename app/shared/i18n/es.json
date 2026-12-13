@@ -1218,5 +1218,15 @@
   "Sampled rows (1–50, for Latin Hypercube or Sobol):": "Filas muestreadas (1–50, para Hipercubo latino o Sobol):",
   "Seed (integer, for Latin Hypercube or Sobol):": "Semilla (entero, para Hipercubo latino o Sobol):",
   "Enter an integer between 1 and 50 for sample count.": "Introduce un entero entre 1 y 50 para el número de muestras.",
-  "Enter an integer for seed.": "Introduce un entero para la semilla."
+  "Enter an integer for seed.": "Introduce un entero para la semilla.",
+  "Show STEP Face Colours": "Mostrar colores de caras STEP",
+  "Show the per-face colours a STEP file carries. Display-only and lowest priority: a Part colour always wins, and nothing is written to the file or a sidecar. Only an unedited document shows them, because a topology-changing edit renumbers faces. Takes effect when a document is (re)loaded.": "Muestra los colores por cara que contiene un archivo STEP. Solo visualización y de prioridad mínima: el color de una Parte siempre prevalece y no se escribe nada en el archivo ni en un sidecar. Solo un documento sin editar los muestra, porque una edición que cambia la topología renumera las caras. Se aplica al (re)cargar un documento.",
+  "Run Guard: Wall-Clock Limit (s)": "Guarda de ejecución: límite de tiempo (s)",
+  "Stop a tracked run after this many seconds, through the cooperative stop so the last frame is finalized. 0 disables the guard. A per-run guard overrides it.": "Detiene una ejecución seguida tras este número de segundos, mediante la parada cooperativa para que el último fotograma se finalice. 0 desactiva la guarda. Una guarda por ejecución la sustituye.",
+  "Run Guard: Divergence Factor": "Guarda de ejecución: factor de divergencia",
+  "Stop a tracked run when the latest convergence residual reaches this multiple of the best seen so far (after a warm-up), or a step publishes no usable residual. Above 1 to arm; 0 disables.": "Detiene una ejecución seguida cuando el último residuo de convergencia alcanza este múltiplo del mejor visto hasta ahora (tras un calentamiento), o un paso no publica ningún residuo utilizable. Por encima de 1 para armarla; 0 la desactiva.",
+  "Run Guard: Plateau Window (frames)": "Guarda de ejecución: ventana de meseta (fotogramas)",
+  "Stop a tracked run when every saved monitor changed by at most the plateau tolerance over this many evaluated frames. At least 2 to arm; 0 disables.": "Detiene una ejecución seguida cuando todos los monitores guardados cambiaron como máximo la tolerancia de meseta durante este número de fotogramas evaluados. Al menos 2 para armarla; 0 la desactiva.",
+  "Run Guard: Plateau Tolerance": "Guarda de ejecución: tolerancia de meseta",
+  "The absolute per-monitor change (in each monitor's own unit) the plateau window must stay within. 0 means exactly settled. Only arms with a plateau window of at least 2 frames.": "El cambio absoluto por monitor (en la unidad de cada monitor) dentro del cual debe mantenerse la ventana de meseta. 0 significa exactamente estabilizado. Solo se arma con una ventana de meseta de al menos 2 fotogramas."
 }

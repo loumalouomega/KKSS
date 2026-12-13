@@ -310,6 +310,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
 | Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
+| Show STEP Face Colours | `cadPreview.showStepColors` | boolean | `true` | nextOpen | `cadShowStepColors` |
 | Tessellation Quality | `cadPreview.tessellationQuality` | one of `draft`, `standard`, `fine` | `standard` | nextRun | `cadTessellationQuality` |
 | OpenSCAD Binary | `cadPreview.openscadBinary` | path | `openscad` | nextOpen | `cadOpenscadBinary` |
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
@@ -341,6 +342,10 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Material Library Folders | `kratos.materials.extraPaths` | stringList | `[".kratos/materials"]` | nextOpen | `kratos.materials.extraPaths` |
 | Batch Recipe Folders | `kratos.recipes.extraPaths` | stringList | `[".kratos/recipes"]` | nextOpen | `kratos.recipes.extraPaths` |
 | Stop Runs on Quit | `kratos.run.stopOnWindowClose` | boolean | `true` | live | `kratos.run.stopOnWindowClose` |
+| Run Guard: Wall-Clock Limit (s) | `kratos.run.guardWallClockSeconds` | number | `0` | live | `kratos.run.guardWallClockSeconds` |
+| Run Guard: Divergence Factor | `kratos.run.guardDivergenceFactor` | number | `0` | live | `kratos.run.guardDivergenceFactor` |
+| Run Guard: Plateau Window (frames) | `kratos.run.guardPlateauWindowFrames` | number | `0` | live | `kratos.run.guardPlateauWindowFrames` |
+| Run Guard: Plateau Tolerance | `kratos.run.guardPlateauTolerance` | number | `0` | live | `kratos.run.guardPlateauTolerance` |
 | Isolate Runs | `kratos.run.isolate` | boolean | `false` | nextRun | `kratos.run.isolate` |
 | Runs Folder | `kratos.run.runsFolder` | string | `runs` | nextRun | `kratos.run.runsFolder` |
 | Simulation Environment | `kratos.environment` | action | — | — | — |

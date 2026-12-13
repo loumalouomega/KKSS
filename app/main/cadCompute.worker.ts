@@ -54,6 +54,11 @@ import * as scadWasm from "../../cad/src/scadWasmService";
 // The parsed-B-rep cache holds live OCCT handles, so it lives here rather than
 // in the host (see the module's own doc comment).
 import * as brepCache from "./cadBRepCache";
+// cad 3.47.0 STEP face colours: the module also exports the oc-level
+// `readStepFaceColours(oc, tmp)`, so it is bound by hand below rather than
+// spread (the RPC name is the DocumentPipeline key, the kernel entry point is
+// `readStepFaceColoursForBytes`).
+import { readStepFaceColoursForBytes } from "../../cad/src/xcafColours";
 
 interface RpcRequest {
   id: number;
@@ -110,6 +115,9 @@ for (const [name, mod] of modules) {
     api[key] = value as (...args: never[]) => unknown;
   }
 }
+
+if (api.readStepFaceColours) throw new Error('cadCompute.worker: "readStepFaceColours" is bound by hand but a module also exports it');
+api.readStepFaceColours = readStepFaceColoursForBytes as unknown as (...args: never[]) => unknown;
 
 const port = parentPort;
 if (!port) throw new Error("cadCompute.worker must run as a worker thread");

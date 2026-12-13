@@ -213,8 +213,12 @@ describe.skipIf(!built)("generated webview pages", () => {
     // CSP the generator wrote. rendererPage.test.ts covers the rewrite itself.
     const html = read("mesh");
     expect(html).not.toContain("data-renderer");
-    expect(html).not.toContain("wasm-unsafe-eval");
-    expect(html).toContain("script-src kkss:");
+    // mesh 5.45.0: the webview Rust core compiles WebAssembly under every
+    // renderer, so upstream's buildCsp carries the token unconditionally (and
+    // the host adds only data-mdpa-core-base per load). Never 'unsafe-eval'.
+    expect(html).not.toContain("data-mdpa-core-base");
+    expect(html).toContain("script-src kkss: 'wasm-unsafe-eval'");
+    expect(html).not.toContain("'unsafe-eval'");
     // The injection point the rewrite depends on — emitted bare, and the
     // attributes go in front of its `>`.
     expect(html).toMatch(/<body>/);

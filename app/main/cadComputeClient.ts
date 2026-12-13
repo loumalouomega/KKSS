@@ -29,6 +29,7 @@ import type * as svgSilhouetteHost from "../../cad/src/svgSilhouetteHost";
 import type * as modelDiffHost from "../../cad/src/modelDiffHost";
 import type * as stepPartsService from "../../cad/src/stepPartsService";
 import type * as brepHealth from "../../cad/src/brepHealth";
+import type * as xcafColours from "../../cad/src/xcafColours";
 import type * as passageAnalysis from "../../cad/src/passageAnalysisHost";
 import type * as meshDeviation from "../../cad/src/meshDeviationHost";
 import type * as printabilityHost from "../../cad/src/printabilityHost";
@@ -247,6 +248,9 @@ export const cadCompute = {
   // cad 3.14.0 deferred XCAF assembly read: the second `tree{upgrade:true}`
   // post after geometry (provider.ts's assemblyPending branch).
   resolveAssemblyTreeForDocument: rpc<typeof brepCache.resolveAssemblyTreeForDocument>("resolveAssemblyTreeForDocument"),
+  // cad 3.47.0 STEP per-face colours (XCAF second pass, display-only). The
+  // worker binds the kernel entry point under the DocumentPipeline key.
+  readStepFaceColours: rpc<typeof xcafColours.readStepFaceColoursForBytes>("readStepFaceColours"),
   // cad 3.14.0 compressed glTF: Draco/meshopt expansion in the worker.
   decodeGltfGeometry: rpc<typeof gltfDecode.decodeGltfGeometry>("decodeGltfGeometry"),
 

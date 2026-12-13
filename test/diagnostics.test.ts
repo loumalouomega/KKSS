@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildBundle, crc32, redactPaths, redactSettings, textFile, zipStore } from "../app/main/services/diagnosticsCore";
+import { buildBundle, crc32, crc32Table, redactPaths, redactSettings, textFile, zipStore } from "../app/main/services/diagnosticsCore";
 
 describe("diagnostics bundle", () => {
   it("replaces home and temp paths in both slash styles", () => {
@@ -18,6 +18,10 @@ describe("diagnostics bundle", () => {
     expect(new DataView(zip.buffer).getUint32(0, true)).toBe(0x04034b50);
     expect(new DataView(zip.buffer).getUint32(zip.length - 22, true)).toBe(0x06054b50);
     expect(crc32(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+    expect(crc32Table(new TextEncoder().encode("123456789"))).toBe(0xcbf43926);
+    // The native path and the table oracle agree on empty, short and large inputs.
+    const big = new Uint8Array(1 << 20).map((_, i) => (i * 2654435761) >>> 24);
+    for (const data of [new Uint8Array(0), new Uint8Array([0]), big]) expect(crc32(data)).toBe(crc32Table(data));
   });
   it("refuses traversal names", () => {
     expect(() => zipStore([textFile("../x", "")])).toThrow();
