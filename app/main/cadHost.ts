@@ -3644,14 +3644,15 @@ export class CadHost {
         if (!wanted || ops.length > 0) {
           this.post({ type: "faceColours", colours: [] });
         } else {
-          void cadCompute
-            .readStepFaceColours(this.runtimePath, bytes)
-            .then((report) => {
-              if (epoch === this.epoch) this.post({ type: "faceColours", colours: report?.colours ?? [] });
-            })
-            .catch(() => {
-              /* default colours stay */
-            });
+          // Awaited, not fire-and-forget: the read shares the one OCCT
+          // singleton with the next save/export/reload, and an overlapping
+          // STEP session crashed the app in CI (cad-save second save).
+          try {
+            const report = await cadCompute.readStepFaceColours(this.runtimePath, bytes);
+            if (epoch === this.epoch) this.post({ type: "faceColours", colours: report?.colours ?? [] });
+          } catch {
+            /* default colours stay */
+          }
         }
       }
       // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
