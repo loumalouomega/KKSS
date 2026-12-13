@@ -5,6 +5,17 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.44.0] - 2026-12-13
+
+- chore: update **CAD-Preview to 3.47.0** and **mesh to 5.45.0** (meshio++ 21.0.1 → 21.1.0), both on their `kkss.dev` branches.
+- feat: the new **Rust/WASM compute cores** ship with the app: CAD's `cad-core` (compute worker, kernel/MCP worker and the viewer) and mesh's `mdpa-core` (viewer). The build fails if either is missing; TypeScript remains the runtime fallback.
+- feat: the mesh page's security policy now always allows WebAssembly (as upstream does) and the host marks the page with `data-mdpa-core-base` when the core is staged; the VTK-wasm-only CSP rewrite is gone.
+- feat: CAD **B-rep health** can run the sampled self-intersection check, and STEP files open with their **face colours**; new **Show STEP Colors** setting (`cadPreview.showStepColors`).
+- feat: four **run guard** settings (`kratos.run.guard*`: wall-clock limit, divergence factor, plateau window and tolerance) for mesh-tracked runs.
+- feat: Post-Processing now opens `.csg` (the active mode wins, like `.step`) plus Medit `.sol` / `.solb` solutions: 80 readable / 65 writable extended formats (114 / 74 suffixes, 138 routed associations).
+- perf: guided-study review streams MDPA record counts through mesh's Rust scanner (text counter kept as fallback and oracle), and the diagnostics CRC uses Node's native `zlib.crc32`.
+- docs: assistant prompt, guides, format tables and `AGENTS.md` updated; no new tool names (355 policy rows unchanged).
+
 ## [2.43.0] - 2026-12-11
 
 - chore: update **CAD-Preview to 3.46.0** and **mesh to 5.44.0** (meshio++ 20.1.0 → 21.0.1). CAD fills prism layers into a full volume mesh. Mesh adds rule-defined SubModelParts that survive remeshing, headless `view_render`, shell/beam sections with local axes, MP4 recording, contact authoring, multi-stage analyses, time-dependent values and field-based initial conditions, plus 14 new readable and 11 new writable meshio++ formats (3MF reads natively and joins the active-mode overlap).
@@ -479,6 +490,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.44.0]: https://github.com/loumalouomega/KKSS/compare/v2.43.0...v2.44.0
 [2.43.0]: https://github.com/loumalouomega/KKSS/compare/v2.42.0...v2.43.0
 [2.42.0]: https://github.com/loumalouomega/KKSS/compare/v2.41.0...v2.42.0
 [2.41.0]: https://github.com/loumalouomega/KKSS/compare/v2.40.0...v2.41.0
