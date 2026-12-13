@@ -41,6 +41,21 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       expect(draftFacts.faceCount).toBeGreaterThan(0);
       expect(draftFacts.counts.zeroDraft).toBeGreaterThan(0);
 
+      // cad 3.47.0: the opt-in sampled self-intersection check through the
+      // staged kernel worker (OCCT tessellation + the staged meshio++ tree's
+      // findIntersections): the self-torus fixture has exactly one crossing
+      // pair; the block (a single clean solid) has none, and the default is off.
+      const torus = path.join(dir, "self-torus.stp");
+      fs.copyFileSync(path.join(root, "cad/examples/STP/self-torus.stp"), torus);
+      const brepText = (r: unknown) => ((r as { content: unknown }).content as Array<{ type: string; text?: string }>).find(c => c.type === "text")!.text!;
+      const crossing = await client.callTool({ name: "check_brep_health", arguments: { path: torus, selfIntersection: true } });
+      expect(crossing.isError, JSON.stringify(crossing.content)).not.toBe(true);
+      expect(JSON.parse(brepText(crossing)).report.selfIntersection?.facePairCount).toBe(1);
+      const clean = await client.callTool({ name: "check_brep_health", arguments: { path: model, selfIntersection: true } });
+      expect(JSON.parse(brepText(clean)).report.selfIntersection?.facePairCount).toBe(0);
+      const off = await client.callTool({ name: "check_brep_health", arguments: { path: torus } });
+      expect(JSON.parse(brepText(off)).report.selfIntersection ?? null).toBeNull();
+
       // cad 3.45.0: grow from one face of the block at 0 degrees (the seed only)
       // and across every edge (all six faces).
       const seed = await client.callTool({ name: "select_entities", arguments: { path: model, growFrom: "face-0", maxAngleDeg: 0 } });

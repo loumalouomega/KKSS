@@ -1218,5 +1218,15 @@
   "Sampled rows (1–50, for Latin Hypercube or Sobol):": "Sampled rows (1–50, for Latin Hypercube or Sobol):",
   "Seed (integer, for Latin Hypercube or Sobol):": "Seed (integer, for Latin Hypercube or Sobol):",
   "Enter an integer between 1 and 50 for sample count.": "Enter an integer between 1 and 50 for sample count.",
-  "Enter an integer for seed.": "Enter an integer for seed."
+  "Enter an integer for seed.": "Enter an integer for seed.",
+  "Show STEP Face Colours": "Show STEP Face Colours",
+  "Show the per-face colours a STEP file carries. Display-only and lowest priority: a Part colour always wins, and nothing is written to the file or a sidecar. Only an unedited document shows them, because a topology-changing edit renumbers faces. Takes effect when a document is (re)loaded.": "Show the per-face colours a STEP file carries. Display-only and lowest priority: a Part colour always wins, and nothing is written to the file or a sidecar. Only an unedited document shows them, because a topology-changing edit renumbers faces. Takes effect when a document is (re)loaded.",
+  "Run Guard: Wall-Clock Limit (s)": "Run Guard: Wall-Clock Limit (s)",
+  "Stop a tracked run after this many seconds, through the cooperative stop so the last frame is finalized. 0 disables the guard. A per-run guard overrides it.": "Stop a tracked run after this many seconds, through the cooperative stop so the last frame is finalized. 0 disables the guard. A per-run guard overrides it.",
+  "Run Guard: Divergence Factor": "Run Guard: Divergence Factor",
+  "Stop a tracked run when the latest convergence residual reaches this multiple of the best seen so far (after a warm-up), or a step publishes no usable residual. Above 1 to arm; 0 disables.": "Stop a tracked run when the latest convergence residual reaches this multiple of the best seen so far (after a warm-up), or a step publishes no usable residual. Above 1 to arm; 0 disables.",
+  "Run Guard: Plateau Window (frames)": "Run Guard: Plateau Window (frames)",
+  "Stop a tracked run when every saved monitor changed by at most the plateau tolerance over this many evaluated frames. At least 2 to arm; 0 disables.": "Stop a tracked run when every saved monitor changed by at most the plateau tolerance over this many evaluated frames. At least 2 to arm; 0 disables.",
+  "Run Guard: Plateau Tolerance": "Run Guard: Plateau Tolerance",
+  "The absolute per-monitor change (in each monitor's own unit) the plateau window must stay within. 0 means exactly settled. Only arms with a plateau window of at least 2 frames.": "The absolute per-monitor change (in each monitor's own unit) the plateau window must stay within. 0 means exactly settled. Only arms with a plateau window of at least 2 frames."
 }

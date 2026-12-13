@@ -1,6 +1,7 @@
 // Help ▸ Export Diagnostics… — the pure half. Builds the
 // file list, redacts paths and secrets, and writes a store-only zip. Nothing
 // here transmits anything; the manifest lists every file the bundle holds.
+import * as zlib from "node:zlib";
 import type { SettingEntry } from "./settings/registry";
 
 export interface Redaction { home?: string; tmp?: string; user?: string }
@@ -50,7 +51,20 @@ export function buildBundle(files: DiagnosticFile[], generated: string): Diagnos
 }
 
 let table: Uint32Array | undefined;
+
+/**
+ * CRC-32 of `data`. Node's native `zlib.crc32` (Node 22.2+, so every Electron
+ * this app ships) does the byte loop in C — it also checks opt-in crash dumps
+ * up to 20 MB and every member of an imported project archive. The table loop
+ * stays as `crc32Table`: the oracle the test pins it against, and the fallback
+ * for a runtime without the native function.
+ */
 export function crc32(data: Uint8Array): number {
+  const native = (zlib as { crc32?: (d: Uint8Array, value?: number) => number }).crc32;
+  return typeof native === "function" ? native(data) >>> 0 : crc32Table(data);
+}
+
+export function crc32Table(data: Uint8Array): number {
   if (!table) {
     table = new Uint32Array(256);
     for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; table[n] = c >>> 0; }

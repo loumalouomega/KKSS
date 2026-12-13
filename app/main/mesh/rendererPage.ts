@@ -33,13 +33,13 @@ import { stateStore } from "../services/stateStore";
  * upstream's "applies to previews opened from now on" semantics, and a reload
  * (every file open) is what picks up a change.
  *
- * The two rewrites are the same two CSP/attribute additions
- * `webviewChrome.buildCsp`/`buildPreviewHtml` make for VTK-wasm, and nothing
- * else moves: with vtk.js selected the served page is byte-for-byte the
- * generated one, and VTK-wasm's runtime needs no `'unsafe-eval'` (mesh rewrites
- * the glue at build time so it evaluates nothing) — only `'wasm-unsafe-eval'`
- * so WebAssembly may compile, and a `connect-src` that already allows this
- * scheme for the glue's own `.wasm` fetch.
+ * The renderer rewrite is the attribute addition `webviewChrome.buildPreviewHtml`
+ * makes for VTK-wasm, and nothing else moves: VTK-wasm's runtime needs no
+ * `'unsafe-eval'` (mesh rewrites the glue at build time so it evaluates
+ * nothing). Since mesh 5.45.0 the `'wasm-unsafe-eval'` token is unconditional
+ * (the webview Rust core compiles WebAssembly under every renderer), so it
+ * lives in the generated CSP itself and this module no longer touches the CSP;
+ * `applyMdpaCore` adds only `data-mdpa-core-base`.
  */
 
 /** Where the prepared runtime lands, relative to the mesh page. */
@@ -75,6 +75,31 @@ function requestedRenderer(stored: unknown): RendererKind {
   return parseRendererSetting(entry ? effective(entry, stored) : stored);
 }
 
+/** mesh 5.45.0's webview Rust core, staged beside the page by esbuild.mjs. */
+const CORE_DIR = "mdpa-core";
+const CORE_MARKER = "mdpa_core_bg.wasm";
+
+/** Whether the webview-side `mdpa-core` binary ships in this installation. */
+export function mdpaCoreAssetsPresent(outDir: string): boolean {
+  return fs.existsSync(path.join(outDir, "renderer", "mesh", CORE_DIR, CORE_MARKER));
+}
+
+/**
+ * Carries mesh 5.45.0's `data-mdpa-core-base` (what `buildPreviewHtml` emits
+ * when `media/mdpa-core/mdpa_core_bg.wasm` exists) into the generated page.
+ * Absent attribute = the webview stays on pure TypeScript, upstream's own
+ * fallback. The CSP half of that change is not done here: the generated page's
+ * CSP carries `'wasm-unsafe-eval'` for every renderer, like upstream's
+ * `buildCsp` (tools/webviewMarkup.ts).
+ */
+export function applyMdpaCore(html: string, present: boolean): string {
+  if (!present) return html;
+  const bodyAt = html.indexOf("<body");
+  const headEnd = bodyAt < 0 ? -1 : html.indexOf(">", bodyAt);
+  if (bodyAt < 0 || headEnd < 0) throw new Error("mesh page: no <body> tag to carry the mdpa-core base");
+  return `${html.slice(0, headEnd)} data-mdpa-core-base="./${CORE_DIR}"${html.slice(headEnd)}`;
+}
+
 /** Whether the prepared VTK-wasm runtime ships in this installation. */
 export function rendererAssetsPresent(outDir: string): boolean {
   return fs.existsSync(path.join(outDir, "renderer", "mesh", RUNTIME_DIR, RUNTIME_MARKER));
@@ -101,9 +126,8 @@ export function rendererDecision(outDir: string, stored?: unknown): RendererDeci
 
 /**
  * Carries `decision` into the generated page: the body attributes
- * `webviewChrome.buildPreviewHtml` emits, and the one CSP token its `buildCsp`
- * adds. Kept as two precise substitutions with a hard failure if either anchor
- * is missing, so a page that stops being generated the way this expects breaks
+ * `webviewChrome.buildPreviewHtml` emits. Kept as a precise substitution with a
+ * hard failure if the anchor is missing, so a page that stops being generated the way this expects breaks
  * loudly at page load instead of quietly falling back to vtk.js forever.
  */
 export function applyRenderer(html: string, decision: RendererDecision): string {
@@ -122,13 +146,6 @@ export function applyRenderer(html: string, decision: RendererDecision): string 
   let out = attributes
     ? `${html.slice(0, headEnd)}${attributes}${html.slice(headEnd)}`
     : html;
-  if (wantsWasm) {
-    // `script-src kkss:` → the same scheme plus 'wasm-unsafe-eval'. Never
-    // 'unsafe-eval': the prepared glue needs no dynamic code at all.
-    const scriptSrc = /script-src ([^;"]*)/.exec(out);
-    if (!scriptSrc) throw new Error("mesh page: no script-src to widen for VTK-wasm");
-    out = out.replace(scriptSrc[0], `${scriptSrc[0]} 'wasm-unsafe-eval'`);
-  }
   return out;
 }
 
@@ -142,7 +159,7 @@ export function meshPage(outDir: string, html: string): string {
   const stored = entry?.storeKey ? stateStore.get(entry.storeKey) : undefined;
   const decision = rendererDecision(outDir, stored);
   if (decision.fallbackReason) console.warn(`[kkss] ${fallbackMessage(decision.fallbackReason)}`);
-  return applyLocale(applyRibbon(applyRenderer(html, decision), ribbonEnabled()), currentLocale());
+  return applyLocale(applyRibbon(applyMdpaCore(applyRenderer(html, decision), mdpaCoreAssetsPresent(outDir)), ribbonEnabled()), currentLocale());
 }
 
 /** The Post-Processing ribbon is on unless the user turned it off (KKSS default: on). */

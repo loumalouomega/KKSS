@@ -53,6 +53,7 @@ import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKrato
 import { renderRunComparisonMarkdown } from '../../../../mesh/src/problemtype/runComparisonReport';
 import { makeReview, reviewHtml } from './review';
 import { monitorVerdict, parseStructuralConvergence } from './review';
+import { mdpaCountsStreaming } from './meshCounts';
 import { divergenceFired, parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
 import { compareVariants, comparisonHtml } from './comparison';
 import { GEOMETRY_ROW_CAP, geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from './geometrySweep';
@@ -731,13 +732,20 @@ export class WorkflowService {
         if (await fileRevision(file) !== mesh.reference.revision) meshQualityUnavailableReason = 'the owned mesh differs from its recorded content revision.';
         else {
           meshFile = file;
-          if (path.extname(file).toLowerCase() === '.mdpa') meshText = await fs.readFile(file, 'utf8');
+          if (path.extname(file).toLowerCase() === '.mdpa') {
+            // mesh's Rust scanner streams the file (no whole-file string, no per-line
+            // regexes on the main process); the text path below stays the oracle and
+            // the fallback when the scan cannot answer.
+            const streamed = await mdpaCountsStreaming(file);
+            if (streamed && await fileRevision(file) === mesh.reference.revision) meshCounts = streamed;
+            else meshText = await fs.readFile(file, 'utf8');
+          }
         }
       } catch { meshQualityUnavailableReason = 'the owned mesh artifact is missing.'; }
     } else {
       meshQualityUnavailableReason = 'no owned mesh artifact is attached to this run.';
     }
-    if (meshFile && !meshText) {
+    if (meshFile && !meshText && !meshCounts) {
       try {
         const report = await this.invokeMcp('mesh__mesh_info', { path: meshFile });
         const counts = [report.nodeCount, report.elementCount, report.conditionCount];

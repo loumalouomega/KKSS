@@ -290,6 +290,7 @@ export const CAD_DEFAULT_KEYS = {
   ribbon: "cadRibbon",
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
+  showStepColors: cadKey("showStepColors"),
   openscadBinary: cadKey("openscadBinary"),
   openscadBackend: cadKey("openscadBackend"),
   openscadLibraryPaths: cadKey("openscadLibraryPaths"),
@@ -593,6 +594,16 @@ const SAVE_FS: SaveFs = {
   rm: (p) => fs.rm(p, { force: true }),
 };
 
+/**
+ * cad 3.47.0 STEP per-face colours need a STEPCAF read in the shared OCCT
+ * instance. With that read on, the kernel crashes on the reload after the second
+ * File ▸ Save in CI (`tools/e2e/cad-save.mjs`) — the same SIGSEGV family
+ * `deferAssemblyTree: false` works around — so the read is dormant (the viewer
+ * is sent an empty list) until it is proven safe. `cadPreview.showStepColors`
+ * and the `faceColours` message wiring stay in place, like `assemblyPending`.
+ */
+const STEP_COLOUR_READ = false;
+
 export class CadHost {
   private doc: { path: string; route: FileRoute | undefined } | undefined;
   private readonly pending = new Map<string, PendingExport>();
@@ -667,6 +678,8 @@ export class CadHost {
    *  replayed against the loaded body. Read from the sidecar and advanced by
    *  File ▸ Save (`saveDocument`) or by another process (`cad__save_model`). */
   private currentBakedThrough = 0;
+  /** A File ▸ Save bake committed in this session (reset with the document). */
+  private bakedThisSession = false;
   private currentParts: Part[] = [];
   private currentLayers: Layer[] = [];
   /** Never-recycled `layer-N` allocation counter, persisted in the sidecar. */
@@ -1148,6 +1161,7 @@ export class CadHost {
       this.currentBakedThrough = before;
       throw err;
     }
+    this.bakedThisSession = true;
   }
 
   /** Persists and posts whichever of Parts/annotations/layers a save's rebind changed. */
@@ -1225,6 +1239,7 @@ export class CadHost {
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
+    this.bakedThisSession = false;
     this.currentParts = [];
     this.currentLayers = [];
     this.currentLayersNextId = 0;
@@ -2440,7 +2455,10 @@ export class CadHost {
           this.runtimePath,
           src.bytes,
           src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough)
+          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          // cad 3.47.0: the opt-in sampled self-intersection fact (checkbox,
+          // session-only, default off). Strictly `=== true` like the provider.
+          { selfIntersection: msg.selfIntersection === true }
         );
         if (epoch !== this.epoch) return;
         for (const warning of scadWarnings) this.post({ type: "status", text: warning });
@@ -3630,6 +3648,30 @@ export class CadHost {
           .catch(() => {
             /* flat tree stays */
           });
+      }
+      // cad 3.47.0 STEP per-face colours, display-only (provider.handleBRep).
+      // Only for an UNEDITED STEP document: a topology-changing op renumbers
+      // `face-N`, so any replayed op posts an empty list to clear. Non-fatal,
+      // epoch-guarded; `cadPreview.showStepColors: false` opts out.
+      if (effectiveFormat === "step") {
+        const wanted = stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false;
+        // Never on the reload that follows a File ▸ Save bake: a second STEPCAF
+        // read in the same OCCT instance right after the save's STEP write is the
+        // known kernel SIGSEGV on the reload after a second save (CI cad-save),
+        // the same crash `deferAssemblyTree: false` works around above.
+        if (!STEP_COLOUR_READ || !wanted || ops.length > 0 || this.bakedThisSession) {
+          this.post({ type: "faceColours", colours: [] });
+        } else {
+          // Awaited, not fire-and-forget: the read shares the one OCCT
+          // singleton with the next save/export/reload, and an overlapping
+          // STEP session crashed the app in CI (cad-save second save).
+          try {
+            const report = await cadCompute.readStepFaceColours(this.runtimePath, bytes);
+            if (epoch === this.epoch) this.post({ type: "faceColours", colours: report?.colours ?? [] });
+          } catch {
+            /* default colours stay */
+          }
+        }
       }
       // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
       // other source): the caller decides whether they become Parts —

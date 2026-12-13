@@ -62,6 +62,7 @@ describe("settings registry vs. contributes.configuration", () => {
     const expected: Record<string, SettingEntry["type"][]> = {
       boolean: ["boolean"],
       number: ["number"],
+      integer: ["number"],
       string: prop.enum ? ["enum"] : ["string", "path", "color"],
       array: ["stringList"],
       object: ["stringMap"],
