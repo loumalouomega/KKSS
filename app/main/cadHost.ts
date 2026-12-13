@@ -594,6 +594,16 @@ const SAVE_FS: SaveFs = {
   rm: (p) => fs.rm(p, { force: true }),
 };
 
+/**
+ * cad 3.47.0 STEP per-face colours need a STEPCAF read in the shared OCCT
+ * instance. With that read on, the kernel crashes on the reload after the second
+ * File ▸ Save in CI (`tools/e2e/cad-save.mjs`) — the same SIGSEGV family
+ * `deferAssemblyTree: false` works around — so the read is dormant (the viewer
+ * is sent an empty list) until it is proven safe. `cadPreview.showStepColors`
+ * and the `faceColours` message wiring stay in place, like `assemblyPending`.
+ */
+const STEP_COLOUR_READ = false;
+
 export class CadHost {
   private doc: { path: string; route: FileRoute | undefined } | undefined;
   private readonly pending = new Map<string, PendingExport>();
@@ -3649,7 +3659,7 @@ export class CadHost {
         // read in the same OCCT instance right after the save's STEP write is the
         // known kernel SIGSEGV on the reload after a second save (CI cad-save),
         // the same crash `deferAssemblyTree: false` works around above.
-        if (!wanted || ops.length > 0 || this.bakedThisSession) {
+        if (!STEP_COLOUR_READ || !wanted || ops.length > 0 || this.bakedThisSession) {
           this.post({ type: "faceColours", colours: [] });
         } else {
           // Awaited, not fire-and-forget: the read shares the one OCCT
