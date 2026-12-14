@@ -27,7 +27,7 @@ const SVG = `
       <g class="k-brow-worried"><line class="k-stroke" x1="15" y1="14.5" x2="27" y2="11.5" /><line class="k-stroke" x1="37" y1="11.5" x2="49" y2="14.5" /></g>
     </g>
     <g class="k-eyes">
-      <g class="k-eye-open k-blink"><circle class="k-white" cx="21" cy="21" r="6" /><circle class="k-white" cx="43" cy="21" r="6" /><g class="k-pupils"><circle class="k-pupil" cx="21" cy="21" r="2.6" /><circle class="k-pupil" cx="43" cy="21" r="2.6" /></g></g>
+      <g class="k-eye-open k-blink"><circle class="k-white" cx="21" cy="21" r="6" /><circle class="k-white" cx="43" cy="21" r="6" /><g class="k-pupils"><circle class="k-pupil" cx="21" cy="21" r="3.6" /><circle class="k-pupil" cx="43" cy="21" r="3.6" /><circle class="k-white" cx="20" cy="20" r="1.3" /><circle class="k-white" cx="42" cy="20" r="1.3" /></g></g>
       <g class="k-eye-wide"><circle class="k-white" cx="21" cy="21" r="7.4" /><circle class="k-white" cx="43" cy="21" r="7.4" /><circle class="k-pupil" cx="21" cy="21" r="3" /><circle class="k-pupil" cx="43" cy="21" r="3" /></g>
       <g class="k-eye-closed"><line class="k-stroke" x1="15" y1="22" x2="27" y2="22" /><line class="k-stroke" x1="37" y1="22" x2="49" y2="22" /></g>
       <g class="k-eye-happy"><path class="k-stroke k-nofill" d="M15 24 Q21 15 27 24" /><path class="k-stroke k-nofill" d="M37 24 Q43 15 49 24" /></g>
@@ -42,6 +42,15 @@ const SVG = `
       <path class="k-stroke k-nofill k-mouth-frown" d="M36 46 Q43 38 50 46" />
     </g>
   </g></g>
+  <!-- Pixel gestures occupy the missing fourth cell of the mark. -->
+  <g class="k-cues">
+    <g class="k-thought"><rect x="3" y="46" width="4" height="4" /><rect x="10" y="46" width="4" height="4" /><rect x="17" y="46" width="4" height="4" /></g>
+    <path class="k-pencil" d="M4 55v-5l11-11 5 5-11 11z M12 42l5 5 M4 50l5 5" />
+    <path class="k-gear" fill-rule="evenodd" d="M10 38h5v3l3 2 3-1 2 4-3 2v3l2 2-3 3-3-2-2 1v3H9v-3l-2-2-3 1-2-4 3-2v-3l-2-2 3-3 3 2 1-1z M9 45v6h6v-6z" />
+    <path class="k-alert" d="M10 38h6v11h-6z M10 52h6v5h-6z" />
+    <path class="k-stars" d="M10 38h4v5h5v4h-5v5h-4v-5H5v-4h5z M3 52h4v4H3z M18 36h3v3h-3z" />
+    <path class="k-cross" d="M5 43l3-3 5 5 5-5 3 3-5 5 5 5-3 3-5-5-5 5-3-3 5-5z" />
+  </g>
 </svg>`;
 
 /** How long "Done" lingers before Kraty settles back to idle. */
@@ -113,7 +122,10 @@ export class Kraty {
     window.clearTimeout(this.lookTimer);
     const live = this.enabled && !document.hidden;
     this.root.classList.toggle("paused", !live);
-    if (!live) return;
+    if (!live || this.shown !== "idle" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      delete this.root.dataset.look;
+      return;
+    }
     this.lookTimer = window.setTimeout(() => {
       const dir = ["left", "right", "center"][Math.floor(Math.random() * 3)];
       this.root.dataset.look = dir;
