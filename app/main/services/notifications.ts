@@ -57,6 +57,30 @@ export function toast(kind: "info" | "warning" | "error", text: string, action?:
   sendShell({ type: "toast", id, kind, text, buttons: [action.label] });
 }
 
+/**
+ * Persistent multi-button notification (stays until one of its buttons is
+ * clicked). Used for dirty-document external change prompts.
+ */
+export function persistentToast(
+  kind: "info" | "warning" | "error",
+  text: string,
+  actions: ToastAction[]
+): () => void {
+  logMessage(kind === "warning" ? "warn" : kind, "app", text);
+  const id = nextId++;
+  const retire = () => {
+    buttonWaiters.delete(id);
+    sendShell({ type: "toastUpdate", id, done: true });
+  };
+  buttonWaiters.set(id, (clicked) => {
+    const match = actions.find((a) => a.label === clicked);
+    match?.run();
+    retire();
+  });
+  sendShell({ type: "toast", id, kind, text, buttons: actions.map((a) => a.label) });
+  return retire;
+}
+
 export interface ProgressToast {
   report(text: string): void;
   done(): void;

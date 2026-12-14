@@ -305,7 +305,7 @@ export interface ChatUsage {
 
 export type ChatWireEntry =
   | { kind: "user"; text: string; attachments?: ChatAttachmentRef[]; attachmentsEvicted?: number }
-  | { kind: "assistant"; text: string; stopped?: boolean }
+  | { kind: "assistant"; text: string; stopped?: boolean; disclosure?: string }
   | {
       kind: "toolCall";
       callId: string;
@@ -387,7 +387,7 @@ export interface ChatAssistantDefs {
   hookErrors: string[];
   instructions: Array<{ source: "user" | "project"; chars: number; truncated: boolean }>;
   skills: Array<{ name: string; source: "user" | "project"; description: string }>;
-  templates: Array<{ name: string; source: "user" | "project"; preview: string }>;
+  templates: Array<{ name: string; source: "user" | "project" | "builtin"; preview: string }>;
   /** ~tokens the instructions and skill catalog add to every request (uncached). */
   estimatedTokens: number;
   /** Skills beyond the catalog budget that the model is not told about. */
@@ -568,10 +568,18 @@ export interface AboutInit {
 }
 
 /** Static facts sent to the License window once its page has loaded. */
+export interface ThirdPartyNotice {
+  component: string;
+  version: string;
+  path: string;
+  text: string;
+}
+
 export interface LicenseInit {
   version: string;
   /** The repo LICENSE text beside the bundle (empty when it cannot be read). */
   text: string;
+  notices?: ThirdPartyNotice[];
 }
 
 /** Messages posted by the License window's renderer. */

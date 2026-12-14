@@ -914,7 +914,7 @@ export class CadHost {
 
   /** Every place the host tells the webview about the op list also settles the
    *  watermark, so post + chip resync are one call. */
-  private postEdits(): void {
+  private postEdits(externalFrom?: number): void {
     this.post({
       type: "edits",
       ops: this.currentEdits,
@@ -922,8 +922,18 @@ export class CadHost {
       configurations: this.currentConfigurations,
       activeConfiguration: this.currentActiveConfiguration,
       bakedThrough: this.currentBakedThrough,
+      ...(externalFrom !== undefined ? { externalFrom } : {}),
     });
     this.syncDocumentInfo();
+  }
+
+  /** Reloads the currently open CAD document from disk (for external changes). */
+  reloadFromDisk(markExternalFrom?: number): void {
+    if (!this.doc) return;
+    if (markExternalFrom !== undefined) {
+      this.postEdits(markExternalFrom);
+    }
+    this.openPath(this.doc.path);
   }
 
   /** Opens `fsPath` in this mode's view (replaces any current document). */

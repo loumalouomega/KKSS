@@ -22,9 +22,52 @@
  * trade `state.json` has always made, and the alternative (a temp in the OS
  * temp dir) is wrong: `rename` must not cross filesystems.
  */
+import { createHash } from "node:crypto";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type { FileHandle } from "node:fs/promises";
+
+const MAX_OWN_WRITE_HASHES = 500;
+const ownWriteHashes = new Map<string, string>();
+
+/** Computes the hex SHA-256 of a write payload. */
+export function hashWriteContent(data: string | Uint8Array, encoding: BufferEncoding = "utf8"): string {
+  const hash = createHash("sha256");
+  if (typeof data === "string") hash.update(data, encoding);
+  else hash.update(data);
+  return hash.digest("hex");
+}
+
+/** Records the app's own write hash for a file path so document watchers can ignore it. */
+export function recordOwnWrite(
+  filePath: string,
+  data: string | Uint8Array,
+  encoding: BufferEncoding = "utf8"
+): string {
+  const resolved = path.resolve(filePath);
+  const hex = hashWriteContent(data, encoding);
+  if (ownWriteHashes.has(resolved)) ownWriteHashes.delete(resolved);
+  ownWriteHashes.set(resolved, hex);
+  if (ownWriteHashes.size > MAX_OWN_WRITE_HASHES) {
+    const oldest = ownWriteHashes.keys().next().value;
+    if (oldest !== undefined) ownWriteHashes.delete(oldest);
+  }
+  return hex;
+}
+
+/** Returns true when `sha256Hex` matches the last recorded app write to `filePath`. */
+export function isOwnWriteHash(filePath: string, sha256Hex: string): boolean {
+  return ownWriteHashes.get(path.resolve(filePath)) === sha256Hex;
+}
+
+/** Returns true when `data` matches the last recorded app write to `filePath`. */
+export function isOwnWrite(
+  filePath: string,
+  data: string | Uint8Array,
+  encoding: BufferEncoding = "utf8"
+): boolean {
+  return isOwnWriteHash(filePath, hashWriteContent(data, encoding));
+}
 
 export interface AtomicWriteOptions {
   /** Text encoding; ignored for a Uint8Array payload. Default "utf8". */
@@ -130,6 +173,7 @@ async function writeOnce(
       await fs.promises.rm(tmp, { force: true }).catch(() => undefined);
       return;
     }
+    recordOwnWrite(file, data, options.encoding ?? "utf8");
     await renameWithRetry(tmp, file);
   } catch (err) {
     await handle?.close().catch(() => undefined);
@@ -157,6 +201,7 @@ export function writeFileAtomicSync(
     fs.mkdirSync(path.dirname(target), { recursive: true });
     if (typeof data === "string") fs.writeFileSync(tmp, data, options.encoding ?? "utf8");
     else fs.writeFileSync(tmp, data);
+    recordOwnWrite(target, data, options.encoding ?? "utf8");
     fs.renameSync(tmp, target);
   } catch (err) {
     try {

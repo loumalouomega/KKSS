@@ -137,6 +137,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__skill_load: "read",
   // The Output panel's Messages/Log/Progress tabs, read-only (outputTools.ts).
   app__messages_tail: "read",
+  app__session_journal: "read",
   app__study_list: "read",
   app__study_open: "write",
   app__study_attach_mesh: "write",
@@ -154,6 +155,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__variants_create: "write",
   app__variants_compare_export: "write",
   app__run_review: "read",
+  app__run_summary: "read",
   // mesh 5.17.0's run comparison on study runs: the shared compareRuns core
   // rendered as Markdown — facts only, never a judgement. Read: both run
   // directories are only read.
@@ -163,6 +165,13 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__run_quantity_reevaluate: "write",
   app__run_refinement_set: "write",
   app__study_create: "write",
+  app__study_templates: "read",
+  app__study_template_save: "write",
+  app__study_template_apply: "write",
+  app__study_snapshots: "read",
+  app__study_snapshot: "write",
+  app__study_snapshot_restore: "write",
+  app__study_bind_parameter: "write",
   app__study_select: "write",
   app__study_set_settings: "write",
   app__study_duplicate: "write",

@@ -1,10 +1,12 @@
 import type { Refinement } from './refinement';
 import type { StudyParameter } from './studyParameters';
+import type { QuantityBinding } from './quantityBindings';
 /** Portable workflow contracts. Absolute runtime paths never identify a study. */
 export type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
 export type Reference = { kind: 'project' | 'external'; path: string; revision: string };
 export interface Artifact { role: string; reference: Reference; ownerId: string }
-export interface Finding { severity: 'error' | 'warning' | 'unavailable'; message: string; /** `mesh`, `case` or `results`: the `study_open` stage the Home Show action opens. */ target?: string }
+import type { FixTarget } from './checklist';
+export interface Finding { severity: 'error' | 'warning' | 'unavailable'; message: string; /** `mesh`, `case` or `results`: the `study_open` stage the Home Show action opens. */ target?: string; fix?: FixTarget }
 export interface Handoff {
   version: 1; exportId: string; source: Reference; replayRevision: string;
   units: { length: string | null; scale: number }; options: Json; engine: string;
@@ -59,6 +61,8 @@ export interface Study {
   caseMeshRevision?: string; runs: Run[]; parentId?: string; handoff?: Handoff;
   /** Named study parameters bound to CAD variables and case-setting paths. */
   parameters?: StudyParameter[];
+  /** Scalar case-setting paths bound to another study's saved quantity. */
+  quantityBindings?: QuantityBinding[];
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }

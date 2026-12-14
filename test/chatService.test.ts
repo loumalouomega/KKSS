@@ -307,7 +307,7 @@ describe("ChatService conversations", () => {
     first.service.flushSync();
 
     const id = lastState(first.messages).conversationId;
-    expect(stored(id)?.entries).toEqual([
+    expect(stored(id)?.entries).toMatchObject([
       { kind: "user", text: "mesh the bracket" },
       { kind: "assistant", text: "meshed it" },
     ]);
@@ -318,7 +318,7 @@ describe("ChatService conversations", () => {
     const state = lastState(second.messages);
     expect(state.conversationId).toBe(id);
     expect(state.conversationTitle).toBe("mesh the bracket");
-    expect(state.entries).toEqual([
+    expect(state.entries).toMatchObject([
       { kind: "user", text: "mesh the bracket" },
       { kind: "assistant", text: "meshed it" },
     ]);
@@ -441,7 +441,7 @@ describe("ChatService conversations", () => {
     service.flushSync();
 
     const entries = stored(lastState(messages).conversationId)!.entries;
-    expect(entries[1]).toEqual({ kind: "assistant", text: "first turn, complete" });
+    expect(entries[1]).toMatchObject({ kind: "assistant", text: "first turn, complete" });
     expect(entries[4]).toEqual({ kind: "assistant", text: "second turn, interr", stopped: true });
   });
 
@@ -488,7 +488,7 @@ describe("ChatService conversations", () => {
     service.flushSync();
 
     expect(fs.existsSync(path.join(dir, `${oldId}.json`))).toBe(false);
-    expect(stored(currentId)?.entries).toEqual([
+    expect(stored(currentId)?.entries).toMatchObject([
       { kind: "user", text: "current one" },
       { kind: "assistant", text: "finished after the delete" },
     ]);
@@ -511,7 +511,7 @@ describe("ChatService conversations", () => {
 
     post({ type: "selectConversation", id: alpha });
     await settleAfterSwitch(() => expect(lastState(messages).conversationId).toBe(alpha));
-    expect(lastState(messages).entries).toEqual([
+    expect(lastState(messages).entries).toMatchObject([
       { kind: "user", text: "alpha" },
       { kind: "assistant", text: "answer to alpha" },
     ]);
@@ -2021,7 +2021,7 @@ describe("standing instructions, skills and prompt templates", () => {
     await settle(6);
     expect(messages.filter((m) => m.type === "templateHints")).toEqual([{ type: "templateHints", typed: "/re", names: ["review"] }]);
     const defs = messages.filter((m) => m.type === "assistantDefs").pop() as any;
-    expect(defs.defs).toMatchObject({ enabled: true, instructions: [{ source: "user" }], skills: [{ name: "checklist" }], templates: [{ name: "review" }] });
+    expect(defs.defs).toMatchObject({ enabled: true, instructions: [{ source: "user" }], skills: [{ name: "checklist" }], templates: [{ name: "explain-run", source: "builtin" }, { name: "review", source: "user" }] });
     expect(defs.defs.estimatedTokens).toBeGreaterThan(0);
   });
 

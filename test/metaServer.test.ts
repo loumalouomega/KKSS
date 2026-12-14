@@ -61,7 +61,7 @@ describe("MetaMcpServer", () => {
   it("advertises the aggregated namespaced tools", async () => {
     const client = await connect(auth);
     const { tools } = await client.listTools();
-    expect(tools.map((t) => t.name).sort()).toEqual(["cad__brand_new_tool", "cad__load_model", "mesh__mesh_info", "mesh__mesh_transform"]);
+    expect(tools.map((t) => t.name).sort()).toEqual(["app__call_cancel", "app__call_status", "cad__brand_new_tool", "cad__load_model", "mesh__mesh_info", "mesh__mesh_transform"]);
     await client.close();
   });
 
@@ -90,7 +90,7 @@ describe("MetaMcpServer", () => {
     it("readOnly lists and runs only read tools", async () => {
       policy = { access: "readOnly", allowedWrites: new Set() };
       const client = await connect(auth);
-      expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(["cad__load_model", "mesh__mesh_info"]);
+      expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(["app__call_cancel", "app__call_status", "cad__load_model", "mesh__mesh_info"]);
       await client.close();
       expect((await call("mesh__mesh_info")).isError).toBeFalsy();
     });

@@ -64,6 +64,52 @@ body {
   border-radius: 6px;
 }
 
+#license-tabs {
+  margin-bottom: var(--ui-s-1);
+}
+
+#notices-panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  margin: 0 0 var(--ui-s-2);
+  padding: var(--ui-s-2);
+  box-sizing: border-box;
+  overflow: auto;
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: var(--ui-r-sm);
+}
+
+.notice-item {
+  border-bottom: 1px solid var(--vscode-editorWidget-border);
+  padding: var(--ui-s-1) 0;
+}
+
+.notice-item summary {
+  cursor: pointer;
+  font-size: var(--ui-fs-sm);
+  font-weight: 600;
+  color: var(--vscode-foreground);
+}
+
+.notice-body {
+  user-select: text;
+  cursor: text;
+  margin: var(--ui-s-1) 0 0;
+  padding: var(--ui-s-2);
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: var(--vscode-editor-font-family, monospace);
+  font-size: var(--ui-fs-xs);
+  color: var(--vscode-editor-foreground);
+}
+
+.notice-empty {
+  font-size: var(--ui-fs-sm);
+  color: var(--vscode-descriptionForeground);
+}
+
 #footer {
   display: flex;
   gap: var(--ui-s-3);

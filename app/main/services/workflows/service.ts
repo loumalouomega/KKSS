@@ -51,8 +51,7 @@ import { PREPARATION_FILE, parsePreparationReport } from '../../../../mesh/src/p
 import { compareRuns } from '../../../../mesh/src/problemtype/runCompare';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import { renderRunComparisonMarkdown } from '../../../../mesh/src/problemtype/runComparisonReport';
-import { makeReview, reviewHtml } from './review';
-import { monitorVerdict, parseStructuralConvergence } from './review';
+import { makeReview, monitorVerdict, parseStructuralConvergence, reviewHtml, summarizeRunReview } from './review';
 import { mdpaCountsStreaming } from './meshCounts';
 import { divergenceFired, parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
 import { compareVariants, comparisonHtml } from './comparison';
@@ -75,6 +74,26 @@ import {
   type ParameterDocs,
   type StudyParameter,
 } from './studyParameters';
+import {
+  applyStudyTemplate,
+  extractStudyTemplate,
+  listTemplateFiles,
+  saveTemplateFile,
+  type StudyTemplate,
+} from './templates';
+import {
+  createStudySnapshot,
+  listStudySnapshots,
+  loadSnapshotPayload,
+  previewSnapshotDiff,
+} from './snapshots';
+import {
+  bindingStaleness,
+  detectBindingCycle,
+  resolveQuantityBinding,
+  validateNumericSettingsPath,
+  type QuantityBinding,
+} from './quantityBindings';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -82,6 +101,7 @@ export interface WorkflowDeps {
   environment(): { threads?: number; mpiRanks?: number; python: string; env: NodeJS.ProcessEnv; bundledPython?: string; installPath?: string; extraEnv?: Record<string, string> };
   open(file: string): Promise<void>;
   changed(): void;
+  templatesDir?(): string;
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
   toolReady?(key: 'cad' | 'mesh'): boolean;
   prepareQueue?(): Promise<void>;
@@ -446,7 +466,21 @@ export class WorkflowService {
     await this.queue.register(store);
     this.startQueuePolling();
     const project = await store.read();
-    this.selected = project && { projectId: project.id, studyId: project.activeStudyId, runId: project.activeRunId };
+    this.selected = project && {
+      projectId: project.id,
+      studyId: project.activeStudyId,
+      runId: project.activeRunId,
+      ...(project.studies.find(s => s.id === project.activeStudyId)?.quantityBindings?.length
+        ? {
+            bindings: project.studies.find(s => s.id === project.activeStudyId)!.quantityBindings!.map(b => ({
+              targetPath: b.targetPath,
+              sourceStudyId: b.sourceStudyId,
+              quantity: `${b.quantity.field}/${b.quantity.component} (${b.quantity.region})`,
+              status: resolveQuantityBinding(project.studies, b),
+            })),
+          }
+        : {}),
+    };
     const activeStudy = project?.studies.find(s => s.id === project.activeStudyId);
     let problemtypeId = object(activeStudy?.caseSettings) && typeof activeStudy.caseSettings.problemtypeId === 'string' ? activeStudy.caseSettings.problemtypeId : undefined;
     if (!problemtypeId && this.deps.activeMesh()) {
@@ -482,7 +516,22 @@ export class WorkflowService {
     const study = project?.studies.find(s => s.id === project.activeStudyId);
     if (!project || !study) return null;
     const state = await readiness(store.root, study);
-    return { studyId: study.id, name: study.name, readiness: state, ...buildChecklist(state) };
+    const bStale = bindingStaleness(project.studies, study);
+    const bindings = (study.quantityBindings ?? []).map(b => ({
+      targetPath: b.targetPath,
+      sourceStudyId: b.sourceStudyId,
+      quantity: b.quantity,
+      unitFactor: b.unitFactor,
+      status: resolveQuantityBinding(project.studies, b),
+    }));
+    return {
+      studyId: study.id,
+      name: study.name,
+      readiness: state,
+      ...buildChecklist(state),
+      ...(bindings.length > 0 ? { bindings } : {}),
+      ...(bStale.stale ? { bindingStaleReasons: bStale.reasons } : {}),
+    };
   }
   private startQueuePolling(): void {
     if (this.queueTimer) return;
@@ -1244,13 +1293,44 @@ export class WorkflowService {
     const problemtype = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId);
     if (!problemtype) throw new Error(`Problemtype "${problemtypeId}" has no declared environment requirements or supported queue adapter.`);
     const caseState = study.caseSettings && object(study.caseSettings) ? JSON.parse(JSON.stringify(study.caseSettings)) as Json : JSON.parse(JSON.stringify(defaultCaseState(problemtype.decl))) as Json;
+    const bindingNotes: string[] = [];
+    const extraGenerateDeps: string[] = [];
+    for (const b of study.quantityBindings ?? []) {
+      const resolved = resolveQuantityBinding(project.studies, b);
+      const pendingSourceSolve = project.queue.tasks.find(
+        t => t.studyId === b.sourceStudyId && t.kind === 'solve' && !['succeeded', 'failed', 'cancelled', 'blocked'].includes(t.state)
+      );
+      if (resolved.state === 'missing') {
+        if (!pendingSourceSolve) throw new Error(`Study binding blocked: ${resolved.reason}`);
+        extraGenerateDeps.push(pendingSourceSolve.id);
+        bindingNotes.push(`Bound ${b.targetPath} waits for study "${b.sourceStudyId}" solve task ${pendingSourceSolve.id}`);
+      } else {
+        // Apply resolved value into caseState copy for the plan without mutating stored study.caseSettings.
+        const segs = b.targetPath.split('.');
+        let cur: unknown = caseState;
+        for (let i = 0; i < segs.length - 1; i++) {
+          if (object(cur)) cur = cur[segs[i]!];
+        }
+        if (object(cur)) cur[segs[segs.length - 1]!] = resolved.value;
+        if (pendingSourceSolve) extraGenerateDeps.push(pendingSourceSolve.id);
+        bindingNotes.push(`Bound ${b.targetPath} = ${resolved.value} (from study "${resolved.sourceStudyName}")`);
+      }
+    }
     const plan = await this.buildPlanWithParameters(store, study, reuseMesh, caseState, onNotConverged, guards);
     const built = plan.built;
+    if (extraGenerateDeps.length > 0) {
+      const genTask = built.tasks.find(t => t.kind === 'generate');
+      if (genTask) {
+        for (const dep of extraGenerateDeps) {
+          if (!genTask.dependencies.includes(dep)) genTask.dependencies.push(dep);
+        }
+      }
+    }
     const estimate = await this.outputEstimateFor(store, study, built.caseState);
     const estimateLines = this.applyBudget(estimate);
     const previewId = randomUUID();
-    const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null });
-    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
+    const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null, ...(study.quantityBindings?.length ? { quantityBindings: study.quantityBindings } : {}) });
+    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate };
@@ -2489,6 +2569,261 @@ export class WorkflowService {
     }
   }
 
+  private async listAllTemplates(): Promise<{ scope: 'project' | 'user'; filePath: string; template: StudyTemplate }[]> {
+    const out: { scope: 'project' | 'user'; filePath: string; template: StudyTemplate }[] = [];
+    const root = this.deps.root();
+    if (root) {
+      for (const item of await listTemplateFiles(path.join(root, '.kkss', 'templates'))) {
+        out.push({ scope: 'project', ...item });
+      }
+    }
+    const userDir = this.deps.templatesDir?.();
+    if (userDir) {
+      for (const item of await listTemplateFiles(userDir)) {
+        out.push({ scope: 'user', ...item });
+      }
+    }
+    return out;
+  }
+
+  private async saveStudyTemplate(args: Record<string, unknown>): Promise<{ scope: 'project' | 'user'; filePath: string; template: StudyTemplate }> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const study = this.study(project, text(args, 'studyId'));
+    const scope: 'project' | 'user' = args.scope === 'user' && this.deps.templatesDir?.() ? 'user' : 'project';
+    const dir = scope === 'user' ? this.deps.templatesDir!() : path.join(store.root, '.kkss', 'templates');
+    const template = extractStudyTemplate(study, {
+      id: typeof args.id === 'string' && args.id.trim() ? args.id.trim() : undefined,
+      name: text(args, 'name'),
+      description: typeof args.description === 'string' ? args.description : undefined,
+      regionLabels: object(args.regionLabels) ? (args.regionLabels as Record<string, string>) : undefined,
+      thresholds: object(args.thresholds) ? (args.thresholds as Record<string, Json>) : undefined,
+      resources: object(args.resources) ? (args.resources as { threads?: number; mpiRanks?: number }) : undefined,
+    });
+    const filePath = await saveTemplateFile(dir, template);
+    this.deps.changed();
+    return { scope, filePath, template };
+  }
+
+  private async applyStudyTemplate(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const templateId = text(args, 'templateId');
+    const all = await this.listAllTemplates();
+    const match = all.find(t => t.template.id === templateId || t.template.name === templateId);
+    if (!match) throw new Error(`Study template not found: ${templateId}`);
+    const regionMap: Record<string, string> = object(args.regionMap)
+      ? Object.fromEntries(Object.entries(args.regionMap).filter(([, v]) => typeof v === 'string')) as Record<string, string>
+      : {};
+    const apply = args.apply === true;
+
+    if (typeof args.studyId === 'string' && args.studyId.trim()) {
+      const store = this.store(), project = await store.read();
+      if (!project) throw new Error('No project studies.');
+      const study = this.study(project, args.studyId.trim());
+      let availableRegions: string[] | undefined;
+      if (study.mesh) {
+        try {
+          const meshPath = resolveReference(store.root, study.mesh);
+          if (meshPath.toLowerCase().endsWith('.mdpa')) {
+            availableRegions = listMdpaRegions(await fs.readFile(meshPath, 'utf8'));
+          }
+        } catch { /* optional prefill */ }
+      }
+      const appliedResult = applyStudyTemplate(match.template, regionMap, availableRegions);
+      const currentSettingsRev = fingerprint(study.caseSettings);
+      if (!apply) {
+        return {
+          applied: false,
+          studyId: study.id,
+          templateId: match.template.id,
+          expectedSettingsRevision: currentSettingsRev,
+          ...appliedResult,
+        };
+      }
+      if (typeof args.expectedSettingsRevision !== 'string' || !args.expectedSettingsRevision) {
+        throw new Error('expectedSettingsRevision is required to apply a template to an existing study.');
+      }
+      if (args.expectedSettingsRevision !== currentSettingsRev) {
+        throw new Error('The study settings changed since the template preview was created.');
+      }
+      if (appliedResult.missingPlaceholders.length > 0) {
+        throw new Error(`Missing region mappings for template placeholders: ${appliedResult.missingPlaceholders.join(', ')}`);
+      }
+      const updated = await this.change(p =>
+        this.setStudySettings(p, study.id, { meshing: appliedResult.meshing, caseSettings: appliedResult.caseSettings })
+      );
+      return { applied: true, study: updated, mapped: appliedResult.mapped };
+    }
+
+    const appliedResult = applyStudyTemplate(match.template, regionMap);
+    if (!apply) {
+      return {
+        applied: false,
+        templateId: match.template.id,
+        ...appliedResult,
+      };
+    }
+    if (appliedResult.missingPlaceholders.length > 0) {
+      throw new Error(`Missing region mappings for template placeholders: ${appliedResult.missingPlaceholders.join(', ')}`);
+    }
+    const name = text(args, 'name');
+    const source = path.resolve(text(args, 'source'));
+    const revision = await fileRevision(source);
+    const created = await this.change((p, store) => {
+      const study: Study = {
+        id: randomUUID(),
+        name,
+        source: reference(store.root, source, revision),
+        meshing: appliedResult.meshing,
+        caseSettings: appliedResult.caseSettings,
+        runs: [],
+      };
+      p.studies.push(study);
+      p.activeStudyId = study.id;
+      delete p.activeRunId;
+      return study;
+    });
+    return { applied: true, study: created, mapped: appliedResult.mapped };
+  }
+
+  private async hasGitRepo(root: string): Promise<boolean> {
+    let cur = path.resolve(root);
+    for (let i = 0; i < 6; i++) {
+      try {
+        await fs.access(path.join(cur, '.git'));
+        return true;
+      } catch {
+        const parent = path.dirname(cur);
+        if (parent === cur) break;
+        cur = parent;
+      }
+    }
+    return false;
+  }
+
+  private async listSnapshots(studyId?: string): Promise<Record<string, unknown>> {
+    const store = this.store();
+    const snapshots = await listStudySnapshots(store.root, studyId);
+    const gitDetected = await this.hasGitRepo(store.root);
+    return {
+      snapshots,
+      gitDetected,
+      ...(gitDetected ? { note: 'This project is inside a git repository; committing .kkss/project.json and sidecars is recommended where git is available.' } : {}),
+    };
+  }
+
+  private async createSnapshot(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const study = this.study(project, text(args, 'studyId'));
+    const manifest = await createStudySnapshot(store.root, study, {
+      name: text(args, 'name'),
+      note: typeof args.note === 'string' ? args.note : undefined,
+    });
+    this.deps.changed();
+    return { snapshot: manifest };
+  }
+
+  private async restoreSnapshot(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const snapshotId = text(args, 'snapshotId');
+    const payload = await loadSnapshotPayload(store.root, snapshotId);
+    const studyId = typeof args.studyId === 'string' && args.studyId.trim() ? args.studyId.trim() : payload.manifest.studyId;
+    const study = this.study(project, studyId);
+    const diff = previewSnapshotDiff(study, payload);
+    const list = await listStudySnapshots(store.root, study.id);
+    const entry = list.find(s => s.manifest.id === snapshotId);
+    const apply = args.apply === true;
+    if (!apply) {
+      return {
+        applied: false,
+        snapshot: payload.manifest,
+        meshStatus: entry?.meshStatus ?? 'none',
+        ...(entry?.meshStatusDetail ? { meshStatusDetail: entry.meshStatusDetail } : {}),
+        ...diff,
+      };
+    }
+    if (typeof args.expectedSettingsRevision !== 'string' || !args.expectedSettingsRevision) {
+      throw new Error('expectedSettingsRevision is required to restore a snapshot.');
+    }
+    if (args.expectedSettingsRevision !== diff.expectedSettingsRevision) {
+      throw new Error('The study settings changed since the snapshot restore preview was created.');
+    }
+    const autoSnapshot = await createStudySnapshot(store.root, study, {
+      name: `auto-before-restore-${payload.manifest.name}`,
+      note: `Automatic snapshot before restoring ${payload.manifest.id}`,
+      auto: true,
+    });
+    const updated = await this.change(p =>
+      this.setStudySettings(p, study.id, { meshing: payload.meshing, caseSettings: payload.caseSettings })
+    );
+    // Restore sidecars if present in snapshot and source path exists.
+    try {
+      const sourcePath = resolveReference(store.root, study.source);
+      if (payload.meshOptionsSidecar) {
+        await writeFileAtomic(`${sourcePath}.mesh.json`, payload.meshOptionsSidecar);
+      }
+      if (payload.editsSidecar) {
+        await writeFileAtomic(`${sourcePath}.edits.json`, payload.editsSidecar);
+      }
+    } catch { /* sidecars optional if source moved */ }
+    return {
+      applied: true,
+      autoSnapshot,
+      restoredFrom: payload.manifest.id,
+      study: updated,
+      ...diff,
+    };
+  }
+
+  private async bindStudyParameter(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const studyId = text(args, 'studyId');
+    const sourceStudyId = text(args, 'sourceStudyId');
+    const targetPath = text(args, 'targetPath');
+    const study = this.study(project, studyId);
+    this.study(project, sourceStudyId);
+    const pathCheck = validateNumericSettingsPath(study.caseSettings, targetPath);
+    if (!pathCheck.ok) throw new Error(pathCheck.reason);
+
+    const cycle = detectBindingCycle(project.studies, studyId, sourceStudyId);
+    if (cycle) throw new Error(`Binding cycle refused: ${cycle.join(' -> ')}`);
+
+    if (!object(args.quantity)) throw new Error('quantity definition is required.');
+    const q = args.quantity;
+    const kind = q.kind === 'Nodal' || q.kind === 'Elemental' || q.kind === 'Conditional' ? q.kind : undefined;
+    if (!kind || typeof q.field !== 'string' || typeof q.component !== 'string' || typeof q.region !== 'string' || typeof q.time !== 'number' || typeof q.reduction !== 'string' || typeof q.unit !== 'string') {
+      throw new Error('quantity must specify field, kind, component, region, time, reduction and unit.');
+    }
+    const unitFactor = typeof args.unitFactor === 'number' && Number.isFinite(args.unitFactor) && args.unitFactor > 0 ? args.unitFactor : undefined;
+    const targetUnit = typeof args.targetUnit === 'string' && args.targetUnit.trim() ? args.targetUnit.trim() : undefined;
+    if (targetUnit && targetUnit !== q.unit && unitFactor === undefined) {
+      throw new Error(`Incompatible declared units (${q.unit} vs ${targetUnit}) without a unitFactor.`);
+    }
+
+    const binding: QuantityBinding = {
+      targetPath,
+      sourceStudyId,
+      quantity: { field: q.field, kind, component: q.component, region: q.region, time: q.time, reduction: q.reduction, unit: q.unit },
+      ...(unitFactor !== undefined ? { unitFactor } : {}),
+      ...(targetUnit ? { targetUnit } : {}),
+    };
+    const resolved = resolveQuantityBinding(project.studies, binding);
+    if (resolved.state === 'resolved') {
+      binding.resolvedSourceRevision = resolved.sourceRevision;
+    }
+
+    const updated = await this.change(p => {
+      const current = this.study(p, studyId);
+      const next = (current.quantityBindings ?? []).filter(b => b.targetPath !== targetPath);
+      next.push(binding);
+      current.quantityBindings = next;
+      return current;
+    });
+    return { studyId: updated.id, binding, status: resolved };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -2503,6 +2838,63 @@ export class WorkflowService {
           p.studies.push(study); p.activeStudyId = study.id; delete p.activeRunId; return study;
         });
       }),
+      tool('study_templates', 'Read-only: list saved study templates from the project (.kkss/templates/) and user data folder.', {}, [], async () => ({
+        templates: await this.listAllTemplates(),
+      })),
+      tool('study_template_save', 'Save a study setup as a reusable JSON template with region names replaced by labelled placeholders, without any mesh, result, or absolute path.', {
+        studyId: str,
+        name: str,
+        id: str,
+        description: { type: 'string' },
+        scope: { enum: ['project', 'user'] },
+        regionLabels: { type: 'object', additionalProperties: { type: 'string' } },
+        thresholds: { type: 'object' },
+        resources: { type: 'object', properties: { threads: { type: 'integer' }, mpiRanks: { type: 'integer' } }, additionalProperties: false },
+      }, ['studyId', 'name'], args => this.saveStudyTemplate(args)),
+      tool('study_template_apply', 'Preview or apply a saved study template onto an existing study (bound to expectedSettingsRevision) or create a new study from it on new geometry. Without apply=true this only previews.', {
+        templateId: str,
+        studyId: str,
+        name: str,
+        source: str,
+        regionMap: { type: 'object', additionalProperties: { type: 'string' } },
+        apply: { type: 'boolean' },
+        expectedSettingsRevision: str,
+      }, ['templateId'], args => this.applyStudyTemplate(args)),
+      tool('study_snapshots', 'Read-only: list named study snapshots under .kkss/snapshots/ with mesh revision status and whether the project is inside a git repository.', {
+        studyId: str,
+      }, [], args => this.listSnapshots(typeof args.studyId === 'string' && args.studyId.trim() ? args.studyId.trim() : undefined)),
+      tool('study_snapshot', 'Save a named, hashed snapshot of a study (store entry, case settings, meshing options and source sidecars) under .kkss/snapshots/ without copying meshes or results.', {
+        studyId: str,
+        name: str,
+        note: { type: 'string' },
+      }, ['studyId', 'name'], args => this.createSnapshot(args)),
+      tool('study_snapshot_restore', 'Preview or restore a study snapshot. Without apply=true this returns the settings diff, mesh revision status and expectedSettingsRevision. Applying writes an automatic snapshot first and marks dependents stale.', {
+        snapshotId: str,
+        studyId: str,
+        apply: { type: 'boolean' },
+        expectedSettingsRevision: str,
+      }, ['snapshotId'], args => this.restoreSnapshot(args)),
+      tool('study_bind_parameter', 'Bind a numeric dotted caseSettings path on one study to another study\'s saved scalar quantity definition (with optional unitFactor). Refuses cycles, non-numeric paths, and incompatible declared units without a factor.', {
+        studyId: str,
+        targetPath: str,
+        sourceStudyId: str,
+        quantity: {
+          type: 'object',
+          properties: {
+            field: str,
+            kind: { enum: ['Nodal', 'Elemental', 'Conditional'] },
+            component: str,
+            region: str,
+            time: { type: 'number' },
+            reduction: str,
+            unit: str,
+          },
+          required: ['field', 'kind', 'component', 'region', 'time', 'reduction', 'unit'],
+          additionalProperties: false,
+        },
+        unitFactor: { type: 'number', exclusiveMinimum: 0 },
+        targetUnit: str,
+      }, ['studyId', 'targetPath', 'sourceStudyId', 'quantity'], args => this.bindStudyParameter(args)),
       tool('study_select', 'Select a study and optionally one of its owned runs.', { studyId: str, runId: str }, ['studyId'], args => this.change(p => {
         const study = this.study(p, text(args, 'studyId'));
         if (args.runId && !study.runs.some(r => r.id === args.runId)) throw new Error('Run does not belong to this study.');
@@ -2578,6 +2970,20 @@ export class WorkflowService {
         this.deps.changed(); return metadata;
       }),
       tool('run_review', 'Build a structured review for a terminal run with revision-checked generated inputs and mesh-quality diagnostics when the mesh runner is available. Preparation reports and their inputs are checked against owned revisions. Versioned structural, fluid, thermal, potential-flow and shallow-water monitors distinguish process completion, solver convergence, final-iteration residual norms and unavailable diagnostics. Saved scalar quantities are included only while their source result revision is current.', { studyId: str, runId: str }, ['studyId', 'runId'], async args => (await this.buildRunReview(text(args, 'studyId'), text(args, 'runId'))).review),
+      tool('run_summary', 'Read-only: return a short, deterministic plain-language summary of a terminal run built strictly from its review (state, mesh revision, convergence vs. not-established reason, saved quantities with units, and recorded caveats, each line citing its review field).', { studyId: str, runId: str }, [], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project.');
+        const studyId = typeof args.studyId === 'string' && args.studyId ? args.studyId : project.activeStudyId ?? project.studies[0]?.id;
+        if (!studyId) throw new Error('No study selected.');
+        const study = this.study(project, studyId);
+        const runId = typeof args.runId === 'string' && args.runId
+          ? args.runId
+          : (project.activeRunId && study.runs.some(r => r.id === project.activeRunId) ? project.activeRunId : undefined)
+            ?? ([...study.runs].reverse().find(r => ['succeeded', 'failed', 'cancelled', 'uncertain'].includes(r.state)) ?? study.runs[study.runs.length - 1])?.id;
+        if (!runId) throw new Error('This study has no runs yet.');
+        const { review } = await this.buildRunReview(study.id, runId);
+        return { studyId: review.studyId, runId: review.run.id, summary: summarizeRunReview(review) };
+      }),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
       tool('run_quantity_evaluate', 'Evaluate one explicitly selected result field and save its definition, unit, value and exact source artifact revision into the owning run evidence.', {
         studyId: str, runId: str, resultPath: str,

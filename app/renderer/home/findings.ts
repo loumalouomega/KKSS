@@ -4,12 +4,15 @@
  * `target` on a finding; the renderer re-checks it because the value crosses
  * an IPC boundary, and offers nothing it cannot map.
  */
+import { parseFixTarget, type FixTarget } from "../../main/services/workflows/checklist";
+
 export type ShowStage = "mesh" | "case" | "results";
 
 export interface FindingRow {
   severity: "error" | "warning" | "unavailable";
   message: string;
   stage?: ShowStage;
+  fix?: FixTarget;
 }
 
 const STAGES: readonly string[] = ["mesh", "case", "results"];
@@ -22,9 +25,15 @@ export function findingRows(value: unknown): FindingRow[] | undefined {
   const rows: FindingRow[] = [];
   for (const f of findings) {
     if (!f || typeof f !== "object") continue;
-    const { severity, message, target } = f as Record<string, unknown>;
+    const { severity, message, target, fix } = f as Record<string, unknown>;
     if (typeof message !== "string" || typeof severity !== "string" || !SEVERITIES.includes(severity)) continue;
-    rows.push({ severity: severity as FindingRow["severity"], message, ...(typeof target === "string" && STAGES.includes(target) ? { stage: target as ShowStage } : {}) });
+    const parsedFix = parseFixTarget(fix);
+    rows.push({
+      severity: severity as FindingRow["severity"],
+      message,
+      ...(typeof target === "string" && STAGES.includes(target) ? { stage: target as ShowStage } : {}),
+      ...(parsedFix ? { fix: parsedFix } : {}),
+    });
   }
   return rows;
 }

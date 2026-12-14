@@ -20,7 +20,7 @@ import type { ChatAttachment, ChatErrorKind, ChatToolApproval, ChatToolHook, Cha
 
 export type ChatEntry =
   | { kind: "user"; text: string; attachments?: ChatAttachment[]; attachmentsEvicted?: number }
-  | { kind: "assistant"; text: string; stopped?: boolean }
+  | { kind: "assistant"; text: string; stopped?: boolean; disclosure?: string }
   // Kept field-identical to ChatWireEntry's toolCall: toWire() passes this kind
   // through by identity, and that is only sound while the two agree. (The user
   // kind is NOT passed through: its attachments carry bytes, which toWire strips.)
