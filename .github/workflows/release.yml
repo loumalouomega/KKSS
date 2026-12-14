@@ -40,6 +40,7 @@ jobs:
         run: npm run build
       - run: npm run typecheck
       - run: npm run check:packaging
+      - run: node tools/check-licenses.mjs --check-staged --sbom release/sbom.cdx.json
       - run: npm test
 
   build:

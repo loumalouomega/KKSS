@@ -245,6 +245,15 @@ function renderFindings(value: unknown): void {
       show.addEventListener("click", () => workflowCall("study_open", args, true));
       item.append(show);
     }
+    if (row.fix && selectedStudy?.id) {
+      const fixBtn = document.createElement("button");
+      fixBtn.type = "button";
+      fixBtn.className = "btn-link";
+      fixBtn.textContent = t("Fix");
+      const fix = row.fix;
+      fixBtn.addEventListener("click", () => runFixTarget(selectedStudy!.id, fix, true));
+      item.append(fixBtn);
+    }
     list.append(item);
   }
 }
@@ -579,6 +588,27 @@ function runStepCommand(studyId: string, command: StepCommand): void {
   const button = document.getElementById(COMMAND_BUTTON[command] ?? "") as HTMLButtonElement | null;
   if (button && !button.disabled) button.click();
 }
+const FIX_FORM_BUTTON: Record<string, string> = {
+  createStudy: "study-create",
+  relinkSource: "study-relink-source",
+  attachMesh: "study-attach-mesh",
+  queuePreview: "study-plan-run",
+  runReview: "study-review-run",
+};
+function runFixTarget(studyId: string, fix: { kind: string; form?: string; stage?: string; category?: string }, keepReview = false): void {
+  if (fix.kind === "homeForm" && fix.form) {
+    const button = document.getElementById(FIX_FORM_BUTTON[fix.form] ?? "") as HTMLButtonElement | null;
+    if (button && !button.disabled) button.click();
+    return;
+  }
+  if (fix.kind === "studyStage" && fix.stage) {
+    workflowCall("study_open", { studyId, stage: fix.stage, ...(fix.stage === "results" && selectedRunId ? { runId: selectedRunId } : {}) }, keepReview);
+    return;
+  }
+  if (fix.kind === "settings" && fix.category) {
+    api.post({ type: "action", action: "settings" });
+  }
+}
 function renderChecklist(value: unknown): void {
   checklistList.replaceChildren();
   const payload = value as NextStepPayload | null;
@@ -597,6 +627,15 @@ function renderChecklist(value: unknown): void {
     if (row.why) { open.title = translate(row.why); }
     open.addEventListener("click", () => runStepCommand(payload.studyId, row.command));
     item.append(text, open);
+    if (row.fix && row.enabled) {
+      const fixBtn = document.createElement("button");
+      fixBtn.type = "button";
+      fixBtn.className = "btn-link";
+      fixBtn.textContent = t("Fix");
+      const fix = row.fix;
+      fixBtn.addEventListener("click", () => runFixTarget(payload.studyId, fix));
+      item.append(fixBtn);
+    }
     checklistList.append(item);
   }
 }

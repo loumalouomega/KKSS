@@ -243,7 +243,7 @@ export class McpManager {
     if (!d) return section;
     if (!d.enabled) section.appendChild(el("p", "mcp-hint", t("Switched off in Settings ▸ LLM Assistant: nothing below is sent or expanded.")));
     section.appendChild(el("p", "mcp-hint", t("Plain text only: these never change what a tool may do or how approvals work.")));
-    const origin = (source: "user" | "project") => (source === "project" ? t("project") : t("yours"));
+    const origin = (source: "user" | "project" | "builtin") => (source === "project" ? t("project") : source === "builtin" ? t("built-in") : t("yours"));
     for (const i of d.instructions) {
       section.appendChild(el("p", "mcp-hint", `${t("Instructions")} (${origin(i.source)}): ${t("{0} characters", { 0: i.chars })}${i.truncated ? ` — ${t("cut to the limit")}` : ""}`));
     }

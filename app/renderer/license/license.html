@@ -14,7 +14,12 @@
     <img id="logo" src="../../icon.png" alt="" />
     <h1 id="title" data-i18n="KKSS License">KKSS License</h1>
     <p id="subtitle" data-i18n="Full license text, as shipped with this build (version {0}).">Full license text, as shipped with this build (version {0}).</p>
+    <div id="license-tabs" class="ui-segmented" role="tablist">
+      <button id="tab-own" type="button" role="tab" aria-selected="true" class="active" data-i18n="KKSS License">KKSS License</button>
+      <button id="tab-notices" type="button" role="tab" aria-selected="false" data-i18n="Third-party notices">Third-party notices</button>
+    </div>
     <pre id="license-text" aria-label="License text">…</pre>
+    <div id="notices-panel" hidden></div>
     <div id="footer">
       <button id="close-btn" class="btn btn-secondary" data-i18n="Close">Close</button>
     </div>

@@ -3,6 +3,7 @@ import { formatRssBytes } from './runOutputCore';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
+import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
 export function mdpaCounts(text: string): { nodes: number; elements: number; conditions: number } {
   const counts = { nodes: 0, elements: 0, conditions: 0 };
@@ -141,8 +142,13 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   const quantities = savedQuantities.filter(quantity => quantity.runId === run.id && run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id && artifact.reference.kind === quantity.source.kind && artifact.reference.path === quantity.source.path && artifact.reference.revision === quantity.source.revision));
   if (!quantities.length) findings.push({ severity: 'unavailable', message: 'No current scalar quantity evaluation is saved for this run.', target: 'results' });
   if (staleQuantityCount) findings.push({ severity: 'unavailable', message: `${staleQuantityCount} saved quantity evaluation(s) refer to an older result revision and are omitted.`, target: 'results' });
+  const withFix = findings.map((f) => {
+    if (f.fix || (f.target !== 'mesh' && f.target !== 'case' && f.target !== 'results')) return f;
+    const stage = f.target as 'mesh' | 'case' | 'results';
+    return { ...f, fix: { kind: 'studyStage' as const, stage } };
+  });
   return {
-    version: 1, runId: run.id, findings,
+    version: 1, runId: run.id, findings: withFix,
     mesh: { ...(meshText ? mdpaCounts(meshText) : extras.meshCounts ?? {}), ...(extras.meshQuality !== undefined ? { quality: extras.meshQuality } : {}) },
     ...(extras.preparation ? { preparation: extras.preparation } : {}),
     convergence, quantities,
@@ -157,9 +163,14 @@ export interface Review {
   sourceRevision: string; meshRevision: string; settings: Run['settings'];
   run: { id: string; state: Run['state']; startedAt?: number; finishedAt?: number };
   evidence: Evidence; artifacts: Run['artifacts'];
+  sanityEstimates?: SanityEstimate[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
+  const sanity = computeSanityEstimates(run.settings, evidence.quantities);
+  if (sanity.findings.length > 0) {
+    evidence.findings.push(...sanity.findings);
+  }
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
@@ -168,6 +179,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     run: { id: run.id, state: run.state, ...(run.startedAt !== undefined ? { startedAt: run.startedAt } : {}), ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}) },
     evidence, artifacts: structuredClone(run.artifacts),
     ...((run.resources ?? run.receipt?.resources) ? { resources: run.resources ?? run.receipt?.resources } : {}), ...(run.refinement ? { refinement: run.refinement } : {}),
+    ...(sanity.estimates.length > 0 ? { sanityEstimates: sanity.estimates } : {}),
   };
 }
 export function escapeHtml(value: string): string {
@@ -180,6 +192,69 @@ export function reviewHtml(review: Review): string {
     + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
-    + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]));
+    + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]))
+    + (review.sanityEstimates?.length ? table('Sanity estimates (estimate)', ['Title', 'Value', 'Unit', 'Formula', 'Ratio', 'Assumptions'], review.sanityEstimates.map(e => [e.title, e.value, e.unit, e.formula, e.ratio ?? null, e.assumptions.join('; ')])) : '');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${jsonTwin(review)}</html>`;
 }
+
+/**
+ * Deterministic, plain-language summary built strictly from a `Review`.
+ * Every line cites the review field(s) it came from and never adds a claim
+ * the review does not make.
+ */
+export function summarizeRunReview(review: Review): string {
+  const settingsObj = review.settings && typeof review.settings === 'object' && !Array.isArray(review.settings)
+    ? (review.settings as Record<string, unknown>) : undefined;
+  const problemtype = typeof settingsObj?.problemtypeId === 'string' && settingsObj.problemtypeId ? settingsObj.problemtypeId : undefined;
+  const lines: string[] = [
+    `Run ${review.run.id} of study "${review.studyName}" (${review.studyId}): state ${review.run.state}${problemtype ? `, problemtype ${problemtype}` : ''}. [run.id, studyName, studyId, run.state${problemtype ? ', settings.problemtypeId' : ''}]`,
+    `Revisions: mesh ${review.meshRevision}, source ${review.sourceRevision}. [meshRevision, sourceRevision]`,
+  ];
+  const conv = review.evidence.convergence;
+  if (conv.state === 'converged') {
+    lines.push(`Convergence: converged (${conv.adapter}, ${conv.samples.length} step(s)). [evidence.convergence.state, evidence.convergence.adapter, evidence.convergence.samples]`);
+  } else if (conv.state === 'diverged') {
+    lines.push(`Convergence: did not converge (${conv.adapter}, ${conv.samples.length} step(s); process state ${review.run.state} does not establish convergence). [evidence.convergence.state, evidence.convergence.adapter, run.state]`);
+  } else {
+    lines.push(`Convergence: not established (${conv.adapter}; process state ${review.run.state} does not establish convergence). [evidence.convergence.state, evidence.convergence.adapter, run.state]`);
+  }
+  const m = review.evidence.mesh;
+  if (m.nodes !== undefined || m.elements !== undefined || m.conditions !== undefined) {
+    lines.push(`Mesh: ${m.nodes ?? 'unavailable'} nodes, ${m.elements ?? 'unavailable'} elements, ${m.conditions ?? 'unavailable'} conditions. [evidence.mesh]`);
+  }
+  if (review.restartedFrom) {
+    lines.push(`Restart: continued from run ${review.restartedFrom.runId} (label ${review.restartedFrom.label}); results cover only steps after restart. [restartedFrom]`);
+  }
+  if (review.resources?.peakRssBytes !== undefined) {
+    lines.push(`Peak solver memory: ${formatRssBytes(review.resources.peakRssBytes)}. [resources.peakRssBytes]`);
+  }
+  if (review.evidence.quantities.length === 0) {
+    lines.push('Saved quantities: none. [evidence.quantities]');
+  } else {
+    lines.push(`Saved quantities (${review.evidence.quantities.length}):`);
+    for (const q of review.evidence.quantities) {
+      lines.push(`- ${q.field}/${q.component} on ${q.region} at t=${q.time} (${q.reduction}): ${q.value} ${q.unit} [evidence.quantities]`);
+    }
+  }
+  const maybeVerdicts = (review as unknown as { verdicts?: Array<{ label?: string; status?: string; detail?: string }> }).verdicts;
+  if (Array.isArray(maybeVerdicts) && maybeVerdicts.length > 0) {
+    lines.push(`Verdicts (${maybeVerdicts.length}):`);
+    for (const v of maybeVerdicts) {
+      lines.push(`- ${v.label ?? 'check'}: ${v.status ?? 'not assessed'}${v.detail ? ` (${v.detail})` : ''} [verdicts]`);
+    }
+  }
+  if (review.sanityEstimates && review.sanityEstimates.length > 0) {
+    lines.push(`Sanity estimates (${review.sanityEstimates.length}, labelled estimate):`);
+    for (const est of review.sanityEstimates) {
+      lines.push(`- ${est.title}: ${est.value.toPrecision(4)} ${est.unit}${est.ratio !== undefined ? ` (solved/estimate ratio ${est.ratio.toPrecision(3)})` : ''} [sanityEstimates]`);
+    }
+  }
+  if (review.evidence.findings.length > 0) {
+    lines.push(`Recorded caveats (${review.evidence.findings.length}):`);
+    for (const f of review.evidence.findings) {
+      lines.push(`- [${f.severity}] ${f.message} [evidence.findings]`);
+    }
+  }
+  return lines.join('\n');
+}
+

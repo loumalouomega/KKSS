@@ -297,6 +297,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Desktop Notifications | `general.osNotifications` | boolean | `true` | live | `osNotifications` |
 | Show What's New After Updates | `general.showWhatsNew` | boolean | `true` | nextStart | `showWhatsNew` |
 | Update Channel | `general.updateChannel` | one of `stable`, `prerelease` | `stable` | live | `updateChannel` |
+| Auto-reload clean tabs on external change | `files.autoReloadClean` | boolean | `false` | live | `filesAutoReloadClean` |
 
 #### CAD Viewer
 
@@ -380,6 +381,13 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | --- | --- | --- | --- | --- | --- |
 | Provider | `llm.provider` | one of `anthropic`, `openai`, `opencode-zen`, `opencode-go`, `codex`, `claude-code` | `anthropic` | live | `llmProvider` |
 | Tool Approval | `llm.toolApproval` | one of `askOnWrite`, `askAlways`, `never` | `askOnWrite` | live | `llmToolApproval` |
+| Anthropic — Tool Profile | `llm.toolProfileAnthropic` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `full` | live | `llmToolProfileAnthropic` |
+| OpenAI-compatible — Tool Profile | `llm.toolProfileOpenai` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `readAndApprovedWrites` | live | `llmToolProfileOpenai` |
+| OpenCode Zen — Tool Profile | `llm.toolProfileZen` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `readAndApprovedWrites` | live | `llmToolProfileZen` |
+| OpenCode Go — Tool Profile | `llm.toolProfileGo` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `readAndApprovedWrites` | live | `llmToolProfileGo` |
+| Codex — Tool Profile | `llm.toolProfileCodex` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `full` | live | `llmToolProfileCodex` |
+| Claude Code — Tool Profile | `llm.toolProfileClaudeCode` | one of `full`, `readAndApprovedWrites`, `readOnly`, `servers` | `full` | live | `llmToolProfileClaudeCode` |
+| Tool Profile Servers | `llm.toolProfileServers` | string | empty | live | `llmToolProfileServers` |
 | Standing Instructions & Skills | `llm.assistantDefs` | boolean | `true` | live | `llmAssistantDefs` |
 | Instructions, Skills & Prompts Folder | `llm.assistantDefsFolder` | action | — | — | — |
 | Lifecycle Hooks | `llm.hooks` | boolean | `true` | live | `llmHooks` |
@@ -399,6 +407,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Claude Code Executable | `llm.claudeCodeExecutable` | path | empty | live | `llmClaudeCodeExecutable` |
 | Thinking | `llm.thinking` | one of `auto`, `off`, `low`, `high` | `auto` | live | `llmThinking` |
 | Max Output Tokens | `llm.maxOutputTokens` | number | — | live | `llmMaxOutputTokens` |
+| Max Tool-Result Characters Sent | `llm.maxToolResultChars` | number | `0` | live | `llmMaxToolResultChars` |
 | Allow Image Attachments (OpenAI-compatible) | `llm.imageInput` | boolean | `false` | live | `llmImageInput` |
 | Custom Context Window (tokens) | `llm.customContextWindow` | number | — | live | `llmCustomContextWindow` |
 | Custom Input Price (USD per 1M tokens) | `llm.customInputPrice` | number | — | live | `llmCustomInputPrice` |
@@ -455,14 +464,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 49 | 22 | 27 | 0 |
+| `app` | 58 | 26 | 32 | 0 |
 | `cad` | 114 | 51 | 63 | 59 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 70 | 25 | 45 | 35 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (49)</summary>
+<details><summary><code>app</code> (58)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -490,8 +499,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_refinement_set` | write | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
+| `app__run_summary` | read | — |
+| `app__session_journal` | read | — |
 | `app__skill_load` | read | — |
 | `app__study_attach_mesh` | write | — |
+| `app__study_bind_parameter` | write | — |
 | `app__study_copy_source_into_project` | write | — |
 | `app__study_create` | write | — |
 | `app__study_duplicate` | write | — |
@@ -510,6 +522,12 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_replay_preview` | read | — |
 | `app__study_select` | write | — |
 | `app__study_set_settings` | write | — |
+| `app__study_snapshot` | write | — |
+| `app__study_snapshot_restore` | write | — |
+| `app__study_snapshots` | read | — |
+| `app__study_template_apply` | write | — |
+| `app__study_template_save` | write | — |
+| `app__study_templates` | read | — |
 | `app__variants_compare` | read | — |
 | `app__variants_compare_export` | write | — |
 | `app__variants_create` | write | — |

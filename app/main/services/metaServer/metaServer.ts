@@ -15,7 +15,7 @@
  * readiness (kratos cold start) emits list_changed to live sessions.
  */
 import * as http from "node:http";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { isInitializeRequest } from "@modelcontextprotocol/sdk/types.js";
@@ -24,6 +24,7 @@ import type { McpHub } from "../chat/mcpHub";
 import { buildMetaServer } from "./buildServer";
 import type { MetaAccessPolicy } from "./accessPolicy";
 import type { MetaHooks } from "./buildServer";
+import { CallTicketStore } from "./callTickets";
 
 /** stateStore / secrets keys for the meta server settings. */
 export const META_SERVER_KEYS = {
@@ -49,6 +50,10 @@ export interface MetaServerDeps {
   access(): MetaAccessPolicy;
   /** Lifecycle hooks, run around every call an external client makes. */
   hooks?: MetaHooks;
+  /** Live-session busy guard for external write-class calls. */
+  busy?: () => string | undefined;
+  /** Optional ticket threshold override (ms). */
+  ticketThresholdMs?: number;
 }
 
 interface Session {
@@ -61,8 +66,11 @@ export class MetaMcpServer {
   private boundPort = 0;
   private readonly sessions = new Map<string, Session>();
   private readonly onStatus = (statuses: ChatServerStatus[]) => this.broadcastListChanged(statuses);
+  private readonly tickets: CallTicketStore;
 
-  constructor(private readonly deps: MetaServerDeps) {}
+  constructor(private readonly deps: MetaServerDeps) {
+    this.tickets = new CallTicketStore(deps.ticketThresholdMs);
+  }
 
   isRunning(): boolean {
     return this.httpServer !== null;
@@ -112,6 +120,7 @@ export class MetaMcpServer {
       }
     }));
     await closed;
+    this.tickets.dispose();
     if (this.httpServer === httpServer) this.httpServer = null;
     this.boundPort = 0;
   }
@@ -182,7 +191,12 @@ export class MetaMcpServer {
   }
 
   private async openSession(req: http.IncomingMessage, res: http.ServerResponse, body: unknown): Promise<void> {
-    const server = buildMetaServer(this.deps.hub, this.deps.version, () => this.deps.access(), this.deps.hooks);
+    const clientKey = createHash("sha256").update(req.headers.authorization ?? "").digest("hex");
+    const server = buildMetaServer(this.deps.hub, this.deps.version, () => this.deps.access(), this.deps.hooks, {
+      busy: this.deps.busy,
+      tickets: this.tickets,
+      clientKey,
+    });
     const transport: StreamableHTTPServerTransport = new StreamableHTTPServerTransport({
       sessionIdGenerator: () => randomUUID(),
       onsessioninitialized: (sid: string): void => {

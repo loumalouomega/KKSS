@@ -111,7 +111,8 @@ describe("the store", () => {
     const snap = defs.snapshot();
     expect(snap.instructions.map((i) => i.source)).toEqual(["user"]);
     expect(snap.skills.map((s) => s.name)).toEqual(["checklist"]);
-    expect(snap.templates).toEqual([]);
+    expect(snap.templates.filter((t) => t.source !== "builtin")).toEqual([]);
+    expect(snap.templates.map((t) => t.name)).toContain("explain-run");
     expect(defs.suffix()).not.toContain("Project rule");
   });
   it("loads the project's files once the folder is trusted", async () => {
@@ -124,7 +125,7 @@ describe("the store", () => {
     const snap = defs.snapshot();
     expect(snap.instructions.map((i) => i.source)).toEqual(["project"]);
     expect(snap.skills.map((s) => [s.name, s.source])).toEqual([["lab", "project"]]);
-    expect(snap.templates.map((s) => s.name)).toEqual(["p"]);
+    expect(snap.templates.filter((s) => s.source !== "builtin").map((s) => s.name)).toEqual(["p"]);
     expect(defs.suffix()).toContain("Project rule");
   });
   it("an edit after trust drops every project definition at once, and announces it", async () => {

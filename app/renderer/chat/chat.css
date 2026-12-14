@@ -585,6 +585,13 @@ body {
   font-style: italic;
 }
 
+.chat-disclosure {
+  margin-top: var(--ui-s-2);
+  font-size: var(--ui-fs-xs);
+  color: var(--vscode-descriptionForeground);
+  opacity: 0.85;
+}
+
 /* ---- MCP manager ------------------------------------------------------ */
 
 /* The panel replaces the conversation while it is open: everything after it in

@@ -43,9 +43,11 @@ export function familyOf(exampleId: string): WizardFamilyId | undefined {
 
 // ---- checklist display ------------------------------------------------------
 
+import { parseFixTarget, type FixTarget } from "../../main/services/workflows/checklist";
+
 export type StepId = "geometry" | "mesh" | "case" | "run" | "review";
 export type StepState = "done" | "todo" | "redo" | "blocked";
-export interface NextStepStep { id: string; state: string; action?: string; tool?: string; why?: string }
+export interface NextStepStep { id: string; state: string; action?: string; tool?: string; why?: string; fix?: unknown }
 /** The `app__study_next_step` result (extra fields ignored). */
 export interface NextStepPayload { studyId: string; name?: string; steps: NextStepStep[]; next?: NextStepStep }
 
@@ -71,6 +73,7 @@ export interface ChecklistRow {
   why?: string;
   /** Service text for the step (what to do). */
   action?: string;
+  fix?: FixTarget;
   isNext: boolean;
 }
 
@@ -110,6 +113,7 @@ export function checklistRows(payload: NextStepPayload): ChecklistRow[] {
     const step = payload.steps.find((s) => s.id === id);
     if (!step) continue;
     const state = asState(step.state);
+    const parsedFix = parseFixTarget(step.fix);
     rows.push({
       id,
       label: LABEL[id],
@@ -119,6 +123,7 @@ export function checklistRows(payload: NextStepPayload): ChecklistRow[] {
       enabled: state !== "blocked",
       ...(state === "blocked" && step.why ? { why: step.why } : {}),
       ...(step.action ? { action: step.action } : {}),
+      ...(parsedFix ? { fix: parsedFix } : {}),
       isNext: payload.next?.id === id,
     });
   }

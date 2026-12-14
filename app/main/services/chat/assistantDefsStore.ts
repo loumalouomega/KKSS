@@ -19,7 +19,7 @@ import type { AppTool } from "./appTools";
 import type { ChatAssistantDefs } from "../../ipc";
 import { readAssistantTree } from "./assistantFiles";
 import {
-  definitionsSuffix, estimateTokens, expandTemplate, matchTemplates, mergeDefinitions, parseDefinitions, skillCatalog,
+  BUILTIN_TEMPLATES, definitionsSuffix, estimateTokens, expandTemplate, matchTemplates, mergeDefinitions, parseDefinitions, skillCatalog,
   type Expansion, type MergedDefs,
 } from "./assistantDefs";
 
@@ -59,7 +59,10 @@ export class AssistantDefsStore {
     const mine = parseDefinitions(user.files, "user");
     if (user.error) mine.errors.push(user.error);
     const project = parseDefinitions(this.deps.trustedProjectFiles(), "project");
-    return mergeDefinitions(mine, project);
+    const merged = mergeDefinitions(mine, project);
+    const taken = new Set(merged.templates.map((t) => t.name));
+    merged.templates = [...merged.templates, ...BUILTIN_TEMPLATES.filter((t) => !taken.has(t.name))].sort((a, b) => (a.name < b.name ? -1 : 1));
+    return merged;
   }
 
   suffix(snapshot: MergedDefs = this.snapshot()): string {

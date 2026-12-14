@@ -32,7 +32,8 @@ import { jobNotice, planNotice } from "./services/osNotifyCore";
 import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
-import { showOpenDialog } from "./services/dialogs";
+import { showOpenDialog, hasActiveDialog } from "./services/dialogs";
+import { SessionJournal } from "./services/sessionJournal";
 import { openExample, extractExample, freshExampleRoot } from "./services/examples";
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
 import { exportDiagnostics } from "./services/diagnostics";
@@ -72,7 +73,8 @@ import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
 import { getSecret, setSecret } from "./services/chat/secrets";
 import { MetaMcpServer, META_SERVER_KEYS, DEFAULT_META_SERVER_PORT } from "./services/metaServer/metaServer";
 import { META_ACCESS_MIGRATED_KEY, metaAccessMigration, normalizeAllowedWrites, readMetaAccess } from "./services/metaServer/accessPolicy";
-import { configureNotifications, handleToastButton, progressToast, toast, type ToastAction } from "./services/notifications";
+import { configureNotifications, handleToastButton, persistentToast, progressToast, toast, type ToastAction } from "./services/notifications";
+import { DocumentWatcher } from "./services/documentWatcher";
 import { stateStore } from "./services/stateStore";
 import { recentFiles } from "./services/recentFiles";
 import { CloudService } from "./services/cloud/cloudService";
@@ -212,6 +214,42 @@ let refreshMenu = (): void => {};
 /** One CadHost/MeshHost per open tab, keyed by that tab's id (windows.ts's Tab.id). */
 const cadHosts = new Map<string, CadHost>();
 const meshHosts = new Map<string, MeshHost>();
+const docWatcherTabs = new Map<string, string>();
+const docWatcher = new DocumentWatcher({
+  onExternalChange: ({ tabId, mode, filePath, kind }) => {
+    const host = mode === "cad" ? cadHosts.get(tabId) : meshHosts.get(tabId);
+    if (!host) return;
+    const reload = () => {
+      docWatcher.clearExternalChange(tabId);
+      if (mode === "cad") {
+        (host as CadHost).reloadFromDisk(kind === "sidecar" ? 0 : undefined);
+      } else {
+        void (host as MeshHost).dispatchReload();
+      }
+    };
+    if (!host.isDirty()) {
+      const autoReloadEntry = entryById("files.autoReloadClean");
+      if (autoReloadEntry && effective(autoReloadEntry, stateStore.get("filesAutoReloadClean"))) {
+        reload();
+        toast("info", t("Reloaded {0} after external change.", { 0: path.basename(filePath) }));
+      } else {
+        toast("info", t("{0} changed on disk.", { 0: path.basename(filePath) }), {
+          label: t("Reload"),
+          run: reload,
+        });
+      }
+      return;
+    }
+    persistentToast(
+      "warning",
+      t("{0} changed on disk while you have unsaved edits.", { 0: path.basename(filePath) }),
+      [
+        { label: t("Reload and discard"), run: reload },
+        { label: t("Keep mine"), run: () => { docWatcher.clearExternalChange(tabId); } },
+      ]
+    );
+  },
+});
 /** Shared, ref-counted across every open mesh tab — see meshHost.ts's header. */
 let flowgraph: FlowgraphController | null = null;
 /** Shared across every open mesh tab — a solve outlives the tab that started
@@ -843,6 +881,13 @@ function syncTabs(mode: Mode): void {
   const tabs: ShellTabInfo[] = main.tabs(mode).map((t) => {
     const host = hosts.get(t.id);
     const file = host?.currentFile;
+    if (file) {
+      const resolved = path.resolve(file);
+      if (docWatcherTabs.get(t.id) !== resolved) {
+        docWatcherTabs.set(t.id, resolved);
+        docWatcher.watchTab(t.id, mode, resolved);
+      }
+    }
     const origin = file ? cloud?.describe(file) : undefined;
     return {
       id: t.id,
@@ -1147,6 +1192,8 @@ async function closeTab(mode: Mode, tabId: string): Promise<void> {
   host?.dispose();
   hosts.delete(tabId);
   pendingCloudTabs.delete(tabId);
+  docWatcherTabs.delete(tabId);
+  docWatcher.unwatchTab(tabId);
   unresponsiveGuard.responsive(viewKey({ kind: "tab", mode, tabId })); // a closed tab has nothing to ask about
   main.closeTab(mode, tabId);
   // Stop watching the staging directory once no tab holds the document any
@@ -1870,7 +1917,8 @@ app.whenReady().then(() => {
       extraEnv: stateStore.get<Record<string, string>>("kratos.extraEnv", {}) ?? {},
     }),
     open: async (file) => { await openFile(file); },
-    changed: () => { void pushWorkflows(); },
+    changed: () => { sessionJournal?.record("queue", "workflow/queue updated"); void pushWorkflows(); },
+    templatesDir: () => path.join(app.getPath("userData"), "templates"),
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
     remote: () => { const host = kratosRemoteHost(); return host ? { host, ssh: spawnSsh } : undefined; },
     toolReady: (key) => mcpHub?.statuses().some(status => status.key === key && status.state === "ready") ?? false,
@@ -1901,7 +1949,14 @@ app.whenReady().then(() => {
     trustedProjectFiles: () => userServers?.trustedProjectFiles() ?? {},
     onProjectChange: (listener) => userServers?.onChange(listener),
   });
-  registerAppTools([...workflows.tools(), ...assistantDefs.tools(), ...outputTools()]);
+  const sessionJournal = new SessionJournal();
+  const busyReason = (): string | undefined => {
+    if (hasActiveDialog()) return "a native dialog is open";
+    if (chat?.hasPendingApproval()) return "the chat assistant is waiting for tool approval";
+    if (replaceDocument.isRunning()) return "a document open/replace is in progress";
+    return undefined;
+  };
+  registerAppTools([...workflows.tools(), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -1958,6 +2013,7 @@ app.whenReady().then(() => {
     port: metaServerPort,
     token: () => getSecret(META_SERVER_KEYS.token),
     hooks: hookEngine ?? undefined,
+    busy: busyReason,
     access: () => ({
       access: readMetaAccess(stateStore.get(META_SERVER_KEYS.access)),
       allowedWrites: normalizeAllowedWrites(stateStore.get(META_SERVER_KEYS.allowedWrites)),
@@ -1987,6 +2043,7 @@ app.whenReady().then(() => {
       activeMesh: activeMeshHost()?.currentFile,
       projectRoot: projectRoot.explicit(),
       kratosHost: kratosRemoteHost(),
+      externallyChanged: docWatcher.externallyChangedFiles(),
       // A staged path is valid for this session but not stable across them, so
       // the assistant is told which documents are cloud-backed rather than
       // being left to assume every path it sees is durable.

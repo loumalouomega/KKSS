@@ -60,3 +60,8 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | wind-tunnel | `drag_x_N` | 6.774687 | ≥ 0 | 10.4.3 | 14840 nodes / 82804 cells |
 
 <!-- verification:table:end -->
+
+## Closed-form sanity estimates in run review
+
+For canonical setups recognised from a study's case settings (a prismatic cantilever under a tip or distributed load, a 1D steady thermal slab, fully developed Hagen–Poiseuille pipe or channel flow, or a cantilever's first bending mode), `app__run_review` and the exported review HTML include an order-of-magnitude `sanityEstimates` entry alongside the solved quantities, always labelled `estimate` with its formula, inputs and assumptions. Unlike the tutorial checks above, a sanity estimate never passes or fails a run; a solved-to-estimate ratio far from 1 emits an advisory warning suggesting checking units, loads and supports.
+

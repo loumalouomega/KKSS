@@ -33,23 +33,34 @@ export interface OpenDialogOptions {
  * `openDirectory` combination is unsupported on Windows, and no caller needs
  * it), and without `canSelectMany` the result is at most one entry.
  */
+let activeDialogDepth = 0;
+
+export function hasActiveDialog(): boolean {
+  return activeDialogDepth > 0;
+}
+
 export async function showOpenDialog(options: OpenDialogOptions): Promise<string[] | undefined> {
   const properties: Array<"openFile" | "openDirectory" | "multiSelections"> = [
     options.canSelectFolders ? "openDirectory" : "openFile",
   ];
   if (options.canSelectMany) properties.push("multiSelections");
-  const result = await dialog.showOpenDialog({
-    title: options.title,
-    buttonLabel: options.openLabel,
-    filters: options.filters,
-    // A caller that knows better always wins — mesh's save/export dialogs pass a
-    // document-relative path, and those must not be re-rooted. The project root
-    // only fills the gap where a dialog would otherwise open wherever the OS
-    // last left it.
-    defaultPath: options.defaultPath ?? projectRoot.effective(),
-    properties,
-  });
-  return result.canceled || result.filePaths.length === 0 ? undefined : result.filePaths;
+  activeDialogDepth++;
+  try {
+    const result = await dialog.showOpenDialog({
+      title: options.title,
+      buttonLabel: options.openLabel,
+      filters: options.filters,
+      // A caller that knows better always wins — mesh's save/export dialogs pass a
+      // document-relative path, and those must not be re-rooted. The project root
+      // only fills the gap where a dialog would otherwise open wherever the OS
+      // last left it.
+      defaultPath: options.defaultPath ?? projectRoot.effective(),
+      properties,
+    });
+    return result.canceled || result.filePaths.length === 0 ? undefined : result.filePaths;
+  } finally {
+    activeDialogDepth--;
+  }
 }
 
 export async function showSaveDialog(options: {
@@ -57,10 +68,15 @@ export async function showSaveDialog(options: {
   defaultPath?: string;
   filters?: FileFilter[];
 }): Promise<string | undefined> {
-  const result = await dialog.showSaveDialog({
-    title: options.title,
-    defaultPath: options.defaultPath ?? projectRoot.effective(),
-    filters: options.filters,
-  });
-  return result.canceled || !result.filePath ? undefined : result.filePath;
+  activeDialogDepth++;
+  try {
+    const result = await dialog.showSaveDialog({
+      title: options.title,
+      defaultPath: options.defaultPath ?? projectRoot.effective(),
+      filters: options.filters,
+    });
+    return result.canceled || !result.filePath ? undefined : result.filePath;
+  } finally {
+    activeDialogDepth--;
+  }
 }

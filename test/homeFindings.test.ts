@@ -4,15 +4,15 @@ import { findingRows, showArgs } from "../app/renderer/home/findings";
 describe("home review findings", () => {
   it("keeps only well-formed rows and maps known targets", () => {
     const rows = findingRows({ evidence: { findings: [
-      { severity: "warning", message: "bad mesh", target: "mesh" },
+      { severity: "warning", message: "bad mesh", target: "mesh", fix: { kind: "studyStage", stage: "mesh" } },
       { severity: "unavailable", message: "no monitor", target: "results" },
-      { severity: "unavailable", message: "unknown target", target: "elsewhere" },
+      { severity: "unavailable", message: "unknown target", target: "elsewhere", fix: { kind: "homeForm", form: "nope" } },
       { severity: "loud", message: "bad severity" },
       { severity: "error" },
       null,
     ] } });
     expect(rows).toEqual([
-      { severity: "warning", message: "bad mesh", stage: "mesh" },
+      { severity: "warning", message: "bad mesh", stage: "mesh", fix: { kind: "studyStage", stage: "mesh" } },
       { severity: "unavailable", message: "no monitor", stage: "results" },
       { severity: "unavailable", message: "unknown target" },
     ]);

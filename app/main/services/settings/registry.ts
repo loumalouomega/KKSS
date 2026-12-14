@@ -261,6 +261,16 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "live",
       description: t("Which releases Help ▸ About KKSS offers to install."),
     },
+    {
+      id: "files.autoReloadClean",
+      label: t("Auto-reload clean tabs on external change"),
+      category: "General",
+      type: "boolean",
+      storeKey: "filesAutoReloadClean",
+      default: false,
+      applies: "live",
+      description: t("Reload open CAD and mesh tabs automatically when their file changes on disk and the tab has no unsaved edits."),
+    },
 
     // ---- CAD Viewer (cadPreview.*) -------------------------------------------
     {
@@ -886,6 +896,38 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "live",
       description: t("When the assistant must ask before running a tool. “Never ask” is confirmed once."),
     },
+    ...(
+      [
+        ["toolProfileAnthropic", "llmToolProfileAnthropic", "Anthropic", "full"],
+        ["toolProfileOpenai", "llmToolProfileOpenai", "OpenAI-compatible", "readAndApprovedWrites"],
+        ["toolProfileZen", "llmToolProfileZen", "OpenCode Zen", "readAndApprovedWrites"],
+        ["toolProfileGo", "llmToolProfileGo", "OpenCode Go", "readAndApprovedWrites"],
+        ["toolProfileCodex", "llmToolProfileCodex", "Codex", "full"],
+        ["toolProfileClaudeCode", "llmToolProfileClaudeCode", "Claude Code", "full"],
+      ] as const
+    ).map(([idSuffix, storeKey, providerTitle, defaultProfile]) => ({
+      id: `llm.${idSuffix}`,
+      label: `${providerTitle} — ${t("Tool Profile")}`,
+      category: "LLM Assistant" as const,
+      type: "enum" as const,
+      storeKey,
+      default: defaultProfile,
+      enum: ["full", "readAndApprovedWrites", "readOnly", "servers"],
+      enumLabels: [t("Full toolset"), t("Read and approved writes"), t("Read only"), t("Named servers")],
+      applies: "live" as const,
+      description: t("Filters which tools are offered to this provider per turn. Can only narrow the approval policy, never widen it."),
+    })),
+    {
+      id: "llm.toolProfileServers",
+      label: t("Tool Profile Servers"),
+      category: "LLM Assistant",
+      type: "string",
+      storeKey: "llmToolProfileServers",
+      default: "",
+      placeholder: "app, cad, mesh",
+      applies: "live",
+      description: t("Comma-separated server ids (for example app, cad, mesh, kratos, pdf) used when a provider's tool profile is set to Named servers."),
+    },
     {
       id: "llm.assistantDefs",
       label: t("Standing Instructions & Skills"),
@@ -1087,6 +1129,20 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       placeholder: t("Provider default"),
       applies: "live",
       description: t("Upper bound on one reply. Empty keeps the built-in 16000 (Anthropic) or the gateway's default. A model that rejects the value is retried without it."),
+    },
+    {
+      id: "llm.maxToolResultChars",
+      label: t("Max Tool-Result Characters Sent"),
+      category: "LLM Assistant",
+      type: "number",
+      storeKey: "llmMaxToolResultChars",
+      default: 0,
+      min: 0,
+      max: 2000000,
+      integer: true,
+      placeholder: t("Unlimited"),
+      applies: "live",
+      description: t("Per-turn character cap on tool results sent to the provider (0 leaves them uncapped). Applied to the request copy only; the stored transcript is unchanged."),
     },
     {
       id: "llm.imageInput",

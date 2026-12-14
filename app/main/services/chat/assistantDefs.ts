@@ -15,6 +15,7 @@
 import { DEF_NAME_RE } from "./assistantFiles";
 
 export type DefSource = "user" | "project";
+export type TemplateSource = DefSource | "builtin";
 
 /** Instructions are re-sent as *uncached* input on every turn, so they are capped. */
 export const MAX_INSTRUCTIONS_CHARS = 6000;
@@ -28,7 +29,16 @@ export const CHARS_PER_TOKEN = 4;
 
 export interface InstructionsDef { source: DefSource; text: string; chars: number; truncated: boolean }
 export interface SkillDef { name: string; source: DefSource; description: string; body: string; truncated: boolean }
-export interface TemplateDef { name: string; source: DefSource; body: string; truncated: boolean }
+export interface TemplateDef { name: string; source: TemplateSource; body: string; truncated: boolean }
+
+export const BUILTIN_TEMPLATES: readonly TemplateDef[] = [
+  {
+    name: "explain-run",
+    source: "builtin",
+    body: "Call app__run_summary for $ARGUMENTS (or the active study's latest run if none is named) and explain the result in plain language, citing only what the summary reports and keeping unestablished convergence or missing checks explicit.",
+    truncated: false,
+  },
+];
 
 export interface ParsedDefs {
   instructions?: InstructionsDef;
@@ -196,7 +206,7 @@ export const MAX_EXPANDED_CHARS = 24_000;
 
 export type Expansion =
   | { kind: "none"; text: string }
-  | { kind: "expanded"; text: string; name: string; source: DefSource }
+  | { kind: "expanded"; text: string; name: string; source: TemplateSource }
   | { kind: "tooLong"; name: string };
 
 /**

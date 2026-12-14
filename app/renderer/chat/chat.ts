@@ -306,7 +306,7 @@ function paintUserImages(images: Array<{ id: string; mimeType: string; dataBase6
   scrollDown();
 }
 
-function addAssistant(text: string, stopped?: boolean): HTMLDivElement {
+function addAssistant(text: string, stopped?: boolean, disclosure?: string): HTMLDivElement {
   const el = document.createElement("div");
   el.className = "msg assistant";
   renderRich(el, text);
@@ -315,6 +315,12 @@ function addAssistant(text: string, stopped?: boolean): HTMLDivElement {
     note.className = "stopped";
     note.textContent = t("(stopped)");
     el.appendChild(note);
+  }
+  if (disclosure) {
+    const line = document.createElement("div");
+    line.className = "chat-disclosure";
+    line.textContent = disclosure;
+    el.appendChild(line);
   }
   messages.appendChild(el);
   scrollDown();
@@ -596,7 +602,7 @@ function addEntry(entry: ChatWireEntry): void {
       addUser(entry);
       break;
     case "assistant":
-      addAssistant(entry.text, entry.stopped);
+      addAssistant(entry.text, entry.stopped, entry.disclosure);
       break;
     case "toolCall":
       addToolChip(entry);
@@ -1219,9 +1225,15 @@ api.onMessage((raw) => {
           note.textContent = t("(stopped)");
           streaming.el.appendChild(note);
         }
+        if (msg.entry.disclosure) {
+          const line = document.createElement("div");
+          line.className = "chat-disclosure";
+          line.textContent = msg.entry.disclosure;
+          streaming.el.appendChild(line);
+        }
         if (!msg.entry.text.trim() && !msg.entry.stopped) streaming.el.remove();
       } else if (msg.entry.kind === "assistant") {
-        addAssistant(msg.entry.text, msg.entry.stopped);
+        addAssistant(msg.entry.text, msg.entry.stopped, msg.entry.disclosure);
       }
       streaming = null;
       scrollDown();

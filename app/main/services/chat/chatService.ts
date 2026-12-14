@@ -52,6 +52,20 @@ import {
   type ApprovalMode,
   type ToolClass,
 } from "./toolPolicy";
+import {
+  defaultToolProfile,
+  filterToolsByProfile,
+  isToolProfile,
+  parseServerSubset,
+  toolProfileContextLine,
+  type ToolProfile,
+} from "./toolProfile";
+import {
+  buildSendDisclosure,
+  capToolResults,
+  collectDisclosureInputs,
+  isLocalEndpoint,
+} from "./providerDisclosure";
 import { isReservedId, isUserTool } from "./userServers";
 import type { SaveResult, UserServerStore } from "./userServerStore";
 import type { AssistantDefsStore } from "./assistantDefsStore";
@@ -111,6 +125,14 @@ export const LLM_KEYS = {
   customCacheReadPrice: "llmCustomCacheReadPrice",
   customCacheWritePrice: "llmCustomCacheWritePrice",
   imageInput: "llmImageInput", // opt-in: image attachments to OpenAI-compatible gateways
+  toolProfileAnthropic: "llmToolProfileAnthropic",
+  toolProfileOpenai: "llmToolProfileOpenai",
+  toolProfileZen: "llmToolProfileZen",
+  toolProfileGo: "llmToolProfileGo",
+  toolProfileCodex: "llmToolProfileCodex",
+  toolProfileClaudeCode: "llmToolProfileClaudeCode",
+  toolProfileServers: "llmToolProfileServers",
+  maxToolResultChars: "llmMaxToolResultChars",
 } as const;
 
 /** Whether the user has said their OpenAI-compatible model can read images.
@@ -163,6 +185,12 @@ export function readMaxOutputTokens(): number | undefined {
   return typeof stored === "number" && Number.isInteger(stored) && stored >= 256 && stored <= 128000 ? stored : undefined;
 }
 
+/** Per-turn cap on tool-result characters sent on the request copy (0 = unlimited). */
+export function readMaxToolResultChars(): number {
+  const stored = stateStore.get<unknown>(LLM_KEYS.maxToolResultChars);
+  return typeof stored === "number" && Number.isFinite(stored) && stored >= 0 ? Math.floor(stored) : 0;
+}
+
 export interface LlmSettings {
   provider: LlmProvider;
   executable?: string;
@@ -172,6 +200,26 @@ export interface LlmSettings {
   /** Present only when the user chose something other than `auto` / a custom cap. */
   thinking?: ThinkingLevel;
   maxOutputTokens?: number;
+  toolProfile?: ToolProfile;
+  toolProfileServers?: string;
+}
+
+export const TOOL_PROFILE_KEY: Record<LlmProvider, string> = {
+  anthropic: LLM_KEYS.toolProfileAnthropic,
+  openai: LLM_KEYS.toolProfileOpenai,
+  "opencode-zen": LLM_KEYS.toolProfileZen,
+  "opencode-go": LLM_KEYS.toolProfileGo,
+  codex: LLM_KEYS.toolProfileCodex,
+  "claude-code": LLM_KEYS.toolProfileClaudeCode,
+};
+
+export function readToolProfile(provider: LlmProvider): ToolProfile {
+  const stored = stateStore.get<unknown>(TOOL_PROFILE_KEY[provider]);
+  return isToolProfile(stored) ? stored : defaultToolProfile(provider);
+}
+
+export function readToolProfileServers(): Set<string> {
+  return parseServerSubset(stateStore.get<unknown>(LLM_KEYS.toolProfileServers, ""));
 }
 
 /**
@@ -197,9 +245,12 @@ function readProviderSettings(): LlmSettings {
     stored === "openai" || stored === "opencode-zen" || stored === "opencode-go" || stored === "codex" || stored === "claude-code"
       ? stored
       : "anthropic";
+  const toolProfile = readToolProfile(provider);
+  const toolProfileServers = stateStore.get<string>(LLM_KEYS.toolProfileServers, "") ?? "";
   if (provider === "codex" || provider === "claude-code") {
     return { provider, baseUrl: "", model: stateStore.get<string>(provider === "codex" ? LLM_KEYS.codexModel : LLM_KEYS.claudeCodeModel, "") ?? "",
-      executable: stateStore.get<string>(provider === "codex" ? LLM_KEYS.codexExecutable : LLM_KEYS.claudeCodeExecutable, "") || undefined };
+      executable: stateStore.get<string>(provider === "codex" ? LLM_KEYS.codexExecutable : LLM_KEYS.claudeCodeExecutable, "") || undefined,
+      toolProfile, toolProfileServers };
   }
   if (provider === "anthropic") {
     return {
@@ -207,6 +258,7 @@ function readProviderSettings(): LlmSettings {
       model: stateStore.get<string>(LLM_KEYS.anthropicModel) || DEFAULT_ANTHROPIC_MODEL,
       baseUrl: "",
       apiKey: getSecret(LLM_KEYS.anthropicKey),
+      toolProfile, toolProfileServers,
     };
   }
   if (provider === "opencode-zen" || provider === "opencode-go") {
@@ -216,6 +268,7 @@ function readProviderSettings(): LlmSettings {
       model: stateStore.get<string>(zen ? LLM_KEYS.zenModel : LLM_KEYS.goModel) || (zen ? DEFAULT_ZEN_MODEL : DEFAULT_GO_MODEL),
       baseUrl: zen ? DEFAULT_ZEN_BASE_URL : DEFAULT_GO_BASE_URL,
       apiKey: getSecret(LLM_KEYS.opencodeKey),
+      toolProfile, toolProfileServers,
     };
   }
   return {
@@ -223,6 +276,7 @@ function readProviderSettings(): LlmSettings {
     model: stateStore.get<string>(LLM_KEYS.openaiModel) || DEFAULT_OPENAI_MODEL,
     baseUrl: stateStore.get<string>(LLM_KEYS.openaiBaseUrl) || DEFAULT_OPENAI_BASE_URL,
     apiKey: getSecret(LLM_KEYS.openaiKey),
+    toolProfile, toolProfileServers,
   };
 }
 
@@ -260,10 +314,10 @@ export function missingKeyMessage(provider: LlmProvider): string {
 }
 /** Byte-stable across turns (prompt-cache friendly) — volatile context goes
  *  into the latest user message instead. */
-const SYSTEM_PROMPT = `You are the KKSS assistant, embedded in KKSS (Keep Kratos Simple Stupid), \
+export const SYSTEM_PROMPT = `You are the KKSS assistant, embedded in KKSS (Keep Kratos Simple Stupid), \
 a desktop app for pre- and post-processing Kratos Multiphysics simulations. \
 Users can select API providers or signed-in Codex/Claude Code subscription runtimes in Settings ▸ LLM Assistant. \
-Use app__check_simulation_environment to check manual and assistant runtimes independently; one runtime never validates the other. When the manual runtime is unavailable, Home's environment report offers Install Kratos solver…, a user-confirmed download of the pinned solver into KKSS's own data folder that sets Settings ▸ Kratos ▸ Python Interpreter only after it verifies; you cannot start it, so point the user to it rather than installing packages yourself. Sweeps take several parameters: app__queue_parameter_sweep_preview (case settings) and app__queue_geometry_sweep_preview (CAD variables) accept up to four with mode grid (all combinations) or paired (equal-length lists), cap the result at 50 rows and show the expansion before anything is persisted; app__queue_parameter_sweep_preview also accepts sampling ("latinHypercube" | "sobol") with count (1–50), optional seed and up to 10 {path, min, max} bounds; app__variants_compare then returns parameterTables (swept parameters against each saved quantity, missing values stay null), and app__variants_sensitivity computes main-effect linear sensitivity and 1D/2D quadratic response-surface interpolations (never offered as predicted answers). To vary the geometry itself, app__queue_geometry_sweep_preview sweeps CAD document variables the model already defines: each row works on a private copy of the model (the user's files are never edited) and a row that loses a region the case references stops before its solve; enqueue and start it like any other plan. After a mesh is re-attached or re-exported, app__study_region_references lists which SubModelPart regions a study's case settings still find in the MDPA mesh; matching is by name only, so treat a suggested rename as a hint, preview app__study_region_rename first and never apply it without the user's say-so. When the workflow context carries solvesRunOn, queued solves run on that ssh host (its Python and Kratos, its CPU budget): the environment report then describes the host, outputs are downloaded and checksum-verified into the run directory after the remote receipt is terminal, and a process exit alone never establishes convergence. In KKSS, the mesh Problemtype Run action and guided queue are disabled when the selected case's manual requirements fail, and direct runs recheck before dispatch. Use app__study_* for optional studies, app__run_review / app__run_review_export for terminal runs, app__run_compare to compare two runs of one study as a facts-only Markdown report, and app__run_quantity_evaluate to save an explicitly defined field quantity with its unit and source revision, and app__run_quantity_reevaluate to replay an earlier run's saved quantities on a run whose result is current. Run reviews verify upstream preparation reports and owned inputs, and include mesh-quality diagnostics and solver-reported structural, fluid, thermal, potential-flow and shallow-water convergence evidence when available. Result discovery follows configured VTK, XDMF/HDF5 and GiD processes and checks companion revisions. Residual units and unreported checks stay explicitly undeclared or unavailable. kratos.threads (0 means Auto) freezes a verified thread allocation in each queue preview, recorded in run provenance. One solve and one preparation task may overlap within the CPU budget; uncertain allocations remain reserved. A queue preview states an output estimate (outputEstimate: frames from the case's output cadence times one frame's measured size, against free space in the project folder; a warning above half, a refusal above nine tenths, or unavailable with the reason) and a local solve's measured peak memory appears in the run review, unavailable for ssh, container or scheduler runs. Environment reports declare runner thread and MPI capabilities; do not infer MPI support from CPU count or a working interpreter. kratos.mpiRanks (0 means off) makes a queue preview launch the solve under MPI on one node, here or on the ssh host: the preview refuses unless the probe verified an MPI launcher and an MPI-enabled Kratos, ranks × threads per rank are frozen into the plan and its CPU budget, and a run whose started ranks differ from the request, or whose rank died under a live launcher, reads uncertain and is never retried. app__queue_plan_preview with staleOnly=true previews only what is needed to make a study current (or says nothingToDo, or lists saved quantities to re-evaluate). Queue preview never launches work; app__queue_enqueue persists a paused plan and app__queue_resume runs its exact approved revision, while app__queue_resume_row resumes one selected waiting run and keeps other rows held. A queue preview with onNotConverged "hold" holds tasks that depend on a solve whose solver-published monitor reads diverged (a monitor that reads unavailable never holds); resume re-checks the verdict. A queue preview with guards stops an active solve through the normal cooperative-stop path when a guard fires (wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, plateau stops when every saved monitor changed by less than tolerance over windowFrames frames); a guard that cannot be evaluated never fires, its receipt records the guard, and the dependent tasks hold instead of blocking. Use app__queue_retry_variant_preview for a failed row; it creates a fresh run identity after the concrete preview is approved and enqueued. app__queue_plan_preview with continueFrom continues a run that ended and wrote restart files (structural, fluid and convection-diffusion cases) into a new study: the solve starts from the source run's restart label, the plan is refused with the reason when the source wrote no restart files or its mesh differs from the study's, and the continued run's review and quantity evaluations name the predecessor and say the value covers only the steps after the restart. Inspect, pause and cancel through app__queue_* tools; pass tail=true (with optional taskId) to app__queue_inspect to read a bounded display-only stdout tail, latest versioned convergence record and live solver CPU/memory (stdout never establishes convergence). CAD queue mesh exports carry owner-scoped receipts; use cad__job_status to reconcile and cad__job_cancel to cancel the exact receipt owner/request, and leave uncertain receipts unretried. Variant comparisons identify mesh-sensitivity, solver-parameter and mixed studies separately. Use app__run_refinement_set to record characteristic size, unit, dimension, sizing definition and explicitly justified comparability/asymptotic assumptions for each run, including adaptive meshes. Richardson/GCI estimates require at least three compatible levels and expose all assumptions; withheld values must never be invented. Offline reports include tables and matching JSON. Use app__variants_preview / app__variants_create for explicit variant tables and app__variants_compare / app__variants_compare_export to inspect or export a comparison. Study duplication never copies active processes or result ownership. app__study_next_step gives a study's geometry → mesh → case → run → review checklist and the next action; use it to guide a new user step by step. app__study_parameters reads a study's named parameters (numbers or expressions over earlier parameters, bound to dotted case-settings/meshing paths or CAD document variables) with resolved values and per-target status, and app__study_parameters_set previews an edit (old \u2192 new per bound target) and, with the preview's revision, applies it as one revision-bound store write \u2014 CAD variables are never written to the model, only consumed at plan time through a private copy; a sweep or goal-seek takes a parameter name where a dotted case-settings path goes. app__study_journal_export records one study's chain as a versioned journal (geometry reference and revision, CAD edit ops with the baked watermark, sidecars, mesh reference, problemtype, case settings and plan shape) and app__study_replay_preview validates it against the selected project without writing anything (replay into the source project is refused; a sweep row or continued study is recorded, not replayed); the headless study replay command rebuilds the study from the placed files and enqueues its plan paused. app__goal_seek_iterates gathers the iterates already solved for a variant group (each variant's value at a dotted case-settings path and its current saved quantity, null when missing) plus the parameter's current value as start; pass them to app__goal_seek_next, which computes the next case-parameter value for a target quantity (stateless, never solves; start seeds the first value; run each value as an ordinary one-value sweep and stop when it says stopped or notReached). app__project_pack / app__project_unpack move a whole project as one hash-verified archive (external references are listed, not packed; unpack never overwrites, accepts stored or deflate zips within size caps, and returns unresolvedExternal: references missing on this machine with studyId and role; for a source role, once the unpacked folder is the project, offer app__study_relink_source with a path the user gives, never a guessed one; for any other role (mesh, baseSource, handoff, <runId>:<artifactRole>) offer app__study_relink_reference, which accepts only a moved file whose bytes match the recorded revision and otherwise reports both revisions without changing anything). \
+Use app__check_simulation_environment to check manual and assistant runtimes independently; one runtime never validates the other. When the manual runtime is unavailable, Home's environment report offers Install Kratos solver…, a user-confirmed download of the pinned solver into KKSS's own data folder that sets Settings ▸ Kratos ▸ Python Interpreter only after it verifies; you cannot start it, so point the user to it rather than installing packages yourself. Sweeps take several parameters: app__queue_parameter_sweep_preview (case settings) and app__queue_geometry_sweep_preview (CAD variables) accept up to four with mode grid (all combinations) or paired (equal-length lists), cap the result at 50 rows and show the expansion before anything is persisted; app__queue_parameter_sweep_preview also accepts sampling ("latinHypercube" | "sobol") with count (1–50), optional seed and up to 10 {path, min, max} bounds; app__variants_compare then returns parameterTables (swept parameters against each saved quantity, missing values stay null), and app__variants_sensitivity computes main-effect linear sensitivity and 1D/2D quadratic response-surface interpolations (never offered as predicted answers). To vary the geometry itself, app__queue_geometry_sweep_preview sweeps CAD document variables the model already defines: each row works on a private copy of the model (the user's files are never edited) and a row that loses a region the case references stops before its solve; enqueue and start it like any other plan. After a mesh is re-attached or re-exported, app__study_region_references lists which SubModelPart regions a study's case settings still find in the MDPA mesh; matching is by name only, so treat a suggested rename as a hint, preview app__study_region_rename first and never apply it without the user's say-so. When the workflow context carries solvesRunOn, queued solves run on that ssh host (its Python and Kratos, its CPU budget): the environment report then describes the host, outputs are downloaded and checksum-verified into the run directory after the remote receipt is terminal, and a process exit alone never establishes convergence. In KKSS, the mesh Problemtype Run action and guided queue are disabled when the selected case's manual requirements fail, and direct runs recheck before dispatch. Use app__study_* for optional studies, app__run_review / app__run_review_export for terminal runs, app__run_compare to compare two runs of one study as a facts-only Markdown report, and app__run_quantity_evaluate to save an explicitly defined field quantity with its unit and source revision, and app__run_quantity_reevaluate to replay an earlier run's saved quantities on a run whose result is current. Run reviews verify upstream preparation reports and owned inputs, and include mesh-quality diagnostics and solver-reported structural, fluid, thermal, potential-flow and shallow-water convergence evidence when available. Result discovery follows configured VTK, XDMF/HDF5 and GiD processes and checks companion revisions. Residual units and unreported checks stay explicitly undeclared or unavailable. kratos.threads (0 means Auto) freezes a verified thread allocation in each queue preview, recorded in run provenance. One solve and one preparation task may overlap within the CPU budget; uncertain allocations remain reserved. A queue preview states an output estimate (outputEstimate: frames from the case's output cadence times one frame's measured size, against free space in the project folder; a warning above half, a refusal above nine tenths, or unavailable with the reason) and a local solve's measured peak memory appears in the run review, unavailable for ssh, container or scheduler runs. Environment reports declare runner thread and MPI capabilities; do not infer MPI support from CPU count or a working interpreter. kratos.mpiRanks (0 means off) makes a queue preview launch the solve under MPI on one node, here or on the ssh host: the preview refuses unless the probe verified an MPI launcher and an MPI-enabled Kratos, ranks × threads per rank are frozen into the plan and its CPU budget, and a run whose started ranks differ from the request, or whose rank died under a live launcher, reads uncertain and is never retried. app__queue_plan_preview with staleOnly=true previews only what is needed to make a study current (or says nothingToDo, or lists saved quantities to re-evaluate). Queue preview never launches work; app__queue_enqueue persists a paused plan and app__queue_resume runs its exact approved revision, while app__queue_resume_row resumes one selected waiting run and keeps other rows held. A queue preview with onNotConverged "hold" holds tasks that depend on a solve whose solver-published monitor reads diverged (a monitor that reads unavailable never holds); resume re-checks the verdict. A queue preview with guards stops an active solve through the normal cooperative-stop path when a guard fires (wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, plateau stops when every saved monitor changed by less than tolerance over windowFrames frames); a guard that cannot be evaluated never fires, its receipt records the guard, and the dependent tasks hold instead of blocking. Use app__queue_retry_variant_preview for a failed row; it creates a fresh run identity after the concrete preview is approved and enqueued. app__queue_plan_preview with continueFrom continues a run that ended and wrote restart files (structural, fluid and convection-diffusion cases) into a new study: the solve starts from the source run's restart label, the plan is refused with the reason when the source wrote no restart files or its mesh differs from the study's, and the continued run's review and quantity evaluations name the predecessor and say the value covers only the steps after the restart. Inspect, pause and cancel through app__queue_* tools; pass tail=true (with optional taskId) to app__queue_inspect to read a bounded display-only stdout tail, latest versioned convergence record and live solver CPU/memory (stdout never establishes convergence). CAD queue mesh exports carry owner-scoped receipts; use cad__job_status to reconcile and cad__job_cancel to cancel the exact receipt owner/request, and leave uncertain receipts unretried. Variant comparisons identify mesh-sensitivity, solver-parameter and mixed studies separately. Use app__run_refinement_set to record characteristic size, unit, dimension, sizing definition and explicitly justified comparability/asymptotic assumptions for each run, including adaptive meshes. Richardson/GCI estimates require at least three compatible levels and expose all assumptions; withheld values must never be invented. Offline reports include tables and matching JSON. Use app__variants_preview / app__variants_create for explicit variant tables and app__variants_compare / app__variants_compare_export to inspect or export a comparison. Study duplication never copies active processes or result ownership. app__study_next_step gives a study's geometry → mesh → case → run → review checklist and the next action; use it to guide a new user step by step. app__study_parameters reads a study's named parameters (numbers or expressions over earlier parameters, bound to dotted case-settings/meshing paths or CAD document variables) with resolved values and per-target status, and app__study_parameters_set previews an edit (old \u2192 new per bound target) and, with the preview's revision, applies it as one revision-bound store write \u2014 CAD variables are never written to the model, only consumed at plan time through a private copy; a sweep or goal-seek takes a parameter name where a dotted case-settings path goes. app__study_journal_export records one study's chain as a versioned journal (geometry reference and revision, CAD edit ops with the baked watermark, sidecars, mesh reference, problemtype, case settings and plan shape) and app__study_replay_preview validates it against the selected project without writing anything (replay into the source project is refused; a sweep row or continued study is recorded, not replayed); the headless study replay command rebuilds the study from the placed files and enqueues its plan paused. app__study_templates lists saved study templates; app__study_template_save extracts a study's setup with region paths replaced by labelled placeholders (no mesh, result, or absolute path); and app__study_template_apply previews or applies a template onto an existing study (bound to expectedSettingsRevision) or creates a new study on new geometry. app__study_snapshots lists named hashed snapshots under .kkss/snapshots/ (without copying meshes or results), app__study_snapshot saves one, and app__study_snapshot_restore previews the diff or restores after taking an automatic snapshot. app__study_bind_parameter binds a numeric dotted case-settings path on one study to another study's saved scalar quantity (with an optional unitFactor); cycles, non-numeric paths, incompatible units without a factor, and missing source values are refused with the reason, and queue plans order the source solve before the dependent case preparation. app__goal_seek_iterates gathers the iterates already solved for a variant group (each variant's value at a dotted case-settings path and its current saved quantity, null when missing) plus the parameter's current value as start; pass them to app__goal_seek_next, which computes the next case-parameter value for a target quantity (stateless, never solves; start seeds the first value; run each value as an ordinary one-value sweep and stop when it says stopped or notReached). app__project_pack / app__project_unpack move a whole project as one hash-verified archive (external references are listed, not packed; unpack never overwrites, accepts stored or deflate zips within size caps, and returns unresolvedExternal: references missing on this machine with studyId and role; for a source role, once the unpacked folder is the project, offer app__study_relink_source with a path the user gives, never a guessed one; for any other role (mesh, baseSource, handoff, <runId>:<artifactRole>) offer app__study_relink_reference, which accepts only a moved file whose bytes match the recorded revision and otherwise reports both revisions without changing anything). \
 App preferences — UI theme, viewer defaults, and the Kratos Python interpreter, install path and extra environment for case runs (the install path and environment also reach your kratos__ tools when they next start) — live on the Settings page (Settings ▸ Open Settings…, Ctrl+,); you cannot change them, so point users there. You control the app's engines through tools from three MCP servers, namespaced by prefix:
 - cad__* (cad-preview): headless CAD editing — load STEP/IGES/BREP and STL/OBJ/PLY/glTF models (glTF with Draco/meshopt compression, OBJ with .mtl materials, PLY with vertex colours), plus display-only USD/VRML/FBX models, plus \
 OpenSCAD .csg (parsed and built kernel-side) and .scad (converted to .csg first by the bundled \
@@ -532,6 +586,8 @@ export interface OpenFilesInfo {
   /** The ssh host the Kratos tools run on (Settings ▸ Remote), when not this
    *  machine. Paths given to `kratos__*` tools are then paths on that host. */
   kratosHost?: string;
+  /** Open document paths whose file or sidecar changed on disk since opened/reloaded. */
+  externallyChanged?: string[];
 }
 
 export interface ChatDeps {
@@ -607,6 +663,10 @@ export class ChatService {
      *  second renderer never sees the DOM at all. */
     dryRunInFlight: boolean;
   } | null = null;
+
+  hasPendingApproval(): boolean {
+    return this.pendingApproval !== null;
+  }
   /**
    * "Always allow this tool in this conversation", conversationId → tool names.
    * Never persisted — a grant that silently re-armed weeks later on a reopened
@@ -1420,6 +1480,7 @@ export class ChatService {
    *  no cloud tool), and the prompt has to stay byte-stable. */
   /** Instructions + skill catalog for the turn in flight (see `run`). */
   private turnDefsSuffix = "";
+  private turnToolProfileLine = "";
 
   private contextSuffix(): string {
     const files = this.deps.currentFiles();
@@ -1451,8 +1512,12 @@ export class ChatService {
       files.nextStep
         ? `Active study next step: ${JSON.stringify({ studyId: files.nextStep.studyId, name: files.nextStep.name, step: files.nextStep.step, ...(files.nextStep.tool ? { tool: files.nextStep.tool } : {}) })}`
         : undefined,
+      this.turnToolProfileLine || undefined,
       describe("CAD (pre-processing) tabs", files.cad, files.activeCad),
       describe("Mesh (post-processing) tabs", files.mesh, files.activeMesh),
+      files.externallyChanged && files.externallyChanged.length > 0
+        ? `Externally changed on disk since opened: ${files.externallyChanged.join(", ")}`
+        : undefined,
     ].filter((p): p is string => !!p);
     if (files.cloud && Object.keys(files.cloud).length > 0) {
       parts.push(
@@ -1576,8 +1641,15 @@ export class ChatService {
     // Snapshot ready tools without waiting for all servers to connect. Tools
     // precede the system cache breakpoint, so discovering more mid-turn would
     // invalidate that prefix. Newly connected servers join the next turn.
-    const tools = mcp.chatTools();
-    this.reportUnclassified(tools);
+    const allTools = mcp.chatTools();
+    this.reportUnclassified(allTools);
+    const profile = settings.toolProfile ?? readToolProfile(settings.provider);
+    const profileServers = parseServerSubset(settings.toolProfileServers ?? stateStore.get<string>(LLM_KEYS.toolProfileServers, ""));
+    const tools = filterToolsByProfile(allTools, profile, {
+      alwaysAllowed: this.alwaysAllow.get(convo.id),
+      servers: profileServers,
+    });
+    this.turnToolProfileLine = toolProfileContextLine(settings.provider, profile, profileServers) ?? "";
     // One read of the user's instructions and skills per turn: the text is then
     // identical across every iteration and any compaction retry of this turn.
     this.turnDefsSuffix = this.deps.assistantDefs?.suffix() ?? "";
@@ -1593,6 +1665,7 @@ export class ChatService {
 
     // The context suffix rides on a copy of the transcript so it never
     // accumulates in the stored history.
+    const turnStartIndex = Math.max(0, convo.entries.length - 1);
     let trimOldFiles = false;
     const requestEntries = (): ChatEntry[] => {
       // Compaction first: it allocates its own array, and the suffix has to land
@@ -1602,7 +1675,8 @@ export class ChatService {
       const supported = (kind: ChatAttachmentKind): boolean => attachmentSupport(settings.provider, kind, imageOn) === null;
       let base = withoutUnsupported(convo.entries, supported, "was left out: the current provider cannot receive it");
       if (trimOldFiles) base = onlyNewestAttachments(base);
-      const copy = applyCompaction(base, convo.compactedResults ?? 0);
+      const compacted = applyCompaction(base, convo.compactedResults ?? 0);
+      const copy = capToolResults(compacted, readMaxToolResultChars());
       for (let i = copy.length - 1; i >= 0; i--) {
         const entry = copy[i];
         if (entry.kind === "user") {
@@ -1612,15 +1686,25 @@ export class ChatService {
       }
       return copy;
     };
+    const turnDisclosure = (): string => {
+      const inputs = collectDisclosureInputs(convo.entries, turnStartIndex);
+      return buildSendDisclosure({
+        providerLabel: providerLabel(settings),
+        local: isLocalEndpoint(settings.provider, settings.baseUrl),
+        contextChars: this.contextSuffix().length,
+        attachments: inputs.attachments,
+        toolResults: inputs.toolResults,
+      });
+    };
 
     try {
       if (subscription) {
         const cwd = path.join(this.deps.chatsDir, "subscription-runtime");
         const agent = this.deps.agent?.(settings) ?? (settings.provider === "codex" ? createCodexAgent(settings.executable, cwd) : createClaudeAgent(settings.executable, cwd));
         let opened = false;
-        const finishText = () => {
+        const finishText = (withDisclosure = false) => {
           if (!opened) return;
-          const entry: ChatEntry = { kind: "assistant", text: this.partial };
+          const entry: ChatEntry = { kind: "assistant", text: this.partial, ...(withDisclosure ? { disclosure: turnDisclosure() } : {}) };
           this.append(convo, entry);
           this.sendTo(convo, { type: "assistantDone", entry: toWire(entry) });
           this.partial = ""; opened = false;
@@ -1637,11 +1721,11 @@ export class ChatService {
               if (!opened) { opened = true; this.sendTo(convo, { type: "assistantStart" }); }
               this.partial += text; this.sendTo(convo, { type: "assistantDelta", text });
             },
-            onTextDone: finishText,
+            onTextDone: () => finishText(false),
             onUsage: usage => this.recordUsage(convo, settings, usage, true),
             executeTool: call => this.executeTool(convo, call, signal),
           });
-          finishText();
+          finishText(true);
         } catch (error) { delete convo.agentSession; throw error; }
         return;
       }
@@ -1698,7 +1782,11 @@ export class ChatService {
           if (window && convo.usage!.lastInput > COMPACT_AT * window) this.advanceCompaction(convo);
         }
 
-        const assistantEntry: ChatEntry = { kind: "assistant", text: result.text };
+        const assistantEntry: ChatEntry = {
+          kind: "assistant",
+          text: result.text,
+          ...(!result.toolCalls.length ? { disclosure: turnDisclosure() } : {}),
+        };
         this.append(convo, assistantEntry);
         this.partial = "";
         this.sendTo(convo, { type: "assistantDone", entry: toWire(assistantEntry) });

@@ -53,3 +53,7 @@ Or from the repo root: `npm run build:icons`.
 
 To change an icon: edit its `.tex`, run `make` (or `npm run build:icons`),
 and commit the regenerated artifacts together with the source.
+
+## Validation & contact sheet
+
+`node icons/icon-sheet.mjs` (also run by `npm test` via `test/iconSheet.test.ts` without LaTeX) verifies that every `TOOLBAR_ICONS` and `KKSS_UI_GLYPHS` id referenced in `app/renderer/` exists, that all `icons/app/*.png` sizes are present with valid dimensions, and that every icon rasterizes above the 14 px lit-pixel threshold on all four themes. Pass `--write` to generate `icons/icon-sheet.html` at 14, 16, and 24 px across all four themes.

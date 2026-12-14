@@ -42,6 +42,8 @@ jobs:
 
       - run: npm run check:packaging
 
+      - run: node tools/check-licenses.mjs --check-staged
+
       - run: npm test
 
       - name: End-to-end acceptance (headless Electron)
