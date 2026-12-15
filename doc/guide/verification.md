@@ -113,6 +113,34 @@ The table is generated from each case's published `verification.json` (`tools/tu
 
 <!-- verification:table:end -->
 
+## Mesh-convergence evidence
+
+<!-- verification:convergence:begin -->
+
+The cantilever eigenfrequency cases (`eigen-coarse`, `eigen`, `eigen-fine`) solve the same geometry with the same solver settings family at three resolutions, so their characteristic size scales as elements^(−1/3). Errors below are measured against each record’s Timoshenko (first-order shear) reference — convergence toward that theory, not toward an exact solution — and with only three levels the asymptotic range is an assumption, stated rather than proven. Observed order and the fine-level grid-convergence index use the same unequal-ratio Richardson extrapolation as study refinement in run review (safety factor 1.25).
+
+### Cantilever first lateral (mode 1)
+
+| Level | Elements | Frequency (Hz) | Error vs Timoshenko |
+|---|---|---|---|
+| eigen-coarse | 317 | 12836.199 | 28.11 % |
+| eigen | 3896 | 10699.368 | 6.78 % |
+| eigen-fine | 26718 | 10235.074 | 2.15 % |
+
+Observed order **1.66**, extrapolated frequency **9991.847 Hz**, fine-level GCI **2.97 %** (refinement ratios 2.31 coarse-to-base and 1.9 base-to-fine).
+
+### Cantilever second vertical (mode 2)
+
+| Level | Elements | Frequency (Hz) | Error vs Timoshenko |
+|---|---|---|---|
+| eigen-coarse | 317 | 14423.583 | 16.97 % |
+| eigen | 3896 | 12831.107 | 4.06 % |
+| eigen-fine | 26718 | 12460.633 | 1.05 % |
+
+Observed order **1.58**, extrapolated frequency **12248.83 Hz**, fine-level GCI **2.12 %** (refinement ratios 2.31 coarse-to-base and 1.9 base-to-fine).
+
+<!-- verification:convergence:end -->
+
 ## Closed-form sanity estimates in run review
 
 For canonical setups recognised from a study's case settings (a prismatic cantilever under a tip or distributed load, a 1D steady thermal slab, fully developed Hagen–Poiseuille pipe or channel flow, or a cantilever's first bending mode), `app__run_review` and the exported review HTML include an order-of-magnitude `sanityEstimates` entry alongside the solved quantities, always labelled `estimate` with its formula, inputs and assumptions. Unlike the tutorial checks above, a sanity estimate never passes or fails a run; a solved-to-estimate ratio far from 1 emits an advisory warning suggesting checking units, loads and supports.
