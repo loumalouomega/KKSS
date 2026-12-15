@@ -11,7 +11,14 @@ import { partitionManifestJson, partitionManifestName, partitionWarnings, PARTIT
 import { meshExportFormat, constraintExportWarning } from "../../../cad/src/meshExportFormats";
 import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } from "../../../cad/src/protocol";
 import type { BRepResult } from "../../../cad/src/occtService";
-import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
+import { validateEditOp, type EditOp, type OpOutcome } from "../../../cad/src/editOps";
+import { resolvePlaneRefs } from "../../../cad/src/planeRefs";
+import type { ConstructionPlane } from "../../../cad/src/protocol";
+import { mergeScriptLibraries } from "../../../cad/src/starterMacros";
+import { mergeScriptOverrides, type ScriptLibrary } from "../../../cad/src/scriptLibrary";
+import { compileParametricScript } from "../../../cad/src/parametricScript";
+import { evaluateVariables, type ParamVariable } from "../../../cad/src/editVariables";
+import { effectivePresetOptions, mergePresetLibraries, type MeshPresetLibrary } from "../../../cad/src/meshPresets";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type {
@@ -2388,6 +2395,151 @@ export async function runImportText(
   if (!picked) return;
   const text = await deps.readText(picked);
   deps.post(args.isSvg ? { type: "importSvgResult", text } : { type: "importDxfResult", text });
+}
+
+export const OP_PREVIEW_ROUTE_MESSAGE =
+  "Live preview requires a B-rep source; mesh sources preview client-side and never send this request.";
+export const OP_PREVIEW_INVALID_MESSAGE = "The drafted operation is invalid and cannot be previewed.";
+
+/** The `opPreviewResult` post (meshes/edges/points encoded for the wire). */
+export function opPreviewMessage(
+  requestId: string,
+  result: BRepResult,
+): Extract<HostToWebview, { type: "opPreviewResult" }> {
+  return {
+    type: "opPreviewResult",
+    requestId,
+    meshes: result.groups.flatMap((g) =>
+      g.faces.map((f) => ({
+        positions: encodeBuffer(f.buffers.positions),
+        indices: encodeBuffer(f.buffers.indices),
+        groupId: g.id,
+        faceId: f.faceId,
+      }))
+    ),
+    edges: result.edges.map((e) => ({
+      positions: encodeBuffer(e.positions),
+      edgeId: e.edgeId,
+      smooth: e.smooth,
+    })),
+    points: result.points.map((p) => ({
+      position: encodeBuffer(new Float32Array(p.position)),
+      pointId: p.pointId,
+    })),
+    opOutcomes: result.opOutcomes,
+    // cad 2.5.0's per-band colouring: the draft op's own bucket
+    // (replay-tail-relative, like opOutcomes — the webview translates).
+    opBuckets: result.opBuckets,
+  };
+}
+
+/** Effects of the live op preview, injected (cadHost owns the second cache key). */
+export interface OpPreviewDeps {
+  readPlanes: () => Promise<ConstructionPlane[]>;
+  tailOps: () => EditOp[];
+  readSourceFile: () => Promise<Uint8Array>;
+  loadPreview: (bytes: Uint8Array, ops: EditOp[]) => Promise<BRepResult>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One live op preview (extracted from cadHost's branch): validate the draft,
+ * resolve plane refs for the draft and the committed tail alike, replay
+ * under the preview's own cache key (the document's cached B-rep is
+ * untouched, nothing persists), post. The B-rep guard stays with the caller.
+ */
+export async function runOpPreview(
+  deps: OpPreviewDeps,
+  args: { requestId: string; op: unknown },
+): Promise<void> {
+  const clean = validateEditOp(args.op);
+  if (!clean) throw new Error(OP_PREVIEW_INVALID_MESSAGE);
+  const planes = await deps.readPlanes();
+  const resolvedDraft = resolvePlaneRefs([clean], planes).ops[0] ?? clean;
+  const resolvedOps = resolvePlaneRefs(deps.tailOps(), planes).ops;
+  const result = await deps.loadPreview(await deps.readSourceFile(), [...resolvedOps, resolvedDraft]);
+  deps.post(opPreviewMessage(args.requestId, result));
+}
+
+export const macroNotFoundMessage = (name: string): string => `No saved macro named "${name}".`;
+export const macroNoOpsMessage = (name: string, firstIssue: string | undefined): string =>
+  firstIssue ?? `"${name}" compiled to no ops.`;
+
+/** The macro-run status line (unknown override names are named, never silent). */
+export function macroRunStatusText(name: string, opCount: number, unknownNames: readonly string[]): string {
+  const skipped = unknownNames.length > 0 ? ` (ignored unknown parameter(s): ${unknownNames.join(", ")})` : "";
+  return `Ran "${name}" — ${opCount} op(s)${skipped}.`;
+}
+
+/** Effects of a macro run, injected (cadHost owns the sidecar libraries). */
+export interface MacroRunDeps {
+  readLibrary: () => Promise<ScriptLibrary>;
+  readBundled: () => Promise<ScriptLibrary>;
+  variables: () => ParamVariable[];
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One macro run (extracted from cadHost's branch): caller entries shadow
+ * bundled starters (the same merge the panel displays), overrides merge,
+ * parameters evaluate under the active configuration, and the compiled ops
+ * land straight on the webview's op stack — undoable like a hand edit.
+ */
+export async function runMacroRun(
+  deps: MacroRunDeps,
+  args: { name: string; parameters?: Record<string, number | string> },
+): Promise<void> {
+  const library = await deps.readLibrary();
+  const bundled = await deps.readBundled();
+  const { merged } = mergeScriptLibraries(bundled, library);
+  const entry = merged[args.name];
+  if (!entry) throw new Error(macroNotFoundMessage(args.name));
+  const { script, unknownNames } = mergeScriptOverrides(entry.script, args.parameters);
+  const { values } = evaluateVariables(deps.variables());
+  const compiled = compileParametricScript(script, values);
+  if (compiled.ops.length === 0) {
+    throw new Error(macroNoOpsMessage(args.name, compiled.issues[0]));
+  }
+  deps.post({ type: "macroApplyOps", ops: compiled.ops });
+  deps.post({ type: "status", text: macroRunStatusText(args.name, compiled.ops.length, unknownNames) });
+}
+
+export const meshPresetNotFoundMessage = (name: string): string => `No saved mesh preset named "${name}".`;
+
+/** The preset-applied status line (conversion warnings ride along). */
+export function meshPresetApplyStatusText(name: string, warnings: readonly string[]): string {
+  const suffix = warnings.length > 0 ? ` (${warnings.join(" ")})` : "";
+  return `Applied mesh preset "${name}".${suffix}`;
+}
+
+/** Effects of a mesh-preset apply, injected (cadHost owns the sidecars). */
+export interface MeshPresetApplyDeps {
+  readLibrary: () => Promise<MeshPresetLibrary>;
+  readBundled: () => Promise<MeshPresetLibrary>;
+  setCurrentOptions: (options: MeshOptions) => void;
+  writePreset: (options: MeshOptions) => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One mesh-preset apply (extracted from cadHost's branch): the same merge
+ * the panel displays, then exactly what set_mesh_options writes — session
+ * copy updated first so a later Save flushes the applied values.
+ */
+export async function runMeshPresetApply(
+  deps: MeshPresetApplyDeps,
+  args: { name: string },
+): Promise<void> {
+  const library = await deps.readLibrary();
+  const bundled = await deps.readBundled();
+  const { merged } = mergePresetLibraries(bundled, library);
+  const entry = merged[args.name];
+  if (!entry) throw new Error(meshPresetNotFoundMessage(args.name));
+  const { options, warnings } = effectivePresetOptions(entry);
+  deps.setCurrentOptions(options);
+  await deps.writePreset(options);
+  deps.post({ type: "meshingOptions", options });
+  deps.post({ type: "status", text: meshPresetApplyStatusText(args.name, warnings) });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

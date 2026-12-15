@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, runMeshioOps, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMeshPresetApply, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2460,50 +2460,21 @@ export class CadHost {
       // SECOND cache key so the document's own cached B-rep is untouched, and
       // persists nothing. disposeSession() releases both keys.
       try {
-        const format = this.requireBRep(
-          "Live preview requires a B-rep source; mesh sources preview client-side and never send this request."
-        );
-        const clean = validateEditOp(msg.op);
-        if (!clean) throw new Error("The drafted operation is invalid and cannot be previewed.");
-        const planes = await readPlanes(doc.path).catch(() => [] as ConstructionPlane[]);
-        const resolvedDraft = resolvePlaneRefs([clean], planes).ops[0] ?? clean;
-        const resolvedOps = resolvePlaneRefs(
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          planes
-        ).ops;
-        const result = await cadCompute.loadBRepCachedInWorker(
-          `${this.sessionId}::oppreview`,
-          this.runtimePath,
-          await fs.readFile(doc.path),
-          format,
-          [...resolvedOps, resolvedDraft],
-          tessellationParamsFor(this.tessellationQuality())
-        );
-        this.post({
-          type: "opPreviewResult",
-          requestId: msg.requestId,
-          meshes: result.groups.flatMap((g) =>
-            g.faces.map((f) => ({
-              positions: encodeBuffer(f.buffers.positions),
-              indices: encodeBuffer(f.buffers.indices),
-              groupId: g.id,
-              faceId: f.faceId,
-            }))
+        const format = this.requireBRep(OP_PREVIEW_ROUTE_MESSAGE);
+        await runOpPreview({
+          readPlanes: () => readPlanes(doc.path).catch(() => [] as ConstructionPlane[]),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          readSourceFile: () => fs.readFile(doc.path),
+          loadPreview: (bytes, ops) => cadCompute.loadBRepCachedInWorker(
+            `${this.sessionId}::oppreview`,
+            this.runtimePath,
+            bytes,
+            format,
+            ops,
+            tessellationParamsFor(this.tessellationQuality())
           ),
-          edges: result.edges.map((e) => ({
-            positions: encodeBuffer(e.positions),
-            edgeId: e.edgeId,
-            smooth: e.smooth,
-          })),
-          points: result.points.map((p) => ({
-            position: encodeBuffer(new Float32Array(p.position)),
-            pointId: p.pointId,
-          })),
-          opOutcomes: result.opOutcomes,
-          // cad 2.5.0's per-band colouring: the draft op's own bucket
-          // (replay-tail-relative, like opOutcomes — the webview translates).
-          opBuckets: result.opBuckets,
-        });
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, op: msg.op });
       } catch (err) {
         this.post({ type: "opPreviewError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2512,26 +2483,12 @@ export class CadHost {
 
     if (msg.type === "macroRun") {
       try {
-        const library = await readMacros(doc.path);
-        const bundled = await readBundledMacros(this.runtimePath);
-        // Caller-owned entries shadow bundled starters of the same name — the
-        // same merge (and precedence) sendMacros displays, so Run and the
-        // panel list can never disagree about which script a name means.
-        const { merged } = mergeScriptLibraries(bundled, library);
-        const entry = merged[msg.name];
-        if (!entry) throw new Error(`No saved macro named "${msg.name}".`);
-        const { script, unknownNames } = mergeScriptOverrides(entry.script, msg.parameters);
-        const { values } = evaluateVariables(effectiveVariables(this.currentVariables, this.configState()).variables);
-        const compiled = compileParametricScript(script, values);
-        if (compiled.ops.length === 0) {
-          throw new Error(compiled.issues[0] ?? `"${msg.name}" compiled to no ops.`);
-        }
-        // Straight onto the webview's own op stack, so a macro is undoable and
-        // removable op-by-op exactly like a hand-applied edit.
-        this.post({ type: "macroApplyOps", ops: compiled.ops });
-        const skipped =
-          unknownNames.length > 0 ? ` (ignored unknown parameter(s): ${unknownNames.join(", ")})` : "";
-        this.post({ type: "status", text: `Ran "${msg.name}" — ${compiled.ops.length} op(s)${skipped}.` });
+        await runMacroRun({
+          readLibrary: () => readMacros(doc.path),
+          readBundled: () => readBundledMacros(this.runtimePath),
+          variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
+          post: (message) => this.post(message),
+        }, { name: msg.name, parameters: msg.parameters });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
       }
@@ -2542,22 +2499,16 @@ export class CadHost {
 
     if (msg.type === "meshPresetApply") {
       try {
-        const library = await readMeshPresets(doc.path);
-        const bundled = await readBundledMeshPresets(this.runtimePath);
-        // Same merge (and precedence) sendMeshPresets displays, so Apply and
-        // the panel list can never disagree about what a name means.
-        const { merged } = mergePresetLibraries(bundled, library);
-        const entry = merged[msg.name];
-        if (!entry) throw new Error(`No saved mesh preset named "${msg.name}".`);
-        const { options, warnings } = effectivePresetOptions(entry);
-        // Exactly what set_mesh_options writes: `.mesh.json` + regenerated
-        // `.geo`, with the session copy updated so a later Save flushes the
-        // applied values rather than stale ones.
-        this.currentMeshOptions = options;
-        await Promise.all([writeMeshOptions(doc.path, options), writeGeoScript(doc.path, options)]);
-        this.post({ type: "meshingOptions", options });
-        const suffix = warnings.length > 0 ? ` (${warnings.join(" ")})` : "";
-        this.post({ type: "status", text: `Applied mesh preset "${msg.name}".${suffix}` });
+        await runMeshPresetApply({
+          readLibrary: () => readMeshPresets(doc.path),
+          readBundled: () => readBundledMeshPresets(this.runtimePath),
+          setCurrentOptions: (options) => { this.currentMeshOptions = options; },
+          // Exactly what set_mesh_options writes: `.mesh.json` + regenerated
+          // `.geo`, with the session copy updated so a later Save flushes the
+          // applied values rather than stale ones.
+          writePreset: (options) => Promise.all([writeMeshOptions(doc.path, options), writeGeoScript(doc.path, options)]).then(() => {}),
+          post: (message) => this.post(message),
+        }, { name: msg.name });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
       }
