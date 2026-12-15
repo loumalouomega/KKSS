@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, type LayoutInput } from "../app/main/layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects, type LayoutInput } from "../app/main/layoutMetrics";
 
 const base: LayoutInput = {
   width: 1360, height: 860, zoom: 1,
@@ -65,5 +65,22 @@ describe("panel size clamps (roadmap item 13 splitters)", () => {
     expect(clampSidebarWidth(50, 1, 1360)).toBe(220);
     expect(clampSidebarWidth(9999, 1, 1360)).toBe(680);
     expect(clampSidebarWidth(Number.NaN, 1, 1360)).toBe(360);
+  });
+});
+
+describe("stacked panels (roadmap item 13)", () => {
+  it("splits the sidebar 55/45 when two panels stack", () => {
+    const rect = { x: 1000, y: 40, width: 360, height: 820 };
+    expect(stackedPanelRects(rect, 1)).toEqual([rect]);
+    expect(stackedPanelRects(rect, 2)).toEqual([
+      { x: 1000, y: 40, width: 360, height: 451 },
+      { x: 1000, y: 491, width: 360, height: 369 },
+    ]);
+  });
+  it("stacks only when the sidebar clears the minimum height (zoom-aware)", () => {
+    expect(sidebarCanStack(860, 40, 1)).toBe(true);   // 820 >= 640
+    expect(sidebarCanStack(679, 40, 1)).toBe(false);  // 639 < 640
+    expect(sidebarCanStack(680, 40, 1)).toBe(true);   // 640
+    expect(sidebarCanStack(860, 60, 1.5)).toBe(false); // 800 < 960 at zoom 1.5
   });
 });

@@ -21,7 +21,7 @@ import { nextRegion } from "../shared/focus";
 import { BaseWindow, ipcMain, WebContentsView } from "electron";
 import * as path from "path";
 import type { Mode, Screen } from "./ipc";
-import { clampSidebarWidth, clampTerminalHeight, layoutMetrics } from "./layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects } from "./layoutMetrics";
 
 export const SHELL_HEIGHT = 40;
 export const TAB_STRIP_HEIGHT = 34;
@@ -230,6 +230,55 @@ export function createMainWindow(
   let studyShown = false;
   let project: WebContentsView | null = null;
   let projectShown = false;
+  // Right-hand panels (roadmap item 13): at most two open at once, stacked
+  // top-first when the window is tall enough; the open order decides stack
+  // position and which panel a third opening evicts (the oldest). The four
+  // flags above remain the persisted open state; this order is session-only.
+  type RightPanel = "chat" | "jobs" | "study" | "project";
+  let panelOpenOrder: RightPanel[] = [];
+  const rightPanelFlag = (k: RightPanel): boolean =>
+    k === "chat" ? chatShown : k === "jobs" ? jobsShown : k === "study" ? studyShown : projectShown;
+  const setRightPanelFlag = (k: RightPanel, v: boolean): void => {
+    if (k === "chat") chatShown = v;
+    else if (k === "jobs") jobsShown = v;
+    else if (k === "study") studyShown = v;
+    else projectShown = v;
+  };
+  const rightPanelView = (k: RightPanel): WebContentsView | null =>
+    k === "chat" ? chat : k === "jobs" ? jobs : k === "study" ? study : project;
+  /** Panels actually on screen: the open ones (oldest first), capped at two
+   *  stacked when tall, else just the first. Presentation shows none. */
+  const displayedRightPanels = (heightDip: number, chromeH: number): RightPanel[] => {
+    if (presentation) return [];
+    const open = panelOpenOrder.filter(k => rightPanelFlag(k));
+    if (open.length === 0) return [];
+    return open.length > 1 && sidebarCanStack(heightDip, chromeH, currentZoom) ? open.slice(0, 2) : open.slice(0, 1);
+  };
+  /** Toggle one right panel's open flag under the stacking rules; returns its
+   *  new flag. Opening a second panel stacks it below the first when the
+   *  window is tall, replaces it when short, and evicts the oldest of a
+   *  full stack. */
+  const toggleRightPanelFlag = (k: RightPanel): boolean => {
+    if (rightPanelFlag(k)) {
+      setRightPanelFlag(k, false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== k);
+      return false;
+    }
+    const { height } = win.getContentBounds();
+    const chromeH = Math.round(SHELL_HEIGHT * currentZoom);
+    const others = panelOpenOrder.filter(o => rightPanelFlag(o));
+    if (others.length === 1 && !sidebarCanStack(height, chromeH, currentZoom)) {
+      setRightPanelFlag(others[0], false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== others[0]);
+    } else if (others.length >= 2) {
+      const evict = others[0];
+      setRightPanelFlag(evict, false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== evict);
+    }
+    setRightPanelFlag(k, true);
+    panelOpenOrder = [...panelOpenOrder.filter(o => o !== k), k];
+    return true;
+  };
   // Presentation mode hides the shell bar, tab strip and every panel (they keep
   // their state — only visibility and bounds change). Never persisted.
   let presentation = false;
@@ -297,10 +346,17 @@ export function createMainWindow(
     activeMesh?.view.setBounds(m.body);
     editor.setBounds(m.body);
     terminal?.setBounds(m.terminal);
-    chat?.setBounds(m.sidebarRect);
-    jobs?.setBounds(m.sidebarRect);
-    study?.setBounds(m.sidebarRect);
-    project?.setBounds(m.sidebarRect);
+    // Right panels: stacked when tall enough (layoutMetrics' split), else
+    // only the first open panel on screen; hidden ones keep full-rect bounds.
+    const displayed = displayedRightPanels(height, m.chromeH);
+    const stackedRects = stackedPanelRects(m.sidebarRect, displayed.length);
+    for (const kind of ["chat", "jobs", "study", "project"] as RightPanel[]) {
+      const view = rightPanelView(kind);
+      if (!view) continue;
+      const idx = displayed.indexOf(kind);
+      view.setBounds(idx >= 0 ? stackedRects[idx] : m.sidebarRect);
+      view.setVisible(idx >= 0);
+    }
     home.setBounds(m.home);
     // Splitters ride the seams and must stay above the views on both sides,
     // so they are re-raised here (views created lazily after them would
@@ -374,7 +430,7 @@ export function createMainWindow(
     if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
-    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : projectShown ? project : null]
+    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, ...displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).map(k => rightPanelView(k))]
       .filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
   };
   const focused = () => regions().find(v => v.webContents.isFocused());
@@ -518,10 +574,7 @@ export function createMainWindow(
     presentation = on;
     shell.setVisible(!on);
     terminal?.setVisible(terminalShown && !on);
-    chat?.setVisible(chatShown && !on);
-    jobs?.setVisible(jobsShown && !on);
-    study?.setVisible(studyShown && !on);
-    project?.setVisible(projectShown && !on);
+    // Right panels: layout() below hides/shows them from the stack state.
     layout();
     focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
     return presentation;
@@ -568,12 +621,10 @@ export function createMainWindow(
       wireView(chat, { kind: "chat" });
       void chat.webContents.loadURL("kkss://app/renderer/chat/index.html");
     }
-    chatShown = !chatShown;
-    if (chatShown) { jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); projectShown = false; project?.setVisible(false); }
-    chat.setVisible(chatShown);
+    const shownNow = toggleRightPanelFlag("chat");
     layout();
-    panelFocus(chat, chatShown, origin);
-    return { view: chat, visible: chatShown };
+    panelFocus(chat, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("chat"), origin);
+    return { view: chat, visible: shownNow };
   };
 
   const toggleJobs = () => {
@@ -588,12 +639,10 @@ export function createMainWindow(
       wireView(jobs, { kind: "jobs" });
       void jobs.webContents.loadURL("kkss://app/renderer/jobs/index.html");
     }
-    jobsShown = !jobsShown;
-    if (jobsShown) { chatShown = false; chat?.setVisible(false); studyShown = false; study?.setVisible(false); projectShown = false; project?.setVisible(false); }
-    jobs.setVisible(jobsShown);
+    const shownNow = toggleRightPanelFlag("jobs");
     layout();
-    panelFocus(jobs, jobsShown, origin);
-    return { view: jobs, visible: jobsShown };
+    panelFocus(jobs, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("jobs"), origin);
+    return { view: jobs, visible: shownNow };
   };
 
   const toggleStudy = () => {
@@ -609,12 +658,10 @@ export function createMainWindow(
       wireView(study, { kind: "study" });
       void study.webContents.loadURL("kkss://app/renderer/study/index.html");
     }
-    studyShown = !studyShown;
-    if (studyShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); projectShown = false; project?.setVisible(false); }
-    study.setVisible(studyShown);
+    const shownNow = toggleRightPanelFlag("study");
     layout();
-    panelFocus(study, studyShown, origin);
-    return { view: study, visible: studyShown };
+    panelFocus(study, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("study"), origin);
+    return { view: study, visible: shownNow };
   };
 
   const toggleProject = () => {
@@ -630,12 +677,10 @@ export function createMainWindow(
       wireView(project, { kind: "project" });
       void project.webContents.loadURL("kkss://app/renderer/project/index.html");
     }
-    projectShown = !projectShown;
-    if (projectShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); }
-    project.setVisible(projectShown);
+    const shownNow = toggleRightPanelFlag("project");
     layout();
-    panelFocus(project, projectShown, origin);
-    return { view: project, visible: projectShown };
+    panelFocus(project, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("project"), origin);
+    return { view: project, visible: shownNow };
   };
 
   const setScreen = (screen: Screen) => {

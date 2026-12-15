@@ -44,6 +44,28 @@ export interface LayoutInput {
   presentation: boolean;
 }
 
+/** Minimum sidebar height (CSS px at zoom 1) for two panels to stack
+ *  (roadmap item 13): below it the mutual-exclusion fallback shows one. */
+export const PANEL_STACK_MIN_HEIGHT = 640;
+/** Share of the sidebar height the TOP stacked panel gets. */
+export const PANEL_STACK_TOP_SHARE = 0.55;
+
+/** Whether the sidebar (at its current height) may show two stacked panels. */
+export function sidebarCanStack(heightDip: number, chromeH: number, zoom: number): boolean {
+  return heightDip - chromeH >= Math.round(PANEL_STACK_MIN_HEIGHT * zoom);
+}
+
+/** Split a sidebar rect for `count` displayed panels: one panel fills it;
+ *  two stack top-first with the top taking PANEL_STACK_TOP_SHARE. */
+export function stackedPanelRects(rect: Rect, count: number): Rect[] {
+  if (count <= 1) return [rect];
+  const topH = Math.round(rect.height * PANEL_STACK_TOP_SHARE);
+  return [
+    { x: rect.x, y: rect.y, width: rect.width, height: topH },
+    { x: rect.x, y: rect.y + topH, width: rect.width, height: Math.max(0, rect.height - topH) },
+  ];
+}
+
 export interface LayoutResult {
   chromeH: number;
   sidebar: number;
