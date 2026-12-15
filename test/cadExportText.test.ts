@@ -1,11 +1,26 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { DISPLAY_UNITS, UNIT_LABELS } from "../cad/src/lengthUnits";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
 import type { MeshResult } from "../cad/src/gmshService";
 
 const join = (...parts: string[]) => path.join(...parts);
+
+describe("export dialog defaults", () => {
+  it("defaults the save path to <stem>.<ext> beside the model", () => {
+    expect(exportDefaultPathOf(join("models", "case.post.msh"), "stl")).toBe(join("models", "case.post.stl"));
+    expect(exportDefaultPathOf(join("models", "block.stp"), "step")).toBe(join("models", "block.step"));
+  });
+
+  it("lists every display unit with mm labelled native", () => {
+    const choices = exportUnitChoices();
+    expect(choices.map((c) => c.unit)).toEqual([...DISPLAY_UNITS]);
+    expect(choices[0]).toEqual({ unit: "mm", label: "Native (mm) — no conversion" });
+    for (const c of choices.slice(1)) expect(c.label).toBe(UNIT_LABELS[c.unit]);
+  });
+});
 
 describe("companion fix-ups", () => {
   it("names the .xao beside the chosen geo path and repoints the Merge stub", () => {

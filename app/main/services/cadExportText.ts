@@ -10,10 +10,28 @@ import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
 import { encodeBuffer, type HostToWebview } from "../../../cad/src/protocol";
 import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
+import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
 import type { remeshMesh } from "../../../cad/src/meshioService";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshResult } from "../../../cad/src/gmshService";
+
+/**
+ * The export-unit quick-pick choices: every display unit, with `mm`
+ * labelled as the native (unconverted) default. Declining the pick falls
+ * back to `mm` in the caller, never cancels the export.
+ */
+export function exportUnitChoices(): Array<{ unit: DisplayUnit; label: string }> {
+  return DISPLAY_UNITS.map((unit) => ({
+    unit,
+    label: unit === "mm" ? "Native (mm) — no conversion" : UNIT_LABELS[unit],
+  }));
+}
+
+/** Default save path for a promptSaveAndWrite export: `<stem>.<ext>` beside the model. */
+export function exportDefaultPathOf(modelPath: string, ext: string): string {
+  return path.join(path.dirname(modelPath), `${baseStemOf(modelPath)}.${ext}`);
+}
 
 /** The `.xao` companion written beside a geoUnrolled save path. */
 export function xaoCompanionName(savePath: string): string {

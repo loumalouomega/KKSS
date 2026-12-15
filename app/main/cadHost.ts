@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4140,10 +4140,7 @@ export class CadHost {
    */
   private async pickExportUnit(): Promise<DisplayUnit> {
     const picked = await showQuickPick(
-      DISPLAY_UNITS.map((unit) => ({
-        label: unit === "mm" ? "Native (mm) — no conversion" : UNIT_LABELS[unit],
-        unit,
-      })),
+      exportUnitChoices().map((choice) => ({ label: choice.label, unit: choice.unit })),
       { placeHolder: "Export unit…" }
     );
     return picked?.unit ?? "mm";
@@ -5180,9 +5177,8 @@ export class CadHost {
     getBytes: (savePath: string) => Promise<Uint8Array>,
     beforeWrite?: () => void
   ): Promise<string | undefined> {
-    const baseName = path.basename(modelPath).replace(/\.[^.]+$/, "");
     const savePath = await showSaveDialog({
-      defaultPath: path.join(path.dirname(modelPath), `${baseName}.${ext}`),
+      defaultPath: exportDefaultPathOf(modelPath, ext),
       filters: [{ name: filterLabel, extensions: [ext] }],
     });
     if (!savePath) return undefined;
