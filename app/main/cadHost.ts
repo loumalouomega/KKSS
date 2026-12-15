@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2666,39 +2666,14 @@ export class CadHost {
     if (msg.type === "sheetRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        if (doc.route.strategy !== "occt") throw new Error("Sheet-metal unfolding is B-rep only — mesh sources have no analytic bends to develop.");
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.unfoldSheetMetal(
-          this.runtimePath,
-          src.bytes,
-          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
-          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
-          { kFactor: msg.kFactor }
-        );
-        if (epoch !== this.epoch) return;
-        for (const w of result.warnings) this.post({ type: "status", text: w });
-        if (!result.supported) {
-          this.post({ type: "sheetResult", requestId: msg.requestId, supported: false, reason: result.reason, kFactor: msg.kFactor });
-        } else {
-          this.post({
-            type: "sheetResult",
-            requestId: msg.requestId,
-            supported: true,
-            kFactor: msg.kFactor,
-            facts: {
-              thicknessMm: result.facts.thicknessMm,
-              bends: result.facts.bends.map((b) => ({ innerRadiusMm: b.innerRadiusMm, outerRadiusMm: b.outerRadiusMm, angleDeg: b.angleDeg })),
-              flangeCount: result.facts.flangeCount,
-              flatLengthMm: result.facts.flatLengthMm,
-              flatWidthMm: result.facts.flatWidthMm,
-            },
-            outline: result.outline,
-            bendLines: result.bendLines,
-          });
-        }
+        await runSheet({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          unfoldSheetMetal: (bytes, format, ops, options) =>
+            cadCompute.unfoldSheetMetal(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route, kFactor: msg.kFactor });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "sheetError", requestId: msg.requestId, message: (err as Error).message });
@@ -2710,31 +2685,14 @@ export class CadHost {
     if (msg.type === "symmetryRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        if (doc.route.strategy !== "occt") throw new Error("Symmetry detection is B-rep only — for meshes use find_symmetry_plane.");
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.computeSymmetry(
-          this.runtimePath,
-          src.bytes,
-          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
-          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops
-        );
-        if (epoch !== this.epoch) return;
-        for (const w of result.warnings) this.post({ type: "status", text: w });
-        if (!result.supported) {
-          this.post({ type: "symmetryResult", requestId: msg.requestId, supported: false, reason: result.reason });
-        } else {
-          this.post({
-            type: "symmetryResult",
-            requestId: msg.requestId,
-            supported: true,
-            volumeMm3: result.volumeMm3,
-            centreOfMass: result.centreOfMass,
-            planes: result.planes.map((p) => ({ normal: p.normal, point: p.point, commonRatio: p.commonRatio })),
-          });
-        }
+        await runSymmetry({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          computeSymmetry: (bytes, format, ops) =>
+            cadCompute.computeSymmetry(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "symmetryError", requestId: msg.requestId, message: (err as Error).message });
@@ -2751,42 +2709,16 @@ export class CadHost {
       // starters", never an error.
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        let source: Parameters<typeof cadCompute.checkPrintability>[1];
-        const scadWarnings: string[] = [];
-        if (doc.route.strategy === "occt") {
-          const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-          source = {
-            kind: "brep",
-            bytes: src.bytes,
-            format: src.format as OcctSourceFormat,
-            ops: replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          };
-        } else {
-          if (DISPLAY_ONLY_MESH_FORMATS.has(doc.route.format)) {
-            throw new Error(displayOnlyMeshMessage(doc.route.format, "a printability check"));
-          }
-          // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
-          // edits are already in it.
-          if (!msg.stl) throw new Error("No mesh geometry available: missing STL data.");
-          source = { kind: "stl", bytes: Buffer.from(msg.stl, "base64") };
-        }
-        const library = await readBundledProcessLimits(this.runtimePath);
-        const result = await cadCompute.checkPrintability(this.runtimePath, source, {
-          overhangLimitDeg: msg.overhangLimitDeg,
-          process: resolveProcess(msg.process, library),
-          plate: resolvePlate(msg.plate, library),
-          overlayUp: msg.up,
-        });
-        if (epoch !== this.epoch) return;
-        for (const warning of scadWarnings) this.post({ type: "status", text: warning });
-        this.post({
-          type: "printabilityResult",
-          requestId: msg.requestId,
-          report: result.report,
-          up: msg.up,
-          positions: encodeBuffer(result.overlay!.positions),
-          values: encodeBuffer(result.overlay!.values),
+        await runPrintability({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          processLibrary: () => readBundledProcessLimits(this.runtimePath),
+          checkPrintability: (source, options) => cadCompute.checkPrintability(this.runtimePath, source, options),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, {
+          requestId: msg.requestId, route: doc.route, stl: msg.stl, up: msg.up,
+          overhangLimitDeg: msg.overhangLimitDeg, process: msg.process, plate: msg.plate,
         });
       } catch (err) {
         if (epoch === this.epoch) {

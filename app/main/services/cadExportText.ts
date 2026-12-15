@@ -68,6 +68,11 @@ import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMess
 import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
 import type { CompareSource } from "../../../cad/src/modelDiffHost";
 import type { CurvatureResult } from "../../../cad/src/curvature";
+import type { SheetUnfoldResult } from "../../../cad/src/sheetMetal";
+import type { SymmetryResult } from "../../../cad/src/massProperties";
+import type { CheckPrintabilityOptions, PrintabilityResult } from "../../../cad/src/printabilityHost";
+import type { Axis, BuildPlate } from "../../../cad/src/printability";
+import { resolvePlate, resolveProcess, type ProcessLimitsLibrary } from "../../../cad/src/processLimits";
 import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
 import type { DrawingSheetOptions, DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
 import type { DimensionSource } from "../../../cad/src/svgSilhouette";
@@ -2867,6 +2872,180 @@ export async function runCurvature(
   if (!deps.isCurrent()) return;
   for (const w of result.warnings) deps.post({ type: "status", text: w });
   deps.post(curvatureMessage(args.requestId, result));
+}
+
+export const SHEET_ROUTE_MESSAGE =
+  "Sheet-metal unfolding is B-rep only — mesh sources have no analytic bends to develop.";
+export const SYMMETRY_ROUTE_MESSAGE = "Symmetry detection is B-rep only — for meshes use find_symmetry_plane.";
+
+/** The `sheetResult` post (supported branch carries the unfolded facts; else the reason). */
+export function sheetMessage(
+  requestId: string,
+  result: SheetUnfoldResult,
+  kFactor: number,
+): Extract<HostToWebview, { type: "sheetResult" }> {
+  if (!result.supported) {
+    return { type: "sheetResult", requestId, supported: false, reason: result.reason, kFactor };
+  }
+  return {
+    type: "sheetResult",
+    requestId,
+    supported: true,
+    kFactor,
+    facts: {
+      thicknessMm: result.facts.thicknessMm,
+      bends: result.facts.bends.map((b) => ({ innerRadiusMm: b.innerRadiusMm, outerRadiusMm: b.outerRadiusMm, angleDeg: b.angleDeg })),
+      flangeCount: result.facts.flangeCount,
+      flatLengthMm: result.facts.flatLengthMm,
+      flatWidthMm: result.facts.flatWidthMm,
+    },
+    outline: result.outline,
+    bendLines: result.bendLines,
+  };
+}
+
+/** Effects of the sheet unfold, injected. */
+export interface SheetDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  unfoldSheetMetal: (bytes: Uint8Array, format: string, ops: EditOp[], options: { kFactor?: number }) => Promise<SheetUnfoldResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One sheet-metal unfold (extracted from cadHost's branch). */
+export async function runSheet(
+  deps: SheetDeps,
+  args: { requestId: string; route: FileRoute | undefined; kFactor: number },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  if (args.route.strategy !== "occt") throw new Error(SHEET_ROUTE_MESSAGE);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.unfoldSheetMetal(src.bytes, src.format, deps.tailOps(), { kFactor: args.kFactor });
+  if (!deps.isCurrent()) return;
+  for (const w of result.warnings) deps.post({ type: "status", text: w });
+  deps.post(sheetMessage(args.requestId, result, args.kFactor));
+}
+
+/** The `symmetryResult` post (supported branch carries volume/centre/planes; else the reason). */
+export function symmetryMessage(
+  requestId: string,
+  result: SymmetryResult,
+): Extract<HostToWebview, { type: "symmetryResult" }> {
+  if (!result.supported) {
+    return { type: "symmetryResult", requestId, supported: false, reason: result.reason };
+  }
+  return {
+    type: "symmetryResult",
+    requestId,
+    supported: true,
+    volumeMm3: result.volumeMm3,
+    centreOfMass: result.centreOfMass,
+    planes: result.planes.map((p) => ({ normal: p.normal, point: p.point, commonRatio: p.commonRatio })),
+  };
+}
+
+/** Effects of the symmetry detection, injected. */
+export interface SymmetryDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  computeSymmetry: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<SymmetryResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One symmetry detection (extracted from cadHost's branch). */
+export async function runSymmetry(
+  deps: SymmetryDeps,
+  args: { requestId: string; route: FileRoute | undefined },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  if (args.route.strategy !== "occt") throw new Error(SYMMETRY_ROUTE_MESSAGE);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.computeSymmetry(src.bytes, src.format, deps.tailOps());
+  if (!deps.isCurrent()) return;
+  for (const w of result.warnings) deps.post({ type: "status", text: w });
+  deps.post(symmetryMessage(args.requestId, result));
+}
+
+/** The `printabilityResult` post (overlay requested, so it is present — as before). */
+export function printabilityMessage(
+  requestId: string,
+  result: PrintabilityResult,
+  up: Axis,
+): Extract<HostToWebview, { type: "printabilityResult" }> {
+  return {
+    type: "printabilityResult",
+    requestId,
+    report: result.report,
+    up,
+    positions: encodeBuffer(result.overlay!.positions),
+    values: encodeBuffer(result.overlay!.values),
+  };
+}
+
+/** Effects of the printability check, injected (cadHost owns the bundled limits). */
+export interface PrintabilityDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  processLibrary: () => Promise<ProcessLimitsLibrary>;
+  checkPrintability: (source: CompareSource, options: CheckPrintabilityOptions) => Promise<PrintabilityResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One printability check (extracted from cadHost's branch): B-rep+tail or
+ * the viewer's STL (display-only refused by name), bundled starter limits
+ * resolved tolerantly through cad's own resolvers, epoch re-check, then
+ * scad warnings and the overlay result.
+ */
+export async function runPrintability(
+  deps: PrintabilityDeps,
+  args: {
+    requestId: string;
+    route: FileRoute | undefined;
+    stl?: string;
+    up: Axis;
+    overhangLimitDeg?: number;
+    process?: string | { name?: string; minWallMm?: number; maxOverhangDeg?: number; source?: string };
+    plate?: string | BuildPlate;
+  },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  const scadWarnings: string[] = [];
+  let source: CompareSource;
+  if (args.route.strategy === "occt") {
+    const src = await deps.readOcctSource(scadWarnings);
+    source = {
+      kind: "brep",
+      bytes: src.bytes,
+      format: src.format as Extract<CompareSource, { kind: "brep" }>["format"],
+      ops: deps.tailOps(),
+    };
+  } else {
+    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format)) {
+      throw new Error(displayOnlyMeshMessage(args.route.format, "a printability check"));
+    }
+    // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
+    // edits are already in it.
+    if (!args.stl) throw new Error(MESH_DEVIATION_NO_INPUT_MESSAGE);
+    source = { kind: "stl", bytes: Buffer.from(args.stl, "base64") };
+  }
+  const library = await deps.processLibrary();
+  const result = await deps.checkPrintability(source, {
+    overhangLimitDeg: args.overhangLimitDeg,
+    process: resolveProcess(args.process, library),
+    plate: resolvePlate(args.plate, library),
+    overlayUp: args.up,
+  });
+  if (!deps.isCurrent()) return;
+  for (const warning of scadWarnings) deps.post({ type: "status", text: warning });
+  deps.post(printabilityMessage(args.requestId, result, args.up));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
