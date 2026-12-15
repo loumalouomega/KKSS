@@ -275,6 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
+import { baseStemOf, fixupGeoUnrolledXao, h5CompanionName, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1932,9 +1933,9 @@ export class CadHost {
             // B-rep geometry can't be textually unrolled — write the XAO
             // companion beside the chosen path and point the Merge stub at it
             // (same fix-up as provider.ts).
-            const xaoName = `${path.basename(savePath)}.xao`;
+            const xaoName = xaoCompanionName(savePath);
             await fs.writeFile(path.join(path.dirname(savePath), xaoName), geo.xao);
-            const fixedText = geo.text.replace(/Merge "[^"]*\.xao";/, `Merge "${xaoName}";`);
+            const fixedText = fixupGeoUnrolledXao(geo.text, xaoName);
             return Buffer.from(fixedText, "utf8");
           }, assertJobActive);
         } else if ((msg.target === "mdpaElements" || msg.target === "mdpaGeometries") && (options.mdpaRanks ?? 1) >= 2) {
@@ -1942,13 +1943,13 @@ export class CadHost {
           // names the STEM; the files are `<stem>_<rank>.mdpa` beside it, so ask
           // first and mesh only once the user has committed (provider.ts).
           const format = meshExportFormat(msg.target)!;
-          const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+          const baseName = baseStemOf(doc.path);
           const saveDialogPath = await showSaveDialog({
             defaultPath: path.join(path.dirname(doc.path), `${baseName}.${format.extension}`),
             filters: [{ name: `${format.filterLabel} — one file per rank`, extensions: [format.extension] }],
           });
           if (saveDialogPath) {
-            const stem = path.basename(saveDialogPath).replace(/\.mdpa$/i, "");
+            const stem = partitionStemOf(saveDialogPath);
             const split = await cadCompute.exportMdpaPartitioned(
               this.runtimePath,
               input,
@@ -1975,7 +1976,7 @@ export class CadHost {
                 buttons: ["Overwrite", "Cancel"],
                 defaultId: 1,
                 cancelId: 1,
-                message: `${existing.length} existing file${existing.length === 1 ? "" : "s"} would be replaced: ${existing.join(", ")}`,
+                message: overwriteExistingMessage(existing),
               });
               go = response === 0;
             }
@@ -1984,7 +1985,7 @@ export class CadHost {
               const r = split.report;
               this.post({
                 type: "status",
-                text: `Exported ${r.ranks} rank files (${rankFileName(stem, 0)} … ${rankFileName(stem, r.ranks - 1)}) and ${partitionManifestName(stem)} — ${r.methodUsed.toUpperCase()}, balance ${r.balanceMaxOverMean.toFixed(3)}, ${r.interfaceNodes} interface nodes (${(r.interfaceFraction * 100).toFixed(1)} %).`,
+                text: partitionStatusText(r, stem),
               });
               for (const w of [...partitionWarnings(r), PARTITION_LAYOUT_NOTE]) this.post({ type: "status", text: w });
               savedPath = saveDialogPath;
@@ -2014,9 +2015,9 @@ export class CadHost {
             if (!companion) return Buffer.from(bytes);
             // xdmf's HDF5 companion — same "write beside the chosen save path
             // and rewrite the embedded reference" pattern as geoUnrolled's .xao.
-            const h5Name = `${path.basename(savePath).replace(/\.[^.]+$/, "")}.h5`;
+            const h5Name = h5CompanionName(savePath);
             await fs.writeFile(path.join(path.dirname(savePath), h5Name), companion.bytes);
-            const fixedText = Buffer.from(bytes).toString("utf8").split(companion.name).join(h5Name);
+            const fixedText = rewriteCompanionReference(Buffer.from(bytes).toString("utf8"), companion.name, h5Name);
             return Buffer.from(fixedText, "utf8");
           }, assertJobActive);
         } else {
