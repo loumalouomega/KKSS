@@ -1686,8 +1686,12 @@ resubmitted automatically.
   still ships no node_modules. The selected stable/prerelease channel is
   persisted as `updateChannel`; stable excludes prerelease tags and all
   comparisons use full SemVer. In-app install remains limited to win-NSIS and
-  AppImage (and a future verified signed macOS build); deb, rpm and unsigned
-  macOS installs fall back to the releases page.
+  AppImage (and a future verified signed macOS build); unsigned macOS falls
+  back to the releases page, while deb/rpm installs download their matching
+  package from About (`services/updatePackage.ts`: asset by electron-builder's
+  artifact name for the dpkg/rpm distribution and arch, sha512 verified
+  against `latest-linux.yml` before the system installer is handed it;
+  unverified downloads are deleted, never opened).
 
 - **External launch and native associations share one router.** `app/main/launch.ts`
   validates command-line, Finder, second-instance and `kkss://open?file=…`

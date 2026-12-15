@@ -619,6 +619,11 @@ export type AboutToWebview = {
   message?: string;
   /** Whether in-app download+install is possible on this install type. */
   canAutoUpdate?: boolean;
+  /** Whether a matching deb/rpm package can be downloaded from About
+   *  instead (state: available; roadmap item 53a). */
+  canDownloadPackage?: boolean;
+  /** What was downloaded and verified (state: downloaded, package path). */
+  packageFile?: string;
 };
 
 /** One CHANGELOG.md release entry, parsed by services/whatsNew.ts. */

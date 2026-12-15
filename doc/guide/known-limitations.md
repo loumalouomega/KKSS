@@ -15,12 +15,12 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 ## Formats
 
 - **`.3mf`, `.dae`, `.amf`, USD, VRML and FBX are display-only.** Meshing, measuring, region fit and Mesh Health refuse them by name.
-- **SpaceMouse input and the Models activity-bar view are not ported** (a second native module, and no workspace tree).
+- **The Models activity-bar view is not ported** (no workspace tree; the home screen and Open dialog cover it).
 
 ## Remote sessions and platforms
 
 - **Remote (SSH) flows are verified from a Linux client against a loopback host only.** Windows and macOS clients, and a non-loopback host, are untested. Batch ssh never prompts (`BatchMode=yes`); a host that needs a password works only by first signing in through a remote shell, whose session batch calls then reuse (not supported on Windows, whose OpenSSH client has no connection sharing).
-- **Unsigned macOS builds** fall back to the releases page for updates; deb and rpm installs do too.
+- **Unsigned macOS builds** fall back to the releases page for updates. Deb and rpm installs update from **About**: the matching package downloads from the release, is verified against the sha512 in `latest-linux.yml`, and opens with the system installer — confirmation is still yours, and no repository is involved.
 - **The Kratos runtime installer is verified live on Linux only**; Windows and macOS have mocked coverage. The same applies to **Install Kratos solver…**: only x86-64 Linux installs from the hash lock, other platforms install the same pinned versions without hash verification.
 - **Headless study commands share the GUI's ssh runner, not its login.** With `--settings` naming `remote.kratosHost`, `study plan` records where solves run and `study run` dispatches them through the same checksum-verified remote runner — including a shared sign-in if the run's own environment has one, though a headless invocation has no interactive shell to create it.
 - **The Docker image is a single-viewer streamed desktop**; hardware rendering and TigerVNC resize still need native runners.

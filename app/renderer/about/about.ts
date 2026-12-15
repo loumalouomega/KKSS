@@ -59,7 +59,12 @@ api.onMessage((raw) => {
       actions(
         msg.canAutoUpdate
           ? [{ label: t("Update now"), message: { type: "downloadUpdate" }, primary: true }]
-          : [{ label: t("Open releases page"), message: { type: "openReleases" }, primary: true }]
+          : msg.canDownloadPackage
+            ? [
+                { label: t("Download package…"), message: { type: "downloadUpdate" }, primary: true },
+                { label: t("Open releases page"), message: { type: "openReleases" } },
+              ]
+            : [{ label: t("Open releases page"), message: { type: "openReleases" }, primary: true }]
       );
       break;
     case "downloading":
@@ -68,8 +73,13 @@ api.onMessage((raw) => {
       actions([]);
       break;
     case "downloaded":
-      textEl.textContent = t("v{0} downloaded.", {0: msg.latestVersion});
-      actions([{ label: t("Restart to update"), message: { type: "installUpdate" }, primary: true }]);
+      if (msg.packageFile) {
+        textEl.textContent = t("Package downloaded and verified: {0} — the system installer has been opened for you.", {0: msg.packageFile});
+        actions([]);
+      } else {
+        textEl.textContent = t("v{0} downloaded.", {0: msg.latestVersion});
+        actions([{ label: t("Restart to update"), message: { type: "installUpdate" }, primary: true }]);
+      }
       break;
     case "error":
       textEl.textContent = msg.message ?? t("Couldn't check for updates.");
