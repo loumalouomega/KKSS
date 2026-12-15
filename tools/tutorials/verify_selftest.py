@@ -260,8 +260,62 @@ def wind_tunnel(root):
     return d
 
 
+def coupled(root, case):
+    d = case_dir(root, case, end_time=0.1)
+    width = 2.0
+    # Box points; the only cells are the triangulated inlet/outlet planes
+    # (all _face_flux reads), with a static mesh so the ALE volume change is
+    # zero and the uniform velocity balances the fluxes exactly.
+    xs, ys = [0.0, 1.0, width], [0.0, 0.25, 0.5]
+    pts, index = [], {}
+    for x in xs:
+        for y in ys:
+            for z in ys:
+                index[(x, y, z)] = len(pts)
+                pts.append([x, y, z])
+    cells = []
+    for x in (0.0, width):
+        for i in range(len(ys) - 1):
+            for j in range(len(ys) - 1):
+                a = index[(x, ys[i], ys[j])]
+                b = index[(x, ys[i + 1], ys[j])]
+                c = index[(x, ys[i + 1], ys[j + 1])]
+                e = index[(x, ys[i], ys[j + 1])]
+                cells += [[a, b, c], [a, c, e]]
+    fluid_fields = {'VELOCITY': [[1.0, 0.0, 0.0] for _ in pts], 'PRESSURE': [[0.0] for _ in pts],
+                    'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
+    spts, stris = grid(4, 2, width, 0.5)
+    sdisp = [[0.0, 0.0, 0.0] for _ in spts]
+    sdisp[0][2] = 0.001
+    for f in range(1, 3):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, cells, fluid_fields)
+        write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': sdisp})
+    (d / 'recipe.json').write_text(json.dumps({
+        'coupled': {'widthMm': width * 1000},
+        'assignments': [{'conditionId': 'f_inlet', 'values': {'modulus': 1.0}}]}))
+    if case == 'cosim':
+        (d / 'ProjectParametersCoSim.json').write_text(json.dumps({'problem_data': {'end_time': 0.1}, 'solver_settings': {}}))
+        (d / 'ProjectParametersCFD.json').write_text(json.dumps(
+            {'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    else:
+        (d / 'ProjectParameters.json').write_text(json.dumps(
+            {'problem_data': {'end_time': 0.1},
+             'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    (d / 'kkss-convergence-v2.jsonl').write_text(
+        '{"event": "step", "nonlinearIteration": 1, "converged": true, "solverStepResult": true}\n' * 2)
+    return d
+
+
+def fsi(root):
+    return coupled(root, 'fsi')
+
+
+def cosim(root):
+    return coupled(root, 'cosim')
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)

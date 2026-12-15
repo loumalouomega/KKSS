@@ -11,6 +11,6 @@ describe.skipIf(!python)("tutorial verifier", () => {
     const run = spawnSync(python!, [path.join("tools", "tutorials", "verify_selftest.py")], { encoding: "utf8" });
     expect(run.stderr + run.stdout).toContain("verify self-test passed");
     expect(run.status).toBe(0);
-    for (const c of ["structural", "thermal", "potential-flow", "shallow-water", "fluid", "buoyancy-cavity", "conjugate-channel", "shake-table", "rans", "wind-tunnel"]) expect(run.stdout).toContain(`ok ${c}:`);
+    for (const c of ["structural", "thermal", "potential-flow", "shallow-water", "fluid", "buoyancy-cavity", "conjugate-channel", "shake-table", "rans", "wind-tunnel", "fsi", "cosim"]) expect(run.stdout).toContain(`ok ${c}:`);
   });
 });
