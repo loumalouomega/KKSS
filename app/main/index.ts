@@ -60,6 +60,7 @@ import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
+import { ProjectPanelService } from "./services/projectPanel";
 import { SolverRuntimeInstaller } from "./services/workflows/solverRuntime";
 import { buildStudyPanel } from "./services/studyPanelCore";
 import { McpHub, waitForServers } from "./services/chat/mcpHub";
@@ -283,6 +284,7 @@ let assistantDefs: AssistantDefsStore | null = null;
 let hookEngine: HookEngine | null = null;
 let jobs: JobsService | null = null;
 let studyPanel: StudyPanelService | null = null;
+let projectPanel: ProjectPanelService | null = null;
 let workflows: WorkflowService | undefined;
 let metaServer: MetaMcpServer | null = null;
 let cloud: CloudService | null = null;
@@ -926,6 +928,7 @@ function currentSession() {
     chat: main!.chatVisible(),
     jobs: main!.jobsVisible(),
     study: main!.studyVisible(),
+    project: main!.projectVisible(),
     window: main && !main.win.isDestroyed()
       ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true } : {}) }
       : undefined,
@@ -1008,7 +1011,7 @@ function screenState(): ScreenState {
   return {
     screen: main.screen(),
     activeTabId: (mode) => main?.activeTabId(mode),
-    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible() },
+    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible(), project: main.projectVisible() },
   };
 }
 
@@ -1792,6 +1795,7 @@ function restoreSession(hasLaunchFile: boolean): boolean {
     if (state.chat && !main.chatVisible()) toggleChat();
     if (state.jobs && !main.jobsVisible()) toggleJobs();
     if (state.study && !main.studyVisible()) toggleStudy();
+    if (state.project && !main.projectVisible()) toggleProject();
     // Both panels focus themselves when shown, so the document the user was
     // last working in gets the focus back.
     if (!hasLaunchFile && (state.screen === "cad" || state.screen === "mesh")) {
@@ -1874,7 +1878,7 @@ async function restoreCloudTabs(tabs: PendingCloudTab<CloudRef>[]): Promise<void
 /** Tells the shell which panels are showing, so the toolbar toggles read as pressed. */
 function pushPanels(): void {
   if (!main) return;
-  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), bellUnread: bellUnread() });
+  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), project: main.projectVisible(), bellUnread: bellUnread() });
 }
 
 /** The shell bell's unread count: warnings+errors since the last bell visit. */
@@ -1948,6 +1952,18 @@ function toggleStudy(): void {
   studyPanel.attach(view.webContents);
   jobs?.setVisible(main.jobsVisible());
   if (visible) void pushWorkflows(); // the view may be new: hand it the current chain
+  pushPanels();
+  saveSessionSoon();
+}
+
+/** Shows/hides the Project panel. It shares the right-hand slot with Chat,
+ *  Jobs and Study, so opening it closes them. */
+function toggleProject(): void {
+  if (!main || !projectPanel) return;
+  if (main.screen() === "home" && !main.projectVisible()) setScreen(main.mode());
+  const { view, visible } = main.toggleProject();
+  projectPanel.attach(view.webContents);
+  if (visible) void projectPanel.refresh(); // the view may be new: hand it the current tree
   pushPanels();
   saveSessionSoon();
 }
@@ -2303,6 +2319,18 @@ app.whenReady().then(() => {
     },
     fail: (message) => toast("error", message),
   });
+  projectPanel = new ProjectPanelService({
+    hide: () => { if (main?.projectVisible()) toggleProject(); },
+    load: async () => {
+      const root = projectRoot.explicit();
+      if (!root || !workflows) return { type: "state", hasProject: false, entries: [] };
+      const tree = await workflows.projectTree() as { entries: import("./services/projectTreeCore").ProjectTreeEntry[]; truncated: boolean };
+      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries };
+    },
+    open: async (rel) => { await openFile(path.join(projectRoot.explicit() ?? "", rel)); },
+    reveal: (rel) => { shell.showItemInFolder(path.join(projectRoot.explicit() ?? "", rel)); },
+    fail: (message) => toast("error", message),
+  });
   jobs = new JobsService({
     hub: mcpHub,
     hide: () => { if (main?.jobsVisible()) toggleJobs(); },
@@ -2403,6 +2431,7 @@ app.whenReady().then(() => {
     toggleChat,
     toggleJobs,
     toggleStudy,
+    toggleProject,
     zoom: {
       stepIn: () => stepUiZoom(1),
       stepOut: () => stepUiZoom(-1),
@@ -2567,6 +2596,7 @@ app.whenReady().then(() => {
   // The root shows in the File menu's label, and changes how recents describe
   // their folders, so both surfaces are rebuilt with it.
   projectRoot.onDidChange(() => {
+    void projectPanel?.refresh();
     userServers?.reloadProject();
     installMenu(menuDeps);
     refreshSettingsRows();
@@ -2748,6 +2778,9 @@ app.whenReady().then(() => {
         break;
       case "toggleStudy":
         if (_event.sender === main.shell.webContents) toggleStudy();
+        break;
+      case "toggleProject":
+        if (_event.sender === main.shell.webContents) toggleProject();
         break;
       case "bellOpened": {
         if (_event.sender !== main.shell.webContents) break;
@@ -2966,6 +2999,7 @@ app.on("will-quit", () => {
   void metaServer?.dispose();
   jobs?.dispose();
   studyPanel?.dispose();
+  projectPanel?.dispose();
   void mcpHub?.dispose();
   flowgraph?.dispose();
   // Stops live solves (or detaches them, per kratos.run.stopOnWindowClose) so

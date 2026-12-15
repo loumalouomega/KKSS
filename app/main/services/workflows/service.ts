@@ -3018,7 +3018,7 @@ export class WorkflowService {
    *  study store's runs grouped under their study. Exists only for an
    *  explicit root — the same safety rule problemtype discovery follows —
    *  and reads directory entries only: nothing it finds is executed. */
-  private async projectTree(): Promise<Record<string, unknown>> {
+  async projectTree(): Promise<Record<string, unknown>> {
     const root = this.deps.root();
     if (!root) throw new Error('No explicit project folder is set (File ▸ Open Folder…); the project tree exists only for one.');
     const files: Array<{ path: string; isDirectory: boolean }> = [];

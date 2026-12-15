@@ -64,6 +64,7 @@ export interface MenuDeps {
   toggleChat(): void;
   toggleJobs(): void;
   toggleStudy(): void;
+  toggleProject(): void;
   /** View ▸ Reset Layout (roadmap item 13): window back to the default size
    *  centred on the primary display, unmaximised. */
   resetLayout(): void;
@@ -783,14 +784,16 @@ export function installMenu(deps: MenuDeps): void {
         { label: t("Toggle Jobs"), click: () => deps.toggleJobs() },
         { label: t("Toggle Study Panel"), id: "view.toggleStudy",
           accelerator: accel("view.toggleStudy", "CmdOrCtrl+Shift+Y"), click: () => deps.toggleStudy() },
+        { label: t("Toggle Project Panel"), id: "view.toggleProject",
+          accelerator: accel("view.toggleProject", "CmdOrCtrl+Shift+E"), click: () => deps.toggleProject() },
         { label: t("Reset Camera"), click: () => activeMeshHost()?.postToActive({ type: "resetCamera" }) },
         { label: t("Toggle Node IDs"), click: () => activeMeshHost()?.postToActive({ type: "toggleNodeIds" }) },
         // mesh 4.8.0's `kratos.preview.renderer`, as the quick radio its other
         // app-level view preferences have. Same registry entry the Settings
         // page renders, so the two cannot drift; mesh-only because it is read
         // when a Post-Processing preview's page loads, hence `!inCad()` like
-        // the two items above it. VTK-wasm is the experimental opt-in and
-        // vtk.js the default, so only the former can be unavailable — a build
+        // the two items above it. Since mesh 6.1.0 VTK-wasm is the default and
+        // the only one that can be unavailable — a build
         // without the runtime says so on the item instead of letting the user
         // pick it and meet a fallback note in the viewport.
         enumRadio("kratos.preview.renderer", {

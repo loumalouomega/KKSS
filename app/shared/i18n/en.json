@@ -1319,5 +1319,20 @@
   "Package download failed ({0})": "Package download failed ({0})",
   "VTK-wasm (default)": "VTK-wasm (default)",
   "vtk.js (legacy)": "vtk.js (legacy)",
-  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why."
+  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.",
+  "Project panel: the project folder's documents, sidecars, studies and runs (Ctrl+Shift+E)": "Project panel: the project folder's documents, sidecars, studies and runs (Ctrl+Shift+E)",
+  "Toggle Project Panel": "Toggle Project Panel",
+  "Refresh the project tree": "Refresh the project tree",
+  "Close Project panel (Esc)": "Close Project panel (Esc)",
+  "Documents KKSS can open in this folder, with their sidecars, studies and runs.": "Documents KKSS can open in this folder, with their sidecars, studies and runs.",
+  "No KKSS documents found in this folder yet.": "No KKSS documents found in this folder yet.",
+  "No project folder is set. Choose one with File ▸ Open Folder… to browse it here.": "No project folder is set. Choose one with File ▸ Open Folder… to browse it here.",
+  "The list is capped; files past the cap are not shown.": "The list is capped; files past the cap are not shown.",
+  "Open {0}": "Open {0}",
+  "Reveal {0} in the file manager": "Reveal {0} in the file manager",
+  "Project files": "Project files",
+  "CAD": "CAD",
+  "Reveal": "Reveal",
+  "Project": "Project",
+  "Close Project panel": "Close Project panel"
 }

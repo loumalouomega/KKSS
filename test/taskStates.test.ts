@@ -7,12 +7,12 @@ import * as path from "node:path";
 // hand-edited record fails review instead of silently passing the drift check.
 const dir = path.resolve(__dirname, "fixtures", "task-states");
 const EXPECTED: Record<string, { focusedPage: string; panels: Record<string, string> }> = {
-  "first-run-home": { focusedPage: "renderer/home/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false" } },
-  "cad-open": { focusedPage: "renderer/cad/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false" } },
-  "mesh-open": { focusedPage: "renderer/mesh/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false" } },
-  "terminal-open": { focusedPage: "renderer/terminal/index.html", panels: { terminal: "true", chat: "false", jobs: "false", study: "false" } },
-  "chat-open": { focusedPage: "renderer/chat/index.html", panels: { terminal: "false", chat: "true", jobs: "false", study: "false" } },
-  "jobs-open": { focusedPage: "renderer/jobs/index.html", panels: { terminal: "false", chat: "false", jobs: "true", study: "false" } },
+  "first-run-home": { focusedPage: "renderer/home/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "cad-open": { focusedPage: "renderer/cad/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "mesh-open": { focusedPage: "renderer/mesh/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "terminal-open": { focusedPage: "renderer/terminal/index.html", panels: { terminal: "true", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "chat-open": { focusedPage: "renderer/chat/index.html", panels: { terminal: "false", chat: "true", jobs: "false", study: "false", project: "false" } },
+  "jobs-open": { focusedPage: "renderer/jobs/index.html", panels: { terminal: "false", chat: "false", jobs: "true", study: "false", project: "false" } },
 };
 
 describe("task-state records", () => {

@@ -10,7 +10,7 @@
 // what is actually on screen and prefers the screen whenever the report cannot
 // name a visible surface.
 
-export type SurfaceKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
+export type SurfaceKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "project" | "tab";
 
 export interface SurfaceRef {
   kind: SurfaceKind;
@@ -21,7 +21,7 @@ export interface SurfaceRef {
 export interface ScreenState {
   screen: string;
   activeTabId(mode: "cad" | "mesh"): string | undefined;
-  visible: { terminal: boolean; chat: boolean; study: boolean; jobs: boolean };
+  visible: { terminal: boolean; chat: boolean; study: boolean; jobs: boolean; project?: boolean };
 }
 
 /** A reported view the user can actually be looking at right now. */
@@ -44,6 +44,8 @@ export function surfaceOnScreen(ref: SurfaceRef, state: ScreenState): boolean {
       return state.visible.study;
     case "jobs":
       return state.visible.jobs;
+    case "project":
+      return state.visible.project === true;
     case "shell":
       return true;
   }

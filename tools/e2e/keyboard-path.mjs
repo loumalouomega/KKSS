@@ -16,10 +16,15 @@ await scenario('keyboard-path', async (c) => {
   const focusedUrl = () => app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL() ?? '');
   // Electron-level keys (F6 cycling, Ctrl+Tab, menu accelerators) never reach
   // before-input-event through Playwright's CDP keyboard — dispatch them as
-  // native input events on the focused webContents instead.
+  // native input events on the focused webContents instead. A CDP click does
+  // not move Electron focus the way a real mouse click does (after a strip
+  // click that activates another tab, nothing holds focus), so when nothing
+  // is focused the dispatch falls back to the tab strip's webContents — a
+  // wired view whose before-input-event handler is the same code path.
   const press = async (keyCode, modifiers = []) => {
     await app.evaluate(({ webContents }, [kc, mods]) => {
-      const wc = webContents.getFocusedWebContents();
+      const wc = webContents.getFocusedWebContents()
+        ?? webContents.getAllWebContents().find((w) => w.getURL().includes('/renderer/tabs/'));
       wc?.sendInputEvent({ type: 'keyDown', keyCode: kc, modifiers: mods });
       wc?.sendInputEvent({ type: 'keyUp', keyCode: kc, modifiers: mods });
     }, [keyCode, modifiers]);

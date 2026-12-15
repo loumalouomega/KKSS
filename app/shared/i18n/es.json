@@ -1319,5 +1319,20 @@
   "Package download failed ({0})": "La descarga del paquete falló ({0})",
   "VTK-wasm (default)": "VTK-wasm (predeterminado)",
   "vtk.js (legacy)": "vtk.js (heredado)",
-  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Motor de renderizado de las vistas de malla. VTK-wasm es el predeterminado: el renderizador C++ de VTK compilado a WebAssembly, incluido en la aplicación (sin descarga en tiempo de ejecución). vtk.js se conserva como alternativa heredada. Se aplica a las vistas abiertas después del cambio; si VTK-wasm no puede iniciarse, la vista vuelve a vtk.js automáticamente y lo indica."
+  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Motor de renderizado de las vistas de malla. VTK-wasm es el predeterminado: el renderizador C++ de VTK compilado a WebAssembly, incluido en la aplicación (sin descarga en tiempo de ejecución). vtk.js se conserva como alternativa heredada. Se aplica a las vistas abiertas después del cambio; si VTK-wasm no puede iniciarse, la vista vuelve a vtk.js automáticamente y lo indica.",
+  "Project panel: the project folder's documents, sidecars, studies and runs (Ctrl+Shift+E)": "Panel del proyecto: documentos, archivos auxiliares, estudios y ejecuciones de la carpeta del proyecto (Ctrl+Mayús+E)",
+  "Toggle Project Panel": "Mostrar panel del proyecto",
+  "Refresh the project tree": "Actualizar el árbol del proyecto",
+  "Close Project panel (Esc)": "Cerrar panel del proyecto (Esc)",
+  "Documents KKSS can open in this folder, with their sidecars, studies and runs.": "Documentos que KKSS puede abrir en esta carpeta, con sus archivos auxiliares, estudios y ejecuciones.",
+  "No KKSS documents found in this folder yet.": "Aún no hay documentos de KKSS en esta carpeta.",
+  "No project folder is set. Choose one with File ▸ Open Folder… to browse it here.": "No hay carpeta de proyecto. Elige una con Archivo ▸ Abrir carpeta… para explorarla aquí.",
+  "The list is capped; files past the cap are not shown.": "La lista tiene un límite; los archivos posteriores no se muestran.",
+  "Open {0}": "Abrir {0}",
+  "Reveal {0} in the file manager": "Mostrar {0} en el explorador de archivos",
+  "Project files": "Archivos del proyecto",
+  "CAD": "CAD",
+  "Reveal": "Mostrar",
+  "Project": "Proyecto",
+  "Close Project panel": "Cerrar panel del proyecto"
 }

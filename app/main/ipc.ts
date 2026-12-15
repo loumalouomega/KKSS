@@ -5,6 +5,7 @@
  *  - mesh: the message table in mesh/CLAUDE.md ("Message protocol")
  */
 import type { SettingCategory, SettingEntry, SettingValue } from "./services/settings/registry";
+import type { ProjectTreeEntry } from "./services/projectTreeCore";
 
 export type Mode = "cad" | "mesh";
 
@@ -721,6 +722,7 @@ export type ShellToHost =
   | { type: "toggleChat" }
   | { type: "toggleJobs" }
   | { type: "toggleStudy" }
+  | { type: "toggleProject" }
   /** The shell bell: mark warnings seen and open the Messages tab filtered. */
   | { type: "bellOpened" }
   | { type: "editCurrentFile" }
@@ -762,7 +764,7 @@ export type ShellToWebview =
   | { type: "jobs"; active: number; visible: boolean; stale: boolean }
   /** Which toggleable side/bottom panels are showing — the toolbar buttons'
    *  pressed state. Jobs has its own message above because it also carries a count. */
-  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; bellUnread?: number }
+  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; project: boolean; bellUnread?: number }
   | { type: "screen"; screen: Screen }
   /** Editor-only — cad/mesh report their per-tab titles via `tabs` instead. */
   | { type: "title"; view: "editor"; fileName: string | null; dirty?: boolean }
@@ -851,6 +853,17 @@ export type StudyToHost =
   | { type: "studyReady" | "hide" }
   | { type: "select"; studyId: string; runId?: string }
   | { type: "open"; studyId: string; stage: "geometry" | "mesh" | "case" | "results"; runId?: string };
+
+/** The Project panel's state: the filtered project tree (services/projectTreeCore). */
+export interface ProjectPanelState {
+  type: "state";
+  hasProject: boolean;
+  truncated?: boolean;
+  entries: ProjectTreeEntry[];
+}
+export type ProjectToHost =
+  | { type: "projectReady" | "hide" | "refresh" }
+  | { type: "open" | "reveal"; path: string };
 
 export type JobsToHost =
   | { type: "jobsReady" | "refresh" | "hide" | "retryKratos" | "installKratosRuntime" }

@@ -5,7 +5,8 @@
     "terminal": "true",
     "chat": "false",
     "jobs": "false",
-    "study": "false"
+    "study": "false",
+    "project": "false"
   },
   "modes": {
     "cad": false,
@@ -646,6 +647,11 @@
     {
       "path": "View > Toggle Study Panel",
       "label": "Toggle Study Panel",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Project Panel",
+      "label": "Toggle Project Panel",
       "enabled": true
     },
     {

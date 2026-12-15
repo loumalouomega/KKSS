@@ -38,7 +38,7 @@ async function shellState(shell) {
     const pressed = (id) => document.getElementById(id)?.getAttribute('aria-pressed') ?? null;
     const active = (id) => document.getElementById(id)?.classList.contains('active') ?? false;
     return {
-      panels: { terminal: pressed('terminal-btn'), chat: pressed('chat-btn'), jobs: pressed('jobs-btn'), study: pressed('study-btn') },
+      panels: { terminal: pressed('terminal-btn'), chat: pressed('chat-btn'), jobs: pressed('jobs-btn'), study: pressed('study-btn'), project: pressed('project-btn') },
       modes: { cad: active('mode-cad'), mesh: active('mode-mesh'), home: active('home-btn') },
     };
   });

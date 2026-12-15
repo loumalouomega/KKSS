@@ -64,9 +64,10 @@ export interface SessionState {
   screen: SessionScreen;
   terminal: boolean;
   chat: boolean;
-  /** Jobs/Study panel visibility (roadmap item 13). Absent on older stores. */
+  /** Jobs/Study/Project panel visibility (roadmap items 13, 21). Absent on older stores. */
   jobs?: boolean;
   study?: boolean;
+  project?: boolean;
   /** Window bounds at last save (roadmap item 13). Absent on older stores. */
   window?: SessionWindowBounds;
 }
@@ -110,6 +111,7 @@ export function captureSession(input: {
   chat: boolean;
   jobs?: boolean;
   study?: boolean;
+  project?: boolean;
   window?: SessionWindowBounds;
 }): SessionState {
   const window = parseWindowBounds(input.window);
@@ -126,6 +128,7 @@ export function captureSession(input: {
     chat: input.chat,
     ...(input.jobs !== undefined ? { jobs: input.jobs } : {}),
     ...(input.study !== undefined ? { study: input.study } : {}),
+    ...(input.project !== undefined ? { project: input.project } : {}),
     ...(window ? { window } : {}),
   };
 }
@@ -202,6 +205,7 @@ export function parseSession(raw: unknown): SessionState | undefined {
     chat: value.chat === true,
     ...(value.jobs === true ? { jobs: true } : value.jobs === false ? { jobs: false } : {}),
     ...(value.study === true ? { study: true } : value.study === false ? { study: false } : {}),
+    ...(value.project === true ? { project: true } : value.project === false ? { project: false } : {}),
     ...(window ? { window } : {}),
   };
 }
@@ -253,6 +257,7 @@ export interface RestorePlan {
   chat: boolean;
   jobs?: boolean;
   study?: boolean;
+  project?: boolean;
   window?: SessionWindowBounds;
   /** Documents dropped for good: gone from disk and not re-fetchable. A pending
    *  cloud slot is *not* counted — it is expected to come back. */
@@ -283,7 +288,7 @@ export function planRestore(state: SessionState, exists: (fsPath: string) => boo
     (state.screen === "cad" && cad.slots.length === 0) || (state.screen === "mesh" && mesh.slots.length === 0)
       ? "home"
       : state.screen;
-  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, jobs: state.jobs, study: state.study, window: state.window, missing };
+  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, jobs: state.jobs, study: state.study, project: state.project, window: state.window, missing };
 }
 
 /** Nothing worth restoring — no documents in either mode. */

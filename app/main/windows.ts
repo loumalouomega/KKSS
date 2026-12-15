@@ -43,7 +43,7 @@ export interface Tab {
 }
 
 /** Which of the window's views a crash report is about. */
-export type ViewKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
+export type ViewKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "project" | "tab";
 
 /** Identifies a view to the crash handler. `mode`/`tabId` are set for "tab". */
 export interface ViewRef {
@@ -107,6 +107,8 @@ export interface MainWindow {
   toggleJobs: () => { view: WebContentsView; visible: boolean };
   studyVisible: () => boolean;
   toggleStudy: () => { view: WebContentsView; visible: boolean };
+  projectVisible: () => boolean;
+  toggleProject: () => { view: WebContentsView; visible: boolean };
   chatVisible: () => boolean;
   /** Shows/hides the chat sidebar, creating its view on first use. */
   toggleChat: () => { view: WebContentsView; visible: boolean };
@@ -217,6 +219,8 @@ export function createMainWindow(
   let jobsShown = false;
   let study: WebContentsView | null = null;
   let studyShown = false;
+  let project: WebContentsView | null = null;
+  let projectShown = false;
   // Presentation mode hides the shell bar, tab strip and every panel (they keep
   // their state — only visibility and bounds change). Never persisted.
   let presentation = false;
@@ -240,7 +244,7 @@ export function createMainWindow(
       width, height, zoom: currentZoom,
       shellHeight: SHELL_HEIGHT,
       terminalHeight: TERMINAL_HEIGHT, sidebarWidth: CHAT_WIDTH,
-      terminalShown, sidebarShown: chatShown || jobsShown || studyShown,
+      terminalShown, sidebarShown: chatShown || jobsShown || studyShown || projectShown,
       presentation,
     });
     shell.setBounds(m.shell);
@@ -260,6 +264,7 @@ export function createMainWindow(
     chat?.setBounds(m.sidebarRect);
     jobs?.setBounds(m.sidebarRect);
     study?.setBounds(m.sidebarRect);
+    project?.setBounds(m.sidebarRect);
     home.setBounds(m.home);
   };
   win.on("resize", layout);
@@ -290,7 +295,7 @@ export function createMainWindow(
     if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
-    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : null]
+    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : projectShown ? project : null]
       .filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
   };
   const focused = () => regions().find(v => v.webContents.isFocused());
@@ -437,6 +442,7 @@ export function createMainWindow(
     chat?.setVisible(chatShown && !on);
     jobs?.setVisible(jobsShown && !on);
     study?.setVisible(studyShown && !on);
+    project?.setVisible(projectShown && !on);
     layout();
     focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
     return presentation;
@@ -484,7 +490,7 @@ export function createMainWindow(
       void chat.webContents.loadURL("kkss://app/renderer/chat/index.html");
     }
     chatShown = !chatShown;
-    if (chatShown) { jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); }
+    if (chatShown) { jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); projectShown = false; project?.setVisible(false); }
     chat.setVisible(chatShown);
     layout();
     panelFocus(chat, chatShown, origin);
@@ -504,7 +510,7 @@ export function createMainWindow(
       void jobs.webContents.loadURL("kkss://app/renderer/jobs/index.html");
     }
     jobsShown = !jobsShown;
-    if (jobsShown) { chatShown = false; chat?.setVisible(false); studyShown = false; study?.setVisible(false); }
+    if (jobsShown) { chatShown = false; chat?.setVisible(false); studyShown = false; study?.setVisible(false); projectShown = false; project?.setVisible(false); }
     jobs.setVisible(jobsShown);
     layout();
     panelFocus(jobs, jobsShown, origin);
@@ -525,11 +531,32 @@ export function createMainWindow(
       void study.webContents.loadURL("kkss://app/renderer/study/index.html");
     }
     studyShown = !studyShown;
-    if (studyShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); }
+    if (studyShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); projectShown = false; project?.setVisible(false); }
     study.setVisible(studyShown);
     layout();
     panelFocus(study, studyShown, origin);
     return { view: study, visible: studyShown };
+  };
+
+  const toggleProject = () => {
+    setPresentation(false); // opening a panel while presenting ends the presentation
+    const origin = focused();
+    if (!project) {
+      project = new WebContentsView({ webPreferences: {
+        preload: path.join(outDir, "preload", "projectPreload.js"),
+        contextIsolation: true, nodeIntegration: false, sandbox: true,
+      } });
+      win.contentView.addChildView(project);
+      win.contentView.addChildView(home); // keep the home screen topmost
+      wireView(project, { kind: "project" });
+      void project.webContents.loadURL("kkss://app/renderer/project/index.html");
+    }
+    projectShown = !projectShown;
+    if (projectShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); }
+    project.setVisible(projectShown);
+    layout();
+    panelFocus(project, projectShown, origin);
+    return { view: project, visible: projectShown };
   };
 
   const setScreen = (screen: Screen) => {
@@ -554,7 +581,7 @@ export function createMainWindow(
           : undefined
         : kind === "tabs"
           ? tabStrip
-          : { shell, home, editor, terminal, chat, jobs, study }[kind];
+          : { shell, home, editor, terminal, chat, jobs, study, project }[kind];
     if (view && !view.webContents.isDestroyed()) view.webContents.reload();
   };
 
@@ -571,6 +598,7 @@ export function createMainWindow(
       chat,
       jobs,
       study,
+      project,
     ];
     for (const v of live) if (v) v.webContents.setZoomFactor(currentZoom);
     layout();
@@ -611,6 +639,8 @@ export function createMainWindow(
     toggleJobs,
     studyVisible: () => studyShown,
     toggleStudy,
+    projectVisible: () => projectShown,
+    toggleProject,
     chatVisible: () => chatShown,
     toggleChat,
     reloadView,

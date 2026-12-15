@@ -184,6 +184,9 @@ renderMode();
 const studyBtn = byId<HTMLButtonElement>("study-btn");
 studyBtn.innerHTML = withLabel(glyph("listTree"), t("Study"));
 studyBtn.addEventListener("click", () => api.post({ type: "toggleStudy" }));
+const projectBtn = byId<HTMLButtonElement>("project-btn");
+projectBtn.innerHTML = withLabel(glyph("folder"), t("Project"));
+projectBtn.addEventListener("click", () => api.post({ type: "toggleProject" }));
 const jobsBtn = byId<HTMLButtonElement>("jobs-btn");
 const jobsIcon = glyph("listChecks");
 jobsBtn.innerHTML = withLabel(jobsIcon, t("Jobs"));
@@ -208,6 +211,7 @@ api.onMessage((raw) => {
   terminalBtn.setAttribute("aria-pressed", String(msg.terminal));
   chatBtn.setAttribute("aria-pressed", String(msg.chat));
   studyBtn.setAttribute("aria-pressed", String(msg.study));
+  projectBtn.setAttribute("aria-pressed", String(msg.project));
   const unread = msg.bellUnread ?? 0;
   bellBtn.innerHTML = withLabel(glyph("bell"), unread > 0 ? t("Alerts ({0})", {0: unread}) : t("Alerts"));
   bellBtn.title = unread > 0

@@ -730,6 +730,27 @@ if (process.argv.includes("--fit-cad-only")) {
   finally { cleanupDirs(); }
   process.exit(0);
 }
+// `--base-only`: the shared-profile base sessions (CAD, mesh, problemtypes,
+// Home last so its recents are deterministic) without the tutorial/manual/
+// assistant half. For shell-chrome changes, which every base capture shows.
+if (process.argv.includes("--base-only")) {
+  try {
+    await sessionCad();
+    await sessionCadMeshiopp();
+    await sessionMdpa();
+    await sessionVtk();
+    await sessionProperties();
+    await sessionProblemtypes();
+    await mesh423Scenario(OUT);
+    await sessionHome();
+    await sessionHomeWorkflow();
+  } finally { cleanupDirs(); }
+  fs.copyFileSync(path.join(OUT, "cad-viewer.png"), path.join(IMAGES, "pre_processing.png"));
+  fs.copyFileSync(path.join(OUT, "mesh-viewer.png"), path.join(IMAGES, "post_processing.png"));
+  console.log("heroes refreshed");
+  console.log("done");
+  process.exit(0);
+}
 if (!meshOnly) await sessionCad();
 if (!meshOnly) await sessionCadMeshiopp();
 await sessionMdpa();
