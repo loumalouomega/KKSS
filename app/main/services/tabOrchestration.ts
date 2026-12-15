@@ -222,6 +222,36 @@ export function runMeshExportSync(
   deps.syncLayers(args.sourcePath, resolved);
 }
 
+/** Effects of a WebGL context-lost offer, injected (both mode hooks share the shape). */
+export interface ContextLostOfferDeps {
+  hasHost: () => boolean;
+  logEvent: (label: string, file: string | undefined) => void;
+  toastWarning: (text: string, actionLabel: string, run: () => void) => void;
+  texts: () => { message: string; restoreLabel: string };
+  markRestored: () => void;
+  recover: () => void;
+}
+
+/**
+ * The context-lost offer both mode hooks make (extracted from the CAD and
+ * mesh onContextLost hooks, which differed only in wording): a lost WebGL
+ * context leaves the page alive but blank with no render-process-gone
+ * event, so offer the crash path's replay from the user's click — never
+ * counted against the crash-loop budget. A closed tab offers nothing.
+ */
+export function runContextLostOffer(
+  deps: ContextLostOfferDeps,
+  args: { label: string; file: string | undefined },
+): void {
+  if (!deps.hasHost()) return;
+  deps.logEvent(args.label, args.file);
+  const texts = deps.texts();
+  deps.toastWarning(texts.message, texts.restoreLabel, () => {
+    deps.markRestored();
+    deps.recover();
+  });
+}
+
 /** Effects of the tab-strip sync, injected. */
 export interface SyncTabsDeps<H> {
   hasWindow: () => boolean;

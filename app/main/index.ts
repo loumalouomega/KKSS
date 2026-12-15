@@ -54,7 +54,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
@@ -1106,16 +1106,18 @@ const cadHostHooks = {
   // user's click — so it never counts against the crash-loop budget.
   onContextLost: (sessionId: string) => {
     const host = cadHosts.get(sessionId);
-    if (!host) return;
     const ref = { kind: "tab" as const, mode: "cad" as const, tabId: sessionId };
-    eventLog.event("context-lost", "CAD viewer", host.currentFile ?? undefined);
-    toast("warning", t("Graphics context lost in a CAD view — the model on disk is unchanged."), {
-      label: t("Restore view"),
-      run: () => {
-        lastViewRestoreAt = new Date().toISOString();
-        recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true);
-      },
-    });
+    runContextLostOffer({
+      hasHost: () => !!host,
+      logEvent: (label, file) => eventLog.event("context-lost", label, file),
+      toastWarning: (text, actionLabel, run) => toast("warning", text, { label: actionLabel, run }),
+      texts: () => ({
+        message: t("Graphics context lost in a CAD view — the model on disk is unchanged."),
+        restoreLabel: t("Restore view"),
+      }),
+      markRestored: () => { lastViewRestoreAt = new Date().toISOString(); },
+      recover: () => recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true),
+    }, { label: "CAD viewer", file: host?.currentFile });
   },
   // Pre → post sync: a mesh exported from CAD that post mode can display
   // (.mdpa, .vtk, …) refreshes a matching clean tab or opens a NEW mesh tab.
@@ -1177,16 +1179,18 @@ const meshHostHooks = (tabId: string) => ({
   // user's click through the crash-recovery path.
   onContextLost: () => {
     const host = meshHosts.get(tabId);
-    if (!host) return;
     const ref = { kind: "tab" as const, mode: "mesh" as const, tabId };
-    eventLog.event("context-lost", "Mesh viewer", host.currentFile ?? undefined);
-    toast("warning", t("Graphics context lost in a mesh view — the model on disk is unchanged."), {
-      label: t("Restore view"),
-      run: () => {
-        lastViewRestoreAt = new Date().toISOString();
-        recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true);
-      },
-    });
+    runContextLostOffer({
+      hasHost: () => !!host,
+      logEvent: (label, file) => eventLog.event("context-lost", label, file),
+      toastWarning: (text, actionLabel, run) => toast("warning", text, { label: actionLabel, run }),
+      texts: () => ({
+        message: t("Graphics context lost in a mesh view — the model on disk is unchanged."),
+        restoreLabel: t("Restore view"),
+      }),
+      markRestored: () => { lastViewRestoreAt = new Date().toISOString(); },
+      recover: () => recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true),
+    }, { label: "Mesh viewer", file: host?.currentFile });
   },
 });
 

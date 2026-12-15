@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  meshExportSyncPlan, runCloseTab, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
-  type CloseTabDeps, type CreateTabDeps, type MeshExportSyncDeps, type SyncTabsDeps, type WindowCloseDeps,
+  meshExportSyncPlan, runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
+  type CloseTabDeps, type ContextLostOfferDeps, type CreateTabDeps, type MeshExportSyncDeps, type SyncTabsDeps, type WindowCloseDeps,
 } from "../app/main/services/tabOrchestration";
 
 interface FakeHost {
@@ -287,6 +287,37 @@ describe("meshExportSyncPlan + runMeshExportSync", () => {
     const noMain = fakeMeshSyncDeps({ hasMain: () => false });
     runMeshExportSync(noMain.deps, { fsPath: "/m/case.vtk", sourcePath: "/m/case.stp" });
     expect(noMain.events).toEqual([]);
+  });
+});
+
+describe("runContextLostOffer", () => {
+  function fakeOfferDeps(over: Partial<ContextLostOfferDeps> = {}) {
+    const events: string[] = [];
+    let restoreRun: (() => void) | undefined;
+    const deps: ContextLostOfferDeps = {
+      hasHost: () => true,
+      logEvent: (label, file) => { events.push(`log:${label}:${file ?? "-"}`); },
+      toastWarning: (text, actionLabel, run) => { events.push(`toast:${text}|${actionLabel}`); restoreRun = run; },
+      texts: () => ({ message: "Graphics lost", restoreLabel: "Restore view" }),
+      markRestored: () => { events.push("markRestored"); },
+      recover: () => { events.push("recover"); },
+      ...over,
+    };
+    return { deps, events, clickRestore: () => restoreRun?.() };
+  }
+
+  it("logs, offers, and the click marks restored before recovering", () => {
+    const { deps, events, clickRestore } = fakeOfferDeps();
+    runContextLostOffer(deps, { label: "CAD viewer", file: "/m/a.stp" });
+    expect(events).toEqual(["log:CAD viewer:/m/a.stp", "toast:Graphics lost|Restore view"]);
+    clickRestore();
+    expect(events.slice(2)).toEqual(["markRestored", "recover"]);
+  });
+
+  it("a closed tab offers nothing", () => {
+    const { deps, events } = fakeOfferDeps({ hasHost: () => false });
+    runContextLostOffer(deps, { label: "Mesh viewer", file: undefined });
+    expect(events).toEqual([]);
   });
 });
 
