@@ -50,6 +50,7 @@ import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
 import type { PrimitiveEmission } from "../../../cad/src/primitiveEmit";
+import type { SvgSilhouetteOptions, SvgSilhouetteResult } from "../../../cad/src/svgSilhouetteHost";
 import type { BrepHealthReport } from "../../../cad/src/brepHealthReport";
 import type { PassageAnalysisResult } from "../../../cad/src/passageAnalysisHost";
 import { SIZE_MAX_SENTINEL } from "../../../cad/src/meshOptions";
@@ -1397,6 +1398,80 @@ export async function runDecomposeSaveMacro(
   await deps.writeLibrary(library);
   await deps.refresh();
   deps.postStatus(savedMacroMessage(trimmed, existed));
+}
+
+/** The silhouette drawing title (`<file> — <view label>`). */
+export function silhouetteTitleOf(docPath: string, viewLabel: string): string {
+  return `${path.basename(docPath)} — ${viewLabel}`;
+}
+
+/** Effects of the silhouette/technical-drawing export, injected. */
+export interface ExportSilhouetteDeps {
+  pickView: () => Promise<SilhouetteViewChoice | undefined>;
+  pickLayersFilter: (route: FileRoute) => Promise<unknown> | unknown;
+  pickUnit: () => Promise<DisplayUnit>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  exportSilhouette: (source: CompareSource, options: SvgSilhouetteOptions) => Promise<SvgSilhouetteResult>;
+  annotations: () => unknown;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * File ▸ Export Silhouette SVG/DXF… and Export Technical Drawing…
+ * (extracted from cadHost's handleExportSilhouette; the drawing variant
+ * shares this flow — the pipeline solves hidden-line removal rather than
+ * tracing an outline). View pick, layer filter and unit pick precede the
+ * save prompt; a dismissed view pick cancels the export entirely.
+ */
+export async function runExportSilhouette(
+  deps: ExportSilhouetteDeps,
+  args: { docPath: string; route: FileRoute; format: "svg" | "dxf"; hiddenLines: boolean },
+): Promise<void> {
+  const refusal = silhouetteRefusal(args.route, args.format);
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const picked = await deps.pickView();
+  if (!picked) return; // the primary choice — Escape cancels the export
+  const layerFilter = await deps.pickLayersFilter(args.route);
+  if (layerFilter === null) return;
+  const unit = await deps.pickUnit();
+  await deps.promptSaveAndWrite(args.format, args.format === "dxf" ? "DXF Drawing" : "SVG Drawing", async () => {
+    const scadWarnings: string[] = [];
+    const src = await deps.readOcctSource(scadWarnings);
+    for (const w of scadWarnings) deps.postStatus(w);
+    const bytes = src.bytes;
+    const source: CompareSource =
+      args.route.strategy === "occt"
+        ? {
+            kind: "brep",
+            bytes,
+            format: src.format as Extract<CompareSource, { kind: "brep" }>["format"],
+            ops: deps.tailOps(),
+          }
+        : args.route.format === "gltf"
+          ? { kind: "gltf", bytes, externalBuffers: await deps.gltfBuffers(bytes) }
+          : { kind: args.route.format as "stl" | "obj" | "ply", bytes };
+    const result = await deps.exportSilhouette(source, {
+      direction: picked.direction,
+      up: picked.up,
+      unit,
+      title: silhouetteTitleOf(args.docPath, picked.label),
+      format: args.format,
+      annotations: deps.annotations() as SvgSilhouetteOptions["annotations"],
+      hiddenLines: args.hiddenLines,
+      ...(layerFilter ? { layerFilter: layerFilter as SvgSilhouetteOptions["layerFilter"] } : {}),
+    });
+    for (const warning of result.warnings) deps.postStatus(warning);
+    return Buffer.from(silhouetteContentOf(result, args.format), "utf8");
+  });
 }
 
 /** Panel handlers live in cadPanels.ts (split at the module-size ceiling). */

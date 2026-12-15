@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3611,59 +3611,21 @@ export class CadHost {
   private async handleExportSilhouette(format: "svg" | "dxf", hiddenLines: boolean): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    const route = doc.route;
-    const refusal = silhouetteRefusal(route, format);
-    if (refusal) {
-      this.post({ type: "error", message: refusal });
-      return;
-    }
-
-    const choices = silhouetteViewChoices(this.currentViewState);
-
-    const picked = await showQuickPick(choices, { placeHolder: "Silhouette view…" });
-    if (!picked) return; // the primary choice — Escape cancels the export
-    const layerFilter = await this.pickLayersFilter(route);
-    if (layerFilter === null) return;
-    const unit = await this.pickExportUnit();
-
-    await this.promptSaveAndWrite(
-      doc.path,
-      format,
-      format === "dxf" ? "DXF Drawing" : "SVG Drawing",
-      async () => {
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const bytes = src.bytes;
-        const source: CompareSource =
-          route.strategy === "occt"
-            ? {
-                kind: "brep",
-                bytes,
-                format: src.format as OcctSourceFormat,
-                ops: replayTail(this.effectiveEdits(), this.currentBakedThrough),
-              }
-            : route.format === "gltf"
-              ? {
-                  kind: "gltf",
-                  bytes,
-                  externalBuffers: await this.gltfBuffers("gltf", bytes),
-                }
-              : { kind: route.format as "stl" | "obj" | "ply", bytes };
-        const result = await cadCompute.exportSvgSilhouette(this.runtimePath, source, {
-          direction: picked.direction,
-          up: picked.up,
-          unit,
-          title: `${path.basename(doc.path)} — ${picked.label}`,
-          format,
-          annotations: this.currentAnnotations,
-          hiddenLines,
-          ...(layerFilter ? { layerFilter } : {}),
-        });
-        for (const warning of result.warnings) this.post({ type: "status", text: warning });
-        return Buffer.from(silhouetteContentOf(result, format), "utf8");
-      }
-    );
+    await runExportSilhouette({
+      pickView: async () =>
+        (await showQuickPick(silhouetteViewChoices(this.currentViewState), { placeHolder: "Silhouette view…" })) ?? undefined,
+      pickLayersFilter: (route) => this.pickLayersFilter(route),
+      pickUnit: () => this.pickExportUnit(),
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
+      readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+      tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+      gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
+      exportSilhouette: (source, options) =>
+        cadCompute.exportSvgSilhouette(this.runtimePath, source, options),
+      annotations: () => this.currentAnnotations,
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { docPath: doc.path, route: doc.route, format, hiddenLines });
   }
 
   /**
