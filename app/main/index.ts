@@ -55,7 +55,7 @@ import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCyc
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
-import { runRestoreSession } from "./services/sessionRestore";
+import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -908,31 +908,27 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
 /** What a relaunch would reopen: each mode's documents in tab order, which was
  *  focused, the screen, and the two panels. */
 function currentSession() {
-  const snapshot = (mode: Mode) => {
-    const hosts = mode === "cad" ? cadHosts : meshHosts;
-    return modeSnapshotOf({
-      tabIds: main!.tabs(mode).map((t) => t.id),
-      activeTabId: main!.activeTabId(mode),
-      currentFileOf: (tabId) => hosts.get(tabId)?.currentFile,
-      // A restored cloud tab still waiting on its download has no document
-      // yet; it keeps its saved path (and ref) so quitting mid-download does
-      // not lose it — only while the tab is still blank.
-      pendingOf: (tabId) => (hosts.get(tabId)?.currentFile ? undefined : pendingCloudTabs.get(tabId)),
-      cloudRefFor: (file) => cloud?.refFor(file),
-    });
-  };
-  return captureSession({
-    cad: snapshot("cad"),
-    mesh: snapshot("mesh"),
-    screen: main!.screen(),
-    terminal: main!.terminalVisible(),
-    chat: main!.chatVisible(),
-    jobs: main!.jobsVisible(),
-    study: main!.studyVisible(),
-    project: main!.projectVisible(),
-    panels: main!.panelSizes(),
-    window: main && !main.win.isDestroyed()
-      ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true } : {}) }
+  return currentSessionOf({
+    tabsFor: (mode) => main!.tabs(mode),
+    activeTabId: (mode) => main!.activeTabId(mode),
+    hostFile: (mode, tabId) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.currentFile,
+    // A restored cloud tab still waiting on its download has no document
+    // yet; it keeps its saved path (and ref) so quitting mid-download does
+    // not lose it — only while the tab is still blank.
+    pendingCloudFor: (tabId) => {
+      const pending = pendingCloudTabs.get(tabId);
+      return pending ? { path: pending.path, ref: pending.ref } : undefined;
+    },
+    cloudRefFor: (file) => cloud?.refFor(file),
+    screen: () => main!.screen(),
+    terminalVisible: () => main!.terminalVisible(),
+    chatVisible: () => main!.chatVisible(),
+    jobsVisible: () => main!.jobsVisible(),
+    studyVisible: () => main!.studyVisible(),
+    projectVisible: () => main!.projectVisible(),
+    panelSizes: () => main!.panelSizes(),
+    windowBounds: () => main && !main.win.isDestroyed()
+      ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true as const } : {}) }
       : undefined,
   });
 }

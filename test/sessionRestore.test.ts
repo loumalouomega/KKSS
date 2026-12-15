@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runRestoreSession, type RestoreSessionDeps } from "../app/main/services/sessionRestore";
+import { currentSessionOf, runRestoreSession, type CaptureSessionDeps, type RestoreSessionDeps } from "../app/main/services/sessionRestore";
 import type { RestorePlan } from "../app/main/services/sessionCore";
 
 interface Ref {
@@ -50,6 +50,69 @@ function fakeRestoreDeps(over: Partial<RestoreSessionDeps<Ref>> = {}) {
   };
   return { deps, events };
 }
+
+describe("currentSessionOf", () => {
+  const ref = { provider: "drive", accountId: "a", itemId: "i1", name: "b.stp" };
+
+  function fakeCaptureDeps(over: Partial<CaptureSessionDeps> = {}) {
+    const files = new Map<string, string | undefined>([
+      ["cad-1", "/m/a.stp"],
+      ["mesh-1", "/m/c.vtk"],
+    ]);
+    const deps: CaptureSessionDeps = {
+      tabsFor: (mode) => (mode === "cad" ? [{ id: "cad-1" }, { id: "cad-2" }] : [{ id: "mesh-1" }]),
+      activeTabId: (mode) => (mode === "cad" ? "cad-2" : "mesh-1"),
+      hostFile: (_m, id) => files.get(id),
+      pendingCloudFor: () => undefined,
+      cloudRefFor: (f) => (f === "/m/b.stp" ? ref : undefined),
+      screen: () => "editor",
+      terminalVisible: () => true,
+      chatVisible: () => false,
+      jobsVisible: () => true,
+      studyVisible: () => false,
+      projectVisible: () => true,
+      panelSizes: () => ({ terminalHeight: 300, sidebarWidth: 320 }),
+      windowBounds: () => ({ x: 0, y: 0, width: 1280, height: 800, maximized: true }),
+      ...over,
+    };
+    return { deps };
+  }
+
+  it("captures files in tab order, degrades editor screen to home, carries panels/window", () => {
+    const { deps } = fakeCaptureDeps();
+    const state = currentSessionOf(deps);
+    expect(state.cad.files).toEqual(["/m/a.stp"]);
+    expect(state.cad.activeFile).toBeNull();
+    expect(state.mesh.files).toEqual(["/m/c.vtk"]);
+    expect(state.mesh.activeFile).toBe("/m/c.vtk");
+    expect(state.screen).toBe("home"); // editor degrades at capture time
+    expect(state.terminal).toBe(true);
+    expect(state.jobs).toBe(true);
+    expect(state.project).toBe(true);
+    expect(state.window).toMatchObject({ width: 1280, maximized: true });
+    expect(state.panels).toMatchObject({ terminalHeight: 300 });
+  });
+
+  it("a blank tab awaiting a cloud download keeps its saved path and ref", () => {
+    const { deps } = fakeCaptureDeps({
+      pendingCloudFor: (tabId) => (tabId === "cad-2" ? { path: "/m/b.stp", ref } : undefined),
+      activeTabId: (mode) => (mode === "cad" ? "cad-2" : "mesh-1"),
+    });
+    const state = currentSessionOf(deps);
+    expect(state.cad.files).toEqual(["/m/a.stp", "/m/b.stp"]);
+    expect(state.cad.activeFile).toBe("/m/b.stp");
+    expect(state.cad.cloud?.["/m/b.stp"]).toMatchObject({ provider: "drive", itemId: "i1" });
+  });
+
+  it("staged files carry their cloud origin ref", () => {
+    const { deps } = fakeCaptureDeps({
+      hostFile: (_m, id) => (id === "cad-1" ? "/m/b.stp" : id === "mesh-1" ? "/m/c.vtk" : undefined),
+    });
+    const state = currentSessionOf(deps);
+    expect(state.cad.cloud?.["/m/b.stp"]).toMatchObject({ provider: "drive" });
+    expect(state.mesh.cloud).toBeUndefined();
+  });
+});
 
 describe("runRestoreSession", () => {
   it("restores slots per mode, closes starters, focuses the active file, schedules fills", () => {

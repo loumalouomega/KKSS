@@ -7,7 +7,10 @@
  * the plan itself is `sessionCore.planRestore`'s, loaded by the caller.
  */
 import type { PendingCloudTab } from "./cloudRestore";
-import type { RestorePlan } from "./sessionCore";
+import {
+  captureSession, modeSnapshotOf,
+  type RestorePlan, type SessionCloudRef, type SessionPanelSizes, type SessionScreen, type SessionState,
+} from "./sessionCore";
 
 export type RestoreMode = "cad" | "mesh";
 export type RestorePanel = "terminal" | "chat" | "jobs" | "study" | "project";
@@ -120,4 +123,52 @@ export function runRestoreSession<Ref extends { provider: string }>(
   if (fills.length) deps.whenShellUp(() => deps.scheduleCloudFills(fills));
   deps.saveSessionSoon();
   return true;
+}
+
+/** Effects of session capture, injected (index.ts reads the live window/hosts). */
+export interface CaptureSessionDeps {
+  tabsFor: (mode: RestoreMode) => readonly { id: string }[];
+  activeTabId: (mode: RestoreMode) => string | undefined;
+  hostFile: (mode: RestoreMode, tabId: string) => string | undefined;
+  pendingCloudFor: (tabId: string) => { path: string; ref: SessionCloudRef } | undefined;
+  cloudRefFor: (file: string) => SessionCloudRef | undefined;
+  screen: () => string;
+  terminalVisible: () => boolean;
+  chatVisible: () => boolean;
+  jobsVisible: () => boolean;
+  studyVisible: () => boolean;
+  projectVisible: () => boolean;
+  panelSizes: () => SessionPanelSizes | undefined;
+  windowBounds: () => { x: number; y: number; width: number; height: number; maximized?: boolean } | undefined;
+}
+
+/**
+ * What a relaunch would reopen (extracted from index.ts's currentSession):
+ * each mode's documents in tab order with the focused path, the screen,
+ * panel visibility/sizes and window bounds. A restored cloud tab still
+ * waiting on its download has no document yet; it keeps its saved path
+ * (and ref) so quitting mid-download does not lose it — only while the
+ * tab is still blank.
+ */
+export function currentSessionOf(deps: CaptureSessionDeps): SessionState {
+  const snapshot = (mode: RestoreMode) =>
+    modeSnapshotOf({
+      tabIds: deps.tabsFor(mode).map((t) => t.id),
+      activeTabId: deps.activeTabId(mode),
+      currentFileOf: (tabId) => deps.hostFile(mode, tabId),
+      pendingOf: (tabId) => (deps.hostFile(mode, tabId) ? undefined : deps.pendingCloudFor(tabId)),
+      cloudRefFor: (file) => deps.cloudRefFor(file),
+    });
+  return captureSession({
+    cad: snapshot("cad"),
+    mesh: snapshot("mesh"),
+    screen: deps.screen() as SessionScreen,
+    terminal: deps.terminalVisible(),
+    chat: deps.chatVisible(),
+    jobs: deps.jobsVisible(),
+    study: deps.studyVisible(),
+    project: deps.projectVisible(),
+    panels: deps.panelSizes(),
+    window: deps.windowBounds(),
+  });
 }
