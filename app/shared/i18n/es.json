@@ -750,6 +750,8 @@
   "present": "presente",
   "absent": "ausente",
   "Large CAD file": "Archivo CAD grande",
+  "Large mesh file": "Archivo de malla grande",
+  "{0} declares about {1} points and {2} cells — roughly {3} MB in the viewer. Open it anyway?": "{0} declara alrededor de {1} puntos y {2} celdas — aproximadamente {3} MB en el visor. ¿Abrirlo igualmente?",
   "Sync conflict": "Conflicto de sincronización",
   "Close Others": "Cerrar las demás",
   "Quantity across runs": "Cantidad en todas las ejecuciones",

@@ -750,6 +750,8 @@
   "present": "present",
   "absent": "absent",
   "Large CAD file": "Large CAD file",
+  "Large mesh file": "Large mesh file",
+  "{0} declares about {1} points and {2} cells — roughly {3} MB in the viewer. Open it anyway?": "{0} declares about {1} points and {2} cells — roughly {3} MB in the viewer. Open it anyway?",
   "Sync conflict": "Sync conflict",
   "Close Others": "Close Others",
   "Quantity across runs": "Quantity across runs",

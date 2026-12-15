@@ -49,6 +49,7 @@ export async function exportDiagnostics(extra: { statuses?: () => unknown; runFi
     const versions = {
       app: app.getVersion(), electron: process.versions.electron, chrome: process.versions.chrome, node: process.versions.node,
       platform: process.platform, arch: process.arch, packaged: app.isPackaged, kratosMcpServer: KRATOS_MCP_VERSION,
+      rendererHeapMb: Number(/--max-old-space-size=(\d+)/.exec(app.commandLine.getSwitchValue("js-flags"))?.[1] ?? 0) || null,
     };
     const files = [
       textFile("versions.json", json(versions)),

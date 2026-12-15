@@ -7,7 +7,7 @@ import { beginOpen, configurePerformance } from "./services/performance";
 import { app, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
 import * as fsSync from "node:fs";
 import * as path from "node:path";
-import { homedir, tmpdir } from "node:os";
+import { homedir, tmpdir, totalmem } from "node:os";
 import { managedConfig } from "./services/managedConfig";
 import { startHeadlessControl, prepareHeadlessShutdown } from "./services/headless";
 import { randomUUID } from "node:crypto";
@@ -53,6 +53,7 @@ import { configureAppearance, windowBackground } from "./services/appearance";
 import { configureSettings, refreshSettingsRows, showSettings } from "./services/settings/settingsWindow";
 import { effective, entryById, registry } from "./services/settings/registry";
 import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
+import { parseHeaderCounts, estimateHeaderBytes, headerBudgetBytes } from "./services/headerEstimate";
 import { TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
 import { outputTools } from "./services/chat/outputTools";
@@ -112,7 +113,7 @@ import { previewMaterialTables } from "../../mesh/src/materialsPreview";
 import { latestResultFile } from "../../mesh/src/problemtype/runCore";
 import { lastStageOutputFolder } from "../../mesh/src/problemtype/outputDiscovery";
 import { groupVtkFiles, findGroupForFile } from "../../mesh/src/parser/vtkFileGroup";
-import { TIMELINE_EXTENSIONS } from "../../mesh/src/parser/meshFormats";
+import { TIMELINE_EXTENSIONS, meshExtname } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
 import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
 import { RecoveryService } from "./services/recovery";
@@ -151,6 +152,14 @@ managedConfig(); // Validate operator configuration before opening any documents
  * no `--user-data-dir` of its own, uses a throwaway profile so it can never touch the
  * live `state.json`. See headless/studyRunCore.ts.
  */
+// Renderer heap ceiling (item 34): mode views hold whole meshes as typed
+// arrays, and V8's platform default varies; pin it explicitly (override with
+// KKSS_RENDERER_HEAP_MB, 0 leaves the platform default). Recorded in Export
+// Diagnostics so a heap-shaped failure can be read off the bundle.
+const rendererHeapMb = Number(process.env.KKSS_RENDERER_HEAP_MB ?? 4096);
+if (Number.isFinite(rendererHeapMb) && rendererHeapMb > 0) {
+  app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${Math.round(rendererHeapMb)}`);
+}
 const headlessCli = parseHeadlessCli(process.argv);
 if (headlessCli && !app.commandLine.hasSwitch("user-data-dir")) {
   app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-headless-")));
@@ -1651,22 +1660,60 @@ const pendingOpenHosts = new WeakSet<CadHost | MeshHost>();
  * here, so a restore never prompts.
  */
 async function confirmLargeOpen(resolved: string, mode: Mode): Promise<boolean> {
-  if (mode !== "cad" || !main || main.win.isDestroyed()) return true;
-  let size: number;
-  try {
-    size = fsSync.statSync(resolved).size;
-  } catch {
-    return true; // unmeasurable: the host's own open error path reports it
+  if (!main || main.win.isDestroyed()) return true;
+  if (mode === "cad") {
+    let size: number;
+    try {
+      size = fsSync.statSync(resolved).size;
+    } catch {
+      return true; // unmeasurable: the host's own open error path reports it
+    }
+    const entry = entryById("kratos.preview.summaryThresholdMb")!;
+    const thresholdMb = effective(entry, stateStore.get(entry.storeKey!)) as number;
+    if (!isOversizedOpen(size, thresholdMb)) return true;
+    const { response } = await dialog.showMessageBox(main.win, {
+      type: "warning",
+      message: t("Large CAD file"),
+      detail: t("{0} is {1} MB. Tessellating it can use a lot of memory and take a while. Open it anyway?", {
+        0: path.basename(resolved),
+        1: String(sizeMbLabel(size)),
+      }),
+      buttons: [t("Open anyway"), t("Cancel")],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    return response === 0;
   }
-  const entry = entryById("kratos.preview.summaryThresholdMb")!;
-  const thresholdMb = effective(entry, stateStore.get(entry.storeKey!)) as number;
-  if (!isOversizedOpen(size, thresholdMb)) return true;
+  // Mesh route (item 34 remainder): byte size already has the in-viewer
+  // summary path, but a dense binary file can be small on disk and huge in
+  // the renderer. When the format's header declares counts, estimate from
+  // them and ask only when the estimate clears the budget; anything
+  // unparseable opens silently, like the byte guard's unmeasurable case.
+  let head: string;
+  try {
+    const fd = fsSync.openSync(resolved, "r");
+    try {
+      const buf = Buffer.alloc(256 * 1024);
+      const read = fsSync.readSync(fd, buf, 0, buf.length, 0);
+      head = buf.subarray(0, read).toString("utf8");
+    } finally {
+      fsSync.closeSync(fd);
+    }
+  } catch {
+    return true;
+  }
+  const counts = parseHeaderCounts(head, meshExtname(resolved).toLowerCase().replace(/^\./, ""));
+  if (!counts) return true;
+  const estimate = estimateHeaderBytes(counts);
+  if (estimate <= headerBudgetBytes(totalmem())) return true;
   const { response } = await dialog.showMessageBox(main.win, {
     type: "warning",
-    message: t("Large CAD file"),
-    detail: t("{0} is {1} MB. Tessellating it can use a lot of memory and take a while. Open it anyway?", {
+    message: t("Large mesh file"),
+    detail: t("{0} declares about {1} points and {2} cells — roughly {3} MB in the viewer. Open it anyway?", {
       0: path.basename(resolved),
-      1: String(sizeMbLabel(size)),
+      1: String(counts.points),
+      2: String(counts.cells),
+      3: String(sizeMbLabel(estimate)),
     }),
     buttons: [t("Open anyway"), t("Cancel")],
     defaultId: 1,
