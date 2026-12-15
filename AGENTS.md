@@ -423,6 +423,7 @@ resubmitted automatically.
   otherwise resolve at build time. Not bundled → **never patch the submodule**;
   after a mesh bump, rerun `npm run package --prefix mesh` so `mesh/dist/meshio/`
   is regenerated before the parent build copies it.
+- **Pyodide is staged verbatim beside `out/main.js` (roadmap item 37h).** `mesh/dist/pyodide/` (~13 MB) lands in `out/pyodide/` and `mesh/dist/problemtypes/kratos_problemtype.py` in `out/problemtypes/`; `pyRuntime.ts` resolves both from `__dirname` (= `out/` for `main.js` and `mcpServer.js` alike), so workspace `.py` problemtypes load in the interactive sidebar and through the MCP catalog scan. The pyodide package ships no LICENSE file (MPL-2.0 by package.json field), so the standard MPL-2.0 text is staged as `out/pyodide/LICENSE` and checked by the license gate in `--check-staged` mode. `test/meshMcpRuntime.test.ts` loads a real `.py` problemtype through the staged server — a missing tree surfaces as a per-file catalog error, which is what the test pins against. The explicit-root-only discovery safety rule is unchanged: staging the runtime does not widen when `.py` files execute.
 - **The VTK-wasm renderer runtime is copied as a tree, and is optional.**
   mesh 4.8.0 added an experimental VTK-wasm backend behind
   `kratos.preview.renderer`. The runtime (patched, eval-free glue + a ~86 MB

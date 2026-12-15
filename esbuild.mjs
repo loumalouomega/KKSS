@@ -130,6 +130,14 @@ const required = [
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
   ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
   ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
+  // mesh's Python problemtype runtime (pyRuntime.ts resolves
+  // `<__dirname>/pyodide/pyodide.js`, ~13 MB, plus the authoring API module
+  // at `<__dirname>/problemtypes/kratos_problemtype.py`). __dirname is out/
+  // for both main.js and mcpServer.js, so one staged pair serves the
+  // interactive problemtype discovery and the MCP catalog scan. Absent,
+  // every .py problemtype fails to load while .js ones still work.
+  ["mesh/dist/pyodide/pyodide.js", "npm run package --prefix mesh"],
+  ["mesh/dist/problemtypes/kratos_problemtype.py", "npm run package --prefix mesh"],
   // mesh 5.45.0 also runs that core in the webview: the --target web .wasm is
   // fetched from `data-mdpa-core-base` (rendererPage.ts). The glue is bundled
   // into webview.js, so only the binary is staged.
@@ -531,6 +539,14 @@ async function copyArtifacts() {
   // upstream (TypeScript stays the fallback), but KKSS always stages it and
   // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
   fs.cpSync(path.join(__dirname, "mesh/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
+  // mesh's Pyodide runtime + problemtype authoring API (pyRuntime.ts): another
+  // verbatim tree beside out/main.js and out/mcpServer.js (both bundles share
+  // __dirname = out/). The pyodide package ships no LICENSE file (its
+  // package.json license field is MPL-2.0), so the standard MPL-2.0 text is
+  // staged beside it from mesh's own tree.
+  fs.cpSync(path.join(__dirname, "mesh/dist/pyodide"), out("pyodide"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh/dist/problemtypes"), out("problemtypes"), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "mesh/node_modules/mediabunny/LICENSE"), out("pyodide/LICENSE"));
   // float-tetwild-wasm, cad's fourth WASM kernel. Since cad 3.6.0 the
   // submodule's own build stages it into dist/ftetwild (scripts/runtimeAssets.mjs
   // is also what its .vsix checker verifies), so KKSS copies cad's staged tree

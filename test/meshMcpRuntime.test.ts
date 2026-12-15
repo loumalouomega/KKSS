@@ -229,6 +229,43 @@ End NodalData
     expect(peaks.tables[0].rows).toHaveLength(1);
     expect(peaks.tables[0].rows[0].displacementPeak).toBeGreaterThan(0);
     expect(fs.existsSync(freqCsv)).toBe(true);
+    // Python problemtypes through the staged Pyodide tree (roadmap item
+    // 37h): the MCP catalog scan executes a workspace .py file with the
+    // runtime staged beside out/mcpServer.js. A missing tree would surface
+    // as an entry error, not a thrown call.
+    const pyDir = path.join(dir, 'pyproblemtypes');
+    fs.mkdirSync(pyDir, { recursive: true });
+    fs.writeFileSync(path.join(pyDir, 'tiny.py'), `
+from kratos_problemtype import define_problemtype, section, field
+
+def solver_settings(values, ctx):
+    return {
+        "solver_type": "transient",
+        "model_part_name": ctx["model_part_name"],
+        "domain_size": ctx["domain_size"],
+        "model_import_settings": {"input_type": "mdpa", "input_filename": ctx["mdpa_stem"]},
+        "material_import_settings": {"materials_filename": ctx["materials_file_name"]},
+    }
+
+define_problemtype(
+    id="tinyPy",
+    name="Tiny Py",
+    analysis_stage="KratosMultiphysics.ConvectionDiffusionApplication.convection_diffusion_analysis",
+    model_part_name="ThermalModelPart",
+    materials_file_name="ThermalMaterials.json",
+    domain_sizes=[2, 3],
+    sections=[section("problem", "Problem data",
+                      field("timeStep", "dt", "number", default=0.5))],
+    conditions=[],
+    output={"nodal_defaults": ["TEMPERATURE"]},
+    solver_settings=solver_settings,
+)
+`);
+    const catalog = await call('problemtype_list', { workspaceDirs: [pyDir] });
+    const tiny = catalog.problemtypes.find((p: { id?: string }) => p.id === 'tinyPy');
+    expect(tiny, JSON.stringify(catalog.problemtypes.filter((p: { error?: string }) => p.error))).toBeDefined();
+    expect(tiny.source).toBe('py');
+    expect(tiny.error ?? null).toBeNull();
   } finally {
     await client.close();
     fs.rmSync(dir, { recursive: true, force: true });

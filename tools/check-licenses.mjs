@@ -183,7 +183,7 @@ export function checkAllLicenses(options = {}) {
     errors.push("Missing required notice file: LICENSE");
   }
   if (options.checkStaged && fs.existsSync(path.join(root, "out"))) {
-    for (const staged of ["out/LICENSE", "out/openscad/LICENSE", "out/openscad/NOTICE", "out/planegcs/LICENSE", "out/renderer/mesh/plotly/LICENSE"]) {
+    for (const staged of ["out/LICENSE", "out/openscad/LICENSE", "out/openscad/NOTICE", "out/planegcs/LICENSE", "out/pyodide/LICENSE", "out/renderer/mesh/plotly/LICENSE"]) {
       if (!fs.existsSync(path.join(root, staged))) {
         errors.push(`Missing staged notice file: ${staged}`);
       }
