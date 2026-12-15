@@ -274,6 +274,7 @@ import { logMessage } from "./services/outputBus";
 import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
+import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -466,42 +467,21 @@ export class CadHost {
   }
   /** Pending embedder catalogue/run round-trips (`app__view_commands` /
    *  `app__view_command`, roadmap item 33), keyed by requestId. */
-  private pendingViewRequests = new Map<string, { resolve: (v: never) => void; reject: (e: Error) => void }>();
-  private viewRequestSeq = 0;
-  private awaitViewRequest<T>(requestId: string, timeoutMs: number): Promise<T> {
-    return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pendingViewRequests.delete(requestId);
-        reject(new Error("The CAD view did not answer in time."));
-      }, timeoutMs);
-      this.pendingViewRequests.set(requestId, {
-        resolve: (v: never) => { clearTimeout(timer); resolve(v as T); },
-        reject: (e: Error) => { clearTimeout(timer); reject(e); },
-      });
-    });
-  }
-  private settleViewRequest(requestId: string | undefined, value: unknown): boolean {
-    if (!requestId) return false;
-    const pending = this.pendingViewRequests.get(requestId);
-    if (!pending) return false;
-    this.pendingViewRequests.delete(requestId);
-    pending.resolve(value as never);
-    return true;
-  }
+  private readonly viewRequests = new ViewRequestCorrelator("kkss-view");
   /** The viewer's embedder command catalogue, as reported (unfiltered — the
    *  presentation filter lives in services/viewCommands.ts). */
   async requestCommandCatalogue(): Promise<Array<{ id: string; title: string; category: string; available: boolean; reason?: string }>> {
     if (!this.doc) throw new Error("No CAD document is open in the focused tab.");
-    const requestId = `kkss-view-${++this.viewRequestSeq}`;
-    const reply = this.awaitViewRequest<Array<{ id: string; title: string; category: string; available: boolean; reason?: string }>>(requestId, 5000);
+    const requestId = this.viewRequests.nextId();
+    const reply = this.viewRequests.await<Array<{ id: string; title: string; category: string; available: boolean; reason?: string }>>(requestId, 5000, "The CAD view did not answer in time.");
     this.post({ type: "requestCommandCatalogue", requestId });
     return reply;
   }
   /** Run one catalogue command by id in this tab's viewer. */
   async runViewCommand(id: string): Promise<{ ok: boolean; reason?: string }> {
     if (!this.doc) throw new Error("No CAD document is open in the focused tab.");
-    const requestId = `kkss-view-${++this.viewRequestSeq}`;
-    const reply = this.awaitViewRequest<{ ok: boolean; reason?: string }>(requestId, 5000);
+    const requestId = this.viewRequests.nextId();
+    const reply = this.viewRequests.await<{ ok: boolean; reason?: string }>(requestId, 5000, "The CAD view did not answer in time.");
     this.post({ type: "runCommand", id, requestId });
     return reply;
   }
@@ -1200,8 +1180,7 @@ export class CadHost {
     this.lastSketchSkipped = [];
     this.focusedPanelId = undefined;
     this.selection = undefined;
-    for (const pending of this.pendingViewRequests.values()) pending.reject(new Error("Document closed"));
-    this.pendingViewRequests.clear();
+    this.viewRequests.rejectAll(new Error("Document closed"));
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
@@ -1428,11 +1407,11 @@ export class CadHost {
     }
     if (msg.type === "commandCatalogue") {
       // Reply to `app__view_commands` (roadmap item 33).
-      this.settleViewRequest(msg.requestId, Array.isArray(msg.commands) ? msg.commands : []);
+      this.viewRequests.settle(msg.requestId, Array.isArray(msg.commands) ? msg.commands : []);
       return;
     }
     if (msg.type === "runCommandResult") {
-      this.settleViewRequest(msg.requestId, { ok: msg.ok === true, ...(typeof msg.reason === "string" ? { reason: msg.reason } : {}) });
+      this.viewRequests.settle(msg.requestId, { ok: msg.ok === true, ...(typeof msg.reason === "string" ? { reason: msg.reason } : {}) });
       return;
     }
     if (msg.type === "ready") {
