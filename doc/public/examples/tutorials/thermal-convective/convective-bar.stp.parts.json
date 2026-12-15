@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "convective-bar.stp",
+  "parts": [
+    {
+      "id": "54e91672-36cf-407d-8b24-22fb4e110458",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "681b859a-894e-4ffe-b700-df82a3939545",
+      "name": "ConvectiveEnd",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "8410b969-764b-4b12-bdd1-1490f345bd9a",
+      "name": "HotEnd",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

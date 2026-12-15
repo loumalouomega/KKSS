@@ -81,6 +81,8 @@ export default defineConfig({
               { text: 'Fluid Channel', link: '/guide/tutorial-fluid' },
               { text: 'Turbulent Obstacle Flow', link: '/guide/tutorial-rans' },
               { text: 'Conduction', link: '/guide/tutorial-thermal' },
+              { text: 'Convective End', link: '/guide/tutorial-thermal-convective' },
+              { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
               { text: 'Potential Flow', link: '/guide/tutorial-potential-flow' },
               { text: 'Shallow Water', link: '/guide/tutorial-shallow-water' },
               { text: 'FSI Coupling', link: '/guide/tutorial-fsi' },

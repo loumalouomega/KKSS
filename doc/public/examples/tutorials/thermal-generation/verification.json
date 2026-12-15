@@ -1,0 +1,47 @@
+{
+  "case": "thermal-generation",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "TEMPERATURE"
+  ],
+  "result": "vtk_output/ThermalModelPart_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "generation_peak_temperature_error_K": {
+      "measured": 0.015312879999896722,
+      "maximum": 0.5,
+      "reason": "Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one."
+    },
+    "generation_profile_error_K": {
+      "measured": 0.09023544057856725,
+      "maximum": 0.5,
+      "reason": "The exact profile is the parabola T0 + q/(2k)(x-xmin)(xmax-x); half a kelvin bounds discretisation error only."
+    },
+    "generation_peak_temperature_K": 332.41531,
+    "generation_peak_expected_K": 332.3999971200001
+  },
+  "files": {
+    "ConvectionDiffusionMaterials.json": "938d22b6599e7fc215743ae09f015bcb636e21fd0ce4be43dd0986fa458749e2",
+    "generation-bar.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "generation-bar.stp.edits.json": "b7bbd276db47ba370b3e53c609257b13fb37baba4931dc85e46cb8607cc4c646",
+    "generation-bar.stp.mesh.json": "19cefb77013bf70192fd419068f59aeb52c14d1e6f13fb2bc09e6e5b4f734838",
+    "generation-bar.stp.parts.json": "095ee2acb8f718616e33a2b8cd6af4b55cc917c59a1fe8beb76b329ad9accbe9",
+    "kkss-convergence-v2.jsonl": "b1b09655c234372132ba60d56e0ca823ec51ceaef987c2a65ed777a98e312d52",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7dbc25170fcc082a9f0c5de521d88d9f493a61d7ba8db5766036ca10d3fc539c",
+    "mesh.kratoscase.json": "b91e0bcc37244537d5edba5532637ff9087aff009ea67889916726b5459238f3",
+    "mesh.mdpa": "fb66ee1d0d6f4b4b871240f95bc996e84f0e0598b87ca6ca2769d01f6d88692e",
+    "ProjectParameters.json": "6b532ade63c92b6441bc3f33538f8b860da83c87a47d927db871ee2f695a4e16",
+    "recipe.json": "06c34e66cbf245e5284ee7e56ec8bbf56dd1f9431d14e7d2a69ddffddd845b7f"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "b4fc3cfe699faed76f0535ce90b010d3ec6c1e23"
+  }
+}

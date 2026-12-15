@@ -58,6 +58,39 @@ export const cases = [
     materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
   },
   {
+    // Item 43 (b): the same bar with a convective instead of a fixed-temperature
+    // end. Exact solution: series resistances L/(kA) + 1/(hA) (verify.py).
+    id: 'thermal-convective', title: 'Heat conduction with a convective end', problemtype: 'convectionDiffusion',
+    source: 'cad/examples/STP/block.stp', geometry: 'convective-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ConvectiveEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('temperature', 'HotEnd', { value: 400 }),
+      assignment('thermalFace', 'ConvectiveEnd', { ambientTemperature: 300, addConvection: true, convectionCoefficient: 50, addRadiation: false }),
+    ],
+    materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
+    // Item 43 (c): both ends fixed, uniform volumetric generation. Exact
+    // solution: the parabola T0 + q/(2k) (x-xmin)(xmax-x), peak T0 + qL²/(8k).
+    id: 'thermal-generation', title: 'Uniform heat generation between fixed ends', problemtype: 'convectionDiffusion',
+    source: 'cad/examples/STP/block.stp', geometry: 'generation-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ColdEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('temperature', 'ColdEnd', { value: 300 }),
+      assignment('temperature', 'HotEnd', { value: 300 }),
+      assignment('heatFlux', 'Domain', { value: 800000 }),
+    ],
+    materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
     id: 'potential-flow', title: 'Uniform potential flow', problemtype: 'potentialFlow', planar: true,
     problem: { formulation: 'incompressible', echoLevel: 1 },
     assignments: [assignment('parts', 'Domain'), assignment('farField', 'Boundary', { angleOfAttack: 0, machInfinity: 0.03, speedOfSound: 340 })],

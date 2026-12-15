@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "generation-bar.stp",
+  "parts": [
+    {
+      "id": "735252f9-8efd-4759-8f7a-c86b62243283",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "9766c603-5f9e-4eba-905b-1a9b5a7cecdd",
+      "name": "ColdEnd",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "fa8f1ef6-d647-4e3d-95ee-89228bd61c20",
+      "name": "HotEnd",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

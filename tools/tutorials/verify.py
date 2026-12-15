@@ -757,6 +757,41 @@ def _verify(case, directory):
     elif case == 'thermal':
         xmin, xmax = min(v[0] for v in p), max(v[0] for v in p)
         check('linear_temperature_error_K', max(abs(t[0] - (300 + 100 * (v[0] - xmin) / (xmax - xmin))) for v, t in zip(p, fields['TEMPERATURE'])), 0.001)
+    elif case in ('thermal-convective', 'thermal-generation'):
+        # Both variants are prismatic bars (18 x 4 x 5 mm, k = 1) with insulated
+        # sides, so the 1D closed forms are exact in 3D; expectations are
+        # recomputed from the recipe's own assignments and materials.
+        recipe = json.loads((directory / 'recipe.json').read_text())
+        conductivity = next(m['values']['CONDUCTIVITY'] for m in recipe['materials'])
+        xmin, xmax = min(v[0] for v in p), max(v[0] for v in p)
+        ymin, ymax = min(v[1] for v in p), max(v[1] for v in p)
+        zmin, zmax = min(v[2] for v in p), max(v[2] for v in p)
+        length = xmax - xmin
+        area = (ymax - ymin) * (zmax - zmin)
+        temps = fields['TEMPERATURE']
+        if case == 'thermal-convective':
+            face = next(a['values'] for a in recipe['assignments'] if a['conditionId'] == 'thermalFace')
+            hot = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+            ambient = face['ambientTemperature']
+            h = face['convectionCoefficient']
+            r_cond = length / (conductivity * area)
+            r_conv = 1 / (h * area)
+            end_expected = ambient + (hot - ambient) * r_conv / (r_cond + r_conv)
+            end_nodes = [t[0] for v, t in zip(p, temps) if abs(v[0] - xmin) < 1e-9]
+            end_measured = sum(end_nodes) / len(end_nodes)
+            check('convective_end_temperature_error_K', abs(end_measured - end_expected), 0.5)
+            check('convective_profile_error_K', max(abs(t[0] - (end_expected + (hot - end_expected) * (v[0] - xmin) / length)) for v, t in zip(p, temps)), 0.5)
+            checks['convective_end_temperature_K'] = end_measured
+            checks['convective_end_expected_K'] = end_expected
+            checks['heat_flow_W'] = (hot - ambient) / (r_cond + r_conv)
+        else:
+            generation = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'heatFlux')
+            fixed = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+            peak_expected = fixed + generation * length ** 2 / (8 * conductivity)
+            check('generation_peak_temperature_error_K', abs(max(t[0] for t in temps) - peak_expected), 0.5)
+            check('generation_profile_error_K', max(abs(t[0] - (fixed + generation / (2 * conductivity) * (v[0] - xmin) * (xmax - v[0]))) for v, t in zip(p, temps)), 0.5)
+            checks['generation_peak_temperature_K'] = max(t[0] for t in temps)
+            checks['generation_peak_expected_K'] = peak_expected
     elif case == 'fluid':
         recipe = json.loads((directory / 'recipe.json').read_text())
         obstacle = recipe['obstacle']
@@ -837,6 +872,10 @@ _PRESSURE = 'A flow past an obstacle needs a pressure difference to drive it; a 
 LIMIT_REASONS = {
     'beam_displacement_relative_error': 'Euler-Bernoulli theory ignores shear and the 3D clamped end, so a short 4 x 5 x 18 mm solid cannot match it exactly; 25 % still separates the right physics from a wrong load, support or modulus.',
     'linear_temperature_error_K': 'Steady conduction between two fixed-temperature faces with constant conductivity is exactly linear; the solve must reproduce it to well under a millikelvin.',
+    'convective_end_temperature_error_K': 'Series conduction-plus-convection resistance is exact for this prismatic bar with insulated sides; half a kelvin separates the right coefficient from a missing or wrong condition.',
+    'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',
+    'generation_peak_temperature_error_K': 'Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one.',
+    'generation_profile_error_K': 'The exact profile is the parabola T0 + q/(2k)(x-xmin)(xmax-x); half a kelvin bounds discretisation error only.',
     'inlet_velocity_error_m_per_s': _EXACT_INLET,
     'inlet_profile_error_m_per_s': _EXACT_INLET,
     'outlet_pressure_error_Pa': _EXACT_OUTLET,

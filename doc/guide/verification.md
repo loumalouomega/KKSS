@@ -49,6 +49,10 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | shallow-water | `water_volume_error_m3` | 8.881784e-16 | ≤ 0.000001 | 10.4.3 | 150 nodes / 248 cells |
 | structural | `beam_displacement_relative_error` | 0.01786229 | ≤ 0.25 | 10.4.3 | 1048 nodes / 3896 cells |
 | thermal | `linear_temperature_error_K` | 0.000019 | ≤ 0.001 | 10.4.3 | 263 nodes / 814 cells |
+| thermal-convective | `convective_end_temperature_error_K` | 0.000009944598 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-convective | `convective_profile_error_K` | 0.00001953206 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-generation | `generation_peak_temperature_error_K` | 0.01531288 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-generation | `generation_profile_error_K` | 0.09023544 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
 | two-fluids | `column_area_error_at_start` | 0.000008645698 | ≤ 0.01 | 10.4.3 | 2475 nodes / 4724 cells |
 | two-fluids | `water_area_drift` | 0.005252038 | ≤ 0.02 | 10.4.3 | 2475 nodes / 4724 cells |
 | two-fluids | `front_advance_m` | 1.148354 | ≥ 0.5 | 10.4.3 | 2475 nodes / 4724 cells |
