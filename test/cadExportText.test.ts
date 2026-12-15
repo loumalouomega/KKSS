@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -962,6 +962,89 @@ describe("runRemeshJobBody", () => {
     expect(remeshFileModeRefusal(routeFile("/models/case.med"))).toBeNull();
     expect(remeshFileModeRefusal(routeFile("/models/case.stp"))).toBe(REMESH_FILE_MODE_MESSAGE);
     expect(remeshFileModeRefusal(undefined)).toBe(REMESH_FILE_MODE_MESSAGE);
+  });
+});
+
+describe("runMeshDeviation", () => {
+  const corners = { positions: new Float32Array([0, 0, 0]), distances: new Float32Array([0.1, 2.5, Number.NaN]) };
+
+  function fakeDeviationDeps(over: Partial<MeshDeviationDeps> = {}) {
+    const events: string[] = [];
+    const posts: Array<{ type: string; max?: number }> = [];
+    let seenReference: unknown;
+    const deps: MeshDeviationDeps = {
+      resolveInput: async () => { events.push("input"); return { kind: "brep", stepBytes: Buffer.from("STEP") } as never; },
+      resolvePartsAndOptions: async () => { events.push("parts"); return { parts: [], options: {} as never }; },
+      readOcctSource: async (warnings) => { events.push("readOcct"); warnings.push("scad-warn"); return { bytes: Buffer.from("STEP2"), format: "step" }; },
+      tailOps: () => { events.push("tailOps"); return []; },
+      measureDeviation: async (reference) => {
+        events.push("measure");
+        seenReference = reference;
+        return { report: {} as never, corners, warnings: ["worker-warn"] } as never;
+      },
+      isCurrent: () => true,
+      post: (m) => { posts.push(m as never); },
+      ...over,
+    };
+    return { deps, events, posts, seenReference: () => seenReference };
+  }
+
+  it("occt route: B-rep reference from the source + replayed tail, warnings then result", async () => {
+    const { deps, events, posts, seenReference } = fakeDeviationDeps();
+    await runMeshDeviation(deps, { requestId: "r1", tolerance: 0.5, route: routeFile("/models/case.stp") });
+    expect(events).toEqual(["input", "parts", "readOcct", "tailOps", "measure"]);
+    expect(seenReference()).toMatchObject({ kind: "brep", format: "step" });
+    expect(posts.map((p) => p.type)).toEqual(["status", "status", "meshDeviationResult"]);
+    expect(posts[2].max).toBe(2.5);
+  });
+
+  it("stl input on a mesh route references the STL itself", async () => {
+    const { deps, seenReference } = fakeDeviationDeps({
+      resolveInput: async () => ({ kind: "stl", stlBytes: Buffer.from("STL") }) as never,
+    });
+    await runMeshDeviation(deps, { requestId: "r1", tolerance: 1, route: routeFile("/models/case.med") });
+    expect(seenReference()).toEqual({ kind: "stl", stlBytes: Buffer.from("STL") });
+  });
+
+  it("non-stl input off the occt route has no reference surface", async () => {
+    const { deps, events } = fakeDeviationDeps();
+    await expect(runMeshDeviation(deps, { requestId: "r1", tolerance: 1, route: routeFile("/models/case.med") }))
+      .rejects.toThrow(MESH_DEVIATION_NO_REFERENCE_MESSAGE);
+    expect(events).toEqual(["input", "parts"]);
+  });
+
+  it("no route refuses before resolving; missing input refuses after", async () => {
+    const noRoute = fakeDeviationDeps();
+    await expect(runMeshDeviation(noRoute.deps, { requestId: "r1", tolerance: 1, route: undefined }))
+      .rejects.toThrow(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+    expect(noRoute.events).toEqual([]);
+
+    const noInput = fakeDeviationDeps({ resolveInput: async () => undefined });
+    await expect(runMeshDeviation(noInput.deps, { requestId: "r1", tolerance: 1, route: routeFile("/models/case.stp") }))
+      .rejects.toThrow(MESH_DEVIATION_NO_INPUT_MESSAGE);
+  });
+
+  it("a stale epoch after resolving the input stops silently", async () => {
+    const { deps, events, posts } = fakeDeviationDeps({ isCurrent: () => false });
+    await runMeshDeviation(deps, { requestId: "r1", tolerance: 1, route: routeFile("/models/case.stp") });
+    expect(events).toEqual(["input"]);
+    expect(posts).toEqual([]);
+  });
+
+  it("missing per-corner data throws after the warnings post", async () => {
+    const { deps, posts } = fakeDeviationDeps({
+      measureDeviation: async () => ({ report: {} as never, warnings: ["w"] }) as never,
+    });
+    await expect(runMeshDeviation(deps, { requestId: "r1", tolerance: 1, route: routeFile("/models/case.stp") }))
+      .rejects.toThrow(MESH_DEVIATION_NO_CORNERS_MESSAGE);
+    expect(posts.map((p) => p.type)).toEqual(["status", "status"]);
+  });
+
+  it("meshDeviationMessage floors max at the tolerance and skips non-finite distances", () => {
+    const msg = meshDeviationMessage("r9", { report: { ok: true }, corners } as never, 5);
+    expect(msg.type).toBe("meshDeviationResult");
+    expect(msg.requestId).toBe("r9");
+    expect(msg.max).toBe(5);
   });
 });
 

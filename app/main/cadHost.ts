@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1652,51 +1652,16 @@ export class CadHost {
     if (msg.type === "meshDeviationRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        const input = await this.resolveMeshInput(msg.stl, "mm");
-        if (epoch !== this.epoch) return;
-        if (!input) throw new Error("No mesh geometry available: missing STL data.");
-        const { parts, options } = await this.resolveMeshPartsAndOptions(input, msg.options);
-        if (epoch !== this.epoch) return;
-
-        let reference: Parameters<typeof cadCompute.measureMeshDeviation>[1];
-        const scadWarnings: string[] = [];
-        if (doc.route.strategy === "occt") {
-          const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-          reference = {
-            kind: "brep",
-            bytes: src.bytes,
-            format: src.format as OcctSourceFormat,
-            ops: replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          };
-        } else if (input.kind === "stl") {
-          reference = { kind: "stl", stlBytes: input.stlBytes };
-        } else {
-          throw new Error("No reference surface available for this source.");
-        }
-        const result = await cadCompute.measureMeshDeviation(
-          this.runtimePath,
-          reference,
-          input,
-          options,
-          parts,
-          { tolerance: msg.tolerance, perCorner: true }
-        );
-        if (epoch !== this.epoch) return;
-        for (const warning of [...scadWarnings, ...result.warnings]) {
-          this.post({ type: "status", text: warning });
-        }
-        const corners = result.corners;
-        if (!corners) throw new Error("The deviation worker returned no per-corner boundary data.");
-        const max = deviationMaxOf(corners.distances, msg.tolerance);
-        this.post({
-          type: "meshDeviationResult",
-          requestId: msg.requestId,
-          report: result.report,
-          positions: encodeBuffer(corners.positions),
-          distances: encodeBuffer(corners.distances),
-          max,
-        });
+        await runMeshDeviation({
+          resolveInput: () => this.resolveMeshInput(msg.stl, "mm"),
+          resolvePartsAndOptions: (input) => this.resolveMeshPartsAndOptions(input, msg.options),
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          measureDeviation: (reference, input, options, parts) =>
+            cadCompute.measureMeshDeviation(this.runtimePath, reference, input, options, parts, { tolerance: msg.tolerance, perCorner: true }),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, tolerance: msg.tolerance, route: doc.route });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "meshDeviationError", requestId: msg.requestId, message: (err as Error).message });

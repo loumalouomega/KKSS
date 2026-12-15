@@ -11,7 +11,8 @@ import { partitionManifestJson, partitionManifestName, partitionWarnings, PARTIT
 import { meshExportFormat, constraintExportWarning } from "../../../cad/src/meshExportFormats";
 import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } from "../../../cad/src/protocol";
 import type { BRepResult } from "../../../cad/src/occtService";
-import type { OpOutcome } from "../../../cad/src/editOps";
+import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
+import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
@@ -1249,6 +1250,84 @@ export async function runRemeshJobBody(
   await deps.writeFile(args.savePath, result.bytes);
   await deps.writeParts(args.savePath, rebound.parts);
   deps.post(remeshResultMessage(args.requestId, result, args.savePath, [...warnings, ...result.warnings, ...rebound.warnings]));
+}
+
+export const MESH_DEVIATION_UNSUPPORTED_MESSAGE = "Unsupported file type.";
+export const MESH_DEVIATION_NO_INPUT_MESSAGE = "No mesh geometry available: missing STL data.";
+export const MESH_DEVIATION_NO_REFERENCE_MESSAGE = "No reference surface available for this source.";
+export const MESH_DEVIATION_NO_CORNERS_MESSAGE = "The deviation worker returned no per-corner boundary data.";
+
+/** The `meshDeviationResult` post (caller guarantees corners are present). */
+export function meshDeviationMessage(
+  requestId: string,
+  result: MeshDeviationResult,
+  tolerance: number,
+): Extract<HostToWebview, { type: "meshDeviationResult" }> {
+  const corners = result.corners!;
+  return {
+    type: "meshDeviationResult",
+    requestId,
+    report: result.report,
+    positions: encodeBuffer(corners.positions),
+    distances: encodeBuffer(corners.distances),
+    max: deviationMaxOf(corners.distances, tolerance),
+  };
+}
+
+/** Effects of one mesh-deviation request, injected (cadHost wires the real ones). */
+export interface MeshDeviationDeps {
+  resolveInput: () => Promise<MeshGenerationInput | undefined>;
+  resolvePartsAndOptions: (input: MeshGenerationInput) => Promise<{ parts: Part[]; options: MeshOptions }>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  measureDeviation: (
+    reference: DeviationReference, input: MeshGenerationInput, options: MeshOptions, parts: Part[],
+  ) => Promise<MeshDeviationResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One mesh-deviation request (extracted from cadHost's branch): resolve the
+ * viewer mesh input, pick the reference surface (the B-rep source replayed
+ * with its unbaked tail for OCCT documents, the STL itself for mesh
+ * sources, refused otherwise), measure, then post warnings + the result.
+ * The epoch guard is consulted at the original points; the error post
+ * stays with the caller, which owns the epoch.
+ */
+export async function runMeshDeviation(
+  deps: MeshDeviationDeps,
+  args: { requestId: string; tolerance: number; route: FileRoute | undefined },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  const input = await deps.resolveInput();
+  if (!deps.isCurrent()) return;
+  if (!input) throw new Error(MESH_DEVIATION_NO_INPUT_MESSAGE);
+  const { parts, options } = await deps.resolvePartsAndOptions(input);
+  if (!deps.isCurrent()) return;
+
+  const scadWarnings: string[] = [];
+  let reference: DeviationReference;
+  if (args.route.strategy === "occt") {
+    const src = await deps.readOcctSource(scadWarnings);
+    reference = {
+      kind: "brep",
+      bytes: src.bytes,
+      format: src.format as Extract<DeviationReference, { kind: "brep" }>["format"],
+      ops: deps.tailOps(),
+    };
+  } else if (input.kind === "stl") {
+    reference = { kind: "stl", stlBytes: input.stlBytes };
+  } else {
+    throw new Error(MESH_DEVIATION_NO_REFERENCE_MESSAGE);
+  }
+  const result = await deps.measureDeviation(reference, input, options, parts);
+  if (!deps.isCurrent()) return;
+  for (const warning of [...scadWarnings, ...result.warnings]) {
+    deps.post({ type: "status", text: warning });
+  }
+  if (!result.corners) throw new Error(MESH_DEVIATION_NO_CORNERS_MESSAGE);
+  deps.post(meshDeviationMessage(args.requestId, result, args.tolerance));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
