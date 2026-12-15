@@ -1161,8 +1161,52 @@ describe('shared workflow tools', () => {
     expect(stale.evidence.quantities).toEqual([]);
     expect(stale.evidence.findings.some(finding => finding.message.includes('older result revision'))).toBe(true);
   });
-  it('replays saved quantity definitions on a later run and reports per-definition failures', async () => {
-    const root = await temp(), geometry = path.join(root, 'beam.step'); await fs.writeFile(geometry, 'geometry');
+  it('tabulates one saved monitor across a study\'s runs, with reasons instead of invented values', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    await fs.writeFile(path.join(root, 'beam.kratosmonitors.json'), JSON.stringify({ monitors: [
+      { id: 'tip', name: 'Tip displacement', source: { type: 'history', variable: 'DISPLACEMENT' } },
+      { id: 'reaction', source: { type: 'history', variable: 'REACTION' } },
+    ] }));
+    const calls: Record<string, unknown>[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name, args) => {
+        expect(name).toBe('mesh__case_run_quantity'); calls.push(args);
+        return { structuredContent: {
+          monitor: 'tip', columns: ['max |u| [m]'], parameterColumns: ['values.load'],
+          rows: [
+            { runDirectory: path.join(root, '.kkss/runs/run-a'), runId: 'run-a', state: 'succeeded', values: [0.004], time: 1, frames: 3, parameters: { 'values.load': 100 } },
+            { runDirectory: path.join(root, '.kkss/runs/run-b'), runId: 'run-b', state: 'running', values: null, frames: 0, parameters: { 'values.load': 200 }, reason: 'The run is running, not finished.' },
+          ],
+          note: 'last frame',
+        } };
+      } });
+    const study: Study = { ...makeStudy(), source: reference(root, geometry, await fileRevision(geometry)),
+      mesh: reference(root, meshPath, await fileRevision(meshPath)), runs: [
+        { id: 'run-a', studyId: 'study-1', sourceRevision: 'x', meshRevision: 'y', settings: null, directory: '.kkss/runs/run-a', state: 'succeeded', artifacts: [] },
+        { id: 'run-b', studyId: 'study-1', sourceRevision: 'x', meshRevision: 'y', settings: null, directory: '.kkss/runs/run-b', state: 'running', artifacts: [] },
+      ] };
+    await service.store().update(p => { p.studies.push(study); p.activeStudyId = study.id; });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(tool => tool.name === `app__${name}`)!.invoke(args);
+    const snapshot = await service.snapshot() as { monitors?: Record<string, { id: string; name: string }[]> };
+    expect(snapshot.monitors?.[study.id]).toEqual([{ id: 'tip', name: 'Tip displacement' }, { id: 'reaction', name: 'reaction' }]);
+    const table = await invoke('run_quantity_table', { studyId: study.id, monitorId: 'tip' }) as string;
+    expect(calls).toHaveLength(1);
+    expect((calls[0].monitor as { id: string }).id).toBe('tip');
+    expect(Array.isArray(calls[0].runs)).toBe(true);
+    expect(table).toContain('# Quantity across runs — monitor "tip"');
+    expect(table).toContain('| values.load |');
+    expect(table).toContain('| 0.004 | 100 | — |');
+    expect(table).toContain('The run is running, not finished.');
+    await expect(invoke('run_quantity_table', { studyId: study.id })).rejects.toThrow(/Pick a saved monitor: tip, reaction/);
+    await expect(invoke('run_quantity_table', { studyId: study.id, monitorId: 'nope' })).rejects.toThrow(/Pick a saved monitor/);
+  });
+
+  it('replays saved quantity definitions on a later run and reports per-definition failures', async () => {    const root = await temp(), geometry = path.join(root, 'beam.step'); await fs.writeFile(geometry, 'geometry');
     const files: Record<string, string> = {};
     for (const id of ['run-a', 'run-b']) { files[id] = path.join(root, '.kkss', 'runs', id, 'result.vtu'); await fs.mkdir(path.dirname(files[id]), { recursive: true }); await fs.writeFile(files[id], `<VTKFile>${id}</VTKFile>`); }
     const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,

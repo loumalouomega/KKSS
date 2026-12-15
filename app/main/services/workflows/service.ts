@@ -506,9 +506,15 @@ export class WorkflowService {
         } catch { /* An unreadable run directory offers no continue. */ }
       }
     }
+    const monitors: Record<string, { id: string; name: string }[]> = {};
+    for (const study of project?.studies ?? []) {
+      const saved = await this.savedMonitors(store, study);
+      if (saved.length) monitors[study.id] = saved.map(m => ({ id: String(m.id), name: typeof m.name === 'string' && m.name ? m.name : String(m.id) }));
+    }
     return { project: project ?? null, queuePlanRevision: project ? planRevision(project.queue.tasks) : undefined,
       readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s)]))),
-      ...(Object.keys(continueable).length ? { continueable } : {}), environment: this.report?.value };
+      ...(Object.keys(continueable).length ? { continueable } : {}),
+      ...(Object.keys(monitors).length ? { monitors } : {}), environment: this.report?.value };
   }
   /** The active study's checklist (the `study_next_step` shape), or null with no project/study. Read-only. */
   async activeNextStep(): Promise<{ studyId: string; name: string; readiness: Record<string, string>; steps: ChecklistStep[]; next?: ChecklistStep } | null> {
@@ -763,6 +769,70 @@ export class WorkflowService {
       return path.resolve(store.root, relativeOutput(task.args.runDirectory, 'Run directory'));
     };
     return renderRunComparisonMarkdown(compareRuns(dirOf(leftRunId), dirOf(rightRunId)));
+  }
+
+  /** The study's saved monitor definitions from the `<stem>.kratosmonitors.json`
+   *  sidecar beside its attached mesh — the same file the plateau guard and
+   *  the review's monitor evidence read. */
+  private async savedMonitors(store: ProjectStore, study: Study): Promise<Array<Record<string, unknown>>> {
+    if (!study.mesh) return [];
+    try {
+      const meshFile = resolveReference(store.root, study.mesh);
+      const raw: unknown = JSON.parse(await fs.readFile(path.join(path.dirname(meshFile), `${meshStem(meshFile)}.kratosmonitors.json`), 'utf8'));
+      if (!object(raw) || !Array.isArray(raw.monitors)) return [];
+      return raw.monitors.filter((m): m is Record<string, unknown> => object(m) && typeof m.id === 'string');
+    } catch { return []; }
+  }
+
+  /**
+   * Quantity across runs (roadmap item 37c): one saved monitor evaluated once
+   * per run of the study through mesh's case_run_quantity — one row per run
+   * with the case settings that differ between runs as columns. Read-only:
+   * no outputPath is passed, nothing is written, and runs the mesh tool
+   * cannot evaluate come back as rows with their reason and no value.
+   */
+  private async runQuantityTable(studyId: string, monitorId: string | undefined): Promise<string> {
+    const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
+    const study = this.study(project, studyId);
+    const monitors = await this.savedMonitors(store, study);
+    if (!monitors.length) throw new Error('This study has no saved monitors beside its mesh. Save one in Post-Processing (Advanced ▸ Monitors…) first.');
+    const monitor = monitorId
+      ? monitors.find(m => m.id === monitorId)
+      : monitors.length === 1 ? monitors[0] : undefined;
+    if (!monitor) throw new Error(`Pick a saved monitor: ${monitors.map(m => String(m.id)).join(', ')}.`);
+    if (!study.runs.length) throw new Error('This study has no runs yet.');
+    const dirs = study.runs.map(run => {
+      const task = project.queue.tasks.find(t => t.studyId === studyId && t.runId === run.id && t.kind === 'solve');
+      return task ? path.resolve(store.root, relativeOutput(task.args.runDirectory, 'Run directory')) : path.resolve(store.root, run.directory);
+    });
+    const raw = await this.invokeMcp('mesh__case_run_quantity', { runs: dirs, monitor });
+    if (!Array.isArray(raw.rows)) throw new Error('The mesh quantity tool returned no rows.');
+    const rows = raw.rows.filter(object);
+    const valueColumns = Array.isArray(raw.columns) ? raw.columns.filter((c): c is string => typeof c === 'string') : [];
+    const paramColumns = Array.isArray(raw.parameterColumns) ? raw.parameterColumns.filter((c): c is string => typeof c === 'string') : [];
+    const cell = (v: unknown): string => v === null || v === undefined ? '—' : typeof v === 'number' ? String(v) : String(v).replace(/\|/g, '\\|');
+    const header = ['Run', 'State', 'Time', ...valueColumns, ...paramColumns, 'Reason'];
+    const lines = [
+      `# Quantity across runs — monitor "${String(monitor.id)}"`,
+      '',
+      `| ${header.join(' | ')} |`,
+      `| ${header.map(() => '---').join(' | ')} |`,
+      ...rows.map(row => {
+        const params = object(row.parameters) ? row.parameters : {};
+        const values = Array.isArray(row.values) ? row.values : [];
+        return `| ${[
+          cell(typeof row.runId === 'string' ? row.runId.slice(0, 8) : path.basename(String(row.runDirectory ?? ''))),
+          cell(row.state),
+          cell(row.time),
+          ...valueColumns.map((_, i) => cell(values[i])),
+          ...paramColumns.map(c => cell(params[c])),
+          cell(row.reason),
+        ].join(' | ')} |`;
+      }),
+      '',
+      'Each value is the monitor\'s last evaluated frame of a terminal run; a run still going, or without a receipt, has a row with a reason and no value.',
+    ];
+    return lines.join('\n');
   }
   private async buildRunReview(studyId: string, runId: string) {    const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
     const study = this.study(project, studyId), run = study.runs.find(r => r.id === runId);
@@ -3012,6 +3082,7 @@ export class WorkflowService {
         return { studyId: review.studyId, runId: review.run.id, summary: summarizeRunReview(review) };
       }),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
+      tool('run_quantity_table', 'Evaluate one of a study\'s saved monitors once per run (mesh case_run_quantity) and return one Markdown row per run: state, last-frame time, the monitor values, the case settings that differ between runs as columns, and the reason where a run could not be evaluated (missing stays missing, never zero). Read-only: no file is written. monitorId is required only when the study has several saved monitors.', { studyId: str, monitorId: str }, ['studyId'], args => this.runQuantityTable(text(args, 'studyId'), typeof args.monitorId === 'string' && args.monitorId.trim() ? args.monitorId.trim() : undefined)),
       tool('run_quantity_evaluate', 'Evaluate one explicitly selected result field and save its definition, unit, value and exact source artifact revision into the owning run evidence.', {
         studyId: str, runId: str, resultPath: str,
         field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] },

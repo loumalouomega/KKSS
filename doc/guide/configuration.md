@@ -468,14 +468,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 59 | 26 | 33 | 0 |
+| `app` | 60 | 27 | 33 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (59)</summary>
+<details><summary><code>app</code> (60)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -500,6 +500,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_compare` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_reevaluate` | write | — |
+| `app__run_quantity_table` | read | — |
 | `app__run_refinement_set` | write | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |

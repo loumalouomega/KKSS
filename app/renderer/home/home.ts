@@ -191,6 +191,7 @@ function refreshAvailability(): void {
     hasSelectedRun: !!selectedRunId,
     selectedRunHasResult,
     runCount: activeRunCount,
+    monitorCount: (workflowSnapshot as { monitors?: Record<string, unknown[]> } | undefined)?.monitors?.[selectedStudy?.id ?? ""]?.length ?? 0,
     queue: { paused: !!queue?.paused, taskStates: (queue?.tasks ?? []).map(task => task.state) },
   });
   for (const [id, reason] of Object.entries(result)) {
@@ -467,6 +468,21 @@ document.getElementById("study-compare-runs")!.addEventListener("click", () => {
     const match = runs.filter(r => label(r) === values.other);
     if (match.length !== 1) throw new Error(t("Pick one of the listed runs."));
     workflowCall("run_compare", { studyId: study.id, leftRunId, rightRunId: match[0].id });
+  });
+});
+document.getElementById("study-quantity-runs")!.addEventListener("click", () => {
+  // Quantity Across Runs (roadmap item 37c): one saved monitor evaluated once
+  // per run of the selected study, rendered like the comparison reports.
+  const study = selectedStudy; if (!study) return;
+  const monitors = ((workflowSnapshot as { monitors?: Record<string, { id: string; name: string }[]> } | undefined)?.monitors?.[study.id]) ?? [];
+  if (!monitors.length) return;
+  const label = (m: { id: string; name: string }): string => m.name !== m.id ? `${m.name} (${m.id})` : m.id;
+  form.open(t("Quantity across runs"), [
+    { name: "monitor", label: t("Saved monitor (evaluated once per run):"), choices: monitors.map(label), value: label(monitors[0]) },
+  ], values => {
+    const match = monitors.filter(m => label(m) === values.monitor);
+    if (match.length !== 1) throw new Error(t("Pick one of the listed monitors."));
+    workflowCall("run_quantity_table", { studyId: study.id, monitorId: match[0].id });
   });
 });
 document.getElementById("study-refinement")!.addEventListener("click", () => {
