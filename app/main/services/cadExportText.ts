@@ -19,6 +19,11 @@ import type {
 } from "../../../cad/src/entityFacts";
 import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
+import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
+import type { BrepHealthReport } from "../../../cad/src/brepHealthReport";
+import type { PassageAnalysisResult } from "../../../cad/src/passageAnalysisHost";
+import { SIZE_MAX_SENTINEL } from "../../../cad/src/meshOptions";
+import type { QualityGateResult } from "../../../cad/src/meshQualityGate";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
@@ -1715,6 +1720,122 @@ export async function runBom(
     rows: result.rows,
     warnings: [...scadWarnings, ...result.warnings],
   });
+}
+
+export const PRIMITIVE_ROUTE_MESSAGE =
+  "Primitive recognition needs a B-rep source; mesh sources have no analytic surfaces to classify.";
+export const BREP_HEALTH_ROUTE_MESSAGE = "B-rep Health needs a B-rep source; use Mesh Health for a mesh.";
+export const PASSAGES_ROUTE_MESSAGE =
+  "Passage analysis needs a B-rep source; a mesh has no analytic cylinders or planes to measure.";
+export const QUALITY_GATE_NO_MESH_MESSAGE =
+  "Generate a mesh first — the quality gate runs over the last generated mesh.";
+
+/** The sampled self-intersection fact is opt-in and strictly `=== true` (the provider's rule). */
+export function brepHealthOptionsOf(selfIntersection: unknown): { selfIntersection: boolean } {
+  return { selfIntersection: selfIntersection === true };
+}
+
+/** The sentinel "unset" maximum size reads as no cap for passage analysis. */
+export function passagesSizeMaxOf(sizeMax: number): number | null {
+  return sizeMax >= SIZE_MAX_SENTINEL ? null : sizeMax;
+}
+
+/** Effects of the primitive-recognition computation, injected. */
+export interface PrimitiveRecognizeDeps extends OcctPanelDeps {
+  recognizePrimitives: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<PrimitiveReport>;
+}
+
+/** One primitive-recognition request (extracted from cadHost's branch). */
+export async function runPrimitiveRecognize(
+  deps: PrimitiveRecognizeDeps,
+  args: { requestId: string; route: FileRoute | undefined },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, PRIMITIVE_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const report = await deps.recognizePrimitives(src.bytes, src.format, deps.tailOps());
+  deps.post({ type: "primitiveRecognizeResult", requestId: args.requestId, report });
+}
+
+/** Effects of the B-rep-health computation, injected. */
+export interface BrepHealthDeps extends OcctPanelDeps {
+  checkBrepHealth: (
+    bytes: Uint8Array, format: string, ops: EditOp[], options: { selfIntersection: boolean },
+  ) => Promise<BrepHealthReport>;
+  isCurrent: () => boolean;
+}
+
+/**
+ * One B-rep-health request (extracted from cadHost's branch): the epoch is
+ * re-checked after the kernel call, before any post — scad warnings and
+ * then the report, or nothing when the document moved on.
+ */
+export async function runBrepHealth(
+  deps: BrepHealthDeps,
+  args: { requestId: string; route: FileRoute | undefined; selfIntersection?: unknown },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, BREP_HEALTH_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  const report = await deps.checkBrepHealth(src.bytes, src.format, deps.tailOps(), brepHealthOptionsOf(args.selfIntersection));
+  if (!deps.isCurrent()) return;
+  for (const warning of scadWarnings) deps.post({ type: "status", text: warning });
+  deps.post({ type: "brepHealthResult", requestId: args.requestId, report });
+}
+
+/** Effects of the passage-analysis computation, injected. */
+export interface PassagesDeps extends OcctPanelDeps {
+  currentMeshOptions: () => Promise<{ sizeMax: number }>;
+  parts: () => Part[];
+  analyzePassages: (
+    bytes: Uint8Array, format: string, ops: EditOp[],
+    options: { targetCells?: number; sizeMax: number | null; parts: Part[] },
+  ) => Promise<PassageAnalysisResult>;
+  isCurrent: () => boolean;
+}
+
+/**
+ * One passage-analysis request (extracted from cadHost's branch): the
+ * current mesh options supply the size cap (sentinel = none), the epoch is
+ * re-checked after the kernel call, and the result carries the cap used.
+ */
+export async function runPassages(
+  deps: PassagesDeps,
+  args: { requestId: string; route: FileRoute | undefined; targetCells?: number },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, PASSAGES_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  const options = await deps.currentMeshOptions();
+  const sizeMax = passagesSizeMaxOf(options.sizeMax);
+  const report = await deps.analyzePassages(src.bytes, src.format, deps.tailOps(), {
+    targetCells: args.targetCells, sizeMax, parts: deps.parts(),
+  });
+  if (!deps.isCurrent()) return;
+  for (const warning of scadWarnings) deps.post({ type: "status", text: warning });
+  deps.post({ type: "passagesResult", requestId: args.requestId, report, sizeMax });
+}
+
+/** Effects of the FE-mesh quality gate, injected. */
+export interface QualityGateDeps {
+  lastMshText: () => string | null;
+  checkMeshQuality: (text: string, spec: string) => Promise<QualityGateResult>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One quality-gate request (extracted from cadHost's branch): over the last generated mesh. */
+export async function runQualityGate(
+  deps: QualityGateDeps,
+  args: { requestId: string; requireText: string },
+): Promise<void> {
+  const text = deps.lastMshText();
+  if (text === null) throw new Error(QUALITY_GATE_NO_MESH_MESSAGE);
+  const result = await deps.checkMeshQuality(text, args.requireText.trim());
+  deps.post({ type: "qualityGateResult", requestId: args.requestId, result });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runBom, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2119,21 +2119,13 @@ export class CadHost {
 
     if (msg.type === "primitiveRecognizeRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "Primitive recognition needs a B-rep source; mesh sources have no analytic surfaces to classify."
-          );
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const report = await cadCompute.recognizePrimitives(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough)
-        );
-        this.post({ type: "primitiveRecognizeResult", requestId: msg.requestId, report });
+        await runPrimitiveRecognize({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
+          recognizePrimitives: (bytes, format, ops) =>
+            cadCompute.recognizePrimitives(this.runtimePath, bytes, format as OcctSourceFormat, ops),
+        }, { requestId: msg.requestId, route: doc.route });
       } catch (err) {
         this.post({
           type: "primitiveRecognizeError",
@@ -2147,23 +2139,16 @@ export class CadHost {
     if (msg.type === "brepHealthRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error("B-rep Health needs a B-rep source; use Mesh Health for a mesh.");
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        const report = await cadCompute.checkBrepHealth(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+        await runBrepHealth({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
           // cad 3.47.0: the opt-in sampled self-intersection fact (checkbox,
           // session-only, default off). Strictly `=== true` like the provider.
-          { selfIntersection: msg.selfIntersection === true }
-        );
-        if (epoch !== this.epoch) return;
-        for (const warning of scadWarnings) this.post({ type: "status", text: warning });
-        this.post({ type: "brepHealthResult", requestId: msg.requestId, report });
+          checkBrepHealth: (bytes, format, ops, options) =>
+            cadCompute.checkBrepHealth(this.runtimePath, bytes, format as OcctSourceFormat, ops, options),
+          isCurrent: () => epoch === this.epoch,
+        }, { requestId: msg.requestId, route: doc.route, selfIntersection: msg.selfIntersection });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "brepHealthError", requestId: msg.requestId, message: (err as Error).message });
@@ -2176,9 +2161,11 @@ export class CadHost {
       // cad 3.17.0 FE Mesh quality gate, ported message-for-message from
       // provider.ts: meshio++'s checkQuality over the last generated mesh.
       try {
-        if (this.lastMshText === null) throw new Error("Generate a mesh first — the quality gate runs over the last generated mesh.");
-        const result = await cadCompute.checkMeshQuality(this.lastMshText, msg.require.trim());
-        this.post({ type: "qualityGateResult", requestId: msg.requestId, result });
+        await runQualityGate({
+          lastMshText: () => this.lastMshText,
+          checkMeshQuality: (text, spec) => cadCompute.checkMeshQuality(text, spec),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, requireText: msg.require });
       } catch (err) {
         this.post({ type: "qualityGateError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2188,23 +2175,16 @@ export class CadHost {
     if (msg.type === "passagesRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error("Passage analysis needs a B-rep source; a mesh has no analytic cylinders or planes to measure.");
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        const options = this.currentMeshOptions ?? (await readMeshOptions(doc.path));
-        const sizeMax = options.sizeMax >= SIZE_MAX_SENTINEL ? null : options.sizeMax;
-        const report = await cadCompute.analyzePassages(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          { targetCells: msg.targetCells, sizeMax, parts: this.currentParts }
-        );
-        if (epoch !== this.epoch) return;
-        for (const warning of scadWarnings) this.post({ type: "status", text: warning });
-        this.post({ type: "passagesResult", requestId: msg.requestId, report, sizeMax });
+        await runPassages({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
+          currentMeshOptions: async () => this.currentMeshOptions ?? (await readMeshOptions(doc.path)),
+          parts: () => this.currentParts,
+          analyzePassages: (bytes, format, ops, options) =>
+            cadCompute.analyzePassages(this.runtimePath, bytes, format as OcctSourceFormat, ops, options),
+          isCurrent: () => epoch === this.epoch,
+        }, { requestId: msg.requestId, route: doc.route, targetCells: msg.targetCells });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "passagesError", requestId: msg.requestId, message: (err as Error).message });
