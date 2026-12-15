@@ -22,7 +22,11 @@ import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/sr
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
 import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute } from "../../../cad/src/fileRouter";
 import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
-import type { DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
+import type { DrawingSheetOptions, DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
+import type { DimensionSource } from "../../../cad/src/svgSilhouette";
+import type { PaperSize } from "../../../cad/src/drawingSheet";
+import type { LayerDrawSubset } from "../../../cad/src/layersSidecar";
+import type { SectionSpec } from "../../../cad/src/drawingSection";
 import { BREP_FORMATS } from "./cadConfigState";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
@@ -813,6 +817,41 @@ export function meshOpStepText(step: { op: string; applied: boolean; detail: str
 /** Remesh absent-target refusal naming the existing file. */
 export function remeshAlreadyExistsMessage(target: string): string {
   return `MMG always writes new files; choose an unused output path. Already exists: ${target}`;
+}
+
+/**
+ * DrawingSheetOptions assembly: first-angle projection always, optional
+ * layer filter / sections / hole callouts spread only when present (an
+ * absent key and an empty one are different inputs downstream).
+ */
+export function drawingSheetOptionsOf(args: {
+  views: DrawingSheetView[];
+  format: "svg" | "dxf";
+  paper: PaperSize;
+  annotations: DimensionSource[];
+  layerFilter?: LayerDrawSubset[];
+  sections?: SectionSpec[];
+  holeCallouts?: boolean;
+  title: string;
+  date: string;
+}): DrawingSheetOptions {
+  return {
+    views: args.views,
+    format: args.format,
+    paper: args.paper,
+    projection: "first",
+    annotations: args.annotations,
+    ...(args.layerFilter ? { layerFilter: args.layerFilter } : {}),
+    ...(args.sections ? { sections: args.sections } : {}),
+    ...(args.holeCallouts ? { holeCallouts: true } : {}),
+    title: args.title,
+    date: args.date,
+  };
+}
+
+/** The drawing-sheet completion status line. */
+export function drawingSheetStatusText(result: { views: readonly unknown[]; scaleLabel: string }): string {
+  return `Drawing sheet: ${result.views.length} views at ${result.scaleLabel}`;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

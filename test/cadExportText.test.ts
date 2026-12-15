@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
@@ -644,6 +644,36 @@ describe("fit choices, summary and primitive-export gate", () => {
     expect(meshOpStepText({ op: "decimate", applied: true, detail: "ok" })).toBe("Mesh op decimate: ok");
     expect(meshOpStepText({ op: "decimate", applied: false, detail: "nope" })).toBe("Mesh op decimate: skipped — nope");
     expect(remeshAlreadyExistsMessage("/out/x.med")).toContain("Already exists: /out/x.med");
+  });
+});
+
+describe("drawingSheetOptionsOf / status", () => {
+  const base = {
+    views: drawingSheetViews(), format: "svg" as const, paper: "A4" as const,
+    annotations: [], title: "case.step", date: "2026-12-15",
+  };
+
+  it("assembles first-angle options, omitting absent optionals", () => {
+    const opts = drawingSheetOptionsOf(base);
+    expect(opts).toMatchObject({ format: "svg", paper: "A4", projection: "first", title: "case.step", date: "2026-12-15" });
+    expect(opts).not.toHaveProperty("layerFilter");
+    expect(opts).not.toHaveProperty("sections");
+    expect(opts).not.toHaveProperty("holeCallouts");
+    expect(opts.views).toHaveLength(4);
+  });
+
+  it("spreads layer filter, sections and hole callouts only when present", () => {
+    const layerFilter = [{ layerId: "l1", entityIds: [] }] as never;
+    const sections = sheetSectionOf({ labelText: "A", view: "front", normal: [1, 0, 0], offset: 0 });
+    const opts = drawingSheetOptionsOf({ ...base, layerFilter, sections, holeCallouts: true });
+    expect(opts.layerFilter).toBe(layerFilter);
+    expect(opts.sections).toBe(sections);
+    expect(opts.holeCallouts).toBe(true);
+    expect(drawingSheetOptionsOf({ ...base, holeCallouts: false })).not.toHaveProperty("holeCallouts");
+  });
+
+  it("renders the completion status from the result", () => {
+    expect(drawingSheetStatusText({ views: [{}, {}, {}, {}], scaleLabel: "1:2" })).toBe("Drawing sheet: 4 views at 1:2");
   });
 });
 
