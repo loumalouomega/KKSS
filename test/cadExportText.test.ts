@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
+import type { MeshSweepOutcome } from "../cad/src/meshSweep";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
 import type { Layer } from "../cad/src/protocol";
 import type { FitMeshToCadReport } from "../cad/src/meshFitCad";
@@ -15,6 +16,7 @@ import { DISPLAY_UNITS, UNIT_LABELS } from "../cad/src/lengthUnits";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
 import type { MeshResult } from "../cad/src/gmshService";
+import type { MeshOptions } from "../cad/src/meshOptions";
 
 const join = (...parts: string[]) => path.join(...parts);
 
@@ -820,6 +822,66 @@ describe("runMeshingExport", () => {
     const { deps, events } = fakeDeps({ resolveInput: async () => undefined });
     await expect(runMeshingExport(deps, { ...args, target: "msh" })).rejects.toThrow("No mesh geometry available: missing STL data.");
     expect(events).toEqual([]);
+  });
+});
+
+describe("runMeshingSweepBody", () => {
+  const meshResult = {
+    positions: new Float32Array(), indices: new Uint32Array(), edges: new Uint32Array(),
+    elementGroups: [], nodeCount: 1, elementCount: 1, mshText: "MSH", engineUsed: "gmsh", warnings: [], conformalApplied: false,
+  } as unknown as MeshResult;
+
+  function fakeSweepDeps(over: Partial<Parameters<typeof runMeshingSweepBody>[0]> = {}) {
+    const events: string[] = [];
+    const deps = {
+      resolveInput: async () => { events.push("input"); return { kind: "brep" } as never; },
+      resolvePartsAndOptions: async () => { events.push("parts"); return { parts: [], options: { sizeMin: 2, sizeMax: 2 } as never }; },
+      generate: async () => { events.push("generate"); return meshResult; },
+      runSweep: async (_sizes: number[], _o: MeshOptions, generate: (o: MeshOptions) => Promise<MeshResult>, hooks: {
+        warnings: string[]; isCancelled: () => boolean;
+        onRunStart: (i: number, s: number) => void;
+        writeOutputs?: (size: number, o: MeshOptions, r: MeshResult) => Promise<string[]>;
+      }) => {
+        events.push("sweep");
+        hooks.onRunStart(0, 2);
+        hooks.onRunStart(1, 1);
+        if (hooks.writeOutputs) await hooks.writeOutputs(2, {} as never, meshResult);
+        hooks.warnings.push("w1");
+        return { runs: [{ size: 2, status: "ok", nodeCount: 1, elementCount: 1, elapsedMs: 1 }], cancelled: false } as unknown as MeshSweepOutcome;
+      },
+      writeFile: async (p: string) => { events.push(`write:${p}`); },
+      isJobCancelled: () => false,
+      post: (m: { type: string }) => events.push(`post:${m.type}`),
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("runs sizes through the loop with per-run status and optional writes", async () => {
+    const { deps, events } = fakeSweepDeps();
+    const done = await runMeshingSweepBody(deps, { sizes: [2, 1], outputDir: "/out", docPath: "/models/case.stp" });
+    expect(done.outputDir).toBe("/out");
+    expect(done.warnings).toEqual(["w1"]);
+    expect(done.outcome.runs).toHaveLength(1);
+    expect(events).toContain("post:status");
+    expect(events.some((e) => e.startsWith("write:/out/case-2.0.msh") || e.includes("case"))).toBe(true);
+  });
+
+  it("without an output folder, writes nothing and reports null", async () => {
+    const { deps, events } = fakeSweepDeps();
+    const done = await runMeshingSweepBody(deps, { sizes: [2], docPath: "/models/case.stp" });
+    expect(done.outputDir).toBeNull();
+    expect(events.some((e) => e.startsWith("write:"))).toBe(false);
+  });
+
+  it("missing geometry throws before the sweep runs", async () => {
+    const { deps, events } = fakeSweepDeps({ resolveInput: async () => undefined });
+    await expect(runMeshingSweepBody(deps, { sizes: [2], docPath: "/m.stp" })).rejects.toThrow("No mesh geometry available: missing STL data.");
+    expect(events).toEqual([]);
+  });
+
+  it("formats the per-run status line", () => {
+    expect(sweepRunStartText(0, 2.5, 4)).toBe("Sweep: meshing at size 2.5 (1/4)…");
   });
 });
 

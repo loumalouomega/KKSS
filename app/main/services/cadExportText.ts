@@ -13,7 +13,7 @@ import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } f
 import type { BRepResult } from "../../../cad/src/occtService";
 import type { OpOutcome } from "../../../cad/src/editOps";
 import type { OpBucket } from "../../../cad/src/opBuckets";
-import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
+import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
 import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
 import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
@@ -1083,6 +1083,75 @@ export async function runMeshingExport(
   // Pre → post sync: a written mesh may be openable in post mode. The
   // router (in index.ts) decides whether this format actually is.
   if (savedPath) deps.onMeshExported(savedPath);
+}
+
+/** Per-run status line while a mesh sweep sizes through its list. */
+export function sweepRunStartText(index: number, size: number, total: number): string {
+  return `Sweep: meshing at size ${size} (${index + 1}/${total})…`;
+}
+
+export interface MeshingSweepBodyDeps {
+  resolveInput: () => Promise<MeshGenerationInput | undefined>;
+  resolvePartsAndOptions: (input: MeshGenerationInput) => Promise<{ parts: Part[]; options: MeshOptions }>;
+  generate: (runOptions: MeshOptions, input: MeshGenerationInput, parts: Part[]) => Promise<MeshResult>;
+  runSweep: (
+    sizes: number[],
+    options: MeshOptions,
+    generate: (runOptions: MeshOptions) => Promise<MeshResult>,
+    hooks: {
+      warnings: string[];
+      isCancelled: () => boolean;
+      onRunStart: (index: number, size: number) => void;
+      writeOutputs?: (size: number, runOptions: MeshOptions, result: MeshResult) => Promise<string[]>;
+    },
+  ) => Promise<MeshSweepOutcome>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  isJobCancelled: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+export interface MeshingSweepCompleted {
+  outcome: MeshSweepOutcome;
+  warnings: string[];
+  outputDir: string | null;
+}
+
+/**
+ * The sweep job body (inside cadHost's runOwnedJob): resolve input and
+ * parts/options, run each size through the sweep loop posting per-run
+ * status, optionally writing each run's .msh beside the chosen folder.
+ * Missing geometry throws the shared meshing sentence; the caller's catch
+ * turns a cancelled job with rows into the partial result.
+ */
+export async function runMeshingSweepBody(
+  deps: MeshingSweepBodyDeps,
+  args: { sizes: number[]; outputDir?: string; docPath: string },
+): Promise<MeshingSweepCompleted> {
+  const input = await deps.resolveInput();
+  if (!input) throw new Error("No mesh geometry available: missing STL data.");
+  const { parts, options } = await deps.resolvePartsAndOptions(input);
+  const warnings: string[] = [];
+  const baseName = baseStemOf(args.docPath);
+  const outcome = await deps.runSweep(
+    args.sizes,
+    options,
+    (runOptions) => deps.generate(runOptions, input, parts),
+    {
+      warnings,
+      isCancelled: deps.isJobCancelled,
+      onRunStart: (index, size) => {
+        deps.post({ type: "status", text: sweepRunStartText(index, size, args.sizes.length) });
+      },
+      writeOutputs: args.outputDir
+        ? async (size, _runOptions, result) => {
+            const target = path.join(args.outputDir!, sweepOutputName(baseName, size, "msh"));
+            await deps.writeFile(target, Buffer.from(result.mshText, "utf8"));
+            return [target];
+          }
+        : undefined,
+    },
+  );
+  return { outcome, warnings, outputDir: args.outputDir ?? null };
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

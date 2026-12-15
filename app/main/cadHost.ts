@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1790,35 +1790,18 @@ export class CadHost {
         }
 
         await runOwnedJob({ ownerId: doc.path, requestId: msg.requestId, label: "Mesh sweep" }, async () => {
-          const isJobCancelled = () => {
-            const state = jobStatus(doc.path, msg.requestId)?.state;
-            return state === "cancelling" || state === "cancelled";
-          };
-          const input = await this.resolveMeshInput(msg.stl);
-          if (!input) throw new Error("No mesh geometry available: missing STL data.");
-          const { parts, options } = await this.resolveMeshPartsAndOptions(input, msg.options);
-          const warnings: string[] = [];
-          const baseName = baseStemOf(doc.path);
-          const outcome = await runCadMeshSweep(
-            sizes,
-            options,
-            (runOptions) => cadCompute.generateMesh(this.runtimePath, input, runOptions, parts),
-            {
-              warnings,
-              isCancelled: isJobCancelled,
-              onRunStart: (index, size) => {
-                this.post({ type: "status", text: `Sweep: meshing at size ${size} (${index + 1}/${sizes.length})…` });
-              },
-              writeOutputs: outputDir
-                ? async (size, _runOptions, result) => {
-                    const target = path.join(outputDir!, sweepOutputName(baseName, size, "msh"));
-                    await fs.writeFile(target, Buffer.from(result.mshText, "utf8"));
-                    return [target];
-                  }
-              : undefined,
-            }
-          );
-          completedSweep = { outcome, warnings, outputDir: outputDir ?? null };
+          completedSweep = await runMeshingSweepBody({
+            resolveInput: () => this.resolveMeshInput(msg.stl),
+            resolvePartsAndOptions: (input) => this.resolveMeshPartsAndOptions(input, msg.options),
+            generate: (runOptions, input, parts) => cadCompute.generateMesh(this.runtimePath, input, runOptions, parts),
+            runSweep: (runSizes, runOptions, generate, hooks) => runCadMeshSweep(runSizes, runOptions, generate, hooks),
+            writeFile: (file, bytes) => fs.writeFile(file, bytes),
+            isJobCancelled: () => {
+              const state = jobStatus(doc.path, msg.requestId)?.state;
+              return state === "cancelling" || state === "cancelled";
+            },
+            post: (message) => this.post(message),
+          }, { sizes, outputDir, docPath: doc.path });
         });
         if (completedSweep) {
           this.post(meshSweepResultMessage(msg.requestId, completedSweep.outcome, completedSweep.outcome.cancelled, completedSweep.warnings, completedSweep.outputDir));
