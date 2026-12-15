@@ -70,3 +70,45 @@ export function screenSurface(state: ScreenState): SurfaceRef {
 export function editSurface(focused: SurfaceRef | undefined, state: ScreenState): SurfaceRef {
   return focused && focused.kind !== "shell" && focused.kind !== "tabs" && surfaceOnScreen(focused, state) ? focused : screenSurface(state);
 }
+
+/** The mesh history facts the Edit menu reads (MeshHost.historyState, structurally). */
+export interface MeshHistoryLike {
+  editable: boolean;
+  canUndo: boolean;
+  canRedo: boolean;
+  undoLabel?: string;
+  redoLabel?: string;
+}
+
+/**
+ * What the Edit menu's Undo/Redo should say (extracted from index.ts's
+ * editMenuState): a focused mesh tab that is not text-editable drives its
+ * viewer's reported history; a CAD tab stays enabled (no report exists);
+ * every other surface — including a mesh tab being text-edited — is native.
+ */
+export function editMenuStateOf(
+  focused: SurfaceRef | undefined,
+  state: ScreenState,
+  meshHistoryOf: (tabId: string) => MeshHistoryLike | undefined,
+): import("./editMenu").EditMenuHistoryState {
+  const ref = editSurface(focused, state);
+  if (ref?.kind === "tab" && ref.mode === "mesh" && ref.tabId) {
+    const h = meshHistoryOf(ref.tabId);
+    if (h && !h.editable) {
+      return {
+        route: "mesh",
+        canUndo: h.canUndo,
+        canRedo: h.canRedo,
+        ...(h.undoLabel ? { undoLabel: h.undoLabel } : {}),
+        ...(h.redoLabel ? { redoLabel: h.redoLabel } : {}),
+      };
+    }
+  }
+  if (ref?.kind === "tab" && ref.mode === "cad") return { route: "cad", canUndo: true, canRedo: true };
+  return { route: "native", canUndo: true, canRedo: true };
+}
+
+/** The rebuild fingerprint for a menu state (JSON of the state, as index.ts gated it). */
+export function historyFingerprintOf(state: import("./editMenu").EditMenuHistoryState): string {
+  return JSON.stringify(state);
+}

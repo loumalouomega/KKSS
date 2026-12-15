@@ -25,7 +25,7 @@ import { RunManager } from "../../mesh/src/runManager";
 import { RecentMeshStore } from "../../mesh/src/recentMeshes";
 import { installMenu } from "./menu";
 import type { EditMenuHistoryState } from "./services/editMenu";
-import { editSurface, type ScreenState } from "./services/editSurface";
+import { editMenuStateOf, editSurface, historyFingerprintOf, type ScreenState } from "./services/editSurface";
 import { modeForFile, modeForViewType, unsupportedSuffix } from "./router";
 import { DOCS_URL } from "./urls";
 import { osNotify } from "./services/osNotify";
@@ -52,10 +52,10 @@ import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
-import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
+import { runConfirmDiscardTab, runOpenFile, runReportUnsupported } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
-import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
+import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
 import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
@@ -559,19 +559,21 @@ function pushProjectRoot(): void {
 
 /** File ▸ Open Folder… / the toolbar chip / the home screen's Change. */
 async function chooseProjectRoot(): Promise<void> {
-  const picked = await showOpenDialog({
-    title: t("Choose Project Root"),
-    openLabel: t("Use as project root"),
-    canSelectFolders: true,
-    defaultPath: projectRoot.effective(),
+  await runChooseProjectRoot({
+    pickFolder: async () => {
+      const picked = await showOpenDialog({
+        title: t("Choose Project Root"),
+        openLabel: t("Use as project root"),
+        canSelectFolders: true,
+        defaultPath: projectRoot.effective(),
+      });
+      return picked?.[0];
+    },
+    setRoot: (dir) => projectRoot.set(dir),
+    terminalVisible: () => main?.terminalVisible() ?? false,
+    toastNextShell: () =>
+      toast("info", t("Project root set — the terminal picks it up on its next shell.")),
   });
-  if (!picked?.[0]) return;
-  projectRoot.set(picked[0]);
-  // The pty reads its cwd once, at spawn, and cannot be redirected afterwards —
-  // so say what actually happens instead of letting it look ignored.
-  if (main?.terminalVisible()) {
-    toast("info", t("Project root set — the terminal picks it up on its next shell."));
-  }
 }
 
 /** Persisted interface-scale (shared across launches). */
@@ -684,18 +686,16 @@ function shellToast(kind: "info" | "warning" | "error", text: string, action?: T
  *  listed. Several files at once (a multi-file launch) are summed up as one
  *  toast naming the first. Undefined entries are ignored. */
 function reportUnsupported(...files: (string | undefined)[]): void {
-  const named = files.filter((file): file is string => !!file);
-  if (!named.length) return;
-  const name = path.basename(named[0]);
-  const suffix = unsupportedSuffix(named[0]);
-  let text = suffix
-    ? t("Can't open {0}: KKSS doesn't read \"{1}\" files.", {0: name, 1: suffix})
-    : t("Can't open {0}: it has no file extension, so its format can't be told.", {0: name});
-  if (named.length > 1) text += " " + t("{0} other files were also skipped.", {0: String(named.length - 1)});
-  shellToast("warning", text, {
-    label: t("Supported formats"),
-    run: () => void shell.openExternal(`${DOCS_URL}guide/file-formats#which-mode-opens-what`),
-  });
+  runReportUnsupported({
+    toastWarning: (text, actionLabel, run) => shellToast("warning", text, { label: actionLabel, run }),
+    texts: () => ({
+      withSuffix: (name, suffix) => t("Can't open {0}: KKSS doesn't read \"{1}\" files.", { 0: name, 1: suffix }),
+      noExtension: (name) => t("Can't open {0}: it has no file extension, so its format can't be told.", { 0: name }),
+      alsoSkipped: (count) => t("{0} other files were also skipped.", { 0: String(count) }),
+      supportedFormats: t("Supported formats"),
+    }),
+    openFormatsGuide: () => void shell.openExternal(`${DOCS_URL}guide/file-formats#which-mode-opens-what`),
+  }, files);
 }
 
 /** A **Show** button for a view-related toast: focuses the tab (or screen) the toast is about.
@@ -963,24 +963,7 @@ function screenState(): ScreenState {
  * mis-route.
  */
 function editMenuState(): EditMenuHistoryState {
-  const ref = editSurface(focusedViewRef, screenState());
-  if (ref?.kind === "tab" && ref.mode === "mesh" && ref.tabId) {
-    const host = meshHosts.get(ref.tabId);
-    if (host) {
-      const h = host.historyState();
-      if (!h.editable) {
-        return {
-          route: "mesh",
-          canUndo: h.canUndo,
-          canRedo: h.canRedo,
-          ...(h.undoLabel ? { undoLabel: h.undoLabel } : {}),
-          ...(h.redoLabel ? { redoLabel: h.redoLabel } : {}),
-        };
-      }
-    }
-  }
-  if (ref?.kind === "tab" && ref.mode === "cad") return { route: "cad", canUndo: true, canRedo: true };
-  return { route: "native", canUndo: true, canRedo: true };
+  return editMenuStateOf(focusedViewRef, screenState(), (tabId) => meshHosts.get(tabId)?.historyState());
 }
 
 /** Fingerprint-gated menu rebuild: focus events, `historyState` reports and the
@@ -988,7 +971,7 @@ function editMenuState(): EditMenuHistoryState {
  *  changed rebuilds the (whole, static) template. */
 let lastHistoryFingerprint: string | undefined;
 function refreshHistoryMenuItems(): void {
-  const fp = JSON.stringify(editMenuState());
+  const fp = historyFingerprintOf(editMenuState());
   if (fp === lastHistoryFingerprint) return;
   lastHistoryFingerprint = fp;
   refreshMenu();

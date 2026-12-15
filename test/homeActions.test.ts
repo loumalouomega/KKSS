@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  homeRecentEntries, projectRootPayloadOf, recoveryInfoOf, recoveryKeyOf, runCheckSimulationEnvironment, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart,
-  type CheckEnvironmentDeps, type InstallKratosSolverDeps, type PushRecoveryDeps, type RestoreRecoveryDeps, type WizardStartDeps,
+  homeRecentEntries, projectRootPayloadOf, recoveryInfoOf, recoveryKeyOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart,
+  type CheckEnvironmentDeps, type ChooseProjectRootDeps, type InstallKratosSolverDeps, type PushRecoveryDeps, type RestoreRecoveryDeps, type WizardStartDeps,
 } from "../app/main/services/homeActions";
 import type { ListedRecovery } from "../app/main/services/recoveryCore";
 import type { HomeToWebview } from "../app/main/ipc";
@@ -277,6 +277,36 @@ describe("recovery listing + restore + project root", () => {
   it("projectRootPayloadOf shows only an explicit root", () => {
     expect(projectRootPayloadOf(undefined, "/home/u")).toEqual({ type: "projectRoot", path: null, label: null, display: null });
     expect(projectRootPayloadOf("/home/u/proj", "/home/u")).toMatchObject({ path: "/home/u/proj", label: "proj" });
+  });
+});
+
+describe("runChooseProjectRoot", () => {
+  function fakeChooseDeps(over: Partial<ChooseProjectRootDeps> = {}) {
+    const events: string[] = [];
+    const deps: ChooseProjectRootDeps = {
+      pickFolder: async () => { events.push("pick"); return "/proj"; },
+      setRoot: (p) => { events.push(`set:${p}`); },
+      terminalVisible: () => false,
+      toastNextShell: () => { events.push("toast"); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("sets the picked root; toasts only when the terminal is showing", async () => {
+    const hidden = fakeChooseDeps();
+    await runChooseProjectRoot(hidden.deps);
+    expect(hidden.events).toEqual(["pick", "set:/proj"]);
+
+    const shown = fakeChooseDeps({ terminalVisible: () => true });
+    await runChooseProjectRoot(shown.deps);
+    expect(shown.events).toEqual(["pick", "set:/proj", "toast"]);
+  });
+
+  it("declined pick changes nothing", async () => {
+    const { deps, events } = fakeChooseDeps({ pickFolder: async () => undefined });
+    await runChooseProjectRoot(deps);
+    expect(events).toEqual([]);
   });
 });
 

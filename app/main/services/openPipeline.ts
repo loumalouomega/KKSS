@@ -7,6 +7,7 @@
  * The queue itself lives in `documentReplacement.ts`.
  */
 import * as path from "node:path";
+import { unsupportedSuffix } from "../router";
 
 export type OpenMode = "cad" | "mesh";
 
@@ -150,4 +151,34 @@ export async function runConfirmDiscardTab<H extends OpenFileHostLike>(
     }
   }
   return true;
+}
+
+/** Effects of the unsupported-file warning, injected (texts stay caller-side for i18n). */
+export interface ReportUnsupportedDeps {
+  toastWarning: (text: string, actionLabel: string, run: () => void) => void;
+  texts: () => {
+    withSuffix: (name: string, suffix: string) => string;
+    noExtension: (name: string) => string;
+    alsoSkipped: (count: number) => string;
+    supportedFormats: string;
+  };
+  openFormatsGuide: () => void;
+}
+
+/**
+ * Warn about unopenable launch files (extracted from index.ts's
+ * reportUnsupported): name the first file and its longest-suffix
+ * extension (never the last dot), count the rest as skipped, and offer
+ * the Supported formats guide. An existing file only — missing paths
+ * never reach here.
+ */
+export function runReportUnsupported(deps: ReportUnsupportedDeps, files: readonly (string | undefined)[]): void {
+  const named = files.filter((file): file is string => !!file);
+  if (!named.length) return;
+  const name = path.basename(named[0]);
+  const suffix = unsupportedSuffix(named[0]);
+  const texts = deps.texts();
+  let text = suffix ? texts.withSuffix(name, suffix) : texts.noExtension(name);
+  if (named.length > 1) text += " " + texts.alsoSkipped(named.length - 1);
+  deps.toastWarning(text, texts.supportedFormats, () => deps.openFormatsGuide());
 }

@@ -281,3 +281,29 @@ export function projectRootPayloadOf(root: string | undefined, homeDir: string):
     display: root ? abbreviateHome(root, homeDir) : null,
   };
 }
+
+/** Effects of choosing a project root, injected. */
+export interface ChooseProjectRootDeps {
+  pickFolder: () => Promise<string | undefined>;
+  setRoot: (path: string) => void;
+  terminalVisible: () => boolean;
+  toastNextShell: () => void;
+}
+
+/**
+ * File ▸ Open Folder… / the toolbar chip / Home's Change (extracted from
+ * index.ts's chooseProjectRoot): pick, set, re-push. The pty reads its
+ * cwd once at spawn and cannot be redirected, so when the terminal is
+ * showing the root change toasts what actually happens instead of
+ * looking ignored.
+ */
+export async function runChooseProjectRoot(deps: ChooseProjectRootDeps): Promise<void> {
+  const picked = await deps.pickFolder();
+  if (!picked) return;
+  // setRoot re-pushes the chip/Home payload through the root store's own
+  // change subscription (index.ts), so no explicit push here.
+  deps.setRoot(picked);
+  if (deps.terminalVisible()) {
+    deps.toastNextShell();
+  }
+}

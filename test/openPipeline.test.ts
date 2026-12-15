@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { documentReplacementQueue } from "../app/main/services/documentReplacement";
-import { runConfirmDiscardTab, runOpenFile, type RunOpenFileDeps } from "../app/main/services/openPipeline";
+import { runConfirmDiscardTab, runOpenFile, runReportUnsupported, type ReportUnsupportedDeps, type RunOpenFileDeps } from "../app/main/services/openPipeline";
 
 interface FakeHost {
   currentFile?: string;
@@ -175,5 +175,41 @@ describe("runConfirmDiscardTab", () => {
     const { base, events } = fakeDiscardDeps();
     await runConfirmDiscardTab(base as never, {});
     expect(events[0]).toContain("Save changes to this document?");
+  });
+});
+
+describe("runReportUnsupported", () => {
+  function fakeUnsupportedDeps() {
+    const events: string[] = [];
+    let guideRun: (() => void) | undefined;
+    const deps: ReportUnsupportedDeps = {
+      toastWarning: (text, label, run) => { events.push(`toast:${text}|${label}`); guideRun = run; },
+      texts: () => ({
+        withSuffix: (name, suffix) => `Can't open ${name}: no "${suffix}" files.`,
+        noExtension: (name) => `Can't open ${name}: no extension.`,
+        alsoSkipped: (n) => `${n} other files were also skipped.`,
+        supportedFormats: "Supported formats",
+      }),
+      openFormatsGuide: () => { events.push("guide"); },
+    };
+    return { deps, events, clickGuide: () => guideRun?.() };
+  }
+
+  it("names the first file with its longest suffix and counts the rest", () => {
+    const { deps, events, clickGuide } = fakeUnsupportedDeps();
+    runReportUnsupported(deps, ["/m/case.post.xyz", "/m/other.abc", undefined]);
+    expect(events).toEqual(['toast:Can\'t open case.post.xyz: no ".xyz" files. 1 other files were also skipped.|Supported formats']);
+    clickGuide();
+    expect(events).toContain("guide");
+  });
+
+  it("extensionless files get the no-extension sentence; empty lists are silent", () => {
+    const { deps, events } = fakeUnsupportedDeps();
+    runReportUnsupported(deps, ["/m/README"]);
+    expect(events).toEqual(["toast:Can't open README: no extension.|Supported formats"]);
+
+    const empty = fakeUnsupportedDeps();
+    runReportUnsupported(empty.deps, [undefined, undefined]);
+    expect(empty.events).toEqual([]);
   });
 });
