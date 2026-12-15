@@ -647,6 +647,79 @@ def _clipped_area(points, values):
     return abs(area) / 2
 
 
+def verify_shake_table(directory):
+    """Shake-table sweep: modal response peak, amplification and static limit.
+
+    The generated case composes an eigen pre-stage and a modal harmonic stage
+    on the shared model part; the harmonic stage writes vtk_output_harmonic,
+    one frame per angular-frequency step TIME = 2*pi*f (the strategy compares
+    lambda - TIME^2). Checks: the response peak sits at the vertical-bending
+    eigenfrequency within one sweep step; the peak amplification over the
+    static deflection under the same acceleration matches 1/(2*zeta) for the
+    stiffness-proportional Rayleigh damping at that mode; and the lowest
+    frequency response approaches the static deflection.
+    """
+    directory = pathlib.Path(directory)
+    recipe = json.loads((directory / 'recipe.json').read_text())
+    spec = recipe['shakeTable']
+    beta = float(recipe['problem']['rayleighBeta'])
+    checks = {}
+
+    def check(name, value, limit):
+        assert math.isfinite(value) and value <= limit, f'{name}: {value} > {limit}'
+        checks[name] = {'measured': value, 'maximum': limit}
+
+    log = (directory / 'solver.log').read_text()
+    found = re.findall(r'Eigenvalues = \[(.*?)\]', log)
+    assert found, 'solver.log carries no eigenvalue list (Eigenvalues = [...])'
+    eigenvalues = sorted(float(x) for x in found[-1].replace(',', ' ').split())
+    assert len(eigenvalues) >= 2, 'eigen pre-stage computed fewer than two modes'
+    freqs = [math.sqrt(lam) / (2 * math.pi) for lam in eigenvalues]
+    f_vertical_meas = freqs[1]
+    check('eigenfrequency_2_relative_error', abs(f_vertical_meas - spec['fVerticalHz']) / spec['fVerticalHz'], 0.05)
+    checks['eigenfrequency_2_Hz'] = f_vertical_meas
+
+    files = sorted((directory / 'vtk_output_harmonic').glob('*.vtk'), key=lambda p: int(p.stem.rsplit('_', 1)[1]))
+    assert files, 'No harmonic-stage results (vtk_output_harmonic)'
+    f_min, f_max, points = spec['frequencyMinHz'], spec['frequencyMaxHz'], spec['frequencyPoints']
+    step_hz = (f_max - f_min) / (points - 1)
+    amps = []
+    nodes = elements = 0
+    fields = {}
+    for file in files:
+        p, cells, fields = vtk(file)
+        nodes, elements = len(p), len(cells)
+        amps.append(max(math.sqrt(v[0] ** 2 + v[1] ** 2 + v[2] ** 2) for v in fields['DISPLACEMENT']))
+    frame_hz = [f_min + (i + 1) * step_hz for i in range(len(files))]
+    peak_i = max(range(len(amps)), key=lambda i: amps[i])
+    peak_hz, peak_amp = frame_hz[peak_i], amps[peak_i]
+
+    length = spec['lengthMm'] / 1000
+    width = spec['widthMm'] / 1000
+    height = spec['heightMm'] / 1000
+    young, density = 210000000000.0, 7850.0
+    accel = spec['amplitudeG'] * 9.80665
+    uniform_load = density * (width * height) * accel
+    inertia = width * height ** 3 / 12
+    static = uniform_load * length ** 4 / (8 * young * inertia)
+    omega2 = 2 * math.pi * f_vertical_meas
+    zeta = beta * omega2 / 2
+    expected_amp = 1 / (2 * zeta)
+
+    check('peak_frequency_relative_error', abs(peak_hz - f_vertical_meas) / f_vertical_meas, 0.05)
+    check('amplification_ratio_error', abs((peak_amp / static) / expected_amp - 1), 0.35)
+    check('low_frequency_static_ratio_error', abs(amps[0] / static - 1), 0.35)
+    checks['peak_frequency_Hz'] = peak_hz
+    checks['peak_amplitude_m'] = peak_amp
+    checks['static_deflection_m'] = static
+    checks['amplification_over_static'] = peak_amp / static
+    checks['expected_amplification'] = expected_amp
+    checks['damping_ratio_at_mode_2'] = zeta
+    return {'case': 'shake-table', 'python': platform.python_version(), 'kratos': importlib.metadata.version('KratosMultiphysics'),
+            'threads': 2, 'nodes': nodes, 'elements': elements, 'fields': list(fields),
+            'result': str(files[-1].relative_to(directory)), 'frames': len(files), 'checks': checks}
+
+
 def verify_two_fluids(directory):
     """Dam-break column under gravity: the level set, the front and the outlet.
 
@@ -832,6 +905,8 @@ def _verify(case, directory):
         return verify_two_fluids(directory)
     if case == 'wind-tunnel':
         return verify_wind_tunnel(directory)
+    if case == 'shake-table':
+        return verify_shake_table(directory)
     directory = pathlib.Path(directory)
     parameters = json.loads((directory / 'ProjectParameters.json').read_text())
     files = sorted((directory / 'vtk_output').glob('*.vtk'), key=lambda p: int(p.stem.rsplit('_', 1)[1]))
@@ -1080,6 +1155,10 @@ _PRESSURE = 'A flow past an obstacle needs a pressure difference to drive it; a 
 LIMIT_REASONS = {
     'beam_displacement_relative_error': 'Euler-Bernoulli theory ignores shear and the 3D clamped end, so a short 4 x 5 x 18 mm solid cannot match it exactly; 25 % still separates the right physics from a wrong load, support or modulus.',
     'tip_deflection_relative_error': 'The two-arm frame formula neglects shear deformation and treats the solid 20x20 mm corner block as a frame joint (which stiffens the real bracket), together worth tens of percent on these stubby arms; 35 % still separates the right load path from a wrong support, load or modulus — the coarse cycle sits far outside it.',
+    'peak_frequency_relative_error': 'The sweep steps are about 517 Hz (4 % of the mode), so the sampled peak can sit at most about one step from the eigenfrequency; 5 % still separates the right mode from its neighbour 20 % away.',
+    'eigenfrequency_2_relative_error': 'The pre-stage eigenvalue must reproduce the eigen tutorial\u2019s vertical-bending frequency on this mesh (same geometry and mesh settings); 5 % bounds eigensolver tolerance.',
+    'amplification_ratio_error': 'The sampled peak misses the exact resonance by up to half a sweep step and the modal basis truncates at 20 modes, together worth tens of percent against 1/(2*zeta); 35 % still separates the set damping from none (peak limited only by step offset, ~2x too high) or double.',
+    'low_frequency_static_ratio_error': 'At 0.1x the mode frequency the dynamic amplification is 1/(1-r^2) = 1.01 with the other modes contributing their quasi-static share; 35 % bounds modal truncation of the residual flexibility.',
     'corner_refinement_factor': 'Error-driven adaptation must concentrate elements at the re-entrant corner: the smallest corner element at least 2.5x finer than the coarse cycle proves the indicator drove refinement there, not uniform growth.',
     'deflection_change_ratio': 'Successive cycle changes must shrink as the mesh converges: a growing change means the adaptation is not converging the quantity.',
     'peak_stress_growth_factor': 'The re-entrant corner is a stress singularity, so the recovered peak von Mises stress must not decrease under refinement; growth confirms the corner field is being captured rather than smoothed away.',

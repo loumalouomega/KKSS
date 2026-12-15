@@ -160,6 +160,40 @@ export const cases = [
     timeout: 900000,
   },
   {
+    // Shake-table sweep (roadmap item 46): the eigen tutorial's cantilever
+    // under 1 g base excitation along Z. A single-stage modal harmonic case:
+    // generation composes the eigen pre-stage on the shared model part (the
+    // modal strategy superposes modes it does not compute itself), maps the
+    // sweep to TIME as omega = 2*pi*f, and loads every node's lumped mass.
+    // Damping is stiffness-proportional Rayleigh beta set for zeta = 2 % at
+    // the vertical-bending mode (12831 Hz, from the eigen tutorial's
+    // verification record); verify.py checks the peak against that mode, the
+    // amplification against 1/(2*zeta), and the low-frequency response
+    // against the static deflection under the same acceleration.
+    id: 'shake-table', title: 'Shake-table sweep of a cantilever', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-shake.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    shakeTable: {
+      frequencyMinHz: 1070, frequencyMaxHz: 16049, frequencyPoints: 30,
+      fLateralHz: 10699.367870276254, fVerticalHz: 12831.106651663093,
+      lengthMm: 18, widthMm: 4, heightMm: 5, amplitudeG: 1,
+    },
+    problem: {
+      solverType: 'harmonic_analysis', harmonicType: 'modal', harmonicDamping: false,
+      rayleighAlpha: 0, rayleighBeta: 4.961e-7, echoLevel: 1,
+    },
+    assignments: [
+      assignment('parts', 'Solid'),
+      assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }),
+      assignment('baseExcitation', 'Support', { axis: 'z', amplitude: 1, amplitudeUnit: 'g', frequencyMin: 1070, frequencyMax: 16049, frequencyPoints: 30, density: 7850 }),
+    ],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
+    timeout: 900000,
+  },
+  {
     // Item 45: the scaled block bar clamped at BOTH ends and heated uniformly
     // by 50 K. Exact interior stress is uniaxial sigma = -E*alpha*dT; the
     // fully fixed ends add triaxial constraint decaying from the faces.

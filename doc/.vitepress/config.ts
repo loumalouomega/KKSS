@@ -85,6 +85,7 @@ export default defineConfig({
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
+              { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },
               { text: 'Thermal Stress: Clamped Bar', link: '/guide/tutorial-thermal-stress-clamped' },
               { text: 'Thermal Stress: Free Expansion', link: '/guide/tutorial-thermal-stress-free' },
               { text: 'Bimetal Strip', link: '/guide/tutorial-thermal-stress-bimetal' },

@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "source": "cantilever-shake.stp",
+  "parts": [
+    {
+      "id": "00eaf98b-23dd-4dcd-922f-57250710355e",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "fb01477b-79ed-4b66-95f7-f8d628fb7ace",
+      "name": "Support",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

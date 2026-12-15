@@ -68,6 +68,10 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | rans | `drag_vs_momentum_relative_error` | 0.117391 | ≤ 0.15 | 10.4.3 | 654 nodes / 1202 cells |
 | rans | `near_wake_velocity_deficit_m_per_s` | 1.33046 | ≥ 0.025 | 10.4.3 | 654 nodes / 1202 cells |
 | rans | `pressure_range_Pa` | 1.419605 | ≥ 0.05 | 10.4.3 | 654 nodes / 1202 cells |
+| shake-table | `eigenfrequency_2_relative_error` | 0 | ≤ 0.05 | 10.4.3 | 1048 nodes / 3896 cells |
+| shake-table | `peak_frequency_relative_error` | 0.009257962 | ≤ 0.05 | 10.4.3 | 1048 nodes / 3896 cells |
+| shake-table | `amplification_ratio_error` | 0.09133218 | ≤ 0.35 | 10.4.3 | 1048 nodes / 3896 cells |
+| shake-table | `low_frequency_static_ratio_error` | 0.003972858 | ≤ 0.35 | 10.4.3 | 1048 nodes / 3896 cells |
 | shallow-water | `depth_error_m` | 0 | ≤ 0.000001 | 10.4.3 | 150 nodes / 248 cells |
 | shallow-water | `momentum_m2_per_s` | 2.925364e-15 | ≤ 0.000001 | 10.4.3 | 150 nodes / 248 cells |
 | shallow-water | `water_volume_error_m3` | 8.881784e-16 | ≤ 0.000001 | 10.4.3 | 150 nodes / 248 cells |
