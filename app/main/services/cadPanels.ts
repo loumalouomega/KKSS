@@ -92,7 +92,10 @@ import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshServi
 import type { cadCompute } from "../cadComputeClient";
 import type { MeshOptions } from "../../../cad/src/meshOptions";
 import type { Part } from "../../../cad/src/protocol";
-import { baseStemOf, deviationMaxOf } from "./cadExportText";
+import { baseStemOf, comparableMeshRefusal, deviationMaxOf, promoteRefusal } from "./cadExportText";
+import type { PromoteMeshResult } from "../../../cad/src/meshHeal";
+import type { RepairMeshResult } from "../../../cad/src/gmshService";
+import { validateMergeFacets, type MergeFacetsOptions } from "../../../cad/src/meshFacetMerge";
 
 export const MESH_DEVIATION_UNSUPPORTED_MESSAGE = "Unsupported file type.";
 export const MESH_DEVIATION_NO_INPUT_MESSAGE = "No mesh geometry available: missing STL data.";
@@ -1890,6 +1893,87 @@ export async function runSketchSolve(deps: SketchSolveDeps): Promise<void> {
       deps.post({ type: "status", text: sketchConflictText(result.report.conflicts, deps.describeConstraint) });
     }
   }
+}
+
+/** Effects of the promote-to-B-rep flow, injected (cadHost owns dialogs + save). */
+export interface PromoteToBrepDeps {
+  pickFormat: () => Promise<{ format: Extract<CadFormat, "step" | "iges" | "brep"> } | undefined>;
+  pickUnit: () => Promise<DisplayUnit>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readSource: () => Promise<Uint8Array>;
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  promote: (
+    bytes: Uint8Array, sourceFormat: MeshParseFormat, targetFormat: Extract<CadFormat, "step" | "iges" | "brep">,
+    unit: DisplayUnit, external?: GltfExternalBuffers, options?: { mergeFacets?: MergeFacetsOptions },
+  ) => Promise<PromoteMeshResult>;
+  postError: (message: string) => void;
+}
+
+/**
+ * Mesh Health ▸ Promote to B-rep (extracted from cadHost's handle*):
+ * comparable-mesh refusal by name, format pick, unit pick, then the kernel
+ * writes through the save prompt. The options argument is passed only when
+ * merging, so a plain promote stays byte-identical (cad 3.24.0 parity).
+ */
+export async function runPromoteToBrep(
+  deps: PromoteToBrepDeps,
+  args: { route: FileRoute; mergeFacets?: boolean },
+): Promise<void> {
+  const refusal = promoteRefusal(args.route);
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const meshFormat = args.route.format as MeshParseFormat;
+  const picked = await deps.pickFormat();
+  if (!picked) return;
+  const unit = await deps.pickUnit();
+  await deps.promptSaveAndWrite(EXPORT_EXTENSION[picked.format], EXPORT_LABEL[picked.format], async () => {
+    const bytes = await deps.readSource();
+    const result = await deps.promote(
+      bytes, meshFormat, picked.format, unit,
+      await deps.gltfBuffers(bytes),
+      ...(args.mergeFacets ? [{ mergeFacets: validateMergeFacets(true) }] : []),
+    );
+    return result.bytes;
+  });
+}
+
+/** Effects of the robust mesh repair, injected. */
+export interface RepairMeshDeps {
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readSource: () => Promise<Uint8Array>;
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  repair: (bytes: Uint8Array, format: MeshParseFormat, external?: GltfExternalBuffers) => Promise<RepairMeshResult>;
+  postError: (message: string) => void;
+}
+
+/**
+ * Mesh Health ▸ Repair (robust) (extracted from cadHost's handle*): writes
+ * a NEW watertight STL by tetrahedralizing and taking the volume mesh's
+ * boundary — watertight by construction however broken the input was. The
+ * user re-runs Check Healability themselves; chaining is deliberately not
+ * done.
+ */
+export async function runRepairMesh(
+  deps: RepairMeshDeps,
+  args: { route: FileRoute },
+): Promise<void> {
+  const refusal = comparableMeshRefusal(args.route, "Repair (robust)", "Repair (robust) requires an STL/OBJ/PLY/glTF source.");
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const meshFormat = args.route.format as MeshParseFormat;
+  await deps.promptSaveAndWrite("stl", "STL", async () => {
+    const bytes = await deps.readSource();
+    const result = await deps.repair(bytes, meshFormat, await deps.gltfBuffers(bytes));
+    return result.stlBytes;
+  });
 }
 
 

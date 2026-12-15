@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3770,37 +3770,19 @@ export class CadHost {
   private async handlePromoteToBrep(mergeFacets = false): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    const refusal = promoteRefusal(doc.route);
-    if (refusal) {
-      this.post({ type: "error", message: refusal });
-      return;
-    }
-    const meshFormat = doc.route.format as MeshParseFormat;
-
-    const picked = await showQuickPick(promoteFormatChoices(), { placeHolder: "Promote to B-rep as…" });
-    if (!picked) return;
-    const unit = await this.pickExportUnit();
-
-    await this.promptSaveAndWrite(
-      doc.path,
-      EXPORT_EXTENSION[picked.format],
-      EXPORT_LABEL[picked.format],
-      async () => {
-        const bytes = await fs.readFile(doc.path);
-        // The options argument is only passed when merging, so a plain promote
-        // is byte-identical to before (cad 3.24.0 provider.ts parity).
-        const result = await cadCompute.promoteMeshToBrep(
-          this.runtimePath,
-          bytes,
-          meshFormat,
-          picked.format,
-          unit,
-          await this.gltfBuffers(meshFormat, bytes),
-          ...(mergeFacets ? [{ mergeFacets: validateMergeFacets(true) }] : []),
-        );
-        return result.bytes;
-      }
-    );
+    await runPromoteToBrep({
+      pickFormat: async () => (await showQuickPick(promoteFormatChoices(), { placeHolder: "Promote to B-rep as…" })) ?? undefined,
+      pickUnit: () => this.pickExportUnit(),
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
+      readSource: () => fs.readFile(doc.path),
+      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      promote: (bytes, sourceFormat, targetFormat, unit, external, options) =>
+        cadCompute.promoteMeshToBrep(
+          this.runtimePath, bytes, sourceFormat, targetFormat, unit, external,
+          ...(options ? [options] : []),
+        ),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { route: doc.route, mergeFacets });
   }
 
   /**
@@ -3813,23 +3795,13 @@ export class CadHost {
   private async handleRepairMesh(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    const repairRefusal = comparableMeshRefusal(doc.route, "Repair (robust)", "Repair (robust) requires an STL/OBJ/PLY/glTF source.");
-    if (repairRefusal) {
-      this.post({ type: "error", message: repairRefusal });
-      return;
-    }
-    const meshFormat = doc.route.format as MeshParseFormat;
-
-    await this.promptSaveAndWrite(doc.path, "stl", "STL", async () => {
-      const bytes = await fs.readFile(doc.path);
-      const result = await cadCompute.repairMesh(
-        this.runtimePath,
-        bytes,
-        meshFormat,
-        await this.gltfBuffers(meshFormat, bytes)
-      );
-      return result.stlBytes;
-    });
+    await runRepairMesh({
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
+      readSource: () => fs.readFile(doc.path),
+      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      repair: (bytes, format, external) => cadCompute.repairMesh(this.runtimePath, bytes, format, external),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { route: doc.route });
   }
 
   /**
