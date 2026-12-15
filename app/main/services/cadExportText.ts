@@ -15,8 +15,12 @@ import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type {
-  ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
+  EntityFacts, ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
 } from "../../../cad/src/entityFacts";
+import {
+  describeMeshioFieldFailure, isMeshioFieldFailure,
+  type MeshioFieldFailure, type MeshioFieldValues,
+} from "../../../cad/src/meshioService";
 import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
@@ -1836,6 +1840,77 @@ export async function runQualityGate(
   if (text === null) throw new Error(QUALITY_GATE_NO_MESH_MESSAGE);
   const result = await deps.checkMeshQuality(text, args.requireText.trim());
   deps.post({ type: "qualityGateResult", requestId: args.requestId, result });
+}
+
+export const COLOR_FIELD_ROUTE_MESSAGE =
+  "Colour-by-field is only available for meshio++-imported sources (VTK/MED/CGNS/Exodus/XDMF/MDPA).";
+export const ENTITY_FACTS_ROUTE_MESSAGE =
+  "Geometry classification requires a B-rep source; a mesh has no analytic surface type.";
+
+/** The null-result colour-field sentence (cad 1.7.0's typed failure supersedes it when present). */
+export function colorFieldMissingMessage(field: string): string {
+  return `Field "${field}" not found, not a plain scalar, or the boundary isn't pure triangles.`;
+}
+
+/** The `colorFieldResult` post. */
+export function colorFieldMessage(
+  requestId: string,
+  result: MeshioFieldValues,
+): Extract<HostToWebview, { type: "colorFieldResult" }> {
+  return {
+    type: "colorFieldResult",
+    requestId,
+    values: encodeBuffer(result.values),
+    min: result.min,
+    max: result.max,
+  };
+}
+
+/** Effects of the colour-by-field read, injected (cadHost wires the real ones). */
+export interface ColorFieldDeps {
+  readSourceFile: () => Promise<Uint8Array>;
+  readFieldValues: (
+    bytes: Uint8Array, format: string, field: string, kind: "point" | "cell",
+  ) => Promise<MeshioFieldValues | MeshioFieldFailure | null>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One colour-by-field request (extracted from cadHost's branch): meshio-only
+ * gate, then the typed failure reasons are named rather than guessed
+ * between. The error post stays with the caller.
+ */
+export async function runColorField(
+  deps: ColorFieldDeps,
+  args: { requestId: string; route: FileRoute | undefined; field: string; kind: "point" | "cell" },
+): Promise<void> {
+  if (!args.route || args.route.strategy !== "meshio") throw new Error(COLOR_FIELD_ROUTE_MESSAGE);
+  const bytes = await deps.readSourceFile();
+  const result = await deps.readFieldValues(bytes, args.route.format, args.field, args.kind);
+  // cad 1.7.0 replaced the null return with a typed failure, so the three
+  // reasons the old message had to guess between are now named.
+  if (!result) throw new Error(colorFieldMissingMessage(args.field));
+  if (isMeshioFieldFailure(result)) {
+    throw new Error(describeMeshioFieldFailure(result.reason, args.field));
+  }
+  deps.post(colorFieldMessage(args.requestId, result));
+}
+
+/** Effects of the entity-facts computation, injected. */
+export interface EntityFactsDeps extends OcctPanelDeps {
+  getEntityFacts: (bytes: Uint8Array, format: string, ops: EditOp[], entityId: string) => Promise<EntityFacts>;
+}
+
+/** One entity-facts request (extracted from cadHost's branch; the B-rep guard stays with the caller). */
+export async function runEntityFacts(
+  deps: EntityFactsDeps,
+  args: { requestId: string; entityId: string },
+): Promise<void> {
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const facts = await deps.getEntityFacts(src.bytes, src.format, deps.tailOps(), args.entityId);
+  deps.post({ type: "entityFactsResult", requestId: args.requestId, facts });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

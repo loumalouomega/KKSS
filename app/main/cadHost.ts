@@ -255,8 +255,6 @@ import { evaluateVariables } from "../../cad/src/editVariables";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
 import {
-  isMeshioFieldFailure,
-  describeMeshioFieldFailure,
   isHealableSizeError,
   stlBytesForHeal,
   decimatedInfo,
@@ -275,7 +273,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1980,28 +1978,11 @@ export class CadHost {
 
     if (msg.type === "colorFieldRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "meshio") {
-          throw new Error(
-            "Colour-by-field is only available for meshio++-imported sources (VTK/MED/CGNS/Exodus/XDMF/MDPA)."
-          );
-        }
-        const bytes = await fs.readFile(doc.path);
-        const result = await cadCompute.readMeshioFieldValues(bytes, doc.route.format, msg.field, msg.kind);
-        // cad 1.7.0 replaced the null return with a typed failure, so the
-        // three reasons the old message had to guess between are now named.
-        if (!result) {
-          throw new Error(`Field "${msg.field}" not found, not a plain scalar, or the boundary isn't pure triangles.`);
-        }
-        if (isMeshioFieldFailure(result)) {
-          throw new Error(describeMeshioFieldFailure(result.reason, msg.field));
-        }
-        this.post({
-          type: "colorFieldResult",
-          requestId: msg.requestId,
-          values: encodeBuffer(result.values),
-          min: result.min,
-          max: result.max,
-        });
+        await runColorField({
+          readSourceFile: () => fs.readFile(doc.path),
+          readFieldValues: (bytes, format, field, kind) => cadCompute.readMeshioFieldValues(bytes, format, field, kind),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route, field: msg.field, kind: msg.kind });
       } catch (err) {
         this.post({ type: "colorFieldError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2035,21 +2016,14 @@ export class CadHost {
       try {
         // requireBRep is the guard AND the narrowing: it throws for a mesh
         // source, so `format` below is the document's own occt format.
-        const format = this.requireBRep(
-          "Geometry classification requires a B-rep source; a mesh has no analytic surface type."
-        );
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const bytes = src.bytes;
-        const facts = await cadCompute.getEntityFacts(
-          this.runtimePath,
-          bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          msg.entityId
-        );
-        this.post({ type: "entityFactsResult", requestId: msg.requestId, facts });
+        const format = this.requireBRep(ENTITY_FACTS_ROUTE_MESSAGE);
+        await runEntityFacts({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          getEntityFacts: (bytes, srcFormat, ops, entityId) =>
+            cadCompute.getEntityFacts(this.runtimePath, bytes, srcFormat as OcctSourceFormat, ops, entityId),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, entityId: msg.entityId });
       } catch (err) {
         this.post({ type: "entityFactsError", requestId: msg.requestId, message: (err as Error).message });
       }
