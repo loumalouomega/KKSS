@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { runQuitTeardown, shouldHoldQuit, type QuitTeardownDeps } from "../app/main/services/quitTeardown";
+import { runBeforeQuit, runQuitTeardown, shouldHoldQuit, type BeforeQuitDeps, type QuitTeardownDeps } from "../app/main/services/quitTeardown";
 
 function recording(): { deps: QuitTeardownDeps; order: string[] } {
   const order: string[] = [];
@@ -62,6 +62,91 @@ describe("runQuitTeardown", () => {
     runQuitTeardown(deps);
     expect(order.indexOf("flushChatSync")).toBeLessThan(order.indexOf("disposeMcpHub"));
     expect(order.indexOf("flushChatSync")).toBeLessThan(order.indexOf("disposeMetaServer"));
+  });
+});
+
+describe("runBeforeQuit", () => {
+  function fakeBeforeQuit(over: Partial<BeforeQuitDeps> = {}) {
+    const events: string[] = [];
+    let attempted = false;
+    const deps: BeforeQuitDeps = {
+      isHeadless: false,
+      headlessPrepared: () => true,
+      stopHeadless: () => { events.push("stopHeadless"); },
+      markQuitting: () => { events.push("quitting"); },
+      attempted: () => attempted,
+      markAttempted: () => { attempted = true; events.push("attempted"); },
+      mayPrompt: () => false,
+      pendingCloud: () => null,
+      liveShell: () => null,
+      progressToast: (text) => { events.push(`progress:${text}`); return { done: () => { events.push("progressDone"); } }; },
+      finishingText: "Finishing…",
+      drainTimeoutMs: 5,
+      quit: () => { events.push("quit"); },
+      logError: (m, r) => { events.push(`error:${m}:${String(r)}`); },
+      ...over,
+    };
+    return { deps, events, attempted: () => attempted };
+  }
+  const ev = () => {
+    let prevented = false;
+    return { event: { preventDefault: () => { prevented = true; } }, prevented: () => prevented };
+  };
+
+  it("headless unprepared: holds via preventDefault + stopHeadless only", async () => {
+    const { deps, events } = fakeBeforeQuit({ isHeadless: true, headlessPrepared: () => false });
+    const e = ev();
+    await runBeforeQuit(deps, e.event);
+    expect(e.prevented()).toBe(true);
+    expect(events).toEqual(["stopHeadless"]);
+  });
+
+  it("nothing pending: marks quitting and lets the quit through", async () => {
+    const { deps, events } = fakeBeforeQuit();
+    const e = ev();
+    await runBeforeQuit(deps, e.event);
+    expect(e.prevented()).toBe(false);
+    expect(events).toEqual(["quitting"]);
+  });
+
+  it("pending cloud: holds once, drains, progress done, quits; second call does not re-hold", async () => {
+    const { deps, events } = fakeBeforeQuit({
+      pendingCloud: () => ({ flushPending: async () => { events.push("flush"); } }),
+    });
+    const first = ev();
+    await runBeforeQuit(deps, first.event);
+    expect(first.prevented()).toBe(true);
+    expect(events).toEqual(["quitting", "attempted", "progress:Finishing…", "flush", "progressDone", "quit"]);
+
+    events.length = 0;
+    const second = ev();
+    await runBeforeQuit(deps, second.event);
+    expect(second.prevented()).toBe(false);
+    expect(events).toEqual(["quitting"]);
+  });
+
+  it("live shell alone holds without the progress toast; mayPrompt suppresses the hold", async () => {
+    const shell = fakeBeforeQuit({ liveShell: () => ({ shutdown: async () => { shell.events.push("shutdown"); } }) });
+    await runBeforeQuit(shell.deps, ev().event);
+    expect(shell.events).toEqual(["quitting", "attempted", "shutdown", "quit"]);
+
+    const prompted = fakeBeforeQuit({
+      mayPrompt: () => true,
+      pendingCloud: () => ({ flushPending: async () => {} }),
+    });
+    const e = ev();
+    await runBeforeQuit(prompted.deps, e.event);
+    expect(e.prevented()).toBe(false);
+    expect(prompted.events).toEqual(["quitting"]);
+  });
+
+  it("drain rejection is logged and the quit still happens", async () => {
+    const { deps, events } = fakeBeforeQuit({
+      liveShell: () => ({ shutdown: async () => { throw new Error("shell stuck"); } }),
+    });
+    await runBeforeQuit(deps, ev().event);
+    expect(events).toContain("error:Quit drain failed:Error: shell stuck");
+    expect(events[events.length - 1]).toBe("quit");
   });
 });
 

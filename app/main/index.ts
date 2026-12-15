@@ -47,7 +47,7 @@ import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
-import { runQuitTeardown, shouldHoldQuit } from "./services/quitTeardown";
+import { runBeforeQuit, runQuitTeardown } from "./services/quitTeardown";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
@@ -2976,8 +2976,6 @@ if (process.env.KKSS_HEADLESS === "1") {
 // Flowgraph child process (the chat service only aborts its in-flight turn).
 // A renderer dying during teardown is not worth reviving.
 app.on("before-quit", (event) => {
-  if (process.env.KKSS_HEADLESS === "1" && !headlessPrepared) { event.preventDefault(); void stopHeadless(); return; }
-  quitting = true;
   // `will-quit` cannot await, so this is the only window Electron gives an async
   // task at shutdown: an HTTPS upload draining, or the live shell's exit being
   // delivered while the app can still take it (terminal.ts). Held open exactly
@@ -2986,27 +2984,24 @@ app.on("before-quit", (event) => {
   // dirty prompt can still cancel the quit, so a cancelled quit keeps the shell
   // running; once those prompts resolve, the window closes, `window-all-closed`
   // quits again, and the hold runs then.
-  const pendingCloud = cloud?.hasPending() === true ? cloud : null;
-  const liveShell = terminal?.hasLiveShell() === true ? terminal : null;
-  if (!shouldHoldQuit({ attempted: quitDrainAttempted, mayPrompt: closeMayPrompt(), hasPendingCloud: pendingCloud !== null, hasLiveShell: liveShell !== null })) return;
-  quitDrainAttempted = true;
-  event.preventDefault();
-  const progress = pendingCloud ? progressToast(t("Finishing cloud uploads…"), false) : undefined;
-  void Promise.allSettled([
-    pendingCloud && Promise.race([
-      pendingCloud.flushPending(),
-      new Promise((resolve) => setTimeout(resolve, CLOUD_DRAIN_TIMEOUT_MS)),
-    ]),
-    liveShell?.shutdown(),
-  ]).then((results) => {
-    for (const result of results) if (result.status === "rejected") console.error("Quit drain failed", result.reason);
-  }).finally(() => {
-    progress?.done();
-    // Anything still unsent stays `dirty: true` in the manifest and is
-    // offered again on the next launch, rather than vanishing silently.
-    app.quit();
-  });
+  void runBeforeQuit({
+    isHeadless: process.env.KKSS_HEADLESS === "1",
+    headlessPrepared: () => headlessPrepared,
+    stopHeadless: () => { void stopHeadless(); },
+    markQuitting: () => { quitting = true; },
+    attempted: () => quitDrainAttempted,
+    markAttempted: () => { quitDrainAttempted = true; },
+    mayPrompt: () => closeMayPrompt(),
+    pendingCloud: () => (cloud?.hasPending() === true ? cloud : null),
+    liveShell: () => (terminal?.hasLiveShell() === true ? terminal : null),
+    progressToast: (text) => progressToast(text, false),
+    finishingText: t("Finishing cloud uploads…"),
+    drainTimeoutMs: CLOUD_DRAIN_TIMEOUT_MS,
+    quit: () => app.quit(),
+    logError: (message, reason) => console.error(message, reason),
+  }, event);
 });
+
 
 app.on("will-quit", () => {
   quitting = true;

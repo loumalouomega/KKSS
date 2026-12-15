@@ -90,3 +90,57 @@ export function shouldHoldQuit(inputs: QuitHoldInputs): boolean {
   if (inputs.attempted || inputs.mayPrompt) return false;
   return inputs.hasPendingCloud || inputs.hasLiveShell;
 }
+
+/** Effects of the before-quit hold, injected (index.ts wires the real ones). */
+export interface BeforeQuitDeps {
+  isHeadless: boolean;
+  headlessPrepared: () => boolean;
+  stopHeadless: () => void;
+  markQuitting: () => void;
+  attempted: () => boolean;
+  markAttempted: () => void;
+  mayPrompt: () => boolean;
+  pendingCloud: () => { flushPending: () => Promise<void> } | null;
+  liveShell: () => { shutdown: () => Promise<void> } | null;
+  progressToast: (text: string) => { done: () => void } | undefined;
+  finishingText: string;
+  drainTimeoutMs: number;
+  quit: () => void;
+  logError: (message: string, reason: unknown) => void;
+}
+
+/**
+ * The `before-quit` handler body (extracted from index.ts): headless runs
+ * go through stopHeadless unheld. Otherwise the quit is held open exactly
+ * once — when cloud uploads are pending and/or the live shell is running,
+ * and only when no dirty-close prompt can still cancel the quit — while
+ * both drains settle (cloud also races its timeout cap, so a stuck upload
+ * delays the quit by the cap and never blocks it). Anything still unsent
+ * stays dirty in the manifest for the next launch.
+ */
+export async function runBeforeQuit(
+  deps: BeforeQuitDeps,
+  event: { preventDefault: () => void },
+): Promise<void> {
+  if (deps.isHeadless && !deps.headlessPrepared()) { event.preventDefault(); deps.stopHeadless(); return; }
+  deps.markQuitting();
+  const pendingCloud = deps.pendingCloud();
+  const liveShell = deps.liveShell();
+  if (!shouldHoldQuit({ attempted: deps.attempted(), mayPrompt: deps.mayPrompt(), hasPendingCloud: pendingCloud !== null, hasLiveShell: liveShell !== null })) return;
+  deps.markAttempted();
+  event.preventDefault();
+  const progress = pendingCloud ? deps.progressToast(deps.finishingText) : undefined;
+  try {
+    const results = await Promise.allSettled([
+      pendingCloud && Promise.race([
+        pendingCloud.flushPending(),
+        new Promise<void>((resolve) => setTimeout(resolve, deps.drainTimeoutMs)),
+      ]),
+      liveShell?.shutdown(),
+    ]);
+    for (const result of results) if (result.status === "rejected") deps.logError("Quit drain failed", result.reason);
+  } finally {
+    progress?.done();
+    deps.quit();
+  }
+}
