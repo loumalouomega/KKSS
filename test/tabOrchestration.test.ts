@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
-  type CloseTabDeps, type CreateTabDeps, type SyncTabsDeps, type WindowCloseDeps,
+  meshExportSyncPlan, runCloseTab, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
+  type CloseTabDeps, type CreateTabDeps, type MeshExportSyncDeps, type SyncTabsDeps, type WindowCloseDeps,
 } from "../app/main/services/tabOrchestration";
 
 interface FakeHost {
@@ -234,6 +234,59 @@ describe("runWindowClose", () => {
     await runWindowClose(spent.deps, { preventDefault: () => { prevented = true; } });
     expect(prevented).toBe(false);
     expect(spent.events).toEqual([]);
+  });
+});
+
+describe("meshExportSyncPlan + runMeshExportSync", () => {
+  const tabs = [
+    { id: "mesh-1", file: "/m/other.vtk", dirty: false },
+    { id: "mesh-2", file: "/m/case.vtk", dirty: true },
+    { id: "mesh-3", file: "/m/./case.vtk", dirty: false },
+  ];
+
+  it("refreshes the first clean tab already showing the resolved path", () => {
+    expect(meshExportSyncPlan(tabs, "/m/case.vtk", true)).toEqual({ action: "refresh", tabId: "mesh-3" });
+  });
+
+  it("opens a new tab when only a dirty tab matches, and declines unroutable exports", () => {
+    expect(meshExportSyncPlan(tabs.slice(0, 2), "/m/case.vtk", true)).toEqual({ action: "open-new" });
+    expect(meshExportSyncPlan(tabs, "/m/case.vtk", false)).toEqual({ action: "none" });
+    expect(meshExportSyncPlan([], "/m/case.vtk", true)).toEqual({ action: "open-new" });
+  });
+
+  function fakeMeshSyncDeps(over: Partial<MeshExportSyncDeps> = {}) {
+    const events: string[] = [];
+    const deps: MeshExportSyncDeps = {
+      hasMain: () => true,
+      routableToMesh: () => true,
+      existingMeshTabs: () => tabs,
+      refreshTab: (id, resolved) => { events.push(`refresh:${id}:${resolved}`); },
+      focusMeshTab: (id) => { events.push(`focus:${id}`); },
+      openNewMeshTab: (resolved) => { events.push(`new:${resolved}`); },
+      syncLayers: (source, resolved) => { events.push(`layers:${source}->${resolved}`); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("refresh path: refresh + focus + layer sync, in order", () => {
+    const { deps, events } = fakeMeshSyncDeps();
+    runMeshExportSync(deps, { fsPath: "/m/case.vtk", sourcePath: "/m/case.stp" });
+    expect(events).toEqual(["refresh:mesh-3:/m/case.vtk", "focus:mesh-3", "layers:/m/case.stp->/m/case.vtk"]);
+  });
+
+  it("new-tab path and unroutable/no-window declines", () => {
+    const fresh = fakeMeshSyncDeps({ existingMeshTabs: () => [] });
+    runMeshExportSync(fresh.deps, { fsPath: "/m/case.vtk", sourcePath: "/m/case.stp" });
+    expect(fresh.events).toEqual(["new:/m/case.vtk", "layers:/m/case.stp->/m/case.vtk"]);
+
+    const unroutable = fakeMeshSyncDeps({ routableToMesh: () => false });
+    runMeshExportSync(unroutable.deps, { fsPath: "/m/case.vtk", sourcePath: "/m/case.stp" });
+    expect(unroutable.events).toEqual([]);
+
+    const noMain = fakeMeshSyncDeps({ hasMain: () => false });
+    runMeshExportSync(noMain.deps, { fsPath: "/m/case.vtk", sourcePath: "/m/case.stp" });
+    expect(noMain.events).toEqual([]);
   });
 });
 

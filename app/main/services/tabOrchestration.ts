@@ -160,6 +160,68 @@ export async function runWindowClose<H>(
   deps.destroyWindow();
 }
 
+/** One existing mesh tab as the pre→post sync reads it. */
+export interface MeshExportTabLike {
+  id: string;
+  file: string | undefined;
+  dirty: boolean;
+}
+
+export type MeshExportSyncPlan =
+  | { action: "none" }
+  | { action: "refresh"; tabId: string }
+  | { action: "open-new" };
+
+/**
+ * Pre → post sync decision (extracted from cadHostHooks.onMeshExported):
+ * a mesh exported from CAD that post mode can display refreshes a matching
+ * CLEAN tab showing the same resolved path, or opens a NEW mesh tab.
+ * Unrelated documents and dirty tabs are preserved; unroutable exports
+ * (shared formats, CAD-only outputs) never jump.
+ */
+export function meshExportSyncPlan(
+  tabs: readonly MeshExportTabLike[],
+  resolved: string,
+  routableToMesh: boolean,
+): MeshExportSyncPlan {
+  if (!routableToMesh) return { action: "none" };
+  const match = tabs.find((t) => !t.dirty && t.file && path.resolve(t.file) === resolved);
+  return match ? { action: "refresh", tabId: match.id } : { action: "open-new" };
+}
+
+/** Effects of the pre→post mesh-export sync, injected. */
+export interface MeshExportSyncDeps {
+  hasMain: () => boolean;
+  routableToMesh: (fsPath: string) => boolean;
+  existingMeshTabs: () => readonly MeshExportTabLike[];
+  refreshTab: (tabId: string, resolved: string) => void;
+  focusMeshTab: (tabId: string) => void;
+  openNewMeshTab: (resolved: string) => void;
+  syncLayers: (sourcePath: string, resolved: string) => void;
+}
+
+/**
+ * Run the pre→post sync for one exported mesh: refresh-or-open per the
+ * plan, then translate layer structure from the source CAD layers into
+ * the target's sidecar (the caller owns the sync + its toasts).
+ */
+export function runMeshExportSync(
+  deps: MeshExportSyncDeps,
+  args: { fsPath: string; sourcePath: string },
+): void {
+  if (!deps.hasMain()) return;
+  const resolved = path.resolve(args.fsPath);
+  const plan = meshExportSyncPlan(deps.existingMeshTabs(), resolved, deps.routableToMesh(args.fsPath));
+  if (plan.action === "none") return;
+  if (plan.action === "refresh") {
+    deps.refreshTab(plan.tabId, resolved);
+    deps.focusMeshTab(plan.tabId);
+  } else {
+    deps.openNewMeshTab(resolved);
+  }
+  deps.syncLayers(args.sourcePath, resolved);
+}
+
 /** Effects of the tab-strip sync, injected. */
 export interface SyncTabsDeps<H> {
   hasWindow: () => boolean;

@@ -54,7 +54,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
@@ -1125,29 +1125,33 @@ const cadHostHooks = {
   // lives in incompatible id spaces) is translated from the source CAD layers
   // into the target's `.kratosview.json` after the tab opens.
   onMeshExported: (fsPath: string, sourcePath: string) => {
-    if (!main || modeForFile(fsPath, main.mode()) !== "mesh") return;
-    const resolved = path.resolve(fsPath);
-    const syncLayers = (): void => {
-      try {
-        const summary = syncFilePair(path.resolve(sourcePath), resolved);
-        if (summary) toast("info", summary);
-      } catch (err) {
-        toast("warning", `Layer sync skipped: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    };
-    for (const [id, host] of meshHosts) {
-      if (!host.isDirty() && host.currentFile && path.resolve(host.currentFile) === resolved) {
-        host.openPath(resolved);
-        selectTab("mesh", id);
+    runMeshExportSync({
+      hasMain: () => !!main,
+      routableToMesh: (p) => modeForFile(p, main!.mode()) === "mesh",
+      existingMeshTabs: () => [...meshHosts.entries()].map(([id, host]) => ({
+        id,
+        file: host.currentFile,
+        dirty: host.isDirty(),
+      })),
+      refreshTab: (tabId, resolved) => meshHosts.get(tabId)?.openPath(resolved),
+      focusMeshTab: (tabId) => {
+        selectTab("mesh", tabId);
         setScreen("mesh");
-        syncLayers();
-        return;
-      }
-    }
-    const tab = createTab("mesh");
-    meshHosts.get(tab.id)?.openPath(resolved);
-    setScreen("mesh");
-    syncLayers();
+      },
+      openNewMeshTab: (resolved) => {
+        const tab = createTab("mesh");
+        meshHosts.get(tab.id)?.openPath(resolved);
+        setScreen("mesh");
+      },
+      syncLayers: (source, resolved) => {
+        try {
+          const summary = syncFilePair(path.resolve(source), resolved);
+          if (summary) toast("info", summary);
+        } catch (err) {
+          toast("warning", `Layer sync skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
+    }, { fsPath, sourcePath });
   },
 };
 const meshHostHooks = (tabId: string) => ({
