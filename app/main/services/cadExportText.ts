@@ -13,6 +13,7 @@ import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } f
 import type { BRepResult } from "../../../cad/src/occtService";
 import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
+import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
@@ -1328,6 +1329,67 @@ export async function runMeshDeviation(
   }
   if (!result.corners) throw new Error(MESH_DEVIATION_NO_CORNERS_MESSAGE);
   deps.post(meshDeviationMessage(args.requestId, result, args.tolerance));
+}
+
+export const FLOW_VOLUME_ROUTE_MESSAGE = "Flow volume extraction needs a B-rep source.";
+export const FLOW_VOLUME_SAME_PATH_MESSAGE =
+  "Choose a different name — the flow volume is written as a new file, never over the source.";
+
+/** Flow-volume extraction is B-rep only (the panel hides the row for mesh). */
+export function flowVolumeRouteRefusal(route: FileRoute | undefined): string | null {
+  return !route || route.strategy !== "occt" ? FLOW_VOLUME_ROUTE_MESSAGE : null;
+}
+
+/** The save dialog's default: `<stem>-flow-volume.step` beside the source. */
+export function flowVolumeDefaultPath(docPath: string): string {
+  return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-flow-volume.step`);
+}
+
+/** The extracted volume is a NEW file — never over the source document. */
+export function flowVolumeSamePathRefusal(savePath: string, docPath: string): string | null {
+  return savePath === docPath ? FLOW_VOLUME_SAME_PATH_MESSAGE : null;
+}
+
+/** The completion status line (volume at 4 significant figures). */
+export function flowVolumeStatusText(savePath: string, result: FlowVolumeResult): string {
+  return `Flow volume (${result.facts.mode}) written to ${savePath} — ${result.parts.length} role-set Part(s), volume ${Number(result.facts.volume.toPrecision(4))} mm³.`;
+}
+
+/** Effects of one flow-volume extraction, injected (cadHost wires the real ones). */
+export interface FlowVolumeExtractDeps {
+  showSaveDialog: (defaultPath: string) => Promise<string | undefined>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  extract: (bytes: Uint8Array, format: string, ops: EditOp[], options: FlowVolumeOptions) => Promise<FlowVolumeResult>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  writeParts: (savePath: string, parts: Part[]) => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One flow-volume extraction (extracted from cadHost's branch): B-rep gate,
+ * save dialog (declining writes nothing), never-over-the-source refusal,
+ * kernel extraction over the plane-resolved replay tail, then the STEP +
+ * role-set Parts sidecar and the status posts. The error post stays with
+ * the caller.
+ */
+export async function runFlowVolumeExtract(
+  deps: FlowVolumeExtractDeps,
+  args: { docPath: string; route: FileRoute | undefined; options: FlowVolumeOptions },
+): Promise<void> {
+  const refusal = flowVolumeRouteRefusal(args.route);
+  if (refusal) throw new Error(refusal);
+  const savePath = await deps.showSaveDialog(flowVolumeDefaultPath(args.docPath));
+  if (!savePath) return;
+  const samePath = flowVolumeSamePathRefusal(savePath, args.docPath);
+  if (samePath) throw new Error(samePath);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  const result = await deps.extract(src.bytes, src.format, deps.tailOps(), args.options);
+  await deps.writeFile(savePath, result.bytes);
+  await deps.writeParts(savePath, result.parts);
+  for (const w of [...scadWarnings, ...result.warnings]) deps.post({ type: "status", text: w });
+  deps.post({ type: "status", text: flowVolumeStatusText(savePath, result) });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

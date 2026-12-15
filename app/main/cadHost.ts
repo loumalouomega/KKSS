@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1698,32 +1698,20 @@ export class CadHost {
      */
     if (msg.type === "flowVolumeExtract") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") throw new Error("Flow volume extraction needs a B-rep source.");
-        const baseName = baseStemOf(doc.path);
-        const savePath = await showSaveDialog({
-          defaultPath: path.join(path.dirname(doc.path), `${baseName}-flow-volume.step`),
-          filters: [{ name: "STEP files", extensions: ["step"] }],
-        });
-        if (!savePath) return;
-        if (savePath === doc.path) {
-          throw new Error("Choose a different name — the flow volume is written as a new file, never over the source.");
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        const tailOps = resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops;
-        const result = await cadCompute.extractFlowVolumeModel(
-          this.runtimePath,
-          src.bytes,
-          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
-          tailOps,
-          { mode: msg.mode, upstream: msg.upstream, downstream: msg.downstream, lateral: msg.lateral }
-        );
-        await fs.writeFile(savePath, result.bytes);
-        await writeParts(savePath, result.parts);
-        for (const w of [...scadWarnings, ...result.warnings]) this.post({ type: "status", text: w });
-        this.post({
-          type: "status",
-          text: `Flow volume (${result.facts.mode}) written to ${savePath} — ${result.parts.length} role-set Part(s), volume ${Number(result.facts.volume.toPrecision(4))} mm³.`,
+        await runFlowVolumeExtract({
+          showSaveDialog: async (defaultPath) =>
+            (await showSaveDialog({ defaultPath, filters: [{ name: "STEP files", extensions: ["step"] }] })) ?? undefined,
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          extract: (bytes, format, ops, options) =>
+            cadCompute.extractFlowVolumeModel(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
+          writeFile: (file, bytes) => fs.writeFile(file, bytes),
+          writeParts: (savePath, parts) => writeParts(savePath, parts),
+          post: (message) => this.post(message),
+        }, {
+          docPath: doc.path,
+          route: doc.route,
+          options: { mode: msg.mode, upstream: msg.upstream, downstream: msg.downstream, lateral: msg.lateral },
         });
       } catch (err) {
         this.post({ type: "error", message: `Flow volume extraction failed: ${(err as Error).message}` });

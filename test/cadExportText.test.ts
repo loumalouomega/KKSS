@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -1045,6 +1045,75 @@ describe("runMeshDeviation", () => {
     expect(msg.type).toBe("meshDeviationResult");
     expect(msg.requestId).toBe("r9");
     expect(msg.max).toBe(5);
+  });
+});
+
+describe("runFlowVolumeExtract", () => {
+  const flowResult = {
+    bytes: Buffer.from("STEP-OUT"),
+    parts: [{ name: "fluid" }],
+    facts: { mode: "internal", volume: 1234.5678 },
+    warnings: ["flow-warn"],
+  } as never;
+
+  function fakeFlowDeps(over: Partial<FlowVolumeExtractDeps> = {}) {
+    const events: string[] = [];
+    const posts: Array<{ type: string; text?: string }> = [];
+    const deps: FlowVolumeExtractDeps = {
+      showSaveDialog: async (defaultPath) => { events.push(`dialog:${defaultPath}`); return "/models/case-flow-volume.step"; },
+      readOcctSource: async (warnings) => { events.push("readOcct"); warnings.push("scad-warn"); return { bytes: Buffer.from("STEP"), format: "step" }; },
+      tailOps: () => { events.push("tailOps"); return []; },
+      extract: async () => { events.push("extract"); return flowResult; },
+      writeFile: async (p) => { events.push(`write:${p}`); },
+      writeParts: async (p) => { events.push(`writeParts:${p}`); },
+      post: (m) => { posts.push(m as never); },
+      ...over,
+    };
+    return { deps, events, posts };
+  }
+
+  const args = { docPath: "/models/case.stp", route: routeFile("/models/case.stp"), options: { mode: "internal" } as never };
+
+  it("dialog → extract → write STEP + Parts sidecar → warnings + completion status", async () => {
+    const { deps, events, posts } = fakeFlowDeps();
+    await runFlowVolumeExtract(deps, args);
+    expect(events).toEqual([
+      "dialog:/models/case-flow-volume.step", "readOcct", "tailOps", "extract",
+      "write:/models/case-flow-volume.step", "writeParts:/models/case-flow-volume.step",
+    ]);
+    expect(posts.map((p) => p.text)).toEqual([
+      "scad-warn", "flow-warn",
+      "Flow volume (internal) written to /models/case-flow-volume.step — 1 role-set Part(s), volume 1235 mm³.",
+    ]);
+  });
+
+  it("declining the dialog writes nothing and posts nothing", async () => {
+    const { deps, events, posts } = fakeFlowDeps({ showSaveDialog: async () => undefined });
+    await runFlowVolumeExtract(deps, args);
+    expect(events).toEqual([]);
+    expect(posts).toEqual([]);
+  });
+
+  it("choosing the source path itself is refused before reading", async () => {
+    const { deps, events } = fakeFlowDeps({ showSaveDialog: async () => "/models/case.stp" });
+    await expect(runFlowVolumeExtract(deps, args)).rejects.toThrow(FLOW_VOLUME_SAME_PATH_MESSAGE);
+    expect(events).toEqual([]);
+  });
+
+  it("mesh routes (or none) refuse the B-rep-only extraction", async () => {
+    const { deps, events } = fakeFlowDeps();
+    await expect(runFlowVolumeExtract(deps, { ...args, route: routeFile("/models/case.med") }))
+      .rejects.toThrow(FLOW_VOLUME_ROUTE_MESSAGE);
+    await expect(runFlowVolumeExtract(deps, { ...args, route: undefined }))
+      .rejects.toThrow(FLOW_VOLUME_ROUTE_MESSAGE);
+    expect(events).toEqual([]);
+    expect(flowVolumeRouteRefusal(routeFile("/models/case.stp"))).toBeNull();
+  });
+
+  it("keeps the default path, same-path gate and status wording stable", () => {
+    expect(flowVolumeDefaultPath("/models/sub/case.post.stp")).toBe("/models/sub/case.post-flow-volume.step");
+    expect(flowVolumeSamePathRefusal("/a.step", "/b.step")).toBeNull();
+    expect(flowVolumeStatusText("/out.step", flowResult)).toContain("volume 1235 mm³");
   });
 });
 
