@@ -27,6 +27,7 @@
   --ui-r-md: 8px;   /* cards: menus, toasts, panels */
   --ui-r-lg: 12px;
   --ui-r-pill: 999px;
+  --ui-r-base: 6px;   /* between sm and md (licence/about cards) */
 
   --ui-s-0: 2px;
   --ui-s-1: 4px;
@@ -48,6 +49,11 @@
   --ui-fs-md: 12px;
   --ui-fs-lg: 13px;
   --ui-fs-xl: 14px;
+  --ui-fs-title-sm: 16px;   /* page titles: What's New */
+  --ui-fs-title: 18px;      /* page titles: About, Licence */
+  --ui-fs-display: 28px;    /* Home's wordmark */
+  --ui-spin: 0.9s;          /* shared spinner period */
+  --ui-spin-tool: 1.2s;     /* chat tool-status period (slower, calmer) */
   --ui-lh: 1.45;
   --ui-track-caps: 0.06em;
 
@@ -397,7 +403,7 @@ textarea {
   border: 2px solid var(--vscode-progressBar-background);
   border-top-color: transparent;
   border-radius: 50%;
-  animation: kkss-spin 0.9s linear infinite;
+  animation: kkss-spin var(--ui-spin) linear infinite;
 }
 @keyframes kkss-spin {
   to {

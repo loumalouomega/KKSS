@@ -42,7 +42,7 @@ body {
 
 #title {
   margin: 0;
-  font-size: 28px;
+  font-size: var(--ui-fs-display);
   font-weight: 700;
   letter-spacing: 2px;
   color: var(--vscode-textLink-foreground);

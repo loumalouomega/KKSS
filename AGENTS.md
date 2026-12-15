@@ -523,7 +523,7 @@ resubmitted automatically.
   `vscode-vars.css` and before its own stylesheet: `--ui-*` metric tokens
   (never colour) plus the shared `.btn`/`.icon-btn`/`.seg`/`.section-header`/
   `.card`/`.field`/`.toast`/`.spinner` recipes, the global `[hidden]` rule and
-  the `:focus-visible` ring. A page's own CSS holds layout only — a
+  the `:focus-visible` ring. The boundary is enforced by `test/styleTokens.test.ts`: outside `theme/`, a literal font size, radius, colour or transition in a page stylesheet fails the suite (custom-property definitions such as Kraty's `--kraty-*` artwork constants, the `50%` circle and `font-size: inherit` are the named exceptions; heading sizes are `--ui-fs-title-sm/title/display`, spinner periods `--ui-spin`/`--ui-spin-tool`). A page's own CSS holds layout only — a
   hand-rolled button/spinner/uppercase-header recipe means the shared one was
   missed. Icons come from `app/renderer/glyphs.ts` (`glyph(id)`, cad's
   `uiGlyphs.ts` re-exported + KKSS extras); the generated TikZ `shellIcons.ts`
