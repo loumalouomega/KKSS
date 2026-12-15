@@ -7,6 +7,11 @@
  * registry state machine itself lives in `tabRegistry.ts`.
  */
 
+import * as path from "node:path";
+import type { ShellTabInfo } from "../ipc";
+import type { ScreenState } from "./editSurface";
+import { tabInfoOf, windowTitleOf } from "./tabInfo";
+
 export type TabOrchestrationMode = "cad" | "mesh";
 
 /** The opened tab surface createTab works with (windows.ts's Tab, structurally). */
@@ -114,6 +119,94 @@ export interface SelectTabDeps {
   setActiveTab: (mode: TabOrchestrationMode, tabId: string) => void;
   syncTabs: (mode: TabOrchestrationMode) => void;
   syncSharedLayersFor: (mode: TabOrchestrationMode, tabId: string) => void;
+}
+
+/** Effects of the tab-strip sync, injected. */
+export interface SyncTabsDeps<H> {
+  hasWindow: () => boolean;
+  activeTabId: (mode: TabOrchestrationMode) => string | undefined;
+  hostFor: (mode: TabOrchestrationMode, tabId: string) => H | undefined;
+  hostFile: (host: H) => string | undefined;
+  hostDirty: (host: H) => boolean | undefined;
+  setWindowTitle: (title: string) => void;
+  defaultTitle: string;
+  tabsFor: (mode: TabOrchestrationMode) => readonly { id: string }[];
+  watcherPathFor: (tabId: string) => string | undefined;
+  rememberWatcherPath: (tabId: string, resolved: string) => void;
+  watchTab: (tabId: string, mode: TabOrchestrationMode, resolved: string) => void;
+  describeOrigin: (file: string) => { providerLabel: string; name: string } | undefined;
+  sendTabsState: (state: { mode: TabOrchestrationMode; tabs: ShellTabInfo[]; activeTabId: string | undefined }) => void;
+  saveSessionSoon: () => void;
+}
+
+/**
+ * Resync one mode's whole tab strip (extracted from index.ts's syncTabs):
+ * window title from the active tab's file, per-tab info with the document
+ * watcher (re)armed when a tab's resolved path changed, cloud origin
+ * labels, then the strip state out and a debounced session save — the
+ * choke point for every open/close/focus/title change in a mode.
+ */
+export function runSyncTabs<H extends { currentFile?: string }>(
+  deps: SyncTabsDeps<H>,
+  mode: TabOrchestrationMode,
+): void {
+  // Hosts can finish an in-flight title/dirty notification as the user closes
+  // the last window. The main-process state object remains allocated during
+  // Electron teardown, but its BaseWindow methods throw after destruction.
+  if (!deps.hasWindow()) return;
+  const active = deps.activeTabId(mode);
+  const activeHost = active ? deps.hostFor(mode, active) : undefined;
+  const activeFile = activeHost ? deps.hostFile(activeHost) : undefined;
+  deps.setWindowTitle(windowTitleOf(activeFile, deps.defaultTitle));
+  const tabs = deps.tabsFor(mode).map((t) => {
+    const host = deps.hostFor(mode, t.id);
+    const file = host ? deps.hostFile(host) : undefined;
+    if (file) {
+      const resolved = path.resolve(file);
+      if (deps.watcherPathFor(t.id) !== resolved) {
+        deps.rememberWatcherPath(t.id, resolved);
+        deps.watchTab(t.id, mode, resolved);
+      }
+    }
+    const origin = file ? deps.describeOrigin(file) : undefined;
+    return tabInfoOf(t.id, file, host ? deps.hostDirty(host) : undefined, origin);
+  });
+  deps.sendTabsState({ mode, tabs, activeTabId: deps.activeTabId(mode) });
+  deps.saveSessionSoon();
+}
+
+/** The panel-visibility flags screenState reports (windows.ts's probes, injected). */
+export interface ScreenVisibilityDeps {
+  hasMain: () => boolean;
+  screen: () => string;
+  activeTabId: (mode: TabOrchestrationMode) => string | undefined;
+  terminalVisible: () => boolean;
+  chatVisible: () => boolean;
+  studyVisible: () => boolean;
+  jobsVisible: () => boolean;
+  projectVisible: () => boolean;
+}
+
+/**
+ * What the window is showing, for the Edit menu's surface resolver
+ * (extracted from index.ts's screenState): without a main window the home
+ * screen with every panel hidden — the safe default while tearing down.
+ */
+export function screenStateOf(deps: ScreenVisibilityDeps): ScreenState {
+  if (!deps.hasMain()) {
+    return { screen: "home", activeTabId: () => undefined, visible: { terminal: false, chat: false, study: false, jobs: false } };
+  }
+  return {
+    screen: deps.screen() as ScreenState["screen"],
+    activeTabId: (mode) => deps.activeTabId(mode),
+    visible: {
+      terminal: deps.terminalVisible(),
+      chat: deps.chatVisible(),
+      study: deps.studyVisible(),
+      jobs: deps.jobsVisible(),
+      project: deps.projectVisible(),
+    },
+  };
 }
 
 /** Clicking a tab in the strip: activate, sync, and run the shared-layer sync for the newly focused file. */

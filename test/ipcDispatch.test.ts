@@ -1,8 +1,18 @@
 import { describe, expect, it } from "vitest";
 import {
-  dropPathsOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage, toolResultText, workflowResultValue,
+  dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage, toolResultText, workflowResultValue,
   type DropFilesDeps, type HomeMessageDeps, type ShellMessageDeps, type TabsMessageDeps,
 } from "../app/main/services/ipcDispatch";
+
+describe("initialStateOf", () => {
+  it("assembles mode/theme/orientation/tabsWidth from the supplied reads", () => {
+    expect(initialStateOf("mesh", {
+      theme: () => "dark",
+      flowgraphOrientation: () => "vertical",
+      tabsWidth: () => 240,
+    })).toEqual({ mode: "mesh", theme: "dark", flowgraphOrientation: "vertical", tabsWidth: 240 });
+  });
+});
 
 describe("dropPathsOf", () => {
   it("keeps absolute string paths from single or list payloads", () => {

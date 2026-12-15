@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  runCloseTab, runCreateTab, runSelectTab, type CloseTabDeps, type CreateTabDeps,
+  runCloseTab, runCreateTab, runSelectTab, runSyncTabs, screenStateOf,
+  type CloseTabDeps, type CreateTabDeps, type SyncTabsDeps,
 } from "../app/main/services/tabOrchestration";
 
 interface FakeHost {
@@ -108,6 +109,78 @@ describe("runCloseTab", () => {
     const { deps, events } = fakeCloseDeps({ hasMain: () => false });
     await runCloseTab(deps, { mode: "cad", tabId: "cad-1" });
     expect(events).toEqual([]);
+  });
+});
+
+describe("runSyncTabs + screenStateOf", () => {
+  function fakeSyncDeps(over: Partial<SyncTabsDeps<FakeHost>> = {}) {
+    const events: string[] = [];
+    const hosts = new Map<string, FakeHost>([
+      ["cad-1", { currentFile: "/m/a.stp" }],
+      ["cad-2", { currentFile: "/m/b.stp" }],
+    ]);
+    const watcher = new Map<string, string>();
+    const deps: SyncTabsDeps<FakeHost> = {
+      hasWindow: () => true,
+      activeTabId: () => "cad-1",
+      hostFor: (_m, id) => hosts.get(id),
+      hostFile: (h) => h.currentFile,
+      hostDirty: () => false,
+      setWindowTitle: (t) => { events.push(`title:${t}`); },
+      defaultTitle: "KKSS — Keep Kratos Simple Stupid",
+      tabsFor: () => [{ id: "cad-1" }, { id: "cad-2" }],
+      watcherPathFor: (id) => watcher.get(id),
+      rememberWatcherPath: (id, resolved) => { watcher.set(id, resolved); },
+      watchTab: (id, m, resolved) => { events.push(`watch:${m}:${id}:${resolved}`); },
+      describeOrigin: () => undefined,
+      sendTabsState: (s) => { events.push(`send:${s.mode}:${s.tabs.map((t) => t.id).join(",")}:${s.activeTabId}`); },
+      saveSessionSoon: () => { events.push("saveSession"); },
+      ...over,
+    };
+    return { deps, events, watcher };
+  }
+
+  it("syncs title, arms watchers once per resolved path, sends state, saves session", () => {
+    const { deps, events, watcher } = fakeSyncDeps();
+    runSyncTabs(deps, "cad");
+    expect(events).toEqual([
+      "title:a.stp — KKSS",
+      "watch:cad:cad-1:/m/a.stp",
+      "watch:cad:cad-2:/m/b.stp",
+      "send:cad:cad-1,cad-2:cad-1",
+      "saveSession",
+    ]);
+    events.length = 0;
+    runSyncTabs(deps, "cad");
+    expect(events.filter((e) => e.startsWith("watch:"))).toEqual([]);
+    expect(watcher.get("cad-1")).toBe("/m/a.stp");
+  });
+
+  it("no window: nothing happens", () => {
+    const { deps, events } = fakeSyncDeps({ hasWindow: () => false });
+    runSyncTabs(deps, "cad");
+    expect(events).toEqual([]);
+  });
+
+  it("screenStateOf defaults home/hidden without a window and reads probes with one", () => {
+    const base = {
+      screen: () => "mesh",
+      activeTabId: (m: "cad" | "mesh") => (m === "mesh" ? "mesh-2" : undefined),
+      terminalVisible: () => true,
+      chatVisible: () => false,
+      studyVisible: () => false,
+      jobsVisible: () => true,
+      projectVisible: () => false,
+    };
+    const none = screenStateOf({ ...base, hasMain: () => false });
+    expect(none.screen).toBe("home");
+    expect(none.visible).toEqual({ terminal: false, chat: false, study: false, jobs: false });
+    expect(none.activeTabId("mesh")).toBeUndefined();
+
+    const live = screenStateOf({ ...base, hasMain: () => true });
+    expect(live.screen).toBe("mesh");
+    expect(live.visible).toEqual({ terminal: true, chat: false, study: false, jobs: true, project: false });
+    expect(live.activeTabId("mesh")).toBe("mesh-2");
   });
 });
 

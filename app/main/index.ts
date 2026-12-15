@@ -53,8 +53,8 @@ import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget"
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
-import { dropPathsOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runCreateTab, runSelectTab } from "./services/tabOrchestration";
+import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
+import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, screenStateOf } from "./services/tabOrchestration";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -967,44 +967,43 @@ function saveSessionSoon(): void {
 
 /** Resyncs one mode's whole tab strip to the shell (open/close/focus/title). */
 function syncTabs(mode: Mode): void {
-  // Hosts can finish an in-flight title/dirty notification as the user closes
-  // the last window. The main-process state object remains allocated during
-  // Electron teardown, but its BaseWindow methods throw after destruction.
-  if (!main || main.win.isDestroyed()) return;
-  const hosts = mode === "cad" ? cadHosts : meshHosts;
-  const active = main.activeTabId(mode);
-  const activeFile = active ? hosts.get(active)?.currentFile : undefined;
-  main.win.setTitle(windowTitleOf(activeFile, DEFAULT_WINDOW_TITLE));
-  const tabs: ShellTabInfo[] = main.tabs(mode).map((t) => {
-    const host = hosts.get(t.id);
-    const file = host?.currentFile;
-    if (file) {
-      const resolved = path.resolve(file);
-      if (docWatcherTabs.get(t.id) !== resolved) {
-        docWatcherTabs.set(t.id, resolved);
-        docWatcher.watchTab(t.id, mode, resolved);
-      }
-    }
-    const origin = file ? cloud?.describe(file) : undefined;
-    return tabInfoOf(t.id, file, host?.isDirty(), origin);
-  });
-  sendTabs({ type: "tabs", mode, tabs, activeTabId: main.activeTabId(mode) });
-  // The choke point for every open/close/focus/title change in a mode.
-  saveSessionSoon();
+  runSyncTabs({
+    hasWindow: () => !!main && !main.win.isDestroyed(),
+    activeTabId: (m) => main!.activeTabId(m),
+    hostFor: (m, id) => (m === "cad" ? cadHosts : meshHosts).get(id),
+    hostFile: (host) => host.currentFile,
+    hostDirty: (host) => host.isDirty(),
+    setWindowTitle: (title) => main!.win.setTitle(title),
+    defaultTitle: DEFAULT_WINDOW_TITLE,
+    tabsFor: (m) => main!.tabs(m),
+    watcherPathFor: (tabId) => docWatcherTabs.get(tabId),
+    rememberWatcherPath: (tabId, resolved) => docWatcherTabs.set(tabId, resolved),
+    watchTab: (tabId, m, resolved) => docWatcher.watchTab(tabId, m, resolved),
+    describeOrigin: (file) => cloud?.describe(file),
+    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId }),
+    saveSessionSoon: () => saveSessionSoon(),
+  }, mode);
 }
+
+
 
 /** The last view whose webContents reported focus (windows.ts's wireView). */
 let focusedViewRef: ViewRef | undefined;
 
 /** What the window is showing, for the Edit menu's surface resolver. */
 function screenState(): ScreenState {
-  if (!main) return { screen: "home", activeTabId: () => undefined, visible: { terminal: false, chat: false, study: false, jobs: false } };
-  return {
-    screen: main.screen(),
+  return screenStateOf({
+    hasMain: () => !!main,
+    screen: () => main!.screen(),
     activeTabId: (mode) => main?.activeTabId(mode),
-    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible(), project: main.projectVisible() },
-  };
+    terminalVisible: () => main!.terminalVisible(),
+    chatVisible: () => main!.chatVisible(),
+    studyVisible: () => main!.studyVisible(),
+    jobsVisible: () => main!.jobsVisible(),
+    projectVisible: () => main!.projectVisible(),
+  });
 }
+
 
 /**
  * What the Edit menu's Undo/Redo should say, from the surface the user is on:
@@ -2280,14 +2279,14 @@ app.whenReady().then(() => {
   for (const mode of ["cad", "mesh"] as Mode[]) {
     ipcMain.on(`${mode}:initialState`, (event) => {
       const orientation = entryById("kratos.flowgraph.splitOrientation")!;
-      event.returnValue = {
-        mode,
-        theme: stateStore.get("sceneTheme", "auto"),
-        flowgraphOrientation: effective(orientation, stateStore.get(orientation.storeKey!)),
-        tabsWidth: lastTabsWidthCss,
-      };
+      event.returnValue = initialStateOf(mode, {
+        theme: () => stateStore.get("sceneTheme", "auto"),
+        flowgraphOrientation: () => effective(orientation, stateStore.get(orientation.storeKey!)),
+        tabsWidth: () => lastTabsWidthCss,
+      });
     });
   }
+
 
   // One starter tab per mode, mirroring the pre-tabs behavior of both mode
   // views existing (and loading their bundle) from app launch.

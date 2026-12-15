@@ -292,6 +292,24 @@ export function runShellMessage(deps: ShellMessageDeps, fromShell: boolean, raw:
   }
 }
 
+/**
+ * The per-mode `initialState` reply both mode preloads read synchronously
+ * on load: theme, flowgraph split orientation and the tab strip's last
+ * measured width. Value assembly only — the caller supplies the settings
+ * reads (registry effective value, store) and the width.
+ */
+export function initialStateOf<O>(
+  mode: OpenMode,
+  deps: { theme: () => string | undefined; flowgraphOrientation: () => O; tabsWidth: () => number },
+): { mode: OpenMode; theme: string | undefined; flowgraphOrientation: O; tabsWidth: number } {
+  return {
+    mode,
+    theme: deps.theme(),
+    flowgraphOrientation: deps.flowgraphOrientation(),
+    tabsWidth: deps.tabsWidth(),
+  };
+}
+
 /** Effects of the tab-strip to-host dispatch, injected. */
 export interface TabsMessageDeps {
   hasWindow: () => boolean;
