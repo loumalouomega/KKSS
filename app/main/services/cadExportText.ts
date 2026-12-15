@@ -18,7 +18,7 @@ import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "
 import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import type { CadFormat, FileRoute } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute } from "../../../cad/src/fileRouter";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshService";
@@ -524,6 +524,35 @@ export function preprocessRouteRefusal(
     );
   }
   return null;
+}
+
+/**
+ * Drawing-sheet source gate: OCCT sources and comparable meshes pass;
+ * display-only three-format sources are refused by name (cad's
+ * displayOnlyMeshMessage), anything else with the generic sentence.
+ */
+export function drawingSheetRefusal(route: FileRoute): string | null {
+  if (route.strategy === "occt" || COMPARABLE_MESH_FORMATS.has(route.format)) return null;
+  return route.strategy === "three"
+    ? displayOnlyMeshMessage(route.format, "a drawing sheet export")
+    : "Drawing sheet export requires a STEP/IGES/BREP/CSG/SCAD or STL/OBJ/PLY/glTF source.";
+}
+
+/** Drawing-sheet format quick-pick rows (SVG/DXF). */
+export function drawingSheetFormatChoices(): Array<{ label: string; description: string; format: "svg" | "dxf" }> {
+  return [
+    { label: "SVG", description: "vector drawing, prints at the sheet's physical size", format: "svg" },
+    { label: "DXF", description: "layers 0 / HIDDEN / DIMENSIONS / BORDER / TITLE", format: "dxf" },
+  ];
+}
+
+/** Drawing-sheet paper quick-pick rows (`fit` is labelled as 1:1). */
+export function drawingPaperChoices<P extends string>(papers: readonly P[]): Array<{ label: string; description: string; paper: P }> {
+  return papers.map((paper) =>
+    paper === "fit"
+      ? { label: "Fit (1:1)", description: "sheet sized to the views at full scale", paper }
+      : { label: paper, description: "landscape — largest standard scale that fits", paper },
+  );
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

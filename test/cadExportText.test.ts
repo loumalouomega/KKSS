@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
@@ -452,6 +452,26 @@ describe("exportTargetChoices / preprocessRouteRefusal", () => {
 
   it("routeFile is the same authority the dialog cross-check uses", () => {
     expect((routeFile("a.step") as FileRoute).format).toBe("step");
+  });
+});
+
+describe("drawing sheet gate and choices", () => {
+  it("accepts OCCT and comparable-mesh sources, refuses others by name or generically", () => {
+    expect(drawingSheetRefusal(routeFile("a.step")!)).toBeNull();
+    expect(drawingSheetRefusal(routeFile("a.stl")!)).toBeNull();
+    const displayOnly = drawingSheetRefusal(routeFile("a.3mf")!);
+    expect(displayOnly).toMatch(/3MF|display/i);
+    const generic = drawingSheetRefusal(routeFile("a.vtk")!);
+    expect(generic).toContain("STEP/IGES/BREP/CSG/SCAD or STL/OBJ/PLY/glTF");
+  });
+
+  it("labels the format and paper picks", () => {
+    expect(drawingSheetFormatChoices().map((c) => c.format)).toEqual(["svg", "dxf"]);
+    expect(drawingPaperChoices(["fit", "A3", "A4"])).toEqual([
+      { label: "Fit (1:1)", description: "sheet sized to the views at full scale", paper: "fit" },
+      { label: "A3", description: "landscape — largest standard scale that fits", paper: "A3" },
+      { label: "A4", description: "landscape — largest standard scale that fits", paper: "A4" },
+    ]);
   });
 });
 

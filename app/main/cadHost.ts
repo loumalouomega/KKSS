@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4427,34 +4427,16 @@ export class CadHost {
    * Pinned annotations are baked in via `dimensionDrawings`.
    */
   private async handleExportSheet(modelPath: string, route: FileRoute): Promise<void> {
-    if (route.strategy !== "occt" && !COMPARABLE_MESH_FORMATS.has(route.format)) {
-      this.post({
-        type: "error",
-        message:
-          route.strategy === "three"
-            ? displayOnlyMeshMessage(route.format, "a drawing sheet export")
-            : "Drawing sheet export requires a STEP/IGES/BREP/CSG/SCAD or STL/OBJ/PLY/glTF source.",
-      });
+    const refusal = drawingSheetRefusal(route);
+    if (refusal) {
+      this.post({ type: "error", message: refusal });
       return;
     }
 
-    const formatPick = await showQuickPick(
-      [
-        { label: "SVG", description: "vector drawing, prints at the sheet's physical size", format: "svg" as const },
-        { label: "DXF", description: "layers 0 / HIDDEN / DIMENSIONS / BORDER / TITLE", format: "dxf" as const },
-      ],
-      { placeHolder: "Drawing sheet format…" }
-    );
+    const formatPick = await showQuickPick(drawingSheetFormatChoices(), { placeHolder: "Drawing sheet format…" });
     if (!formatPick) return;
 
-    const paperPick = await showQuickPick(
-      PAPER_SIZES.map((paper) =>
-        paper === "fit"
-          ? { label: "Fit (1:1)", description: "sheet sized to the views at full scale", paper }
-          : { label: paper, description: "landscape — largest standard scale that fits", paper }
-      ),
-      { placeHolder: "Paper size…" }
-    );
+    const paperPick = await showQuickPick(drawingPaperChoices(PAPER_SIZES), { placeHolder: "Paper size…" });
     if (!paperPick) return;
 
     const format = formatPick.format;
