@@ -790,6 +790,10 @@ export interface KratosJob {
   finished_at?: number;
   elapsed_seconds?: number;
   progress?: { current_step?: number; current_time?: number };
+  /** Terminal jobs only: whether the case dir holds a kkss-convergence monitor
+   *  record (v1/v2). Server-driven runs never write one — the panel says so
+   *  instead of showing nothing (roadmap item 6). Undefined = not checked. */
+  convergenceRecord?: boolean;
 }
 /** One row of the merged Runs surface (jobsMergeCore.MergedRun on the wire). */
 export interface MergedRunInfo {

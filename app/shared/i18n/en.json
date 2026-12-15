@@ -1384,5 +1384,7 @@
   "Confirm delete of {0}": "Confirm delete of {0}",
   "Cancel delete": "Cancel delete",
   "Deleted {0} permanently (no trash available).": "Deleted {0} permanently (no trash available).",
-  "Delete {0} and its sidecars? They go to the trash where the system provides one.": "Delete {0} and its sidecars? They go to the trash where the system provides one."
+  "Delete {0} and its sidecars? They go to the trash where the system provides one.": "Delete {0} and its sidecars? They go to the trash where the system provides one.",
+  "No convergence record": "No convergence record",
+  "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.": "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one."
 }

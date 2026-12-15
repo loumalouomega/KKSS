@@ -2884,7 +2884,7 @@ Disconnect generations and cancellation revisions prevent stale responses
 from replacing newer state. Only observed active-to-succeeded/failed changes
 notify, never historical terminal jobs on initial discovery. Closing KKSS
 stops observation, not these jobs. Server cancellation and recovered status
-semantics are authoritative; the app does not infer success itself.
+semantics are authoritative; the app does not infer success itself. For terminal jobs the service also settles `KratosJob.convergenceRecord` once (injected `readDir`, default `fs.readdir`): whether `case_dir` holds a `kkss-convergence-v1/v2.jsonl` monitor file — server-driven runs never write one (roadmap item *Convergence monitoring for Kratos MCP background runs*), so the panel labels those runs **No convergence record** in the row and the detail note instead of showing nothing; an unreadable dir leaves the flag unset (unknown), never a false absent, and a fresh poll parse preserves a settled flag.
 
 `toolCallTimeout` is shared by chat/raw calls: max(10 minutes, positive
 run_simulation.wait_seconds + 60 seconds); refuse Node timer overflow before

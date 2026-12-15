@@ -1,4 +1,5 @@
 /** App-wide observer of server-owned jobs. It never owns solver processes. */
+import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { ipcMain, type WebContents, type IpcMainEvent } from "electron";
 import { progress, logMessage } from "./outputBus";
@@ -9,6 +10,13 @@ import { countActiveRuns, mergeRuns, type MergedRun } from "./jobsMergeCore";
 
 const ACTIVE = new Set(["queued", "running"]);
 export const activeJob = (job: KratosJob): boolean => ACTIVE.has(job.state);
+/** Monitor output files the monitored MainKratos template writes (v2 current, v1 legacy). */
+export const CONVERGENCE_FILES = ["kkss-convergence-v2.jsonl", "kkss-convergence-v1.jsonl"] as const;
+/** Does a case directory listing hold a convergence record? Pure. */
+export function hasConvergenceRecord(entries: Iterable<string>): boolean {
+  const names = new Set(entries);
+  return CONVERGENCE_FILES.some((f) => names.has(f));
+}
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const message = (e: unknown): string => e instanceof Error ? e.message : String(e);
@@ -114,6 +122,8 @@ export class JobsService {
     cancelQueueTask?: (taskId: string) => Promise<void>;
     stopMeshRun?: (id: string) => Promise<void>;
     reviewRun?: (studyId: string, runId: string) => void;
+    /** Directory listing for the convergence-record check (injectable for tests). */
+    readDir?: (dir: string) => Promise<string[]>;
   }) {
     ipcMain.on("jobs:toHost", this.onIpc);
     deps.hub.onStatus(this.onStatus);
@@ -187,6 +197,10 @@ export class JobsService {
   }
   private update(job: KratosJob): void {
     const old = this.jobs.get(job.job_id);
+    // A fresh parse carries no convergence flag; keep the settled one.
+    if (job.convergenceRecord === undefined && old?.convergenceRecord !== undefined) {
+      job.convergenceRecord = old.convergenceRecord;
+    }
     this.jobs.set(job.job_id, job);
     this.mirrorProgress(job);
     if (old && activeJob(old) && ["succeeded", "failed"].includes(job.state)) this.deps.notify(job);
@@ -249,6 +263,23 @@ export class JobsService {
       }
       // An in-flight status/list response must not undo a user's cancellation.
       if (revisions.get(job.job_id) === this.revisions.get(job.job_id) && !this.cancelling.has(job.job_id)) this.update(job);
+    }
+    // Terminal MCP jobs: record whether the case dir holds a convergence
+    // monitor file. Server-driven runs never write one, and the panel must
+    // say so rather than show nothing (roadmap item 6). An unreadable dir
+    // leaves the flag unset (unknown), never a false "absent".
+    if (current()) {
+      const readDir = this.deps.readDir ?? ((dir: string) => fs.readdir(dir));
+      let settled = false;
+      for (const job of this.jobs.values()) {
+        if (activeJob(job) || job.convergenceRecord !== undefined) continue;
+        try {
+          job.convergenceRecord = hasConvergenceRecord(await readDir(job.case_dir));
+          settled = true;
+        } catch { /* unknown stays unknown; retried next poll */ }
+        if (!current()) return;
+      }
+      if (settled) this.publish();
     }
     if (!current()) return;
     this.error = undefined; this.stale = false;

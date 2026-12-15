@@ -371,7 +371,7 @@ Any MCP client that speaks Streamable HTTP with a bearer header works the same w
 
 Open **Jobs** in the toolbar or **View ▸ Toggle Jobs** to follow simulations started through the Kratos MCP server, including jobs launched by an external MCP client. The toolbar shows the active count. Jobs and Chat share the right-hand panel; switching between them keeps the conversation and simulations running. The Jobs panel works without an LLM API key.
 
-Select a job to see its case directory, state, elapsed time, current step/time when available, and the last 100 log lines. Active jobs refresh every five seconds; **Refresh** also reloads the selected log. **Cancel simulation** requests cancellation from the server. A failed cancellation is shown beside the button.
+Select a job to see its case directory, state, elapsed time, current step/time when available, and the last 100 log lines. Active jobs refresh every five seconds; **Refresh** also reloads the selected log. **Cancel simulation** requests cancellation from the server. A failed cancellation is shown beside the button. A finished server job whose case directory holds no `kkss-convergence-*` monitor output is labelled **No convergence record** — the server drives the analysis class directly, so no convergence evidence exists for it (runs from the case's own `MainKratos.py`, such as guided-queue solves, do write one).
 
 ![Kratos background jobs and simulation log](/screenshots/kratos-jobs.png)
 

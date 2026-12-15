@@ -105,7 +105,8 @@ function render(state: JobsSnapshot) {
     const progress = [];
     if (job.progress?.current_step !== undefined) progress.push(t("Step {0}", {0: job.progress.current_step}));
     if (job.progress?.current_time !== undefined) progress.push(t("Time {0}", {0: job.progress.current_time}));
-    row.children[3].textContent = progress.join(" · ") || (active(job) ? t("Waiting for progress…") : job.parameters_file);
+    row.children[3].textContent = (progress.join(" · ") || (active(job) ? t("Waiting for progress…") : job.parameters_file))
+      + (job.convergenceRecord === false ? ` · ${t("No convergence record")}` : "");
     // Preserve the focused button across polls instead of rebuilding the list.
     if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
   }
@@ -113,6 +114,11 @@ function render(state: JobsSnapshot) {
   renderRuns(state);
   el("details").hidden = !selected;
   el("selected-id").textContent = selected?.job_id ?? "";
+  const noRecord = !!selected && selected.convergenceRecord === false;
+  el("convergence-note").hidden = !noRecord;
+  if (noRecord) {
+    el("convergence-note").textContent = t("No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.");
+  }
   el("log").textContent = state.log ?? t("Loading log…");
   el("log-error").textContent = state.logError ?? "";
   el("cancel-error").textContent = selected ? state.cancelErrors[selected.job_id] ?? "" : "";

@@ -10,7 +10,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 - **The output estimate and the peak-memory reading are measurements with stated limits.** A plan preview estimates the output from the case's output cadence and time span times one frame's size, measured from the study's latest run or, failing that, the attached mesh file (a frame with result fields is usually larger, so the mesh figure is a floor); it warns above half of the free space in the project folder, refuses above nine tenths, and says *unavailable* with the reason when the cadence, a frame size or the free space cannot be measured. Peak memory is the largest resident set sampled (every few seconds) over a local solve's process tree, so a short spike can be missed; under ssh, Docker or a scheduler the review says *unavailable* instead of a number.
 - **Thread counts are machine-specific.** The recorded benchmark is an observation, not evidence that more threads are faster.
 - **Region references are matched by name only.** A renamed Part looks like a delete plus an add until CAD emits rename events; the carry-over report is advisory.
-- **The Kratos MCP server's background runs differ from the app's runner.** The server drives the analysis class directly, so a case's `MainKratos*.py` `__main__` block and its convergence monitor do not run.
+- **The Kratos MCP server's background runs differ from the app's runner.** The server drives the analysis class directly, so a case's `MainKratos*.py` `__main__` block and its convergence monitor do not run. The Jobs panel labels such finished runs **No convergence record** (it checks the case directory for the monitor's `kkss-convergence-*` output) instead of leaving the absence silent.
 
 ## Formats
 
