@@ -21,7 +21,9 @@ const UPDATE = process.env.KKSS_UPDATE_TASK_STATES === '1';
 async function menuRecord(app) {
   return app.evaluate(({ Menu }) => {
     const out = [];
-    const clean = (label) => (label ?? '').replace(/^&/, '').replace(/&/g, '');
+    // The Project Root label carries the seeded root's basename (a random
+    // temp dir): normalize it so the record stays reproducible across runs.
+    const clean = (label) => (label ?? '').replace(/^&/, '').replace(/&/g, '').replace(/^Project Root: .*…$/, 'Project Root: …');
     const walk = (items, prefix) => {
       for (const item of items) {
         const label = clean(item.label) || (item.role ? String(item.role) : '');
@@ -143,7 +145,27 @@ await scenario('task-states', async (c) => {
     await capture('settings-open', app, 'settings', settings);
     await quitApp(app);
   }
-  // 9. Chat with a write-tool approval pending (loopback fixture provider;
+  // 9. Home with a sweep plan preview computed (persist/start unconfirmed).
+  {
+    c.seed({ uiTheme: 'dark', projectRoot: c.dir });
+    const geometry = c.copy('cad/examples/STP/block.stp');
+    const app = await c.launch(undefined);
+    const home = await c.page(app, 'home');
+    await home.locator('#study-create:enabled').waitFor();
+    await home.locator('#study-create').click();
+    const form = home.locator('#workflow-form');
+    await home.locator('#workflow-input-source').fill(geometry);
+    await home.locator('#workflow-input-name').fill('Baseline');
+    await form.locator('[type=submit]').click();
+    await form.waitFor({ state: 'hidden' });
+    await home.locator('#study-plan-sweep').click();
+    await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1]}');
+    await form.locator('[type=submit]').click();
+    await form.getByRole('button', { name: 'Persist paused plan', exact: true }).waitFor();
+    await capture('plan-preview', app, 'home', home);
+    await quitApp(app);
+  }
+  // 10. Chat with a write-tool approval pending (loopback fixture provider;
   // llmToolApproval deliberately unset so the default asks before writes).
   // Kept last: it re-seeds the shared profile with LLM settings.
   {
