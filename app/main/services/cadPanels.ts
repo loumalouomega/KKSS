@@ -92,7 +92,14 @@ import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshServi
 import type { cadCompute } from "../cadComputeClient";
 import type { MeshOptions } from "../../../cad/src/meshOptions";
 import type { Part } from "../../../cad/src/protocol";
-import { baseStemOf, comparableMeshRefusal, deviationMaxOf, promoteRefusal } from "./cadExportText";
+import {
+  baseStemOf, comparableMeshRefusal, deviationMaxOf, fitOutcomeMessage, prismLayerOverwriteRefusal, prismLayerRows,
+  projectToCadRows, promoteRefusal, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal,
+} from "./cadExportText";
+import { routeFile } from "../../../cad/src/fileRouter";
+import type { ProjectCadOptions, ProjectCadResult } from "../../../cad/src/meshProjectCad";
+import type { PrismLayersOptions, PrismLayersResult, PrismSurfaceSource } from "../../../cad/src/prismLayers";
+import type { FitMeshToCadOptions, FitMeshToCadResult } from "../../../cad/src/meshFitCad";
 import type { PromoteMeshResult } from "../../../cad/src/meshHeal";
 import type { RepairMeshResult } from "../../../cad/src/gmshService";
 import { validateMergeFacets, type MergeFacetsOptions } from "../../../cad/src/meshFacetMerge";
@@ -1741,6 +1748,163 @@ export async function runRepairMesh(
 
 
 
+
+export const SURFACE_TOOL_CANCELLED_MESSAGE = "Cancelled.";
+export const SURFACE_TOOL_NOT_MESH_MESSAGE = "That file is not a meshio++-readable surface mesh.";
+
+/** Effects of the surface tools, injected (cadHost owns the dialogs). */
+export interface SurfaceToolDeps {
+  readFile: (file: string) => Promise<Uint8Array>;
+  pickMeshFile: () => Promise<string | undefined>;
+  showSaveDialog: (args: { defaultPath: string; filterName: string; extensions: string[] }) => Promise<string | undefined>;
+  projectMeshToCad: (
+    meshBytes: Uint8Array, meshFormat: string, cadBytes: Uint8Array, cadFormat: string,
+    ext: string, options: ProjectCadOptions,
+  ) => Promise<ProjectCadResult>;
+  growPrismLayers: (source: PrismSurfaceSource, ext: string, options: PrismLayersOptions) => Promise<PrismLayersResult>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One Surface Tools request (extracted from cadHost's handleSurfaceTool):
+ * `project_to_cad` (mesh picker → save → snap) and `grow_prism_layers`
+ * (save → layer) over the open document's STEP/IGES source. Neither the
+ * CAD source nor the picked mesh is ever written; pending edits are NOT
+ * baked (the panel says so). Every failure posts surfaceToolError through
+ * the epoch-guarded fail(), cancelled included.
+ */
+export async function runSurfaceTool(
+  deps: SurfaceToolDeps,
+  args: {
+    requestId: string;
+    tool: "projectToCad" | "prismLayers";
+    modelPath: string;
+    route: FileRoute;
+    maxDistance?: number;
+    targetSize?: number;
+    firstHeight?: number;
+    numLayers?: number;
+    growth?: number;
+    reverse?: boolean;
+  },
+): Promise<void> {
+  const fail = (message: string, cancelled = false): void => {
+    if (!deps.isCurrent()) return;
+    deps.post({ type: "surfaceToolError", requestId: args.requestId, tool: args.tool, message, cancelled });
+  };
+  const refusal = surfaceToolRefusal(args.route);
+  if (refusal) {
+    fail(refusal);
+    return;
+  }
+  try {
+    const cadBytes = await deps.readFile(args.modelPath);
+    if (args.tool === "projectToCad") {
+      const meshPath = await deps.pickMeshFile();
+      if (!meshPath) return fail(SURFACE_TOOL_CANCELLED_MESSAGE, true);
+      const meshRoute = routeFile(meshPath);
+      if (!meshRoute || meshRoute.strategy !== "meshio") return fail(SURFACE_TOOL_NOT_MESH_MESSAGE);
+      const savePath = await deps.showSaveDialog({
+        defaultPath: surfaceToolDefaultPath(args.modelPath, "projected.vtu"),
+        filterName: "Surface mesh",
+        extensions: ["vtu", "vtk", "msh"],
+      });
+      if (!savePath) return fail(SURFACE_TOOL_CANCELLED_MESSAGE, true);
+      const overwrite = surfaceToolOverwriteRefusal(savePath, [args.modelPath, meshPath]);
+      if (overwrite) return fail(overwrite);
+      const ext = path.extname(savePath).toLowerCase();
+      const meshBytes = await deps.readFile(meshPath);
+      const options = (args.maxDistance ?? 0) > 0 ? { maxDistance: args.maxDistance } : {};
+      const result = await deps.projectMeshToCad(meshBytes, meshRoute.format, cadBytes, args.route.format, ext, options);
+      await deps.writeFile(savePath, result.outputBytes);
+      const r = result.report;
+      if (!deps.isCurrent()) return;
+      deps.post({
+        type: "surfaceToolResult",
+        requestId: args.requestId,
+        tool: "projectToCad",
+        written: savePath,
+        rows: projectToCadRows(r),
+        warnings: r.warnings,
+      });
+      return;
+    }
+    const savePath = await deps.showSaveDialog({
+      defaultPath: surfaceToolDefaultPath(args.modelPath, "layers.vtu"),
+      filterName: "Layered mesh",
+      extensions: ["vtu", "vtk", "msh"],
+    });
+    if (!savePath) return fail(SURFACE_TOOL_CANCELLED_MESSAGE, true);
+    const overwrite = prismLayerOverwriteRefusal(savePath, args.modelPath);
+    if (overwrite) return fail(overwrite);
+    const ext = path.extname(savePath).toLowerCase();
+    const result = await deps.growPrismLayers(
+      { kind: "cad", bytes: cadBytes, meshioFormat: args.route.format, targetSize: args.targetSize! },
+      ext,
+      { firstHeight: args.firstHeight, numLayers: args.numLayers, growth: args.growth, reverse: args.reverse || undefined },
+    );
+    await deps.writeFile(savePath, result.outputBytes);
+    const r = result.report;
+    if (!deps.isCurrent()) return;
+    deps.post({
+      type: "surfaceToolResult",
+      requestId: args.requestId,
+      tool: "prismLayers",
+      written: savePath,
+      rows: prismLayerRows(r, result.numSurfaceTriangles),
+      warnings: r.warnings,
+    });
+  } catch (err) {
+    fail((err as Error).message);
+  }
+}
+
+/** Effects of Fit to CAD, injected (cadHost owns the picks + save dialog). */
+export interface FitMeshToCadRunDeps {
+  pickLevel: () => Promise<FitToCadLevel | undefined>;
+  showSaveDialog: (defaultPath: string) => Promise<string | undefined>;
+  readSource: () => Promise<Uint8Array>;
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  fit: (bytes: Uint8Array, format: MeshParseFormat, options: FitMeshToCadOptions, external?: GltfExternalBuffers) => Promise<FitMeshToCadResult>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  post: (msg: HostToWebview) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * Fit to CAD (extracted from cadHost's handleFitMeshToCad): the analytic
+ * counterpart of promote — replaces triangles with exact faces, always a
+ * STEP, no format/unit picks (fitCad writes AP214 in the mesh's own
+ * coordinates). A dismissed level pick writes nothing; the outcome post
+ * carries the fit report because an invalid solid is still written.
+ */
+export async function runFitMeshToCad(
+  deps: FitMeshToCadRunDeps,
+  args: { route: FileRoute; docPath: string },
+): Promise<void> {
+  const refusal = comparableMeshRefusal(args.route, "Fit to CAD", "Fit to CAD requires an STL/OBJ/PLY/glTF source.");
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const meshFormat = args.route.format as MeshParseFormat;
+  // cad 3.37's fit level: the defaults leave a rough or organic skin mostly
+  // faceted, refining the patches first is the measured fix.
+  const level = await deps.pickLevel();
+  if (!level) return;
+  const savePath = await deps.showSaveDialog(path.join(path.dirname(args.docPath), `${baseStemOf(args.docPath)}.step`));
+  if (!savePath) return;
+  try {
+    const sourceBytes = await deps.readSource();
+    const result = await deps.fit(sourceBytes, meshFormat, { ...level.options }, await deps.gltfBuffers(sourceBytes));
+    await deps.writeFile(savePath, result.stepBytes);
+    deps.post(fitOutcomeMessage(result.report, savePath));
+  } catch (err) {
+    deps.postError(`Fit to CAD failed: ${(err as Error).message}`);
+  }
+}
 
 /** Macro/preset library handlers live in cadLibraries.ts (split at the module-size ceiling). */
 export * from "./cadLibraries";

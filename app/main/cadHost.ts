@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3819,79 +3819,34 @@ export class CadHost {
     msg: Extract<WebviewToHost, { type: "surfaceToolRequest" }>
   ): Promise<void> {
     const epoch = this.epoch;
-    const fail = (message: string, cancelled = false): void => {
-      if (epoch !== this.epoch) return;
-      this.post({ type: "surfaceToolError", requestId: msg.requestId, tool: msg.tool, message, cancelled });
-    };
-    const refusal = surfaceToolRefusal(route);
-    if (refusal) {
-      fail(refusal);
-      return;
-    }
-    try {
-      const cadBytes = await fs.readFile(modelPath);
-      if (msg.tool === "projectToCad") {
+    await runSurfaceTool({
+      readFile: (file) => fs.readFile(file),
+      pickMeshFile: async () => {
         const picked = await showOpenDialog({
           openLabel: "Project this mesh",
           title: "Mesh to snap onto this model (must carry cad:face — a mesh_cad_surface .msh / .vtk / .vtu)",
           filters: [{ name: "Surface mesh", extensions: ["msh", "vtk", "vtu"] }],
           defaultPath: path.dirname(modelPath),
         });
-        if (!picked?.length) return fail("Cancelled.", true);
-        const meshPath = picked[0];
-        const meshRoute = routeFile(meshPath);
-        if (!meshRoute || meshRoute.strategy !== "meshio") return fail("That file is not a meshio++-readable surface mesh.");
-        const savePath = await showSaveDialog({
-          defaultPath: surfaceToolDefaultPath(modelPath, "projected.vtu"),
-          filters: [{ name: "Surface mesh", extensions: ["vtu", "vtk", "msh"] }],
-        });
-        if (!savePath) return fail("Cancelled.", true);
-        const overwrite = surfaceToolOverwriteRefusal(savePath, [modelPath, meshPath]);
-        if (overwrite) return fail(overwrite);
-        const ext = path.extname(savePath).toLowerCase();
-        const meshBytes = await fs.readFile(meshPath);
-        const options = msg.maxDistance > 0 ? { maxDistance: msg.maxDistance } : {};
-        const result = await cadCompute.projectMeshToCad(meshBytes, meshRoute.format, cadBytes, route.format, ext, options);
-        await fs.writeFile(savePath, result.outputBytes);
-        const r = result.report;
-        if (epoch !== this.epoch) return;
-        this.post({
-          type: "surfaceToolResult",
-          requestId: msg.requestId,
-          tool: "projectToCad",
-          written: savePath,
-          rows: projectToCadRows(r),
-          warnings: r.warnings,
-        });
-        return;
-      }
-      const savePath = await showSaveDialog({
-        defaultPath: surfaceToolDefaultPath(modelPath, "layers.vtu"),
-        filters: [{ name: "Layered mesh", extensions: ["vtu", "vtk", "msh"] }],
-      });
-      if (!savePath) return fail("Cancelled.", true);
-      const overwrite = prismLayerOverwriteRefusal(savePath, modelPath);
-      if (overwrite) return fail(overwrite);
-      const ext = path.extname(savePath).toLowerCase();
-      const result = await cadCompute.growPrismLayersModel(
-        { kind: "cad", bytes: cadBytes, meshioFormat: route.format, targetSize: msg.targetSize },
-        ext,
-        { firstHeight: msg.firstHeight, numLayers: msg.numLayers, growth: msg.growth, reverse: msg.reverse || undefined }
-      );
-      await fs.writeFile(savePath, result.outputBytes);
-      const r = result.report;
-      if (epoch !== this.epoch) return;
-      this.post({
-        type: "surfaceToolResult",
-        requestId: msg.requestId,
-        tool: "prismLayers",
-        written: savePath,
-        rows: prismLayerRows(r, result.numSurfaceTriangles),
-        warnings: r.warnings,
-      });
-    } catch (err) {
-      fail((err as Error).message);
-    }
+        return picked?.[0];
+      },
+      showSaveDialog: async ({ defaultPath, filterName, extensions }) =>
+        (await showSaveDialog({ defaultPath, filters: [{ name: filterName, extensions }] })) ?? undefined,
+      projectMeshToCad: (meshBytes, meshFormat, cadBytes, cadFormat, ext, options) =>
+        cadCompute.projectMeshToCad(meshBytes, meshFormat, cadBytes, cadFormat, ext, options),
+      growPrismLayers: (source, ext, options) => cadCompute.growPrismLayersModel(source, ext, options),
+      writeFile: (file, bytes) => fs.writeFile(file, bytes),
+      isCurrent: () => epoch === this.epoch,
+      post: (message) => this.post(message),
+    }, {
+      requestId: msg.requestId, tool: msg.tool, modelPath, route,
+      maxDistance: msg.tool === "projectToCad" ? msg.maxDistance : undefined,
+      targetSize: msg.tool === "prismLayers" ? msg.targetSize : undefined,
+      firstHeight: msg.tool === "prismLayers" ? msg.firstHeight : undefined,
+      numLayers: msg.tool === "prismLayers" ? msg.numLayers : undefined,
+      growth: msg.tool === "prismLayers" ? msg.growth : undefined,
+      reverse: msg.tool === "prismLayers" ? msg.reverse : undefined,
+    });
   }
 
   /**
@@ -3914,41 +3869,20 @@ export class CadHost {
   private async handleFitMeshToCad(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    const refusal = comparableMeshRefusal(doc.route, "Fit to CAD", "Fit to CAD requires an STL/OBJ/PLY/glTF source.");
-    if (refusal) {
-      this.post({ type: "error", message: refusal });
-      return;
-    }
-    const meshFormat = doc.route.format as MeshParseFormat;
-
-    // cad 3.37's fit level: the defaults leave a rough or organic skin mostly faceted,
-    // refining the patches first is the measured fix. A dismissed pick writes nothing
-    // (provider.handleFitMeshToCad asks before the save dialog too).
-    const picked = await showQuickPick(fitLevelChoices(), { title: "Fit to CAD", placeHolder: "How should the surface patches be fitted?" });
-    const level = fitLevelByLabel(picked?.label);
-    if (!level) return;
-
-    const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
-    const savePath = await showSaveDialog({
-      defaultPath: path.join(path.dirname(doc.path), `${baseName}.step`),
-      filters: [{ name: "STEP", extensions: ["step"] }],
-    });
-    if (!savePath) return;
-
-    try {
-      const sourceBytes = await fs.readFile(doc.path);
-      const result = await cadCompute.fitMeshToCad(
-        sourceBytes,
-        meshFormat,
-        { ...level.options },
-        await this.gltfBuffers(meshFormat, sourceBytes)
-      );
-      await fs.writeFile(savePath, result.stepBytes);
-
-      this.post(fitOutcomeMessage(result.report, savePath));
-    } catch (err) {
-      this.post({ type: "error", message: `Fit to CAD failed: ${(err as Error).message}` });
-    }
+    await runFitMeshToCad({
+      pickLevel: async () => {
+        const picked = await showQuickPick(fitLevelChoices(), { title: "Fit to CAD", placeHolder: "How should the surface patches be fitted?" });
+        return fitLevelByLabel(picked?.label);
+      },
+      showSaveDialog: async (defaultPath) =>
+        (await showSaveDialog({ defaultPath, filters: [{ name: "STEP", extensions: ["step"] }] })) ?? undefined,
+      readSource: () => fs.readFile(doc.path),
+      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      fit: (bytes, format, options, external) => cadCompute.fitMeshToCad(bytes, format, options, external),
+      writeFile: (file, bytes) => fs.writeFile(file, bytes),
+      post: (message) => this.post(message),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { route: doc.route, docPath: doc.path });
   }
 
   /**
