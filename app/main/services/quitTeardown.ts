@@ -91,6 +91,61 @@ export function shouldHoldQuit(inputs: QuitHoldInputs): boolean {
   return inputs.hasPendingCloud || inputs.hasLiveShell;
 }
 
+/** Effects of the headless shutdown sequence, injected. */
+export interface StopHeadlessDeps {
+  alreadyStopping: () => boolean;
+  markStopping: () => void;
+  persistenceBudgetMs: number;
+  setTimer: (run: () => void, ms: number) => unknown;
+  clearTimer: (handle: unknown) => void;
+  exitApp: (code: number) => void;
+  logError: (message: string, detail?: unknown) => void;
+  persistenceTasks: () => Array<() => Promise<void>>;
+  prepareShutdown: (tasks: Array<() => Promise<void>>, drain: () => Promise<void>) => Promise<unknown[]>;
+  drainCloudAndShell: () => Promise<void>;
+  markDrainAttempted: () => void;
+  setExitCode: (code: number) => void;
+  isAppReady: () => boolean;
+  saveSessionIfWindow: () => void;
+  flushState: () => Promise<void>;
+  markPrepared: () => void;
+  quitApp: () => void;
+}
+
+/**
+ * The headless shutdown sequence (extracted from index.ts's stopHeadless):
+ * persist everything under a hard budget timer (expiry exits non-zero),
+ * drain cloud + shell, then flush state and quit through the normal
+ * before-quit/will-quit path. Persistence failures set the exit code but
+ * never block the quit.
+ */
+export async function runStopHeadless(deps: StopHeadlessDeps): Promise<void> {
+  if (deps.alreadyStopping()) return;
+  deps.markStopping();
+  const timeout = deps.setTimer(() => {
+    deps.logError("Headless shutdown exceeded its persistence budget");
+    deps.exitApp(1);
+  }, deps.persistenceBudgetMs);
+  const failures = await deps.prepareShutdown(deps.persistenceTasks(), deps.drainCloudAndShell);
+  deps.markDrainAttempted();
+  if (failures.length) {
+    deps.setExitCode(1);
+    deps.logError("Headless persistence failures:", failures);
+  }
+  if (deps.isAppReady()) {
+    deps.saveSessionIfWindow();
+    try {
+      await deps.flushState();
+    } catch (error) {
+      deps.setExitCode(1);
+      deps.logError("State flush failed", error);
+    }
+  }
+  deps.markPrepared();
+  deps.clearTimer(timeout);
+  deps.quitApp();
+}
+
 /** Effects of the before-quit hold, injected (index.ts wires the real ones). */
 export interface BeforeQuitDeps {
   isHeadless: boolean;

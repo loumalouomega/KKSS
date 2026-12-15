@@ -47,7 +47,7 @@ import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
-import { runBeforeQuit, runQuitTeardown } from "./services/quitTeardown";
+import { runBeforeQuit, runQuitTeardown, runStopHeadless } from "./services/quitTeardown";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
@@ -2920,36 +2920,43 @@ let headlessStopping = false;
 let headlessPrepared = false;
 let headlessExitCode = 0;
 async function stopHeadless(): Promise<void> {
-  if (headlessStopping) return;
-  headlessStopping = true;
-  const timeout = setTimeout(() => { console.error("Headless shutdown exceeded its persistence budget"); app.exit(1); }, 29000);
-  const failures = await prepareHeadlessShutdown([
-    ...[...cadHosts.values()].map(host => () => host.flushSidecars()),
-    ...[...meshHosts.values()].filter(host => host.isDirty()).map(host => () => host.saveForShutdown(path.join(app.getPath("userData"), "recovery"))),
-    () => editor?.saveForShutdown(path.join(app.getPath("userData"), "recovery")) ?? Promise.resolve(),
-  ], async () => {
-    // Awaited even when the cloud drain rejects: quit goes on to `will-quit`
-    // either way, and a shell still exiting must not outlive it.
-    const shell = terminal?.shutdown() ?? Promise.resolve();
-    try {
-      if (cloud?.hasPending()) await Promise.race([
-        cloud.flushPending(),
-        new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Cloud upload drain timed out; pending uploads retained")), CLOUD_DRAIN_TIMEOUT_MS)),
-      ]);
-    } finally {
-      await shell;
-    }
+  await runStopHeadless({
+    alreadyStopping: () => headlessStopping,
+    markStopping: () => { headlessStopping = true; },
+    persistenceBudgetMs: 29_000,
+    setTimer: (run, ms) => setTimeout(run, ms),
+    clearTimer: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    exitApp: (code) => app.exit(code),
+    logError: (message, detail) => { if (detail === undefined) console.error(message); else console.error(message, detail); },
+    persistenceTasks: () => [
+      ...[...cadHosts.values()].map(host => () => host.flushSidecars()),
+      ...[...meshHosts.values()].filter(host => host.isDirty()).map(host => () => host.saveForShutdown(path.join(app.getPath("userData"), "recovery"))),
+      () => editor?.saveForShutdown(path.join(app.getPath("userData"), "recovery")) ?? Promise.resolve(),
+    ],
+    prepareShutdown: (tasks, drain) => prepareHeadlessShutdown(tasks, drain),
+    drainCloudAndShell: async () => {
+      // Awaited even when the cloud drain rejects: quit goes on to `will-quit`
+      // either way, and a shell still exiting must not outlive it.
+      const shell = terminal?.shutdown() ?? Promise.resolve();
+      try {
+        if (cloud?.hasPending()) await Promise.race([
+          cloud.flushPending(),
+          new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Cloud upload drain timed out; pending uploads retained")), CLOUD_DRAIN_TIMEOUT_MS)),
+        ]);
+      } finally {
+        await shell;
+      }
+    },
+    markDrainAttempted: () => { quitDrainAttempted = true; },
+    setExitCode: (code) => { headlessExitCode = code; },
+    isAppReady: () => app.isReady(),
+    saveSessionIfWindow: () => { if (main) saveSession(currentSession()); },
+    flushState: () => stateStore.flush(),
+    markPrepared: () => { headlessPrepared = true; },
+    quitApp: () => app.quit(),
   });
-  quitDrainAttempted = true;
-  if (failures.length) { headlessExitCode = 1; console.error("Headless persistence failures:", failures); }
-  if (app.isReady()) {
-    if (main) saveSession(currentSession());
-    try { await stateStore.flush(); } catch (error) { headlessExitCode = 1; console.error("State flush failed", error); }
-  }
-  headlessPrepared = true;
-  clearTimeout(timeout);
-  app.quit();
 }
+
 if (process.env.KKSS_HEADLESS === "1") {
   process.on("SIGTERM", () => void stopHeadless());
   process.on("SIGINT", () => void stopHeadless());
