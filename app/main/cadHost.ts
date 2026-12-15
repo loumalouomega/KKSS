@@ -275,6 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
+import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
 import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
@@ -3473,18 +3474,7 @@ export class CadHost {
     const library = await readMacros(this.doc.path);
     const bundled = await readBundledMacros(this.runtimePath);
     const { merged } = mergeScriptLibraries(bundled, library);
-    const owned = new Set(Object.keys(library));
-    const macros = Object.values(merged)
-      .map((entry) => ({
-        name: entry.name,
-        description: entry.description ?? null,
-        parameters: scriptParameters(entry.script),
-        // A caller-owned entry shadows a bundled starter of the same name —
-        // the merged row is theirs (deletable), never the read-only starter.
-        readOnly: !owned.has(entry.name),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    this.post({ type: "macros", macros });
+    this.post({ type: "macros", macros: macroSummaries(merged, new Set(Object.keys(library))) });
   }
 
   /**
@@ -3497,19 +3487,7 @@ export class CadHost {
     const library = await readMeshPresets(this.doc.path);
     const bundled = await readBundledMeshPresets(this.runtimePath);
     const { merged } = mergePresetLibraries(bundled, library);
-    const owned = new Set(Object.keys(library));
-    const presets: MeshPresetSummary[] = Object.values(merged)
-      .map((entry) => ({
-        name: entry.name,
-        description: entry.description ?? null,
-        unit: entry.unit,
-        engine: entry.engine,
-        // A caller-owned entry shadows a bundled starter of the same name —
-        // the merged row is theirs (deletable), never the read-only starter.
-        readOnly: !owned.has(entry.name),
-      }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-    this.post({ type: "meshingPresets", presets });
+    this.post({ type: "meshingPresets", presets: meshPresetSummaries(merged, new Set(Object.keys(library))) });
   }
 
   /**
