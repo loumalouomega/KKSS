@@ -56,6 +56,7 @@ import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
+import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -369,33 +370,36 @@ attachUpdateReadyHandler((version) => {
   osNotify({ ...updateReadyNotice(version), show: () => showAbout() }, osNotifyDeps);
 });
 function mirrorQueueProgress(snapshot: unknown): void {
-  syncQueueProgress(
-    progressRegistry,
-    trackedQueueTasks,
-    snapshot,
-    (taskId) => { void callAppTool("app__queue_cancel", { taskId }).then(() => pushWorkflows()).catch((err) => logMessage("error", "queue", String(err))); },
-    logMessage,
-  );
-  const project = (snapshot as { project?: { queue?: { tasks?: Array<{ id: string; studyId: string; kind: string; state: string; error?: string }> } } | null })?.project;
-  const tasks = project?.queue?.tasks ?? [];
-  const notice = planNotice(previousTaskStates, tasks);
-  previousTaskStates = new Map(tasks.map(t => [t.id, t.state]));
-  if (notice) osNotify(notice, osNotifyDeps);
+  // The cancel handler and the previous-state ledger stay index-owned; the
+  // ordering (sync → notice → remember) lives in services/pushWorkflows.ts.
+  runMirrorQueueProgress({
+    syncProgress: (snap) => syncQueueProgress(
+      progressRegistry,
+      trackedQueueTasks,
+      snap,
+      (taskId) => { void callAppTool("app__queue_cancel", { taskId }).then(() => pushWorkflows()).catch((err) => logMessage("error", "queue", String(err))); },
+      logMessage,
+    ),
+    previousStates: () => previousTaskStates,
+    rememberStates: (tasks) => { previousTaskStates = new Map(tasks.map((t) => [t.id, t.state])); },
+    osNotify: (notice) => osNotify(notice, osNotifyDeps),
+  }, snapshot);
 }
 
+
 async function pushWorkflows(): Promise<void> {
-  let snapshot: unknown;
-  try { snapshot = await workflows?.snapshot(); sendHome({ type: "workflowState", value: snapshot }); mirrorQueueProgress(snapshot); void jobs?.refreshRuns(); }
-  catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
-  let checklist: Awaited<ReturnType<NonNullable<typeof workflows>["activeNextStep"]>> = null;
-  try {
-    checklist = (await workflows?.activeNextStep()) ?? null;
-    activeNextStep = checklist ? nextStepContext(checklist) : undefined;
-    sendHome({ type: "nextStep", value: checklist });
-  } catch { activeNextStep = undefined; }
-  // The study panel mirrors the same snapshot, so a reopened panel is never stale.
-  studyPanel?.update(buildStudyPanel(snapshot, checklist));
+  await runPushWorkflows({
+    snapshotWorkflows: async () => workflows?.snapshot(),
+    sendHome: (message) => sendHome(message),
+    mirrorProgress: (snapshot) => mirrorQueueProgress(snapshot),
+    refreshRuns: () => { void jobs?.refreshRuns(); },
+    activeNextStep: async () => workflows?.activeNextStep(),
+    setActiveNextStep: (ctx) => { activeNextStep = ctx; },
+    updateStudyPanel: (snapshot, checklist) =>
+      studyPanel?.update(buildStudyPanel(snapshot, checklist as Parameters<typeof buildStudyPanel>[1])),
+  });
 }
+
 
 /**
  * New Simulation wizard: put the geometry in place (an example is extracted into
