@@ -1,6 +1,6 @@
 # Kratos Problemtypes
 
-The **Problemtype** sidebar section turns the loaded mesh into a runnable Kratos case: pick a built-in, assign conditions and materials to SubModelParts, and **Generate** writes everything the solver needs next to the mesh — then **Run** starts it as a tracked process. The mesh need not be an `.mdpa`: any other format is converted to a `<name>_case.mdpa` case mesh on Generate, since the solver reads `.mdpa`.
+The **Problemtype** sidebar section turns the loaded mesh into a runnable Kratos case: pick a built-in, assign conditions and materials to SubModelParts, and **Generate** writes everything the solver needs next to the mesh — then **Run** starts it as a tracked process. The mesh need not be an `.mdpa`: any other format is converted to a `<name>_case.mdpa` case mesh on Generate, since the solver reads `.mdpa`. Not sure which built-in fits your question? Start from [Which problemtype for which problem](/guide/choosing-a-problemtype).
 
 Your form choices are auto-saved to `<name>.kratoscase.json` beside the mesh and restored the next time you open the preview. In KKSS, **Run** is enabled only when the selected case's manual interpreter, required Kratos applications and case directory pass the environment check, and it repeats that check before dispatch. Kratos itself isn't bundled — point Settings at a local install or rely on a pip-installed `KratosMultiphysics` on PATH.
 
