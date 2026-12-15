@@ -2543,6 +2543,11 @@ app.whenReady().then(() => {
     if (key === "kratos.preview.renderer") {
       toast("info", t("The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it."));
     }
+    // One Navigation Preset for both viewers (roadmap item 19): CAD reads it
+    // on its next open; mesh previews take it live via setNavPreset.
+    if (key === "cadNavigationPreset") {
+      for (const host of meshHosts.values()) host.applyNavPreset();
+    }
   });
   // An Electron menu is static once built, so the Open Recent submenu only
   // tracks the store by rebuilding the whole template. `record()` fires once

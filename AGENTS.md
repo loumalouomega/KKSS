@@ -1767,7 +1767,7 @@ resubmitted automatically.
   new page needs nothing beyond importing `./appearance` in its preload. An
   ID-specific CSS font rule would override the editor's preference theme (it
   once did). `KKSS_UI_THEME` locks it (forwarded by the Docker broker/k8s lists).
-- **The Kratos run environment reaches the chat's Kratos server too.**
+- **One Navigation Preset drives both viewers (roadmap item 19).** The registry row keeps its `cadPreview.navigationPreset` id and vscode mapping (the registry test pins mapped defaults), but lives in General and names both viewers: cad reads it through viewerDefaults on open (`nextOpen`), and `MeshHost.applyNavPreset()` posts the same value as the mesh viewer's embedder `setNavPreset` (validated by mesh's own `isNavPreset`, sent once per change per tab — on the first `documentInfo`, guarded by `navPresetSent` reset per document — and live from `index.ts`'s stateStore change handler). There is still no one up-axis setting: mesh has no up-axis embedder input, so `cadUpAxis` remains CAD-only. Cross-mode camera linking waits on the split view (roadmap item 14's remainder). **The Kratos run environment reaches the chat's Kratos server too.**
   `services/settings/kratosEnv.ts` spreads `computeKratosEnv(installPath,
   extraEnv)` — mesh's own vscode-free helper, same as the Run button — over the
   Kratos MCP spawn env on every (re)start (`McpManager`'s injected `kratosEnv`);

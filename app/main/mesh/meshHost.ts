@@ -1,6 +1,7 @@
 import { finishOpen } from "../services/performance";
 import { sanitizeSelection, type SelectionSummary } from "../services/selectionSummary";
 import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../../../mesh/src/parser/embedderContract";
+import { isNavPreset, NAV_PRESETS } from "../../../mesh/src/parser/embedderContract";
 import { MESH_VIEW_COMMAND_DENYLIST } from "../services/viewCommands";
 /**
  * Mesh mode host — reuses the submodule's MdpaEditorProvider and
@@ -315,6 +316,20 @@ export class MeshHost {
   viewWebContents(): WebContentsView["webContents"] {
     return this.view.webContents;
   }
+  /** The navigation preset last sent to this tab's viewer, so `documentInfo`
+   *  (which arrives often) does not spam identical `setNavPreset` posts. */
+  private navPresetSent: string | undefined;
+  /** Apply the shared Navigation Preset setting to this tab's viewer
+   *  (roadmap item 19): the same `cadNavigationPreset` store key the CAD
+   *  viewer reads carries default/fusion/touchpad, and the mesh backend
+   *  accepts exactly those presets over its embedder `setNavPreset`. */
+  applyNavPreset(): void {
+    const raw = stateStore.get<string>("cadNavigationPreset", "default");
+    const preset = isNavPreset(raw) ? raw : NAV_PRESETS[0];
+    if (preset === this.navPresetSent || !this.currentPanel) return;
+    this.navPresetSent = preset;
+    void this.currentPanel.webview.postMessage({ type: "setNavPreset", preset });
+  }
   /** The mesh embedder command catalogue (mesh item 73's contract), built
    *  from the submodule's own pure spec — unfiltered; the presentation
    *  filter lives in services/viewCommands.ts. Availability is computed
@@ -584,6 +599,7 @@ export class MeshHost {
     this.historyReport = { canUndo: false, canRedo: false }; // the viewer re-posts on ready
     this.focusedPanelId = undefined;
     this.selection = undefined;
+    this.navPresetSent = undefined;
     this.currentPath = fsPath;
     this.pendingOpen = fsPath;
     this.hooks.onTitle(path.basename(fsPath));
@@ -729,6 +745,9 @@ export class MeshHost {
       const msg = message as { type?: string; dirty?: boolean };
       if (msg?.type === "documentInfo" && typeof msg.dirty === "boolean") {
         this.setDirty(msg.dirty);
+        // A document exists by now, so the backend the preset addresses is
+        // live; the sent-guard keeps repeat documentInfo posts silent.
+        this.applyNavPreset();
       }
       // mesh 5.43.0's `historyState` embedder event rides every history
       // change (and the page's ready handshake). Kept verbatim for the Edit

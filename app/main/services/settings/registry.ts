@@ -322,9 +322,12 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("FE mesh element-size preset seeded for models with no saved .mesh.json sidecar."),
     },
     {
+      // One preset for both viewers (roadmap item 19): cad reads it through
+      // the vscode mapping below; mesh previews receive the same value over
+      // their embedder setNavPreset message (meshHost.applyNavPreset).
       id: "cadPreview.navigationPreset",
       label: t("Navigation Preset"),
-      category: "CAD Viewer",
+      category: "General",
       type: "enum",
       storeKey: "cadNavigationPreset",
       default: "default",
@@ -332,7 +335,7 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       enumLabels: [t("Default"), t("Fusion"), t("Touchpad")],
       applies: "nextOpen",
       vscode: { section: "cadPreview", key: "navigationPreset" },
-      description: t("How the mouse and trackpad navigate the 3D view. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms."),
+      description: t("How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately."),
     },
     {
       // No `vscode` mapping on purpose: cad 3.46.0 flipped the upstream

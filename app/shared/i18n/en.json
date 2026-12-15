@@ -1240,7 +1240,6 @@
   "Hide panel (Ctrl+`) — the shells keep running": "Hide panel (Ctrl+`) — the shells keep running",
   "Terminals": "Terminals",
   "Opened {0}": "Opened {0}",
-  "How the mouse and trackpad navigate the 3D view. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms.": "How the mouse and trackpad navigate the 3D view. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms.",
   "Touchpad": "Touchpad",
   "Relink files…": "Relink files…",
   "{0} study geometry file(s) and {1} other referenced file(s) are not on this machine.": "{0} study geometry file(s) and {1} other referenced file(s) are not on this machine.",
@@ -1316,5 +1315,6 @@
   "Fail": "Fail",
   "Not assessed": "Not assessed",
   "View Snapshot": "View Snapshot",
-  "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot.": "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot."
+  "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot.": "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot.",
+  "How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately.": "How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately."
 }

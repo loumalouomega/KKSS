@@ -298,6 +298,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Show What's New After Updates | `general.showWhatsNew` | boolean | `true` | nextStart | `showWhatsNew` |
 | Update Channel | `general.updateChannel` | one of `stable`, `prerelease` | `stable` | live | `updateChannel` |
 | Auto-reload clean tabs on external change | `files.autoReloadClean` | boolean | `false` | live | `filesAutoReloadClean` |
+| Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 
 #### CAD Viewer
 
@@ -307,7 +308,6 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Up Axis | `cadPreview.upAxis` | one of `y`, `z` | `y` | nextOpen | `cadUpAxis` |
 | Show Grid & Axes on Open | `cadPreview.showGridAndAxesOnOpen` | boolean | `true` | nextOpen | `cadShowGridAndAxesOnOpen` |
 | Default Mesh Size | `cadPreview.defaultMeshSizePreset` | one of `coarse`, `medium`, `fine` | `medium` | nextOpen | `cadDefaultMeshSizePreset` |
-| Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
 | Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
@@ -394,6 +394,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Instructions, Skills & Prompts Folder | `llm.assistantDefsFolder` | action | — | — | — |
 | Lifecycle Hooks | `llm.hooks` | boolean | `true` | live | `llmHooks` |
 | Kraty | `llm.kraty` | boolean | `false` | live | `llmKraty` |
+| View Snapshot | `llm.viewSnapshot` | boolean | `true` | live | `llmViewSnapshot` |
 | MCP Servers | `llm.mcpServers` | action | — | — | — |
 | Anthropic API Key | `llm.anthropicKey` | secret | — | live | `llmKeyAnthropic` |
 | Anthropic Model | `llm.anthropicModel` | string | empty | live | `llmModelAnthropic` |
@@ -468,14 +469,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 60 | 27 | 33 | 0 |
+| `app` | 65 | 31 | 34 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (60)</summary>
+<details><summary><code>app</code> (65)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -505,6 +506,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
 | `app__run_summary` | read | — |
+| `app__runs_list` | read | — |
 | `app__session_journal` | read | — |
 | `app__skill_load` | read | — |
 | `app__study_assumptions_set` | write | — |
@@ -516,6 +518,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |
 | `app__study_journal_export` | read | — |
+| `app__study_limits_set` | write | — |
 | `app__study_list` | read | — |
 | `app__study_next_step` | read | — |
 | `app__study_open` | write | — |
@@ -539,6 +542,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__variants_create` | write | — |
 | `app__variants_preview` | read | — |
 | `app__variants_sensitivity` | read | — |
+| `app__view_command` | read | — |
+| `app__view_commands` | read | — |
+| `app__view_snapshot` | read | — |
 
 </details>
 
