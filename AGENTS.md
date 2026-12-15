@@ -236,7 +236,13 @@ four or more also report whether consecutive orders agree within the 10%
 heuristic (not proof).
 
 Review and comparison exports are escaped, self-contained HTML for offline use
-with embedded JSON twins. Include findings, provenance, resources, preparation
+with embedded JSON twins; `format: "pdf"` on `app__run_review_export` /
+`app__variants_compare_export` also renders that same HTML to PDF through the
+injected `printHtmlToPdf` (`services/staticReport.ts`: hidden sandboxed
+script-disabled window, destroyed on every path, load timeout) so the three
+files cannot disagree — headless runs have no printer and a pdf request
+refuses before writing anything (`writeReportExport` in the workflow
+service owns the three-file write). Include findings, provenance, resources, preparation
 status, mesh statistics/quality, quantities and refinement assumptions. Variant
 comparison labels mesh-sensitivity, solver-parameter and mixed studies from
 recorded mesh revisions and settings; it accepts only matching quantity
