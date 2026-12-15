@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4445,51 +4445,27 @@ export class CadHost {
     // export through native picks — parent view, cutting-plane axis and
     // offset. Sections cannot combine with a layer filter (the kernel
     // refuses), so choosing one skips the layer pick below.
-    let sheetSections: Array<{ id: string; label: string; view: string; origin: [number, number, number]; normal: [number, number, number]; flip?: boolean }> | undefined;
-    const sectionPick = await showQuickPick(
-      [
-        { label: "No section views", description: "draw the four views uncut", section: false },
-        { label: "Add a section view…", description: "cut one parent view along a plane", section: true },
-      ],
-      { placeHolder: "Section views…" }
-    );
+    let sheetSections: SheetSectionSpec[] | undefined;
+    const sectionPick = await showQuickPick(drawingSectionChoices(), { placeHolder: "Section views…" });
     if (!sectionPick) return;
     if (sectionPick.section) {
-      const parentPick = await showQuickPick(
-        (["front", "top", "right", "iso-ftr"] as const).map((view) => ({ label: view, view })),
-        { placeHolder: "Section parent view…" }
-      );
+      const parentPick = await showQuickPick(drawingSectionParentChoices(), { placeHolder: "Section parent view…" });
       if (!parentPick) return;
-      const axisPick = await showQuickPick(
-        [
-          { label: "X plane (normal +X)", normal: [1, 0, 0] as [number, number, number] },
-          { label: "Y plane (normal +Y)", normal: [0, 1, 0] as [number, number, number] },
-          { label: "Z plane (normal +Z)", normal: [0, 0, 1] as [number, number, number] },
-        ],
-        { placeHolder: "Section plane…" }
-      );
+      const axisPick = await showQuickPick(drawingSectionAxisChoices(), { placeHolder: "Section plane…" });
       if (!axisPick) return;
       const offsetText = await showInputBox({
         prompt: "Offset of the cutting plane along its normal, in model units (mm for STEP)",
         value: "0",
       });
       if (offsetText === undefined) return;
-      const offset = Number(offsetText);
-      if (!Number.isFinite(offset)) {
-        this.post({ type: "error", message: `Section offset "${offsetText}" is not a number — export cancelled.` });
+      const offset = parseSectionOffset(offsetText);
+      if (offset === null) {
+        this.post({ type: "error", message: sectionOffsetRefusal(offsetText) });
         return;
       }
       const labelText = await showInputBox({ prompt: "Section label", value: "A" });
       if (labelText === undefined) return;
-      const label = labelText.trim() || "A";
-      const [nx, ny, nz] = axisPick.normal;
-      sheetSections = [{
-        id: label.replace(/\s+/g, "-"),
-        label,
-        view: parentPick.view,
-        origin: [nx * offset, ny * offset, nz * offset],
-        normal: axisPick.normal,
-      }];
+      sheetSections = sheetSectionOf({ labelText, view: parentPick.view, normal: axisPick.normal, offset });
       this.post({ type: "status", text: "Section views cannot combine with a layer filter — drawing unfiltered." });
     }
     // Drawing sheets resolve the layer filter from the sheet form's layer
@@ -4501,13 +4477,7 @@ export class CadHost {
     // quick-pick is B-rep only (mesh sources keep the plain sheet path).
     const holePick =
       route.strategy === "occt"
-        ? await showQuickPick(
-            [
-              { label: "No hole callouts", description: "draw the sheet without centre marks", holeCallouts: false },
-              { label: "Hole callouts", description: "centre marks and Ø callouts for cylindrical holes", holeCallouts: true },
-            ],
-            { placeHolder: "Hole callouts…" }
-          )
+        ? await showQuickPick(holeCalloutChoices(), { placeHolder: "Hole callouts…" })
         : undefined;
     if (route.strategy === "occt" && !holePick) return;
     await this.promptSaveAndWrite(

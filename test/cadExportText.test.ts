@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
@@ -472,6 +472,32 @@ describe("drawing sheet gate and choices", () => {
       { label: "A3", description: "landscape — largest standard scale that fits", paper: "A3" },
       { label: "A4", description: "landscape — largest standard scale that fits", paper: "A4" },
     ]);
+  });
+});
+
+describe("drawing section picks and assembly", () => {
+  it("offers no-section/section, the four parents and the three axis planes", () => {
+    expect(drawingSectionChoices().map((c) => c.section)).toEqual([false, true]);
+    expect(drawingSectionParentChoices().map((c) => c.view)).toEqual(["front", "top", "right", "iso-ftr"]);
+    expect(drawingSectionAxisChoices().map((c) => c.normal)).toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
+    expect(holeCalloutChoices().map((c) => c.holeCallouts)).toEqual([false, true]);
+  });
+
+  it("parses offsets and labels with the refusal wording", () => {
+    expect(parseSectionOffset("2.5")).toBe(2.5);
+    expect(parseSectionOffset(" -3 ")).toBe(-3);
+    expect(parseSectionOffset("abc")).toBeNull();
+    expect(sectionOffsetRefusal("abc")).toContain('"abc"');
+    expect(sectionLabelOf("  B-B ")).toBe("B-B");
+    expect(sectionLabelOf("   ")).toBe("A");
+    expect(sectionLabelOf("")).toBe("A");
+  });
+
+  it("assembles one section: slug id, origin on the plane", () => {
+    expect(sheetSectionOf({ labelText: "Section A A", view: "front", normal: [0, 1, 0], offset: 2.5 })).toEqual([{
+      id: "Section-A-A", label: "Section A A", view: "front", origin: [0, 2.5, 0], normal: [0, 1, 0],
+    }]);
+    expect(sheetSectionOf({ labelText: "", view: "iso-ftr", normal: [1, 0, 0], offset: -4 })[0]).toMatchObject({ id: "A", label: "A", origin: [-4, 0, 0] });
   });
 });
 

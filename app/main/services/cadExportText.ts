@@ -555,6 +555,78 @@ export function drawingPaperChoices<P extends string>(papers: readonly P[]): Arr
   );
 }
 
+/** Section-view quick-pick rows for the drawing-sheet flow. */
+export function drawingSectionChoices(): Array<{ label: string; description: string; section: boolean }> {
+  return [
+    { label: "No section views", description: "draw the four views uncut", section: false },
+    { label: "Add a section view…", description: "cut one parent view along a plane", section: true },
+  ];
+}
+
+/** Parent views a section can cut. */
+export function drawingSectionParentChoices(): Array<{ label: string; view: "front" | "top" | "right" | "iso-ftr" }> {
+  return (["front", "top", "right", "iso-ftr"] as const).map((view) => ({ label: view, view }));
+}
+
+/** Cutting-plane axis choices (unit normals). */
+export function drawingSectionAxisChoices(): Array<{ label: string; normal: [number, number, number] }> {
+  return [
+    { label: "X plane (normal +X)", normal: [1, 0, 0] },
+    { label: "Y plane (normal +Y)", normal: [0, 1, 0] },
+    { label: "Z plane (normal +Z)", normal: [0, 0, 1] },
+  ];
+}
+
+/** Hole-callout quick-pick rows (offered for B-rep sources only). */
+export function holeCalloutChoices(): Array<{ label: string; description: string; holeCallouts: boolean }> {
+  return [
+    { label: "No hole callouts", description: "draw the sheet without centre marks", holeCallouts: false },
+    { label: "Hole callouts", description: "centre marks and Ø callouts for cylindrical holes", holeCallouts: true },
+  ];
+}
+
+/** Parse the section offset text; null when it is not a number. */
+export function parseSectionOffset(text: string): number | null {
+  const offset = Number(text);
+  return Number.isFinite(offset) ? offset : null;
+}
+
+export function sectionOffsetRefusal(text: string): string {
+  return `Section offset "${text}" is not a number — export cancelled.`;
+}
+
+/** Section label: trimmed input, defaulting to "A". */
+export function sectionLabelOf(text: string): string {
+  return text.trim() || "A";
+}
+
+export interface SheetSectionSpec {
+  id: string;
+  label: string;
+  view: string;
+  origin: [number, number, number];
+  normal: [number, number, number];
+  flip?: boolean;
+}
+
+/** Assemble the one-element section list: id slugified, origin on the plane. */
+export function sheetSectionOf(args: {
+  labelText: string;
+  view: SheetSectionSpec["view"];
+  normal: [number, number, number];
+  offset: number;
+}): SheetSectionSpec[] {
+  const label = sectionLabelOf(args.labelText);
+  const [nx, ny, nz] = args.normal;
+  return [{
+    id: label.replace(/\s+/g, "-"),
+    label,
+    view: args.view,
+    origin: [nx * args.offset, ny * args.offset, nz * args.offset],
+    normal: args.normal,
+  }];
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;
