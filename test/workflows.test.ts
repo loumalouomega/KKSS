@@ -157,6 +157,27 @@ describe('portable project metadata', () => {
   });
 });
 
+describe('study model assumptions', () => {
+  it('records user assumptions on the study, survives the store, and clears on empty', async () => {
+    const root = await temp();
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Bracket', source: path.join(root, 'beam.step') }) as Study;
+    const result = await invoke('study_assumptions_set', { studyId: study.id, assumptions: ['Contact neglected', '  radiation ignored  '] }) as { userAssumptions: string[] };
+    expect(result.userAssumptions).toEqual(['Contact neglected', 'radiation ignored']);
+    const project = await service.store().read();
+    expect(project!.studies.find(s => s.id === study.id)!.assumptions).toEqual(['Contact neglected', 'radiation ignored']);
+    await expect(invoke('study_assumptions_set', { studyId: study.id, assumptions: [42] })).rejects.toThrow(/array of strings/);
+    const cleared = await invoke('study_assumptions_set', { studyId: study.id, assumptions: [] }) as { userAssumptions: string[] };
+    expect(cleared.userAssumptions).toEqual([]);
+    const after = await service.store().read();
+    expect(after!.studies.find(s => s.id === study.id)!.assumptions).toBeUndefined();
+  });
+});
+
 describe('continue a stopped run from its restart files', () => {
   /** A study with a mesh on disk, a terminal run beside it, and restart files in the run's solve directory. */
   async function continueProject(root: string, options: { labels: number[]; meshMismatch?: boolean; runState?: Run['state'] } = { labels: [1, 2] }) {

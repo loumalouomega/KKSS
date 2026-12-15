@@ -63,6 +63,10 @@ export interface Study {
   parameters?: StudyParameter[];
   /** Scalar case-setting paths bound to another study's saved quantity. */
   quantityBindings?: QuantityBinding[];
+  /** User-typed model assumptions shown in every run review beside the
+   *  derived ones (workflows/assumptions.ts). Not fingerprinted: they do not
+   *  change any solve, so recording one never stales a run. */
+  assumptions?: string[];
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }

@@ -468,14 +468,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 58 | 26 | 32 | 0 |
+| `app` | 59 | 26 | 33 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (58)</summary>
+<details><summary><code>app</code> (59)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -506,6 +506,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_summary` | read | — |
 | `app__session_journal` | read | — |
 | `app__skill_load` | read | — |
+| `app__study_assumptions_set` | write | — |
 | `app__study_attach_mesh` | write | — |
 | `app__study_bind_parameter` | write | — |
 | `app__study_copy_source_into_project` | write | — |

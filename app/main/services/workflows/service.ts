@@ -94,6 +94,7 @@ import {
   validateNumericSettingsPath,
   type QuantityBinding,
 } from './quantityBindings';
+import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -2824,6 +2825,28 @@ export class WorkflowService {
     return { studyId: updated.id, binding, status: resolved };
   }
 
+  /** Replace a study's user-typed model assumptions (roadmap item 25). They
+   *  ride every later run review beside the derived ones; they are not part
+   *  of any settings fingerprint, so recording one never stales a run. */
+  private async setStudyAssumptions(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const studyId = text(args, 'studyId');
+    if (!Array.isArray(args.assumptions) || args.assumptions.some(a => typeof a !== 'string')) {
+      throw new Error('assumptions must be an array of strings.');
+    }
+    const userAssumptions = sanitizeUserAssumptions(args.assumptions);
+    const updated = await this.change(p => {
+      const current = this.study(p, studyId);
+      if (userAssumptions.length > 0) current.assumptions = userAssumptions;
+      else delete current.assumptions;
+      return current;
+    });
+    return {
+      studyId: updated.id,
+      userAssumptions,
+      assumptions: deriveModelAssumptions(updated.caseSettings ?? null, userAssumptions),
+    };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -2895,6 +2918,10 @@ export class WorkflowService {
         unitFactor: { type: 'number', exclusiveMinimum: 0 },
         targetUnit: str,
       }, ['studyId', 'targetPath', 'sourceStudyId', 'quantity'], args => this.bindStudyParameter(args)),
+      tool('study_assumptions_set', 'Replace a study\'s user-typed model assumptions (what the problemtype cannot know, e.g. contact neglected). They are listed in every run review beside the assumptions derived from the case settings; they change no solve and stale nothing. An empty list clears them.', {
+        studyId: str,
+        assumptions: { type: 'array', items: str, maxItems: 20 },
+      }, ['studyId', 'assumptions'], args => this.setStudyAssumptions(args)),
       tool('study_select', 'Select a study and optionally one of its owned runs.', { studyId: str, runId: str }, ['studyId'], args => this.change(p => {
         const study = this.study(p, text(args, 'studyId'));
         if (args.runId && !study.runs.some(r => r.id === args.runId)) throw new Error('Run does not belong to this study.');

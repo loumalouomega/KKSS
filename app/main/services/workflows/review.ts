@@ -4,6 +4,7 @@ import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKrato
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
+import { deriveModelAssumptions } from './assumptions';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
 export function mdpaCounts(text: string): { nodes: number; elements: number; conditions: number } {
   const counts = { nodes: 0, elements: 0, conditions: 0 };
@@ -164,6 +165,9 @@ export interface Review {
   run: { id: string; state: Run['state']; startedAt?: number; finishedAt?: number };
   evidence: Evidence; artifacts: Run['artifacts'];
   sanityEstimates?: SanityEstimate[];
+  /** Modelling assumptions this run's results rest on: derived from its
+   *  recorded case settings plus the study's user-typed assumptions. */
+  assumptions?: string[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
@@ -171,6 +175,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   if (sanity.findings.length > 0) {
     evidence.findings.push(...sanity.findings);
   }
+  const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
@@ -180,6 +185,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     evidence, artifacts: structuredClone(run.artifacts),
     ...((run.resources ?? run.receipt?.resources) ? { resources: run.resources ?? run.receipt?.resources } : {}), ...(run.refinement ? { refinement: run.refinement } : {}),
     ...(sanity.estimates.length > 0 ? { sanityEstimates: sanity.estimates } : {}),
+    ...(assumptions.length > 0 ? { assumptions } : {}),
   };
 }
 export function escapeHtml(value: string): string {
@@ -193,6 +199,7 @@ export function reviewHtml(review: Review): string {
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
     + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]))
+    + (review.assumptions?.length ? table('Model assumptions', ['#', 'Assumption'], review.assumptions.map((a, i) => [i + 1, a])) : '')
     + (review.sanityEstimates?.length ? table('Sanity estimates (estimate)', ['Title', 'Value', 'Unit', 'Formula', 'Ratio', 'Assumptions'], review.sanityEstimates.map(e => [e.title, e.value, e.unit, e.formula, e.ratio ?? null, e.assumptions.join('; ')])) : '');
   return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${jsonTwin(review)}</html>`;
 }
@@ -241,6 +248,12 @@ export function summarizeRunReview(review: Review): string {
     lines.push(`Verdicts (${maybeVerdicts.length}):`);
     for (const v of maybeVerdicts) {
       lines.push(`- ${v.label ?? 'check'}: ${v.status ?? 'not assessed'}${v.detail ? ` (${v.detail})` : ''} [verdicts]`);
+    }
+  }
+  if (review.assumptions && review.assumptions.length > 0) {
+    lines.push(`Model assumptions (${review.assumptions.length}):`);
+    for (const a of review.assumptions) {
+      lines.push(`- ${a} [assumptions]`);
     }
   }
   if (review.sanityEstimates && review.sanityEstimates.length > 0) {

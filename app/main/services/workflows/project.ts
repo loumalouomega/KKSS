@@ -38,6 +38,7 @@ export function parseProject(raw: unknown): Project {
   const ids = new Set<string>();
   for (const study of raw.studies) {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
+    if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
     resolveReference('/', study.source as unknown as Reference);
     if (study.mesh) resolveReference('/', study.mesh as unknown as Reference);
     ids.add(study.id);
