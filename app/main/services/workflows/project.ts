@@ -40,6 +40,7 @@ export function parseProject(raw: unknown): Project {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
     if (study.limits !== undefined && (!Array.isArray(study.limits) || study.limits.some(l => !record(l) || typeof l.label !== 'string' || typeof l.field !== 'string' || typeof l.component !== 'string' || !['max', 'min', 'band', 'balance'].includes(l.kind as string)))) throw new Error('Invalid study limits.');
+    if (study.reportDefinition !== undefined && (!record(study.reportDefinition) || (study.reportDefinition.figures !== undefined && (!Array.isArray(study.reportDefinition.figures) || study.reportDefinition.figures.some(f => !record(f) || (f.source !== 'mesh' && f.source !== 'cad')))))) throw new Error('Invalid study report definition.');
     resolveReference('/', study.source as unknown as Reference);
     if (study.mesh) resolveReference('/', study.mesh as unknown as Reference);
     ids.add(study.id);

@@ -242,7 +242,14 @@ injected `printHtmlToPdf` (`services/staticReport.ts`: hidden sandboxed
 script-disabled window, destroyed on every path, load timeout) so the three
 files cannot disagree — headless runs have no printer and a pdf request
 refuses before writing anything (`writeReportExport` in the workflow
-service owns the three-file write). Include findings, provenance, resources, preparation
+service owns the three-file write). Exports also take `figures: true`
+(roadmap item 22a/d): the study's saved `reportDefinition` (setter tool, not
+fingerprinted) lists mesh figures rendered through `mesh__view_render` from
+the run's result file and CAD figures through `cad__render_snapshot`;
+`workflows/reportFigures.ts` (pure) owns sanitizing, captions (file,
+content revision, renderer-reported frame) and the Figures HTML section —
+an unavailable render (no Chromium, no result file, oversized PNG) is a
+named gap in the export, never a failed one. Include findings, provenance, resources, preparation
 status, mesh statistics/quality, quantities and refinement assumptions. Variant
 comparison labels mesh-sensitivity, solver-parameter and mixed studies from
 recorded mesh revisions and settings; it accepts only matching quantity

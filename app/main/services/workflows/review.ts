@@ -6,6 +6,7 @@ import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
 import { deriveModelAssumptions } from './assumptions';
 import { computeVerdicts, type Verdict } from './verdicts';
+import { figuresHtml, type RenderedFigure } from './reportFigures';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
 export function mdpaCounts(text: string): { nodes: number; elements: number; conditions: number } {
   const counts = { nodes: 0, elements: 0, conditions: 0 };
@@ -198,7 +199,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
-export function reviewHtml(review: Review): string {
+export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]): string {
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
@@ -209,7 +210,7 @@ export function reviewHtml(review: Review): string {
     + (review.verdicts?.length ? table('Verdicts (user-entered limits against saved quantities; not a safety claim)', ['Limit', 'Status', 'Value', 'Unit', 'Limit', 'Detail'], review.verdicts.map(v => [v.label, v.status, v.value ?? null, v.unit ?? null, v.kind === 'band' ? `[${v.low}, ${v.high}]` : v.limit ?? null, v.detail])) : '')
     + (review.assumptions?.length ? table('Model assumptions', ['#', 'Assumption'], review.assumptions.map((a, i) => [i + 1, a])) : '')
     + (review.sanityEstimates?.length ? table('Sanity estimates (estimate)', ['Title', 'Value', 'Unit', 'Formula', 'Ratio', 'Assumptions'], review.sanityEstimates.map(e => [e.title, e.value, e.unit, e.formula, e.ratio ?? null, e.assumptions.join('; ')])) : '');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>@page{margin:12mm}body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${jsonTwin(review)}</html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>@page{margin:12mm}body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}figure{margin:1rem 0}figure img{max-width:100%;height:auto}figcaption{font-size:.9em;color:#444}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${figuresHtml(figures ?? [])}${jsonTwin(review)}</html>`;
 }
 
 /**

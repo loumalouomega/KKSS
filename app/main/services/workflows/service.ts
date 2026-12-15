@@ -96,6 +96,7 @@ import {
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 import { sanitizeStudyLimits } from './verdicts';
+import { figureCaption, sanitizeReportDefinition, type RenderedFigure } from './reportFigures';
 import { filterPresentationCommands } from '../viewCommands';
 import { buildProjectTree, PROJECT_TREE_SKIP_DIRS, PROJECT_TREE_MAX_FILES } from '../projectTreeCore';
 import { modeForFile } from '../../router';
@@ -974,7 +975,7 @@ export class WorkflowService {
     });
     if (!resultArtifacts.length) review.evidence.findings.push({ severity: 'unavailable', message: 'No result artifact is attached to this run.' });
     if (staleResults) review.evidence.findings.push({ severity: 'unavailable', message: `${staleResults} result artifact(s) are missing or differ from their recorded content revision.` });
-    return { store, run, review };
+    return { store, study, run, review };
   }
   private async evaluateRunQuantity(args: Record<string, unknown>) {
     const store = this.store(), project = await store.read();
@@ -1085,7 +1086,7 @@ export class WorkflowService {
       const responseSurfaces = tables.map(table => computeResponseSurface(table));
       if (responseSurfaces.some(rs => rs.available)) comparison.responseSurfaces = responseSurfaces;
     }
-    return { store, comparison };
+    return { store, parent, comparison };
   }
   private async invokeMcp(name: string, args: Record<string, unknown>): Promise<Record<string, unknown>> {
     if (!this.deps.callMcpTool) throw new WorkflowToolError('MCP execution is not connected.', true);
@@ -3013,6 +3014,115 @@ export class WorkflowService {
     return { studyId: updated.id, limits };
   }
 
+  /** Replace the saved report definition (roadmap item 22d): the
+   *  figures its exports render on request. Like limits, it describes
+   *  presentation only — not fingerprinted, stales nothing. */
+  private async setStudyReportDefinition(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const studyId = text(args, 'studyId');
+    if (!args.definition || typeof args.definition !== 'object' || Array.isArray(args.definition)) {
+      throw new Error('definition must be an object with a figures list.');
+    }
+    const definition = sanitizeReportDefinition(args.definition);
+    if (Array.isArray((args.definition as Record<string, unknown>).figures)
+      && (args.definition as { figures: unknown[] }).figures.length > 0 && !definition.figures?.length) {
+      throw new Error('No valid figure: each needs source "mesh" or "cad" (and a non-negative integer frame for mesh series).');
+    }
+    const updated = await this.change(p => {
+      const current = this.study(p, studyId);
+      if (definition.figures?.length) current.reportDefinition = definition;
+      else delete current.reportDefinition;
+      return current;
+    });
+    return { studyId: updated.id, definition: updated.reportDefinition ?? {} };
+  }
+
+  /** Render a study's defined figures for an export (roadmap item 22a). Mesh
+   *  figures render the run's result file through `mesh__view_render` (PNG
+   *  written beside the export, then embedded); CAD figures render the
+   *  study source through `cad__render_snapshot`. Every failure is a named
+   *  gap on that figure, never a failed export. */
+  private async renderReportFigures(study: Study, run: Run | undefined): Promise<RenderedFigure[]> {
+    const defs = study.reportDefinition?.figures ?? [];
+    const root = this.store().root;
+    const out: RenderedFigure[] = [];
+    const MAX_FIGURE_BYTES = 4_000_000;
+    for (const [i, def] of defs.entries()) {
+      const label = def.label ?? (def.source === 'mesh' ? `Result view ${i + 1}` : `Model view ${i + 1}`);
+      try {
+        if (def.source === 'mesh') {
+          const artifact = run?.artifacts.find(a => a.role === 'result' && a.ownerId === run.id);
+          if (!artifact || !run) {
+            out.push({
+              label, status: 'unavailable', reason: 'no result file is attached to this run',
+              caption: figureCaption(def, { fileName: '(no result file)', revision: run?.meshRevision ?? 'none recorded' }),
+            });
+            continue;
+          }
+          const resultFile = resolveReference(root, artifact.reference);
+          const dir = path.join(root, '.kkss', 'reviews');
+          await fs.mkdir(dir, { recursive: true });
+          const pngFile = path.join(dir, `fig-${run.id}-${i}.png`);
+          const rendered = await this.invokeMcp('mesh__view_render', {
+            path: resultFile, outputPath: pngFile, overwrite: true,
+            ...(def.template ? { template: def.template } : {}),
+            ...(def.frame !== undefined ? { frame: def.frame } : {}),
+          });
+          const series = (rendered.series ?? {}) as { frame?: number; steps?: number; label?: string };
+          const view = (rendered.view ?? {}) as { source?: string };
+          const caption = figureCaption(def, {
+            fileName: path.basename(resultFile), revision: artifact.reference.revision,
+            frame: typeof series.frame === 'number' ? series.frame : def.frame,
+            steps: typeof series.steps === 'number' ? series.steps : undefined,
+            stepLabel: typeof series.label === 'string' ? series.label : undefined,
+            viewSource: typeof view.source === 'string' ? view.source : undefined,
+          });
+          if (rendered.supported !== true) {
+            out.push({ label, status: 'unavailable', reason: String(rendered.reason ?? rendered.error ?? 'the headless renderer is unavailable on this machine'), caption });
+            continue;
+          }
+          const bytes = await fs.readFile(pngFile);
+          if (bytes.length > MAX_FIGURE_BYTES) {
+            out.push({ label, status: 'unavailable', reason: `rendered PNG is ${bytes.length} bytes, over the 4 MB embed cap`, caption });
+            continue;
+          }
+          out.push({ label, status: 'rendered', caption, imageDataUrl: `data:image/png;base64,${bytes.toString('base64')}` });
+        } else {
+          const sourceFile = resolveReference(root, study.source);
+          if (!this.deps.callMcpTool) throw new Error('MCP execution is not connected.');
+          const result = await this.deps.callMcpTool('cad__render_snapshot', {
+            path: sourceFile,
+            ...(def.view ? { view: { kind: 'named', name: def.view } } : {}),
+          }) as { isError?: boolean; content?: Array<Record<string, unknown>> };
+          const caption = figureCaption(def, { fileName: path.basename(sourceFile), revision: study.source.revision });
+          const image = result.content?.find(b => b.type === 'image' && typeof b.data === 'string');
+          const textBlock = result.content?.find(b => b.type === 'text' && typeof b.text === 'string');
+          let supportedFalse: string | undefined;
+          if (typeof textBlock?.text === 'string') {
+            try {
+              const parsed = JSON.parse(textBlock.text) as Record<string, unknown>;
+              if (parsed.supported === false) supportedFalse = String(parsed.reason ?? parsed.error ?? 'snapshot rendering is unavailable on this machine');
+              if (Array.isArray(parsed.images)) {
+                const first = parsed.images.find((im: Record<string, unknown>) => typeof im.data === 'string');
+                if (first) { out.push({ label, status: 'rendered', caption, imageDataUrl: `data:${String(first.mimeType ?? 'image/png')};base64,${String(first.data)}` }); continue; }
+              }
+            } catch { /* plain-text result: fall through to the image-block check */ }
+          }
+          if (result.isError || supportedFalse || !image) {
+            out.push({ label, status: 'unavailable', reason: supportedFalse ?? (result.isError ? 'render_snapshot reported an error' : 'no image was returned'), caption });
+            continue;
+          }
+          out.push({ label, status: 'rendered', caption, imageDataUrl: `data:${String(image.mimeType ?? 'image/png')};base64,${String(image.data)}` });
+        }
+      } catch (error) {
+        out.push({
+          label, status: 'unavailable', reason: error instanceof Error ? error.message : String(error),
+          caption: figureCaption(def, { fileName: def.source === 'mesh' ? '(result file)' : path.basename(resolveReference(root, study.source)), revision: def.source === 'mesh' ? (run?.meshRevision ?? 'none recorded') : study.source.revision }),
+        });
+      }
+    }
+    return out;
+  }
+
   /** The explicit project folder's filtered tree (roadmap item 21): routable
    *  documents with sidecars folded under them, nested by folder, and the
    *  study store's runs grouped under their study. Exists only for an
@@ -3186,6 +3296,24 @@ export class WorkflowService {
           },
         },
       }, ['studyId', 'limits'], args => this.setStudyLimits(args)),
+      tool('study_report_definition_set', 'Replace the saved report definition: the figures its exports render with figures:true (roadmap item 22). Each figure: source "mesh" (rendered from the run\'s result file through view_render; optional template name and series frame) or "cad" (the study source through render_snapshot; optional named view), plus optional label, field and component for the caption. Captions name the source file, its content revision and the rendered frame. A definition changes no solve and stales nothing. An empty figures list clears it.', {
+        studyId: str,
+        definition: {
+          type: 'object', additionalProperties: false,
+          properties: {
+            figures: {
+              type: 'array', maxItems: 10,
+              items: {
+                type: 'object', additionalProperties: false,
+                properties: {
+                  label: str, source: { enum: ['mesh', 'cad'] }, template: str, frame: { type: 'integer', minimum: 0 },
+                  field: str, component: str, view: str,
+                },
+              },
+            },
+          },
+        },
+      }, ['studyId', 'definition'], args => this.setStudyReportDefinition(args)),
       tool('study_select', 'Select a study and optionally one of its owned runs.', { studyId: str, runId: str }, ['studyId'], args => this.change(p => {
         const study = this.study(p, text(args, 'studyId'));
         if (args.runId && !study.runs.some(r => r.id === args.runId)) throw new Error('Run does not belong to this study.');
@@ -3307,10 +3435,11 @@ export class WorkflowService {
         const failed = outcomes.filter(o => !o.ok).length;
         return { fromRunId: from.id, runId: target.id, evaluated: outcomes.length - failed, failed, outcomes };
       }),
-      tool('run_review_export','Export a selected run review as JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML.', { studyId: str, runId: str, format: { enum: ['html', 'pdf'] } }, ['studyId', 'runId'], async args => {
-        const { store, run, review } = await this.buildRunReview(text(args, 'studyId'), text(args, 'runId'));
-        const written = await this.writeReportExport(store.root, run.id, review, reviewHtml(review), args.format);
-        return { ...written, findings: review.evidence.findings };
+      tool('run_review_export','Export a selected run review as JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML, and with figures:true the saved report-definition figures rendered in (mesh results via view_render, geometry via render_snapshot; unavailable renders become named gaps).', { studyId: str, runId: str, format: { enum: ['html', 'pdf'] }, figures: { type: 'boolean' } }, ['studyId', 'runId'], async args => {
+        const { store, study, run, review } = await this.buildRunReview(text(args, 'studyId'), text(args, 'runId'));
+        const figures = args.figures === true ? await this.renderReportFigures(study, run) : undefined;
+        const written = await this.writeReportExport(store.root, run.id, review, reviewHtml(review, figures), args.format);
+        return { ...written, findings: review.evidence.findings, ...(figures ? { figures: figures.map(f => ({ label: f.label, status: f.status, ...(f.reason ? { reason: f.reason } : {}) })) } : {}) };
       }),
       tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
         { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema,
@@ -3459,10 +3588,11 @@ export class WorkflowService {
         return previewVariants(this.study(p, text(args, 'studyId')), args.rows as {name: string; settings: Json}[]);
       }),
       tool('variants_compare', 'Compare the parent study and its variants, retaining failed/unconverged/missing rows and comparing only saved scalar definitions with compatible units. Mesh-sensitivity estimates require revision-bound refinement metadata; assumptions and unavailable reasons accompany every result.', { studyId: str }, ['studyId'], async args => (await this.buildVariantComparison(text(args, 'studyId'))).comparison),
-      tool('variants_compare_export', 'Write the current variant comparison as portable JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML.', { studyId: str, format: { enum: ['html', 'pdf'] } }, ['studyId'], async args => {
-        const { store, comparison } = await this.buildVariantComparison(text(args, 'studyId'));
-        const written = await this.writeReportExport(store.root, `variants-${comparison.parentStudyId}`, comparison, comparisonHtml(comparison), args.format);
-        return { ...written, findings: comparison.findings };
+      tool('variants_compare_export', 'Write the current variant comparison as portable JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML, and with figures:true the parent study report-definition figures rendered in from its latest run (unavailable renders become named gaps).', { studyId: str, format: { enum: ['html', 'pdf'] }, figures: { type: 'boolean' } }, ['studyId'], async args => {
+        const { store, parent, comparison } = await this.buildVariantComparison(text(args, 'studyId'));
+        const figures = args.figures === true ? await this.renderReportFigures(parent, parent.runs[parent.runs.length - 1]) : undefined;
+        const written = await this.writeReportExport(store.root, `variants-${comparison.parentStudyId}`, comparison, comparisonHtml(comparison, figures), args.format);
+        return { ...written, findings: comparison.findings, ...(figures ? { figures: figures.map(f => ({ label: f.label, status: f.status, ...(f.reason ? { reason: f.reason } : {}) })) } : {}) };
       }),
       tool('variants_sensitivity', 'Read-only: compute main-effect linear sensitivity (normalized [0, 1] parameter slopes and R²) and optional 1D/2D quadratic response-surface interpolation for a variant group. Missing values are excluded and counted; fewer than parameters + 2 valued rows returns "not enough runs", never a number. Response surfaces are labelled as interpolations of solved runs only.',
         { studyId: str, field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: str, region: str, reduction: str, time: { type: 'number' },

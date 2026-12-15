@@ -25,6 +25,27 @@ export interface Quantity {
   region: string; time: number; reduction: string; unit: string;
   value: number | null; runId: string; source: Reference;
 }
+/** One figure in a study's saved report definition (reportFigures.ts):
+ *  a mesh result rendered through `mesh__view_render`, or the CAD model
+ *  through `cad__render_snapshot`. `field`/`component` name the intended
+ *  field for the caption; the saved view itself decides what is drawn. */
+export interface ReportFigureDef {
+  label?: string;
+  source: "mesh" | "cad";
+  /** mesh: named view template. */
+  template?: string;
+  /** mesh: series frame, 0-based (default: last). */
+  frame?: number;
+  field?: string;
+  component?: string;
+  /** cad: named view passed as `{kind: "named", name}` (e.g. iso, top). */
+  view?: string;
+}
+
+export interface StudyReportDefinition {
+  figures?: ReportFigureDef[];
+}
+
 /** One user-entered limit for the review's Verdicts block (verdicts.ts).
  *  `max`/`min` compare a limit against the extreme matching saved quantity;
  *  `band` asks whether any matching quantity falls inside [low, high];
@@ -88,6 +109,10 @@ export interface Study {
    *  quantities in its review (workflows/verdicts.ts). Not fingerprinted,
    *  like assumptions: a limit judges a result, it never changes one. */
   limits?: StudyLimit[];
+  /** Saved report definition (roadmap item 22d): the figures exports render
+   *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
+   *  a definition describes presentation of a result, never its inputs. */
+  reportDefinition?: StudyReportDefinition;
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }

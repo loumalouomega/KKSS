@@ -1400,3 +1400,80 @@ describe('report PDF export', () => {
     await expect(fs.stat(path.join(root, '.kkss', 'reviews', `${runId}.json`))).rejects.toThrow();
   });
 });
+
+describe('report figures export', () => {
+  /** A project with one study, one terminal run owning a result file, and a
+   *  fake mesh/cad MCP: view_render writes a tiny PNG, render_snapshot
+   *  returns an image block. */
+  async function figuresProject(root: string, supported: boolean) {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name, args) => {
+        if (name === 'mesh__view_render') {
+          if (!supported) return { structuredContent: { supported: false, reason: 'no Chromium on this host' } };
+          await fs.writeFile(args.outputPath as string, png);
+          return { structuredContent: { supported: true, series: { frame: 2, steps: 3, label: 't=2' }, view: { source: 'sidecar' } } };
+        }
+        if (name === 'cad__render_snapshot') {
+          return { content: [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] } as never;
+        }
+        return { isError: true, content: [{ type: 'text', text: `unexpected ${name}` }] };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    await fs.writeFile(path.join(root, 'out.vtu'), 'mesh-bytes');
+    const study = await invoke('study_create', { name: 'Cantilever', source: path.join(root, 'beam.step') }) as Study;
+    const runId = '33333333-4444-5555-6666-777777777777';
+    const revision = await fileRevision(path.join(root, 'out.vtu'));
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.runs.push({ id: runId, studyId: study.id, sourceRevision: study.source.revision,
+        meshRevision: revision, settings: study.caseSettings, directory: `.kkss/runs/${runId}`, state: 'succeeded',
+        artifacts: [{ role: 'result', ownerId: runId, reference: { kind: 'project', path: 'out.vtu', revision } }] });
+      return stored;
+    });
+    return { service, invoke, study, runId, revision };
+  }
+
+  it('renders definition figures into the export with revision captions', async () => {
+    const root = await temp();
+    const { invoke, study, runId, revision } = await figuresProject(root, true);
+    const set = await invoke('study_report_definition_set', {
+      studyId: study.id,
+      definition: { figures: [
+        { source: 'mesh', label: 'Stress', field: 'STRESS', component: 'vonMises', frame: 2 },
+        { source: 'cad', label: 'Geom', view: 'iso' },
+      ] },
+    }) as { definition: { figures: unknown[] } };
+    expect(set.definition.figures).toHaveLength(2);
+    const exported = await invoke('run_review_export', { studyId: study.id, runId, figures: true }) as {
+      htmlFile: string; figures: Array<{ label: string; status: string }>;
+    };
+    expect(exported.figures).toEqual([
+      { label: 'Stress', status: 'rendered' },
+      { label: 'Geom', status: 'rendered' },
+    ]);
+    const html = await fs.readFile(exported.htmlFile, 'utf8');
+    expect(html).toContain('data:image/png;base64,');
+    expect(html).toContain('frame 2 of 3');
+    expect(html).toContain(`revision ${revision.slice(0, 12)}`);
+    expect(html).toContain('STRESS/vonMises');
+    // Without figures:true the export is exactly as before (no section).
+    const plain = await invoke('run_review_export', { studyId: study.id, runId }) as { htmlFile: string };
+    expect(await fs.readFile(plain.htmlFile, 'utf8')).not.toContain('<h2>Figures</h2>');
+  });
+
+  it('names the gap when the renderer is unavailable, and still exports', async () => {
+    const root = await temp();
+    const { invoke, study, runId } = await figuresProject(root, false);
+    await invoke('study_report_definition_set', { studyId: study.id, definition: { figures: [{ source: 'mesh', label: 'Stress' }] } });
+    const exported = await invoke('run_review_export', { studyId: study.id, runId, figures: true }) as {
+      htmlFile: string; figures: Array<{ label: string; status: string; reason?: string }>;
+    };
+    expect(exported.figures).toEqual([{ label: 'Stress', status: 'unavailable', reason: 'no Chromium on this host' }]);
+    const html = await fs.readFile(exported.htmlFile, 'utf8');
+    expect(html).toContain('unavailable: no Chromium on this host');
+  });
+});
