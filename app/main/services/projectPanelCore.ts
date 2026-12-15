@@ -26,7 +26,7 @@ export function parseProjectMessage(raw: unknown): ProjectToHost | undefined {
   const m = raw as Record<string, unknown>;
   switch (m.type) {
     case "projectReady": case "hide": case "refresh": return { type: m.type };
-    case "open": case "reveal":
+    case "open": case "reveal": case "attach":
       return isProjectRelativePath(m.path) ? { type: m.type, path: m.path } : undefined;
     default: return undefined;
   }

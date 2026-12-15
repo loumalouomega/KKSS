@@ -22,6 +22,9 @@ export interface ProjectPanelDeps {
   open: (path: string) => Promise<void>;
   /** Reveals one project-relative path in the file manager. */
   reveal: (path: string) => void;
+  /** Attaches one project-relative document to the active study (mesh via
+   *  `app__study_attach_mesh`, geometry via `app__study_relink_source`). */
+  attach: (path: string) => Promise<void>;
   /** Reports a failed action to the user. */
   fail: (message: string) => void;
 }
@@ -40,6 +43,7 @@ export class ProjectPanelService {
     else if (msg.type === "hide") this.deps.hide();
     else if (msg.type === "open") void this.run(() => this.deps.open(msg.path));
     else if (msg.type === "reveal") this.deps.reveal(msg.path);
+    else if (msg.type === "attach") void this.run(() => this.deps.attach(msg.path));
   };
   constructor(private readonly deps: ProjectPanelDeps) { ipcMain.on("project:toHost", this.onIpc); }
   attach(target: WebContents): void { this.target = target; }

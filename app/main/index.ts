@@ -2329,7 +2329,24 @@ app.whenReady().then(() => {
       const root = projectRoot.explicit();
       if (!root || !workflows) return { type: "state", hasProject: false, entries: [] };
       const tree = await workflows.projectTree() as { entries: import("./services/projectTreeCore").ProjectTreeEntry[]; truncated: boolean };
-      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries };
+      const project = await workflows.store().read().catch(() => null);
+      const active = project?.studies.find(s => s.id === project.activeStudyId);
+      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
+    },
+    attach: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root || !workflows) throw new Error("No explicit project folder is set, so there is no study to attach to.");
+      const project = await workflows.store().read();
+      const study = project?.studies.find(s => s.id === project.activeStudyId);
+      if (!study) throw new Error("Select a study on Home first, then attach documents to it from here.");
+      const abs = path.join(root, rel);
+      const tool = modeForFile(abs, "cad") === "mesh" ? "app__study_attach_mesh" : "app__study_relink_source";
+      const result = tool === "app__study_attach_mesh"
+        ? await callAppTool(tool, { studyId: study.id, meshPath: abs })
+        : await callAppTool(tool, { studyId: study.id, sourcePath: abs });
+      if (result.isError) throw new Error(result.content.map(b => (b.type === "text" ? b.text : "")).join(" "));
+      toast("info", t("Attached {0} to {1}.", { 0: rel, 1: study.name }));
+      void projectPanel?.refresh();
     },
     open: async (rel) => { await openFile(path.join(projectRoot.explicit() ?? "", rel)); },
     reveal: (rel) => { shell.showItemInFolder(path.join(projectRoot.explicit() ?? "", rel)); },

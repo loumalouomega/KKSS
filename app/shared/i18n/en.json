@@ -1339,5 +1339,10 @@
   "Terminal panel splitter": "Terminal panel splitter",
   "Sidebar panel splitter": "Sidebar panel splitter",
   "Drag to resize the terminal panel (arrow keys work too)": "Drag to resize the terminal panel (arrow keys work too)",
-  "Drag to resize the sidebar (arrow keys work too)": "Drag to resize the sidebar (arrow keys work too)"
+  "Drag to resize the sidebar (arrow keys work too)": "Drag to resize the sidebar (arrow keys work too)",
+  "Attach": "Attach",
+  "Attach {0} to study {1}": "Attach {0} to study {1}",
+  "Attached {0} to {1}.": "Attached {0} to {1}.",
+  "Select a study on Home first, then attach documents to it from here.": "Select a study on Home first, then attach documents to it from here.",
+  "No explicit project folder is set, so there is no study to attach to.": "No explicit project folder is set, so there is no study to attach to."
 }

@@ -7,12 +7,14 @@ describe("parseProjectMessage", () => {
     expect(parseProjectMessage({ type: "refresh" })).toEqual({ type: "refresh" });
     expect(parseProjectMessage({ type: "open", path: "geo/beam.step" })).toEqual({ type: "open", path: "geo/beam.step" });
     expect(parseProjectMessage({ type: "reveal", path: "case.mdpa" })).toEqual({ type: "reveal", path: "case.mdpa" });
+    expect(parseProjectMessage({ type: "attach", path: "geo/beam.step" })).toEqual({ type: "attach", path: "geo/beam.step" });
   });
   it("refuses anything that could escape the project folder", () => {
     for (const bad of ["../outside.step", "/abs/path.step", "a/../../x.step", "a\\b.step", "", 42, undefined, "a//b.step", "./x.step"])
       expect(isProjectRelativePath(bad), String(bad)).toBe(false);
     expect(parseProjectMessage({ type: "open", path: "../x.step" })).toBeUndefined();
     expect(parseProjectMessage({ type: "open" })).toBeUndefined();
+    expect(parseProjectMessage({ type: "attach", path: "/etc/passwd" })).toBeUndefined();
     expect(parseProjectMessage({ type: "delete", path: "x.step" })).toBeUndefined();
     expect(parseProjectMessage("open")).toBeUndefined();
   });

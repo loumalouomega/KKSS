@@ -27,7 +27,7 @@ const actionButton = (label: string, aria: string, onClick: () => void): HTMLBut
   return b;
 };
 
-function rowView(row: ProjectPanelRow): HTMLLIElement {
+function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState['activeStudy']): HTMLLIElement {
   const li = document.createElement("li");
   li.className = `row kind-${row.kind} d${Math.min(row.depth, 6)}`;
   li.dataset.path = row.path;
@@ -53,6 +53,9 @@ function rowView(row: ProjectPanelRow): HTMLLIElement {
   li.append(label);
   if (row.kind === "document") {
     li.append(actionButton(t("Open"), t("Open {0}", { 0: row.path }), () => api.post({ type: "open", path: row.path })));
+    if (activeStudy) {
+      li.append(actionButton(t("Attach"), t("Attach {0} to study {1}", { 0: row.path, 1: activeStudy.name }), () => api.post({ type: "attach", path: row.path })));
+    }
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
   } else if (row.kind === "sidecar") {
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
@@ -74,7 +77,7 @@ function render(state: ProjectPanelState): void {
   }
   truncated.hidden = !state.truncated;
   if (state.truncated) truncated.textContent = t("The list is capped; files past the cap are not shown.");
-  for (const row of rows) list.append(rowView(row));
+  for (const row of rows) list.append(rowView(row, state.activeStudy));
 }
 
 api.onMessage(render);

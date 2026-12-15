@@ -1339,5 +1339,10 @@
   "Terminal panel splitter": "Separador del panel de terminal",
   "Sidebar panel splitter": "Separador del panel lateral",
   "Drag to resize the terminal panel (arrow keys work too)": "Arrastra para redimensionar el panel de terminal (las flechas también funcionan)",
-  "Drag to resize the sidebar (arrow keys work too)": "Arrastra para redimensionar el panel lateral (las flechas también funcionan)"
+  "Drag to resize the sidebar (arrow keys work too)": "Arrastra para redimensionar el panel lateral (las flechas también funcionan)",
+  "Attach": "Adjuntar",
+  "Attach {0} to study {1}": "Adjuntar {0} al estudio {1}",
+  "Attached {0} to {1}.": "{0} adjuntado a {1}.",
+  "Select a study on Home first, then attach documents to it from here.": "Selecciona primero un estudio en Inicio y luego adjunta documentos desde aquí.",
+  "No explicit project folder is set, so there is no study to attach to.": "No hay carpeta de proyecto explícita, así que no hay estudio al que adjuntar."
 }

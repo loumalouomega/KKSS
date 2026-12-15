@@ -860,10 +860,12 @@ export interface ProjectPanelState {
   hasProject: boolean;
   truncated?: boolean;
   entries: ProjectTreeEntry[];
+  /** The selected study documents may be attached to, when one is selected. */
+  activeStudy?: { id: string; name: string };
 }
 export type ProjectToHost =
   | { type: "projectReady" | "hide" | "refresh" }
-  | { type: "open" | "reveal"; path: string };
+  | { type: "open" | "reveal" | "attach"; path: string };
 
 export type JobsToHost =
   | { type: "jobsReady" | "refresh" | "hide" | "retryKratos" | "installKratosRuntime" }
