@@ -1,0 +1,182 @@
+/**
+ * IPC dispatch decisions (roadmap item 36 seam from index.ts's whenReady
+ * registration block): the OS-drop file pipeline and the Home screen's
+ * to-host message routing, extracted pure with every effect injected.
+ * index.ts keeps the ipcMain registrations, sender checks and Electron
+ * calls; these runners own ordering and message-shape decisions.
+ */
+import * as path from "node:path";
+import type { HomeToHost } from "../ipc";
+import type { OpenMode } from "./openPipeline";
+
+/** The absolute string paths in a dropped-files payload (single file or list). */
+export function dropPathsOf(file: unknown): string[] {
+  return (Array.isArray(file) ? file : [file]).filter(
+    (p): p is string => typeof p === "string" && path.isAbsolute(p),
+  );
+}
+
+/** Effects of the drop-files pipeline, injected. */
+export interface DropFilesDeps {
+  openFirst: (path: string) => Promise<unknown>;
+  modeFor: (path: string) => OpenMode | undefined;
+  reportUnsupported: (path: string) => void;
+  createTabFor: (mode: OpenMode) => string;
+  openInTab: (mode: OpenMode, tabId: string, path: string) => void;
+  trackStaged: (path: string) => void;
+  recordRecent: (path: string, mode: OpenMode) => void;
+  syncTabs: (mode: OpenMode) => void;
+}
+
+/**
+ * OS-dropped files: the first goes through the guarded replace path (dirty
+ * prompt included); the rest each open in their own new tab — appending
+ * never discards, so no prompt, but recents and cloud staging track them
+ * like any user open. Unroutable extras are reported unsupported.
+ */
+export async function runDropFiles(deps: DropFilesDeps, paths: string[]): Promise<void> {
+  if (paths.length === 0) return;
+  await deps.openFirst(paths[0]);
+  for (const extra of paths.slice(1)) {
+    const mode = deps.modeFor(extra);
+    if (!mode) {
+      deps.reportUnsupported(extra);
+      continue;
+    }
+    const tabId = deps.createTabFor(mode);
+    deps.openInTab(mode, tabId, extra);
+    deps.trackStaged(extra);
+    deps.recordRecent(extra, mode);
+    deps.syncTabs(mode);
+  }
+}
+
+/** The text blocks of a tool result joined (the wire shape Home renders). */
+export function toolResultText(content: readonly { type: string; text?: string }[]): string {
+  return content.filter((b) => b.type === "text").map((b) => b.text ?? "").join("\n");
+}
+
+/** A workflow result value: JSON-parsed when it parses, raw text otherwise. */
+export function workflowResultValue(content: readonly { type: string; text?: string }[]): unknown {
+  const value = toolResultText(content);
+  try { return JSON.parse(value) as unknown; }
+  catch { return value; }
+}
+
+/** Effects of the Home to-host dispatch, injected. `Item` is the caller's recovery-list entry type. */
+export interface HomeMessageDeps<Item> {
+  hasMain: () => boolean;
+  replayHomeState: () => void;
+  listedRecovery: (key: string) => Item | undefined;
+  restoreRecovery: (key: string) => void;
+  showInFolder: (path: string) => void;
+  recoveryListPath: (item: Item) => string;
+  discardRecovery: (item: Item) => Promise<void>;
+  pushRecovery: () => Promise<void>;
+  checkEnvironment: () => void;
+  callAppTool: (tool: string, args: unknown) => Promise<{ isError?: boolean; content: Array<{ type: string; text?: string }> }>;
+  sendWorkflowResult: (value: unknown) => void;
+  sendWorkflowError: (message: string) => void;
+  pushWorkflows: () => Promise<void>;
+  queueTaskOutput: (taskId: string, offset?: number) => Promise<unknown>;
+  sendQueueTaskOutput: (value: unknown) => void;
+  wizardStart: (kind: "example" | "own", id: string | undefined) => void;
+  installKratosSolver: () => void;
+  retrySimulationTools: (install: boolean) => Promise<void>;
+  openRecentEntry: (path: string, mode: OpenMode) => void;
+  clearRecents: () => void;
+  chooseProjectRoot: () => void;
+  clearProjectRoot: () => void;
+  setScreen: (screen: "cad" | "mesh" | "home") => void;
+  openEditor: () => void;
+  openSettings: () => void;
+  showAbout: () => void;
+}
+
+/**
+ * One Home-to-host message (sender already verified by the caller):
+ * homeReady replays recents/project-root/workflows/recovery; recovery
+ * actions resolve their opaque key through the listed map (unknown keys
+ * are silent no-ops); workflow calls answer on the Home channel with the
+ * parsed-or-raw result value; queue-task output and the rest route
+ * one-to-one. Unknown message types are ignored.
+ */
+export function runHomeMessage<Item>(deps: HomeMessageDeps<Item>, hasMain: boolean, senderOk: boolean, raw: unknown): void {
+  if (!senderOk) return;
+  const msg = raw as HomeToHost;
+  if (!hasMain) return;
+  if (msg.type === "homeReady") {
+    // The home page may finish loading long after a recents change (or after
+    // a crash reload) — replay it, the same way shellReady replays below.
+    deps.replayHomeState();
+    return;
+  }
+  if (msg.type === "recoveryRestore" || msg.type === "recoveryShow" || msg.type === "recoveryDiscard") {
+    const item = typeof msg.key === "string" ? deps.listedRecovery(msg.key) : undefined;
+    if (!item) return;
+    if (msg.type === "recoveryRestore") deps.restoreRecovery(msg.key);
+    else if (msg.type === "recoveryShow") deps.showInFolder(deps.recoveryListPath(item));
+    else void deps.discardRecovery(item).then(deps.pushRecovery);
+    return;
+  }
+  if (msg.type === "checkEnvironment") { deps.checkEnvironment(); return; }
+  if (msg.type === "workflow") {
+    void deps.callAppTool(msg.tool, msg.args).then((result) => {
+      if (result.isError) deps.sendWorkflowError(toolResultText(result.content));
+      else deps.sendWorkflowResult(workflowResultValue(result.content));
+      void deps.pushWorkflows();
+    }).catch((error) => deps.sendWorkflowError(String(error)));
+    return;
+  }
+  if (msg.type === "queueTaskOutput") {
+    if (typeof msg.taskId === "string" && msg.taskId) {
+      void deps.queueTaskOutput(msg.taskId, typeof msg.offset === "number" ? msg.offset : undefined)
+        .then((value) => deps.sendQueueTaskOutput(value))
+        .catch((error) => deps.sendQueueTaskOutput({ taskId: msg.taskId, error: String(error) }));
+    }
+    return;
+  }
+  if (msg.type === "wizardStart") {
+    if (msg.kind === "example" || msg.kind === "own") deps.wizardStart(msg.kind, msg.id);
+    return;
+  }
+  if (msg.type === "installKratosSolver") { deps.installKratosSolver(); return; }
+  if (msg.type === "retrySimulationTools") {
+    void deps.retrySimulationTools(msg.install).catch((error) => deps.sendWorkflowError(String(error)));
+    return;
+  }
+  if (msg.type === "openRecent") {
+    deps.openRecentEntry(msg.path, msg.mode);
+    return;
+  }
+  if (msg.type === "clearRecents") {
+    deps.clearRecents();
+    return;
+  }
+  if (msg.type === "chooseProjectRoot") {
+    deps.chooseProjectRoot();
+    return;
+  }
+  if (msg.type === "clearProjectRoot") {
+    deps.clearProjectRoot();
+    return;
+  }
+  if (msg.type !== "action") return;
+  switch (msg.action) {
+    case "preprocessing":
+      deps.setScreen("cad");
+      break;
+    case "postprocessing":
+      deps.setScreen("mesh");
+      break;
+    case "editor":
+      deps.openEditor();
+      break;
+    case "settings":
+      deps.openSettings();
+      break;
+    case "help":
+      deps.showAbout();
+      break;
+  }
+}

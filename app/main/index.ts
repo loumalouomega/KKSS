@@ -53,6 +53,7 @@ import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget"
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
+import { dropPathsOf, runDropFiles, runHomeMessage } from "./services/ipcDispatch";
 import { runCloseTab, runCreateTab, runSelectTab } from "./services/tabOrchestration";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
@@ -2810,120 +2811,59 @@ app.whenReady().then(() => {
 
   ipcMain.on("app:dropFile", (event, file: unknown) => {
     if (!main) return;
-    const paths = (Array.isArray(file) ? file : [file]).filter(
-      (p): p is string => typeof p === "string" && path.isAbsolute(p)
-    );
+    const paths = dropPathsOf(file);
     if (!paths.length) return;
     const views = [main.home, main.shell, ...main.tabs("cad").map(tab => tab.view), ...main.tabs("mesh").map(tab => tab.view)];
     if (!views.some(view => view.webContents === event.sender)) return;
-    void (async () => {
-      // First file through the guarded replace path (dirty prompt included);
-      // the rest each in their own new tab — appending never discards, so no
-      // prompt, but recents and cloud staging track them like any user open.
-      await openFile(paths[0]);
-      for (const extra of paths.slice(1)) {
-        const mode = modeForFile(extra, main!.mode());
-        if (!mode) {
-          reportUnsupported(extra);
-          continue;
-        }
-        const tab = createTab(mode);
-        const host = (mode === "cad" ? cadHosts : meshHosts).get(tab.id);
-        if (!host) continue;
-        host.openPath(extra);
-        cloud?.trackIfStaged(extra);
-        recentFiles.record(extra, mode);
-        syncTabs(mode);
-      }
-    })();
+    void runDropFiles({
+      openFirst: (p) => openFile(p),
+      modeFor: (p) => modeForFile(p, main!.mode()),
+      reportUnsupported: (p) => reportUnsupported(p),
+      createTabFor: (mode) => createTab(mode).id,
+      openInTab: (mode, tabId, p) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(p),
+      trackStaged: (p) => cloud?.trackIfStaged(p),
+      recordRecent: (p, mode) => recentFiles.record(p, mode),
+      syncTabs: (mode) => syncTabs(mode),
+    }, paths);
   });
 
+
   ipcMain.on("home:toHost", (_event, raw) => {
-    if (_event.sender !== main?.home.webContents) return;
-    const msg = raw as HomeToHost;
-    if (!main) return;
-    if (msg.type === "homeReady") {
-      // The home page may finish loading long after a recents change (or after
-      // a crash reload) — replay it, the same way shellReady replays below.
-      pushRecents();
-      pushProjectRoot();
-      void pushWorkflows();
-      void pushRecovery();
-      return;
-    }
-    if (msg.type === "recoveryRestore" || msg.type === "recoveryShow" || msg.type === "recoveryDiscard") {
-      const item = typeof msg.key === "string" ? recoveryListed.get(msg.key) : undefined;
-      if (!item) return;
-      if (msg.type === "recoveryRestore") void restoreRecovery(msg.key);
-      else if (msg.type === "recoveryShow") shell.showItemInFolder(item.entry.originalPath && fsSync.existsSync(item.entry.originalPath) ? item.entry.originalPath : path.join(item.directory, item.files[0]));
-      else void recovery?.discard(item).then(pushRecovery);
-      return;
-    }
-    if (msg.type === "checkEnvironment") { void checkSimulationEnvironment(); return; }
-    if (msg.type === "workflow") {
-      void callAppTool(msg.tool, msg.args).then((result) => {
-        if (result.isError) sendHome({ type: "workflowError", message: result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n") });
-        else {
-          const value = result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-          try { sendHome({ type: "workflowResult", value: JSON.parse(value) as unknown }); }
-          catch { sendHome({ type: "workflowResult", value }); }
-        }
+    runHomeMessage({
+      hasMain: () => !!main,
+      replayHomeState: () => {
+        pushRecents();
+        pushProjectRoot();
         void pushWorkflows();
-      }).catch(error => sendHome({ type: "workflowError", message: String(error) }));
-      return;
-    }
-    if (msg.type === "queueTaskOutput") {
-      if (typeof msg.taskId === "string" && msg.taskId) {
-        void workflows?.queueTaskOutput(msg.taskId, { offset: typeof msg.offset === "number" ? msg.offset : undefined })
-          .then((value) => sendHome({ type: "queueTaskOutput", value }))
-          .catch((error) => sendHome({ type: "queueTaskOutput", value: { taskId: msg.taskId, error: String(error) } }));
-      }
-      return;
-    }
-    if (msg.type === "wizardStart") {
-      if (msg.kind === "example" || msg.kind === "own") void wizardStart(msg.kind, msg.id);
-      return;
-    }
-    if (msg.type === "installKratosSolver") { void installKratosSolver(); return; }
-    if (msg.type === "retrySimulationTools") {
-      void mcpHub?.retryKratos(msg.install).catch((error) => sendHome({ type: "workflowError", message: String(error) }));
-      return;
-    }
-    if (msg.type === "openRecent") {
-      openRecentEntry(msg.path, msg.mode);
-      return;
-    }
-    if (msg.type === "clearRecents") {
-      recentFiles.clear();
-      return;
-    }
-    if (msg.type === "chooseProjectRoot") {
-      void chooseProjectRoot();
-      return;
-    }
-    if (msg.type === "clearProjectRoot") {
-      projectRoot.clear();
-      return;
-    }
-    if (msg.type !== "action") return;
-    switch (msg.action) {
-      case "preprocessing":
-        setScreen("cad");
-        break;
-      case "postprocessing":
-        setScreen("mesh");
-        break;
-      case "editor":
-        void editor?.open();
-        break;
-      case "settings":
-        openSettings();
-        break;
-      case "help":
-        showAbout();
-        break;
-    }
+        void pushRecovery();
+      },
+      listedRecovery: (key) => recoveryListed.get(key),
+      restoreRecovery: (key) => { void restoreRecovery(key); },
+      showInFolder: (p) => shell.showItemInFolder(p),
+      recoveryListPath: (item) => (item.entry.originalPath && fsSync.existsSync(item.entry.originalPath) ? item.entry.originalPath : path.join(item.directory, item.files[0])),
+      discardRecovery: (item) => recovery?.discard(item) ?? Promise.resolve(),
+      pushRecovery: () => pushRecovery(),
+      checkEnvironment: () => { void checkSimulationEnvironment(); },
+      callAppTool: (tool, args) => callAppTool(tool, args as never),
+      sendWorkflowResult: (value) => sendHome({ type: "workflowResult", value }),
+      sendWorkflowError: (message) => sendHome({ type: "workflowError", message }),
+      pushWorkflows: () => pushWorkflows(),
+      queueTaskOutput: (taskId, offset) => workflows?.queueTaskOutput(taskId, { offset }) ?? Promise.resolve(undefined),
+      sendQueueTaskOutput: (value) => sendHome({ type: "queueTaskOutput", value }),
+      wizardStart: (kind, id) => { void wizardStart(kind, id); },
+      installKratosSolver: () => { void installKratosSolver(); },
+      retrySimulationTools: (install) => mcpHub?.retryKratos(install) ?? Promise.resolve(),
+      openRecentEntry: (p, mode) => openRecentEntry(p, mode),
+      clearRecents: () => recentFiles.clear(),
+      chooseProjectRoot: () => { void chooseProjectRoot(); },
+      clearProjectRoot: () => projectRoot.clear(),
+      setScreen: (screen) => setScreen(screen),
+      openEditor: () => { void editor?.open(); },
+      openSettings: () => openSettings(),
+      showAbout: () => showAbout(),
+    }, !!main, _event.sender === main?.home.webContents, raw);
   });
+
 
   ipcMain.on("shell:toHost", (_event, raw) => {
     const msg = raw as ShellToHost;
