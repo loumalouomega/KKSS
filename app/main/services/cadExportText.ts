@@ -15,8 +15,11 @@ import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type {
-  EntityFacts, ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
+  BucketSelectorResult, EntityFacts, ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
+  SelectEntitiesOptions, SelectEntitiesResult, SynthesizeResult,
 } from "../../../cad/src/entityFacts";
+import type { SelectorQuery } from "../../../cad/src/selectorQuery";
+import type { SelectorSynthesizeResultEntry } from "../../../cad/src/protocol";
 import {
   AUTO_DECIMATE_TARGET_TRIANGLES, decimatedInfo, describeMeshioFieldFailure, isHealableSizeError, isMeshioFieldFailure, stlBytesForHeal,
   type MeshioFieldFailure, type MeshioFieldValues,
@@ -2004,6 +2007,181 @@ export async function runFitRegion(
   const bytes = await deps.readSourceFile();
   const fit = await deps.fitMeshRegion(bytes, args.format, args.point, await deps.gltfBuffers(bytes));
   deps.post({ type: "fitRegionResult", requestId: args.requestId, fit });
+}
+
+/**
+ * Re-base a bucket query onto the replay tail: the query addresses the
+ * persistent history, the kernel sees only the tail. Scene queries pass
+ * through untouched; a bucket op outside the tail is refused by name.
+ */
+export function rebaseBucketQueryOf(query: SelectorQuery, bakedThrough: number, tailLength: number): SelectorQuery {
+  if (query.source.kind !== "bucket") return query;
+  const replayOp = query.source.op - bakedThrough;
+  if (!Number.isInteger(replayOp) || replayOp < 0 || replayOp >= tailLength) {
+    throw new Error(`Selector op ${query.source.op} is outside the replayable edit tail.`);
+  }
+  return { ...query, source: { ...query.source, op: replayOp } };
+}
+
+/** The kernel options for a grow/similar selection request. */
+export function selectEntitiesOptionsOf(args: {
+  mode: "grow" | "similar";
+  entityId: string;
+  maxAngleDeg?: number;
+}): SelectEntitiesOptions {
+  return args.mode === "grow"
+    ? { growFrom: args.entityId, maxAngleDeg: args.maxAngleDeg }
+    : { similarTo: args.entityId };
+}
+
+/** The pin-query batch cap (1–25 entities per round trip). */
+export function selectorSynthesizeCountRefusal(count: number): string | null {
+  return count === 0 || count > 25
+    ? `Cannot synthesize queries for ${count} entities — pick between 1 and 25.`
+    : null;
+}
+
+/**
+ * The tail-relative op index for synthesis: msg.op addresses the persistent
+ * (baked-inclusive) history, and an op inside the baked prefix cannot be
+ * re-synthesized without rewriting the source file.
+ */
+export function synthesizeReplayOpOf(op: number, bakedThrough: number, tailLength: number): number {
+  const replayOp = op - bakedThrough;
+  if (!Number.isInteger(replayOp) || replayOp < 0 || replayOp >= tailLength) {
+    throw new Error(`Bucket op ${op} is inside the baked prefix — it cannot be re-synthesized without rewriting the source file.`);
+  }
+  return replayOp;
+}
+
+/**
+ * One synthesize result entry: the kind tag is stamped from the producing
+ * op itself — server-derived, never caller-supplied — and only when a
+ * query was induced.
+ */
+export function synthesizeEntryOf(
+  entityId: string,
+  result: { query: SelectorQuery | null; reason?: string },
+  producingKind: string | null,
+): SelectorSynthesizeResultEntry {
+  return {
+    entityId,
+    query: result.query,
+    kind: result.query ? producingKind : null,
+    reason: result.reason,
+  };
+}
+
+/** The replay-tail state a selector handler needs (cadHost owns the watermark). */
+export interface SelectorTailState {
+  edits: EditOp[];
+  bakedThrough: number;
+}
+
+/** Effects of selector re-resolution, injected (cadHost wires the real ones). */
+export interface ResolveSelectorDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailState: () => SelectorTailState;
+  resolveBucketSelector: (
+    bytes: Uint8Array, format: string, ops: EditOp[], query: SelectorQuery,
+  ) => Promise<BucketSelectorResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One selector re-resolution (extracted from cadHost's branch): scad
+ * warnings post first, the bucket query re-bases onto the tail, then the
+ * kernel answer posts under the epoch guard. The B-rep guard stays with
+ * the caller (it owns the format).
+ */
+export async function runResolveSelector(
+  deps: ResolveSelectorDeps,
+  args: { requestId: string; query: SelectorQuery },
+): Promise<void> {
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const { edits: tailEdits, bakedThrough } = deps.tailState();
+  const query = rebaseBucketQueryOf(args.query, bakedThrough, tailEdits.length);
+  const resolved = await deps.resolveBucketSelector(src.bytes, src.format, tailEdits, query);
+  if (!deps.isCurrent()) return;
+  deps.post({ type: "resolveSelectorResult", requestId: args.requestId, entityIds: resolved.ids });
+}
+
+/** Effects of a grow/similar selection, injected (cadHost wires the real ones). */
+export interface SelectEntitiesDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  selectEntitiesBRep: (
+    bytes: Uint8Array, format: string, ops: EditOp[], options: SelectEntitiesOptions,
+  ) => Promise<SelectEntitiesResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One grow/similar selection (extracted from cadHost's branch): scad
+ * warnings post, the kernel answers, and warnings ride the reply only when
+ * non-empty. The error reply stays with the caller's catch.
+ */
+export async function runSelectEntities(
+  deps: SelectEntitiesDeps,
+  args: { requestId: string; entityId: string; mode: "grow" | "similar"; maxAngleDeg?: number },
+): Promise<void> {
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.selectEntitiesBRep(
+    src.bytes, src.format, deps.tailOps(), selectEntitiesOptionsOf(args),
+  );
+  if (!deps.isCurrent()) return;
+  deps.post({
+    type: "selectEntitiesReply",
+    requestId: args.requestId,
+    entityIds: result.entityIds,
+    ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+  });
+}
+
+/** Effects of selector synthesis, injected (cadHost wires the real ones). */
+export interface SelectorSynthesizeDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailState: () => SelectorTailState;
+  synthesizeSelector: (
+    bytes: Uint8Array, format: string, ops: EditOp[], replayOp: number, role: string, entityId: string,
+  ) => Promise<SynthesizeResult>;
+  producingKind: (op: number) => string | null;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One pin-query synthesis (extracted from cadHost's branch): the whole
+ * picked set round-trips at once and each id answers alone, so one refusal
+ * never costs the rest of the selection. The B-rep guard stays with the
+ * caller.
+ */
+export async function runSelectorSynthesize(
+  deps: SelectorSynthesizeDeps,
+  args: { requestId: string; entityIds: string[]; op: number; role: string },
+): Promise<void> {
+  const countRefusal = selectorSynthesizeCountRefusal(args.entityIds.length);
+  if (countRefusal) throw new Error(countRefusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const { edits: tailEdits, bakedThrough } = deps.tailState();
+  const replayOp = synthesizeReplayOpOf(args.op, bakedThrough, tailEdits.length);
+  const results: SelectorSynthesizeResultEntry[] = [];
+  for (const entityId of args.entityIds) {
+    try {
+      const r = await deps.synthesizeSelector(src.bytes, src.format, tailEdits, replayOp, args.role, entityId);
+      results.push(synthesizeEntryOf(entityId, r, deps.producingKind(args.op)));
+    } catch (err) {
+      results.push({ entityId, query: null, kind: null, reason: (err as Error).message });
+    }
+  }
+  deps.post({ type: "selectorSynthesizeResult", requestId: args.requestId, results });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

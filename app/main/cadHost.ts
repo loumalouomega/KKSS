@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2158,28 +2158,17 @@ export class CadHost {
       const epoch = this.epoch;
       try {
         const format = this.requireBRep("Selector re-resolution requires a B-rep source.");
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const tailEdits = replayTail(this.effectiveEdits(), this.currentBakedThrough);
-        let query = msg.query;
-        if (query.source.kind === "bucket") {
-          // The query addresses the persistent history; the kernel sees the tail.
-          const replayOp = query.source.op - this.currentBakedThrough;
-          if (!Number.isInteger(replayOp) || replayOp < 0 || replayOp >= tailEdits.length) {
-            throw new Error(`Selector op ${query.source.op} is outside the replayable edit tail.`);
-          }
-          query = { ...query, source: { ...query.source, op: replayOp } };
-        }
-        const resolved = await cadCompute.resolveBucketSelector(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          tailEdits,
-          query
-        );
-        if (epoch !== this.epoch) return;
-        this.post({ type: "resolveSelectorResult", requestId: msg.requestId, entityIds: resolved.ids });
+        await runResolveSelector({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, format, warnings),
+          tailState: () => ({
+            edits: replayTail(this.effectiveEdits(), this.currentBakedThrough),
+            bakedThrough: this.currentBakedThrough,
+          }),
+          resolveBucketSelector: (bytes, srcFormat, ops, query) =>
+            cadCompute.resolveBucketSelector(this.runtimePath, bytes, srcFormat as OcctSourceFormat, ops, query),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, query: msg.query });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "resolveSelectorError", requestId: msg.requestId, message: (err as Error).message });
@@ -2192,24 +2181,16 @@ export class CadHost {
       const epoch = this.epoch;
       try {
         const format = this.requireBRep("Face grow / similarity selection requires a B-rep source.");
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.selectEntitiesBRep(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          msg.mode === "grow"
-            ? { growFrom: msg.entityId, maxAngleDeg: msg.maxAngleDeg }
-            : { similarTo: msg.entityId }
-        );
-        if (epoch !== this.epoch) return;
-        this.post({
-          type: "selectEntitiesReply",
-          requestId: msg.requestId,
-          entityIds: result.entityIds,
-          ...(result.warnings.length > 0 ? { warnings: result.warnings } : {}),
+        await runSelectEntities({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          selectEntitiesBRep: (bytes, srcFormat, ops, options) =>
+            cadCompute.selectEntitiesBRep(this.runtimePath, bytes, srcFormat as OcctSourceFormat, ops, options),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, {
+          requestId: msg.requestId, entityId: msg.entityId,
+          mode: msg.mode, maxAngleDeg: msg.maxAngleDeg,
         });
       } catch (err) {
         if (epoch === this.epoch) {
@@ -2232,50 +2213,17 @@ export class CadHost {
         const format = this.requireBRep(
           "Pinning an operand as a query requires a B-rep source; mesh sources have no produced-face classification to induce from."
         );
-        if (msg.entityIds.length === 0 || msg.entityIds.length > 25) {
-          throw new Error(
-            `Cannot synthesize queries for ${msg.entityIds.length} entities — pick between 1 and 25.`
-          );
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        // msg.op addresses the persistent (baked-inclusive) history; the
-        // kernel only ever sees the replay tail, so it needs a tail-relative
-        // index — and an op inside the baked prefix can't be re-synthesized
-        // without rewriting the source file, since the kernel never replays it.
-        const tailEdits = replayTail(this.effectiveEdits(), this.currentBakedThrough);
-        const replayOp = msg.op - this.currentBakedThrough;
-        if (!Number.isInteger(replayOp) || replayOp < 0 || replayOp >= tailEdits.length) {
-          throw new Error(
-            `Bucket op ${msg.op} is inside the baked prefix — it cannot be re-synthesized without rewriting the source file.`
-          );
-        }
-        const results: SelectorSynthesizeResultEntry[] = [];
-        for (const entityId of msg.entityIds) {
-          try {
-            const r = await cadCompute.synthesizeSelector(
-              this.runtimePath,
-              src.bytes,
-              src.format as OcctSourceFormat,
-              tailEdits,
-              replayOp,
-              msg.role,
-              entityId
-            );
-            // The kind tag is stamped from the producing op itself — server-
-            // derived, never caller-supplied (the set_part precedent).
-            results.push({
-              entityId,
-              query: r.query,
-              kind: r.query ? (this.currentEdits[msg.op]?.op ?? null) : null,
-              reason: r.reason,
-            });
-          } catch (err) {
-            results.push({ entityId, query: null, kind: null, reason: (err as Error).message });
-          }
-        }
-        this.post({ type: "selectorSynthesizeResult", requestId: msg.requestId, results });
+        await runSelectorSynthesize({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, format, warnings),
+          tailState: () => ({
+            edits: replayTail(this.effectiveEdits(), this.currentBakedThrough),
+            bakedThrough: this.currentBakedThrough,
+          }),
+          synthesizeSelector: (bytes, srcFormat, ops, replayOp, role, entityId) =>
+            cadCompute.synthesizeSelector(this.runtimePath, bytes, srcFormat as OcctSourceFormat, ops, replayOp, role, entityId),
+          producingKind: (op) => this.currentEdits[op]?.op ?? null,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, entityIds: msg.entityIds, op: msg.op, role: msg.role });
       } catch (err) {
         this.post({
           type: "selectorSynthesizeError",

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runEntityFacts, runFitRegion, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, synthesizeEntryOf, synthesizeReplayOpOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runEntityFacts, runFitRegion, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -1544,6 +1544,110 @@ describe("runMassProperties + runMeshHeal + runFitRegion", () => {
     await runFitRegion(deps as never, { requestId: "r1", format: "stl", point: [1, 2, 3] });
     expect(seen).toEqual(["stl", [1, 2, 3], undefined]);
     expect(posts.map((p) => p.type)).toEqual(["fitRegionResult"]);
+  });
+});
+
+describe("selector handlers", () => {
+  const bucket = (op: number) => ({ version: 1, source: { kind: "bucket", op, role: "operand" } }) as never;
+
+  it("rebaseBucketQueryOf shifts bucket ops onto the tail and refuses outside it", () => {
+    expect(rebaseBucketQueryOf(bucket(5), 2, 4)).toMatchObject({ source: { kind: "bucket", op: 3 } });
+    const scene = { version: 1, source: { kind: "scene" } } as never;
+    expect(rebaseBucketQueryOf(scene, 2, 4)).toBe(scene);
+    expect(() => rebaseBucketQueryOf(bucket(1), 2, 4)).toThrow("Selector op 1 is outside the replayable edit tail.");
+    expect(() => rebaseBucketQueryOf(bucket(9), 2, 4)).toThrow("Selector op 9 is outside the replayable edit tail.");
+  });
+
+  it("selectEntitiesOptionsOf maps grow/similar modes", () => {
+    expect(selectEntitiesOptionsOf({ mode: "grow", entityId: "face-0", maxAngleDeg: 30 }))
+      .toEqual({ growFrom: "face-0", maxAngleDeg: 30 });
+    expect(selectEntitiesOptionsOf({ mode: "similar", entityId: "face-0" })).toEqual({ similarTo: "face-0" });
+  });
+
+  it("synthesize guards: count cap and baked-prefix op", () => {
+    expect(selectorSynthesizeCountRefusal(0)).toContain("pick between 1 and 25");
+    expect(selectorSynthesizeCountRefusal(26)).toContain("26 entities");
+    expect(selectorSynthesizeCountRefusal(25)).toBeNull();
+    expect(synthesizeReplayOpOf(5, 2, 4)).toBe(3);
+    expect(() => synthesizeReplayOpOf(1, 2, 4)).toThrow("inside the baked prefix");
+    expect(() => synthesizeReplayOpOf(9, 2, 4)).toThrow("inside the baked prefix");
+  });
+
+  it("synthesizeEntryOf stamps the producing kind only with a query", () => {
+    expect(synthesizeEntryOf("face-0", { query: bucket(0), reason: "ok" }, "extrude"))
+      .toMatchObject({ entityId: "face-0", kind: "extrude" });
+    expect(synthesizeEntryOf("face-0", { query: null, reason: "no" }, "extrude"))
+      .toMatchObject({ entityId: "face-0", kind: null, query: null });
+  });
+
+  function fakeSelectorDeps(over: Record<string, unknown> = {}) {
+    const posts: Array<{ type: string; entityIds?: string[]; warnings?: string[]; results?: Array<{ entityId: string; kind: string | null }> }> = [];
+    const base = {
+      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailState: () => ({ edits: [{}, {}, {}, {}] as never[], bakedThrough: 2 }),
+      tailOps: () => [],
+      post: (m: unknown) => { posts.push(m as never); },
+      isCurrent: () => true,
+    };
+    return { base: { ...base, ...over }, posts };
+  }
+
+  it("resolve: warnings post, query rebased for the kernel, ids posted", async () => {
+    const seen: unknown[] = [];
+    const { base, posts } = fakeSelectorDeps({
+      resolveBucketSelector: async (_b: unknown, _f: unknown, _o: unknown, query: unknown) => {
+        seen.push(query);
+        return { ids: ["face-1"] };
+      },
+    });
+    await runResolveSelector(base as never, { requestId: "r1", query: bucket(4) });
+    expect(seen[0]).toMatchObject({ source: { op: 2 } });
+    expect(posts.map((p) => p.type)).toEqual(["status", "resolveSelectorResult"]);
+    expect(posts[1].entityIds).toEqual(["face-1"]);
+  });
+
+  it("resolve: stale epoch after the kernel posts nothing more", async () => {
+    const { base, posts } = fakeSelectorDeps({
+      resolveBucketSelector: async () => ({ ids: ["face-1"] }),
+      isCurrent: () => false,
+    });
+    await runResolveSelector(base as never, { requestId: "r1", query: bucket(4) });
+    expect(posts.map((p) => p.type)).toEqual(["status"]);
+  });
+
+  it("selectEntities: warnings ride only when non-empty", async () => {
+    const quiet = fakeSelectorDeps({ selectEntitiesBRep: async () => ({ entityIds: ["face-2"], warnings: [] }) });
+    await runSelectEntities(quiet.base as never, { requestId: "r1", entityId: "face-0", mode: "similar" });
+    const reply = quiet.posts[1] as { entityIds: string[]; warnings?: string[] };
+    expect(reply.entityIds).toEqual(["face-2"]);
+    expect("warnings" in reply).toBe(false);
+
+    const loud = fakeSelectorDeps({ selectEntitiesBRep: async () => ({ entityIds: [], warnings: ["w"] }) });
+    await runSelectEntities(loud.base as never, { requestId: "r1", entityId: "face-0", mode: "grow", maxAngleDeg: 10 });
+    expect(loud.posts[1].warnings).toEqual(["w"]);
+  });
+
+  it("synthesize: per-id failures stay entries; count guard fires before reading", async () => {
+    const { base, posts } = fakeSelectorDeps({
+      synthesizeSelector: async (_b: unknown, _f: unknown, _o: unknown, _op: number, _role: string, entityId: string) => {
+        if (entityId === "bad") throw new Error("boom");
+        return { query: bucket(0), reason: "induced" };
+      },
+      producingKind: () => "extrude",
+    });
+    await runSelectorSynthesize(base as never, { requestId: "r1", entityIds: ["good", "bad"], op: 3, role: "operand" });
+    const results = posts[1].results!;
+    expect(results).toHaveLength(2);
+    expect(results[0]).toMatchObject({ entityId: "good", kind: "extrude" });
+    expect(results[1]).toMatchObject({ entityId: "bad", kind: null, query: null, reason: "boom" });
+
+    let reads = 0;
+    const guarded = fakeSelectorDeps({
+      readOcctSource: async () => { reads++; return { bytes: Buffer.from("S"), format: "step" }; },
+    });
+    await expect(runSelectorSynthesize(guarded.base as never, { requestId: "r1", entityIds: [], op: 3, role: "operand" }))
+      .rejects.toThrow("pick between 1 and 25");
+    expect(reads).toBe(0);
   });
 });
 
