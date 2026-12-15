@@ -8,6 +8,8 @@
  */
 import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
+import { encodeBuffer, type HostToWebview } from "../../../cad/src/protocol";
+import type { MeshResult } from "../../../cad/src/gmshService";
 
 /** The `.xao` companion written beside a geoUnrolled save path. */
 export function xaoCompanionName(savePath: string): string {
@@ -42,6 +44,58 @@ export function partitionStemOf(saveDialogPath: string): string {
 /** The one-line status posted after a partitioned MDPA export lands. */
 export function partitionStatusText(report: PartitionReport, stem: string): string {
   return `Exported ${report.ranks} rank files (${rankFileName(stem, 0)} … ${rankFileName(stem, report.ranks - 1)}) and ${partitionManifestName(stem)} — ${report.methodUsed.toUpperCase()}, balance ${report.balanceMaxOverMean.toFixed(3)}, ${report.interfaceNodes} interface nodes (${(report.interfaceFraction * 100).toFixed(1)} %).`;
+}
+
+/**
+ * The `meshingResult` post after a generate: buffers base64-encoded, the
+ * optional engine fact blocks forwarded only when the kernel produced them
+ * (the panel renders whichever block is present). Field-for-field the
+ * assembly cadHost posted inline, including its version notes: boundary
+ * layers (cad 3.26.0, 2-D B-rep only), crinkle-cut tet data (cad 4.0.0),
+ * octree/octreeMesh facts (cad 3.30.0), meshcad facts and hanging-node
+ * constraint links (cad 3.31/3.32), meshiopp facts (cad 3.43.0).
+ */
+export function meshingResultMessage(
+  result: MeshResult,
+  requestId: string,
+  elapsedMs: number,
+): Extract<HostToWebview, { type: "meshingResult" }> {
+  return {
+    type: "meshingResult",
+    requestId,
+    positions: encodeBuffer(result.positions),
+    indices: encodeBuffer(result.indices),
+    edges: encodeBuffer(result.edges),
+    elementGroups: result.elementGroups,
+    nodeCount: result.nodeCount,
+    elementCount: result.elementCount,
+    elapsedMs,
+    quality: result.quality,
+    ...(result.boundaryLayers ? { boundaryLayers: result.boundaryLayers } : {}),
+    ...(result.tetIndices ? { tetIndices: encodeBuffer(result.tetIndices) } : {}),
+    ...(result.tetQualities ? { tetQualities: encodeBuffer(result.tetQualities) } : {}),
+    ...(result.octree ? { octree: result.octree } : {}),
+    ...(result.octreeMesh ? { octreeMesh: result.octreeMesh } : {}),
+    meshcad: result.meshcad,
+    meshiopp: result.meshiopp,
+    constraintLinks: result.constraintLinks ? encodeBuffer(result.constraintLinks) : undefined,
+    worstElements: result.worstElements && {
+      indices: encodeBuffer(result.worstElements.indices),
+      threshold: result.worstElements.threshold,
+      shownCount: result.worstElements.shownCount,
+      belowThresholdCount: result.worstElements.belowThresholdCount,
+    },
+  };
+}
+
+/** Worst finite deviation distance, floored at the caller's tolerance. */
+export function deviationMaxOf(distances: ArrayLike<number>, floor: number): number {
+  let max = floor;
+  for (let i = 0; i < distances.length; i++) {
+    const distance = distances[i];
+    if (Number.isFinite(distance) && distance > max) max = distance;
+  }
+  return max;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

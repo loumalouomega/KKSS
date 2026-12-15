@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { baseStemOf, fixupGeoUnrolledXao, h5CompanionName, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1691,10 +1691,7 @@ export class CadHost {
         }
         const corners = result.corners;
         if (!corners) throw new Error("The deviation worker returned no per-corner boundary data.");
-        let max = msg.tolerance;
-        for (const distance of corners.distances) {
-          if (Number.isFinite(distance) && distance > max) max = distance;
-        }
+        const max = deviationMaxOf(corners.distances, msg.tolerance);
         this.post({
           type: "meshDeviationResult",
           requestId: msg.requestId,
@@ -1722,44 +1719,7 @@ export class CadHost {
         const result = await cadCompute.generateMesh(this.runtimePath, input, options, parts);
         this.lastMshText = result.mshText;
         logMessage("info", "cad", `Mesh generated: ${result.nodeCount} nodes, ${result.elementCount} elements (${((Date.now() - startedAt) / 1000).toFixed(1)} s)`);
-        this.post({
-          type: "meshingResult",
-          requestId: msg.requestId,
-          positions: encodeBuffer(result.positions),
-          indices: encodeBuffer(result.indices),
-          edges: encodeBuffer(result.edges),
-          elementGroups: result.elementGroups,
-          nodeCount: result.nodeCount,
-          elementCount: result.elementCount,
-          elapsedMs: Date.now() - startedAt,
-          quality: result.quality,
-          // cad 3.26.0: achieved boundary-layer rows per wall Part (2-D B-rep
-          // generates only) — the FE Mesh panel appends them to the Part's
-          // Layer row and highlights a shortfall.
-          ...(result.boundaryLayers ? { boundaryLayers: result.boundaryLayers } : {}),
-          // cad 4.0.0: crinkle-cut tet data for the "look inside a volume
-          // mesh" view (linear 3-D tetmesh within the host-side cap).
-          ...(result.tetIndices ? { tetIndices: encodeBuffer(result.tetIndices) } : {}),
-          ...(result.tetQualities ? { tetQualities: encodeBuffer(result.tetQualities) } : {}),
-          // cad 3.30.0: the octree engines report their own facts. The panel
-          // renders whichever block is present; forwarding both keeps the
-          // "Octree mesh" and "Octree" readouts from silently disappearing.
-          ...(result.octree ? { octree: result.octree } : {}),
-          ...(result.octreeMesh ? { octreeMesh: result.octreeMesh } : {}),
-          // cad 3.31/3.32: the meshcad surface engine's facts, and the hanging-
-          // node octree's master/slave line segments for the links toggle.
-          meshcad: result.meshcad,
-          // cad 3.43.0: the meshiopp volume chain (B-rep/skin surface →
-          // octreeMesh → adaptVolume) reports its own facts for the status line.
-          meshiopp: result.meshiopp,
-          constraintLinks: result.constraintLinks ? encodeBuffer(result.constraintLinks) : undefined,
-          worstElements: result.worstElements && {
-            indices: encodeBuffer(result.worstElements.indices),
-            threshold: result.worstElements.threshold,
-            shownCount: result.worstElements.shownCount,
-            belowThresholdCount: result.worstElements.belowThresholdCount,
-          },
-        });
+        this.post(meshingResultMessage(result, msg.requestId, Date.now() - startedAt));
         });
       } catch (err) {
         this.post({ type: "meshingError", requestId: msg.requestId, message: (err as Error).message });
