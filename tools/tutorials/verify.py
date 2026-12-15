@@ -855,6 +855,29 @@ def _verify(case, directory):
         checks['max_abs_z_displacement_mm'] = uz
         checks['beam_reference_mm'] = reference
         checks['max_von_mises_Pa'] = max(v[0] for v in fields['VON_MISES_STRESS'])
+    elif case == 'adaptive-l':
+        # Two-arm frame deflection under tip load P=2000 N: the horizontal arm
+        # (corner centroid x=10 mm to the tip, Lh=80 mm) bends PLh^3/(3EI);
+        # the vertical arm (base to corner centroid, Lv=70 mm) rotates at its
+        # top under the corner moment M=P*80mm plus its shear P
+        # (M*Lv/(EI) + P*Lv^2/(2EI)), and that rotation carries the tip down
+        # over Lh. I = t*b^3/12 with t=10 mm, b=20 mm for both arms.
+        recipe = json.loads((directory / 'recipe.json').read_text())
+        cycles = recipe['cycles']
+        deflections = [c['tipDeflectionMm'] for c in cycles]
+        ei = 210000000000 * (0.01 * 0.02**3 / 12)
+        lh, lv, load_n = 0.08, 0.07, 2000
+        theta = load_n * lh * lv / ei + load_n * lv**2 / (2 * ei)
+        reference = (load_n * lh**3 / (3 * ei) + theta * lh) * 1000
+        check('tip_deflection_relative_error', abs(deflections[-1] - reference) / reference, 0.35)
+        check_min('corner_refinement_factor', cycles[0]['cornerElementSizeMm'] / cycles[-1]['cornerElementSizeMm'], 2.5)
+        change0 = abs(deflections[1] - deflections[0]); change1 = abs(deflections[2] - deflections[1])
+        check('deflection_change_ratio', change1 / max(change0, 1e-12), 1.0)
+        check_min('peak_stress_growth_factor', cycles[-1]['maxVonMisesPa'] / cycles[0]['maxVonMisesPa'], 1.0)
+        checks['tip_deflections_mm'] = deflections
+        checks['frame_reference_mm'] = reference
+        checks['corner_element_sizes_mm'] = [c['cornerElementSizeMm'] for c in cycles]
+        checks['max_von_mises_Pa'] = [c['maxVonMisesPa'] for c in cycles]
     elif case == 'thermal':
         xmin, xmax = min(v[0] for v in p), max(v[0] for v in p)
         check('linear_temperature_error_K', max(abs(t[0] - (300 + 100 * (v[0] - xmin) / (xmax - xmin))) for v, t in zip(p, fields['TEMPERATURE'])), 0.001)
@@ -1056,6 +1079,10 @@ _WAKE = 'Flow past a bluff body must leave a velocity deficit behind it; a missi
 _PRESSURE = 'A flow past an obstacle needs a pressure difference to drive it; a flat field means the flow physics did not run.'
 LIMIT_REASONS = {
     'beam_displacement_relative_error': 'Euler-Bernoulli theory ignores shear and the 3D clamped end, so a short 4 x 5 x 18 mm solid cannot match it exactly; 25 % still separates the right physics from a wrong load, support or modulus.',
+    'tip_deflection_relative_error': 'The two-arm frame formula neglects shear deformation and treats the solid 20x20 mm corner block as a frame joint (which stiffens the real bracket), together worth tens of percent on these stubby arms; 35 % still separates the right load path from a wrong support, load or modulus — the coarse cycle sits far outside it.',
+    'corner_refinement_factor': 'Error-driven adaptation must concentrate elements at the re-entrant corner: the smallest corner element at least 2.5x finer than the coarse cycle proves the indicator drove refinement there, not uniform growth.',
+    'deflection_change_ratio': 'Successive cycle changes must shrink as the mesh converges: a growing change means the adaptation is not converging the quantity.',
+    'peak_stress_growth_factor': 'The re-entrant corner is a stress singularity, so the recovered peak von Mises stress must not decrease under refinement; growth confirms the corner field is being captured rather than smoothed away.',
     'linear_temperature_error_K': 'Steady conduction between two fixed-temperature faces with constant conductivity is exactly linear; the solve must reproduce it to well under a millikelvin.',
     'convective_end_temperature_error_K': 'Series conduction-plus-convection resistance is exact for this prismatic bar with insulated sides; half a kelvin separates the right coefficient from a missing or wrong condition.',
     'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',

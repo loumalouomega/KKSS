@@ -60,6 +60,10 @@ for (const c of cases.filter(c => !only.size || only.has(c.id))) {
     if (c.windTunnel && [`${c.windTunnel.stem}.mdpa`, `${c.windTunnel.stem}_body.stl`, `${c.windTunnel.stem}.kratosvwt.json`, `${c.windTunnel.stem}.kratoscase.json`, `${c.windTunnel.stem}_case.mdpa`].includes(name)) {
       await copyPublished(name);
     }
+    // Adaptive cycles ship each adapted mesh and its generated case mesh.
+    if (c.adaptiveBracket && /^mesh_adapted\d+(_case)?\.mdpa$/.test(name)) {
+      await copyPublished(name);
+    }
   }
   const recipe = JSON.parse(await fs.readFile(path.join(source, 'recipe.json'), 'utf8'));
   delete recipe.exported; delete recipe.inventory;

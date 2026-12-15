@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "bracket.brep",
+  "parts": [
+    {
+      "id": "867d66a3-c578-469d-8c0c-68ee0c38b664",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "db71eb68-c346-4837-afa4-964bfc807529",
+      "name": "Support",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-1"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "0234a6d0-0465-4af5-b4c9-cbfaf05734c5",
+      "name": "Load",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-13"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

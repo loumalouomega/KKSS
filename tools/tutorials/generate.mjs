@@ -58,6 +58,140 @@ try {
         console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
         continue; // the wizard wrote its own mesh and case; the shared path below does not apply.
       }
+      if (c.adaptiveBracket) {
+        // Adaptive-refinement study: coarse solve, then two mesh_adapt cycles.
+        // Each adaptation reads the cycle's CASE mesh enriched with the result
+        // displacement (nearest-node copy): adapting the bare result file
+        // would drop every SubModelPart the next case generation needs.
+        inventory = await mcp.call('cad__load_model', { path: geometry });
+        const solids = inventory.solids ?? [];
+        if (solids.length !== 1) throw Error(`Adaptive bracket needs one solid, found ${solids.length}`);
+        const support = [], loadFace = [];
+        for (const fid of solids[0].faceIds ?? []) {
+          const info = await mcp.call('cad__inspect', { path: geometry, entityId: fid });
+          const [x, y] = info.center ?? [];
+          if (Math.abs(y) < 1e-6) support.push(fid);
+          else if (Math.abs(x - 90) < 1e-6) loadFace.push(fid);
+        }
+        if (support.length !== 1 || loadFace.length !== 1) throw Error(`Unexpected bracket faces (support ${support}, load ${loadFace})`);
+        const bracketParts = [
+          { name: 'Solid', volumes: [solids[0].id] },
+          { name: 'Support', surfaces: support },
+          { name: 'Load', surfaces: loadFace },
+        ];
+        for (const part of bracketParts) await mcp.call('cad__set_part', { path: geometry, ...part });
+        await mcp.call('cad__set_mesh_options', { path: geometry, options: c.options });
+        const readVtk = async (file) => {
+          const lines = (await fs.readFile(file, 'utf8')).split('\n');
+          const pi = lines.findIndex(l => l.startsWith('POINTS'));
+          const n = Number(lines[pi].split(/\s+/)[1]);
+          const floatsFrom = (start, count) => {
+            const out = [];
+            for (let i = start; i < lines.length && out.length < count; i++) for (const t of lines[i].split(/\s+/)) { if (!t) continue; const v = Number(t); if (Number.isFinite(v)) out.push(v); }
+            return out;
+          };
+          const pvals = floatsFrom(pi + 1, 3 * n);
+          const points = Array.from({ length: n }, (_, i) => pvals.slice(3 * i, 3 * i + 3));
+          const field = (name) => {
+            const fi = lines.findIndex(l => l.split(/\s+/)[0] === name);
+            if (fi < 0) return [];
+            const comps = Number(lines[fi].split(/\s+/)[1]);
+            const vals = floatsFrom(fi + 1, comps * n);
+            return Array.from({ length: n }, (_, i) => vals.slice(comps * i, comps * i + comps));
+          };
+          return { points, displacement: field('DISPLACEMENT'), vonMises: field('VON_MISES_STRESS') };
+        };
+        const cornerElementSizeMm = async (mdpaFile) => {
+          const text = await fs.readFile(mdpaFile, 'utf8');
+          const nodes = new Map();
+          let inNodes = false;
+          for (const line of text.split('\n')) {
+            const s = line.trim();
+            if (s.startsWith('Begin Nodes')) { inNodes = true; continue; }
+            if (s.startsWith('End Nodes')) { inNodes = false; continue; }
+            if (inNodes && s) { const q = s.split(/\s+/); if (q.length >= 4) nodes.set(Number(q[0]), [Number(q[1]), Number(q[2]), Number(q[3])]); }
+          }
+          const corner = c.cornerMm.map(v => v / 1000);
+          let best = Infinity;
+          for (const m of text.matchAll(/Begin Elements \S+\n([\s\S]*?)\nEnd Elements/g)) {
+            for (const line of m[1].split('\n')) {
+              const q = line.trim().split(/\s+/);
+              if (q.length < 6) continue;
+              const conn = q.slice(2, 6).map(Number);
+              const pts = conn.map(id => nodes.get(id));
+              if (pts.some(p => !p)) continue;
+              if (!pts.some(p => Math.hypot(p[0] - corner[0], p[1] - corner[1], p[2] - corner[2]) < 0.012)) continue;
+              for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) best = Math.min(best, Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1], pts[a][2] - pts[b][2]));
+            }
+          }
+          return best * 1000;
+        };
+        const described = await mcp.call('mesh__problemtype_describe', { problemtype: c.problemtype });
+        const state = described.defaultState;
+        Object.assign(state.values.problem, c.problem);
+        state.assignments = c.assignments;
+        state.materials = c.materials;
+        let meshRel = 'mesh.mdpa';
+        await mcp.call('cad__export_mesh', { path: geometry, outputPath: path.join(dir, meshRel), format: 'mdpaElements', unit: 'm', options: c.options });
+        const cycles = [];
+        for (let i = 0; i < 3; i++) {
+          const meshPath = path.join(dir, meshRel);
+          await mcp.call('mesh__case_write_state', { meshPath, state });
+          await mcp.call('mesh__case_generate', { meshPath });
+          const preflight = await mcp.call('mesh__case_validate', { meshPath }).catch(e => ({ ok: false, issues: [String(e.message ?? e)] }));
+          if (!preflight.ok) throw Error(`cycle ${i} preflight refused: ${(preflight.issues ?? []).join('; ')}`);
+          const { stdout, stderr } = await exec(python, ['MainKratos.py'], { cwd: dir, env: { ...process.env, OMP_NUM_THREADS: '2' }, timeout: c.timeout ?? 180000, maxBuffer: 16 * 1024 * 1024 });
+          await fs.writeFile(path.join(dir, `solver-cycle${i}.log`), stdout + stderr);
+          const vtkFiles = (await fs.readdir(path.join(dir, 'vtk_output'))).filter(f => f.endsWith('.vtk')).sort();
+          const vtk = await readVtk(path.join(dir, 'vtk_output', vtkFiles[vtkFiles.length - 1]));
+          await fs.rm(path.join(dir, `vtk_output_cycle${i}`), { recursive: true, force: true });
+          await fs.rename(path.join(dir, 'vtk_output'), path.join(dir, `vtk_output_cycle${i}`));
+          let tipMm = 0;
+          vtk.points.forEach((p, k) => { if (p[0] > 0.085) tipMm = Math.max(tipMm, Math.abs(vtk.displacement[k]?.[1] ?? 0) * 1000); });
+          const metrics = {
+            cycle: i, mesh: meshRel,
+            tipDeflectionMm: tipMm,
+            maxVonMisesPa: Math.max(0, ...vtk.vonMises.map(v => v[0] ?? 0)),
+            cornerElementSizeMm: await cornerElementSizeMm(meshPath),
+          };
+          cycles.push(metrics);
+          console.log(`${c.id}: cycle ${i} tip ${tipMm.toFixed(4)} mm, corner h ${metrics.cornerElementSizeMm.toFixed(2)} mm`);
+          if (i === 2) break;
+          // Enrich the cycle's mesh with the result displacement, then adapt it.
+          // (The input mesh itself: generation writes a _case copy only when
+          // discrete emission needs one, and either copy carries the parts.)
+          const caseText = await fs.readFile(meshPath, 'utf8');
+          let block = '\nBegin NodalData DISPLACEMENT\n';
+          for (const row of caseText.match(/^(\d+) ([-\d.e+]+) ([-\d.e+]+) ([-\d.e+]+)$/gm) ?? []) {
+            const [, id, x, y, z] = row.match(/^(\d+) ([-\d.e+]+) ([-\d.e+]+) ([-\d.e+]+)$/);
+            let best = -1, bd = Infinity;
+            vtk.points.forEach((p, k) => { const d = (p[0] - Number(x)) ** 2 + (p[1] - Number(y)) ** 2 + (p[2] - Number(z)) ** 2; if (d < bd) { bd = d; best = k; } });
+            if (best < 0 || bd > 1e-8) throw Error(`no result node matches case node ${id}`);
+            block += `${id} 0 (${vtk.displacement[best][0]},${vtk.displacement[best][1]},${vtk.displacement[best][2]})\n`;
+          }
+          block += 'End NodalData\n';
+          const enrichedPath = path.join(dir, `mesh_enriched${i}.mdpa`);
+          await fs.writeFile(enrichedPath, caseText + block);
+          const nextRel = `mesh_adapted${i + 1}.mdpa`;
+          const adapted = await mcp.call('mesh__mesh_adapt', {
+            path: enrichedPath, outputPath: path.join(dir, nextRel), variable: 'DISPLACEMENT', mode: 'error',
+            hMin: c.adapt.hMin, hMax: c.adapt.hMax, targetElements: c.adapt.targets[i],
+          });
+          metrics.adaptedTo = { mesh: nextRel, elementCounts: adapted.elementCounts, summary: adapted.summary };
+          meshRel = nextRel;
+        }
+        // The final cycle's results are the case results verify.py reads.
+        await fs.cp(path.join(dir, 'vtk_output_cycle2'), path.join(dir, 'vtk_output'), { recursive: true });
+        await fs.writeFile(path.join(dir, 'recipe.json'), JSON.stringify({ ...c, parts: bracketParts, cycles, exportUnit: 'm', inventory }, null, 2));
+        console.log(`${c.id}: generated; verifying`);
+        const verification = await exec(python, [path.join(root, 'tools/tutorials/verify.py'), c.id, dir], { maxBuffer: 1024 * 1024 });
+        const report = JSON.parse(verification.stdout);
+        const inputs = {};
+        for (const name of await fs.readdir(dir)) if (/\.(mdpa|json|py|stp|brep|svg)$/.test(name) && !name.includes('preparation') && name !== 'recipe.json') inputs[name] = createHash('sha256').update(await fs.readFile(path.join(dir, name))).digest('hex');
+        await fs.writeFile(path.join(dir, 'verification.json'), JSON.stringify({ ...report, inputs }, null, 2) + '\n');
+        console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
+        continue;
+      }
       if (c.coupled3d) {
         // Two touching boxes sharing the y = 0 face: the fluid channel above,
         // the structure slab below. Faces are classified by outward normal and

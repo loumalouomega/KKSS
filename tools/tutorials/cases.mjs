@@ -127,6 +127,39 @@ export const cases = [
     field: 'DISPLACEMENT',
   },
   {
+    // Adaptive-refinement study (roadmap item: adaptive-refinement study):
+    // an L-bracket (20 mm vertical arm, 80 mm horizontal arm, 10 mm thick)
+    // fixed at the foot of the vertical arm and loaded downward at the free
+    // end. The re-entrant corner (20, 60) is a stress singularity: cycle 0 is
+    // a coarse solve, then mesh_adapt (error indicator on DISPLACEMENT)
+    // refines twice. verify.py checks the tip deflection against the
+    // two-arm frame formula (arm bending plus corner rotation carried over
+    // the horizontal arm) and the corner element size / peak stress trends.
+    // The generation branch lives in
+    // generate.mjs (`adaptiveBracket`): it enriches each cycle's case mesh
+    // with the result field before adapting, because adapting the bare
+    // result file would drop every SubModelPart.
+    id: 'adaptive-l', title: 'Adaptive refinement on an L-bracket', problemtype: 'structural', adaptiveBracket: true,
+    source: 'cad/examples/BREP/blank.brep', geometry: 'bracket.brep',
+    ops: [
+      { op: 'addBox', center: [10, 40, 5], size: [20, 80, 10] },
+      { op: 'addBox', center: [50, 70, 5], size: [80, 20, 10] },
+      { op: 'boolean', kind: 'union', a: ['solid-0'], b: ['solid-1'] },
+    ],
+    options: { dimension: 3, sizeMin: 1.5, sizeMax: 5 },
+    adapt: { hMin: 0.0008, hMax: 0.008, targets: [12000, 30000] },
+    cornerMm: [20, 60, 5],
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Solid'),
+      assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }),
+      assignment('surfaceLoad', 'Load', { modulus: 2000, direction: [0, -1, 0], loadMode: 'total' }),
+    ],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
+    timeout: 900000,
+  },
+  {
     // Item 45: the scaled block bar clamped at BOTH ends and heated uniformly
     // by 50 K. Exact interior stress is uniaxial sigma = -E*alpha*dT; the
     // fully fixed ends add triaxial constraint decaying from the faces.
