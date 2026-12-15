@@ -47,6 +47,7 @@ import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
+import { runQuitTeardown, shouldHoldQuit } from "./services/quitTeardown";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -3141,10 +3142,9 @@ app.on("before-quit", (event) => {
   // dirty prompt can still cancel the quit, so a cancelled quit keeps the shell
   // running; once those prompts resolve, the window closes, `window-all-closed`
   // quits again, and the hold runs then.
-  if (quitDrainAttempted || closeMayPrompt()) return;
   const pendingCloud = cloud?.hasPending() === true ? cloud : null;
   const liveShell = terminal?.hasLiveShell() === true ? terminal : null;
-  if (!pendingCloud && !liveShell) return;
+  if (!shouldHoldQuit({ attempted: quitDrainAttempted, mayPrompt: closeMayPrompt(), hasPendingCloud: pendingCloud !== null, hasLiveShell: liveShell !== null })) return;
   quitDrainAttempted = true;
   event.preventDefault();
   const progress = pendingCloud ? progressToast(t("Finishing cloud uploads…"), false) : undefined;
@@ -3166,38 +3166,25 @@ app.on("before-quit", (event) => {
 
 app.on("will-quit", () => {
   quitting = true;
-  closeSshControlPaths();
-  unresponsiveGuard.dispose();
-  // Capture the final session BEFORE flushSync(): that call marks the store
-  // stopped, after which every queued write returns early — saving afterwards
-  // would be silently dropped on every quit.
-  if (main) saveSession(currentSession());
-  // Then the store's last-chance synchronous write, since `will-quit` cannot
-  // await: a setting changed a moment ago must survive the quit.
-  stateStore.flushSync();
-  // Conversations live in their own files under userData/chats, so this neither
-  // depends on nor blocks the stateStore flush — but it must run while the
-  // transcript is still coherent, i.e. before the MCP teardown below.
-  chat?.flushSync();
-  // Also covers the HTTP endpoint's hooks, which ChatService.flushSync does not own.
-  hookEngine?.killAll();
-  // The staging manifest is its own JsonStore file, so like the transcripts
-  // this neither depends on nor blocks the stateStore flush.
-  cloud?.flushSync();
-  void metaServer?.dispose();
-  jobs?.dispose();
-  studyPanel?.dispose();
-  projectPanel?.dispose();
-  projectWatch?.dispose();
-  void mcpHub?.dispose();
-  flowgraph?.dispose();
-  // Stops live solves (or detaches them, per kratos.run.stopOnWindowClose) so
-  // a spawned child isn't re-parented to init with a broken stdout pipe.
-  runs?.dispose();
-  recents?.dispose();
-  // A clean close: this session's checkpoints are resolved (saved, discarded
-  // by the close prompts, or already written as flat shutdown entries).
-  recovery?.dispose();
+  runQuitTeardown({
+    closeSshControlPaths,
+    disposeUnresponsive: () => unresponsiveGuard.dispose(),
+    saveSession: () => { if (main) saveSession(currentSession()); },
+    flushStateSync: () => stateStore.flushSync(),
+    flushChatSync: () => chat?.flushSync(),
+    killHooks: () => hookEngine?.killAll(),
+    flushCloudSync: () => cloud?.flushSync(),
+    disposeMetaServer: () => { void metaServer?.dispose(); },
+    disposeJobs: () => jobs?.dispose(),
+    disposeStudyPanel: () => studyPanel?.dispose(),
+    disposeProjectPanel: () => projectPanel?.dispose(),
+    disposeProjectWatch: () => projectWatch?.dispose(),
+    disposeMcpHub: () => { void mcpHub?.dispose(); },
+    disposeFlowgraph: () => flowgraph?.dispose(),
+    disposeRuns: () => runs?.dispose(),
+    disposeRecents: () => recents?.dispose(),
+    disposeRecovery: () => recovery?.dispose(),
+  });
 });
 
 app.on("window-all-closed", () => {
