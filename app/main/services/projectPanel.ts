@@ -25,6 +25,11 @@ export interface ProjectPanelDeps {
   /** Attaches one project-relative document to the active study (mesh via
    *  `app__study_attach_mesh`, geometry via `app__study_relink_source`). */
   attach: (path: string) => Promise<void>;
+  /** Renames a document and its sidecars (the pure plan in projectPanelCore
+   *  decides the set; study references are repointed to the new path). */
+  rename: (path: string, name: string) => Promise<void>;
+  /** Sends a document and its sidecars to the trash (recoverable). */
+  trash: (path: string) => Promise<void>;
   /** Reports a failed action to the user. */
   fail: (message: string) => void;
 }
@@ -44,6 +49,8 @@ export class ProjectPanelService {
     else if (msg.type === "open") void this.run(() => this.deps.open(msg.path));
     else if (msg.type === "reveal") this.deps.reveal(msg.path);
     else if (msg.type === "attach") void this.run(() => this.deps.attach(msg.path));
+    else if (msg.type === "rename") void this.run(() => this.deps.rename(msg.path, msg.name));
+    else if (msg.type === "delete") void this.run(() => this.deps.trash(msg.path));
   };
   constructor(private readonly deps: ProjectPanelDeps) { ipcMain.on("project:toHost", this.onIpc); }
   attach(target: WebContents): void { this.target = target; }

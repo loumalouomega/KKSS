@@ -31,7 +31,7 @@ main {
 }
 
 .rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ui-s-1); }
-.row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s-2); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s-2); flex-wrap: wrap; }
 .row.d1 { padding-left: var(--ui-s-4); }
 .row.d2 { padding-left: calc(var(--ui-s-4) * 2); }
 .row.d3 { padding-left: calc(var(--ui-s-4) * 3); }
@@ -50,3 +50,6 @@ main {
 .state[data-state="failed"], .state[data-state="cancelled"] { color: var(--vscode-errorForeground); }
 
 .btn-link:disabled { opacity: 0.45; cursor: default; }
+.row-warning { font-size: var(--ui-fs-sm); color: var(--vscode-editorWarning-foreground); }
+.row-confirm { font-size: var(--ui-fs-sm); color: var(--vscode-editorWarning-foreground); flex-basis: 100%; }
+.rename-input { flex: 1 1 auto; min-width: 0; }

@@ -1344,5 +1344,18 @@
   "Attach {0} to study {1}": "Attach {0} to study {1}",
   "Attached {0} to {1}.": "Attached {0} to {1}.",
   "Select a study on Home first, then attach documents to it from here.": "Select a study on Home first, then attach documents to it from here.",
-  "No explicit project folder is set, so there is no study to attach to.": "No explicit project folder is set, so there is no study to attach to."
+  "No explicit project folder is set, so there is no study to attach to.": "No explicit project folder is set, so there is no study to attach to.",
+  "Renamed {0} to {1}.": "Renamed {0} to {1}.",
+  "Moved {0} to the trash.": "Moved {0} to the trash.",
+  "Confirm delete": "Confirm delete",
+  "Referenced by study: {0}": "Referenced by study: {0}",
+  "Rename {0}": "Rename {0}",
+  "Delete {0}": "Delete {0}",
+  "Confirm": "Confirm",
+  "Confirm rename of {0}": "Confirm rename of {0}",
+  "Cancel rename": "Cancel rename",
+  "Confirm delete of {0}": "Confirm delete of {0}",
+  "Cancel delete": "Cancel delete",
+  "Deleted {0} permanently (no trash available).": "Deleted {0} permanently (no trash available).",
+  "Delete {0} and its sidecars? They go to the trash where the system provides one.": "Delete {0} and its sidecars? They go to the trash where the system provides one."
 }

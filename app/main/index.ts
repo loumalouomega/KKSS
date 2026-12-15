@@ -61,6 +61,7 @@ import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
 import { ProjectPanelService } from "./services/projectPanel";
+import { planDocumentFiles, planDocumentRename } from "./services/projectPanelPlan";
 import { SolverRuntimeInstaller } from "./services/workflows/solverRuntime";
 import { buildStudyPanel } from "./services/studyPanelCore";
 import { McpHub, waitForServers } from "./services/chat/mcpHub";
@@ -2350,6 +2351,54 @@ app.whenReady().then(() => {
     },
     open: async (rel) => { await openFile(path.join(projectRoot.explicit() ?? "", rel)); },
     reveal: (rel) => { shell.showItemInFolder(path.join(projectRoot.explicit() ?? "", rel)); },
+    rename: async (rel, name) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const abs = path.join(root, rel);
+      const open = [...cadHosts.values(), ...meshHosts.values()].some(h => h.currentFile === abs);
+      if (open) throw new Error(`${rel} is open in a tab — close it before renaming.`);
+      const dir = path.dirname(abs);
+      const dirNames = await fsSync.promises.readdir(dir).catch(() => []);
+      const plan = planDocumentRename(dirNames, rel, name);
+      if ("error" in plan) throw new Error(plan.error);
+      for (const move of plan.moves) await fsSync.promises.rename(path.join(root, move.from), path.join(root, move.to));
+      // Study references follow the rename (same bytes, new path + file name).
+      if (workflows) {
+        await workflows.store().update(project => {
+          for (const study of project.studies) {
+            if (study.source.kind === "project" && study.source.path === rel) study.source = { ...study.source, path: plan.moves[0].to };
+            if (study.mesh?.kind === "project" && study.mesh.path === rel) study.mesh = { ...study.mesh, path: plan.moves[0].to };
+          }
+          return project;
+        }).catch(() => undefined);
+      }
+      toast("info", t("Renamed {0} to {1}.", { 0: rel, 1: plan.moves[0].to }));
+      void projectPanel?.refresh();
+    },
+    trash: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const abs = path.join(root, rel);
+      const open = [...cadHosts.values(), ...meshHosts.values()].some(h => h.currentFile === abs);
+      if (open) throw new Error(`${rel} is open in a tab — close it before deleting.`);
+      const dirNames = await fsSync.promises.readdir(path.dirname(abs)).catch(() => []);
+      const { files } = planDocumentFiles(dirNames, rel);
+      let trashed = true;
+      for (const file of files) {
+        const abs = path.join(root, file);
+        try {
+          await shell.trashItem(abs);
+          if (fsSync.existsSync(abs)) trashed = false;
+        } catch {
+          trashed = false;
+        }
+        if (!trashed) await fsSync.promises.rm(abs, { force: true });
+      }
+      toast("info", trashed
+        ? t("Moved {0} to the trash.", { 0: files[0] })
+        : t("Deleted {0} permanently (no trash available).", { 0: files[0] }));
+      void projectPanel?.refresh();
+    },
     fail: (message) => toast("error", message),
   });
   jobs = new JobsService({

@@ -865,7 +865,8 @@ export interface ProjectPanelState {
 }
 export type ProjectToHost =
   | { type: "projectReady" | "hide" | "refresh" }
-  | { type: "open" | "reveal" | "attach"; path: string };
+  | { type: "open" | "reveal" | "attach" | "delete"; path: string }
+  | { type: "rename"; path: string; name: string };
 
 export type JobsToHost =
   | { type: "jobsReady" | "refresh" | "hide" | "retryKratos" | "installKratosRuntime" }

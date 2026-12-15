@@ -12,6 +12,15 @@ import type { ProjectTreeEntry } from "./projectTreeCore";
 
 const MAX_PATH_CHARS = 500;
 
+/** Structural check for a rename target (one plain segment); the semantic
+ *  rules (same extension, no clash) are the main-side plan's job — see
+ *  projectPanelPlan.ts, which the renderer must not import (node:crypto). */
+function isPlainFileName(name: unknown): boolean {
+  if (typeof name !== "string") return false;
+  const n = name.trim();
+  return n.length > 0 && n.length <= 200 && !n.includes("/") && !n.includes("\\") && !n.includes("\0") && n !== "." && n !== "..";
+}
+
 /** A project-relative path the panel may open or reveal: no leading slash,
  *  no backslash, no empty/`..` segment, bounded length. */
 export function isProjectRelativePath(path: unknown): path is string {
@@ -26,11 +35,14 @@ export function parseProjectMessage(raw: unknown): ProjectToHost | undefined {
   const m = raw as Record<string, unknown>;
   switch (m.type) {
     case "projectReady": case "hide": case "refresh": return { type: m.type };
-    case "open": case "reveal": case "attach":
+    case "open": case "reveal": case "attach": case "delete":
       return isProjectRelativePath(m.path) ? { type: m.type, path: m.path } : undefined;
+    case "rename":
+      return isProjectRelativePath(m.path) && isPlainFileName(m.name) ? { type: "rename", path: m.path, name: (m.name as string).trim() } : undefined;
     default: return undefined;
   }
 }
+
 
 export interface ProjectPanelRow {
   depth: number;
@@ -39,6 +51,7 @@ export interface ProjectPanelRow {
   path: string;
   mode?: ProjectTreeEntry["mode"];
   state?: string;
+  referencedBy?: string[];
 }
 
 /** Depth-first flattening for the renderer's indented list. Sidecars sit one
@@ -51,6 +64,7 @@ export function flattenProjectTree(entries: readonly ProjectTreeEntry[]): Projec
       depth, kind: entry.kind, name: entry.name, path: entry.path,
       ...(entry.mode ? { mode: entry.mode } : {}),
       ...(entry.state ? { state: entry.state } : {}),
+      ...(entry.referencedBy?.length ? { referencedBy: entry.referencedBy } : {}),
     });
     for (const child of entry.children ?? []) visit(child, depth + 1);
   };

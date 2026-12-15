@@ -27,10 +27,38 @@ const actionButton = (label: string, aria: string, onClick: () => void): HTMLBut
   return b;
 };
 
-function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState['activeStudy']): HTMLLIElement {
+let lastState: ProjectPanelState | undefined;
+let renamingPath: string | undefined;
+let deletingPath: string | undefined;
+
+function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState["activeStudy"]): HTMLLIElement {
   const li = document.createElement("li");
   li.className = `row kind-${row.kind} d${Math.min(row.depth, 6)}`;
   li.dataset.path = row.path;
+
+  if (row.kind === "document" && renamingPath === row.path) {
+    const input = document.createElement("input");
+    input.type = "text";
+    input.className = "field rename-input";
+    input.value = row.name;
+    input.setAttribute("aria-label", t("Rename {0}", { 0: row.path }));
+    const submit = (): void => {
+      api.post({ type: "rename", path: row.path, name: input.value });
+      renamingPath = undefined;
+      if (lastState) render(lastState);
+    };
+    input.addEventListener("keydown", (e) => {
+      e.stopPropagation();
+      if (e.key === "Enter") submit();
+      else if (e.key === "Escape") { renamingPath = undefined; if (lastState) render(lastState); }
+    });
+    li.append(input);
+    li.append(actionButton(t("Confirm"), t("Confirm rename of {0}", { 0: row.path }), submit));
+    li.append(actionButton(t("Cancel"), t("Cancel rename"), () => { renamingPath = undefined; if (lastState) render(lastState); }));
+    requestAnimationFrame(() => { input.focus(); input.select(); });
+    return li;
+  }
+
   const label = document.createElement("span");
   label.className = "row-label";
   const name = document.createElement("span");
@@ -50,12 +78,34 @@ function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState['activeStu
     state.textContent = row.state;
     label.append(state);
   }
+  if (row.referencedBy?.length) {
+    const warning = document.createElement("span");
+    warning.className = "row-warning";
+    warning.textContent = t("Referenced by study: {0}", { 0: row.referencedBy.join(", ") });
+    label.append(warning);
+  }
   li.append(label);
+
+  if (row.kind === "document" && deletingPath === row.path) {
+    const prompt = document.createElement("span");
+    prompt.className = "row-confirm";
+    prompt.textContent = t("Delete {0} and its sidecars? They go to the trash where the system provides one.", { 0: row.path });
+    li.append(prompt);
+    li.append(actionButton(t("Confirm delete"), t("Confirm delete of {0}", { 0: row.path }), () => {
+      api.post({ type: "delete", path: row.path });
+      deletingPath = undefined;
+    }));
+    li.append(actionButton(t("Cancel"), t("Cancel delete"), () => { deletingPath = undefined; if (lastState) render(lastState); }));
+    return li;
+  }
+
   if (row.kind === "document") {
     li.append(actionButton(t("Open"), t("Open {0}", { 0: row.path }), () => api.post({ type: "open", path: row.path })));
     if (activeStudy) {
       li.append(actionButton(t("Attach"), t("Attach {0} to study {1}", { 0: row.path, 1: activeStudy.name }), () => api.post({ type: "attach", path: row.path })));
     }
+    li.append(actionButton(t("Rename"), t("Rename {0}", { 0: row.path }), () => { renamingPath = row.path; deletingPath = undefined; if (lastState) render(lastState); }));
+    li.append(actionButton(t("Delete"), t("Delete {0}", { 0: row.path }), () => { deletingPath = row.path; renamingPath = undefined; if (lastState) render(lastState); }));
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
   } else if (row.kind === "sidecar") {
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
@@ -64,11 +114,14 @@ function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState['activeStu
 }
 
 function render(state: ProjectPanelState): void {
+  lastState = state;
   const empty = el("empty");
   const truncated = el("truncated");
   const list = el("rows");
   list.replaceChildren();
   const rows = flattenProjectTree(state.entries);
+  if (renamingPath && !rows.some(r => r.path === renamingPath)) renamingPath = undefined;
+  if (deletingPath && !rows.some(r => r.path === deletingPath)) deletingPath = undefined;
   empty.hidden = state.hasProject && rows.length > 0;
   if (!empty.hidden) {
     empty.textContent = state.hasProject

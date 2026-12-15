@@ -1344,5 +1344,18 @@
   "Attach {0} to study {1}": "Adjuntar {0} al estudio {1}",
   "Attached {0} to {1}.": "{0} adjuntado a {1}.",
   "Select a study on Home first, then attach documents to it from here.": "Selecciona primero un estudio en Inicio y luego adjunta documentos desde aquí.",
-  "No explicit project folder is set, so there is no study to attach to.": "No hay carpeta de proyecto explícita, así que no hay estudio al que adjuntar."
+  "No explicit project folder is set, so there is no study to attach to.": "No hay carpeta de proyecto explícita, así que no hay estudio al que adjuntar.",
+  "Renamed {0} to {1}.": "{0} renombrado a {1}.",
+  "Moved {0} to the trash.": "{0} movido a la papelera.",
+  "Confirm delete": "Confirmar borrado",
+  "Referenced by study: {0}": "Referenciado por el estudio: {0}",
+  "Rename {0}": "Renombrar {0}",
+  "Delete {0}": "Borrar {0}",
+  "Confirm": "Confirmar",
+  "Confirm rename of {0}": "Confirmar el cambio de nombre de {0}",
+  "Cancel rename": "Cancelar cambio de nombre",
+  "Confirm delete of {0}": "Confirmar el borrado de {0}",
+  "Cancel delete": "Cancelar borrado",
+  "Deleted {0} permanently (no trash available).": "Borrado permanente de {0} (sin papelera disponible).",
+  "Delete {0} and its sidecars? They go to the trash where the system provides one.": "¿Borrar {0} y sus archivos auxiliares? Van a la papelera cuando el sistema la proporciona."
 }

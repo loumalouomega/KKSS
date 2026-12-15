@@ -3040,6 +3040,8 @@ export class WorkflowService {
     const studies = (project?.studies ?? []).map(s => ({
       id: s.id, name: s.name,
       runs: s.runs.map(r => ({ id: r.id, state: r.state })),
+      ...(s.source.kind === 'project' ? { sourcePath: s.source.path } : {}),
+      ...(s.mesh?.kind === 'project' ? { meshPath: s.mesh.path } : {}),
     }));
     const tree = buildProjectTree(files, studies, p => modeForFile(path.join(root, p), 'cad'));
     return { projectRoot: root, entries: tree.root, truncated: tree.truncated, fileCount: tree.fileCount };

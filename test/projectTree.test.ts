@@ -45,6 +45,15 @@ describe("buildProjectTree", () => {
     // .kkss contents are not listed as documents.
     expect(find(tree.root, "project.json")).toBeUndefined();
   });
+  it("marks documents a study references (the rename/delete warning)", () => {
+    const tree = buildProjectTree(
+      [f("geo/beam.step"), f("case.mdpa")],
+      [{ id: "s1", name: "Bracket", runs: [], sourcePath: "geo/beam.step", meshPath: "case.mdpa" }],
+      routable,
+    );
+    expect(find(tree.root, "beam.step")?.referencedBy).toEqual(["Bracket"]);
+    expect(find(tree.root, "case.mdpa")?.referencedBy).toEqual(["Bracket"]);
+  });
   it("reports truncation instead of silently dropping files", () => {
     const many = Array.from({ length: 2100 }, (_, i) => f(`f${i}.step`));
     const tree = buildProjectTree(many, [], routable);

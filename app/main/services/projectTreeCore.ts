@@ -21,6 +21,9 @@ const MESH_STEM_SIDECAR_SUFFIXES: readonly string[] = [MESH_RUN_SIDECAR, MESH_VI
 export type ProjectMode = "cad" | "mesh";
 
 export interface ProjectTreeEntry {
+  /** Names of studies whose source or mesh reference is this document
+   *  (the rename/delete dependency warning), when any. */
+  referencedBy?: string[];
   path: string;
   name: string;
   kind: "document" | "sidecar" | "folder" | "study" | "run";
@@ -38,6 +41,9 @@ export interface ProjectTreeStudy {
   id: string;
   name: string;
   runs: Array<{ id: string; state: string }>;
+  /** Project-relative source/mesh paths, for `referencedBy` warnings. */
+  sourcePath?: string;
+  meshPath?: string;
 }
 
 export interface ProjectTreeFile { path: string; isDirectory: boolean }
@@ -93,7 +99,15 @@ export function buildProjectTree(
   for (const file of usable) {
     if (file.isDirectory || file.path.startsWith(".kkss/")) continue;
     const mode = routable(file.path);
-    if (mode) documents.set(file.path, { path: file.path, name: baseName(file.path), kind: "document", mode, children: [] });
+    if (mode) {
+      const referencedBy = studies
+        .filter(s => s.sourcePath === file.path || s.meshPath === file.path)
+        .map(s => s.name);
+      documents.set(file.path, {
+        path: file.path, name: baseName(file.path), kind: "document", mode, children: [],
+        ...(referencedBy.length ? { referencedBy } : {}),
+      });
+    }
   }
   const byDirectory = new Map<string, ProjectTreeEntry[]>();
   for (const doc of documents.values()) {
