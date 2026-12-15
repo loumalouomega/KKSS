@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3992,17 +3992,10 @@ export class CadHost {
 
   /** Port of provider.handleExport (quick-pick + save dialog + write). */
   private async handleExport(modelPath: string, route: FileRoute): Promise<void> {
-    const targets = exportTargetsFor(route);
-    if (targets.length === 0) return;
+    const choices = exportTargetChoices(route);
+    if (choices.length === 0) return;
 
-    const picked = await showQuickPick(
-      targets.map((format) => ({
-        label: EXPORT_LABEL[format],
-        description: `.${EXPORT_EXTENSION[format]}`,
-        format,
-      })),
-      { placeHolder: "Export model as…" }
-    );
+    const picked = await showQuickPick(choices, { placeHolder: "Export model as…" });
     if (!picked) return;
 
     const targetFormat = picked.format;
@@ -4246,16 +4239,9 @@ export class CadHost {
       });
       if (!destPath) return;
 
-      const sourceRoute = routeFile(sourceName);
-      const destRoute = routeFile(destPath);
-      if (!destRoute || !sourceRoute || destRoute.format !== sourceRoute.format) {
-        this.post({
-          type: "error",
-          message:
-            `Cannot restore "${sourceName}" (${sourceRoute?.format ?? "unrecognized"}) to ` +
-            `"${path.basename(destPath)}" (${destRoute?.format ?? "unrecognized"}) — the destination ` +
-            `file extension doesn't match the archive's source format.`,
-        });
+      const routeRefusal = preprocessRouteRefusal(sourceName, routeFile(sourceName), destPath, routeFile(destPath));
+      if (routeRefusal) {
+        this.post({ type: "error", message: routeRefusal });
         return;
       }
 

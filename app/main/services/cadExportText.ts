@@ -17,7 +17,8 @@ import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/l
 import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
 import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
-import type { CadFormat } from "../../../cad/src/fileRouter";
+import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
+import type { CadFormat, FileRoute } from "../../../cad/src/fileRouter";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshService";
@@ -492,6 +493,37 @@ export function partitionOutputsOf(
     ...files.map((f) => ({ file: path.join(dir, rankFileName(stem, f.rank)), bytes: Buffer.from(f.text, "utf8") })),
     { file: path.join(dir, partitionManifestName(stem)), bytes: Buffer.from(manifestJson, "utf8") },
   ];
+}
+
+/** Quick-pick rows for File ▸ Export…: cad's targets for the route, labelled. */
+export function exportTargetChoices(route: FileRoute): Array<{ label: string; description: string; format: CadFormat }> {
+  return exportTargetsFor(route).map((format) => ({
+    label: EXPORT_LABEL[format],
+    description: `.${EXPORT_EXTENSION[format]}`,
+    format,
+  }));
+}
+
+/**
+ * Load Preprocess cross-check: the destination must route to the archive
+ * source's own format (the dialog filter is extension-based; a mismatched
+ * destination would restore bytes under the wrong name). Returns the
+ * refusal sentence, or null when the destination matches.
+ */
+export function preprocessRouteRefusal(
+  sourceName: string,
+  sourceRoute: { format: string } | undefined,
+  destPath: string,
+  destRoute: { format: string } | undefined,
+): string | null {
+  if (!destRoute || !sourceRoute || destRoute.format !== sourceRoute.format) {
+    return (
+      `Cannot restore "${sourceName}" (${sourceRoute?.format ?? "unrecognized"}) to ` +
+      `"${path.basename(destPath)}" (${destRoute?.format ?? "unrecognized"}) — the destination ` +
+      `file extension doesn't match the archive's source format.`
+    );
+  }
+  return null;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

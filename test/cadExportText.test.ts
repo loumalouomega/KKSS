@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { routeFile, type FileRoute } from "../cad/src/fileRouter";
+import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -423,6 +425,33 @@ describe("writeCompanionFixup / partitionOutputsOf", () => {
       ["case_1.mdpa", "B"],
       ["case.partition.json", "{\"m\":1}"],
     ]);
+  });
+});
+
+describe("exportTargetChoices / preprocessRouteRefusal", () => {
+  it("labels cad's targets for the route with their extensions", () => {
+    const route = routeFile("case.step")!;
+    const choices = exportTargetChoices(route);
+    expect(choices.length).toBeGreaterThan(0);
+    for (const c of choices) {
+      expect(c.label).toBe(EXPORT_LABEL[c.format]);
+      expect(c.description).toBe(`.${EXPORT_EXTENSION[c.format]}`);
+    }
+    expect(choices.some((c) => c.format === "iges")).toBe(true);
+  });
+
+  it("refuses a destination routing to a different format, naming both", () => {
+    const src = routeFile("case.step");
+    expect(preprocessRouteRefusal("case.step", src, join("out", "case.step"), routeFile("case.step"))).toBeNull();
+    const refusal = preprocessRouteRefusal("case.step", src, join("out", "case.stl"), routeFile("case.stl"));
+    expect(refusal).toContain('"case.step" (step)');
+    expect(refusal).toContain('"case.stl" (stl)');
+    expect(preprocessRouteRefusal("case.step", undefined, join("out", "case.step"), routeFile("case.step"))).toContain("(unrecognized)");
+    expect(preprocessRouteRefusal("case.step", src, join("out", "case.step"), undefined)).toContain("(unrecognized)");
+  });
+
+  it("routeFile is the same authority the dialog cross-check uses", () => {
+    expect((routeFile("a.step") as FileRoute).format).toBe("step");
   });
 });
 
