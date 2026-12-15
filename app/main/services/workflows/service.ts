@@ -152,6 +152,17 @@ const guardsSchema = {
   },
   additionalProperties: false,
 };
+/** Frozen quantity-tolerance stop for adaptive cycles: evaluate this scalar
+ *  on each cycle's result and stop when it changes by less than `tolerance`
+ *  (absolute) or `relativeTolerance` (fraction of the previous value). */
+interface AdaptiveStopSpec {
+  field: string; kind: 'Nodal' | 'Elemental' | 'Conditional'; component: string;
+  region: string; reduction: string; unit: string;
+  time?: number; timeStep?: number;
+  tolerance?: number; relativeTolerance?: number;
+}
+const ADAPT_STOP_REDUCTIONS = ['min', 'max', 'minAbs', 'maxAbs', 'mean', 'std', 'median', 'sum', 'count', 'q1', 'q3', 'iqr'];
+const ADAPT_STOP_COMPONENTS = ['scalar', 'x', 'y', 'z', 'magnitude'];
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 class WorkflowToolError extends Error { constructor(message: string, readonly uncertain: boolean) { super(message); } }
 const relativeOutput = (value: unknown, what: string): string => {
@@ -1518,7 +1529,7 @@ export class WorkflowService {
    * adapt), so a failed or uncertain cycle blocks the rest instead of feeding
    * forward. Nothing is persisted until the preview is enqueued.
    */
-  private async previewAdaptiveQueue(studyId: string, reuseMesh: boolean, cycles: number, adapt: { variable: string; mode?: 'error' | 'hessian'; hMin: number; hMax: number; targetElements?: number; maxElements?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
+  private async previewAdaptiveQueue(studyId: string, reuseMesh: boolean, cycles: number, adapt: { variable: string; mode?: 'error' | 'hessian'; hMin: number; hMax: number; targetElements?: number; maxElements?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards, stop?: AdaptiveStopSpec): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning an adaptive loop.');
     if (!Number.isInteger(cycles) || cycles < 1 || cycles > 10) throw new Error('cycles must be an integer from 1 to 10 (the maximum number of solves).');
@@ -1529,6 +1540,30 @@ export class WorkflowService {
     if (adapt.targetElements !== undefined && (!Number.isInteger(adapt.targetElements) || adapt.targetElements < 1)) throw new Error('adapt.targetElements must be a positive integer.');
     if (adapt.maxElements !== undefined && (!Number.isInteger(adapt.maxElements) || adapt.maxElements < 1)) throw new Error('adapt.maxElements must be a positive integer.');
     if (adapt.targetElements !== undefined && adapt.maxElements !== undefined && adapt.targetElements > adapt.maxElements) throw new Error('adapt.targetElements cannot exceed adapt.maxElements.');
+    let frozenStop: AdaptiveStopSpec | undefined;
+    if (stop) {
+      if (!stop.field?.trim()) throw new Error('stopQuantity.field must name the result field to evaluate between cycles.');
+      if (!['Nodal', 'Elemental', 'Conditional'].includes(stop.kind)) throw new Error('stopQuantity.kind must be Nodal, Elemental or Conditional.');
+      if (!ADAPT_STOP_COMPONENTS.includes(stop.component)) throw new Error(`stopQuantity.component must be one of ${ADAPT_STOP_COMPONENTS.join(', ')}.`);
+      if (!ADAPT_STOP_REDUCTIONS.includes(stop.reduction)) throw new Error(`stopQuantity.reduction must be one of ${ADAPT_STOP_REDUCTIONS.join(', ')}.`);
+      if (!stop.unit?.trim()) throw new Error('stopQuantity.unit must declare the quantity unit explicitly.');
+      if (stop.time !== undefined && (typeof stop.time !== 'number' || !Number.isFinite(stop.time))) throw new Error('stopQuantity.time must be a finite number when given.');
+      if (stop.timeStep !== undefined && (!Number.isInteger(stop.timeStep) || stop.timeStep < 0)) throw new Error('stopQuantity.timeStep must be a non-negative integer when given.');
+      if (stop.time !== undefined && stop.timeStep !== undefined) throw new Error('Give either stopQuantity.time or stopQuantity.timeStep, not both.');
+      const hasAbs = stop.tolerance !== undefined, hasRel = stop.relativeTolerance !== undefined;
+      if (hasAbs === hasRel) throw new Error('Give exactly one of tolerance (absolute change) or relativeTolerance (fraction of the previous value).');
+      if (hasAbs && (!Number.isFinite(stop.tolerance) || stop.tolerance! < 0)) throw new Error('tolerance must be a finite number >= 0.');
+      if (hasRel && (!Number.isFinite(stop.relativeTolerance) || stop.relativeTolerance! < 0)) throw new Error('relativeTolerance must be a finite number >= 0.');
+      frozenStop = {
+        field: stop.field.trim(), kind: stop.kind, component: stop.component,
+        region: stop.region?.trim() ? stop.region.trim() : 'global',
+        reduction: stop.reduction, unit: stop.unit.trim(),
+        ...(stop.time !== undefined ? { time: stop.time } : {}),
+        ...(stop.timeStep !== undefined ? { timeStep: stop.timeStep } : {}),
+        ...(stop.tolerance !== undefined ? { tolerance: stop.tolerance } : {}),
+        ...(stop.relativeTolerance !== undefined ? { relativeTolerance: stop.relativeTolerance } : {}),
+      };
+    }
     const source = this.study(project, studyId);
     if (studyBindsCadVariables(source.parameters)) {
       throw new Error('This study binds CAD document variables through study parameters; an adaptive loop needs the adapted mesh, so remove the bindings or plan the geometry sweep separately.');
@@ -1566,8 +1601,9 @@ export class WorkflowService {
           sourceStudyId: prev.study.id, sourceRunId: prev.runId, solveTaskId: prev.solveTaskId,
           caseSettingsRevision: fingerprint(nextStudy.caseSettings),
           ...frozenAdapt,
+          ...(frozenStop ? { stopQuantity: frozenStop as unknown as Json } : {}),
         } as unknown as Task['args'],
-        inputRevision: fingerprint({ solveTaskId: prev.solveTaskId, output, ...frozenAdapt }),
+        inputRevision: fingerprint({ solveTaskId: prev.solveTaskId, output, ...frozenAdapt, ...(frozenStop ? { stopQuantity: frozenStop } : {}) }),
         requiredArtifacts: [output], state: 'waiting',
       };
       const built = await this.buildQueueTasks(store, nextStudy, false, first.built.caseState, undefined, undefined, onNotConverged, guards, { runId: nextRunId, path: output, taskId: adaptTaskId });
@@ -1597,6 +1633,7 @@ export class WorkflowService {
       `Adaptive refinement: up to ${cycles} solve cycle(s). Cycle 1: ${first.built.tasks.map(t => t.kind).join(' → ')}.`,
       ...(cycles > 1 ? [`Later cycles: solve → adapt (${frozenAdapt.mode} on "${frozenAdapt.variable}", size [${frozenAdapt.hMin}, ${frozenAdapt.hMax}]${frozenAdapt.targetElements ? `, target ${frozenAdapt.targetElements} elements` : ''}) → generate → solve, each on a fresh study with its adapted mesh.`] : []),
       ...(adapt.maxElements ? [`Element budget: an adaptation producing more than ${adapt.maxElements} elements fails that cycle and stops the loop before the next solve.`] : []),
+      ...(frozenStop ? [`Quantity stop: ${frozenStop.field}/${frozenStop.component} (${frozenStop.reduction} in ${frozenStop.region}, ${frozenStop.unit}) is evaluated on each cycle's result; when its change from the previous cycle is within ${frozenStop.tolerance !== undefined ? `${frozenStop.tolerance} ${frozenStop.unit}` : `${frozenStop.relativeTolerance} (relative)`}, that adapt task fails with the reason recorded and no further cycle starts. The first comparison is at cycle 3 (two results to compare).`] : []),
       'A cycle that fails or is uncertain blocks the next one; an adapted mesh that lost a region the case references (matched by name only) is refused before its solve.',
       ...(first.parameterNote ? [first.parameterNote] : []),
       ...(holdNote ? [holdNote] : []),
@@ -1608,7 +1645,7 @@ export class WorkflowService {
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return {
       previewId, studyId: source.id, runCount: cycles, cycles, reuseMesh: first.reuseMesh,
-      adapt: frozenAdapt, tasks, summary, outputEstimate: combined,
+      adapt: frozenAdapt, ...(frozenStop ? { stopQuantity: frozenStop } : {}), tasks, summary, outputEstimate: combined,
       steps: chain.map((row, i) => ({ index: i + 1, studyId: row.study.id, name: row.study.name, runId: row.runId, destination: `.kkss/runs/${row.runId}` })),
     };
   }
@@ -2398,6 +2435,53 @@ export class WorkflowService {
         if (await fileRevision(resultPath) !== resultArtifact.reference.revision) {
           throw new WorkflowToolError('The predecessor result changed after its solve; approve a new plan.', false);
         }
+        // Quantity-tolerance stop: evaluate the frozen scalar on this result
+        // and compare it with the previous adapt task's recorded value (the
+        // adapt that produced the predecessor cycle evaluated the cycle
+        // before it). Within tolerance the loop stops HERE — this adapt task
+        // fails with the reason recorded, so no adapted mesh and no further
+        // cycle solve are started. The first adapt has no predecessor value
+        // to compare with and only records its own.
+        let stopDetail: Json | undefined;
+        const stopSpec = object(task.args.stopQuantity) ? task.args.stopQuantity : undefined;
+        if (stopSpec) {
+          const evaluated = await this.queuedTool(task, 'mesh__case_evaluate_quantity', {
+            path: resultPath, runId: solve.runId,
+            field: String(stopSpec.field), kind: String(stopSpec.kind), component: String(stopSpec.component),
+            region: typeof stopSpec.region === 'string' && stopSpec.region ? stopSpec.region : 'global',
+            reduction: String(stopSpec.reduction), unit: String(stopSpec.unit),
+            ...(typeof stopSpec.time === 'number' ? { time: stopSpec.time } : {}),
+            ...(typeof stopSpec.timeStep === 'number' ? { timeStep: stopSpec.timeStep } : {}),
+          });
+          const quantity = object(evaluated.quantity) ? evaluated.quantity : undefined;
+          const source = object(evaluated.source) ? evaluated.source : undefined;
+          if (evaluated.runId !== solve.runId || !quantity || source?.revision !== resultArtifact.reference.revision) {
+            throw new WorkflowToolError('The quantity evaluator returned a record that does not match the predecessor run and result revision; status is uncertain.', true);
+          }
+          const value = typeof quantity.value === 'number' && Number.isFinite(quantity.value) ? quantity.value : undefined;
+          if (value === undefined) {
+            throw new WorkflowToolError(`Stop quantity ${String(stopSpec.field)} has no finite value on run ${solve.runId.slice(0, 8)} (${String(stopSpec.reduction)} in ${String(stopSpec.region ?? 'global')}); the adaptive loop stops here. Approve a new plan with a defined quantity or without quantity stopping.`, false);
+          }
+          const prevAdapt = project?.queue.tasks.find(t => t.kind === 'adapt' && t.runId === solve.runId);
+          const prevStop = object(prevAdapt?.receipt?.detail) && object(prevAdapt.receipt.detail.stopQuantity) ? prevAdapt.receipt.detail.stopQuantity : undefined;
+          const previousValue = typeof prevStop?.value === 'number' && Number.isFinite(prevStop.value) ? prevStop.value : undefined;
+          let change: number | undefined;
+          if (previousValue !== undefined) {
+            change = Math.abs(value - previousValue);
+            const tol = typeof stopSpec.tolerance === 'number' ? stopSpec.tolerance : undefined;
+            const rel = typeof stopSpec.relativeTolerance === 'number' ? stopSpec.relativeTolerance : undefined;
+            const within = tol !== undefined ? change <= tol : previousValue === 0 ? value === 0 : change <= rel! * Math.abs(previousValue);
+            if (within) {
+              throw new WorkflowToolError(`Quantity tolerance reached: ${String(stopSpec.field)}/${String(stopSpec.component)} changed from ${previousValue} to ${value} ${String(stopSpec.unit)} between cycles (change ${change}, within ${tol !== undefined ? `${tol} ${String(stopSpec.unit)}` : `${rel} relative`}); the adaptive loop stops here and no further cycle is started.`, false);
+            }
+          }
+          stopDetail = {
+            field: String(stopSpec.field), kind: String(stopSpec.kind), component: String(stopSpec.component),
+            region: typeof stopSpec.region === 'string' && stopSpec.region ? stopSpec.region : 'global',
+            reduction: String(stopSpec.reduction), unit: String(stopSpec.unit), value,
+            ...(previousValue !== undefined ? { previousValue, change } : {}),
+          };
+        }
         if (await fs.access(outputPath).then(() => true, () => false)) {
           throw new WorkflowToolError('The adapted mesh already exists; its origin is uncertain, so it was not overwritten.', true);
         }
@@ -2454,6 +2538,7 @@ export class WorkflowService {
           ...(object(result.metricBounds) ? { metricBounds: result.metricBounds as Json } : {}),
           regionsChecked: referenced,
           emptyRules,
+          ...(stopDetail ? { stopQuantity: stopDetail } : {}),
         };
         const summary = typeof result.summary === 'string' && result.summary.trim()
           ? result.summary
@@ -3813,17 +3898,33 @@ export class WorkflowService {
           const retryNumber = project.studies.filter(study => study.parentId === parentId && study.name.startsWith(`${source.name} retry`)).length + 1;
           return this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
-      tool('queue_adaptive_preview', 'Preview an adaptive-refinement loop of 1–10 solve cycles without writing or launching anything. Cycle 1 is the study\'s ordinary plan (reuseMesh chooses); each later cycle is a fresh study whose MDPA mesh is produced by an adapt task running mesh_adapt (mode "error" or "hessian") on the predecessor solve\'s result artifact with variable, hMin, hMax and optional targetElements/maxElements. The chain uses queue dependencies, so a failed or uncertain cycle blocks the next; an adaptation over maxElements or one that lost a case-referenced region (matched by name only) stops the loop before the next solve. Enqueue with queue_enqueue as usual. Quantity-tolerance stopping is not part of this preview.', { studyId: str, reuseMesh: { type: 'boolean' }, cycles: { type: 'integer', minimum: 1, maximum: 10 }, variable: str, mode: { enum: ['error', 'hessian'] }, hMin: { type: 'number' }, hMax: { type: 'number' }, targetElements: { type: 'integer', minimum: 1 }, maxElements: { type: 'integer', minimum: 1 }, onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId', 'reuseMesh', 'cycles', 'variable', 'hMin', 'hMax'], args => {
+      tool('queue_adaptive_preview', 'Preview an adaptive-refinement loop of 1–10 solve cycles without writing or launching anything. Cycle 1 is the study\'s ordinary plan (reuseMesh chooses); each later cycle is a fresh study whose MDPA mesh is produced by an adapt task running mesh_adapt (mode "error" or "hessian") on the predecessor solve\'s result artifact with variable, hMin, hMax and optional targetElements/maxElements. The chain uses queue dependencies, so a failed or uncertain cycle blocks the next; an adaptation over maxElements or one that lost a case-referenced region (matched by name only) stops the loop before the next solve. With stopQuantity {field, kind, component, region?, reduction, unit, time?|timeStep?} plus exactly one of tolerance (absolute) or relativeTolerance, each adapt task first evaluates that scalar on the predecessor result and compares it with the previous cycle\'s value: within tolerance the loop stops there with the reason recorded on the adapt task (first comparison at cycle 3). Enqueue with queue_enqueue as usual.', { studyId: str, reuseMesh: { type: 'boolean' }, cycles: { type: 'integer', minimum: 1, maximum: 10 }, variable: str, mode: { enum: ['error', 'hessian'] }, hMin: { type: 'number' }, hMax: { type: 'number' }, targetElements: { type: 'integer', minimum: 1 }, maxElements: { type: 'integer', minimum: 1 },
+        stopQuantity: { type: 'object', properties: { field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: { enum: ['scalar', 'x', 'y', 'z', 'magnitude'] }, region: str, reduction: str, unit: str, time: { type: 'number' }, timeStep: { type: 'integer', minimum: 0 } }, required: ['field', 'kind', 'component', 'reduction', 'unit'], additionalProperties: false },
+        tolerance: { type: 'number', minimum: 0 }, relativeTolerance: { type: 'number', minimum: 0 },
+        onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId', 'reuseMesh', 'cycles', 'variable', 'hMin', 'hMax'], args => {
         if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose whether cycle 1 reuses the study mesh.');
         if (typeof args.variable !== 'string') throw new Error('variable must name the Nodal result field.');
         if (typeof args.hMin !== 'number' || typeof args.hMax !== 'number') throw new Error('hMin and hMax must be numbers.');
+        let stop: AdaptiveStopSpec | undefined;
+        if (args.stopQuantity !== undefined || args.tolerance !== undefined || args.relativeTolerance !== undefined) {
+          const q = object(args.stopQuantity) ? args.stopQuantity : undefined;
+          if (!q) throw new Error('stopQuantity {field, kind, component, reduction, unit} is required with tolerance/relativeTolerance.');
+          stop = {
+            field: String(q.field ?? ''), kind: q.kind as AdaptiveStopSpec['kind'], component: String(q.component ?? ''),
+            region: typeof q.region === 'string' ? q.region : 'global', reduction: String(q.reduction ?? ''), unit: String(q.unit ?? ''),
+            ...(typeof q.time === 'number' ? { time: q.time } : {}),
+            ...(typeof q.timeStep === 'number' ? { timeStep: q.timeStep } : {}),
+            ...(args.tolerance !== undefined ? { tolerance: Number(args.tolerance) } : {}),
+            ...(args.relativeTolerance !== undefined ? { relativeTolerance: Number(args.relativeTolerance) } : {}),
+          };
+        }
         return this.previewAdaptiveQueue(text(args, 'studyId'), args.reuseMesh, Number(args.cycles), {
           variable: args.variable,
           ...(args.mode !== undefined ? { mode: args.mode as 'error' | 'hessian' } : {}),
           hMin: args.hMin, hMax: args.hMax,
           ...(args.targetElements !== undefined ? { targetElements: Number(args.targetElements) } : {}),
           ...(args.maxElements !== undefined ? { maxElements: Number(args.maxElements) } : {}),
-        }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
+        }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), stop);
       }),
       tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
         { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),

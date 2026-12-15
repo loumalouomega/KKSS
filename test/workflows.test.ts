@@ -986,6 +986,104 @@ describe('shared workflow tools', () => {
     expect(run2.adaptedFrom).toMatchObject({ runId: solve1.runId, taskId: adapt.id, variable: 'DISPLACEMENT', elementCounts: { before: 10, after: 20 } });
   });
 
+  it('stops an adaptive loop when the stop quantity stops changing within tolerance', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const quantityValues = new Map<string, number>();
+    let adaptCalls = 0, evaluateCalls = 0;
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name: string, args: Record<string, unknown>) => {
+        if (name === 'mesh__case_evaluate_quantity') {
+          evaluateCalls++;
+          const runId = String(args.runId);
+          return { structuredContent: {
+            version: 1, runId,
+            source: { path: String(args.path), revision: await fileRevision(String(args.path)) },
+            evaluation: { time: 0 },
+            quantity: { runId, field: args.field, kind: args.kind, component: args.component,
+              region: args.region ?? 'global', reduction: args.reduction, unit: args.unit,
+              value: quantityValues.get(runId) ?? null, time: 0 },
+          } };
+        }
+        if (name !== 'mesh__mesh_adapt') throw new Error(`unexpected ${name}`);
+        adaptCalls++;
+        const outputPath = String(args.outputPath);
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        await fs.writeFile(outputPath, 'Begin Nodes\n1 0 0 0\nEnd Nodes\n');
+        return { structuredContent: {
+          outputPath,
+          sourceResultHash: await fileRevision(String(args.path)),
+          elementCounts: { before: 10, after: 20 },
+          metricBounds: { hMin: 0.001, hMax: 0.01, actualMin: 0.002, actualMax: 0.009 },
+          subModelParts: [], emptyRules: [], summary: 'Adapted mesh from 10 to 20 element(s).',
+        } };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    const base = { studyId: study.id, reuseMesh: true, cycles: 3, variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01 };
+    const stopQuantity = { field: 'DISPLACEMENT', kind: 'Nodal', component: 'magnitude', reduction: 'max', unit: 'mm' };
+    // Refusals name their reason before anything builds.
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity: { ...stopQuantity, unit: undefined }, relativeTolerance: 0.01 })).rejects.toThrow(/unit/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity, tolerance: 1, relativeTolerance: 0.01 })).rejects.toThrow(/exactly one/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity })).rejects.toThrow(/exactly one/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity: { ...stopQuantity, reduction: 'bogus' }, tolerance: 1 })).rejects.toThrow(/reduction must be one of/);
+    const preview = await invoke('queue_adaptive_preview', { ...base, stopQuantity, relativeTolerance: 0.01 }) as { previewId: string; stopQuantity: Record<string, unknown>; summary: string[] };
+    expect(preview.stopQuantity).toMatchObject({ field: 'DISPLACEMENT', region: 'global', relativeTolerance: 0.01 });
+    expect(preview.summary.join('\n')).toMatch(/Quantity stop/);
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const dispatched = (task: Task) => (service as unknown as { dispatchQueuedTask(t: Task, s: unknown): Promise<Receipt> }).dispatchQueuedTask(task, service.store());
+    const succeedSolve = async (solve: Task, value: number) => {
+      const resultPath = path.join(root, solve.args.runDirectory as string, 'result.vtk');
+      await fs.mkdir(path.dirname(resultPath), { recursive: true });
+      await fs.writeFile(resultPath, `result-${value}`);
+      quantityValues.set(solve.runId, value);
+      const ref = reference(root, resultPath, await fileRevision(resultPath));
+      await service.store().update(p => {
+        const row = p.queue.tasks.find(t => t.id === solve.id)!;
+        row.state = 'succeeded';
+        row.receipt = { version: 1, requestId: solve.id, ownerId: solve.studyId, state: 'succeeded',
+          artifacts: [{ role: 'result', ownerId: solve.runId, reference: ref }] };
+      });
+    };
+    let project = (await service.store().read())!;
+    const [adapt2, adapt3] = project.queue.tasks.filter(t => t.kind === 'adapt');
+    const solve1 = project.queue.tasks.find(t => t.id === adapt2.dependencies[0])!;
+    expect(adapt2.args.stopQuantity).toMatchObject({ field: 'DISPLACEMENT', relativeTolerance: 0.01 });
+    await succeedSolve(solve1, 10);
+    // First adapt: no predecessor value to compare with — it records its own.
+    const receipt2 = await dispatched(adapt2);
+    expect(receipt2.state).toBe('succeeded');
+    expect(receipt2.detail).toMatchObject({ stopQuantity: { value: 10 } });
+    expect((receipt2.detail as { stopQuantity: Record<string, unknown> }).stopQuantity).not.toHaveProperty('previousValue');
+    expect(evaluateCalls).toBe(1);
+    expect(adaptCalls).toBe(1);
+    await service.store().update(p => { const row = p.queue.tasks.find(t => t.id === adapt2.id)!; row.state = 'succeeded'; row.receipt = receipt2; });
+    // Second adapt: 10 -> 10.05 is within 1% — the loop stops, no adaptation runs.
+    project = (await service.store().read())!;
+    const solve2 = project.queue.tasks.find(t => t.id === adapt3.dependencies[0])!;
+    await succeedSolve(solve2, 10.05);
+    expect(await dispatched(adapt3)).toMatchObject({ state: 'failed', message: expect.stringMatching(/Quantity tolerance reached.*changed from 10 to 10\.05/) });
+    expect(evaluateCalls).toBe(2);
+    expect(adaptCalls).toBe(1); // mesh_adapt was not called for the stopped cycle
+    // A larger change proceeds, with both values recorded in the receipt detail.
+    await succeedSolve(solve2, 12);
+    const receipt3 = await dispatched(adapt3);
+    expect(receipt3.state).toBe('succeeded');
+    expect(receipt3.detail).toMatchObject({ stopQuantity: { value: 12, previousValue: 10 } });
+    expect(adaptCalls).toBe(2);
+  });
+
   it('expands multi-parameter case sweeps as a grid or paired lists, shows the expansion first, and persists nothing', async () => {
     const root = await temp(), geometry = path.join(root, 'beam.step');
     await fs.writeFile(geometry, 'geometry');
