@@ -66,7 +66,7 @@ import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCad
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, routeFile, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, matchExtension, routeFile, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
 import { buildPreprocessZip, readPreprocessZip } from "../../../cad/src/preprocessArchive";
 import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
 import type { CompareSource } from "../../../cad/src/modelDiffHost";
@@ -1845,6 +1845,46 @@ export async function runLoadPreprocess(deps: LoadPreprocessDeps): Promise<void>
   } catch (err) {
     deps.postError(loadPreprocessFailedText((err as Error).message));
   }
+}
+
+/** Effects of the mesh-operations save flow, injected. */
+export interface MeshioOpsSaveFlowDeps {
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readSource: () => Promise<Uint8Array>;
+  runOps: (bytes: Uint8Array, format: string, ops: MeshioOpSpec[], ext: string) => Promise<{
+    bytes: Uint8Array;
+    steps: Array<{ op: string; applied: boolean; detail: string }>;
+    warnings: string[];
+  }>;
+  postStatus: (text: string) => void;
+}
+
+/**
+ * The mesh-operations save flow (extracted from cadHost's handleMeshioOps):
+ * runs the validated ops over the source and writes the result to a NEW
+ * file at a save-dialog-chosen path in the source's own extension family
+ * (compound `.post.msh` falls back to the bare route format). The source
+ * is never modified. Returns the per-step report, or null when the save
+ * dialog was dismissed (a quiet no-op, never an error).
+ */
+export async function runMeshioOpsSaveFlow(
+  deps: MeshioOpsSaveFlowDeps,
+  args: { modelPath: string; route: FileRoute; ops: MeshioOpSpec[] },
+): Promise<MeshioOpsStepReport | null> {
+  const extKey = matchExtension(args.modelPath) ?? args.route.format;
+  const ext = meshioOpsExtension(extKey, args.route.format);
+  let report: MeshioOpsStepReport | null = null;
+  await deps.promptSaveAndWrite(ext, `${args.route.format.toUpperCase()} Mesh`, async () => {
+    const sourceBytes = await deps.readSource();
+    const result = await deps.runOps(sourceBytes, args.route.format, args.ops, ext);
+    report = { steps: result.steps, warnings: result.warnings };
+    for (const step of result.steps) deps.postStatus(meshOpStepText(step));
+    for (const warning of result.warnings) deps.postStatus(warning);
+    return result.bytes;
+  });
+  return report;
 }
 
 /** Panel handlers live in cadPanels.ts (split at the module-size ceiling). */
