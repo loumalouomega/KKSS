@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runEntityFacts, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runEntityFacts, runFitRegion, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -1451,6 +1451,99 @@ describe("runColorField + runEntityFacts", () => {
     await runEntityFacts(deps as never, { requestId: "r1", entityId: "face-0" });
     expect(posts.map((p) => p.type)).toEqual(["status", "entityFactsResult"]);
     expect(posts[1].facts).toMatchObject({ kind: "plane" });
+  });
+});
+
+describe("runMassProperties + runMeshHeal + runFitRegion", () => {
+  function binaryStl(oneTriangle = true): Buffer {
+    const buf = Buffer.alloc(84 + (oneTriangle ? 50 : 0));
+    buf.writeUInt32LE(oneTriangle ? 1 : 0, 80);
+    return buf;
+  }
+
+  it("mass properties: B-rep gate, scad warning, properties post", async () => {
+    const seen: unknown[] = [];
+    const deps = {
+      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailOps: () => [],
+      computeMassProperties: async (_b: unknown, _f: unknown, _o: unknown, entityId: string | null) => {
+        seen.push(entityId);
+        return { volume: 3 };
+      },
+      post: () => {},
+    };
+    const posts: Array<{ type: string }> = [];
+    (deps as { post: unknown }).post = (m: unknown) => { posts.push(m as never); };
+    await runMassProperties(deps as never, { requestId: "r1", route: routeFile("/m/case.stp"), entityId: null });
+    expect(seen).toEqual([null]);
+    expect(posts.map((p) => p.type)).toEqual(["status", "massPropertiesResult"]);
+    await expect(runMassProperties(deps as never, { requestId: "r1", route: routeFile("/m/case.med"), entityId: null }))
+      .rejects.toThrow(MASS_PROPERTIES_ROUTE_MESSAGE);
+  });
+
+  it("mesh heal: clean report posts bare; size refusal + autoDecimate decimates and re-checks", async () => {
+    const posts: Array<{ type: string; report?: { decimated?: { fromTriangles: number } } }> = [];
+    const clean = {
+      readSourceFile: async () => binaryStl(),
+      gltfBuffers: async () => undefined,
+      checkMeshHealth: async () => ({ valid: true }),
+      coarsen: async () => { throw new Error("must not coarsen"); },
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    await runMeshHeal(clean as never, { requestId: "r1", format: "stl", autoDecimate: true });
+    expect(posts[0].report?.decimated).toBeUndefined();
+
+    posts.length = 0;
+    let calls = 0;
+    const big = {
+      ...clean,
+      checkMeshHealth: async () => {
+        calls++;
+        if (calls === 1) throw new Error("over the triangle ceiling");
+        return { valid: true };
+      },
+      coarsen: async () => ({
+        bytes: binaryStl(), fromTriangles: 9000, toTriangles: 1000, method: "mmgs",
+        hausd: 0.1, hausdFraction: 0.01, iterations: 1, volumeDeltaPct: null,
+      }),
+    };
+    await runMeshHeal(big as never, { requestId: "r1", format: "stl", autoDecimate: true });
+    expect(calls).toBe(2);
+    expect(posts[0].report?.decimated?.fromTriangles).toBe(9000);
+
+    // Without the opt-in, the size refusal rethrows untouched.
+    calls = 0;
+    await expect(runMeshHeal(big as never, { requestId: "r1", format: "stl" })).rejects.toThrow("triangle ceiling");
+    // And a non-size error rethrows even with it.
+    const corrupt = { ...clean, checkMeshHealth: async () => { throw new Error("corrupt file"); } };
+    await expect(runMeshHeal(corrupt as never, { requestId: "r1", format: "stl", autoDecimate: true }))
+      .rejects.toThrow("corrupt file");
+  });
+
+  it("meshHealDecimatedReport carries cad's decimatedInfo block", () => {
+    const report = meshHealDecimatedReport(
+      { valid: true } as never,
+      { fromTriangles: 9000, toTriangles: 1000, method: "mmgs", hausd: 0.1, hausdFraction: 0.01 } as never,
+      1,
+    );
+    expect(report.decimated).toMatchObject({ fromTriangles: 9000, toTriangles: 1000, method: "mmgs" });
+  });
+
+  it("fit region: bytes + point + external buffers forwarded, fit posted", async () => {
+    const seen: unknown[] = [];
+    const posts: Array<{ type: string }> = [];
+    const deps = {
+      readSourceFile: async () => binaryStl(),
+      gltfBuffers: async () => undefined,
+      fitMeshRegion: async (_b: unknown, format: string, point: unknown, external: unknown) => {
+        seen.push(format, point, external);
+        return { ok: true };
+      },
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    await runFitRegion(deps as never, { requestId: "r1", format: "stl", point: [1, 2, 3] });
+    expect(seen).toEqual(["stl", [1, 2, 3], undefined]);
+    expect(posts.map((p) => p.type)).toEqual(["fitRegionResult"]);
   });
 });
 

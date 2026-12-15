@@ -18,9 +18,14 @@ import type {
   EntityFacts, ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
 } from "../../../cad/src/entityFacts";
 import {
-  describeMeshioFieldFailure, isMeshioFieldFailure,
+  AUTO_DECIMATE_TARGET_TRIANGLES, decimatedInfo, describeMeshioFieldFailure, isHealableSizeError, isMeshioFieldFailure, stlBytesForHeal,
   type MeshioFieldFailure, type MeshioFieldValues,
 } from "../../../cad/src/meshioService";
+import type { MassProperties } from "../../../cad/src/massProperties";
+import type { MeshHealthReport } from "../../../cad/src/meshHeal";
+import type { CoarsenStlResult } from "../../../cad/src/mmgCoarsen";
+import type { GltfExternalBuffers } from "../../../cad/src/gltfParser";
+import type { MeshRegionFit } from "../../../cad/src/meshRegionFit";
 import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
@@ -39,7 +44,7 @@ import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCad
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
 import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
 import type { DrawingSheetOptions, DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
 import type { DimensionSource } from "../../../cad/src/svgSilhouette";
@@ -1911,6 +1916,94 @@ export async function runEntityFacts(
   for (const w of scadWarnings) deps.post({ type: "status", text: w });
   const facts = await deps.getEntityFacts(src.bytes, src.format, deps.tailOps(), args.entityId);
   deps.post({ type: "entityFactsResult", requestId: args.requestId, facts });
+}
+
+export const MASS_PROPERTIES_ROUTE_MESSAGE =
+  "Mass properties are computed for B-rep sources on the host; mesh sources compute this client-side.";
+
+/** Effects of the mass-properties computation, injected. */
+export interface MassPropertiesDeps extends OcctPanelDeps {
+  computeMassProperties: (bytes: Uint8Array, format: string, ops: EditOp[], entityId: string | null) => Promise<MassProperties>;
+}
+
+/** One mass-properties request (extracted from cadHost's branch). */
+export async function runMassProperties(
+  deps: MassPropertiesDeps,
+  args: { requestId: string; route: FileRoute | undefined; entityId: string | null },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, MASS_PROPERTIES_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const properties = await deps.computeMassProperties(src.bytes, src.format, deps.tailOps(), args.entityId);
+  deps.post({ type: "massPropertiesResult", requestId: args.requestId, properties });
+}
+
+/** The decimated re-check report post body (facts plus the decimation record). */
+export function meshHealDecimatedReport(
+  report: MeshHealthReport,
+  decimated: CoarsenStlResult,
+  fromTriangles: number,
+): MeshHealthReport {
+  return { ...report, decimated: decimatedInfo(decimated, fromTriangles) };
+}
+
+/** Effects of the mesh-healability check, injected (cadHost wires the real ones). */
+export interface MeshHealDeps {
+  readSourceFile: () => Promise<Uint8Array>;
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  checkMeshHealth: (bytes: Uint8Array, format: MeshParseFormat, external?: GltfExternalBuffers) => Promise<MeshHealthReport>;
+  coarsen: (stlBytes: Uint8Array, targetTriangles: number) => Promise<CoarsenStlResult>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One mesh-healability check (extracted from cadHost's branch): the
+ * auto-decimate opt-in mirrors check_mesh_health's MCP tool — only a size
+ * refusal is decimation-shaped; anything else rethrows untouched. The
+ * comparable-mesh guard stays with the caller (it owns the format).
+ */
+export async function runMeshHeal(
+  deps: MeshHealDeps,
+  args: { requestId: string; format: MeshParseFormat; autoDecimate?: boolean },
+): Promise<void> {
+  const bytes = await deps.readSourceFile();
+  const external = await deps.gltfBuffers(bytes);
+  try {
+    const report = await deps.checkMeshHealth(bytes, args.format, external);
+    deps.post({ type: "meshHealResult", requestId: args.requestId, report });
+  } catch (err) {
+    if (!args.autoDecimate || !isHealableSizeError(err)) throw err;
+    const forHeal = stlBytesForHeal(bytes, args.format, external);
+    const decimated = await deps.coarsen(forHeal.stlBytes, AUTO_DECIMATE_TARGET_TRIANGLES);
+    const report = await deps.checkMeshHealth(decimated.bytes, "stl");
+    deps.post({
+      type: "meshHealResult",
+      requestId: args.requestId,
+      report: meshHealDecimatedReport(report, decimated, forHeal.fromTriangles),
+    });
+  }
+}
+
+/** Effects of the region fit, injected (cadHost wires the real ones). */
+export interface FitRegionDeps {
+  readSourceFile: () => Promise<Uint8Array>;
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  fitMeshRegion: (
+    bytes: Uint8Array, format: MeshParseFormat, point: readonly [number, number, number], external?: GltfExternalBuffers,
+  ) => Promise<MeshRegionFit>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One region-fit request (extracted from cadHost's branch; the comparable-mesh guard stays with the caller). */
+export async function runFitRegion(
+  deps: FitRegionDeps,
+  args: { requestId: string; format: MeshParseFormat; point: readonly [number, number, number] },
+): Promise<void> {
+  const bytes = await deps.readSourceFile();
+  const fit = await deps.fitMeshRegion(bytes, args.format, args.point, await deps.gltfBuffers(bytes));
+  deps.post({ type: "fitRegionResult", requestId: args.requestId, fit });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

@@ -254,12 +254,6 @@ import { compileParametricScript } from "../../cad/src/parametricScript";
 import { evaluateVariables } from "../../cad/src/editVariables";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
-import {
-  isHealableSizeError,
-  stlBytesForHeal,
-  decimatedInfo,
-  AUTO_DECIMATE_TARGET_TRIANGLES,
-} from "../../cad/src/meshioService";
 import { cadCompute, kernelState, onKernelState, runOwnedJob, jobStatus, cancelOwnedJob } from "./cadComputeClient";
 import { runCadMeshSweep } from "./cadMeshSweep";
 import { toKkssUrl, allowRoot } from "./protocol";
@@ -273,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1920,23 +1914,13 @@ export class CadHost {
 
     if (msg.type === "massPropertiesRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "Mass properties are computed for B-rep sources on the host; mesh sources compute this client-side."
-          );
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const bytes = src.bytes;
-        const properties = await cadCompute.computeMassProperties(
-          this.runtimePath,
-          bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          msg.entityId
-        );
-        this.post({ type: "massPropertiesResult", requestId: msg.requestId, properties });
+        await runMassProperties({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          computeMassProperties: (bytes, format, ops, entityId) =>
+            cadCompute.computeMassProperties(this.runtimePath, bytes, format as OcctSourceFormat, ops, entityId),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route, entityId: msg.entityId });
       } catch (err) {
         this.post({ type: "massPropertiesError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2308,32 +2292,13 @@ export class CadHost {
           "a mesh healability check",
           "Mesh healability check requires an STL/OBJ/PLY/glTF source."
         );
-        const bytes = await fs.readFile(doc.path);
-        const external = await this.gltfBuffers(format, bytes);
-        try {
-          const report = await cadCompute.checkMeshHealth(this.runtimePath, bytes, format, external);
-          this.post({ type: "meshHealResult", requestId: msg.requestId, report });
-        } catch (err) {
-          // Same autoDecimate opt-in as check_mesh_health's MCP tool: only a
-          // size refusal is decimation-shaped; anything else (corrupt file,
-          // unparseable content) rethrows untouched.
-          if (!msg.autoDecimate || !isHealableSizeError(err)) throw err;
-          const forHeal = stlBytesForHeal(bytes, format, external);
-          const decimated = await cadCompute.coarsenStlBoundary(
-            this.runtimePath,
-            forHeal.stlBytes,
-            AUTO_DECIMATE_TARGET_TRIANGLES
-          );
-          const report = await cadCompute.checkMeshHealth(this.runtimePath, decimated.bytes, "stl");
-          this.post({
-            type: "meshHealResult",
-            requestId: msg.requestId,
-            report: {
-              ...report,
-              decimated: decimatedInfo(decimated, forHeal.fromTriangles),
-            },
-          });
-        }
+        await runMeshHeal({
+          readSourceFile: () => fs.readFile(doc.path),
+          gltfBuffers: (bytes) => this.gltfBuffers(format, bytes),
+          checkMeshHealth: (bytes, fmt, external) => cadCompute.checkMeshHealth(this.runtimePath, bytes, fmt, external),
+          coarsen: (stlBytes, target) => cadCompute.coarsenStlBoundary(this.runtimePath, stlBytes, target),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, format, autoDecimate: msg.autoDecimate });
       } catch (err) {
         this.post({ type: "meshHealError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2346,15 +2311,12 @@ export class CadHost {
           "region fitting",
           "Region fitting requires an STL/OBJ/PLY/glTF source."
         );
-        const bytes = await fs.readFile(doc.path);
-        const fit = await cadCompute.fitMeshRegion(
-          bytes,
-          format,
-          msg.point,
-          {},
-          await this.gltfBuffers(format, bytes)
-        );
-        this.post({ type: "fitRegionResult", requestId: msg.requestId, fit });
+        await runFitRegion({
+          readSourceFile: () => fs.readFile(doc.path),
+          gltfBuffers: (bytes) => this.gltfBuffers(format, bytes),
+          fitMeshRegion: (bytes, fmt, point, external) => cadCompute.fitMeshRegion(bytes, fmt, point, {}, external),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, format, point: msg.point });
       } catch (err) {
         this.post({ type: "fitRegionError", requestId: msg.requestId, message: (err as Error).message });
       }
