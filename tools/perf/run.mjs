@@ -9,7 +9,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { performance } from 'node:perf_hooks';
-import { launchApp, closeApp, softwareGL, root, until } from '../e2eShared.mjs';
+import { launchApp, closeApp, softwareGL, root, until, menu, selectFile, appWindow } from '../e2eShared.mjs';
 import { aggregateMemory, median, regressions, sample, exitCodeForRegressions } from './core.mjs';
 const baselinePath = path.join(root, 'tools/perf/baseline.json');
 /** marker: the perf-trace open type the app records for this fixture. */
@@ -87,6 +87,57 @@ for (const kind of Object.keys(samples)) {
     } finally { if (app) await closeApp(app); fs.rmSync(dir, { recursive: true, force: true }); }
   }
 }
+// Tab-switch first frame (roadmap item 35 remainder): one process, two mesh
+// tabs; five alternating switches through the tab strip, each timed from the
+// click until the newly visible view's renderer presents its next frame
+// (requestAnimationFrame registered on the hidden tab before the click —
+// hidden views do not fire rAF, so resolution means visible + framed).
+{
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kkss-perf-switch-'));
+  const trace = path.join(dir, 'trace.jsonl');
+  const fileA = path.join(dir, 'switch-a.inp');
+  const fileB = path.join(dir, 'switch-b.inp');
+  fs.copyFileSync(path.join(root, fixtureSpecs.model.source), fileA);
+  fs.copyFileSync(path.join(root, fixtureSpecs.model.source), fileB);
+  const profile = path.join(dir, 'profile');
+  fs.mkdirSync(profile); fs.writeFileSync(path.join(profile, 'state.json'), JSON.stringify({ uiTheme: 'dark', showWhatsNew: false }));
+  let app;
+  try {
+    ({ app } = await launchApp(fileA, { userDataDir: profile, extraArgs: softwareGL, env: { KKSS_PERF_TRACE: trace, KKSS_NO_RESTORE: '1' }, timeout: 150_000 }));
+    const read = () => fs.existsSync(trace) ? fs.readFileSync(trace, 'utf8').trim().split('\n').filter(Boolean).map(JSON.parse) : [];
+    const opened = (file) => read().some(e => e.event === 'open' && e.file === file && e.type === 'model');
+    await until(() => opened(fileA), 'tab-switch fixture A open marker', 150_000);
+    await selectFile(app, fileB);
+    await menu(app, 'New Mesh Tab');
+    await menu(app, 'Open…');
+    await until(() => opened(fileB), 'tab-switch fixture B open marker', 150_000);
+    const meshPages = app.windows().filter(w => w.url().includes('/renderer/mesh/'));
+    const byChip = async (name) => {
+      for (const p of meshPages) {
+        const chip = (await p.evaluate(() => document.querySelector('#doc-chip')?.textContent ?? '').catch(() => ''));
+        if (chip.includes(name)) return p;
+      }
+      throw new Error(`No mesh tab page found for ${name}`);
+    };
+    const pageA = await byChip('switch-a.inp');
+    const pageB = await byChip('switch-b.inp');
+    const tabs = await appWindow(app, '/renderer/tabs/', Date.now() + 60_000);
+    const switchSamples = [];
+    for (let i = 0; i < 5; i++) {
+      const toA = i % 2 === 0;
+      const target = toA ? pageA : pageB;
+      const frame = target.evaluate(() => new Promise(res => requestAnimationFrame(() => res(performance.now()))));
+      const started = performance.now();
+      await tabs.locator('button', { hasText: toA ? 'switch-a.inp' : 'switch-b.inp' }).first().click();
+      await frame;
+      const ms = performance.now() - started;
+      if (!Number.isFinite(ms) || ms <= 0) throw new Error(`Invalid tab-switch sample: ${ms}`);
+      switchSamples.push(ms);
+      console.log(`tabSwitch ${i + 1}/5: ${ms.toFixed(1)} ms`);
+    }
+    samples.tabSwitch = switchSamples;
+  } finally { if (app) await closeApp(app); fs.rmSync(dir, { recursive: true, force: true }); }
+}
 const medians = Object.fromEntries(Object.entries(samples).map(([key, values]) => [key, median(values)]));
 const memoryMedians = Object.fromEntries(Object.entries(memorySamples).map(([key, values]) => [key, values.length ? median(values) : null]));
 const fixtureMeta = (kind) => {
@@ -96,7 +147,7 @@ const fixtureMeta = (kind) => {
   return { file: spec.source, sha256: createHash('sha256').update(fs.readFileSync(path.join(root, spec.source))).digest('hex') };
 };
 const report = {
-  schema: 2, measuredAt: new Date().toISOString(), method: 'five fresh processes/profiles per kind; no WASM warmup; filesystem cache uncontrolled; memory sampled at each timing marker via app.getAppMetrics (KiB working set: main, largest tab, utility summed)',
+  schema: 3, measuredAt: new Date().toISOString(), method: 'five fresh processes/profiles per kind; no WASM warmup; filesystem cache uncontrolled; memory sampled at each timing marker via app.getAppMetrics (KiB working set: main, largest tab, utility summed); tabSwitch: five alternating tab-strip switches in one process, click to the newly visible view\u2019s next presented frame (rAF)',
   revisions: { app: git('rev-parse', 'HEAD'), cad: git('-C', 'cad', 'rev-parse', 'HEAD'), mesh: git('-C', 'mesh', 'rev-parse', 'HEAD'), dirty: !!git('status', '--porcelain') },
   runtime: { node: process.version, electron: JSON.parse(fs.readFileSync(path.join(root, 'node_modules/electron/package.json'))).version },
   machine: { platform: process.platform, release: os.release(), arch: process.arch, cpu: os.cpus()[0]?.model, cores: os.cpus().length, memory: os.totalmem(), rendering: softwareGL },
