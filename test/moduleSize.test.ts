@@ -14,8 +14,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  */
 const CEILING = 2000;
 const ALLOWLIST: Record<string, number> = {
-  // A 1:1 port of cad's provider.ts: shrinks only by roadmap-36 seams.
-  "app/main/cadHost.ts": 5317,
+  // A 1:1 port of cad's provider.ts: shrinks only by roadmap-36 seams
+  // (5,317 when pinned; every handler/flow seam has since been extracted).
+  "app/main/cadHost.ts": 3601,
   // The workflow service hub (queue, previews, reviews over the store).
   "app/main/services/workflows/service.ts": 4091,
   // The app orchestrator: tabs, screens, panels, quit.
