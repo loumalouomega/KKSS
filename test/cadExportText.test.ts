@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
+import type { Layer } from "../cad/src/protocol";
 import type { FitMeshToCadReport } from "../cad/src/meshFitCad";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
@@ -699,6 +700,36 @@ describe("silhouette gate, choices and content", () => {
     expect(silhouetteContentOf({ svg: "S", dxf: "D" }, "dxf")).toBe("D");
     expect(silhouetteContentOf({ svg: "S" }, "dxf")).toBe("S");
     expect(silhouetteContentOf({ svg: "S", dxf: "D" }, "svg")).toBe("S");
+  });
+});
+
+describe("layer filter pick pieces", () => {
+  const layer = (id: string, over: Partial<Layer> = {}): Layer => ({
+    id, name: id.toUpperCase(), visible: true, volumes: [], surfaces: [], lines: [], points: [], ...over,
+  }) as Layer;
+
+  it("omits the pick only for a single memberless layer", () => {
+    expect(layerFilterOmitted([layer("layer-0")])).toBe(true);
+    expect(layerFilterOmitted([layer("layer-0", { volumes: ["solid-0"] })])).toBe(false);
+    expect(layerFilterOmitted([layer("layer-0"), layer("layer-1")])).toBe(false);
+    expect(layerFilterOmitted([])).toBe(true);
+  });
+
+  it("choices lead with All/Visible then one row per layer", () => {
+    const choices = layerFilterChoices([layer("layer-0"), layer("layer-1")]);
+    expect(choices.map((c) => c.pick)).toEqual(["all", "visible", "layer-0", "layer-1"]);
+    expect(choices[2]).toMatchObject({ label: "LAYER-0", description: "layer-0" });
+  });
+
+  it("visible resolves to visible ids; a named pick passes through", () => {
+    const full = [layer("layer-0"), layer("layer-1", { visible: false }), layer("layer-2")];
+    expect(layerFilterNames("visible", full)).toEqual(["layer-0", "layer-2"]);
+    expect(layerFilterNames("layer-1", full)).toEqual(["layer-1"]);
+  });
+
+  it("keeps the refusal sentences stable", () => {
+    expect(LAYER_FILTER_BREP_ONLY_MESSAGE).toContain("B-rep only");
+    expect(LAYER_FILTER_EMPTY_MESSAGE).toContain("None of the picked layers matched");
   });
 });
 

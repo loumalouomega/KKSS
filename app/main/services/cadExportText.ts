@@ -8,7 +8,7 @@
  */
 import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
-import { encodeBuffer, type HostToWebview, type SketchOpEntities } from "../../../cad/src/protocol";
+import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } from "../../../cad/src/protocol";
 import type { BRepResult } from "../../../cad/src/occtService";
 import type { OpOutcome } from "../../../cad/src/editOps";
 import type { OpBucket } from "../../../cad/src/opBuckets";
@@ -901,6 +901,35 @@ export function silhouetteViewChoices(
 export function silhouetteContentOf(result: { svg: string; dxf?: string }, format: "svg" | "dxf"): string {
   return format === "dxf" ? (result.dxf ?? result.svg) : result.svg;
 }
+
+/**
+ * Layer-filter pick pieces for drawing exports (provider.pickLayersFilter):
+ * with only the default layer and no members there is nothing to pick;
+ * the choices are All / Visible / one per layer; a mesh source refuses an
+ * explicit filter (B-rep only), and an empty match refuses the export.
+ */
+export function layerFilterOmitted(full: readonly Layer[]): boolean {
+  const hasMembers = full.some((l) => l.volumes.length + l.surfaces.length + l.lines.length + l.points.length > 0);
+  return full.length <= 1 && !hasMembers;
+}
+
+export function layerFilterChoices(full: readonly Layer[]): Array<{ label: string; description?: string; pick: string }> {
+  return [
+    { label: "All layers", description: "draw every layer", pick: "all" },
+    { label: "Visible layers only", description: "draw each currently-visible layer", pick: "visible" },
+    ...full.map((l) => ({ label: l.name, description: l.id, pick: l.id })),
+  ];
+}
+
+export function layerFilterNames(pick: string, full: readonly Layer[]): string[] {
+  return pick === "visible" ? full.filter((l) => l.visible).map((l) => l.id) : [pick];
+}
+
+export const LAYER_FILTER_BREP_ONLY_MESSAGE =
+  "The layers filter in drawing exports is B-rep only in this version — mesh sources draw unfiltered.";
+
+export const LAYER_FILTER_EMPTY_MESSAGE =
+  "None of the picked layers matched — the drawing would be empty.";
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
