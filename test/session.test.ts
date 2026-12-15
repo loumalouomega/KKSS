@@ -347,3 +347,21 @@ describe("planRestore", () => {
     expect(planRestore(s, exists).mesh.slots.map((x) => x.path)).toEqual(pruneSession(s, exists).mesh.files);
   });
 });
+
+describe("session panel sizes (roadmap item 13 splitters)", () => {
+  it("round-trips through capture and parse, and drops unusable values", () => {
+    const state = captureSession({
+      cad: snapshot([]), mesh: snapshot([]), screen: "home", ...base,
+      panels: { terminalHeight: 400, sidebarWidth: 480 },
+    });
+    expect(state.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
+    expect(parseSession(state)?.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
+    const broken = captureSession({
+      cad: snapshot([]), mesh: snapshot([]), screen: "home", ...base,
+      panels: { terminalHeight: -5, sidebarWidth: 99999 },
+    });
+    expect(broken.panels).toBeUndefined();
+    const plan = planRestore(state, () => true);
+    expect(plan.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
+  });
+});

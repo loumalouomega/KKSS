@@ -18,10 +18,10 @@ import { nextRegion } from "../shared/focus";
  * sized to its measured content width; the webview's menubar clears that
  * width through --kkss-tabs-width.
  */
-import { BaseWindow, WebContentsView } from "electron";
+import { BaseWindow, ipcMain, WebContentsView } from "electron";
 import * as path from "path";
 import type { Mode, Screen } from "./ipc";
-import { layoutMetrics } from "./layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics } from "./layoutMetrics";
 
 export const SHELL_HEIGHT = 40;
 export const TAB_STRIP_HEIGHT = 34;
@@ -74,6 +74,9 @@ export interface MainWindowHooks {
   onFocusChanged?: (ref: ViewRef) => void;
   /** Ctrl+Tab / Ctrl+Shift+Tab in any view: cycle the active mode's tabs. */
   onCycleTab?: (dir: 1 | -1) => void;
+  /** A splitter drag or step changed a persisted panel size (roadmap item 13);
+   *  index.ts debounces it into the session save. */
+  onPanelSizesChanged?: (sizes: { terminalHeight: number; sidebarWidth: number }) => void;
   /** Ctrl/Cmd+1…9 in any view: activate the nth tab of the active mode. */
   onGoToTab?: (index: number) => void;
 }
@@ -109,6 +112,11 @@ export interface MainWindow {
   toggleStudy: () => { view: WebContentsView; visible: boolean };
   projectVisible: () => boolean;
   toggleProject: () => { view: WebContentsView; visible: boolean };
+  /** Current splitter panel sizes (CSS px at zoom 1), for session capture. */
+  panelSizes: () => { terminalHeight: number; sidebarWidth: number };
+  /** Reset/seed panel sizes (CSS px at zoom 1; undefined fields keep theirs,
+   *  both undefined restores the defaults — View ▸ Reset Layout). */
+  setPanelSizes: (sizes?: { terminalHeight?: number; sidebarWidth?: number }) => void;
   chatVisible: () => boolean;
   /** Shows/hides the chat sidebar, creating its view on first use. */
   toggleChat: () => { view: WebContentsView; visible: boolean };
@@ -132,7 +140,8 @@ export function createMainWindow(
   outDir: string,
   initialZoom = DEFAULT_ZOOM,
   hooks: MainWindowHooks = {},
-  initialBounds?: { x: number; y: number; width: number; height: number; maximized?: boolean }
+  initialBounds?: { x: number; y: number; width: number; height: number; maximized?: boolean },
+  initialPanelSizes?: { terminalHeight?: number; sidebarWidth?: number }
 ): MainWindow {
   const win = new BaseWindow({
     ...(initialBounds ? { x: initialBounds.x, y: initialBounds.y, width: initialBounds.width, height: initialBounds.height } : { width: 1360, height: 860 }),
@@ -228,12 +237,39 @@ export function createMainWindow(
   // chrome (shell bar, tab strip, terminal, chat) must scale in lockstep or it
   // would clip.
   let currentZoom = clampZoom(initialZoom);
+  // Dragged panel sizes (roadmap item 13), CSS px at zoom 1; layoutMetrics
+  // clamps them against the live window on every layout.
+  let terminalHeightCss = initialPanelSizes?.terminalHeight ?? TERMINAL_HEIGHT;
+  let sidebarWidthCss = initialPanelSizes?.sidebarWidth ?? CHAT_WIDTH;
   // Last measured tab-strip content width (CSS px, i.e. zoomed units — the
   // same units the webview menubar clearance uses). Bounds are DIP, so layout
   // divides by the zoom; the strip never takes more than half the window.
   let tabsWidthCss = 0;
   const tabsVisible = (): boolean =>
     !presentation && (currentScreen === "cad" || currentScreen === "mesh");
+
+  // Panel splitters (roadmap item 13): thin overlay views on the terminal's
+  // top edge and the sidebar's left edge — own views because the neighbours
+  // are separate views, so no element inside either could sit on the seam.
+  // Stateless (drag state lives below), hence no wireView; the one behaviour
+  // they borrow from it is the zoom re-assertion on did-finish-load.
+  const makeSplitter = (which: "terminal" | "sidebar") => {
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: path.join(outDir, "preload", "splitterPreload.js"),
+        additionalArguments: [`--kkss-splitter=${which}`],
+        contextIsolation: true, nodeIntegration: false, sandbox: true,
+      },
+    });
+    view.webContents.on("did-finish-load", () => view.webContents.setZoomFactor(currentZoom));
+    view.webContents.setZoomFactor(currentZoom);
+    void view.webContents.loadURL("kkss://app/renderer/splitter/index.html");
+    return view;
+  };
+  const terminalSplitter = makeSplitter("terminal");
+  const sidebarSplitter = makeSplitter("sidebar");
+  win.contentView.addChildView(terminalSplitter);
+  win.contentView.addChildView(sidebarSplitter);
 
   const layout = () => {
     const { width, height } = win.getContentBounds();
@@ -243,7 +279,7 @@ export function createMainWindow(
     const m = layoutMetrics({
       width, height, zoom: currentZoom,
       shellHeight: SHELL_HEIGHT,
-      terminalHeight: TERMINAL_HEIGHT, sidebarWidth: CHAT_WIDTH,
+      terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss,
       terminalShown, sidebarShown: chatShown || jobsShown || studyShown || projectShown,
       presentation,
     });
@@ -266,8 +302,51 @@ export function createMainWindow(
     study?.setBounds(m.sidebarRect);
     project?.setBounds(m.sidebarRect);
     home.setBounds(m.home);
+    // Splitters ride the seams and must stay above the views on both sides,
+    // so they are re-raised here (views created lazily after them would
+    // otherwise cover their 6px hit area).
+    const showTerminalSplitter = terminalShown && !presentation;
+    terminalSplitter.setVisible(showTerminalSplitter);
+    if (showTerminalSplitter) {
+      terminalSplitter.setBounds({ x: 0, y: Math.max(m.chromeH, m.terminal.y - 3), width: m.bodyWidth, height: 6 });
+      win.contentView.addChildView(terminalSplitter);
+    }
+    const showSidebarSplitter = m.sidebar > 0;
+    sidebarSplitter.setVisible(showSidebarSplitter);
+    if (showSidebarSplitter) {
+      sidebarSplitter.setBounds({ x: Math.max(0, m.bodyWidth - 3), y: m.chromeH, width: 6, height: Math.max(0, height - m.chromeH) });
+      win.contentView.addChildView(sidebarSplitter);
+    }
   };
   win.on("resize", layout);
+
+  // Splitter drags/steps (sender-guarded per view; numbers clamped here, the
+  // sizes themselves clamped by layoutMetrics' helpers against the window).
+  const applyPanelSize = (which: "terminal" | "sidebar", nextCss: number): void => {
+    const { width, height } = win.getContentBounds();
+    if (which === "terminal") {
+      terminalHeightCss = clampTerminalHeight(nextCss, currentZoom, height, Math.round(SHELL_HEIGHT * currentZoom));
+    } else {
+      sidebarWidthCss = clampSidebarWidth(nextCss, currentZoom, width);
+    }
+    layout();
+    hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+  };
+  ipcMain.on("splitter:toHost", (event, raw) => {
+    const msg = (raw ?? {}) as { which?: unknown; kind?: unknown; dx?: unknown; dy?: unknown; delta?: unknown };
+    const which = msg.which === "terminal" || msg.which === "sidebar" ? msg.which : undefined;
+    const view = which === "terminal" ? terminalSplitter : which === "sidebar" ? sidebarSplitter : undefined;
+    if (!which || !view || event.sender !== view.webContents) return;
+    const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-2000, Math.min(2000, v)) : 0);
+    if (msg.kind === "drag") {
+      if (which === "terminal") applyPanelSize("terminal", terminalHeightCss - num(msg.dy));
+      else applyPanelSize("sidebar", sidebarWidthCss - num(msg.dx));
+    } else if (msg.kind === "step") {
+      applyPanelSize(which, (which === "terminal" ? terminalHeightCss : sidebarWidthCss) + num(msg.delta));
+    } else if (msg.kind === "end") {
+      hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+    }
+  });
 
   // Views we are tearing down ourselves (closeTab) still emit a gone/failed
   // event — not a crash, and nothing to recover.
@@ -599,6 +678,8 @@ export function createMainWindow(
       jobs,
       study,
       project,
+      terminalSplitter,
+      sidebarSplitter,
     ];
     for (const v of live) if (v) v.webContents.setZoomFactor(currentZoom);
     layout();
@@ -641,6 +722,18 @@ export function createMainWindow(
     toggleStudy,
     projectVisible: () => projectShown,
     toggleProject,
+    panelSizes: () => ({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss }),
+    setPanelSizes: (sizes) => {
+      if (sizes?.terminalHeight === undefined && sizes?.sidebarWidth === undefined) {
+        terminalHeightCss = TERMINAL_HEIGHT;
+        sidebarWidthCss = CHAT_WIDTH;
+      } else {
+        if (sizes.terminalHeight !== undefined) terminalHeightCss = sizes.terminalHeight;
+        if (sizes.sidebarWidth !== undefined) sidebarWidthCss = sizes.sidebarWidth;
+      }
+      layout();
+      hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+    },
     chatVisible: () => chatShown,
     toggleChat,
     reloadView,

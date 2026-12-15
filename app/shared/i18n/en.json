@@ -1334,5 +1334,10 @@
   "CAD": "CAD",
   "Reveal": "Reveal",
   "Project": "Project",
-  "Close Project panel": "Close Project panel"
+  "Close Project panel": "Close Project panel",
+  "Panel splitter": "Panel splitter",
+  "Terminal panel splitter": "Terminal panel splitter",
+  "Sidebar panel splitter": "Sidebar panel splitter",
+  "Drag to resize the terminal panel (arrow keys work too)": "Drag to resize the terminal panel (arrow keys work too)",
+  "Drag to resize the sidebar (arrow keys work too)": "Drag to resize the sidebar (arrow keys work too)"
 }

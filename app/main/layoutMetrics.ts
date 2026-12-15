@@ -4,6 +4,30 @@
 
 export interface Rect { x: number; y: number; width: number; height: number }
 
+/** Panel-size floors/caps at zoom 1 (roadmap item 13's splitters). The body
+ *  always keeps at least MIN_BODY_HEIGHT on screen, and the sidebar never
+ *  takes more than half the window. */
+export const MIN_TERMINAL_HEIGHT = 120;
+export const MIN_SIDEBAR_WIDTH = 220;
+export const MIN_BODY_HEIGHT = 160;
+export const MIN_BODY_WIDTH = 280;
+
+/** Clamp a stored/dragged terminal height (CSS px at zoom 1) for a window. */
+export function clampTerminalHeight(cssPx: number, zoom: number, windowHeight: number, chromeH: number): number {
+  const z = (n: number) => Math.round(n * zoom);
+  const max = Math.max(0, Math.floor((windowHeight - chromeH - z(MIN_BODY_HEIGHT)) / zoom));
+  if (!Number.isFinite(cssPx)) return Math.max(MIN_TERMINAL_HEIGHT, max);
+  return Math.min(Math.max(Math.round(cssPx), MIN_TERMINAL_HEIGHT), Math.max(MIN_TERMINAL_HEIGHT, max));
+}
+
+/** Clamp a stored/dragged sidebar width (CSS px at zoom 1) for a window. */
+export function clampSidebarWidth(cssPx: number, zoom: number, windowWidth: number): number {
+  const halfCss = Math.floor(windowWidth / 2 / zoom);
+  const floor = Math.min(MIN_SIDEBAR_WIDTH, halfCss);
+  if (!Number.isFinite(cssPx)) return Math.min(360, halfCss);
+  return Math.min(Math.max(Math.round(cssPx), floor), Math.max(floor, halfCss));
+}
+
 export interface LayoutInput {
   width: number;
   height: number;
@@ -37,9 +61,13 @@ export function layoutMetrics(i: LayoutInput): LayoutResult {
   const pres = i.presentation;
   const shellH = pres ? 0 : z(i.shellHeight);
   const chromeH = shellH;
-  const sidebar = !pres && i.sidebarShown ? Math.min(z(i.sidebarWidth), Math.floor(i.width / 2)) : 0;
+  const sidebar = !pres && i.sidebarShown
+    ? z(clampSidebarWidth(i.sidebarWidth, i.zoom, i.width))
+    : 0;
   const bodyWidth = Math.max(0, i.width - sidebar);
-  const panel = !pres && i.terminalShown ? z(i.terminalHeight) : 0;
+  const panel = !pres && i.terminalShown
+    ? z(clampTerminalHeight(i.terminalHeight, i.zoom, i.height, chromeH))
+    : 0;
   return {
     chromeH,
     sidebar,

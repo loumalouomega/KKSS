@@ -57,6 +57,27 @@ export interface SessionWindowBounds {
   maximized?: boolean;
 }
 
+/** Dragged panel sizes (CSS px at zoom 1), persisted by the splitters. */
+export interface SessionPanelSizes {
+  terminalHeight?: number;
+  sidebarWidth?: number;
+}
+
+const panelSize = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : undefined;
+
+/** Panels as stored, or undefined when neither size is usable. Ranges are the
+ *  splitters' own (layoutMetrics clamps again against the live window). */
+export function parsePanelSizes(raw: unknown): SessionPanelSizes | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const terminalHeight = panelSize(r.terminalHeight, 80, 2000);
+  const sidebarWidth = panelSize(r.sidebarWidth, 180, 1200);
+  return terminalHeight === undefined && sidebarWidth === undefined
+    ? undefined
+    : { ...(terminalHeight !== undefined ? { terminalHeight } : {}), ...(sidebarWidth !== undefined ? { sidebarWidth } : {}) };
+}
+
 export interface SessionState {
   version: number;
   cad: ModeSession;
@@ -70,6 +91,9 @@ export interface SessionState {
   project?: boolean;
   /** Window bounds at last save (roadmap item 13). Absent on older stores. */
   window?: SessionWindowBounds;
+  /** Dragged panel sizes in CSS px at zoom 1 (roadmap item 13 splitters).
+   *  Absent on older stores; clamped against the current window on restore. */
+  panels?: SessionPanelSizes;
 }
 
 export interface ModeSnapshot {
@@ -113,6 +137,7 @@ export function captureSession(input: {
   study?: boolean;
   project?: boolean;
   window?: SessionWindowBounds;
+  panels?: SessionPanelSizes;
 }): SessionState {
   const window = parseWindowBounds(input.window);
   return {
@@ -130,6 +155,7 @@ export function captureSession(input: {
     ...(input.study !== undefined ? { study: input.study } : {}),
     ...(input.project !== undefined ? { project: input.project } : {}),
     ...(window ? { window } : {}),
+    ...(parsePanelSizes(input.panels) ? { panels: parsePanelSizes(input.panels) } : {}),
   };
 }
 
@@ -196,6 +222,7 @@ export function parseSession(raw: unknown): SessionState | undefined {
   if (value.version !== SESSION_VERSION) return undefined;
   const screen = value.screen;
   const window = parseWindowBounds(value.window);
+  const panels = parsePanelSizes(value.panels);
   return {
     version: SESSION_VERSION,
     cad: parseMode(value.cad),
@@ -207,6 +234,7 @@ export function parseSession(raw: unknown): SessionState | undefined {
     ...(value.study === true ? { study: true } : value.study === false ? { study: false } : {}),
     ...(value.project === true ? { project: true } : value.project === false ? { project: false } : {}),
     ...(window ? { window } : {}),
+    ...(panels ? { panels } : {}),
   };
 }
 
@@ -259,6 +287,7 @@ export interface RestorePlan {
   study?: boolean;
   project?: boolean;
   window?: SessionWindowBounds;
+  panels?: SessionPanelSizes;
   /** Documents dropped for good: gone from disk and not re-fetchable. A pending
    *  cloud slot is *not* counted — it is expected to come back. */
   missing: number;
@@ -288,7 +317,7 @@ export function planRestore(state: SessionState, exists: (fsPath: string) => boo
     (state.screen === "cad" && cad.slots.length === 0) || (state.screen === "mesh" && mesh.slots.length === 0)
       ? "home"
       : state.screen;
-  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, jobs: state.jobs, study: state.study, project: state.project, window: state.window, missing };
+  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, jobs: state.jobs, study: state.study, project: state.project, window: state.window, panels: state.panels, missing };
 }
 
 /** Nothing worth restoring — no documents in either mode. */

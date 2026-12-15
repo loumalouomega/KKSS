@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutMetrics, type LayoutInput } from "../app/main/layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, type LayoutInput } from "../app/main/layoutMetrics";
 
 const base: LayoutInput = {
   width: 1360, height: 860, zoom: 1,
@@ -40,5 +40,30 @@ describe("layoutMetrics", () => {
     const m = layoutMetrics({ ...base, width: 100, height: 100, terminalShown: true, sidebarShown: true });
     for (const r of [m.shell, m.body, m.terminal, m.sidebarRect, m.home])
       for (const v of Object.values(r)) expect(v).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("panel size clamps (roadmap item 13 splitters)", () => {
+  it("keeps a minimum body height when the terminal is dragged tall", () => {
+    const m = layoutMetrics({ ...base, terminalShown: true, terminalHeight: 5000 });
+    expect(m.body.height).toBe(160);
+    expect(m.panel).toBe(860 - 40 - 160);
+  });
+  it("keeps a minimum terminal height when dragged flat", () => {
+    const m = layoutMetrics({ ...base, terminalShown: true, terminalHeight: 10 });
+    expect(m.panel).toBe(120);
+  });
+  it("keeps a minimum sidebar width, zoomed", () => {
+    const m = layoutMetrics({ ...base, zoom: 1.5, sidebarShown: true, sidebarWidth: 50 });
+    expect(m.sidebar).toBe(330); // 220 CSS px at 1.5 zoom
+    const wide = layoutMetrics({ ...base, sidebarShown: true, sidebarWidth: 9999 });
+    expect(wide.sidebar).toBe(680); // half of 1360
+  });
+  it("clamp helpers agree with layoutMetrics", () => {
+    expect(clampTerminalHeight(5000, 1, 860, 40)).toBe(660);
+    expect(clampTerminalHeight(10, 1, 860, 40)).toBe(120);
+    expect(clampSidebarWidth(50, 1, 1360)).toBe(220);
+    expect(clampSidebarWidth(9999, 1, 1360)).toBe(680);
+    expect(clampSidebarWidth(Number.NaN, 1, 1360)).toBe(360);
   });
 });

@@ -24,6 +24,7 @@ import {
   SESSION_KEY,
   type RestorePlan,
   type SessionState,
+  type SessionPanelSizes,
   type SessionWindowBounds,
 } from "./sessionCore";
 
@@ -61,6 +62,11 @@ export function sessionPaths(): string[] {
 /** The stored window bounds, unresolved (display fitting is the caller's). */
 export function storedSessionWindow(): SessionWindowBounds | undefined {
   return parseSession(stateStore.get(SESSION_KEY))?.window;
+}
+
+/** The stored splitter panel sizes (roadmap item 13), parsed like the window. */
+export function storedSessionPanels(): SessionPanelSizes | undefined {
+  return parseSession(stateStore.get(SESSION_KEY))?.panels;
 }
 
 export function saveSession(state: SessionState): void {

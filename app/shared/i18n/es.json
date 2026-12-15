@@ -1334,5 +1334,10 @@
   "CAD": "CAD",
   "Reveal": "Mostrar",
   "Project": "Proyecto",
-  "Close Project panel": "Cerrar panel del proyecto"
+  "Close Project panel": "Cerrar panel del proyecto",
+  "Panel splitter": "Separador de panel",
+  "Terminal panel splitter": "Separador del panel de terminal",
+  "Sidebar panel splitter": "Separador del panel lateral",
+  "Drag to resize the terminal panel (arrow keys work too)": "Arrastra para redimensionar el panel de terminal (las flechas también funcionan)",
+  "Drag to resize the sidebar (arrow keys work too)": "Arrastra para redimensionar el panel lateral (las flechas también funcionan)"
 }

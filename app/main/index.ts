@@ -97,6 +97,7 @@ import {
   restoreEnabled,
   saveSession,
   sessionPaths,
+  storedSessionPanels,
   storedSessionWindow,
 } from "./services/session";
 import { captureSession, resolveWindowBounds } from "./services/sessionCore";
@@ -929,6 +930,7 @@ function currentSession() {
     jobs: main!.jobsVisible(),
     study: main!.studyVisible(),
     project: main!.projectVisible(),
+    panels: main!.panelSizes(),
     window: main && !main.win.isDestroyed()
       ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true } : {}) }
       : undefined,
@@ -1911,6 +1913,7 @@ function resetLayout(): void {
     width,
     height,
   });
+  main.setPanelSizes(); // back to the default terminal height / sidebar width
   saveSessionSoon();
 }
 
@@ -2098,6 +2101,7 @@ app.whenReady().then(() => {
     },
     onCycleTab: (dir) => cycleTab(dir),
     onGoToTab: (index) => goToTab(index),
+    onPanelSizesChanged: () => saveSessionSoon(),
   }, (() => {
     // Window bounds restore (roadmap item 13): fitted to the displays that
     // exist now, so a moved/removed monitor never strands the window.
@@ -2105,7 +2109,7 @@ app.whenReady().then(() => {
     const stored = storedSessionWindow();
     if (!stored) return undefined;
     return resolveWindowBounds(stored, screen.getAllDisplays().map((d) => d.workArea));
-  })());
+  })(), restoreEnabled() ? storedSessionPanels() : undefined);
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
   if (keybindingProblems.length > 0) {
