@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3759,19 +3759,13 @@ export class CadHost {
       // geometry, non-fatal, never persisted.
       if (effectiveFormat === "step") {
         if (ops.length > 0) {
-          this.post({ type: "stepPmi", dimensions: [], datums: [], datumCount: 0, geometricToleranceCount: 0 });
+          this.post(stepPmiMessage(null));
         } else {
           void cadCompute
             .readStepPmiFacts(this.runtimePath, bytes)
             .then((report) => {
               if (epoch !== this.epoch) return;
-              this.post({
-                type: "stepPmi",
-                dimensions: (report?.dimensions ?? []).map((d) => ({ text: formatPmiDimension(d) })),
-                datums: report?.datums ?? [],
-                datumCount: report?.datumCount ?? 0,
-                geometricToleranceCount: report?.geometricToleranceCount ?? 0,
-              });
+              this.post(stepPmiMessage(report));
             })
             .catch(() => { /* no PMI list this load */ });
         }
@@ -3870,38 +3864,7 @@ export class CadHost {
           }
         }
       }
-      const hasMetadata =
-        metadata.regions.length > 0 ||
-        metadata.pointDataNames.length > 0 ||
-        metadata.cellDataNames.length > 0 ||
-        metadata.fieldDataNames.length > 0;
-      this.post({
-        type: "loadMeshBytes",
-        sourceFormat: format,
-        dataBase64: Buffer.from(stlBytes).toString("base64"),
-        meshioMetadata: hasMetadata ? metadata : undefined,
-        regionAssignment: regions
-          ? {
-              regionNames: regions.regionNames,
-              triangleRegionIndex: encodeBuffer(regions.triangleRegion),
-            }
-          : undefined,
-        meshConstraints: constraintLinks
-          ? {
-              points: encodeBuffer(constraintLinks.points),
-              indices: encodeBuffer(constraintLinks.indices),
-              constraintCount: constraintLinks.constraintCount,
-              slaveCount: constraintLinks.slaveCount,
-              variables: constraintLinks.variables,
-              truncated: constraintLinks.truncated,
-              summary: [
-                mdpaConstraintSummary(constraintLinks),
-                ...constraintLinks.notes,
-                ...(interfaceNote ? [interfaceNote] : []),
-              ].join(" · "),
-            }
-          : undefined,
-      });
+      this.post(loadMeshBytesMessage({ sourceFormat: format, stlBytes, metadata, regions, constraintLinks, interfaceNote }));
       if (provenance) {
         this.post({ type: "status", text: `Provenance: ${provenance.lines.join(" | ")}` });
       }

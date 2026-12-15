@@ -14,7 +14,10 @@ import type { OpOutcome } from "../../../cad/src/editOps";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
-import type { remeshMesh } from "../../../cad/src/meshioService";
+import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
+import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
+import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
+import type { CadFormat } from "../../../cad/src/fileRouter";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshResult } from "../../../cad/src/gmshService";
@@ -279,6 +282,70 @@ export function geometryMessage(args: {
       position: encodeBuffer(new Float32Array(p.position)),
       pointId: p.pointId,
     })),
+  };
+}
+
+/**
+ * The `stepPmi` post: dimension facts rendered to one-line texts, datum
+ * labels and counts passed through. A null/absent report (or an edited
+ * document, whose caller passes null) clears the list — the empty shape.
+ */
+export function stepPmiMessage(report: XcafPmiReport | null | undefined): Extract<HostToWebview, { type: "stepPmi" }> {
+  return {
+    type: "stepPmi",
+    dimensions: (report?.dimensions ?? []).map((d) => ({ text: formatPmiDimension(d) })),
+    datums: report?.datums ?? [],
+    datumCount: report?.datumCount ?? 0,
+    geometricToleranceCount: report?.geometricToleranceCount ?? 0,
+  };
+}
+
+/**
+ * The `loadMeshBytes` post for a meshio++ source: the STL boundary surface
+ * base64'd, metadata only when the source declares something, region
+ * assignment when correlation succeeded, and the hanging-node constraint
+ * summary (cad's one-liner plus notes plus any interface-drop note).
+ */
+export function loadMeshBytesMessage(args: {
+  sourceFormat: CadFormat;
+  stlBytes: Uint8Array;
+  metadata: MeshioMetadataSummary;
+  regions?: MeshioRegionAssignment;
+  constraintLinks?: MdpaConstraintLinks;
+  interfaceNote?: string;
+}): Extract<HostToWebview, { type: "loadMeshBytes" }> {
+  const { metadata } = args;
+  const hasMetadata =
+    metadata.regions.length > 0 ||
+    metadata.pointDataNames.length > 0 ||
+    metadata.cellDataNames.length > 0 ||
+    metadata.fieldDataNames.length > 0;
+  return {
+    type: "loadMeshBytes",
+    sourceFormat: args.sourceFormat,
+    dataBase64: Buffer.from(args.stlBytes).toString("base64"),
+    meshioMetadata: hasMetadata ? metadata : undefined,
+    regionAssignment: args.regions
+      ? {
+          regionNames: args.regions.regionNames,
+          triangleRegionIndex: encodeBuffer(args.regions.triangleRegion),
+        }
+      : undefined,
+    meshConstraints: args.constraintLinks
+      ? {
+          points: encodeBuffer(args.constraintLinks.points),
+          indices: encodeBuffer(args.constraintLinks.indices),
+          constraintCount: args.constraintLinks.constraintCount,
+          slaveCount: args.constraintLinks.slaveCount,
+          variables: args.constraintLinks.variables,
+          truncated: args.constraintLinks.truncated,
+          summary: [
+            mdpaConstraintSummary(args.constraintLinks),
+            ...args.constraintLinks.notes,
+            ...(args.interfaceNote ? [args.interfaceNote] : []),
+          ].join(" · "),
+        }
+      : undefined,
   };
 }
 

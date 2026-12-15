@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
+import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
+import type { MeshioMetadataSummary } from "../cad/src/meshioService";
 import type { BRepResult } from "../cad/src/occtService";
 import { DISPLAY_UNITS, UNIT_LABELS } from "../cad/src/lengthUnits";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
@@ -202,6 +205,59 @@ describe("geometryMessage / rebaseSketchEntities", () => {
       sketchEntities: [{ op: 4, faceIds: ["face-2"], edgeIds: [] }],
     });
     expect(msg.sketchEntities).toEqual([{ op: 4, faceIds: ["face-2"], edgeIds: [] }]);
+  });
+});
+
+describe("stepPmiMessage", () => {
+  it("clears the list for a missing report", () => {
+    expect(stepPmiMessage(null)).toEqual({ type: "stepPmi", dimensions: [], datums: [], datumCount: 0, geometricToleranceCount: 0 });
+    expect(stepPmiMessage(undefined)).toEqual(stepPmiMessage(null));
+  });
+
+  it("renders dimensions through cad's formatter and passes datums/counts through", () => {
+    const dim = { typeName: "LinearDimension", value: 12.5 } as unknown as XcafPmiReport["dimensions"][number];
+    const report = { dimensions: [dim], datums: ["A"], datumCount: 3, geometricToleranceCount: 2, labelsWalked: 9 } as XcafPmiReport;
+    const msg = stepPmiMessage(report);
+    expect(msg.dimensions).toEqual([{ text: formatPmiDimension(dim) }]);
+    expect(msg.datums).toEqual(["A"]);
+    expect(msg.datumCount).toBe(3);
+    expect(msg.geometricToleranceCount).toBe(2);
+  });
+});
+
+describe("loadMeshBytesMessage", () => {
+  const emptyMeta = { regions: [], pointDataNames: [], cellDataNames: [], fieldDataNames: [] } as unknown as MeshioMetadataSummary;
+  const stl = Buffer.from("solid x\nendsolid x\n");
+
+  it("omits empty metadata and absent regions/constraints", () => {
+    const msg = loadMeshBytesMessage({ sourceFormat: "vtk", stlBytes: stl, metadata: emptyMeta });
+    expect(msg).toMatchObject({ type: "loadMeshBytes", sourceFormat: "vtk", dataBase64: stl.toString("base64") });
+    expect(msg.meshioMetadata).toBeUndefined();
+    expect(msg.regionAssignment).toBeUndefined();
+    expect(msg.meshConstraints).toBeUndefined();
+  });
+
+  it("includes metadata when anything is declared and encodes regions", () => {
+    const metadata = { ...emptyMeta, regions: [{ name: "r", kind: "cell", numEntries: 2 }] } as unknown as MeshioMetadataSummary;
+    const msg = loadMeshBytesMessage({
+      sourceFormat: "med", stlBytes: stl, metadata,
+      regions: { regionNames: ["r"], triangleRegion: Int32Array.from([0, -1]) },
+    });
+    expect(msg.meshioMetadata).toEqual(metadata);
+    expect(msg.regionAssignment?.regionNames).toEqual(["r"]);
+    expect([...Buffer.from(msg.regionAssignment!.triangleRegionIndex, "base64")]).toEqual([...Buffer.from(Int32Array.from([0, -1]).buffer)]);
+  });
+
+  it("joins the constraint summary with notes and the interface note", () => {
+    const links = {
+      points: new Float32Array([0, 0, 0, 1, 0, 0]), indices: new Uint32Array([0, 1]),
+      constraintCount: 3, slaveCount: 1, variables: ["DISPLACEMENT"], truncated: 0, notes: ["n1"],
+      interfaceQuads: [],
+    } as unknown as MdpaConstraintLinks;
+    const msg = loadMeshBytesMessage({ sourceFormat: "mdpa", stlBytes: stl, metadata: emptyMeta, constraintLinks: links, interfaceNote: "note-x" });
+    expect(msg.meshConstraints?.summary).toBe([mdpaConstraintSummary(links), "n1", "note-x"].join(" · "));
+    expect(msg.meshConstraints?.constraintCount).toBe(3);
+    expect(msg.meshConstraints?.variables).toEqual(["DISPLACEMENT"]);
   });
 });
 
