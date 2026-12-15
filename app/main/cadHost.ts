@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runRebindPartsOnChange, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1184,30 +1184,24 @@ export class CadHost {
    */
   private loadModel(autoFit = true): void {
     if (!this.doc?.route) return;
-    const kind = loadRouteKind(this.doc.route);
-    if (kind === "three") {
-      this.post({ type: "loadUrl", url: toKkssUrl(this.doc.path), format: this.doc.route.format });
-    } else if (kind === "meshio") {
-      // handleMeshio owns the parts round trip for this route (it may
-      // auto-create Parts from region data) — keep currentParts in sync so an
-      // immediate Save doesn't flush a stale [] over what was just written.
-      void this.handleMeshio(this.doc.path, this.doc.route.format).then((parts) => {
-        this.currentParts = parts;
-      });
-    } else {
-      void this.handleBRep(
-        this.doc.path,
-        this.doc.route.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
-        // cad 2.5.0: a profile op may be authored on a named plane and carry
-        // no center/normal/up of its own — resolve against the current planes
-        // before every replay, or the kernel skips it (provider.loadModel).
+    runLoadModel({
+      postLoadUrl: (docPath, format) => this.post({ type: "loadUrl", url: toKkssUrl(docPath), format }),
+      handleMeshio: (format) => this.handleMeshio(this.doc!.path, format),
+      setCurrentParts: (parts) => { this.currentParts = parts; },
+      handleBRep: (ops, af) => this.handleBRep(
+        this.doc!.path,
+        this.doc!.route!.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
+        ops,
+        af
+      ),
+      // cad 2.5.0: a profile op may be authored on a named plane and carry
+      // no center/normal/up of its own — resolve against the current planes
+      // before every replay, or the kernel skips it (provider.loadModel).
+      planeResolvedTailOps: () =>
         resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
-        autoFit
-      ).then(async (outcome) => {
-        await this.autoCreateCsgColorParts(outcome?.csgColors);
-        await this.autoCreateStepLayerParts(outcome?.stepLayerFacts);
-      });
-    }
+      autoCreateCsg: (groups) => this.autoCreateCsgColorParts(groups),
+      autoCreateStepLayer: (facts) => this.autoCreateStepLayerParts(facts),
+    }, { route: this.doc.route, docPath: this.doc.path, autoFit });
   }
 
   /**
@@ -1225,19 +1219,18 @@ export class CadHost {
    */
   private async autoCreateCsgColorParts(groups: readonly CsgColorGroup[] | undefined): Promise<void> {
     const doc = this.doc;
-    if (!groups || groups.length === 0 || !doc) return;
-    try {
-      if (!shouldConsiderCsgColorParts(groups, replayTail(this.effectiveEdits(), this.currentBakedThrough).length, this.currentParts.length)) return;
-      if ((await readParts(doc.path)).length > 0) return;
-      const parts = buildPartsFromCsgColors(groups);
-      if (parts.length === 0) return;
-      this.currentParts = parts;
-      await writeParts(doc.path, parts);
-      this.post({ type: "parts", parts });
-      this.post({ type: "status", text: csgColorPartsNote(parts.length) });
-    } catch (err) {
-      this.post({ type: "status", text: `Could not create Parts from color(): ${(err as Error).message}` });
-    }
+    if (!doc) return;
+    await runAutoCreateCsgColorParts({
+      tailLength: () => replayTail(this.effectiveEdits(), this.currentBakedThrough).length,
+      currentPartsCount: () => this.currentParts.length,
+      readPartsOnDisk: () => readParts(doc.path),
+      applyParts: async (parts) => {
+        this.currentParts = parts;
+        await writeParts(doc.path, parts);
+        this.post({ type: "parts", parts });
+      },
+      postStatus: (text) => this.post({ type: "status", text }),
+    }, { groups });
   }
 
   /**
@@ -1252,20 +1245,18 @@ export class CadHost {
    */
   private async autoCreateStepLayerParts(report: XcafLayerFactsReport | null | undefined): Promise<void> {
     const doc = this.doc;
-    if (!report || (report.solids.length === 0 && report.faces.length === 0) || !doc) return;
-    try {
-      if (!shouldConsiderStepLayerParts(report, replayTail(this.effectiveEdits(), this.currentBakedThrough).length, this.currentParts.length)) return;
-      if ((await readParts(doc.path)).length > 0) return;
-      const { parts, warnings } = buildPartsFromXcafFacts(report, PALETTE);
-      if (parts.length === 0) return;
-      this.currentParts = parts;
-      await writeParts(doc.path, parts);
-      this.post({ type: "parts", parts });
-      for (const w of warnings) this.post({ type: "status", text: w });
-      this.post({ type: "status", text: xcafLayerPartsNote(parts.length, report.unmatchedShapes) });
-    } catch (err) {
-      this.post({ type: "status", text: `Could not create Parts from STEP layers/materials: ${(err as Error).message}` });
-    }
+    if (!doc) return;
+    await runAutoCreateStepLayerParts({
+      tailLength: () => replayTail(this.effectiveEdits(), this.currentBakedThrough).length,
+      currentPartsCount: () => this.currentParts.length,
+      readPartsOnDisk: () => readParts(doc.path),
+      applyParts: async (parts) => {
+        this.currentParts = parts;
+        await writeParts(doc.path, parts);
+        this.post({ type: "parts", parts });
+      },
+      postStatus: (text) => this.post({ type: "status", text }),
+    }, { report });
   }
 
   /**
@@ -1278,80 +1269,31 @@ export class CadHost {
   private async rebindPartsOnChange(previousOps: EditOp[], newOps: EditOp[]): Promise<void> {
     const doc = this.doc;
     if (!doc?.route || doc.route.strategy !== "occt") return;
-    if (this.currentParts.length === 0 && this.currentAnnotations.length === 0 && this.currentLayers.length === 0) return;
-    if (JSON.stringify(previousOps) === JSON.stringify(newOps)) return;
-    // Tier 0: both lists replay against the current (possibly baked) bytes,
-    // so both are tailed identically before the diff — otherwise a change
-    // confined to the already-baked prefix would trigger a pointless (and
-    // wrong, since the kernel never sees baked ops) replay.
-    const previousTail = replayTail(previousOps, this.currentBakedThrough);
-    const newTail = replayTail(newOps, this.currentBakedThrough);
-    if (JSON.stringify(previousTail) === JSON.stringify(newTail)) return;
     const epoch = this.epoch;
-    try {
-      const scadWarnings: string[] = [];
-      const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-      for (const w of scadWarnings) this.post({ type: "status", text: w });
-      const bytes = src.bytes;
-      const format = src.format as OcctSourceFormat;
-      // Rebind FIRST (cad 3.38.0): the geometric pass maps the stored pre-op ids onto the new
-      // state; stored selectors then re-resolve against it, so their new-state ids are never
-      // seen by the rebind (a rule's freshly added face would read as an unknown pre-op id and
-      // be dropped).
-      const result = await cadCompute.rebindPartsAcrossOps(
-        this.runtimePath,
-        bytes,
-        format,
-        previousTail,
-        newTail,
-        this.currentParts,
-        this.currentAnnotations,
-        this.currentLayers
-      );
-      if (epoch !== this.epoch) return; // document changed while replaying
-      // The provider detects "nothing to do" by reference identity on the
-      // returned array; structured clone across the worker RPC always yields a
-      // fresh one, so gate on the stats instead — which also skips the
-      // provider's own harmless-but-pointless write when every id mapped to
-      // itself. Parts and annotations are independent: either can change
-      // without the other (rebindPartsAcrossOps's own doc comment — same
-      // idMap, zero extra OCCT cost either way).
-      const partsChanged = result.stats.rebound > 0 || result.stats.dropped > 0;
-      const annotationsChanged =
-        result.annotationStats.rebound > 0 || result.annotationStats.dropped > 0;
-      const layersChanged = result.layerStats.rebound > 0 || result.layerStats.dropped > 0;
-      if (partsChanged) this.currentParts = result.parts;
-      if (annotationsChanged) this.currentAnnotations = result.annotations;
-      if (layersChanged) this.currentLayers = result.layers;
-      const selected = await cadCompute.resolvePartSelectors(
-        this.runtimePath,
-        bytes,
-        format,
-        newTail,
-        this.currentParts
-      );
-      if (epoch !== this.epoch) return;
-      // Reference identity can't survive the worker RPC — compare by value.
-      const selectorsChangedIds =
-        JSON.stringify(selected.parts) !== JSON.stringify(this.currentParts);
-      if (selectorsChangedIds) this.currentParts = selected.parts;
-      for (const warning of selected.warnings) this.post({ type: "status", text: warning });
-      if (partsChanged || selectorsChangedIds) {
-        await writeParts(doc.path, this.currentParts);
-        this.post({ type: "parts", parts: this.currentParts });
-      }
-      if (annotationsChanged) {
-        await writeAnnotations(doc.path, this.currentAnnotations);
-        this.post({ type: "annotations", annotations: this.currentAnnotations });
-      }
-      if (layersChanged) {
-        await writeLayers(doc.path, this.currentLayers, this.currentLayersNextId);
-        this.post({ type: "layers", layers: this.currentLayers, nextId: this.currentLayersNextId });
-      }
-    } catch (err) {
-      if (epoch !== this.epoch) return;
-      this.post({ type: "error", message: `Could not rebind entity ids: ${(err as Error).message}` });
-    }
+    await runRebindPartsOnChange({
+      readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+      rebind: (bytes, format, previousTail, newTail, parts, annotations, layers) =>
+        cadCompute.rebindPartsAcrossOps(this.runtimePath, bytes, format as OcctSourceFormat, previousTail, newTail, parts, annotations, layers),
+      resolveSelectors: (bytes, format, ops, parts) =>
+        cadCompute.resolvePartSelectors(this.runtimePath, bytes, format as OcctSourceFormat, ops, parts),
+      currentState: () => ({
+        parts: this.currentParts,
+        annotations: this.currentAnnotations,
+        layers: this.currentLayers,
+        layersNextId: this.currentLayersNextId,
+      }),
+      applyRebind: (change) => {
+        if (change.parts) this.currentParts = change.parts;
+        if (change.annotations) this.currentAnnotations = change.annotations;
+        if (change.layers) this.currentLayers = change.layers;
+      },
+      applySelectedParts: (parts) => { this.currentParts = parts; },
+      writeParts: (parts) => writeParts(doc.path, parts),
+      writeAnnotations: (annotations) => writeAnnotations(doc.path, annotations),
+      writeLayers: (layers, nextId) => writeLayers(doc.path, layers, nextId),
+      isCurrent: () => epoch === this.epoch,
+      post: (message) => this.post(message),
+    }, { previousOps, newOps, bakedThrough: this.currentBakedThrough });
   }
 
   // Port of provider.ts onDidReceiveMessage, branch for branch.

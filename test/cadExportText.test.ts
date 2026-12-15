@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CURVATURE_ROUTE_MESSAGE, curvatureMessage, draftMessage, printabilityMessage, SHEET_ROUTE_MESSAGE, sheetMessage, sketchConflictText, sketchSolveClean, sketchSolvedText, SYMMETRY_ROUTE_MESSAGE, symmetryMessage, TURNTABLE_DISCARDED_MESSAGE, TURNTABLE_SAME_PATH_MESSAGE, turntableDefaultPath, turntableExtensionOf, turntableFailedText, turntableSavedText, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, blankModelFailedText, compareSourceOf, DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE, DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE, loadPreprocessFailedText, partsEqualByJson, preprocessSavedText, runExportModel, runExportSheet, runExportSilhouette, runHandleBRep, runHandleMeshio, runHealPartSelectors, runLoadPreprocess, runMeshioOpsSaveFlow, runNewBlankModel, runSavePreprocess, savePreprocessDefaultPath, SHEET_SECTION_LAYER_NOTE, silhouetteTitleOf, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runCurvature, runDecomposeExport, runDecomposeSaveMacro, runDraft, runEntityFacts, runFitMeshToCad, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runPrintability, runPromoteToBrep, runRecordTurntable, runRepairMesh, runSheet, runSketchSolve, runSurfaceTool, runSymmetry, SURFACE_TOOL_CANCELLED_MESSAGE, SURFACE_TOOL_NOT_MESH_MESSAGE, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CURVATURE_ROUTE_MESSAGE, curvatureMessage, draftMessage, printabilityMessage, SHEET_ROUTE_MESSAGE, sheetMessage, sketchConflictText, sketchSolveClean, sketchSolvedText, SYMMETRY_ROUTE_MESSAGE, symmetryMessage, TURNTABLE_DISCARDED_MESSAGE, TURNTABLE_SAME_PATH_MESSAGE, turntableDefaultPath, turntableExtensionOf, turntableFailedText, turntableSavedText, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, blankModelFailedText, compareSourceOf, DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE, DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE, loadPreprocessFailedText, partsEqualByJson, preprocessSavedText, runExportModel, runExportSheet, runExportSilhouette, rebindStatsChanged, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runHandleBRep, runHandleMeshio, runHealPartSelectors, runLoadModel, runLoadPreprocess, runMeshioOpsSaveFlow, runNewBlankModel, runRebindPartsOnChange, runSavePreprocess, savePreprocessDefaultPath, SHEET_SECTION_LAYER_NOTE, silhouetteTitleOf, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runCurvature, runDecomposeExport, runDecomposeSaveMacro, runDraft, runEntityFacts, runFitMeshToCad, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runPrintability, runPromoteToBrep, runRecordTurntable, runRepairMesh, runSheet, runSketchSolve, runSurfaceTool, runSymmetry, SURFACE_TOOL_CANCELLED_MESSAGE, SURFACE_TOOL_NOT_MESH_MESSAGE, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -2857,6 +2857,107 @@ describe("document load pipelines (runHandleBRep / runHandleMeshio)", () => {
     const stale = { ...deps, readExistingParts: async () => [{ name: "keep" }], isCurrent: () => false };
     const staleParts = await runHandleMeshio(stale as never, { format: "vtk" as never });
     expect(staleParts).toEqual([]);
+  });
+});
+
+describe("load dispatch + Parts auto-create + rebind", () => {
+  it("runLoadModel dispatches three/meshio/brep routes", async () => {
+    const events: string[] = [];
+    const deps = {
+      postLoadUrl: (p: string, f: string) => { events.push(`url:${p}:${f}`); },
+      handleMeshio: async (f: string) => { events.push(`meshio:${f}`); return [{ name: "P" }]; },
+      setCurrentParts: (parts: unknown[]) => { events.push(`setParts:${parts.length}`); },
+      handleBRep: async () => { events.push("brep"); return { csgColors: [{ name: "c" }], stepLayerFacts: null }; },
+      planeResolvedTailOps: () => { events.push("tail"); return []; },
+      autoCreateCsg: async (g: unknown) => { events.push(`csg:${JSON.stringify(g)}`); },
+      autoCreateStepLayer: async () => { events.push("layers"); },
+    };
+    runLoadModel(deps as never, { route: routeFile("/m/case.3mf")!, docPath: "/m/case.3mf" });
+    expect(events).toEqual(["url:/m/case.3mf:3mf"]);
+
+    events.length = 0;
+    runLoadModel(deps as never, { route: routeFile("/m/case.vtk")!, docPath: "/m/case.vtk" });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(events).toEqual(["meshio:vtk", "setParts:1"]);
+
+    events.length = 0;
+    runLoadModel(deps as never, { route: routeFile("/m/case.stp")!, docPath: "/m/case.stp", autoFit: false });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(events).toEqual(["tail", "brep", 'csg:[{"name":"c"}]', "layers"]);
+  });
+
+  it("auto-create csg: guards (tail non-empty, parts exist on disk) and happy path", async () => {
+    const applied: unknown[] = [];
+    const statuses: string[] = [];
+    const base = {
+      tailLength: () => 0,
+      currentPartsCount: () => 0,
+      readPartsOnDisk: async () => [],
+      applyParts: async (p: unknown) => { applied.push(p); },
+      postStatus: (t: string) => { statuses.push(t); },
+    };
+    const groups = [{ color: "#ff0000", solidIds: ["solid-0"] }] as never;
+    await runAutoCreateCsgColorParts(base as never, { groups });
+    expect(applied).toHaveLength(1);
+    expect(statuses).toHaveLength(1);
+
+    applied.length = 0; statuses.length = 0;
+    await runAutoCreateCsgColorParts({ ...base, tailLength: () => 2 } as never, { groups });
+    expect(applied).toEqual([]);
+
+    await runAutoCreateCsgColorParts(base as never, { groups: undefined });
+    expect(applied).toEqual([]);
+  });
+
+  it("auto-create step layers: empty report and on-disk parts both skip", async () => {
+    const applied: unknown[] = [];
+    const base = {
+      tailLength: () => 0,
+      currentPartsCount: () => 0,
+      readPartsOnDisk: async () => [],
+      applyParts: async (p: unknown) => { applied.push(p); },
+      postStatus: () => {},
+    };
+    await runAutoCreateStepLayerParts(base as never, { report: { solids: [], faces: [] } as never });
+    expect(applied).toEqual([]);
+    await runAutoCreateStepLayerParts({ ...base, readPartsOnDisk: async () => [{ name: "x" }] } as never, {
+      report: { solids: [{ id: "s" }], faces: [], unmatchedShapes: 0 } as never,
+    });
+    expect(applied).toEqual([]);
+  });
+
+  it("rebind: stats gate, selector pass, per-family persists; no-op tails skip the kernel", async () => {
+    expect(rebindStatsChanged({ rebound: 1, dropped: 0 })).toBe(true);
+    expect(rebindStatsChanged({ rebound: 0, dropped: 0 })).toBe(false);
+
+    const events: string[] = [];
+    const posts: Array<{ type: string }> = [];
+    let state = { parts: [{ name: "P" }] as never[], annotations: [] as never[], layers: [] as never[], layersNextId: 3 };
+    const deps = {
+      readOcctSource: async (w: string[]) => { w.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      rebind: async () => ({
+        parts: [{ name: "P2" }], annotations: [], layers: [],
+        stats: { rebound: 1, dropped: 0 }, annotationStats: { rebound: 0, dropped: 0 }, layerStats: { rebound: 0, dropped: 0 },
+      }),
+      resolveSelectors: async () => ({ parts: [{ name: "P2" }], warnings: ["sel-warn"] }),
+      currentState: () => state,
+      applyRebind: (change: { parts?: unknown[] }) => { if (change.parts) state = { ...state, parts: change.parts as never[] }; },
+      applySelectedParts: (parts: unknown[]) => { state = { ...state, parts: parts as never[] }; },
+      writeParts: async () => { events.push("writeParts"); },
+      writeAnnotations: async () => { events.push("writeAnnotations"); },
+      writeLayers: async () => { events.push("writeLayers"); },
+      isCurrent: () => true,
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    const op = (n: string) => ({ op: n }) as never;
+    await runRebindPartsOnChange(deps as never, { previousOps: [op("a")], newOps: [op("b")], bakedThrough: 0 });
+    expect(events).toEqual(["writeParts"]);
+    expect(posts.map((p) => p.type)).toEqual(["status", "status", "parts"]);
+
+    events.length = 0; posts.length = 0;
+    await runRebindPartsOnChange(deps as never, { previousOps: [op("a")], newOps: [op("a")], bakedThrough: 0 });
+    expect(events).toEqual([]);
+    expect(posts).toEqual([]);
   });
 });
 

@@ -18,11 +18,23 @@ import type { TreeNode } from "../../../cad/src/protocol";
 import type { cadCompute } from "../cadComputeClient";
 import { rebaseOpOutcomes } from "../cadOpOutcomes";
 import {
-  applyInterfaceDrop, geometryMessage, loadMeshBytesMessage, meshioPartsOutcome,
+  applyInterfaceDrop, geometryMessage, loadMeshBytesMessage, meshioPartsOutcome, partsEqualByJson,
   rebaseSketchEntities, stepFaceColoursAction, stepPmiMessage,
 } from "./cadExportText";
-import type { CsgColorGroup } from "../../../cad/src/csgColorParts";
-import type { XcafLayerFactsReport } from "../../../cad/src/xcafLayerParts";
+import {
+  buildPartsFromCsgColors, csgColorPartsNote,
+  type CsgColorGroup,
+} from "../../../cad/src/csgColorParts";
+import {
+  buildPartsFromXcafFacts, xcafLayerPartsNote,
+  type XcafLayerFactsReport,
+} from "../../../cad/src/xcafLayerParts";
+import { PALETTE } from "../../../cad/src/webview/partsModel";
+import { replayTail } from "../../../cad/src/editsSidecar";
+import { loadRouteKind } from "./cadConfigState";
+import {
+  shouldConsiderCsgColorParts, shouldConsiderStepLayerParts,
+} from "./cadExportText";
 
 /** What the B-rep load hands back: base-shape colour groups + STEP layer facts. */
 export interface HandleBRepFacts {
@@ -293,3 +305,199 @@ export async function runHandleMeshio(
     return [];
   }
 }
+
+/** Effects of the load dispatch, injected (cadHost owns session state). */
+export interface LoadModelDeps {
+  postLoadUrl: (docPath: string, format: CadFormat) => void;
+  handleMeshio: (format: CadFormat) => Promise<Part[]>;
+  setCurrentParts: (parts: Part[]) => void;
+  handleBRep: (ops: EditOp[], autoFit: boolean) => Promise<HandleBRepFacts | undefined>;
+  planeResolvedTailOps: () => EditOp[];
+  autoCreateCsg: (groups: readonly CsgColorGroup[] | undefined) => Promise<void>;
+  autoCreateStepLayer: (facts: XcafLayerFactsReport | null | undefined) => Promise<void>;
+}
+
+/**
+ * The load dispatch (extracted from cadHost's loadModel): three.js formats
+ * post a loadUrl for the webview's own loader; meshio formats run the
+ * boundary pipeline (which owns the parts round trip — keep currentParts
+ * in sync so an immediate Save doesn't flush a stale [] over it); B-rep
+ * formats tessellate with the plane-resolved tail, then chain the
+ * colour/layer Parts auto-creation onto the outcome. Fire-and-forget, as
+ * the original was.
+ */
+export function runLoadModel(
+  deps: LoadModelDeps,
+  args: { route: FileRoute; docPath: string; autoFit?: boolean },
+): void {
+  const kind = loadRouteKind(args.route);
+  if (kind === "three") {
+    deps.postLoadUrl(args.docPath, args.route.format);
+  } else if (kind === "meshio") {
+    void deps.handleMeshio(args.route.format).then((parts) => {
+      deps.setCurrentParts(parts);
+    });
+  } else {
+    void deps.handleBRep(deps.planeResolvedTailOps(), args.autoFit ?? true).then(async (outcome) => {
+      await deps.autoCreateCsg(outcome?.csgColors);
+      await deps.autoCreateStepLayer(outcome?.stepLayerFacts);
+    });
+  }
+}
+
+/** Effects shared by the two Parts auto-creations, injected. */
+export interface AutoCreatePartsDeps {
+  tailLength: () => number;
+  currentPartsCount: () => number;
+  readPartsOnDisk: () => Promise<Part[]>;
+  applyParts: (parts: Part[]) => Promise<void>;
+  postStatus: (text: string) => void;
+}
+
+/**
+ * `color()` → Parts (extracted from cadHost's autoCreateCsgColorParts):
+ * only with an edit-free replay tail (colours describe a base the user has
+ * since reshaped otherwise) and no Parts yet — an authored grouping always
+ * wins. Failures post a status line; they never fail the load.
+ */
+export async function runAutoCreateCsgColorParts(
+  deps: AutoCreatePartsDeps,
+  args: { groups: readonly CsgColorGroup[] | undefined },
+): Promise<void> {
+  if (!args.groups || args.groups.length === 0) return;
+  try {
+    if (!shouldConsiderCsgColorParts(args.groups, deps.tailLength(), deps.currentPartsCount())) return;
+    if ((await deps.readPartsOnDisk()).length > 0) return;
+    const parts = buildPartsFromCsgColors(args.groups);
+    if (parts.length === 0) return;
+    await deps.applyParts(parts);
+    deps.postStatus(csgColorPartsNote(parts.length));
+  } catch (err) {
+    deps.postStatus(`Could not create Parts from color(): ${(err as Error).message}`);
+  }
+}
+
+/**
+ * STEP layers/materials → Parts (extracted from cadHost's
+ * autoCreateStepLayerParts), the `color()` twin: same guards, because the
+ * facts name base solids/faces a replayed op could renumber. Builder
+ * warnings (density disagreements) ride the status line.
+ */
+export async function runAutoCreateStepLayerParts(
+  deps: AutoCreatePartsDeps,
+  args: { report: XcafLayerFactsReport | null | undefined },
+): Promise<void> {
+  const { report } = args;
+  if (!report || (report.solids.length === 0 && report.faces.length === 0)) return;
+  try {
+    if (!shouldConsiderStepLayerParts(report, deps.tailLength(), deps.currentPartsCount())) return;
+    if ((await deps.readPartsOnDisk()).length > 0) return;
+    const { parts, warnings } = buildPartsFromXcafFacts(report, PALETTE);
+    if (parts.length === 0) return;
+    await deps.applyParts(parts);
+    for (const w of warnings) deps.postStatus(w);
+    deps.postStatus(xcafLayerPartsNote(parts.length, report.unmatchedShapes));
+  } catch (err) {
+    deps.postStatus(`Could not create Parts from STEP layers/materials: ${(err as Error).message}`);
+  }
+}
+
+/** Whether a rebind stats block reports any movement (rebound or dropped ids). */
+export function rebindStatsChanged(stats: { rebound: number; dropped: number }): boolean {
+  return stats.rebound > 0 || stats.dropped > 0;
+}
+
+type RebindResult = Awaited<ReturnType<typeof cadCompute.rebindPartsAcrossOps>>;
+
+/** Effects of the op-change rebind, injected (cadHost owns the sidecars). */
+export interface RebindPartsDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  rebind: (
+    bytes: Uint8Array, format: string, previousTail: EditOp[], newTail: EditOp[],
+    parts: Part[], annotations: RebindResult["annotations"], layers: RebindResult["layers"],
+  ) => Promise<RebindResult>;
+  resolveSelectors: (
+    bytes: Uint8Array, format: string, ops: EditOp[], parts: Part[],
+  ) => Promise<{ parts: Part[]; warnings: string[] }>;
+  currentState: () => {
+    parts: Part[];
+    annotations: RebindResult["annotations"];
+    layers: RebindResult["layers"];
+    layersNextId: number;
+  };
+  applyRebind: (change: {
+    parts?: Part[];
+    annotations?: RebindResult["annotations"];
+    layers?: RebindResult["layers"];
+  }) => void;
+  applySelectedParts: (parts: Part[]) => void;
+  writeParts: (parts: Part[]) => Promise<void>;
+  writeAnnotations: (annotations: RebindResult["annotations"]) => Promise<void>;
+  writeLayers: (layers: RebindResult["layers"], nextId: number) => Promise<void>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * Best-effort entity-id rebinding after ANY op-stack change (extracted
+ * from cadHost's rebindPartsOnChange): both lists replay against the
+ * current (possibly baked) bytes, so both are tailed identically before
+ * the diff. Rebind first (the geometric pass), then stored selectors
+ * re-resolve against the new state. Persists are immediate — not
+ * debounced — and each changed family (parts/annotations/layers, which
+ * are independent) is written and posted separately.
+ */
+export async function runRebindPartsOnChange(
+  deps: RebindPartsDeps,
+  args: { previousOps: EditOp[]; newOps: EditOp[]; bakedThrough: number },
+): Promise<void> {
+  const state = deps.currentState();
+  if (state.parts.length === 0 && state.annotations.length === 0 && state.layers.length === 0) return;
+  if (JSON.stringify(args.previousOps) === JSON.stringify(args.newOps)) return;
+  const previousTail = replayTail(args.previousOps, args.bakedThrough);
+  const newTail = replayTail(args.newOps, args.bakedThrough);
+  if (JSON.stringify(previousTail) === JSON.stringify(newTail)) return;
+  try {
+    const scadWarnings: string[] = [];
+    const src = await deps.readOcctSource(scadWarnings);
+    for (const w of scadWarnings) deps.post({ type: "status", text: w });
+    const bytes = src.bytes;
+    const format = src.format;
+    const result = await deps.rebind(bytes, format, previousTail, newTail, state.parts, state.annotations, state.layers);
+    if (!deps.isCurrent()) return; // document changed while replaying
+    // The provider detects "nothing to do" by reference identity on the
+    // returned array; structured clone across the worker RPC always yields
+    // a fresh one, so gate on the stats instead.
+    const partsChanged = rebindStatsChanged(result.stats);
+    const annotationsChanged = rebindStatsChanged(result.annotationStats);
+    const layersChanged = rebindStatsChanged(result.layerStats);
+    deps.applyRebind({
+      ...(partsChanged ? { parts: result.parts } : {}),
+      ...(annotationsChanged ? { annotations: result.annotations } : {}),
+      ...(layersChanged ? { layers: result.layers } : {}),
+    });
+    const selected = await deps.resolveSelectors(bytes, format, newTail, deps.currentState().parts);
+    if (!deps.isCurrent()) return;
+    // Reference identity can't survive the worker RPC — compare by value.
+    const selectorsChangedIds = !partsEqualByJson(selected.parts, deps.currentState().parts);
+    if (selectorsChangedIds) deps.applySelectedParts(selected.parts);
+    for (const warning of selected.warnings) deps.post({ type: "status", text: warning });
+    const now = deps.currentState();
+    if (partsChanged || selectorsChangedIds) {
+      await deps.writeParts(now.parts);
+      deps.post({ type: "parts", parts: now.parts });
+    }
+    if (annotationsChanged) {
+      await deps.writeAnnotations(now.annotations);
+      deps.post({ type: "annotations", annotations: now.annotations });
+    }
+    if (layersChanged) {
+      await deps.writeLayers(now.layers, now.layersNextId);
+      deps.post({ type: "layers", layers: now.layers, nextId: now.layersNextId });
+    }
+  } catch (err) {
+    if (!deps.isCurrent()) return;
+    deps.post({ type: "error", message: `Could not rebind entity ids: ${(err as Error).message}` });
+  }
+}
+
