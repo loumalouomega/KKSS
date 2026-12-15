@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2647,60 +2647,37 @@ export class CadHost {
         if (refusal) throw new Error(refusal);
         await this.assertRemeshTargetsAbsent(savePath);
         await runOwnedJob({ ownerId: doc.path, requestId: msg.requestId, label: "MMG remesh" }, async () => {
-          const assertJobActive = () => {
-            const state = jobStatus(doc.path, msg.requestId)?.state;
-            if (state === "cancelling" || state === "cancelled") {
-              throw new Error(`CAD job ${msg.requestId} was cancelled.`);
-            }
-          };
-          const warnings: string[] = [];
-          let bytes: Uint8Array;
-          let format: string;
-          let name: string | undefined;
-          let companions: MeshioCompanion[] | undefined;
-          // cad 3.21.0: adapting to a field reads the source mesh's result
-          // fields, so a freshly generated mesh (which carries none) is refused
-          // with the submodule's own wording rather than rebuilt fieldless.
-          if (options.adaptField && msg.source === "generated") {
-            throw new Error(
-              "Adapting to a field needs the original FE mesh file — a freshly generated mesh carries no result fields"
-            );
-          }
-          if (msg.source === "generated") {
-            const input = await this.resolveMeshInput(msg.stl);
-            if (!input) throw new Error("No geometry to generate a mesh from");
-            const resolved = await this.resolveMeshPartsAndOptions(input, msg.meshOptions);
-            const generated = await cadCompute.generateMesh(this.runtimePath, input, resolved.options, resolved.parts);
-            bytes = Buffer.from(generated.mshText, "utf8");
-            format = "gmsh";
-            warnings.push(...(generated.warnings ?? []));
-          } else {
-            if (!doc.route || doc.route.strategy !== "meshio" || doc.route.format === "openfoam") {
-              throw new Error("File mode requires a meshio-readable triangle/tetra FE mesh");
-            }
-            bytes = await fs.readFile(doc.path);
-            name = path.basename(doc.path);
-            format = doc.route.format;
-            companions = await this.resolveMeshioCompanions(doc.path, format, bytes);
-            if (replayTail(this.effectiveEdits(), this.currentBakedThrough).length) {
-              warnings.push(
-                "File mode remeshes the original FE mesh; display edits are not baked in. Use generated mode for edited geometry."
-              );
-            }
-          }
-          const result = await cadCompute.remeshMesh(this.runtimePath, bytes, format, options, name, companions);
-          const boundary = await cadCompute.convertToStlBoundaryWithRegions(result.bytes, "med");
-          const built = boundary.regions
-            ? await cadCompute.buildPartsFromMeshioRegions(boundary.stlBytes, boundary.regions)
-            : [];
-          const rebound = remeshedParts(built, this.currentParts, result.regionNames);
-          assertJobActive();
-          // Remeshing can take minutes. Recheck after it, so a file created
-          // while the worker ran is not mistaken for our unused save path.
-          await this.assertRemeshTargetsAbsent(savePath);
-          await fs.writeFile(savePath, result.bytes);
-          await writeParts(savePath, rebound.parts);
-          this.post(remeshResultMessage(msg.requestId, result, savePath, [...warnings, ...result.warnings, ...rebound.warnings]));
+          await runRemeshJobBody({
+            resolveMeshInput: () => this.resolveMeshInput(msg.stl),
+            resolveMeshPartsAndOptions: (input) => this.resolveMeshPartsAndOptions(input, msg.meshOptions),
+            generateMesh: (input, options, parts) => cadCompute.generateMesh(this.runtimePath, input, options, parts),
+            readSourceFile: (file) => fs.readFile(file),
+            resolveCompanions: (file, format, bytes) => this.resolveMeshioCompanions(file, format, bytes),
+            remeshMesh: (bytes, format, options, name, companions) =>
+              cadCompute.remeshMesh(this.runtimePath, bytes, format, options, name, companions),
+            convertBoundary: (bytes, format) => cadCompute.convertToStlBoundaryWithRegions(bytes, format),
+            buildParts: (stlBytes, regions) => cadCompute.buildPartsFromMeshioRegions(stlBytes, regions),
+            assertJobActive: () => {
+              const state = jobStatus(doc.path, msg.requestId)?.state;
+              if (state === "cancelling" || state === "cancelled") {
+                throw new Error(`CAD job ${msg.requestId} was cancelled.`);
+              }
+            },
+            assertTargetsAbsent: (pathToCheck) => this.assertRemeshTargetsAbsent(pathToCheck),
+            writeFile: (file, bytes) => fs.writeFile(file, bytes),
+            writeParts: (pathToWrite, parts) => writeParts(pathToWrite, parts),
+            post: (message) => this.post(message),
+          }, {
+            requestId: msg.requestId,
+            source: msg.source,
+            options,
+            meshOptions: msg.meshOptions,
+            savePath,
+            docPath: doc.path,
+            route: doc.route,
+            hasUnbakedEdits: replayTail(this.effectiveEdits(), this.currentBakedThrough).length > 0,
+            currentParts: this.currentParts,
+          });
         });
       } catch (err) {
         this.post({ type: "remeshError", requestId: msg.requestId, message: (err as Error).message });

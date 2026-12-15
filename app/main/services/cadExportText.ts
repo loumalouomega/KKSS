@@ -15,7 +15,9 @@ import type { OpOutcome } from "../../../cad/src/editOps";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
-import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
+import type { remeshMesh, MeshioCompanion, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
+import { remeshedParts } from "../../../cad/src/mmgParts";
+import type { MmgOptions } from "../../../cad/src/mmgOptions";
 import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
 import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCadLevels";
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
@@ -1152,6 +1154,101 @@ export async function runMeshingSweepBody(
     },
   );
   return { outcome, warnings, outputDir: args.outputDir ?? null };
+}
+
+export const REMESH_ADAPT_GENERATED_MESSAGE =
+  "Adapting to a field needs the original FE mesh file — a freshly generated mesh carries no result fields";
+export const REMESH_FILE_MODE_MESSAGE = "File mode requires a meshio-readable triangle/tetra FE mesh";
+export const REMESH_NO_GEOMETRY_MESSAGE = "No geometry to generate a mesh from";
+export const REMESH_UNBAKED_WARNING =
+  "File mode remeshes the original FE mesh; display edits are not baked in. Use generated mode for edited geometry.";
+
+/** File-mode remesh needs a meshio-readable FE document (OpenFOAM excluded). */
+export function remeshFileModeRefusal(route: FileRoute | undefined): string | null {
+  return !route || route.strategy !== "meshio" || route.format === "openfoam" ? REMESH_FILE_MODE_MESSAGE : null;
+}
+
+/** Effects of one remesh job body, injected (cadHost wires the real ones). */
+export interface RemeshJobBodyDeps {
+  resolveMeshInput: () => Promise<MeshGenerationInput | undefined>;
+  resolveMeshPartsAndOptions: (input: MeshGenerationInput) => Promise<{ parts: Part[]; options: MeshOptions }>;
+  generateMesh: (input: MeshGenerationInput, options: MeshOptions, parts: Part[]) => Promise<MeshResult>;
+  readSourceFile: (file: string) => Promise<Uint8Array>;
+  resolveCompanions: (file: string, format: string, bytes: Uint8Array) => Promise<MeshioCompanion[] | undefined>;
+  remeshMesh: (
+    bytes: Uint8Array, format: string, options: MmgOptions, name?: string, companions?: readonly MeshioCompanion[],
+  ) => Promise<RemeshOutcome>;
+  convertBoundary: (bytes: Uint8Array, format: string) => Promise<{ stlBytes: Uint8Array; regions?: MeshioRegionAssignment }>;
+  buildParts: (stlBytes: Uint8Array, regions: MeshioRegionAssignment) => Promise<Part[]>;
+  assertJobActive: () => void;
+  assertTargetsAbsent: (savePath: string) => Promise<void>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  writeParts: (savePath: string, parts: Part[]) => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * The remesh job body (inside cadHost's runOwnedJob): adapt-field/generated
+ * and file-mode route refusals keep the submodule wording, generated mode
+ * freshly meshes the edited geometry, file mode reads the original FE
+ * bytes (+ companions) with the not-baked warning when edits are unbaked,
+ * then MMG → region Parts rebind → recheck targets absent → write mesh +
+ * sidecar → post. Dialog, options validation and error/settled posts stay
+ * with the caller.
+ */
+export async function runRemeshJobBody(
+  deps: RemeshJobBodyDeps,
+  args: {
+    requestId: string;
+    source: "file" | "generated";
+    options: MmgOptions;
+    meshOptions?: MeshOptions;
+    savePath: string;
+    docPath: string;
+    route: FileRoute | undefined;
+    hasUnbakedEdits: boolean;
+    currentParts: Part[];
+  },
+): Promise<void> {
+  const warnings: string[] = [];
+  let bytes: Uint8Array;
+  let format: string;
+  let name: string | undefined;
+  let companions: MeshioCompanion[] | undefined;
+  // cad 3.21.0: adapting to a field reads the source mesh's result fields,
+  // so a freshly generated mesh (which carries none) is refused with the
+  // submodule's own wording rather than rebuilt fieldless.
+  if (args.options.adaptField && args.source === "generated") {
+    throw new Error(REMESH_ADAPT_GENERATED_MESSAGE);
+  }
+  if (args.source === "generated") {
+    const input = await deps.resolveMeshInput();
+    if (!input) throw new Error(REMESH_NO_GEOMETRY_MESSAGE);
+    const resolved = await deps.resolveMeshPartsAndOptions(input);
+    const generated = await deps.generateMesh(input, resolved.options, resolved.parts);
+    bytes = Buffer.from(generated.mshText, "utf8");
+    format = "gmsh";
+    warnings.push(...(generated.warnings ?? []));
+  } else {
+    const refusal = remeshFileModeRefusal(args.route);
+    if (refusal) throw new Error(refusal);
+    bytes = await deps.readSourceFile(args.docPath);
+    name = path.basename(args.docPath);
+    format = args.route!.format;
+    companions = await deps.resolveCompanions(args.docPath, format, bytes);
+    if (args.hasUnbakedEdits) warnings.push(REMESH_UNBAKED_WARNING);
+  }
+  const result = await deps.remeshMesh(bytes, format, args.options, name, companions);
+  const boundary = await deps.convertBoundary(result.bytes, "med");
+  const built = boundary.regions ? await deps.buildParts(boundary.stlBytes, boundary.regions) : [];
+  const rebound = remeshedParts(built, args.currentParts, result.regionNames);
+  deps.assertJobActive();
+  // Remeshing can take minutes. Recheck after it, so a file created while
+  // the worker ran is not mistaken for our unused save path.
+  await deps.assertTargetsAbsent(args.savePath);
+  await deps.writeFile(args.savePath, result.bytes);
+  await deps.writeParts(args.savePath, rebound.parts);
+  deps.post(remeshResultMessage(args.requestId, result, args.savePath, [...warnings, ...result.warnings, ...rebound.warnings]));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

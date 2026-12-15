@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -882,6 +882,86 @@ describe("runMeshingSweepBody", () => {
 
   it("formats the per-run status line", () => {
     expect(sweepRunStartText(0, 2.5, 4)).toBe("Sweep: meshing at size 2.5 (1/4)…");
+  });
+});
+
+describe("runRemeshJobBody", () => {
+  const meshResult = {
+    positions: new Float32Array(), indices: new Uint32Array(), edges: new Uint32Array(),
+    elementGroups: [], nodeCount: 1, elementCount: 1, mshText: "MSH", engineUsed: "gmsh", warnings: ["gen-warn"], conformalApplied: false,
+  } as unknown as MeshResult;
+
+  function fakeRemeshDeps(over: Partial<RemeshJobBodyDeps> = {}) {
+    const events: string[] = [];
+    let posted: { type: string; warnings?: string[]; written?: string } | undefined;
+    const deps: RemeshJobBodyDeps = {
+      resolveMeshInput: async () => { events.push("input"); return { kind: "brep" } as never; },
+      resolveMeshPartsAndOptions: async () => { events.push("parts"); return { parts: [], options: {} as never }; },
+      generateMesh: async () => { events.push("generate"); return meshResult; },
+      readSourceFile: async () => { events.push("read"); return Buffer.from("FE"); },
+      resolveCompanions: async () => { events.push("companions"); return undefined; },
+      remeshMesh: async (_b, format) => {
+        events.push(`remesh:${format}`);
+        return { bytes: Buffer.from("MED"), warnings: ["rw"], regionNames: ["A"], report: { nodes: 1 } } as never;
+      },
+      convertBoundary: async () => { events.push("convert"); return { stlBytes: Buffer.from("STL") }; },
+      buildParts: async () => { events.push("buildParts"); return []; },
+      assertJobActive: () => { events.push("assertActive"); },
+      assertTargetsAbsent: async () => { events.push("assertAbsent"); },
+      writeFile: async (p) => { events.push(`write:${p}`); },
+      writeParts: async (p) => { events.push(`writeParts:${p}`); },
+      post: (m) => { events.push(`post:${m.type}`); posted = m as never; },
+      ...over,
+    };
+    return { deps, events, posted: () => posted };
+  }
+
+  const baseArgs = {
+    requestId: "r1", options: {} as never, savePath: "/out/case-remeshed.med",
+    docPath: "/models/case.med", route: routeFile("/models/case.med"),
+    hasUnbakedEdits: false, currentParts: [],
+  };
+
+  it("generated mode: resolve → generate → remesh as gmsh → write → post with merged warnings", async () => {
+    const { deps, events, posted } = fakeRemeshDeps();
+    await runRemeshJobBody(deps, { ...baseArgs, source: "generated" });
+    expect(events).toEqual([
+      "input", "parts", "generate", "remesh:gmsh", "convert",
+      "assertActive", "assertAbsent", "write:/out/case-remeshed.med",
+      "writeParts:/out/case-remeshed.med", "post:remeshResult",
+    ]);
+    // remeshedParts also warns that region A has no boundary facet Part.
+    expect(posted()?.warnings?.slice(0, 2)).toEqual(["gen-warn", "rw"]);
+    expect(posted()?.warnings?.[2]).toContain("survives in the mesh");
+    expect(posted()?.written).toBe("/out/case-remeshed.med");
+  });
+
+  it("file mode: reads the FE bytes with its route format and warns when edits are unbaked", async () => {
+    const { deps, events, posted } = fakeRemeshDeps();
+    await runRemeshJobBody(deps, { ...baseArgs, source: "file", hasUnbakedEdits: true });
+    expect(events.slice(0, 3)).toEqual(["read", "companions", `remesh:${baseArgs.route!.format}`]);
+    expect(posted()?.warnings?.slice(0, 2)).toEqual([REMESH_UNBAKED_WARNING, "rw"]);
+  });
+
+  it("adaptField on a generated mesh is refused before anything resolves", async () => {
+    const { deps, events } = fakeRemeshDeps();
+    await expect(runRemeshJobBody(deps, {
+      ...baseArgs, source: "generated", options: { adaptField: "stress" } as never,
+    })).rejects.toThrow(REMESH_ADAPT_GENERATED_MESSAGE);
+    expect(events).toEqual([]);
+  });
+
+  it("file mode on a non-meshio route is refused before reading", async () => {
+    const { deps, events } = fakeRemeshDeps();
+    await expect(runRemeshJobBody(deps, { ...baseArgs, source: "file", route: undefined }))
+      .rejects.toThrow(REMESH_FILE_MODE_MESSAGE);
+    expect(events).toEqual([]);
+  });
+
+  it("remeshFileModeRefusal keeps the meshio-only gate (OpenFOAM excluded)", () => {
+    expect(remeshFileModeRefusal(routeFile("/models/case.med"))).toBeNull();
+    expect(remeshFileModeRefusal(routeFile("/models/case.stp"))).toBe(REMESH_FILE_MODE_MESSAGE);
+    expect(remeshFileModeRefusal(undefined)).toBe(REMESH_FILE_MODE_MESSAGE);
   });
 });
 
