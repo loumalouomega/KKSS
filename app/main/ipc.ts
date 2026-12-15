@@ -562,6 +562,17 @@ export type ChatToWebview =
   | { type: "conversations"; conversations: ChatConversationInfo[]; activeId: string };
 
 /** Static facts sent to the About window once its page has loaded. */
+export interface ShortcutsInit {
+  /** Every accelerator in the built application menu, grouped by top-level menu. */
+  rows: { group: string; label: string; accelerator: string }[];
+  problems: { code: string; id?: string; value?: string; otherId?: string; detail?: string }[];
+  keybindingsPath: string;
+}
+
+export type ShortcutsToHost =
+  | { type: "openKeybindings" }
+  | { type: "close" };
+
 export interface AboutInit {
   version: string;
   author: string;

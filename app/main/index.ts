@@ -43,6 +43,8 @@ import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./servi
 import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
+import { configureShortcutsWindow } from "./services/shortcutsWindow";
+import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
 import { configureAppearance, windowBackground } from "./services/appearance";
@@ -1936,6 +1938,29 @@ app.whenReady().then(() => {
   configureAbout(__dirname);
   configureWhatsNew(__dirname);
   configureLicense(__dirname);
+  // User keybindings (roadmap item 15): validated once at startup; problems
+  // are reported after notifications exist, and listed in the window itself.
+  const keybindingsPath = path.join(app.getPath("userData"), "keybindings.json");
+  let keybindingOverrides: Record<string, string> = {};
+  let keybindingProblems: KeybindingProblem[] = [];
+  try {
+    const parsed = parseKeybindings(fsSync.readFileSync(keybindingsPath, "utf8"));
+    keybindingOverrides = parsed.overrides;
+    keybindingProblems = parsed.problems;
+  } catch (err) {
+    if ((err as { code?: string }).code !== "ENOENT") {
+      keybindingProblems = [{ code: "unreadable", detail: err instanceof Error ? err.message : String(err) }];
+    }
+  }
+  configureShortcutsWindow(__dirname, {
+    getInit: () => ({ rows: [], problems: keybindingProblems, keybindingsPath }),
+    openKeybindings: () => {
+      try {
+        if (!fsSync.existsSync(keybindingsPath)) fsSync.writeFileSync(keybindingsPath, "{}\n", "utf8");
+      } catch { /* the editor open below reports the missing file itself */ }
+      void editor?.openPath(keybindingsPath);
+    },
+  });
   // Before the first view: every preload fetches the theme synchronously.
   configureLocale();
   configureAppearance();
@@ -1957,6 +1982,9 @@ app.whenReady().then(() => {
   });
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
+  if (keybindingProblems.length > 0) {
+    toast("warning", t("Keybindings: {0} problem(s) in keybindings.json — see Help ▸ Keyboard Shortcuts.", { 0: String(keybindingProblems.length) }));
+  }
   // The inferred half of the root: the focused document's folder, which is what
   // every consumer used before this concept existed — so with no explicit root
   // nothing changes.
@@ -2321,6 +2349,7 @@ app.whenReady().then(() => {
     // The focused surface's history report for the Edit menu's Undo/Redo —
     // resolved per build in editMenuState() above.
     historyState: () => editMenuState(),
+    keybindings: keybindingOverrides,
   };
   refreshMenu = () => installMenu(menuDeps);
   refreshMenu();

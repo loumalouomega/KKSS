@@ -1,0 +1,92 @@
+/*
+ * Keyboard Shortcuts window. Buttons come from the shared kkss-ui.css
+ * recipes; this sheet is layout only.
+ */
+html,
+body {
+  overflow: hidden;
+  user-select: none;
+}
+
+#shortcuts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s-2);
+  padding: var(--ui-s-4) var(--ui-s-5);
+  box-sizing: border-box;
+  height: 100vh;
+  background: var(--vscode-editor-background);
+  color: var(--vscode-foreground);
+  font-size: var(--ui-fs-md);
+}
+
+#shortcuts h1 {
+  font-size: var(--ui-fs-xl);
+  margin: 0;
+}
+
+#shortcuts h2 {
+  font-size: var(--ui-fs-md);
+  margin: var(--ui-s-3) 0 var(--ui-s-1);
+  color: var(--vscode-descriptionForeground);
+}
+
+.hint {
+  color: var(--vscode-descriptionForeground);
+  margin: 0;
+}
+
+#problems {
+  border: 1px solid var(--vscode-inputValidation-warningBorder);
+  background: var(--vscode-inputValidation-warningBackground);
+  padding: var(--ui-s-2) var(--ui-s-3);
+}
+
+#problem-list {
+  margin: 0;
+  padding-left: var(--ui-s-4);
+}
+
+#groups {
+  overflow-y: auto;
+  flex: 1;
+  min-height: 0;
+}
+
+#groups table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+#groups td {
+  padding: var(--ui-s-0) var(--ui-s-2);
+  vertical-align: top;
+}
+
+#groups td.accel {
+  text-align: right;
+  white-space: nowrap;
+}
+
+#groups kbd {
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--ui-fs-sm);
+  border: 1px solid var(--vscode-editorWidget-border);
+  padding: 0 var(--ui-s-1);
+}
+
+#footer {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+  margin-top: auto;
+}
+
+#footer .path {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--vscode-descriptionForeground);
+  font-size: var(--ui-fs-sm);
+}

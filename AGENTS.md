@@ -1175,7 +1175,14 @@ resubmitted automatically.
   document, and it still flows through the single deferred-open mechanism.
 - **Menu bar holds app-level items only.** Viewer actions (quality, fields,
   find entity…) live in the submodules' own toolbars — don't duplicate them
-  in the native menu. App preferences go in the settings registry (Settings
+  in the native menu. Customisable accelerators are the table in
+  `services/keybindingsCore.ts` (pure): `keybindings.json` in userData maps
+  command ids to accelerators, validated once at startup (unknown id,
+  duplicate against the effective assignment, OS-reserved and malformed
+  entries dropped with a problem each, listed in Help ▸ Keyboard Shortcuts),
+  and `menu.ts` applies overrides only through its `accel(id, fallback)`
+  helper. The Shortcuts window's table is walked from the built menu itself
+  (`Menu.getApplicationMenu()`), so it cannot drift from what runs. App preferences go in the settings registry (Settings
   page, see the invariant below), persisted via
   `stateStore` (`sceneTheme` is shared with the mesh viewer's own theme
   toggle; it reaches views through `initialState` on their next file load).

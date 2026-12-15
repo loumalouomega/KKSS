@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src kkss:; script-src kkss:; img-src kkss: data:" />
+  <link href="../theme/vscode-vars.css" rel="stylesheet" />
+  <link href="../theme/kkss-ui.css" rel="stylesheet" />
+  <link href="./shortcuts.css" rel="stylesheet" />
+  <title data-i18n="Keyboard Shortcuts">Keyboard Shortcuts</title>
+</head>
+<body>
+  <div id="shortcuts">
+    <h1 data-i18n="Keyboard Shortcuts">Keyboard Shortcuts</h1>
+    <p class="hint" data-i18n="Customise any command in keybindings.json (Help ▸ Keyboard Shortcuts opens it); the table shows the bindings the menu actually runs.">Customise any command in keybindings.json (Help ▸ Keyboard Shortcuts opens it); the table shows the bindings the menu actually runs.</p>
+    <div id="problems" hidden>
+      <h2 data-i18n="Keybindings problems">Keybindings problems</h2>
+      <ul id="problem-list"></ul>
+    </div>
+    <div id="groups"></div>
+    <div id="footer">
+      <span id="path-label" class="path"></span>
+      <button id="open-btn" class="btn btn-secondary" data-i18n="Open keybindings.json">Open keybindings.json</button>
+      <button id="close-btn" class="btn btn-secondary" data-i18n="Close">Close</button>
+    </div>
+  </div>
+  <script src="./shortcuts.js"></script>
+</body>
+</html>
