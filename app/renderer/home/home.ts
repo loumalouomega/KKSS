@@ -165,6 +165,7 @@ const planRunButton = document.getElementById("study-plan-run") as HTMLButtonEle
 const rebuildStaleButton = document.getElementById("study-rebuild-stale") as HTMLButtonElement;
 const planSweepButton = document.getElementById("study-plan-sweep") as HTMLButtonElement;
 const planGeometrySweepButton = document.getElementById("study-plan-geometry-sweep") as HTMLButtonElement;
+const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTMLButtonElement;
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
@@ -294,7 +295,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -400,6 +401,66 @@ document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", 
   ], inputs => {
     const variables = parseSweepObject(inputs.variables);
     workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs), ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}) });
+  });
+});
+planAdaptiveButton.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Plan adaptive refinement"), [
+    { name: "cycles", label: t("Solve cycles (1–10):"), value: "3" },
+    { name: "variable", label: t("Result field to adapt to:"), value: "DISPLACEMENT" },
+    { name: "hMin", label: t("Minimum element size:"), value: "0.001" },
+    { name: "hMax", label: t("Maximum element size:"), value: "0.01" },
+    { name: "driver", label: t("Adaptation driver:"), choices: [t("Error indicator"), t("Hessian curvature")], value: t("Error indicator") },
+    { name: "targetElements", label: t("Target elements (optional):"), optional: true },
+    { name: "maxElements", label: t("Maximum elements (optional):"), optional: true },
+    ...meshFields(meshReady(study.id)),
+    holdField(),
+    { name: "stopField", label: t("Stop quantity field (optional):"), optional: true },
+    { name: "stopKind", label: t("Stop quantity kind:"), choices: ["Nodal", "Elemental", "Conditional"], value: "Nodal" },
+    { name: "stopComponent", label: t("Stop quantity component:"), choices: ["scalar", "x", "y", "z", "magnitude"], value: "scalar" },
+    { name: "stopRegion", label: t("Stop quantity region (optional, default global):"), optional: true },
+    { name: "stopReduction", label: t("Stop quantity reduction:"), choices: ["max", "min", "mean", "median", "sum", "minAbs", "maxAbs", "std", "count", "q1", "q3", "iqr"], value: "max" },
+    { name: "stopUnit", label: t("Stop quantity unit:"), optional: true },
+    { name: "stopMode", label: t("Stop when the quantity change is within:"), choices: [t("No quantity stop"), t("Absolute tolerance"), t("Relative tolerance")], value: t("No quantity stop") },
+    { name: "toleranceValue", label: t("Tolerance value:"), optional: true },
+  ], inputs => {
+    const cycles = Number(inputs.cycles);
+    if (!Number.isInteger(cycles) || cycles < 1 || cycles > 10) throw new Error(t("Enter an integer between 1 and 10 for cycles."));
+    const hMin = Number(inputs.hMin), hMax = Number(inputs.hMax);
+    if (!Number.isFinite(hMin) || !Number.isFinite(hMax) || hMin <= 0 || hMax < hMin) throw new Error(t("Enter positive finite sizes with maximum at least minimum."));
+    const optionalCount = (raw: string): number | undefined => {
+      if (!raw.trim()) return undefined;
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 1) throw new Error(t("Enter positive integers for target/maximum elements."));
+      return value;
+    };
+    const targetElements = optionalCount(inputs.targetElements);
+    const maxElements = optionalCount(inputs.maxElements);
+    if (targetElements !== undefined && maxElements !== undefined && targetElements > maxElements) throw new Error(t("Target elements cannot exceed maximum elements."));
+    let stopArgs: Record<string, unknown> = {};
+    if (inputs.stopMode !== t("No quantity stop")) {
+      if (!inputs.stopField.trim() || !inputs.stopUnit.trim()) throw new Error(t("Enter the stop quantity field and unit, or choose no quantity stop."));
+      const toleranceValue = Number(inputs.toleranceValue);
+      if (!inputs.toleranceValue.trim() || !Number.isFinite(toleranceValue) || toleranceValue < 0) throw new Error(t("Enter a finite tolerance >= 0."));
+      stopArgs = {
+        stopQuantity: {
+          field: inputs.stopField.trim(), kind: inputs.stopKind, component: inputs.stopComponent,
+          ...(inputs.stopRegion.trim() ? { region: inputs.stopRegion.trim() } : {}),
+          reduction: inputs.stopReduction, unit: inputs.stopUnit.trim(),
+        },
+        ...(inputs.stopMode === t("Absolute tolerance") ? { tolerance: toleranceValue } : { relativeTolerance: toleranceValue }),
+      };
+    }
+    workflowCall("queue_adaptive_preview", {
+      studyId: study.id, reuseMesh: reuseMesh(inputs), cycles,
+      variable: inputs.variable.trim(),
+      mode: inputs.driver === t("Hessian curvature") ? "hessian" : "error",
+      hMin, hMax,
+      ...(targetElements !== undefined ? { targetElements } : {}),
+      ...(maxElements !== undefined ? { maxElements } : {}),
+      ...stopArgs,
+      ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}),
+    });
   });
 });
 document.getElementById("queue-resume")!.addEventListener("click", () => {

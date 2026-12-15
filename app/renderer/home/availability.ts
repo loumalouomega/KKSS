@@ -56,6 +56,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-plan-run"] = study(runtime);
   out["study-plan-sweep"] = study(runtime);
   out["study-plan-geometry-sweep"] = study(runtime);
+  out["study-plan-adaptive"] = study(runtime);
   // Rebuild stale previews against the selected study, so it needs one.
   out["study-rebuild-stale"] = study(undefined);
   out["study-parameters"] = study(undefined);
