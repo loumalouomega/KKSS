@@ -5,6 +5,15 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [2.45.0] - 2026-12-15
+
+- chore: update **CAD-Preview to 4.0.0** and **mesh to 6.0.0** (meshio++ stays 21.1.0 on the mesh side; CAD declares `^21.0.1` and resolves the same staged tree — the runtime parity tests remain the gate). 123 CAD + 73 mesh tools (380 policy rows).
+- feat: CAD gains the **constrained-sketch** workflow (PlaneGCS via the newly staged `out/planegcs` tree, LGPL-2.0-or-later): `cad__solve_sketch` writes solved coordinates back into the edits sidecar, and the viewer grows Sketch/Curvature/Sheet Metal/Symmetry/Flow Volume panels plus a turntable export. New tools `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi` (read), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`, `cad__extract_flow_volume`, `cad__unfold_sheet_metal` (write).
+- feat: unedited STEP files now show their **PMI facts** read-only in the CAD viewer and auto-create Parts from **STEP layers/materials** when the Parts sidecar is still empty.
+- feat: **kernel memory ceiling** setting (`cadPreview.kernelMemoryLimitPercent`, 0 off) also reaches the assistant's CAD tools as `CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB`.
+- feat: mesh adds `mesh__mesh_adapt` (adaptive remeshing to a nodal field, optional CAD size map), `mesh__case_modes` (effective modal mass) and `mesh__mesh_frequency_response` (harmonic-sweep peaks), plus the `kratos.pythonCompanionPath` setting probed through `mesh_capabilities` (also wired to the assistant's mesh server as `MDPA_PYTHON_COMPANION`).
+- docs: assistant prompt, CAD/mesh guides, format tables and `AGENTS.md` updated.
+
 ## [2.44.0] - 2026-12-13
 
 - chore: update **CAD-Preview to 3.47.0** and **mesh to 5.45.0** (meshio++ 21.0.1 → 21.1.0), both on their `kkss.dev` branches.
@@ -490,6 +499,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[2.45.0]: https://github.com/loumalouomega/KKSS/compare/v2.44.0...v2.45.0
 [2.44.0]: https://github.com/loumalouomega/KKSS/compare/v2.43.0...v2.44.0
 [2.43.0]: https://github.com/loumalouomega/KKSS/compare/v2.42.0...v2.43.0
 [2.42.0]: https://github.com/loumalouomega/KKSS/compare/v2.41.0...v2.42.0
