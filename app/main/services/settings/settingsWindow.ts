@@ -14,7 +14,7 @@ import { t } from "../../../shared/i18n";
  * Secrets: the renderer submits a new value (a password field) but only ever
  * receives `isSet` — no stored secret is sent to it.
  */
-import { BrowserWindow, ipcMain } from "electron";
+import { BrowserWindow, dialog, ipcMain } from "electron";
 import * as path from "node:path";
 import type { SettingsRowState, SettingsToHost, SettingsToWebview } from "../../ipc";
 import { stateStore } from "../stateStore";
@@ -47,6 +47,8 @@ export interface SettingsDeps {
   /** The assistant's MCP manager (a sidebar panel): open it, and a one-line state for the row. */
   assistantDefs?: { openFolder(): void };
   assistantMcp?: { open(): void; status(): { servers: number; project: "none" | "untrusted" | "trusted" | "changed" | "invalid"; managed: boolean } };
+  /** Shared-ssh session status lines for the Remote category's status action. */
+  sshSessions?: { statusText(): string };
 }
 
 let outDir = "";
@@ -187,6 +189,12 @@ function runAction(entry: SettingEntry, action: string): void {
       return deps.cloud.disconnect(id!);
     case "cloud.cache:clear":
       return deps.cloud.clearCache();
+    case "remote.sshSessions:status": {
+      if (!win || win.isDestroyed()) return;
+      const text = deps.sshSessions?.statusText() ?? "";
+      void dialog.showMessageBox(win, { type: "info", message: t("Shared SSH Sessions"), detail: text, buttons: ["OK"] });
+      return;
+    }
   }
 }
 

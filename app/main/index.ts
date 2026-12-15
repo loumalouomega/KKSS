@@ -70,6 +70,7 @@ import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
 import { kratosEnvDelta, kratosRemoteHost } from "./services/settings/kratosEnv";
 import { spawnSsh } from "./services/cloud/providers/ssh";
+import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
 import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
 import { getSecret, setSecret } from "./services/chat/secrets";
 import { MetaMcpServer, META_SERVER_KEYS, DEFAULT_META_SERVER_PORT } from "./services/metaServer/metaServer";
@@ -1946,7 +1947,8 @@ app.whenReady().then(() => {
     () => projectRoot.effective(),
     () => {
       if (main?.terminalVisible()) toggleTerminal();
-    }
+    },
+    sshControlPath
   );
 
   outputPanel = new OutputPanel({
@@ -2230,6 +2232,15 @@ app.whenReady().then(() => {
     restartKratos: () => {
       void mcpHub?.restartKratos();
       toast("info", t("Restarting the Kratos tools with the current environment."));
+    },
+    sshSessions: {
+      statusText: () => {
+        const rows = sshControlStatus();
+        if (!rows.length) return t("No shared SSH session has been started this session. Open a remote shell and sign in to create one.");
+        return rows
+          .map((r) => t("{0} — socket {1} ({2})", { 0: r.host, 1: r.socket, 2: r.present ? t("present") : t("absent") }))
+          .join("\n");
+      },
     },
   });
   // The native menu's quick toggles mirror registry settings, and an Electron
@@ -2614,6 +2625,7 @@ app.on("before-quit", (event) => {
 
 app.on("will-quit", () => {
   quitting = true;
+  closeSshControlPaths();
   unresponsiveGuard.dispose();
   // Capture the final session BEFORE flushSync(): that call marks the store
   // stopped, after which every queued write returns early — saving afterwards

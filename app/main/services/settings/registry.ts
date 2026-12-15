@@ -1384,6 +1384,26 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "nextStart",
       description: t("An ssh host that runs the Kratos MCP server (uvx kratos-mcp-server) for the assistant and the Jobs panel. Leave empty to run it on this machine."),
     },
+    {
+      // Roadmap item 28. KKSS-own row (no vscode mapping): the glue in
+      // services/sshControl.ts reads it; Windows resolves to no sharing.
+      id: "remote.sshShareAuth",
+      label: t("Reuse SSH Sign-In"),
+      category: "Remote",
+      type: "boolean",
+      storeKey: "remote.sshShareAuth",
+      default: true,
+      applies: "live",
+      description: t("Sign in once in a remote shell (View ▸ New Remote Shell…) and batch ssh calls reuse that session through a short-lived control socket, so hosts needing a password work without KKSS ever seeing it. Not supported on Windows."),
+    },
+    {
+      id: "remote.sshSessions",
+      label: t("Shared SSH Sessions"),
+      category: "Remote",
+      type: "action",
+      actions: [{ id: "status", label: t("Session status…") }],
+      description: t("Which hosts hold a shared sign-in from this session, and the socket each uses. A master expires ten minutes after its last use and is closed when the app quits."),
+    },
 
     // ---- Advanced -------------------------------------------------------------
     {

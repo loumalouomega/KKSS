@@ -11,6 +11,7 @@ import { KratosRuntime } from "./kratosRuntime";
 import type { ChatServerStatus } from "../../ipc";
 import { buildServerSpecs, McpManager } from "./mcpManager";
 import { kratosEnvDelta, kratosRemoteHost } from "../settings/kratosEnv";
+import { sshControlPath } from "../sshControl";
 import { toolServerSettings } from "../settings/toolServers";
 import type { UserServerStore } from "./userServerStore";
 
@@ -43,7 +44,7 @@ export class McpHub {
     this.mgr = new McpManager([...buildServerSpecs(this.outDir, toolServerSettings).filter((s) => !this.only || this.only.includes(s.key)), ...(this.userServers?.specs() ?? [])], (statuses) => {
       this.lastStatuses = statuses;
       for (const listener of this.listeners) listener(statuses);
-    }, new KratosRuntime(app.getPath("userData")), kratosEnvDelta, kratosRemoteHost);
+    }, new KratosRuntime(app.getPath("userData")), kratosEnvDelta, kratosRemoteHost, sshControlPath);
     void this.mgr.start();
     return this.mgr;
   }

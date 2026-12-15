@@ -3,7 +3,7 @@
 KKSS can work with a machine other than the one it runs on — a workstation or a cluster login node — through the **system `ssh` client**. It uses your own `~/.ssh/config`, agent, keys, `ProxyJump` and known-hosts handling, adds no dependency, and never sees or stores a password or passphrase.
 
 ::: warning Non-interactive login required
-KKSS runs `ssh` with `BatchMode=yes`, so a host must already be reachable **without a prompt** (an agent or an unencrypted key, and the host key already accepted by a normal `ssh host` once). A host that asks for a password fails with a clear message instead of hanging.
+KKSS runs batch `ssh` with `BatchMode=yes`, so it never prompts on a pipe — but with **Settings ▸ Remote ▸ Reuse SSH Sign-In** (on by default) it first looks for a shared session: sign in once in a remote shell (**View ▸ New Remote Shell…**, where `ssh` itself prompts), and file transfers, remote solves and the assistant's remote Kratos tools then ride that connection through a control socket in a private temp directory, expiring ten minutes after last use and closed on quit. KKSS never sees the password or passphrase. A host key still must already be accepted by a normal `ssh host` once. Without a signed-in remote shell, a password-only host fails with a message saying to sign in first. Connection sharing is not supported by the Windows OpenSSH client, so there the setting changes nothing.
 :::
 
 ## Set up

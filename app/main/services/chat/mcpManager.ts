@@ -283,7 +283,10 @@ export class McpManager {
     private readonly kratosEnv?: () => Record<string, string>,
     /** Settings ▸ Remote ▸ Run Kratos tools on — an ssh host, or undefined for
      *  this machine. Read on every Kratos (re)start. */
-    private readonly kratosRemote?: () => string | undefined
+    private readonly kratosRemote?: () => string | undefined,
+    /** Shared-ssh control socket for a host (services/sshControl.ts), so the
+     *  remote Kratos server rides the signed-in session when one exists. */
+    private readonly sshControlPath?: (host: string) => string | undefined
   ) {
     this.servers = specs.map((spec) => ({ spec, status: initialStatus(spec), client: null, tools: [] }));
   }
@@ -447,7 +450,7 @@ export class McpManager {
         spec = {
           ...spec,
           command: "ssh",
-          args: sshArgs(remoteHost, remoteUvxCommand(spec.args)),
+          args: sshArgs(remoteHost, remoteUvxCommand(spec.args), this.sshControlPath?.(remoteHost)),
           env: externalProcessEnv(process.env) as Record<string, string>,
         };
       } else if (viaUv && this.runtime) {

@@ -449,6 +449,8 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | --- | --- | --- | --- | --- | --- |
 | SSH Hosts | `remote.hosts` | stringList | empty | live | `remote.hosts` |
 | Run Kratos tools on | `remote.kratosHost` | string | empty | nextStart | `remote.kratosHost` |
+| Reuse SSH Sign-In | `remote.sshShareAuth` | boolean | `true` | live | `remote.sshShareAuth` |
+| Shared SSH Sessions | `remote.sshSessions` | action | — | — | — |
 
 #### Advanced
 

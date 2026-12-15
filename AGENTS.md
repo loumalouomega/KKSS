@@ -992,9 +992,17 @@ resubmitted automatically.
   pure `providerCore/sshCore.ts` implement `CloudProvider`; `accountId` is the host and item
   ids are `host:/abs/path`, so staging (`cloud-cache/ssh/<opaque>/<filename>`), the manifest,
   `CloudSync`, `conflictCore`, companions, recents and session restore are shared and unchanged.
-  Non-negotiable: every ssh call is `-o BatchMode=yes` (KKSS never sees a password or
+  Non-negotiable: every batch ssh call is `-o BatchMode=yes` (KKSS never sees a password or
   passphrase; no JS SSH library — the second-native-module Non-goal), `isValidHost` rejects a
   leading `-`, and every path goes through `shQuote` — a path is data, never command text.
+  Since roadmap item 28, batch calls may also name a shared-session control socket
+  (`ControlMaster=auto`/`ControlPersist=10m`, `services/sshControl.ts` glue over pure
+  `sshCore` args): the interactive remote shell authenticates once and creates the master,
+  batch calls (file provider, remote runner, remote Kratos MCP via the injected
+  `sshControlPath` dep) ride it, masters close on `will-quit`, and an auth failure's wording
+  points at signing in through a remote shell first (`sshAuthHint`, also appended by
+  `classifyStartupFailure`). The setting is `remote.sshShareAuth` (default on); Windows
+  OpenSSH has no connection sharing, so there it resolves to no control path.
   Revision is `mtime:size` with no wire precondition (check-then-upload; a narrow race remains,
   mitigated by conflict-copy-on-doubt); upload is `cp -p` + temp file + `mv -f`. The terminal's
   remote target is one-shot (`TerminalService.openRemote`). `remote.kratosHost` swaps the

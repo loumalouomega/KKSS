@@ -19,10 +19,10 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Remote sessions and platforms
 
-- **Remote (SSH) flows are verified from a Linux client against a loopback host only.** Windows and macOS clients, and a non-loopback host, are untested. Passwords and passphrases are never prompted (`BatchMode=yes`): use keys or an agent.
+- **Remote (SSH) flows are verified from a Linux client against a loopback host only.** Windows and macOS clients, and a non-loopback host, are untested. Batch ssh never prompts (`BatchMode=yes`); a host that needs a password works only by first signing in through a remote shell, whose session batch calls then reuse (not supported on Windows, whose OpenSSH client has no connection sharing).
 - **Unsigned macOS builds** fall back to the releases page for updates; deb and rpm installs do too.
 - **The Kratos runtime installer is verified live on Linux only**; Windows and macOS have mocked coverage. The same applies to **Install Kratos solver…**: only x86-64 Linux installs from the hash lock, other platforms install the same pinned versions without hash verification.
-- **Headless study commands share the GUI's ssh runner, not its login.** With `--settings` naming `remote.kratosHost`, `study plan` records where solves run and `study run` dispatches them through the same checksum-verified remote runner — but a host that needs a password, passphrase or one-time code still cannot be used (`BatchMode`, no prompt; see the item on reusing an authenticated connection).
+- **Headless study commands share the GUI's ssh runner, not its login.** With `--settings` naming `remote.kratosHost`, `study plan` records where solves run and `study run` dispatches them through the same checksum-verified remote runner — including a shared sign-in if the run's own environment has one, though a headless invocation has no interactive shell to create it.
 - **The Docker image is a single-viewer streamed desktop**; hardware rendering and TigerVNC resize still need native runners.
 
 See also [Troubleshooting](/guide/troubleshooting).

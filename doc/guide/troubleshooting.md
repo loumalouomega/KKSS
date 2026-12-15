@@ -29,7 +29,7 @@ The Kratos server runs through `uvx`. If uv is missing the chat shows a setup ba
 A CAD view whose WebGL context was lost stays open but blank — the document is untouched. KKSS shows a toast with **Restore view**, which reloads the document in that tab (view state such as the camera resets; your edits are on disk in the sidecars). This is most common with SwiftShader (the streamed web deployment) on very large models. The mesh viewer has no equivalent detection yet: reload its tab from **File ▸ Reload** equivalents (close and reopen the file) if it stays blank. Oversized CAD files ask before tessellation starts, using the same size threshold as the mesh summary view (**Settings ▸ Mesh Viewer ▸ Large-Mesh Summary Threshold**); set it to 0 to always open in full.
 
 ## A remote host cannot be reached
-Run `ssh -o BatchMode=yes <host> true` in a terminal: it must succeed without any prompt. Fix keys or the agent, then retry.
+Run `ssh -o BatchMode=yes <host> true` in a terminal: it must succeed without any prompt. Fix keys or the agent, then retry. A host that only accepts a password works differently: open **View ▸ New Remote Shell…**, sign in there, and batch operations reuse that session (see [Remote Sessions](/guide/remote-sessions)).
 
 ## Reporting a problem
 

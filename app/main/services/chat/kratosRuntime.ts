@@ -5,6 +5,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { ChatServerStatus } from "../../ipc";
 import { externalProcessEnv } from "../childEnv";
+import { sshAuthHint } from "../cloud/providerCore/sshCore";
 
 export const UV_VERSION = "0.12.10";
 export type StartupFailure = NonNullable<ChatServerStatus["failure"]>;
@@ -64,7 +65,8 @@ export function classifyStartupFailure(error: unknown, stderr = ""): RuntimeFail
   // Remote Kratos (Settings ▸ Remote): ssh's own errors, worded for the host
   // rather than for the local uv install the banner's button would offer.
   if (/Permission denied \(|Host key verification failed|Could not resolve hostname|ssh: connect to host|kex_exchange_identification|Connection closed by |uvx: (?:command )?not found|uvx: No such file/i.test(detail)) {
-    return new RuntimeFailure("unknown", `The remote Kratos host could not be used. ${detail.trim().slice(-500)}`);
+    const hint = sshAuthHint(detail);
+    return new RuntimeFailure("unknown", `The remote Kratos host could not be used. ${detail.trim().slice(-500)}${hint ? ` ${hint}` : ""}`);
   }
   if (/EACCES|EPERM|ENOEXEC/.test(detail)) return new RuntimeFailure("runtime", "The uv executable could not run. Check its permissions or reinstall uv.");
   if (/no solution found|no matching distribution|could not find a version|not found in the package registry|requires-python|ModuleNotFoundError|ImportError/i.test(detail)) {
