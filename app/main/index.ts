@@ -58,6 +58,7 @@ import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runS
 import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
 import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
+import { runSettingsChangeEffects } from "./services/settingsEffects";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
@@ -2629,28 +2630,25 @@ app.whenReady().then(() => {
   // also write through the store and must not rebuild the menu on every write.
   const settingKeys = new Set(registry().map((e) => e.storeKey).filter((k): k is string => !!k));
   stateStore.onDidChange((key) => {
-    if (settingKeys.has(key)) installMenu(menuDeps);
-    if (key === "llmAssistantDefs") assistantDefs?.emit();
-    if (key === "llmHooks") hookEngine?.emit();
-    if (key === META_SERVER_KEYS.access || key === META_SERVER_KEYS.allowedWrites) metaServer?.refreshTools();
-    if (["kratos.pythonPath", "kratos.installPath", "kratos.extraEnv", "kratos.threads", "kratos.mpiRanks"].includes(key)) runs?.requestCapabilityRefresh();
-    // The renderer is read when a preview's PAGE loads, so a change cannot
-    // reach a scene already on screen (upstream says the same and shows the
-    // same note). Announced here rather than from the menu's click, so the
-    // Settings page and the View ▸ 3D Renderer radio cannot disagree about
-    // whether the user was told.
-    if (key === "meshRibbon" || key === "cadRibbon") {
-      toast("info", t("The ribbon setting applies to previews and models opened from now on."));
-    }
-    if (key === "kratos.preview.renderer") {
-      toast("info", t("The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it."));
-    }
-    // One Navigation Preset for both viewers (roadmap item 19): CAD reads it
-    // on its next open; mesh previews take it live via setNavPreset.
-    if (key === "cadNavigationPreset") {
-      for (const host of meshHosts.values()) host.applyNavPreset();
-    }
+    runSettingsChangeEffects({
+      isRegistryKey: (k) => settingKeys.has(k),
+      rebuildMenu: () => installMenu(menuDeps),
+      emitAssistantDefs: () => assistantDefs?.emit(),
+      emitHooks: () => hookEngine?.emit(),
+      refreshMetaServerTools: () => metaServer?.refreshTools(),
+      metaServerKeys: META_SERVER_KEYS,
+      requestCapabilityRefresh: () => runs?.requestCapabilityRefresh(),
+      kratosEnvKeys: ["kratos.pythonPath", "kratos.installPath", "kratos.extraEnv", "kratos.threads", "kratos.mpiRanks"],
+      toastRibbonApplies: () =>
+        toast("info", t("The ribbon setting applies to previews and models opened from now on.")),
+      toastRendererApplies: () =>
+        toast("info", t("The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it.")),
+      applyNavPresetToMeshHosts: () => {
+        for (const host of meshHosts.values()) host.applyNavPreset();
+      },
+    }, key);
   });
+
   // An Electron menu is static once built, so the Open Recent submenu only
   // tracks the store by rebuilding the whole template. `record()` fires once
   // per file open and `clear()` once per click, so this is not a hot path.
