@@ -93,7 +93,6 @@ func (k *kubernetes) reconcile(s *instance) error {
 	}
 	s.Running = false
 	s.Container = ""
-	s.Files = ""
 	for _, p := range pods.Items {
 		if p.Metadata.Labels["kkss.owner"] != ownerKey(s.Owner) {
 			return errors.New("session owner label mismatch")
@@ -121,13 +120,10 @@ func (k *kubernetes) start(b *broker, s *instance, g *gateway) error {
 	if s.Userdata == "" {
 		s.Userdata = name + "-userdata"
 	}
-	if s.FilesVolume == "" {
-		s.FilesVolume = name + "-files"
-	}
 	labels := map[string]string{"kkss.session": s.ID, "kkss.owner": ownerKey(s.Owner)}
 	meta := func(n string) map[string]any { return map[string]any{"name": n, "labels": labels} }
 	// Reuse PVCs/Secrets; never delete them on stop. Names derive only from persisted random IDs.
-	for _, volume := range []string{s.Workspace, s.Userdata, s.FilesVolume} {
+	for _, volume := range []string{s.Workspace, s.Userdata} {
 		if e := k.call("POST", "persistentvolumeclaims", map[string]any{"apiVersion": "v1", "kind": "PersistentVolumeClaim", "metadata": meta(volume), "spec": map[string]any{"accessModes": []string{"ReadWriteOnce"}, "resources": map[string]any{"requests": map[string]string{"storage": env("KKSS_SESSION_STORAGE", "10Gi")}}}}, nil); e != nil {
 			return e
 		}
@@ -145,7 +141,7 @@ func (k *kubernetes) start(b *broker, s *instance, g *gateway) error {
 		return errors.New("previous pod is stopping; retry shortly")
 	}
 	vars := []any{map[string]any{"name": "KKSS_INTERNAL_TOKEN", "valueFrom": map[string]any{"secretKeyRef": map[string]string{"name": name, "key": "token"}}}}
-	for key, value := range map[string]string{"KKSS_PUBLIC_URL": g.public, "KKSS_BASE_PATH": g.base + "/s/" + s.ID, "KKSS_IDLE_TIMEOUT": env("KKSS_SESSION_IDLE_TIMEOUT", "1800"), "KKSS_PROJECT_ROOT": "/workspace", "KKSS_FILES_URL": "http://127.0.0.1:8080", "KKSS_TLS_TERMINATED": "1"} {
+	for key, value := range map[string]string{"KKSS_PUBLIC_URL": g.public, "KKSS_BASE_PATH": g.base + "/s/" + s.ID, "KKSS_IDLE_TIMEOUT": env("KKSS_SESSION_IDLE_TIMEOUT", "1800"), "KKSS_PROJECT_ROOT": "/workspace", "KKSS_TLS_TERMINATED": "1"} {
 		vars = append(vars, map[string]string{"name": key, "value": value})
 	}
 	for _, key := range []string{"KKSS_LLM_PROVIDER", "KKSS_LLM_MODEL", "KKSS_LLM_BASE_URL", "KKSS_RESTORE_SESSION", "KKSS_THEME", "KKSS_UI_THEME", "KKSS_ZOOM"} {
@@ -154,14 +150,15 @@ func (k *kubernetes) start(b *broker, s *instance, g *gateway) error {
 		}
 	}
 	volumes := []any{}
-	for _, volume := range []struct{ name, claim string }{{"workspace", s.Workspace}, {"userdata", s.Userdata}, {"files", s.FilesVolume}} {
+	for _, volume := range []struct{ name, claim string }{{"workspace", s.Workspace}, {"userdata", s.Userdata}} {
 		volumes = append(volumes, map[string]any{"name": volume.name, "persistentVolumeClaim": map[string]string{"claimName": volume.claim}})
 	}
 	security := map[string]any{"allowPrivilegeEscalation": false, "capabilities": map[string]any{"drop": []string{"ALL"}}, "seccompProfile": map[string]string{"type": "RuntimeDefault"}}
 	resources := map[string]any{"limits": map[string]string{"cpu": "2", "memory": "4Gi"}, "requests": map[string]string{"cpu": "250m", "memory": "512Mi"}}
 	pod := map[string]any{"apiVersion": "v1", "kind": "Pod", "metadata": meta(name), "spec": map[string]any{"automountServiceAccountToken": false, "restartPolicy": "Never", "terminationGracePeriodSeconds": 40, "securityContext": map[string]any{"runAsUser": 1000, "runAsGroup": 1000, "runAsNonRoot": true, "fsGroup": 1000}, "volumes": volumes, "containers": []any{
 		map[string]any{"name": "desktop", "image": b.image, "env": vars, "securityContext": security, "resources": resources, "volumeMounts": []any{map[string]string{"name": "workspace", "mountPath": "/workspace"}, map[string]string{"name": "userdata", "mountPath": "/home/kkss/.config/kkss"}}, "readinessProbe": map[string]any{"httpGet": map[string]any{"path": "/healthz", "port": 6080}, "initialDelaySeconds": 10}},
-		map[string]any{"name": "files", "image": b.filesImage, "args": []string{"--database", "/database/filebrowser.db", "--root", "/srv", "--address", "0.0.0.0", "--port", "8080", "--baseURL", g.base + "/s/" + s.ID + "/files", "--auth.method", "proxy", "--auth.header", "X-Remote-User", "--disableExec", "true", "--followExternalSymlinks", "false", "--perm.execute", "false", "--perm.share", "false", "--perm.admin", "false"}, "env": []any{map[string]string{"name": "KKSS_BASE_PATH", "value": g.base + "/s/" + s.ID}}, "securityContext": security, "resources": resources, "volumeMounts": []any{map[string]string{"name": "workspace", "mountPath": "/srv"}, map[string]string{"name": "files", "mountPath": "/database"}}},
+		// No files sidecar: the desktop container's gateway serves the
+		// workspace itself (docker/web/files.go).
 	}}}
 	if e := k.call("POST", "pods", pod, nil); e != nil {
 		return e

@@ -876,6 +876,17 @@ resubmitted automatically.
     unauthenticated application route. The gateway's internal activity and
     shutdown calls use a per-start token on loopback; it must never be exposed
     through Caddy.
+  - **Workspace files are served by the session gateway itself** (`docker/web/files.go`):
+    `/files/` listing, attachment downloads and CSRF-protected uploads from
+    `KKSS_PROJECT_ROOT` (default `/workspace`), size-capped by
+    `KKSS_FILES_MAX_UPLOAD_BYTES` (default 512 MiB), confined by symlink-resolved
+    prefix checks (external symlinks refused, like the companion's
+    `--followExternalSymlinks=false`). There is no File Browser companion any
+    more — broker, Kubernetes and both compose files stopped provisioning one;
+    legacy `files` containers/volumes from older state are untracked leftovers
+    an operator can remove. The CSRF gate no longer exempts `/files/` (that
+    exemption existed for the companion's own auth flow); the internal-bearer
+    hop from the broker still bypasses it, as everywhere.
   - `managedConfig.ts` is an in-memory startup overlay. Environment and
     secret-file values win over `state.json`, managed Settings controls are
     disabled, and `stateStore.update` rejects writes for managed keys. A

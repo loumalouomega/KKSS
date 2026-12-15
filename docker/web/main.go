@@ -47,6 +47,8 @@ type gateway struct {
 	attempts                             map[string]attempt
 	flows                                map[string]oidcAttempt
 	base, public, vnc, control, internal string
+	filesRoot                            string
+	filesMaxUpload                       int64
 	secure                               bool
 	oauth                                *oauth2.Config
 	verifier                             *oidc.IDTokenVerifier
@@ -165,6 +167,12 @@ func newGateway() (*gateway, error) {
 			return nil, errors.New("internal VNC credential is empty")
 		}
 	}
+	g.filesRoot = env("KKSS_PROJECT_ROOT", "/workspace")
+	maxUpload, e := strconv.ParseInt(env("KKSS_FILES_MAX_UPLOAD_BYTES", "536870912"), 10, 64)
+	if e != nil || maxUpload <= 0 {
+		return nil, errors.New("invalid KKSS_FILES_MAX_UPLOAD_BYTES")
+	}
+	g.filesMaxUpload = maxUpload
 	seconds, e := strconv.Atoi(env("KKSS_IDLE_TIMEOUT", "0"))
 	if e != nil || seconds < 0 {
 		return nil, errors.New("invalid idle timeout")
@@ -307,7 +315,7 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method != "GET" && r.Method != "HEAD" {
 		if r.Header.Get("Authorization") != "Bearer "+g.internal || g.internal == "" {
-			if !g.sameOrigin(r) || (!strings.Contains(p, "/files/") && r.Header.Get("X-CSRF-Token") != s.CSRF) {
+			if !g.sameOrigin(r) || r.Header.Get("X-CSRF-Token") != s.CSRF {
 				w.WriteHeader(403)
 				return
 			}
@@ -344,13 +352,10 @@ func (g *gateway) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, a)
 		}
 	case strings.HasPrefix(p, "/files/"):
-		target := os.Getenv("KKSS_FILES_URL")
-		if target == "" {
-			http.Error(w, "File service not configured", 503)
-			return
-		}
-		r.Header.Set("X-Remote-User", "kkss")
-		g.proxy(w, r, target, "", id)
+		// Served by this gateway from the workspace volume (roadmap item
+		// *Replace the archived file-browser companion*); the CSRF gate
+		// above now covers uploads too (no more companion exemption).
+		g.serveFiles(w, r, p)
 	case strings.HasPrefix(p, "/novnc/"):
 		g.proxy(w, r, "http://127.0.0.1:6081", g.base+"/novnc", id)
 	case p == "/websockify":
