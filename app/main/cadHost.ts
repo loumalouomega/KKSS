@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3735,11 +3735,9 @@ export class CadHost {
       // epoch-guarded; `cadPreview.showStepColors: false` opts out.
       if (effectiveFormat === "step") {
         const wanted = stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false;
-        // Never on the reload that follows a File ▸ Save bake: a second STEPCAF
-        // read in the same OCCT instance right after the save's STEP write is the
-        // known kernel SIGSEGV on the reload after a second save (CI cad-save),
-        // the same crash `deferAssemblyTree: false` works around above.
-        if (!STEP_COLOUR_READ || !wanted || ops.length > 0 || this.bakedThisSession) {
+        // Never on the reload that follows a File ▸ Save bake (see
+        // stepFaceColoursAction in cadExportText.ts for the gate).
+        if (stepFaceColoursAction({ readEnabled: STEP_COLOUR_READ, wanted, opsLength: ops.length, bakedThisSession: this.bakedThisSession }) === "clear") {
           this.post({ type: "faceColours", colours: [] });
         } else {
           // Awaited, not fire-and-forget: the read shares the one OCCT

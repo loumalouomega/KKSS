@@ -399,6 +399,23 @@ export function applyInterfaceDrop(
   };
 }
 
+/**
+ * STEP per-face-colour gate (cad 3.47.0, display-only): read only for an
+ * UNEDITED STEP document (a replayed op renumbers `face-N`), when the
+ * setting wants colours, and never on the reload after a File ▸ Save bake
+ * (a second STEPCAF read in the same OCCT instance right after the save's
+ * STEP write is the known kernel SIGSEGV — CI cad-save). Any gate closed
+ * posts the empty list to clear whatever was shown before.
+ */
+export function stepFaceColoursAction(args: {
+  readEnabled: boolean;
+  wanted: boolean;
+  opsLength: number;
+  bakedThisSession: boolean;
+}): "read" | "clear" {
+  return args.readEnabled && args.wanted && args.opsLength === 0 && !args.bakedThisSession ? "read" : "clear";
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;

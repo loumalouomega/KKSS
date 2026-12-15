@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -306,6 +306,20 @@ describe("applyInterfaceDrop", () => {
   it("applied drop without regions stays undefined", () => {
     const out = applyInterfaceDrop(undefined, { keep: [false], dropped: 1, declined: false });
     expect(out).toEqual({ applied: true, regions: undefined, note: undefined });
+  });
+});
+
+describe("stepFaceColoursAction", () => {
+  const base = { readEnabled: true, wanted: true, opsLength: 0, bakedThisSession: false };
+
+  it("reads only when every gate is open", () => {
+    expect(stepFaceColoursAction(base)).toBe("read");
+    // The SIGSEGV guard: never on the reload after a save bake.
+    expect(stepFaceColoursAction({ ...base, bakedThisSession: true })).toBe("clear");
+    // A replayed op renumbers face-N — colours would lie.
+    expect(stepFaceColoursAction({ ...base, opsLength: 1 })).toBe("clear");
+    expect(stepFaceColoursAction({ ...base, wanted: false })).toBe("clear");
+    expect(stepFaceColoursAction({ ...base, readEnabled: false })).toBe("clear");
   });
 });
 
