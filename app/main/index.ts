@@ -48,6 +48,7 @@ import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
 import { runQuitTeardown, shouldHoldQuit } from "./services/quitTeardown";
+import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -990,7 +991,7 @@ function syncTabs(mode: Mode): void {
   const hosts = mode === "cad" ? cadHosts : meshHosts;
   const active = main.activeTabId(mode);
   const activeFile = active ? hosts.get(active)?.currentFile : undefined;
-  main.win.setTitle(activeFile ? `${path.basename(activeFile)} — KKSS` : DEFAULT_WINDOW_TITLE);
+  main.win.setTitle(windowTitleOf(activeFile, DEFAULT_WINDOW_TITLE));
   const tabs: ShellTabInfo[] = main.tabs(mode).map((t) => {
     const host = hosts.get(t.id);
     const file = host?.currentFile;
@@ -1002,17 +1003,7 @@ function syncTabs(mode: Mode): void {
       }
     }
     const origin = file ? cloud?.describe(file) : undefined;
-    return {
-      id: t.id,
-      // A staged file keeps its own name — the sanitized local name and the
-      // remote one are the same except where the OS forced a substitution.
-      fileName: file ? path.basename(file) : null,
-      cloud: origin ? { provider: origin.providerLabel, name: origin.name } : undefined,
-      // mesh 3.18.0 gave its previews unsaved-edit tracking (MeshHost.isDirty());
-      // a CAD tab is dirty while it holds an unbaked tail on a source that can
-      // take it back (CadHost.isDirty — the document chip's own predicate).
-      dirty: host?.isDirty(),
-    };
+    return tabInfoOf(t.id, file, host?.isDirty(), origin);
   });
   sendTabs({ type: "tabs", mode, tabs, activeTabId: main.activeTabId(mode) });
   // The choke point for every open/close/focus/title change in a mode.
