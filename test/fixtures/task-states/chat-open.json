@@ -1,0 +1,1102 @@
+{
+  "name": "chat-open",
+  "focusedPage": "renderer/chat/index.html",
+  "panels": {
+    "terminal": "false",
+    "chat": "true",
+    "jobs": "false",
+    "study": "false"
+  },
+  "modes": {
+    "cad": true,
+    "mesh": false,
+    "home": false
+  },
+  "menu": [
+    {
+      "path": "File > Open Folder…",
+      "label": "Open Folder…",
+      "enabled": true
+    },
+    {
+      "path": "File > Clear Project Root (no project folder set)",
+      "label": "Clear Project Root (no project folder set)",
+      "enabled": false
+    },
+    {
+      "path": "File > Export Project Archive…",
+      "label": "Export Project Archive…",
+      "enabled": true
+    },
+    {
+      "path": "File > Import Project Archive…",
+      "label": "Import Project Archive…",
+      "enabled": true
+    },
+    {
+      "path": "File > Open…",
+      "label": "Open…",
+      "enabled": true
+    },
+    {
+      "path": "File > Open Recent > double_arch.mdpa",
+      "label": "double_arch.mdpa",
+      "enabled": true
+    },
+    {
+      "path": "File > Open Recent > block.stp",
+      "label": "block.stp",
+      "enabled": true
+    },
+    {
+      "path": "File > Open Recent > Clear Recent",
+      "label": "Clear Recent",
+      "enabled": true
+    },
+    {
+      "path": "File > Import Mesh… (open a mesh first)",
+      "label": "Import Mesh… (open a mesh first)",
+      "enabled": false
+    },
+    {
+      "path": "File > Open from Cloud… (no account connected)",
+      "label": "Open from Cloud… (no account connected)",
+      "enabled": false
+    },
+    {
+      "path": "File > Open Remote… (no SSH hosts configured)",
+      "label": "Open Remote… (no SSH hosts configured)",
+      "enabled": false
+    },
+    {
+      "path": "File > Open in Text Editor…",
+      "label": "Open in Text Editor…",
+      "enabled": true
+    },
+    {
+      "path": "File > Save",
+      "label": "Save",
+      "enabled": true
+    },
+    {
+      "path": "File > Save As…",
+      "label": "Save As…",
+      "enabled": true
+    },
+    {
+      "path": "File > Export…",
+      "label": "Export…",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > Code_Aster (.mail)",
+      "label": "Code_Aster (.mail)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > FEBio (mesh only) (.feb)",
+      "label": "FEBio (mesh only) (.feb)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > Femap neutral (.neu)",
+      "label": "Femap neutral (.neu)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > libMesh ASCII (.xda)",
+      "label": "libMesh ASCII (.xda)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > libMesh XDR (.xdr)",
+      "label": "libMesh XDR (.xdr)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > COMSOL binary (.mphbin)",
+      "label": "COMSOL binary (.mphbin)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > Patran neutral (.pat)",
+      "label": "Patran neutral (.pat)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > Z88 structure (.z88)",
+      "label": "Z88 structure (.z88)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Structural CAE > Elmer mesh directory (.elmer)",
+      "label": "Elmer mesh directory (.elmer)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Kratos > Kratos MDPA (.mdpa)",
+      "label": "Kratos MDPA (.mdpa)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > Legacy VTK (.vtk)",
+      "label": "Legacy VTK (.vtk)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > VTK Unstructured Grid (.vtu)",
+      "label": "VTK Unstructured Grid (.vtu)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > VTK PolyData (.vtp)",
+      "label": "VTK PolyData (.vtp)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > VTK Multiblock (.vtm)",
+      "label": "VTK Multiblock (.vtm)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > XDMF (.xdmf)",
+      "label": "XDMF (.xdmf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > VTK > VTKHDF (.vtkhdf)",
+      "label": "VTKHDF (.vtkhdf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > STL (.stl)",
+      "label": "STL (.stl)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > Wavefront OBJ (.obj)",
+      "label": "Wavefront OBJ (.obj)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > Stanford PLY (.ply)",
+      "label": "Stanford PLY (.ply)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > OFF (.off)",
+      "label": "OFF (.off)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > AutoCAD DXF (line sketches) (.dxf)",
+      "label": "AutoCAD DXF (line sketches) (.dxf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > WKT (.wkt)",
+      "label": "WKT (.wkt)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > Point Cloud (PCD, no cells) (.pcd)",
+      "label": "Point Cloud (PCD, no cells) (.pcd)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > Point Cloud (XYZ, no cells) (.xyz)",
+      "label": "Point Cloud (XYZ, no cells) (.xyz)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > 3MF (.3mf)",
+      "label": "3MF (.3mf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > GIFTI (.gii)",
+      "label": "GIFTI (.gii)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > FreeSurfer surface (.pial)",
+      "label": "FreeSurfer surface (.pial)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Surface > LAS point cloud (no cells) (.las)",
+      "label": "LAS point cloud (no cells) (.las)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Gmsh (.msh)",
+      "label": "Gmsh (.msh)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Medit (.mesh)",
+      "label": "Medit (.mesh)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Medit binary (.meshb) (.meshb)",
+      "label": "Medit binary (.meshb) (.meshb)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Abaqus (.inp)",
+      "label": "Abaqus (.inp)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Nastran (.bdf)",
+      "label": "Nastran (.bdf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > I-deas UNV (.unv)",
+      "label": "I-deas UNV (.unv)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Netgen (.vol)",
+      "label": "Netgen (.vol)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > SU2 (.su2)",
+      "label": "SU2 (.su2)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Tecplot (.dat)",
+      "label": "Tecplot (.dat)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > AVS-UCD (.avs)",
+      "label": "AVS-UCD (.avs)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > FLAC3D (.f3grid)",
+      "label": "FLAC3D (.f3grid)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > FLUX (.pf3)",
+      "label": "FLUX (.pf3)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Modulef MFM (.mfm)",
+      "label": "Modulef MFM (.mfm)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > COMSOL (.mphtxt)",
+      "label": "COMSOL (.mphtxt)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > PERMAS (.post)",
+      "label": "PERMAS (.post)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > UGRID (.ugrid)",
+      "label": "UGRID (.ugrid)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Triangle PSLG (.poly) (.poly)",
+      "label": "Triangle PSLG (.poly) (.poly)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > LS-DYNA (geometry only) (.k)",
+      "label": "LS-DYNA (geometry only) (.k)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > DOLFIN XML (simplicial only) (.xml)",
+      "label": "DOLFIN XML (simplicial only) (.xml)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > ADCIRC (.grd)",
+      "label": "ADCIRC (.grd)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Nek5000 (.re2)",
+      "label": "Nek5000 (.re2)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > PyFR (.pyfrm)",
+      "label": "PyFR (.pyfrm)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Selafin/Telemac (.slf)",
+      "label": "Selafin/Telemac (.slf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > PLOT3D (.p3d)",
+      "label": "PLOT3D (.p3d)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > TetGen (tetrahedra only, .ele + .node) (.ele)",
+      "label": "TetGen (tetrahedra only, .ele + .node) (.ele)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > EnSight Gold (geometry only, .case + .geo) (.case)",
+      "label": "EnSight Gold (geometry only, .case + .geo) (.case)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > OpenFOAM polyMesh (.foam)",
+      "label": "OpenFOAM polyMesh (.foam)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > GiD postprocess (.post.msh + .post.res) (.post.msh)",
+      "label": "GiD postprocess (.post.msh + .post.res) (.post.msh)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Abaqus results (.fil) (.fil)",
+      "label": "Abaqus results (.fil) (.fil)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Nastran results (.op2) (.op2)",
+      "label": "Nastran results (.op2) (.op2)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Marc post (.t19) (.t19)",
+      "label": "Marc post (.t19) (.t19)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > FEBio plot (.xplt) (.xplt)",
+      "label": "FEBio plot (.xplt) (.xplt)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Solvers > Ansys results (.rst) (.rst)",
+      "label": "Ansys results (.rst) (.rst)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > CAD > STEP (CAD, auto-fitted) (.step)",
+      "label": "STEP (CAD, auto-fitted) (.step)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > CAD > Kratos CAD JSON (quads and lines) (.cad.json)",
+      "label": "Kratos CAD JSON (quads and lines) (.cad.json)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > CGNS (.cgns)",
+      "label": "CGNS (.cgns)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > MOAB H5M (.h5m)",
+      "label": "MOAB H5M (.h5m)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > HMF (.hmf)",
+      "label": "HMF (.hmf)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > MED (Salome) (.med)",
+      "label": "MED (Salome) (.med)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > Exodus II (.exo)",
+      "label": "Exodus II (.exo)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > UGRID netCDF (.nc)",
+      "label": "UGRID netCDF (.nc)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > HDF5 / netCDF > OpenVDB (needs provider) (.vdb)",
+      "label": "OpenVDB (needs provider) (.vdb)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Fields > DEX (fields only) (.dex)",
+      "label": "DEX (fields only) (.dex)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Fields > IP (fields only) (.ip)",
+      "label": "IP (fields only) (.ip)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Fields > MFF (fields only) (.mff)",
+      "label": "MFF (fields only) (.mff)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Figures > SVG figure (.svg)",
+      "label": "SVG figure (.svg)",
+      "enabled": true
+    },
+    {
+      "path": "File > Export Mesh As (open a mesh first) > Figures > TikZ figure (.tikz)",
+      "label": "TikZ figure (.tikz)",
+      "enabled": true
+    },
+    {
+      "path": "File > New Blank Model…",
+      "label": "New Blank Model…",
+      "enabled": true
+    },
+    {
+      "path": "File > New CAD Tab",
+      "label": "New CAD Tab",
+      "enabled": true
+    },
+    {
+      "path": "File > New Mesh Tab",
+      "label": "New Mesh Tab",
+      "enabled": true
+    },
+    {
+      "path": "File > Close Tab",
+      "label": "Close Tab",
+      "enabled": true
+    },
+    {
+      "path": "File > Reload from Disk (Post-Processing only)",
+      "label": "Reload from Disk (Post-Processing only)",
+      "enabled": false
+    },
+    {
+      "path": "File > Export Data Table… (Post-Processing only)",
+      "label": "Export Data Table… (Post-Processing only)",
+      "enabled": false
+    },
+    {
+      "path": "File > Scientific Plot Builder…",
+      "label": "Scientific Plot Builder…",
+      "enabled": true
+    },
+    {
+      "path": "File > Stop Kratos Run (Post-Processing only)",
+      "label": "Stop Kratos Run (Post-Processing only)",
+      "enabled": false
+    },
+    {
+      "path": "File > Pack Time Series Into One File… (Post-Processing only)",
+      "label": "Pack Time Series Into One File… (Post-Processing only)",
+      "enabled": false
+    },
+    {
+      "path": "File > Convert Results to Other Formats… (Post-Processing only)",
+      "label": "Convert Results to Other Formats… (Post-Processing only)",
+      "enabled": false
+    },
+    {
+      "path": "File > Save Problem…",
+      "label": "Save Problem…",
+      "enabled": true
+    },
+    {
+      "path": "File > Load Problem…",
+      "label": "Load Problem…",
+      "enabled": true
+    },
+    {
+      "path": "File > Save Preprocess…",
+      "label": "Save Preprocess…",
+      "enabled": true
+    },
+    {
+      "path": "File > Load Preprocess…",
+      "label": "Load Preprocess…",
+      "enabled": true
+    },
+    {
+      "path": "File > Screenshot…",
+      "label": "Screenshot…",
+      "enabled": true
+    },
+    {
+      "path": "File > Quit",
+      "label": "Quit",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Undo",
+      "label": "Undo",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Redo",
+      "label": "Redo",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Cut",
+      "label": "Cut",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Copy",
+      "label": "Copy",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Paste",
+      "label": "Paste",
+      "enabled": true
+    },
+    {
+      "path": "Edit > Select All",
+      "label": "Select All",
+      "enabled": true
+    },
+    {
+      "path": "View > Home",
+      "label": "Home",
+      "enabled": true
+    },
+    {
+      "path": "View > Pre-Processing (CAD)",
+      "label": "Pre-Processing (CAD)",
+      "enabled": true
+    },
+    {
+      "path": "View > Post-Processing (Mesh)",
+      "label": "Post-Processing (Mesh)",
+      "enabled": true
+    },
+    {
+      "path": "View > Zoom In",
+      "label": "Zoom In",
+      "enabled": true
+    },
+    {
+      "path": "View > Zoom In",
+      "label": "Zoom In",
+      "enabled": true
+    },
+    {
+      "path": "View > Zoom Out",
+      "label": "Zoom Out",
+      "enabled": true
+    },
+    {
+      "path": "View > Reset Zoom",
+      "label": "Reset Zoom",
+      "enabled": true
+    },
+    {
+      "path": "View > Full Screen",
+      "label": "Full Screen",
+      "enabled": true
+    },
+    {
+      "path": "View > Presentation Mode",
+      "label": "Presentation Mode",
+      "enabled": true
+    },
+    {
+      "path": "View > Reset Layout",
+      "label": "Reset Layout",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Terminal",
+      "label": "Toggle Terminal",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle AI Chat",
+      "label": "Toggle AI Chat",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Jobs",
+      "label": "Toggle Jobs",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Study Panel",
+      "label": "Toggle Study Panel",
+      "enabled": true
+    },
+    {
+      "path": "View > Reset Camera",
+      "label": "Reset Camera",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Node IDs",
+      "label": "Toggle Node IDs",
+      "enabled": true
+    },
+    {
+      "path": "View > 3D Renderer (Post-Processing only) > vtk.js (default)",
+      "label": "vtk.js (default)",
+      "enabled": true
+    },
+    {
+      "path": "View > 3D Renderer (Post-Processing only) > VTK-wasm (experimental)",
+      "label": "VTK-wasm (experimental)",
+      "enabled": true
+    },
+    {
+      "path": "View > Toggle Developer Tools",
+      "label": "Toggle Developer Tools",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Open Settings…",
+      "label": "Open Settings…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > UI Theme > Follow system",
+      "label": "Follow system",
+      "enabled": true
+    },
+    {
+      "path": "Settings > UI Theme > Dark",
+      "label": "Dark",
+      "enabled": true
+    },
+    {
+      "path": "Settings > UI Theme > Light",
+      "label": "Light",
+      "enabled": true
+    },
+    {
+      "path": "Settings > UI Theme > High contrast (dark)",
+      "label": "High contrast (dark)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > UI Theme > High contrast (light)",
+      "label": "High contrast (light)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > 3D Scene Theme > Auto (follow UI theme)",
+      "label": "Auto (follow UI theme)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > 3D Scene Theme > Dark",
+      "label": "Dark",
+      "enabled": true
+    },
+    {
+      "path": "Settings > 3D Scene Theme > Light",
+      "label": "Light",
+      "enabled": true
+    },
+    {
+      "path": "Settings > 3D Scene Theme > Scientific",
+      "label": "Scientific",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Restore Last Session",
+      "label": "Restore Last Session",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Include prerelease updates",
+      "label": "Include prerelease updates",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Shell > System default ($SHELL)",
+      "label": "System default ($SHELL)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Shell > bash",
+      "label": "bash",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Shell > zsh",
+      "label": "zsh",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > Anthropic (Claude)",
+      "label": "Anthropic (Claude)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > OpenAI-compatible",
+      "label": "OpenAI-compatible",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > OpenCode Zen",
+      "label": "OpenCode Zen",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > OpenCode Go",
+      "label": "OpenCode Go",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > ChatGPT subscription (Codex)",
+      "label": "ChatGPT subscription (Codex)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Provider > Claude subscription (Claude Code)",
+      "label": "Claude subscription (Claude Code)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Tool Approval > Ask before tools that change files (recommended)",
+      "label": "Ask before tools that change files (recommended)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Tool Approval > Ask before every tool",
+      "label": "Ask before every tool",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Tool Approval > Never ask",
+      "label": "Never ask",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > ChatGPT subscription (Codex) > Check installation and sign-in…",
+      "label": "Check installation and sign-in…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > ChatGPT subscription (Codex) > Installation and sign-in instructions…",
+      "label": "Installation and sign-in instructions…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > ChatGPT subscription (Codex) > Model…",
+      "label": "Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > ChatGPT subscription (Codex) > Executable path…",
+      "label": "Executable path…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Claude subscription (Claude Code) > Check installation and sign-in…",
+      "label": "Check installation and sign-in…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Claude subscription (Claude Code) > Installation and sign-in instructions…",
+      "label": "Installation and sign-in instructions…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Claude subscription (Claude Code) > Model…",
+      "label": "Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Claude subscription (Claude Code) > Executable path…",
+      "label": "Executable path…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Anthropic API Key…",
+      "label": "Anthropic API Key…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > Anthropic Model…",
+      "label": "Anthropic Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenAI-compatible API Key…",
+      "label": "OpenAI-compatible API Key…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenAI-compatible Base URL…",
+      "label": "OpenAI-compatible Base URL…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenAI-compatible Model…",
+      "label": "OpenAI-compatible Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenCode API Key…",
+      "label": "OpenCode API Key…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenCode Zen Model…",
+      "label": "OpenCode Zen Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > LLM Assistant > OpenCode Go Model…",
+      "label": "OpenCode Go Model…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > MCP Server > Enable (external LLM access)",
+      "label": "Enable (external LLM access)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > MCP Server > Port…",
+      "label": "Port…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > MCP Server > Copy Address  Token…",
+      "label": "Copy Address  Token…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > MCP Server > Regenerate Token…",
+      "label": "Regenerate Token…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Google Drive > Client ID not set",
+      "label": "Client ID not set",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Google Drive > Client ID…",
+      "label": "Client ID…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Google Drive > Client Secret…",
+      "label": "Client Secret…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Google Drive > Connect… (set the Client ID first)",
+      "label": "Connect… (set the Client ID first)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Google Drive > Disconnect… (not connected)",
+      "label": "Disconnect… (not connected)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Dropbox > Client ID not set",
+      "label": "Client ID not set",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Dropbox > Client ID…",
+      "label": "Client ID…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Dropbox > Client Secret… (optional)",
+      "label": "Client Secret… (optional)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Dropbox > Connect… (set the Client ID first)",
+      "label": "Connect… (set the Client ID first)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Dropbox > Disconnect… (not connected)",
+      "label": "Disconnect… (not connected)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > OneDrive > Client ID not set",
+      "label": "Client ID not set",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > OneDrive > Client ID…",
+      "label": "Client ID…",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > OneDrive > Client Secret… (optional)",
+      "label": "Client Secret… (optional)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > OneDrive > Connect… (set the Client ID first)",
+      "label": "Connect… (set the Client ID first)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > OneDrive > Disconnect… (not connected)",
+      "label": "Disconnect… (not connected)",
+      "enabled": false
+    },
+    {
+      "path": "Settings > Cloud Accounts > Cache Size Limit… (2048 MB)",
+      "label": "Cache Size Limit… (2048 MB)",
+      "enabled": true
+    },
+    {
+      "path": "Settings > Cloud Accounts > Clear Cloud Cache…",
+      "label": "Clear Cloud Cache…",
+      "enabled": true
+    },
+    {
+      "path": "Window > Minimize",
+      "label": "Minimize",
+      "enabled": true
+    },
+    {
+      "path": "Window > Zoom",
+      "label": "Zoom",
+      "enabled": true
+    },
+    {
+      "path": "Window > Close Window",
+      "label": "Close Window",
+      "enabled": true
+    },
+    {
+      "path": "Help > KKSS Manual…",
+      "label": "KKSS Manual…",
+      "enabled": true
+    },
+    {
+      "path": "Help > Help for This Screen",
+      "label": "Help for This Screen",
+      "enabled": true
+    },
+    {
+      "path": "Help > Keyboard Shortcuts…",
+      "label": "Keyboard Shortcuts…",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Structural cantilever",
+      "label": "Structural cantilever",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Structural eigenmodes",
+      "label": "Structural eigenmodes",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Laminar flow around an obstacle",
+      "label": "Laminar flow around an obstacle",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Turbulent flow (RANS)",
+      "label": "Turbulent flow (RANS)",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Stationary heat conduction",
+      "label": "Stationary heat conduction",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Uniform potential flow",
+      "label": "Uniform potential flow",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Still-water basin",
+      "label": "Still-water basin",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Fluid-structure interaction (Mok)",
+      "label": "Fluid-structure interaction (Mok)",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Partitioned coupling (CoSimulation)",
+      "label": "Partitioned coupling (CoSimulation)",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Two-fluid dam break",
+      "label": "Two-fluid dam break",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Virtual wind tunnel",
+      "label": "Virtual wind tunnel",
+      "enabled": true
+    },
+    {
+      "path": "Help > KKSS Documentation",
+      "label": "KKSS Documentation",
+      "enabled": true
+    },
+    {
+      "path": "Help > CAD-Preview (pre-processing submodule)",
+      "label": "CAD-Preview (pre-processing submodule)",
+      "enabled": true
+    },
+    {
+      "path": "Help > VSCode-MDPA-Preview (post-processing submodule)",
+      "label": "VSCode-MDPA-Preview (post-processing submodule)",
+      "enabled": true
+    },
+    {
+      "path": "Help > License…",
+      "label": "License…",
+      "enabled": true
+    },
+    {
+      "path": "Help > What's New…",
+      "label": "What's New…",
+      "enabled": true
+    },
+    {
+      "path": "Help > Export Diagnostics…",
+      "label": "Export Diagnostics…",
+      "enabled": true
+    },
+    {
+      "path": "Help > Report an Issue…",
+      "label": "Report an Issue…",
+      "enabled": true
+    },
+    {
+      "path": "Help > About KKSS…",
+      "label": "About KKSS…",
+      "enabled": true
+    }
+  ]
+}
