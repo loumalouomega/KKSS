@@ -1,0 +1,128 @@
+/**
+ * Tab orchestration wiring (roadmap item 36 seam from index.ts): create a
+ * tab's view and host together (never split across two owners
+ * mid-construction), close a tab through the dirty-confirm path with its
+ * bookkeeping, and select a tab. Pure orchestration with every effect
+ * injected; index.ts wires the real Electron views, hosts and maps. The
+ * registry state machine itself lives in `tabRegistry.ts`.
+ */
+
+export type TabOrchestrationMode = "cad" | "mesh";
+
+/** The opened tab surface createTab works with (windows.ts's Tab, structurally). */
+export interface OpenedTab<V> {
+  id: string;
+  view: V;
+}
+
+/** Effects of tab creation, injected. */
+export interface CreateTabDeps<V> {
+  hasMain: () => boolean;
+  openTabView: (mode: TabOrchestrationMode) => OpenedTab<V>;
+  constructCadHost: (tab: OpenedTab<V>) => void;
+  constructMeshHost: (tab: OpenedTab<V>) => void;
+  ensureMeshShared: () => void;
+  pipeConsole: (mode: TabOrchestrationMode, view: V) => void;
+  setActiveTab: (mode: TabOrchestrationMode, tabId: string) => void;
+  syncTabs: (mode: TabOrchestrationMode) => void;
+}
+
+/**
+ * Create a tab: open its view, construct the mode's host in the same step
+ * (mesh shared services — flowgraph/runs/recents — are ensured exactly
+ * once, on first mesh tab), pipe webview console output, activate, sync
+ * the strip. Throws when the main window is not ready (callers construct
+ * tabs only after createMainWindow, as before).
+ */
+export function runCreateTab<V>(
+  deps: CreateTabDeps<V>,
+  mode: TabOrchestrationMode,
+): OpenedTab<V> {
+  if (!deps.hasMain()) throw new Error("main window not ready");
+  const tab = deps.openTabView(mode);
+  if (mode === "cad") {
+    deps.constructCadHost(tab);
+  } else {
+    deps.ensureMeshShared();
+    deps.constructMeshHost(tab);
+  }
+  // Pipe webview console output through main for headless debugging/e2e.
+  deps.pipeConsole(mode, tab.view);
+  deps.setActiveTab(mode, tab.id);
+  deps.syncTabs(mode);
+  return tab;
+}
+
+/** Effects of closing a tab, injected. */
+export interface CloseTabDeps<H> {
+  hasMain: () => boolean;
+  hostFor: (mode: TabOrchestrationMode, tabId: string) => H | undefined;
+  confirmDiscard: (host: H) => Promise<boolean>;
+  disposeHost: (host: H) => void;
+  forgetHost: (mode: TabOrchestrationMode, tabId: string) => void;
+  forgetPendingCloud: (tabId: string) => void;
+  forgetWatcherTab: (tabId: string) => void;
+  unwatchTab: (tabId: string) => void;
+  clearUnresponsive: (mode: TabOrchestrationMode, tabId: string) => void;
+  closeViewTab: (mode: TabOrchestrationMode, tabId: string) => void;
+  untrackIfOrphaned: (file: string) => void;
+  activeTabId: (mode: TabOrchestrationMode) => string | undefined;
+  remainingTabs: (mode: TabOrchestrationMode) => readonly { id: string }[];
+  setActiveTab: (mode: TabOrchestrationMode, tabId: string) => void;
+  syncTabs: (mode: TabOrchestrationMode) => void;
+}
+
+/**
+ * Close a tab through the dirty-confirm path: a refused confirmation
+ * leaves everything untouched. Otherwise dispose the host, drop every
+ * per-tab registry (host map, pending cloud tab, document watcher,
+ * unresponsive prompt), close the view, stop tracking a cloud staging
+ * file no tab holds any more, activate the last remaining sibling when
+ * the active tab went away, and sync the strip.
+ */
+export async function runCloseTab<H extends { currentFile?: string }>(
+  deps: CloseTabDeps<H>,
+  args: { mode: TabOrchestrationMode; tabId: string },
+): Promise<void> {
+  if (!deps.hasMain()) return;
+  const { mode, tabId } = args;
+  const host = deps.hostFor(mode, tabId);
+  if (host && !(await deps.confirmDiscard(host))) return;
+  const closing = host?.currentFile;
+  if (host) deps.disposeHost(host);
+  deps.forgetHost(mode, tabId);
+  deps.forgetPendingCloud(tabId);
+  deps.forgetWatcherTab(tabId);
+  deps.unwatchTab(tabId);
+  deps.clearUnresponsive(mode, tabId); // a closed tab has nothing to ask about
+  deps.closeViewTab(mode, tabId);
+  // Stop watching the staging directory once no tab holds the document any
+  // more. A pending upload still finishes — closing a tab must not discard a
+  // change the user already made.
+  if (closing) deps.untrackIfOrphaned(closing);
+  if (!deps.activeTabId(mode)) {
+    const remaining = deps.remainingTabs(mode);
+    const sibling = remaining[remaining.length - 1];
+    if (sibling) deps.setActiveTab(mode, sibling.id);
+  }
+  deps.syncTabs(mode);
+}
+
+/** Effects of selecting a tab, injected. */
+export interface SelectTabDeps {
+  hasMain: () => boolean;
+  setActiveTab: (mode: TabOrchestrationMode, tabId: string) => void;
+  syncTabs: (mode: TabOrchestrationMode) => void;
+  syncSharedLayersFor: (mode: TabOrchestrationMode, tabId: string) => void;
+}
+
+/** Clicking a tab in the strip: activate, sync, and run the shared-layer sync for the newly focused file. */
+export function runSelectTab(
+  deps: SelectTabDeps,
+  args: { mode: TabOrchestrationMode; tabId: string },
+): void {
+  if (!deps.hasMain()) return;
+  deps.setActiveTab(args.mode, args.tabId);
+  deps.syncTabs(args.mode);
+  deps.syncSharedLayersFor(args.mode, args.tabId);
+}

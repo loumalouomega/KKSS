@@ -53,6 +53,7 @@ import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget"
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
+import { runCloseTab, runCreateTab, runSelectTab } from "./services/tabOrchestration";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -1186,48 +1187,54 @@ const meshHostHooks = (tabId: string) => ({
 
 /** Creates a new (focused) tab for `mode`: its WebContentsView + Host. */
 function createTab(mode: Mode) {
-  if (!main) throw new Error("main window not ready");
-  const tab = main.openTab(mode);
-  if (mode === "cad") {
-    cadHosts.set(tab.id, new CadHost(tab.view, path.join(__dirname, "cad-runtime"), cadHostHooks, tab.id));
-  } else {
-    if (!flowgraph) flowgraph = new FlowgraphController();
-    if (!runs) {
-      // Mirrors extension.ts activate(): construct once, restore adopted run
-      // sidecars, dispose on quit.
-      runs = new RunManager(createMeshExtensionContext(__dirname));
-      runs.setStartGuard(async (meshPath, problemtypeId, force) => {
-        if (!workflows) return { allowed: false, reason: "Simulation environment checks are not ready yet." };
-        const report = await workflows.environmentForMesh(meshPath, problemtypeId, force);
-        const availability = manualLaunchAvailability(report);
-        if (!availability.allowed) return availability;
-        const configured = stateStore.get<number>("kratos.threads", 0);
-        if (!report.manual.capabilities.threads) return configured ? { allowed: false, reason: "Verified thread control is unavailable." } : availability;
-        try { return { ...availability, threads: resolveThreads(configured, report.cpuCount) }; }
-        catch (error) { return { allowed: false, reason: String(error) }; }
+  return runCreateTab({
+    hasMain: () => !!main,
+    openTabView: (m) => main!.openTab(m),
+    constructCadHost: (tab) => {
+      cadHosts.set(tab.id, new CadHost(tab.view, path.join(__dirname, "cad-runtime"), cadHostHooks, tab.id));
+    },
+    constructMeshHost: (tab) => {
+      meshHosts.set(
+        tab.id,
+        new MeshHost(tab.view, __dirname, meshHostHooks(tab.id), flowgraph!, runs!, recents!, recovery ? { service: recovery, task: recoveryTask } : undefined)
+      );
+    },
+    ensureMeshShared: () => {
+      if (!flowgraph) flowgraph = new FlowgraphController();
+      if (!runs) {
+        // Mirrors extension.ts activate(): construct once, restore adopted run
+        // sidecars, dispose on quit.
+        runs = new RunManager(createMeshExtensionContext(__dirname));
+        runs.setStartGuard(async (meshPath, problemtypeId, force) => {
+          if (!workflows) return { allowed: false, reason: "Simulation environment checks are not ready yet." };
+          const report = await workflows.environmentForMesh(meshPath, problemtypeId, force);
+          const availability = manualLaunchAvailability(report);
+          if (!availability.allowed) return availability;
+          const configured = stateStore.get<number>("kratos.threads", 0);
+          if (!report.manual.capabilities.threads) return configured ? { allowed: false, reason: "Verified thread control is unavailable." } : availability;
+          try { return { ...availability, threads: resolveThreads(configured, report.cpuCount) }; }
+          catch (error) { return { allowed: false, reason: String(error) }; }
+        });
+        runs.restore();
+      }
+      if (!recents) {
+        // Same rule, and the same mirror of extension.ts activate(): construct
+        // once, sync the context key, dispose on quit.
+        recents = new RecentMeshStore(createMeshExtensionContext(__dirname));
+        recents.syncContext();
+      }
+    },
+    pipeConsole: (m, view) => {
+      // Pipe webview console output through main for headless debugging/e2e.
+      view.webContents.on("console-message", (details) => {
+        if (process.env.KKSS_E2E || details.level === "error" || details.level === "warning") {
+          console.log(`[${m}:console:${details.level}] ${details.message}`);
+        }
       });
-      runs.restore();
-    }
-    if (!recents) {
-      // Same rule, and the same mirror of extension.ts activate(): construct
-      // once, sync the context key, dispose on quit.
-      recents = new RecentMeshStore(createMeshExtensionContext(__dirname));
-      recents.syncContext();
-    }
-    meshHosts.set(
-      tab.id,
-      new MeshHost(tab.view, __dirname, meshHostHooks(tab.id), flowgraph, runs, recents, recovery ? { service: recovery, task: recoveryTask } : undefined)
-    );
-  }
-  // Pipe webview console output through main for headless debugging/e2e.
-  tab.view.webContents.on("console-message", (details) => {
-    if (process.env.KKSS_E2E || details.level === "error" || details.level === "warning") {
-      console.log(`[${mode}:console:${details.level}] ${details.message}`);
-    }
-  });
-  main.setActiveTab(mode, tab.id);
-  syncTabs(mode);
-  return tab;
+    },
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+  }, mode);
 }
 
 /**
@@ -1331,28 +1338,23 @@ async function confirmDiscardTab(host: CadHost | MeshHost): Promise<boolean> {
  *  edit tail — prompts first (confirmDiscardTab); Cancel leaves it open,
  *  untouched. A clean CAD tab is a plain dispose: its sidecars autosave. */
 async function closeTab(mode: Mode, tabId: string): Promise<void> {
-  if (!main) return;
-  const hosts = mode === "cad" ? cadHosts : meshHosts;
-  const host = hosts.get(tabId);
-  if (host && !(await confirmDiscardTab(host))) return;
-  const closing = host?.currentFile;
-  host?.dispose();
-  hosts.delete(tabId);
-  pendingCloudTabs.delete(tabId);
-  docWatcherTabs.delete(tabId);
-  docWatcher.unwatchTab(tabId);
-  unresponsiveGuard.responsive(viewKeyOf({ kind: "tab", mode, tabId })); // a closed tab has nothing to ask about
-  main.closeTab(mode, tabId);
-  // Stop watching the staging directory once no tab holds the document any
-  // more. A pending upload still finishes — closing a tab must not discard a
-  // change the user already made.
-  if (closing && !openInAnyTab(closing)) cloud?.untrackPath(closing);
-  if (!main.activeTabId(mode)) {
-    const remaining = main.tabs(mode);
-    const sibling = remaining[remaining.length - 1];
-    if (sibling) main.setActiveTab(mode, sibling.id);
-  }
-  syncTabs(mode);
+  await runCloseTab({
+    hasMain: () => !!main,
+    hostFor: (m, id) => (m === "cad" ? cadHosts : meshHosts).get(id),
+    confirmDiscard: (host) => confirmDiscardTab(host),
+    disposeHost: (host) => host.dispose(),
+    forgetHost: (m, id) => (m === "cad" ? cadHosts : meshHosts).delete(id),
+    forgetPendingCloud: (id) => pendingCloudTabs.delete(id),
+    forgetWatcherTab: (id) => docWatcherTabs.delete(id),
+    unwatchTab: (id) => docWatcher.unwatchTab(id),
+    clearUnresponsive: (m, id) => unresponsiveGuard.responsive(viewKeyOf({ kind: "tab", mode: m, tabId: id })),
+    closeViewTab: (m, id) => main!.closeTab(m, id),
+    untrackIfOrphaned: (file) => { if (!openInAnyTab(file)) cloud?.untrackPath(file); },
+    activeTabId: (m) => main!.activeTabId(m),
+    remainingTabs: (m) => main!.tabs(m),
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+  }, { mode, tabId });
 }
 
 /** Ctrl+Tab cycling (roadmap item 14): next/previous tab of the mode on
@@ -1429,10 +1431,13 @@ function showTabContextMenu(mode: Mode, tabId: string): void {
 
 /** Clicking a tab in the strip. */
 function selectTab(mode: Mode, tabId: string): void {
-  if (!main) return;
-  main.setActiveTab(mode, tabId);
-  syncTabs(mode);
-  maybeSyncSharedLayers(mode === "cad" ? cadHosts.get(tabId)?.currentFile : meshHosts.get(tabId)?.currentFile);
+  runSelectTab({
+    hasMain: () => !!main,
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+    syncSharedLayersFor: (m, id) =>
+      maybeSyncSharedLayers(m === "cad" ? cadHosts.get(id)?.currentFile : meshHosts.get(id)?.currentFile),
+  }, { mode, tabId });
 }
 
 /**
