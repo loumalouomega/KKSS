@@ -791,6 +791,13 @@ resubmitted automatically.
   streamed by `outputPanel.ts` over `out:toHost`/`out:toWebview`. Feed them through the bus
   (`logMessage`, `logOutput`, `progress.begin/finish`) — never straight to the panel — and
   never let a hook throw or block: every bus call is exception-safe by construction. The
+  shell's **Alerts** bell counts warn/error entries since `outputBellSeenAt`
+  (`osNotifyCore.unreadWarnings`, pushed on `panels`, re-pushed by an `EntryLog`
+  subscription); activating it marks them seen and calls `OutputPanel.showWarnings()`
+  (Messages tab + the combined `warn+` filter). OS notices (`services/osNotifyCore.ts`:
+  settled plans, MCP jobs, cloud sync conflicts via the `onConflict` sync dep, downloaded
+  updates via `attachUpdateReadyHandler`, repeated view crashes) show only while unfocused
+  and execute their `Notice.show` after focusing — the toast action's twin. The
   registry only cancels what supplied a `cancel` handler, and a progress item's
   finish must be reached on every path (`finally`), or a row runs forever. Nothing is
   persisted or transmitted; credential-shaped tokens are scrubbed on entry. The

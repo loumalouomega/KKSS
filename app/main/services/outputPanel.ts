@@ -79,6 +79,13 @@ export class OutputPanel {
     else this.flushTab();
   }
 
+  /** Messages tab with the warnings+errors filter on (the shell bell). */
+  showWarnings(): void {
+    this.pendingTab = { type: "showWarnings" };
+    if (!this.deps.panelVisible()) this.deps.reveal();
+    else this.flushTab();
+  }
+
   private onMessage(msg: OutToHost): void {
     switch (msg.type) {
       case "outReady":

@@ -68,7 +68,7 @@ export class CloudService {
   private readonly sync: CloudSync;
   private readonly listeners = new Set<() => void>();
 
-  constructor(userDataDir: string = app.getPath("userData")) {
+  constructor(userDataDir: string = app.getPath("userData"), hooks?: { onConflict?: (name: string, providerLabel: string) => void }) {
     this.cache = new StagingCache(path.join(userDataDir, "cloud-cache"));
     for (const id of PROVIDER_IDS) this.providers.set(id, makeProvider(id, storeFor(id)));
     this.providers.set("ssh", new SshProvider());
@@ -96,6 +96,7 @@ export class CloudService {
         };
       },
       toast,
+      onConflict: hooks?.onConflict,
     });
   }
 

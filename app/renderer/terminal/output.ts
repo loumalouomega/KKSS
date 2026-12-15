@@ -16,15 +16,19 @@ export interface OutputDeps {
   /** Fired with the number of running Progress items and of unseen error messages. */
   onBadges: (progressRunning: number, errors: number) => void;
   onTab: (tab: "messages") => void;
+  /** Sync the level <select> when a host-driven filter lands (the shell bell). */
+  onShowWarnings?: () => void;
 }
 
 type Level = "info" | "warn" | "error";
+/** The Messages level filter, including the bell's combined warnings view. */
+type LevelFilter = Level | "all" | "warn+";
 
 export class Output {
   private messageEntries: OutputEntryWire[] = [];
   private logEntries: OutputEntryWire[] = [];
   private items: ProgressItemWire[] = [];
-  private levelFilter: Level | "all" = "all";
+  private levelFilter: LevelFilter = "all";
   private unseenErrors = 0;
   private visibleTab = "terminal";
   private clock: ReturnType<typeof setInterval> | null = null;
@@ -69,6 +73,11 @@ export class Output {
       case "tab":
         this.deps.onTab("messages");
         break;
+      case "showWarnings":
+        this.deps.onTab("messages");
+        this.setLevelFilter("warn+");
+        this.deps.onShowWarnings?.();
+        break;
     }
   }
 
@@ -82,7 +91,7 @@ export class Output {
     this.badges();
   }
 
-  setLevelFilter(level: Level | "all"): void {
+  setLevelFilter(level: LevelFilter): void {
     this.levelFilter = level;
     this.renderList(this.deps.messages, this.messageEntries, true);
   }
@@ -104,7 +113,9 @@ export class Output {
   // ---- lists ----------------------------------------------------------------
 
   private passes(e: OutputEntryWire): boolean {
-    return this.levelFilter === "all" || e.level === this.levelFilter;
+    if (this.levelFilter === "all") return true;
+    if (this.levelFilter === "warn+") return e.level === "warn" || e.level === "error";
+    return e.level === this.levelFilter;
   }
 
   private line(e: OutputEntryWire): string {

@@ -28,7 +28,8 @@ import { editSurface, type ScreenState } from "./services/editSurface";
 import { modeForFile, modeForViewType, unsupportedSuffix } from "./router";
 import { DOCS_URL } from "./urls";
 import { osNotify } from "./services/osNotify";
-import { jobNotice, planNotice } from "./services/osNotifyCore";
+import { attachUpdateReadyHandler } from "./services/updates";
+import { conflictNotice, crashNotice, jobNotice, planNotice, unreadWarnings, updateReadyNotice } from "./services/osNotifyCore";
 import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
@@ -51,7 +52,7 @@ import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
 import { TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
 import { outputTools } from "./services/chat/outputTools";
-import { logMessage, progress as progressRegistry } from "./services/outputBus";
+import { logMessage, messageLog, progress as progressRegistry } from "./services/outputBus";
 import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
@@ -331,6 +332,11 @@ const osNotifyDeps = {
   focused: () => main?.win.isFocused() ?? false,
   focus: () => focusMainWindow(),
 };
+// A downloaded update is worth one OS notice; its click opens About KKSS,
+// where the Install button already lives.
+attachUpdateReadyHandler((version) => {
+  osNotify({ ...updateReadyNotice(version), show: () => showAbout() }, osNotifyDeps);
+});
 function mirrorQueueProgress(snapshot: unknown): void {
   syncQueueProgress(
     progressRegistry,
@@ -740,7 +746,9 @@ function onViewCrash(crash: ViewCrash): void {
 
   const label = crash.kind === "tab" ? (crash.mode === "cad" ? "CAD viewer" : "Mesh viewer") : `${crash.kind} view`;
   if (count > MAX_VIEW_RECOVERIES) {
-    toast("error", t("The {0} keeps crashing ({1}). Your files on disk are untouched.", {0: label, 1: crash.reason}), showViewAction(crash));
+    const action = showViewAction(crash);
+    toast("error", t("The {0} keeps crashing ({1}). Your files on disk are untouched.", {0: label, 1: crash.reason}), action);
+    osNotify({ ...crashNotice(label, crash.reason), show: action?.run }, osNotifyDeps);
     return;
   }
   recoverView(crash, label);
@@ -1710,8 +1718,23 @@ async function restoreCloudTabs(tabs: PendingCloudTab<CloudRef>[]): Promise<void
 /** Tells the shell which panels are showing, so the toolbar toggles read as pressed. */
 function pushPanels(): void {
   if (!main) return;
-  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible() });
+  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), bellUnread: bellUnread() });
 }
+
+/** The shell bell's unread count: warnings+errors since the last bell visit. */
+const BELL_SEEN_KEY = "outputBellSeenAt";
+function bellUnread(): number {
+  return unreadWarnings(messageLog.snapshot(), stateStore.get<string>(BELL_SEEN_KEY));
+}
+let lastBellSent = -1;
+messageLog.subscribe((entry) => {
+  if (entry.level !== "warn" && entry.level !== "error") return;
+  const n = bellUnread();
+  if (n !== lastBellSent) {
+    lastBellSent = n;
+    pushPanels();
+  }
+});
 
 /** Shows/hides the shared terminal panel, attaching the pty session on first use. */
 function toggleTerminal(): void {
@@ -2107,7 +2130,9 @@ app.whenReady().then(() => {
   // staging cache (whose manifest is a JsonStore, flushed on will-quit) and the
   // sync engine's directory watchers. Per-tab instances would each keep their
   // own watcher over the same directory and upload the same bytes N times.
-  cloud = new CloudService();
+  cloud = new CloudService(undefined, {
+    onConflict: (name, providerLabel) => osNotify(conflictNotice(name, providerLabel), osNotifyDeps),
+  });
 
   chat = new ChatService({
     hub: mcpHub,
@@ -2468,6 +2493,15 @@ app.whenReady().then(() => {
       case "toggleStudy":
         if (_event.sender === main.shell.webContents) toggleStudy();
         break;
+      case "bellOpened": {
+        if (_event.sender !== main.shell.webContents) break;
+        void stateStore.update(BELL_SEEN_KEY, new Date().toISOString());
+        lastBellSent = 0;
+        if (!main.terminalVisible()) toggleTerminal();
+        outputPanel?.showWarnings();
+        pushPanels();
+        break;
+      }
       case "toggleChat":
         toggleChat();
         break;

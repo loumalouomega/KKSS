@@ -150,6 +150,10 @@ const output = new Output({
     setBadge("messages", errors, true);
   },
   onTab: (tab) => showTab(tab),
+  onShowWarnings: () => {
+    const f = document.getElementById("level-filter") as HTMLSelectElement | null;
+    if (f) f.value = "warn+";
+  },
 });
 
 $("messages").dataset.empty = t("No messages yet.");
@@ -179,10 +183,10 @@ $("hide-btn").innerHTML = `${glyph("x", "sm")}<span>${t("Hide")}</span>`;
 $("hide-btn").addEventListener("click", () => term.post({ type: "hide" }));
 
 const filter = $("level-filter") as HTMLSelectElement;
-for (const [value, label] of [["all", t("All")], ["info", t("Info")], ["warn", t("Warnings")], ["error", t("Errors")]] as const) {
+for (const [value, label] of [["all", t("All")], ["info", t("Info")], ["warn", t("Warnings")], ["warn+", t("Warnings and errors")], ["error", t("Errors")]] as const) {
   filter.add(new Option(label, value));
 }
-filter.addEventListener("change", () => output.setLevelFilter(filter.value as "all" | "info" | "warn" | "error"));
+filter.addEventListener("change", () => output.setLevelFilter(filter.value as "all" | "info" | "warn" | "warn+" | "error"));
 filter.setAttribute("aria-label", t("Show"));
 
 window.kkssAppearance?.onChange(() => terminals.applyOptions());

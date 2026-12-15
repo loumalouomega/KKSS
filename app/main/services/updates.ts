@@ -14,6 +14,12 @@ let sink: StatusSink | null = null;
 let generation = 0;
 let active: { updater: AppUpdater; version: string; generation: number; downloading: boolean; downloaded: boolean; cancel: () => void } | undefined;
 export function attachUpdateSink(s: StatusSink | null): void { sink = s; }
+
+let updateReadyHandler: ((version: string) => void) | undefined;
+/** Fired once an update has downloaded and is ready to install. */
+export function attachUpdateReadyHandler(fn: ((version: string) => void) | undefined): void {
+  updateReadyHandler = fn;
+}
 export function updateChannel(): UpdateChannel {
   return stateStore.get("updateChannel") === "prerelease" ? "prerelease" : "stable";
 }
@@ -111,6 +117,7 @@ export async function downloadUpdate(): Promise<void> {
     if (request.generation !== generation) return;
     request.downloaded = true;
     sink?.({ type: "status", state: "downloaded", latestVersion: request.version });
+    try { updateReadyHandler?.(request.version); } catch { /* a notice must never fail the download path */ }
   } catch (error) {
     if (request.generation !== generation) return;
     active = undefined;

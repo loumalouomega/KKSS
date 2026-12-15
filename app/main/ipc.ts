@@ -117,7 +117,9 @@ export type OutToWebview =
   | { type: "memory"; memory: MemoryWire | null }
   | { type: "cleared"; which: "messages" | "log" }
   /** Switch the panel to this tab (an error arrived, or an action asked to show it). */
-  | { type: "tab"; tab: OutputTab };
+  | { type: "tab"; tab: OutputTab }
+  /** Switch to Messages with the warnings+errors filter on (the shell bell). */
+  | { type: "showWarnings" };
 
 export interface OutputEntryWire {
   id: number;
@@ -703,6 +705,8 @@ export type ShellToHost =
   | { type: "toggleChat" }
   | { type: "toggleJobs" }
   | { type: "toggleStudy" }
+  /** The shell bell: mark warnings seen and open the Messages tab filtered. */
+  | { type: "bellOpened" }
   | { type: "editCurrentFile" }
   | { type: "openFile" }
   | { type: "setZoom"; factor: number }
@@ -740,7 +744,7 @@ export type ShellToWebview =
   | { type: "jobs"; active: number; visible: boolean; stale: boolean }
   /** Which toggleable side/bottom panels are showing — the toolbar buttons'
    *  pressed state. Jobs has its own message above because it also carries a count. */
-  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean }
+  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; bellUnread?: number }
   | { type: "screen"; screen: Screen }
   /** Editor-only — cad/mesh report their per-tab titles via `tabs` instead. */
   | { type: "title"; view: "editor"; fileName: string | null; dirty?: boolean }
