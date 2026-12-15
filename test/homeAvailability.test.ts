@@ -10,6 +10,7 @@ const base: HomeAvailabilityState = {
   selectedRunHasResult: true,
   runCount: 2,
   monitorCount: 1,
+  modelFormCount: 1,
   queue: { paused: true, taskStates: ["waiting"] },
 };
 const mk = (o: Partial<HomeAvailabilityState>): HomeAvailabilityState => ({ ...base, ...o });
@@ -42,6 +43,8 @@ describe("home availability reasons", () => {
     expect(homeAvailability(mk({ monitorCount: 0 }))["study-quantity-runs"]).toBe("noMonitors");
     expect(homeAvailability(mk({ monitorCount: 1 }))["study-quantity-runs"]).toBeUndefined();
     expect(homeAvailability(mk({ runCount: 0 }))["study-quantity-runs"]).toBe("noRun");
+    expect(homeAvailability(mk({ modelFormCount: 0 }))["study-model-form"]).toBe("noModelForm");
+    expect(homeAvailability(mk({ modelFormCount: 1 }))["study-model-form"]).toBeUndefined();
   });
   it("needs a project folder to create a study", () => {
     expect(homeAvailability(mk({ hasProjectFolder: false }))["study-create"]).toBe("noProjectFolder");

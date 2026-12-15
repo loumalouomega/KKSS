@@ -95,6 +95,7 @@ import {
   type QuantityBinding,
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
+import { modelFormChoices, valueAtPath } from './modelForm';
 export interface WorkflowDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
@@ -514,10 +515,17 @@ export class WorkflowService {
       const saved = await this.savedMonitors(store, study);
       if (saved.length) monitors[study.id] = saved.map(m => ({ id: String(m.id), name: typeof m.name === 'string' && m.name ? m.name : String(m.id) }));
     }
+    // Declared model-form choices for the active study's problemtype, each
+    // with the value its case settings currently hold (roadmap item 26).
+    const activeChoices = activeStudy
+      ? modelFormChoices(object(activeStudy.caseSettings) && typeof activeStudy.caseSettings.problemtypeId === 'string' ? activeStudy.caseSettings.problemtypeId : 'structural')
+        .map(choice => ({ ...choice, options: [...choice.options], current: valueAtPath(activeStudy.caseSettings, choice.path) }))
+      : [];
     return { project: project ?? null, queuePlanRevision: project ? planRevision(project.queue.tasks) : undefined,
       readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s)]))),
       ...(Object.keys(continueable).length ? { continueable } : {}),
-      ...(Object.keys(monitors).length ? { monitors } : {}), environment: this.report?.value };
+      ...(Object.keys(monitors).length ? { monitors } : {}),
+      ...(activeChoices.length ? { modelFormChoices: activeChoices } : {}), environment: this.report?.value };
   }
   /** The active study's checklist (the `study_next_step` shape), or null with no project/study. Read-only. */
   async activeNextStep(): Promise<{ studyId: string; name: string; readiness: Record<string, string>; steps: ChecklistStep[]; next?: ChecklistStep } | null> {

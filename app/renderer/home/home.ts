@@ -192,6 +192,7 @@ function refreshAvailability(): void {
     selectedRunHasResult,
     runCount: activeRunCount,
     monitorCount: (workflowSnapshot as { monitors?: Record<string, unknown[]> } | undefined)?.monitors?.[selectedStudy?.id ?? ""]?.length ?? 0,
+    modelFormCount: (workflowSnapshot as { modelFormChoices?: unknown[] } | undefined)?.modelFormChoices?.length ?? 0,
     queue: { paused: !!queue?.paused, taskStates: (queue?.tasks ?? []).map(task => task.state) },
   });
   for (const [id, reason] of Object.entries(result)) {
@@ -485,6 +486,39 @@ document.getElementById("study-quantity-runs")!.addEventListener("click", () => 
     const match = monitors.filter(m => label(m) === values.monitor);
     if (match.length !== 1) throw new Error(t("Pick one of the listed monitors."));
     workflowCall("run_quantity_table", { studyId: study.id, monitorId: match[0].id });
+  });
+});
+document.getElementById("study-model-form")!.addEventListener("click", () => {
+  // Model-form comparison (roadmap item 26): a two-row parameter sweep over
+  // one declared modelling choice (current value vs one alternative) on the
+  // reused mesh. The ordinary sweep preview/confirm flow then owns the
+  // enqueue, and Compare variants tables the saved quantities afterwards.
+  const study = selectedStudy; if (!study) return;
+  type Choice = { path: string; label: string; current: unknown; options: { value: unknown; label: string }[] };
+  const choices = ((workflowSnapshot as { modelFormChoices?: Choice[] } | undefined)?.modelFormChoices) ?? [];
+  const pairs: { label: string; path: string; values: unknown[] }[] = [];
+  for (const choice of choices) {
+    const currentOption = choice.options.find(o => o.value === choice.current);
+    if (!currentOption) continue;
+    for (const alt of choice.options) {
+      if (alt.value === choice.current) continue;
+      pairs.push({
+        label: t("{0}: {1} instead of {2}", { 0: choice.label, 1: alt.label, 2: currentOption.label }),
+        path: choice.path,
+        values: [choice.current, alt.value],
+      });
+    }
+  }
+  if (!pairs.length) return;
+  form.open(t("Compare a modelling choice"), [
+    { name: "pair", label: t("Modelling choice (current value first, alternative second):"), choices: pairs.map(p => p.label), value: pairs[0].label },
+  ], values => {
+    const match = pairs.filter(p => p.label === values.pair);
+    if (match.length !== 1) throw new Error(t("Pick one of the listed choices."));
+    workflowCall("queue_parameter_sweep_preview", {
+      studyId: study.id, reuseMesh: true,
+      parameters: [{ path: match[0].path, values: match[0].values }],
+    });
   });
 });
 document.getElementById("study-refinement")!.addEventListener("click", () => {
