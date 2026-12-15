@@ -118,10 +118,7 @@ import {
 } from "../../cad/src/fileRouter";
 import { resolveEffectiveSource } from "../../cad/src/scadService";
 import { parseScadParameters, validateScadOverrides, type ScadValue } from "../../cad/src/scadParams";
-import {
-  parseScadOverridesJson,
-  serializeScadOverridesJson,
-} from "../../cad/src/scadOverridesSidecar";
+import { parseScadOverridesJson } from "../../cad/src/scadOverridesSidecar";
 import {
   buildPartsFromCsgColors,
   csgColorPartsNote,
@@ -165,23 +162,19 @@ import {
   type SaveRecoveryDeps,
   type SaveRecoveryResult,
 } from "../../cad/src/saveRecovery";
-import { parsePartsJson, serializePartsJson } from "../../cad/src/partsSidecar";
+import { parsePartsJson } from "../../cad/src/partsSidecar";
 import {
   parseLayersFile,
-  serializeLayersJson,
   layersWithDefault,
   resolveLayerDrawFilter,
   type LayerDrawSubset,
 } from "../../cad/src/layersSidecar";
 import {
   parseEditsJson,
-  serializeEditsJson,
   replayTail,
   type ParsedEdits,
 } from "../../cad/src/editsSidecar";
-import { parseMeshJson, parseMeshJsonWithNotes, serializeMeshJson, generateGeoScript } from "../../cad/src/meshOptionsSidecar";
-import { parseAnnotationsJson, serializeAnnotationsJson } from "../../cad/src/annotationsSidecar";
-import { parseViewStateJson, serializeViewStateJson } from "../../cad/src/viewStateSidecar";
+import { parseMeshJson } from "../../cad/src/meshOptionsSidecar";import { parseAnnotationsJson } from "../../cad/src/annotationsSidecar";
 import { buildPreprocessZip, readPreprocessZip } from "../../cad/src/preprocessArchive";
 import {
   normalizeTessellationQuality,
@@ -190,7 +183,6 @@ import {
   type TessellationQuality,
 } from "../../cad/src/tessellationQuality";
 import {
-  DEFAULT_MESH_OPTIONS,
   applyStlPartSizeOverride,
   scaleMeshOptionsForUnit,
   scalePartsMeshSizeForUnit,
@@ -238,27 +230,19 @@ import type {
   ConstructionPlane,
   MeshPresetSummary,
 } from "../../cad/src/protocol";
-import { parsePlanesJson, serializePlanesJson } from "../../cad/src/planesSidecar";
 import {
-  parseScriptLibraryJson,
-  serializeScriptLibraryJson,
   mergeScriptOverrides,
   scriptParameters,
   type ScriptLibrary,
 } from "../../cad/src/scriptLibrary";
-import { bundledMacrosPath, mergeScriptLibraries } from "../../cad/src/starterMacros";
+import { mergeScriptLibraries } from "../../cad/src/starterMacros";
 import { ThumbCache, fetchThumbnail } from "../../cad/src/standardPartsThumbs";
 import {
-  bundledMeshPresetsPath,
   effectivePresetOptions,
   mergePresetLibraries,
-  parseMeshPresetsJson,
-  serializeMeshPresetsJson,
   type MeshPresetLibrary,
 } from "../../cad/src/meshPresets";
 import {
-  bundledProcessLimitsPath,
-  parseProcessLimits,
   resolvePlate,
   resolveProcess,
 } from "../../cad/src/processLimits";
@@ -285,7 +269,7 @@ import { stateStore } from "./services/stateStore";
 import { logMessage } from "./services/outputBus";
 import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
-import { CAD_SIDECAR, MACRO_LIBRARY_NAME, MESH_PRESET_LIBRARY_NAME } from "./services/sidecarSuffixes";
+import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -383,222 +367,14 @@ const thumbsCache = new ThumbCache();
 const THUMB_FETCH_CONCURRENCY = 4;
 let camerasLinked = false;
 
-// ---- The three cad *Store.ts files, re-implemented on node:fs --------------
-
-const readParts = async (modelPath: string): Promise<Part[]> => {
-  try {
-    return parsePartsJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.parts}`, "utf8"));
-  } catch {
-    return [];
-  }
-};
-const writeParts = (modelPath: string, parts: Part[]): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.parts}`,
-    serializePartsJson(path.basename(modelPath), parts)
-  );
-
-// Presentation/drawing layers (cad f53c7ed, roadmap "Layers, distinct from
-// Parts") — same node:fs re-implementation shape as readParts/writeParts.
-const readLayers = async (modelPath: string): Promise<{ layers: Layer[]; nextId: number }> => {
-  try {
-    return parseLayersFile(await fs.readFile(`${modelPath}${CAD_SIDECAR.layers}`, "utf8"));
-  } catch {
-    return { layers: [], nextId: 0 };
-  }
-};
-const writeLayers = (modelPath: string, layers: Layer[], nextId: number): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.layers}`,
-    serializeLayersJson(path.basename(modelPath), layers, nextId)
-  );
-
-const readEdits = async (modelPath: string): Promise<ParsedEdits> => {
-  try {
-    return parseEditsJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.edits}`, "utf8"));
-  } catch {
-    return { ops: [], variables: [], bakedThrough: 0 };
-  }
-};
-/**
- * cad 3.35.0 stores Configurations (design table) in the same sidecar. Omitted
- * `configState` keeps whatever is already on disk — the extension's own
- * `editsStore.writeEdits` rule — so a caller that predates them never drops them.
- * cad 4.0.0's sketch constraints ride the same rule (and the same sidecar).
- */
-const writeEdits = async (
-  modelPath: string,
-  ops: EditOp[],
-  variables: ParamVariable[],
-  bakedThrough = 0,
-  configState?: Partial<ConfigurationState>,
-  sketchConstraints?: readonly SketchConstraint[]
-): Promise<void> => {
-  if (configState === undefined || sketchConstraints === undefined) {
-    const existing = await readEdits(modelPath);
-    if (configState === undefined) {
-      configState = { configurations: existing.configurations, activeConfiguration: existing.activeConfiguration };
-    }
-    if (sketchConstraints === undefined) sketchConstraints = existing.sketchConstraints;
-  }
-  await writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.edits}`,
-    serializeEditsJson(path.basename(modelPath), ops, variables, bakedThrough, configState, sketchConstraints)
-  );
-};
-
-const readAnnotations = async (modelPath: string): Promise<Annotation[]> => {
-  try {
-    return parseAnnotationsJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.annotations}`, "utf8"));
-  } catch {
-    return [];
-  }
-};
-const writeAnnotations = (modelPath: string, annotations: Annotation[]): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.annotations}`,
-    serializeAnnotationsJson(path.basename(modelPath), annotations)
-  );
-
-const readViewState = async (modelPath: string): Promise<ViewState | null> => {
-  try {
-    return parseViewStateJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.view}`, "utf8"));
-  } catch {
-    return null;
-  }
-};
-const writeViewState = (modelPath: string, view: ViewState): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.view}`,
-    serializeViewStateJson(path.basename(modelPath), view)
-  );
-
-// cad 1.7.0's named construction planes. Stores resolved point+normal vectors,
-// never a face reference, so it is deliberately outside entity rebinding and
-// is never renumbered by an op replay.
-const readPlanes = async (modelPath: string): Promise<ConstructionPlane[]> => {
-  try {
-    return parsePlanesJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.planes}`, "utf8"));
-  } catch {
-    return [];
-  }
-};
-const writePlanes = (modelPath: string, planes: ConstructionPlane[]): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.planes}`,
-    serializePlanesJson(path.basename(modelPath), planes)
-  );
-
-/**
- * cad 3.16.0's OpenSCAD Customizer overrides (scadOverridesStore.ts, the eighth
- * sidecar): the `-D` defines the panel's Apply persists, replayed by
- * `readOcctSource` on every `.scad` conversion. The model file itself is never
- * written. Same node:fs re-implementation shape as the six above — cad's own
- * store is vscode-coupled (`assertNotDirty` guards the interactive save path,
- * which has no counterpart here).
- */
-const readScadOverrides = async (modelPath: string): Promise<Record<string, ScadValue>> => {
-  try {
-    return parseScadOverridesJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.scadOverrides}`, "utf8"));
-  } catch {
-    return {};
-  }
-};
-const writeScadOverrides = (modelPath: string, overrides: Record<string, ScadValue>): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.scadOverrides}`,
-    serializeScadOverridesJson(path.basename(modelPath), overrides)
-  );
-
-/**
- * cad 1.7.0's macro library — per folder, not per model, which is why two tabs
- * on models in one directory write the same path. writeFileAtomic serializes
- * them; a bare writeFile would have let them interleave.
- */
-const macroLibraryPath = (modelPath: string): string =>
-  path.join(path.dirname(modelPath), MACRO_LIBRARY_NAME);
-
-const readMacros = async (modelPath: string): Promise<ScriptLibrary> => {
-  try {
-    return parseScriptLibraryJson(await fs.readFile(macroLibraryPath(modelPath), "utf8"));
-  } catch {
-    return {};
-  }
-};
-const writeMacros = (modelPath: string, library: ScriptLibrary): Promise<void> =>
-  writeFileAtomic(macroLibraryPath(modelPath), serializeScriptLibraryJson(library));
-
-/** cad 2.3.0's bundled starter macros, shipped read-only beside the runtime
- *  (dist/macros/starter-library.json) and shadow-merged under the folder's
- *  own library — a missing/unreadable file degrades to no starters. */
-const readBundledMacros = async (runtimePath: string): Promise<ScriptLibrary> => {
-  try {
-    return parseScriptLibraryJson(await fs.readFile(bundledMacrosPath(runtimePath), "utf8"));
-  } catch {
-    return {};
-  }
-};
-
-/**
- * cad 2.7.0's meshing-preset library — per folder like the macro library, and
- * the very file the MCP preset tools take as an explicit `libraryPath`, so a
- * preset saved here is appliable by the assistant and vice versa. Missing or
- * unreadable reads as empty; writes go through writeFileAtomic for the same
- * two-tabs-one-folder reason as the macros.
- */
-const meshPresetLibraryPath = (modelPath: string): string =>
-  path.join(path.dirname(modelPath), MESH_PRESET_LIBRARY_NAME);
-
-const readTextOrEmpty = async (file: string): Promise<string> => {
-  try {
-    return await fs.readFile(file, "utf8");
-  } catch {
-    return "";
-  }
-};
-const readMeshPresets = async (modelPath: string): Promise<MeshPresetLibrary> =>
-  parseMeshPresetsJson(await readTextOrEmpty(meshPresetLibraryPath(modelPath)));
-const writeMeshPresets = (modelPath: string, library: MeshPresetLibrary): Promise<void> =>
-  writeFileAtomic(meshPresetLibraryPath(modelPath), serializeMeshPresetsJson(library));
-/** The bundled starters (dist/mesh-presets/starter-presets.json), read-only. */
-const readBundledMeshPresets = async (runtimePath: string): Promise<MeshPresetLibrary> =>
-  parseMeshPresetsJson(await readTextOrEmpty(bundledMeshPresetsPath(runtimePath)));
-
-/** cad 3.18.0's bundled printability process limits and build plates
- *  (dist/process-limits/starter-limits.json), read-only. The panel can always
- *  pass explicit numbers instead, and those win; a missing or broken bundle
- *  degrades to "no starters", never an error (parseProcessLimits itself drops
- *  a bad row rather than the file). */
-const readBundledProcessLimits = async (runtimePath: string) =>
-  parseProcessLimits(await readTextOrEmpty(bundledProcessLimitsPath(runtimePath)));
-
-const readMeshOptionsWithNotes = async (
-  modelPath: string
-): Promise<{ options: MeshOptions; legacyNotes: string[] }> => {
-  try {
-    return parseMeshJsonWithNotes(await fs.readFile(`${modelPath}${CAD_SIDECAR.meshOptions}`, "utf8"));
-  } catch {
-    return { options: DEFAULT_MESH_OPTIONS, legacyNotes: [] };
-  }
-};
-
-const readMeshOptions = async (modelPath: string): Promise<MeshOptions> => {
-  try {
-    return parseMeshJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.meshOptions}`, "utf8"));
-  } catch {
-    return DEFAULT_MESH_OPTIONS;
-  }
-};
-const writeMeshOptions = (modelPath: string, options: MeshOptions): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.meshOptions}`,
-    serializeMeshJson(path.basename(modelPath), options)
-  );
-const writeGeoScript = (modelPath: string, options: MeshOptions): Promise<void> =>
-  writeFileAtomic(
-    `${modelPath}${CAD_SIDECAR.geoScript}`,
-    generateGeoScript(path.basename(modelPath), options)
-  );
+import {
+  readParts, writeParts, readLayers, writeLayers, readEdits, writeEdits,
+  readAnnotations, writeAnnotations, readViewState, writeViewState,
+  readPlanes, writePlanes, readScadOverrides, writeScadOverrides,
+  readMacros, writeMacros, readBundledMacros,
+  readMeshPresets, writeMeshPresets, readBundledMeshPresets, readBundledProcessLimits,
+  readMeshOptionsWithNotes, readMeshOptions, writeMeshOptions, writeGeoScript,
+} from "./cadSidecars";
 
 // -----------------------------------------------------------------------------
 
