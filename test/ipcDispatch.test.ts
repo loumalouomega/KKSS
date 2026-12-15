@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  dropPathsOf, runDropFiles, runHomeMessage, toolResultText, workflowResultValue,
-  type DropFilesDeps, type HomeMessageDeps,
+  dropPathsOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage, toolResultText, workflowResultValue,
+  type DropFilesDeps, type HomeMessageDeps, type ShellMessageDeps, type TabsMessageDeps,
 } from "../app/main/services/ipcDispatch";
 
 describe("dropPathsOf", () => {
@@ -167,6 +167,118 @@ describe("runHomeMessage", () => {
       "env", "install", "recent:cad:/m/a.stp", "clearRecents", "chooseRoot", "clearRoot",
       "wizard:example:ex1", "screen:cad", "editor", "settings",
     ]);
+  });
+
+  function fakeShellDeps(over: Partial<ShellMessageDeps> = {}) {
+    const events: string[] = [];
+    const deps: ShellMessageDeps = {
+      hasWindow: () => true,
+      publishJobs: () => { events.push("publishJobs"); },
+      pushPanels: () => { events.push("pushPanels"); },
+      markShellUp: () => { events.push("shellUp"); },
+      flushShellUpCallbacks: () => { events.push("flushCallbacks"); },
+      currentScreen: () => "cad",
+      currentZoom: () => 1.25,
+      sendScreen: (s) => { events.push(`screen:${s}`); },
+      sendZoom: (f) => { events.push(`zoom:${f}`); },
+      pushProjectRoot: () => { events.push("pushRoot"); },
+      takeDeferredToast: () => ({ kind: "warning", text: "deferred!" }),
+      toast: (kind, text) => { events.push(`toast:${kind}:${text}`); },
+      setScreen: (s) => { events.push(`screen:${s}`); },
+      toggleTerminal: () => { events.push("toggleTerminal"); },
+      toggleJobs: () => { events.push("toggleJobs"); },
+      toggleStudy: () => { events.push("toggleStudy"); },
+      toggleProject: () => { events.push("toggleProject"); },
+      markBellSeen: () => { events.push("bellSeen"); },
+      resetBellThrottle: () => { events.push("bellReset"); },
+      terminalVisible: () => false,
+      showWarnings: () => { events.push("showWarnings"); },
+      toggleChat: () => { events.push("toggleChat"); },
+      activeHostFile: () => undefined,
+      openEditorPath: (p) => { events.push(`openEditor:${p}`); },
+      toastNoFileOpen: () => { events.push("noFileToast"); },
+      openFileForCurrentMode: () => { events.push("openFile"); },
+      setUiZoom: (f) => { events.push(`zoomSet:${f}`); },
+      handleToastButton: (id, b) => { events.push(`toastButton:${id}:${b}`); },
+      chooseProjectRoot: () => { events.push("chooseRoot"); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  function fakeTabsDeps(over: Partial<TabsMessageDeps> = {}) {
+    const events: string[] = [];
+    const deps: TabsMessageDeps = {
+      hasWindow: () => true,
+      currentScreen: () => "home",
+      sendScreen: (s) => { events.push(`screen:${s}`); },
+      syncTabs: (m) => { events.push(`sync:${m}`); },
+      newTab: (m) => { events.push(`new:${m}`); },
+      closeTab: (m, id) => { events.push(`close:${m}:${id}`); },
+      selectTab: (m, id) => { events.push(`select:${m}:${id}`); },
+      showTabContextMenu: (m, id) => { events.push(`menu:${m}:${id}`); },
+      recordTabsWidth: (w) => { events.push(`width:${w}`); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("shellReady replays panels/screen/zoom/root and any deferred toast", () => {
+    const { deps, events } = fakeShellDeps();
+    runShellMessage(deps, true, { type: "shellReady" });
+    expect(events).toEqual([
+      "publishJobs", "pushPanels", "shellUp", "flushCallbacks", "screen:cad", "zoom:1.25",
+      "pushRoot", "toast:warning:deferred!",
+    ]);
+  });
+
+  it("sender-gated shell cases honour fromShell; bell reveals the terminal only when hidden", () => {
+    const foreign = fakeShellDeps();
+    runShellMessage(foreign.deps, false, { type: "toggleJobs" });
+    runShellMessage(foreign.deps, false, { type: "bellOpened" });
+    expect(foreign.events).toEqual([]);
+
+    const own = fakeShellDeps();
+    runShellMessage(own.deps, true, { type: "toggleJobs" });
+    runShellMessage(own.deps, true, { type: "bellOpened" });
+    expect(own.events).toEqual(["toggleJobs", "bellSeen", "bellReset", "toggleTerminal", "showWarnings", "pushPanels"]);
+
+    const visible = fakeShellDeps({ terminalVisible: () => true });
+    runShellMessage(visible.deps, true, { type: "bellOpened" });
+    expect(visible.events).not.toContain("toggleTerminal");
+  });
+
+  it("unguarded shell cases route one-to-one; editCurrentFile warns without a file", () => {
+    const { deps, events } = fakeShellDeps();
+    runShellMessage(deps, false, { type: "setMode", mode: "mesh" });
+    runShellMessage(deps, false, { type: "goHome" });
+    runShellMessage(deps, false, { type: "toggleTerminal" });
+    runShellMessage(deps, false, { type: "setZoom", factor: 1.5 });
+    runShellMessage(deps, false, { type: "toastButton", id: 7, button: "Show" });
+    runShellMessage(deps, false, { type: "editCurrentFile" });
+    expect(events).toEqual(["screen:mesh", "screen:home", "toggleTerminal", "zoomSet:1.5", "toastButton:7:Show", "noFileToast"]);
+  });
+
+  it("no window: shell and tabs messages are dropped", () => {
+    const shell = fakeShellDeps({ hasWindow: () => false });
+    runShellMessage(shell.deps, true, { type: "toggleTerminal" });
+    expect(shell.events).toEqual([]);
+
+    const tabs = fakeTabsDeps({ hasWindow: () => false });
+    runTabsMessage(tabs.deps, true, { type: "newTab", mode: "cad" });
+    expect(tabs.events).toEqual([]);
+  });
+
+  it("tabsReady replays screen + both strips; foreign tab-strip senders are ignored", () => {
+    const { deps, events } = fakeTabsDeps();
+    runTabsMessage(deps, true, { type: "tabsReady" });
+    runTabsMessage(deps, true, { type: "closeTab", mode: "mesh", tabId: "mesh-2" });
+    runTabsMessage(deps, true, { type: "tabsWidth", width: 180 });
+    expect(events).toEqual(["screen:home", "sync:cad", "sync:mesh", "close:mesh:mesh-2", "width:180"]);
+
+    const foreign = fakeTabsDeps();
+    runTabsMessage(foreign.deps, false, { type: "newTab", mode: "cad" });
+    expect(foreign.events).toEqual([]);
   });
 
   it("workflow result helpers join text and parse-or-raw", () => {

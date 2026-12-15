@@ -53,7 +53,7 @@ import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget"
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
-import { dropPathsOf, runDropFiles, runHomeMessage } from "./services/ipcDispatch";
+import { dropPathsOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runCreateTab, runSelectTab } from "./services/tabOrchestration";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
@@ -2866,116 +2866,70 @@ app.whenReady().then(() => {
 
 
   ipcMain.on("shell:toHost", (_event, raw) => {
-    const msg = raw as ShellToHost;
-    if (!main || main.win.isDestroyed()) return;
-    switch (msg.type) {
-      case "shellReady":
-        jobs?.publish();
-        pushPanels();
-        shellUp = true;
-        shellUpCallbacks.splice(0).forEach((run) => run());
-        // The shell page may finish loading after a CLI file-open already ran
-        // (or after a reload) — replay the current screen + zoom. Tab strips
-        // replay from the tabs page's own tabsReady handshake below.
-        sendShell({ type: "screen", screen: main.screen() });
-        sendShell({ type: "zoom", factor: main.zoom() });
-        pushProjectRoot();
-        if (deferredShellToast) {
-          toast(deferredShellToast.kind, deferredShellToast.text, deferredShellToast.action);
-          deferredShellToast = undefined;
-        }
-        break;
-      case "setMode":
-        setScreen(msg.mode);
-        break;
-      case "goHome":
-        setScreen("home");
-        break;
-      case "toggleTerminal":
-        toggleTerminal();
-        break;
-      case "toggleJobs":
-        if (_event.sender === main.shell.webContents) toggleJobs();
-        break;
-      case "toggleStudy":
-        if (_event.sender === main.shell.webContents) toggleStudy();
-        break;
-      case "toggleProject":
-        if (_event.sender === main.shell.webContents) toggleProject();
-        break;
-      case "bellOpened": {
-        if (_event.sender !== main.shell.webContents) break;
-        void stateStore.update(BELL_SEEN_KEY, new Date().toISOString());
-        lastBellSent = 0;
-        if (!main.terminalVisible()) toggleTerminal();
-        outputPanel?.showWarnings();
-        pushPanels();
-        break;
-      }
-      case "toggleChat":
-        toggleChat();
-        break;
-      case "editCurrentFile": {
-        const host = main.mode() === "cad" ? activeCadHost() : activeMeshHost();
-        if (host?.currentFile) void editor?.openPath(host.currentFile);
-        else toast("warning", t("No file open in the current mode — use Open… first."));
-        break;
-      }
-      case "openFile": {
-        if (main.mode() === "cad") {
+    runShellMessage({
+      hasWindow: () => !!main && !main.win.isDestroyed(),
+      publishJobs: () => jobs?.publish(),
+      pushPanels: () => pushPanels(),
+      markShellUp: () => { shellUp = true; },
+      flushShellUpCallbacks: () => { shellUpCallbacks.splice(0).forEach((run) => run()); },
+      currentScreen: () => main!.screen(),
+      currentZoom: () => main!.zoom(),
+      sendScreen: (screen) => sendShell({ type: "screen", screen: screen as never }),
+      sendZoom: (factor) => sendShell({ type: "zoom", factor }),
+      pushProjectRoot: () => pushProjectRoot(),
+      takeDeferredToast: () => {
+        const pending = deferredShellToast;
+        deferredShellToast = undefined;
+        return pending;
+      },
+      toast: (kind, text, action) => toast(kind, text, action as never),
+      setScreen: (screen) => setScreen(screen as never),
+      toggleTerminal: () => toggleTerminal(),
+      toggleJobs: () => toggleJobs(),
+      toggleStudy: () => toggleStudy(),
+      toggleProject: () => toggleProject(),
+      markBellSeen: () => { void stateStore.update(BELL_SEEN_KEY, new Date().toISOString()); },
+      resetBellThrottle: () => { lastBellSent = 0; },
+      terminalVisible: () => main!.terminalVisible(),
+      showWarnings: () => outputPanel?.showWarnings(),
+      toggleChat: () => toggleChat(),
+      activeHostFile: () => (main!.mode() === "cad" ? activeCadHost() : activeMeshHost())?.currentFile,
+      openEditorPath: (p) => { void editor?.openPath(p); },
+      toastNoFileOpen: () => toast("warning", t("No file open in the current mode — use Open… first.")),
+      openFileForCurrentMode: () => {
+        if (main!.mode() === "cad") {
           const tabId = ensureActiveTab("cad");
           void cadHosts.get(tabId)?.openFileDialog();
         } else {
           void openMesh(); // mesh/src/meshExport openMesh → dialog → openWith hook
         }
-        break;
-      }
-      case "setZoom":
-        setUiZoom(msg.factor);
-        break;
-      case "toastButton":
-        handleToastButton(msg.id, msg.button);
-        break;
-      case "chooseProjectRoot":
-        void chooseProjectRoot();
-        break;
-    }
+      },
+      setUiZoom: (factor) => setUiZoom(factor),
+      handleToastButton: (id, button) => handleToastButton(id, button),
+      chooseProjectRoot: () => { void chooseProjectRoot(); },
+    }, _event.sender === main?.shell.webContents, raw);
   });
+
 
   ipcMain.on("tabs:toHost", (_event, raw) => {
-    const msg = raw as TabsToHost;
-    if (!main || main.win.isDestroyed()) return;
-    if (_event.sender !== main.tabStrip.webContents) return;
-    switch (msg.type) {
-      case "tabsReady":
-        // The tabs page may finish loading after tabs already opened (or after
-        // a reload) — replay the current screen + both strips, like shellReady.
-        sendTabs({ type: "screen", screen: main.screen() });
-        syncTabs("cad");
-        syncTabs("mesh");
-        break;
-      case "newTab":
-        newTab(msg.mode);
-        break;
-      case "closeTab":
-        void closeTab(msg.mode, msg.tabId);
-        break;
-      case "selectTab":
-        selectTab(msg.mode, msg.tabId);
-        break;
-      case "tabContextMenu":
-        showTabContextMenu(msg.mode, msg.tabId);
-        break;
-      case "tabsWidth":
-        lastTabsWidthCss = msg.width;
-        main.setTabsWidth(msg.width);
+    runTabsMessage({
+      hasWindow: () => !!main && !main.win.isDestroyed(),
+      currentScreen: () => main!.screen(),
+      sendScreen: (screen) => sendTabs({ type: "screen", screen: screen as never }),
+      syncTabs: (mode) => syncTabs(mode),
+      newTab: (mode) => newTab(mode),
+      closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
+      selectTab: (mode, tabId) => selectTab(mode, tabId),
+      showTabContextMenu: (mode, tabId) => showTabContextMenu(mode, tabId),
+      recordTabsWidth: (width) => {
+        lastTabsWidthCss = width;
+        main!.setTabsWidth(width);
         pushTabsWidth();
-        break;
-    }
+      },
+    }, _event.sender === main?.tabStrip.webContents, raw);
   });
 
-  // Shows the "What's New" changelog once per version bump (silent on a fresh
-  // install and under the e2e smoke test — see services/whatsNew.ts).
+
   checkForNewVersion();
 
   // Each external open gets an empty tab, preserving restored and active work.

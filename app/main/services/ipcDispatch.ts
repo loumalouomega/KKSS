@@ -6,7 +6,7 @@
  * calls; these runners own ordering and message-shape decisions.
  */
 import * as path from "node:path";
-import type { HomeToHost } from "../ipc";
+import type { HomeToHost, ShellToHost, TabsToHost } from "../ipc";
 import type { OpenMode } from "./openPipeline";
 
 /** The absolute string paths in a dropped-files payload (single file or list). */
@@ -177,6 +177,163 @@ export function runHomeMessage<Item>(deps: HomeMessageDeps<Item>, hasMain: boole
       break;
     case "help":
       deps.showAbout();
+      break;
+  }
+}
+
+/** Effects of the shell to-host dispatch, injected. */
+export interface ShellMessageDeps {
+  hasWindow: () => boolean;
+  publishJobs: () => void;
+  pushPanels: () => void;
+  markShellUp: () => void;
+  flushShellUpCallbacks: () => void;
+  currentScreen: () => string;
+  currentZoom: () => number;
+  sendScreen: (screen: string) => void;
+  sendZoom: (factor: number) => void;
+  pushProjectRoot: () => void;
+  takeDeferredToast: () => { kind: "info" | "warning" | "error"; text: string; action?: unknown } | undefined;
+  toast: (kind: "info" | "warning" | "error", text: string, action?: unknown) => void;
+  setScreen: (screen: string) => void;
+  toggleTerminal: () => void;
+  toggleJobs: () => void;
+  toggleStudy: () => void;
+  toggleProject: () => void;
+  markBellSeen: () => void;
+  resetBellThrottle: () => void;
+  terminalVisible: () => boolean;
+  showWarnings: () => void;
+  toggleChat: () => void;
+  activeHostFile: () => string | undefined;
+  openEditorPath: (path: string) => void;
+  toastNoFileOpen: () => void;
+  openFileForCurrentMode: () => void;
+  setUiZoom: (factor: number) => void;
+  handleToastButton: (id: number, button: string) => void;
+  chooseProjectRoot: () => void;
+}
+
+/**
+ * One shell-to-host message (window liveness checked first; the caller
+ * supplies sender identity as `fromShell`, consulted only by the cases
+ * that historically gate on it — jobs/study/project toggles and the bell).
+ * shellReady replays panels/screen/zoom/project-root and any deferred
+ * crash toast, exactly as the inline handler did.
+ */
+export function runShellMessage(deps: ShellMessageDeps, fromShell: boolean, raw: unknown): void {
+  if (!deps.hasWindow()) return;
+  const msg = raw as ShellToHost;
+  switch (msg.type) {
+    case "shellReady":
+      deps.publishJobs();
+      deps.pushPanels();
+      deps.markShellUp();
+      deps.flushShellUpCallbacks();
+      // The shell page may finish loading after a CLI file-open already ran
+      // (or after a reload) — replay the current screen + zoom. Tab strips
+      // replay from the tabs page's own tabsReady handshake below.
+      deps.sendScreen(deps.currentScreen());
+      deps.sendZoom(deps.currentZoom());
+      deps.pushProjectRoot();
+      {
+        const deferred = deps.takeDeferredToast();
+        if (deferred) deps.toast(deferred.kind, deferred.text, deferred.action);
+      }
+      break;
+    case "setMode":
+      deps.setScreen(msg.mode);
+      break;
+    case "goHome":
+      deps.setScreen("home");
+      break;
+    case "toggleTerminal":
+      deps.toggleTerminal();
+      break;
+    case "toggleJobs":
+      if (fromShell) deps.toggleJobs();
+      break;
+    case "toggleStudy":
+      if (fromShell) deps.toggleStudy();
+      break;
+    case "toggleProject":
+      if (fromShell) deps.toggleProject();
+      break;
+    case "bellOpened": {
+      if (!fromShell) break;
+      deps.markBellSeen();
+      deps.resetBellThrottle();
+      if (!deps.terminalVisible()) deps.toggleTerminal();
+      deps.showWarnings();
+      deps.pushPanels();
+      break;
+    }
+    case "toggleChat":
+      deps.toggleChat();
+      break;
+    case "editCurrentFile": {
+      const file = deps.activeHostFile();
+      if (file) deps.openEditorPath(file);
+      else deps.toastNoFileOpen();
+      break;
+    }
+    case "openFile":
+      deps.openFileForCurrentMode();
+      break;
+    case "setZoom":
+      deps.setUiZoom(msg.factor);
+      break;
+    case "toastButton":
+      deps.handleToastButton(msg.id, msg.button);
+      break;
+    case "chooseProjectRoot":
+      deps.chooseProjectRoot();
+      break;
+  }
+}
+
+/** Effects of the tab-strip to-host dispatch, injected. */
+export interface TabsMessageDeps {
+  hasWindow: () => boolean;
+  currentScreen: () => string;
+  sendScreen: (screen: string) => void;
+  syncTabs: (mode: OpenMode) => void;
+  newTab: (mode: OpenMode) => void;
+  closeTab: (mode: OpenMode, tabId: string) => void;
+  selectTab: (mode: OpenMode, tabId: string) => void;
+  showTabContextMenu: (mode: OpenMode, tabId: string) => void;
+  recordTabsWidth: (width: number) => void;
+}
+
+/**
+ * One tab-strip-to-host message: only the strip's own sender is honoured
+ * (checked by the caller as `fromTabStrip`); tabsReady replays the current
+ * screen + both strips, like shellReady.
+ */
+export function runTabsMessage(deps: TabsMessageDeps, fromTabStrip: boolean, raw: unknown): void {
+  if (!deps.hasWindow()) return;
+  if (!fromTabStrip) return;
+  const msg = raw as TabsToHost;
+  switch (msg.type) {
+    case "tabsReady":
+      deps.sendScreen(deps.currentScreen());
+      deps.syncTabs("cad");
+      deps.syncTabs("mesh");
+      break;
+    case "newTab":
+      deps.newTab(msg.mode);
+      break;
+    case "closeTab":
+      deps.closeTab(msg.mode, msg.tabId);
+      break;
+    case "selectTab":
+      deps.selectTab(msg.mode, msg.tabId);
+      break;
+    case "tabContextMenu":
+      deps.showTabContextMenu(msg.mode, msg.tabId);
+      break;
+    case "tabsWidth":
+      deps.recordTabsWidth(msg.width);
       break;
   }
 }
