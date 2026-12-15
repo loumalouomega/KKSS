@@ -72,14 +72,20 @@ describe("buildPaletteItems", () => {
       tabs: [{ mode: "cad", tabId: "t1", label: "bracket.step", active: true }],
       recents: [{ fsPath: "/tmp/x.mdpa", label: "x.mdpa" }],
       examples: [{ id: "structural", label: "Structural cantilever" }],
+      viewer: [
+        { id: "reset", label: "reset", detail: "Post-Processing · view" },
+        { id: "edges", label: "edges", detail: "Post-Processing · view — unavailable: no mesh", disabled: true },
+      ],
       manual: [{ title: "File Formats", path: "guide/file-formats.html" }],
     });
-    expect(items.map((i) => i.action.kind)).toEqual(["menu", "menu", "settings", "tab", "recent", "example", "manual"]);
+    expect(items.map((i) => i.action.kind)).toEqual(["menu", "menu", "settings", "tab", "recent", "example", "viewer", "viewer", "manual"]);
+    expect(items[6]).toMatchObject({ label: "reset", action: { kind: "viewer", commandId: "reset" } });
+    expect(items[7].disabled).toBe(true);
     expect(items[0]).toMatchObject({ label: "Toggle Jobs", detail: "View · CmdOrCtrl+Shift+J" });
     expect(items[1].disabled).toBe(true);
     expect(items[2]).toMatchObject({ label: "Language", detail: "General", action: { kind: "settings", entryId: "general.language" } });
     expect(items[3].action).toEqual({ kind: "tab", mode: "cad", tabId: "t1" });
-    expect(items[6].action).toEqual({ kind: "manual", path: "guide/file-formats.html" });
+    expect(items[8].action).toEqual({ kind: "manual", path: "guide/file-formats.html" });
     // Ids are unique and stable by construction order.
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
   });

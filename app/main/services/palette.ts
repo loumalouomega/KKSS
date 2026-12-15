@@ -3,8 +3,12 @@
  * the modal quick-pick in filterable mode over everything the app can do —
  * native menu items (invoked through their real click handlers), settings
  * rows (jump + focus), open tabs, recent files, examples and manual pages —
- * and dispatches the pick. Viewer commands are deliberately not listed yet:
- * the palette searches existing commands, it adds none of its own.
+ * and dispatches the pick. The focused viewer's presentation commands join
+ * the list through the same allowlist `app__view_commands` uses
+ * (viewCommands.filterPresentationCommands) — presentation only, never an
+ * edit — when a mode screen with a document is focused and the catalogue
+ * answers within the race timeout. The palette searches existing commands;
+ * it adds none of its own.
  */
 import { Menu, type BaseWindow, type MenuItem } from "electron";
 import { t } from "../../shared/i18n";
@@ -16,6 +20,7 @@ import {
   type PaletteAction,
 } from "./paletteCore";
 import { logMessage } from "./outputBus";
+import { filterPresentationCommands, type ViewCommandEntry, type ViewCommandMode } from "./viewCommands";
 
 export interface PaletteDeps {
   mainWindow: () => BaseWindow | undefined;
@@ -28,6 +33,11 @@ export interface PaletteDeps {
   examples: () => readonly { id: string; label: string }[];
   openExample: (id: string) => void;
   openManual: (path: string) => void;
+  /** Focused viewer's embedder catalogue (the same source app__view_commands
+   *  lists); absent/throwing = no viewer section. */
+  viewerCatalogue?: () => Promise<{ mode: ViewCommandMode; entries: ViewCommandEntry[] }>;
+  /** Runs one already-filtered presentation command on the focused viewer. */
+  invokeViewerCommand?: (commandId: string) => Promise<unknown>;
 }
 
 /**
@@ -46,6 +56,13 @@ export function dispatchPaletteAction(
       case "tab": deps.activateTab(action.mode, action.tabId); break;
       case "recent": deps.openFile(action.fsPath); break;
       case "example": deps.openExample(action.id); break;
+      case "viewer": {
+        // Async host round-trip: fire and log, never block the palette.
+        Promise.resolve(deps.invokeViewerCommand?.(action.commandId)).catch((e) => {
+          logMessage("error", "app", e instanceof Error ? e.message : String(e));
+        });
+        break;
+      }
       case "manual": deps.openManual(action.path); break;
     }
   } catch (e) {
@@ -86,14 +103,39 @@ function menuClickResolver(mainWindow: () => BaseWindow | undefined): (path: str
   };
 }
 
+const VIEWER_CATALOGUE_TIMEOUT_MS = 3000;
+
 export async function showPalette(deps: PaletteDeps): Promise<void> {
   const menu = Menu.getApplicationMenu();
+  // Focused viewer's presentation commands, through the same allowlist the
+  // assistant's app__view_commands uses. The cad catalogue is a webview
+  // round-trip, so race it: a slow or absent viewer must not keep the
+  // palette itself waiting — it simply opens without the viewer section.
+  let viewer: { id: string; label: string; detail?: string; disabled?: boolean }[] = [];
+  if (deps.viewerCatalogue) {
+    try {
+      const catalogue = await Promise.race([
+        deps.viewerCatalogue(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), VIEWER_CATALOGUE_TIMEOUT_MS)),
+      ]);
+      if (catalogue) {
+        const modeLabel = catalogue.mode === "cad" ? "Pre-Processing" : "Post-Processing";
+        viewer = filterPresentationCommands(catalogue.mode, catalogue.entries).map((e) => ({
+          id: e.id,
+          label: e.title,
+          detail: `${modeLabel} · ${e.category}${e.available ? "" : ` — unavailable${e.reason ? `: ${e.reason}` : ""}`}`,
+          ...(!e.available ? { disabled: true } : {}),
+        }));
+      }
+    } catch { /* no focused viewer: the section is simply absent */ }
+  }
   const items = buildPaletteItems({
     menu: menu ? walkMenu(menu.items) : [],
     settings: deps.settings(),
     tabs: deps.tabs(),
     recents: deps.recents(),
     examples: deps.examples(),
+    viewer,
   });
   const picked = await showQuickPick(
     items.map((item) => ({

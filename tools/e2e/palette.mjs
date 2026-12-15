@@ -17,6 +17,86 @@ async function until(check, label) {
   }
 }
 
+/** Opens the palette through the built menu item (see the note in
+ *  paletteScenario on why not a synthesized accelerator press). */
+async function openPaletteMenuItem(app) {
+  await app.evaluate(({ Menu, BaseWindow }) => {
+    const menu = Menu.getApplicationMenu();
+    let found = null;
+    const walk = (items) => {
+      for (const it of items) {
+        if ((it.label ?? "").replace(/&/g, "").includes("Command Palette")) found = it;
+        if (it.submenu) walk(it.submenu.items);
+      }
+    };
+    walk(menu.items);
+    if (!found) throw new Error("Command Palette menu item not found");
+    found.click(found, BaseWindow.getAllWindows()[0], {});
+  });
+  const picker = await appWindow(app, "/renderer/picker/", Date.now() + 30_000);
+  await until(async () => await picker.locator("#picker-input").isVisible(), "palette filter field");
+  return picker;
+}
+
+async function viewerCommandsPart() {
+  // CAD: the focused viewer's presentation commands join the palette, and
+  // picking one runs it (Keyboard shortcuts opens the cad shortcut sheet).
+  {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "kkss-palette-cad-"));
+    const { app } = await launchApp(path.join(root, "cad/examples/STP/bull.stp"), { userDataDir: path.join(temporary, "profile") });
+    try {
+      const cad = await appWindow(app, "/renderer/cad/", Date.now() + 60_000);
+      // The cad command overlay element is built lazily; the document chip
+      // naming the file is the loaded signal the catalogue collects after.
+      await until(
+        async () => await cad.evaluate(() => document.querySelector("#doc-chip")?.textContent?.includes("bull") ?? false),
+        "cad document loaded (doc chip)"
+      );
+      const picker = await openPaletteMenuItem(app);
+      await picker.locator("#picker-input").fill("keyboard shortcuts");
+      // The menu's own Keyboard Shortcuts item ranks alongside the cad
+      // command of the same name; pick the Pre-Processing (viewer) row.
+      await until(
+        async () => (await picker.locator(".picker-item", { hasText: "Pre-Processing" }).count()) === 1,
+        "cad viewer row listed"
+      );
+      await picker.locator(".picker-item", { hasText: "Pre-Processing" }).click();
+      await until(
+        async () => await cad.evaluate(() => !document.querySelector("#shortcut-sheet")?.hidden),
+        "cad shortcut sheet opened by invoke"
+      );
+    } finally {
+      await closeApp(app);
+      fs.rmSync(temporary, { recursive: true, force: true });
+    }
+  }
+  // Mesh: listing shows the view-category commands; invoking one is a
+  // fire-and-forget send (the webview reports no result), so assert the
+  // palette closes and the app stays responsive.
+  {
+    const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "kkss-palette-mesh-"));
+    const { app } = await launchApp(path.join(root, "mesh/example/MDPA/double_arch.mdpa"), { userDataDir: path.join(temporary, "profile") });
+    try {
+      await appWindow(app, "/renderer/mesh/", Date.now() + 60_000);
+      const picker = await openPaletteMenuItem(app);
+      await picker.locator("#picker-input").fill("wireframe");
+      await until(
+        async () => (await picker.locator(".picker-item.selected").textContent())?.includes("wireframe"),
+        "mesh wireframe command ranked first"
+      );
+      const row = await picker.locator(".picker-item.selected").textContent();
+      assert.ok(row.includes("Post-Processing"), `mesh viewer row should carry its mode: ${row}`);
+      await picker.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      await until(async () => !(await app.evaluate(({ BrowserWindow }) =>
+        BrowserWindow.getAllWindows().some((w) => w.webContents && !w.webContents.isDestroyed() && w.webContents.getURL().includes("/renderer/picker/")))),
+        "palette closed after mesh invoke");
+    } finally {
+      await closeApp(app);
+      fs.rmSync(temporary, { recursive: true, force: true });
+    }
+  }
+}
+
 export async function paletteScenario(screenshot) {
   const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "kkss-palette-e2e-"));
   const { app } = await launchApp(undefined, { userDataDir: path.join(temporary, "profile") });
@@ -106,6 +186,7 @@ export async function paletteScenario(screenshot) {
     await closeApp(app);
     fs.rmSync(temporary, { recursive: true, force: true });
   }
+  await viewerCommandsPart();
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

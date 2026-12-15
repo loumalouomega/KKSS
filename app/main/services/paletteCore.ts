@@ -14,6 +14,7 @@ export type PaletteAction =
   | { kind: "tab"; mode: Mode; tabId: string }
   | { kind: "recent"; fsPath: string }
   | { kind: "example"; id: string }
+  | { kind: "viewer"; commandId: string }
   | { kind: "manual"; path: string };
 
 export interface PaletteItem {
@@ -80,6 +81,9 @@ export interface PaletteSources {
   tabs: readonly { mode: Mode; tabId: string; label: string; active: boolean }[];
   recents: readonly { fsPath: string; label: string }[];
   examples: readonly { id: string; label: string }[];
+  /** Focused viewer's presentation commands (already allowlist-filtered by
+   *  the caller via viewCommands.filterPresentationCommands). */
+  viewer?: readonly { id: string; label: string; detail?: string; disabled?: boolean }[];
   manual?: readonly { title: string; path: string }[];
 }
 
@@ -112,6 +116,14 @@ export function buildPaletteItems(sources: PaletteSources): PaletteItem[] {
   }
   for (const x of sources.examples) {
     push({ label: x.label, detail: "Example", action: { kind: "example", id: x.id } });
+  }
+  for (const v of sources.viewer ?? []) {
+    push({
+      label: v.label,
+      ...(v.detail ? { detail: v.detail } : {}),
+      ...(v.disabled ? { disabled: true } : {}),
+      action: { kind: "viewer", commandId: v.id },
+    });
   }
   for (const m of sources.manual ?? MANUAL_PAGES) {
     push({ label: m.title, detail: "Manual", action: { kind: "manual", path: m.path } });

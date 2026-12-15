@@ -2003,6 +2003,13 @@ function openPalette(): void {
     examples: () => EXAMPLES.map((x) => ({ id: x.id, label: t(x.label) })),
     openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
     openManual: (p) => showManual(p),
+    // Viewer commands only while a mode screen is focused: on Home/editor
+    // the last mode would otherwise lend its hidden view's commands.
+    viewerCatalogue: async () => {
+      if (win.screen() !== win.mode()) throw new Error("no focused viewer");
+      return focusedViewCatalogue();
+    },
+    invokeViewerCommand: (id) => invokeFocusedViewCommand(id),
   });
 }
 
