@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import * as fs from "node:fs";
+import * as path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+/**
+ * File-size ceiling (roadmap item 36): no module may grow past 2,000 lines
+ * without an allow-list entry arguing why it must. The three incumbents are
+ * listed at their current sizes — growing any of them fails here, so new
+ * mass has to land in a new module or an explicit, reviewed bump of the
+ * number. Counted by lines, like `wc -l`.
+ */
+const CEILING = 2000;
+const ALLOWLIST: Record<string, number> = {
+  // A 1:1 port of cad's provider.ts: shrinks only by roadmap-36 seams.
+  "app/main/cadHost.ts": 5317,
+  // The workflow service hub (queue, previews, reviews over the store).
+  "app/main/services/workflows/service.ts": 4091,
+  // The app orchestrator: tabs, screens, panels, quit.
+  "app/main/index.ts": 3222,
+};
+/** Generated files (the TikZ icon pipeline output). */
+const GENERATED = new Set(["app/renderer/shell/shellIcons.ts"]);
+
+function* walk(dir: string): Generator<string> {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) yield* walk(full);
+    else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".d.ts")) yield full;
+  }
+}
+
+describe("module size ceiling", () => {
+  it("keeps every app module at or under the ceiling (or its allow-listed size)", () => {
+    const offenders: string[] = [];
+    for (const file of walk(path.join(root, "app"))) {
+      const rel = path.relative(root, file).split(path.sep).join("/");
+      if (GENERATED.has(rel)) continue;
+      const text = fs.readFileSync(file, "utf8");
+      const lines = text.split("\n").length - (text.endsWith("\n") ? 1 : 0);
+      const limit = ALLOWLIST[rel] ?? CEILING;
+      if (lines > limit) offenders.push(`${rel}: ${lines} lines > ${limit}`);
+    }
+    expect(offenders, offenders.join("\n")).toEqual([]);
+  });
+
+  it("allow-list entries still exist (no stale exemptions)", () => {
+    for (const rel of Object.keys(ALLOWLIST)) {
+      expect(fs.existsSync(path.join(root, rel)), `${rel} is allow-listed but gone`).toBe(true);
+    }
+  });
+});
