@@ -29,6 +29,16 @@ import type { MeshHealthReport } from "../../../cad/src/meshHeal";
 import type { CoarsenStlResult } from "../../../cad/src/mmgCoarsen";
 import type { GltfExternalBuffers } from "../../../cad/src/gltfParser";
 import type { MeshRegionFit } from "../../../cad/src/meshRegionFit";
+import { validateMeshioOpSpec, type MeshioOpSpec } from "../../../cad/src/meshioOps";
+import type {
+  DownloadedPart, PartSearchResult, ServiceResult, StandardPart,
+} from "../../../cad/src/stepPartsService";
+
+/** The mesh-operations report the host's save flow hands back. */
+export interface MeshioOpsStepReport {
+  steps: Array<{ op: string; applied: boolean; detail: string }>;
+  warnings: string[];
+}
 import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
@@ -2182,6 +2192,202 @@ export async function runSelectorSynthesize(
     }
   }
   deps.post({ type: "selectorSynthesizeResult", requestId: args.requestId, results });
+}
+
+export const MESHIO_OPS_ROUTE_MESSAGE =
+  "Mesh operations require a meshio++-imported source (VTK/MED/CGNS/Exodus/XDMF/MDPA/Gmsh/Abaqus/UNV/SU2/Medit/GiD).";
+export const MESHIO_OPS_OPENFOAM_MESSAGE =
+  "Mesh operations are not available for OpenFOAM case markers — open the converted mesh instead.";
+export const MESHIO_OPS_UNKNOWN_MESSAGE =
+  "Unknown mesh operation — pick one of clean/decimate/smooth/subdivide/refine/agglomerate/convertCells.";
+
+/** Mesh operations run on meshio++-imported sources (OpenFOAM markers excluded). */
+export function meshioOpsRouteRefusal(route: FileRoute | undefined): string | null {
+  if (!route || route.strategy !== "meshio") return MESHIO_OPS_ROUTE_MESSAGE;
+  if (route.format === "openfoam") return MESHIO_OPS_OPENFOAM_MESSAGE;
+  return null;
+}
+
+/** Validate the requested ops; empty or any unknown spec refuses the run. */
+export function meshioOpsSpecsOf(ops: readonly unknown[] | undefined): MeshioOpSpec[] {
+  const specs = (ops ?? []).map((o) => validateMeshioOpSpec(o));
+  if (specs.length === 0 || specs.some((s) => s === null)) throw new Error(MESHIO_OPS_UNKNOWN_MESSAGE);
+  return specs.map((s) => s!);
+}
+
+/** Effects of the mesh-operations flow, injected (cadHost owns the save flow). */
+export interface MeshioOpsRunDeps {
+  handleOps: (route: FileRoute, specs: MeshioOpSpec[]) => Promise<MeshioOpsStepReport | null>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One mesh-operations request (extracted from cadHost's branch): gates and
+ * spec validation, then the host's save-dialog flow. A dismissed dialog is
+ * a quiet no-op — no result post, like every other save flow here.
+ */
+export async function runMeshioOps(
+  deps: MeshioOpsRunDeps,
+  args: { requestId: string; route: FileRoute | undefined; ops?: readonly unknown[] },
+): Promise<void> {
+  const refusal = meshioOpsRouteRefusal(args.route);
+  if (refusal) throw new Error(refusal);
+  const specs = meshioOpsSpecsOf(args.ops);
+  const report = await deps.handleOps(args.route!, specs);
+  if (report) {
+    deps.post({
+      type: "meshioOpsResult",
+      requestId: args.requestId,
+      steps: report.steps,
+      warnings: report.warnings,
+    });
+  }
+}
+
+/** The page thumbnail map a search remembers for the thumbs round trip. */
+export function standardPartsPngById(items: readonly StandardPart[]): Map<string, string> {
+  return new Map(items.map((i) => [i.id, i.pngUrl ?? ""]));
+}
+
+/** The `standardPartsSearchResult` post. */
+export function standardPartsSearchMessage(
+  requestId: string,
+  value: PartSearchResult,
+): Extract<HostToWebview, { type: "standardPartsSearchResult" }> {
+  return {
+    type: "standardPartsSearchResult",
+    requestId,
+    items: value.items,
+    page: value.page,
+    totalPages: value.totalPages,
+    total: value.total,
+  };
+}
+
+/** Effects of a standard-parts search, injected. */
+export interface StandardPartsSearchDeps {
+  search: (params: { q?: string; page?: number; pageSize: number }) => Promise<ServiceResult<PartSearchResult>>;
+  rememberSearch: (requestId: string, pngById: Map<string, string>) => void;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One standard-parts search (extracted from cadHost's branch). */
+export async function runStandardPartsSearch(
+  deps: StandardPartsSearchDeps,
+  args: { requestId: string; q?: string; page?: number },
+): Promise<void> {
+  const result = await deps.search({ q: args.q, page: args.page, pageSize: 20 });
+  if (!result.available) throw new Error(result.reason);
+  deps.rememberSearch(args.requestId, standardPartsPngById(result.value.items));
+  deps.post(standardPartsSearchMessage(args.requestId, result.value));
+}
+
+/** Bounded thumbnail concurrency for one rendered search page. */
+export const STANDARD_PARTS_THUMB_CONCURRENCY = 4;
+/** Thumbnails fetched per page at most (the rest keep the text fallback). */
+export const STANDARD_PARTS_THUMB_LIMIT = 25;
+
+/** The ids of one page worth of thumbnails: remembered ones, capped. */
+export function thumbIdsOf(ids: readonly string[], pngById: ReadonlyMap<string, string>): string[] {
+  return ids.filter((id) => pngById.has(id)).slice(0, STANDARD_PARTS_THUMB_LIMIT);
+}
+
+/** What a thumbs round trip captured of the last search (cadHost owns the slot). */
+export interface StandardPartsSearchSlot {
+  requestId: string;
+  pngById: Map<string, string>;
+}
+
+/** Effects of the thumbnail fetches, injected (cadHost owns cache + network). */
+export interface StandardPartsThumbsDeps {
+  capturedSearch: () => StandardPartsSearchSlot | null;
+  fetchThumb: (id: string, url: string) => Promise<{ id: string; dataUrl: string } | null>;
+  stillCurrent: (seen: StandardPartsSearchSlot) => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One thumbnails round trip (extracted from cadHost's branch): fire-and-forget
+ * with bounded concurrency, posting only successes (failures keep the text
+ * fallback, never an error). A newer search, a replaced document or a closed
+ * tab makes the page stale — re-checked after the awaits.
+ */
+export async function runStandardPartsThumbs(
+  deps: StandardPartsThumbsDeps,
+  args: { searchId: string; ids: string[] },
+): Promise<void> {
+  const seen = deps.capturedSearch();
+  if (!seen || seen.requestId !== args.searchId) return; // stale page
+  const ids = thumbIdsOf(args.ids, seen.pngById);
+  const thumbs: Array<{ id: string; dataUrl: string }> = [];
+  for (let i = 0; i < ids.length; i += STANDARD_PARTS_THUMB_CONCURRENCY) {
+    const batch = ids.slice(i, i + STANDARD_PARTS_THUMB_CONCURRENCY);
+    const results = await Promise.all(
+      batch.map(async (id) => {
+        const url = seen.pngById.get(id) ?? "";
+        return url ? deps.fetchThumb(id, url) : null;
+      }),
+    );
+    for (const r of results) if (r) thumbs.push(r);
+  }
+  if (thumbs.length === 0 || !deps.stillCurrent(seen)) return;
+  deps.post({ type: "standardPartsThumbsResult", searchId: args.searchId, thumbs });
+}
+
+/** The insert save dialog's default: the suggested name beside the document. */
+export function standardPartsInsertDefaultPath(docPath: string, suggestedName: string): string {
+  return path.join(path.dirname(docPath), suggestedName);
+}
+
+/** Effects of a standard-part insert, injected. */
+export interface StandardPartsInsertDeps {
+  download: (id: string) => Promise<ServiceResult<DownloadedPart>>;
+  showSaveDialog: (defaultPath: string) => Promise<string | undefined>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  onOpenRequest: (path: string) => void;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One standard-part insert (extracted from cadHost's branch): download,
+ * save dialog (declining posts a null-path result, not an error), write,
+ * then open what was written.
+ */
+export async function runStandardPartsInsert(
+  deps: StandardPartsInsertDeps,
+  args: { requestId: string; id: string; docPath: string; suggestedName: string },
+): Promise<void> {
+  const downloaded = await deps.download(args.id);
+  if (!downloaded.available) throw new Error(downloaded.reason);
+  const savePath = await deps.showSaveDialog(standardPartsInsertDefaultPath(args.docPath, args.suggestedName));
+  if (!savePath) {
+    deps.post({ type: "standardPartsInsertResult", requestId: args.requestId, path: null });
+    return;
+  }
+  await deps.writeFile(savePath, downloaded.value.bytes);
+  deps.post({ type: "standardPartsInsertResult", requestId: args.requestId, path: savePath });
+  deps.onOpenRequest(savePath);
+}
+
+/** Effects of an SVG/DXF text import, injected. */
+export interface ImportTextDeps {
+  openDialog: () => Promise<string | undefined>;
+  readText: (file: string) => Promise<string>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One SVG/DXF import (extracted from cadHost's branch): pick, read as text,
+ * post. A dismissed dialog is a quiet no-op, not an error.
+ */
+export async function runImportText(
+  deps: ImportTextDeps,
+  args: { isSvg: boolean },
+): Promise<void> {
+  const picked = await deps.openDialog();
+  if (!picked) return;
+  const text = await deps.readText(picked);
+  deps.post(args.isSvg ? { type: "importSvgResult", text } : { type: "importDxfResult", text });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

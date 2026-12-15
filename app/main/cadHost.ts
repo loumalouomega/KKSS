@@ -221,7 +221,7 @@ import { applySuppression, effectiveVariables, findConfiguration, validateConfig
 import { validateEditOp, type EditOp } from "../../cad/src/editOps";
 import { resolvePlaneRefs } from "../../cad/src/planeRefs";
 import { emitPrimitiveOps } from "../../cad/src/primitiveEmit";
-import { validateMeshioOpSpec, type MeshioOpSpec } from "../../cad/src/meshioOps";
+import type { MeshioOpSpec } from "../../cad/src/meshioOps";
 import { validateMmgOptions } from "../../cad/src/mmgOptions";
 import { remeshedParts } from "../../cad/src/mmgParts";
 import { meshioCompanionCandidates } from "../../cad/src/meshioCompanions";
@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, runMeshioOps, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -355,7 +355,7 @@ onKernelState((state) => {
  * by construction, and only successful fetches are stored.
  */
 const thumbsCache = new ThumbCache();
-const THUMB_FETCH_CONCURRENCY = 4;
+
 let camerasLinked = false;
 
 import {
@@ -2273,33 +2273,10 @@ export class CadHost {
 
     if (msg.type === "meshioOpsRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "meshio") {
-          throw new Error(
-            "Mesh operations require a meshio++-imported source (VTK/MED/CGNS/Exodus/XDMF/MDPA/Gmsh/Abaqus/UNV/SU2/Medit/GiD)."
-          );
-        }
-        if (doc.route.format === "openfoam") {
-          throw new Error(
-            "Mesh operations are not available for OpenFOAM case markers — open the converted mesh instead."
-          );
-        }
-        const specs = (msg.ops ?? []).map((o) => validateMeshioOpSpec(o));
-        if (specs.length === 0 || specs.some((s) => s === null)) {
-          throw new Error(
-            "Unknown mesh operation — pick one of clean/decimate/smooth/subdivide/refine/agglomerate/convertCells."
-          );
-        }
-        const report = await this.handleMeshioOps(doc.path, doc.route, specs.map((s) => s!));
-        // A dismissed save dialog is a quiet no-op (no result post), mirroring
-        // every other save flow here.
-        if (report) {
-          this.post({
-            type: "meshioOpsResult",
-            requestId: msg.requestId,
-            steps: report.steps,
-            warnings: report.warnings,
-          });
-        }
+        await runMeshioOps({
+          handleOps: (route, specs) => this.handleMeshioOps(doc.path, route, specs),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route, ops: msg.ops });
       } catch (err) {
         this.post({ type: "meshioOpsError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2371,20 +2348,11 @@ export class CadHost {
 
     if (msg.type === "standardPartsSearchRequest") {
       try {
-        const result = await cadCompute.searchStandardParts({ q: msg.q, page: msg.page, pageSize: 20 });
-        if (!result.available) throw new Error(result.reason);
-        this.lastPartsSearch = {
-          requestId: msg.requestId,
-          pngById: new Map(result.value.items.map((i) => [i.id, i.pngUrl ?? ""])),
-        };
-        this.post({
-          type: "standardPartsSearchResult",
-          requestId: msg.requestId,
-          items: result.value.items,
-          page: result.value.page,
-          totalPages: result.value.totalPages,
-          total: result.value.total,
-        });
+        await runStandardPartsSearch({
+          search: (params) => cadCompute.searchStandardParts(params),
+          rememberSearch: (requestId, pngById) => { this.lastPartsSearch = { requestId, pngById }; },
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, q: msg.q, page: msg.page });
       } catch (err) {
         this.post({
           type: "standardPartsSearchError",
@@ -2401,33 +2369,19 @@ export class CadHost {
       // (text fallback), never an error. Must not hold the message loop:
       // search/insert round trips behind a slow image fetch would read as a
       // hung panel.
-      void (async () => {
-        const seen = this.lastPartsSearch;
-        if (!seen || seen.requestId !== msg.searchId) return; // stale page
-        const ids = msg.ids.filter((id) => seen.pngById.has(id)).slice(0, 25);
-        const thumbs: Array<{ id: string; dataUrl: string }> = [];
-        for (let i = 0; i < ids.length; i += THUMB_FETCH_CONCURRENCY) {
-          const batch = ids.slice(i, i + THUMB_FETCH_CONCURRENCY);
-          const results = await Promise.all(
-            batch.map(async (id) => {
-              const url = seen.pngById.get(id) ?? "";
-              if (!url) return null;
-              const hit = thumbsCache.get(url);
-              if (hit) return { id, dataUrl: hit };
-              const dataUrl = await fetchThumbnail(url);
-              if (!dataUrl) return null; // never cached, never posted
-              thumbsCache.set(url, dataUrl);
-              return { id, dataUrl };
-            })
-          );
-          for (const r of results) if (r) thumbs.push(r);
-        }
-        // Re-check after the awaits: a newer search, a document replaced in
-        // this tab or a closed tab (disposeSession nulls it) all make this
-        // page's thumbnails stale, and the view may already be gone.
-        if (thumbs.length === 0 || this.lastPartsSearch !== seen) return;
-        this.post({ type: "standardPartsThumbsResult", searchId: msg.searchId, thumbs });
-      })().catch(() => {
+      void runStandardPartsThumbs({
+        capturedSearch: () => this.lastPartsSearch,
+        fetchThumb: async (id, url) => {
+          const hit = thumbsCache.get(url);
+          if (hit) return { id, dataUrl: hit };
+          const dataUrl = await fetchThumbnail(url);
+          if (!dataUrl) return null; // never cached, never posted
+          thumbsCache.set(url, dataUrl);
+          return { id, dataUrl };
+        },
+        stillCurrent: (seen) => this.lastPartsSearch === seen,
+        post: (message) => this.post(message),
+      }, { searchId: msg.searchId, ids: msg.ids }).catch(() => {
         // `fetchThumbnail` and the cache never throw, but a floating promise
         // must never take down the handler; the text fallback already covers it.
       });
@@ -2436,19 +2390,17 @@ export class CadHost {
 
     if (msg.type === "standardPartsInsertRequest") {
       try {
-        const downloaded = await cadCompute.downloadStandardPart(msg.id);
-        if (!downloaded.available) throw new Error(downloaded.reason);
-        const savePath = await showSaveDialog({
-          defaultPath: path.join(path.dirname(doc.path), msg.suggestedName),
-          filters: [{ name: "STEP files", extensions: ["step", "stp"] }],
-        });
-        if (!savePath) {
-          this.post({ type: "standardPartsInsertResult", requestId: msg.requestId, path: null });
-          return;
-        }
-        await fs.writeFile(savePath, downloaded.value.bytes);
-        this.post({ type: "standardPartsInsertResult", requestId: msg.requestId, path: savePath });
-        this.hooks.onOpenRequest(savePath);
+        await runStandardPartsInsert({
+          download: (id) => cadCompute.downloadStandardPart(id),
+          showSaveDialog: async (defaultPath) =>
+            (await showSaveDialog({
+              defaultPath,
+              filters: [{ name: "STEP files", extensions: ["step", "stp"] }],
+            })) ?? undefined,
+          writeFile: (file, bytes) => fs.writeFile(file, bytes),
+          onOpenRequest: (pathToOpen) => this.hooks.onOpenRequest(pathToOpen),
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, id: msg.id, docPath: doc.path, suggestedName: msg.suggestedName });
       } catch (err) {
         this.post({
           type: "standardPartsInsertError",
@@ -2463,13 +2415,17 @@ export class CadHost {
       const isSvg = msg.type === "importSvgRequest";
       const kind = isSvg ? "SVG" : "DXF";
       try {
-        const picked = await showOpenDialog({
-          openLabel: `Import ${kind}`,
-          filters: [{ name: `${kind} files`, extensions: [isSvg ? "svg" : "dxf"] }],
-        });
-        if (!picked) return; // dialog dismissed — a quiet no-op, not an error
-        const text = await fs.readFile(picked[0], "utf8");
-        this.post(isSvg ? { type: "importSvgResult", text } : { type: "importDxfResult", text });
+        await runImportText({
+          openDialog: async () => {
+            const picked = await showOpenDialog({
+              openLabel: `Import ${kind}`,
+              filters: [{ name: `${kind} files`, extensions: [isSvg ? "svg" : "dxf"] }],
+            });
+            return picked?.[0];
+          },
+          readText: (file) => fs.readFile(file, "utf8"),
+          post: (message) => this.post(message),
+        }, { isSvg });
       } catch (err) {
         const message = (err as Error).message;
         this.post(isSvg ? { type: "importSvgError", message } : { type: "importDxfError", message });
