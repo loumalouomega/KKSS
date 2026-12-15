@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
-import type { Layer } from "../cad/src/protocol";
+import type { Layer, Part } from "../cad/src/protocol";
 import type { FitMeshToCadReport } from "../cad/src/meshFitCad";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
@@ -1114,6 +1114,158 @@ describe("runFlowVolumeExtract", () => {
     expect(flowVolumeDefaultPath("/models/sub/case.post.stp")).toBe("/models/sub/case.post-flow-volume.step");
     expect(flowVolumeSamePathRefusal("/a.step", "/b.step")).toBeNull();
     expect(flowVolumeStatusText("/out.step", flowResult)).toContain("volume 1235 mm³");
+  });
+});
+
+describe("clash check pieces", () => {
+  const part = (name: string, volumes: string[] = []): Part => ({ name, volumes } as Part);
+
+  it("operand resolution: found volumes, unknown part, volume-less part", () => {
+    const parts = [part("A", ["solid-0"]), part("B")];
+    expect(clashOperandVolumes(parts, "A", "A")).toEqual({ volumes: ["solid-0"] });
+    expect(clashOperandVolumes(parts, "B", "nope")).toEqual({
+      volumes: [], warning: 'Part "nope" (operand B) not found.',
+    });
+    expect(clashOperandVolumes(parts, "B", "B")).toEqual({
+      volumes: [], warning: 'Part "B" (operand B) has no assigned solids (volumes).',
+    });
+  });
+
+  it("route and clearance gates carry the submodule wording", () => {
+    expect(clashRouteRefusal(routeFile("/m/case.stp"))).toBeNull();
+    expect(clashRouteRefusal(routeFile("/m/case.med"))).toBe(CLASH_ROUTE_MESSAGE);
+    expect(clashRouteRefusal(undefined)).toBe(CLASH_ROUTE_MESSAGE);
+    expect(clashClearanceRefusal(undefined)).toBeNull();
+    expect(clashClearanceRefusal(0)).toBeNull();
+    expect(clashClearanceRefusal(2.5)).toBeNull();
+    expect(clashClearanceRefusal(-1)).toBe(CLASH_CLEARANCE_MESSAGE);
+    expect(clashClearanceRefusal(Number.NaN)).toBe(CLASH_CLEARANCE_MESSAGE);
+  });
+
+  it("all-pairs gates: usable count, options presence, pair-count guard", () => {
+    expect(clashAllUsableRefusal(0)).toContain("No Parts with assigned solids");
+    expect(clashAllUsableRefusal(1)).toContain("Only one Part has assigned solids");
+    expect(clashAllUsableRefusal(2)).toBeNull();
+    expect(clashAllOptionsOf({})).toBeUndefined();
+    expect(clashAllOptionsOf({ maxPairs: 3 })).toMatchObject({ maxPairs: 3 });
+    expect(clashAllOptionsOf({ minClearance: 1.5 })).toMatchObject({ minClearance: 1.5 });
+    expect(clashPairCountRefusal(3, 3)).toBeNull();
+    expect(clashPairCountRefusal(3, 2)).toBe(
+      "Interference pipeline returned 2 pair(s) for 3 part(s) — expected 3.",
+    );
+  });
+
+  it("names pairs in i<j enumeration order", () => {
+    const pairs = [{ id: 0 }, { id: 1 }, { id: 2 }] as never[];
+    const named = clashAllNamedPairs(pairs, ["A", "B", "C"]);
+    expect(named.map((p) => [p.partA, p.partB])).toEqual([["A", "B"], ["A", "C"], ["B", "C"]]);
+    expect(named.map((p) => (p as unknown as { id: number }).id)).toEqual([0, 1, 2]);
+  });
+});
+
+describe("runClashCheck", () => {
+  const part = (name: string, volumes: string[] = []): Part => ({ name, volumes } as Part);
+
+  function fakeClashDeps(over: Partial<ClashCheckDeps> = {}) {
+    const events: string[] = [];
+    const posts: Array<{ type: string; text?: string; result?: { hasOverlap: boolean } }> = [];
+    const deps: ClashCheckDeps = {
+      readParts: async () => { events.push("readParts"); return [part("A", ["solid-0"]), part("B", ["solid-1"])]; },
+      readOcctSource: async (warnings) => { events.push("readOcct"); warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailOps: () => { events.push("tailOps"); return []; },
+      checkInterference: async (_b, _f, _o, a, b, minClearance) => {
+        events.push(`check:${a}/${b}:${minClearance}`);
+        return { hasOverlap: true, overlapVolume: 3, unresolvedA: ["solid-x"], unresolvedB: [] } as never;
+      },
+      post: (m) => { posts.push(m as never); },
+      ...over,
+    };
+    return { deps, events, posts };
+  }
+
+  const args = { requestId: "r1", route: routeFile("/m/case.stp"), partA: "A", partB: "B" };
+
+  it("happy path: scad warning, unresolved status, then the result", async () => {
+    const { deps, posts } = fakeClashDeps();
+    await runClashCheck(deps, args);
+    expect(posts.map((p) => p.type)).toEqual(["status", "status", "clashCheckResult"]);
+    expect(posts[1].text).toBe("Operand A: unresolved id(s) solid-x.");
+    expect(posts[2].result?.hasOverlap).toBe(true);
+  });
+
+  it("unknown operand degrades to warnings + the empty result, kernel untouched", async () => {
+    const { deps, events, posts } = fakeClashDeps();
+    await runClashCheck(deps, { ...args, partB: "nope" });
+    expect(events).toEqual(["readParts", "readParts"]);
+    expect(posts.map((p) => p.type)).toEqual(["status", "clashCheckResult"]);
+    expect(posts[0].text).toBe('Part "nope" (operand B) not found.');
+    expect(posts[1].result).toMatchObject({ hasOverlap: false, overlapVolume: 0 });
+  });
+
+  it("route/clearance refusals fire before any resolution", async () => {
+    const { deps, events } = fakeClashDeps();
+    await expect(runClashCheck(deps, { ...args, route: routeFile("/m/case.med") })).rejects.toThrow(CLASH_ROUTE_MESSAGE);
+    await expect(runClashCheck(deps, { ...args, minClearance: -2 })).rejects.toThrow(CLASH_CLEARANCE_MESSAGE);
+    expect(events).toEqual([]);
+  });
+
+  it("forwards a valid clearance to the kernel", async () => {
+    const { deps, events } = fakeClashDeps();
+    await runClashCheck(deps, { ...args, minClearance: 2.5 });
+    expect(events).toContain("check:solid-0/solid-1:2.5");
+  });
+});
+
+describe("runClashCheckAll", () => {
+  const part = (name: string, volumes: string[] = []): Part => ({ name, volumes } as Part);
+  const pair = (over: object = {}): never => ({ a: [], b: [], hasOverlap: false, overlapVolume: 0, unresolvedA: [], unresolvedB: [], ...over }) as never;
+
+  function fakeAllDeps(over: Partial<ClashCheckAllDeps> = {}) {
+    const posts: Array<{ type: string; text?: string; partial?: boolean; pairs?: Array<{ partA: string; partB: string }> }> = [];
+    const deps: ClashCheckAllDeps = {
+      readParts: async () => [part("A", ["s0"]), part("B", ["s1"]), part("C", ["s2"]), part("D")],
+      readOcctSource: async () => ({ bytes: Buffer.from("S"), format: "step" }),
+      tailOps: () => [],
+      checkInterferenceAll: async () => ({
+        pairs: [pair(), pair({ hasOverlap: true }), pair()],
+        warnings: ["all-warn"], totalPairs: 3, checkedPairs: 3, screenedPairs: 1, uncheckedCount: 0,
+      }) as never,
+      post: (m) => { posts.push(m as never); },
+      ...over,
+    };
+    return { deps, posts };
+  }
+
+  const args = { requestId: "r1", route: routeFile("/m/case.stp") };
+
+  it("names the pairs over volume Parts only and posts warnings first", async () => {
+    const { deps, posts } = fakeAllDeps();
+    await runClashCheckAll(deps, args);
+    expect(posts.map((p) => p.type)).toEqual(["status", "clashCheckAllResult"]);
+    const result = posts[1];
+    expect(result.pairs?.map((p) => [p.partA, p.partB])).toEqual([["A", "B"], ["A", "C"], ["B", "C"]]);
+    expect(result.partial).toBe(false);
+  });
+
+  it("an exhausted budget marks the result partial, never clash-free", async () => {
+    const { deps, posts } = fakeAllDeps({
+      checkInterferenceAll: async () => ({
+        pairs: [pair(), pair({ unchecked: true }), pair({ unchecked: true })],
+        warnings: [], totalPairs: 3, checkedPairs: 1, screenedPairs: 0, uncheckedCount: 2,
+      }) as never,
+    });
+    await runClashCheckAll(deps, args);
+    expect(posts[0].type).toBe("clashCheckAllResult");
+    expect(posts[0].partial).toBe(true);
+  });
+
+  it("refuses with fewer than two usable Parts and on a pair-count mismatch", async () => {
+    const few = fakeAllDeps({ readParts: async () => [part("A", ["s0"])] });
+    await expect(runClashCheckAll(few.deps, args)).rejects.toThrow("Only one Part has assigned solids");
+    const bad = fakeAllDeps({
+      checkInterferenceAll: async () => ({ pairs: [pair()], warnings: [], totalPairs: 3, checkedPairs: 1, screenedPairs: 0, uncheckedCount: 0 }) as never,
+    });
+    await expect(runClashCheckAll(bad.deps, args)).rejects.toThrow("expected 3");
   });
 });
 

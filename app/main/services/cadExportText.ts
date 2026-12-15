@@ -14,6 +14,9 @@ import type { BRepResult } from "../../../cad/src/occtService";
 import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
+import type {
+  InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
+} from "../../../cad/src/entityFacts";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
@@ -1390,6 +1393,214 @@ export async function runFlowVolumeExtract(
   await deps.writeParts(savePath, result.parts);
   for (const w of [...scadWarnings, ...result.warnings]) deps.post({ type: "status", text: w });
   deps.post({ type: "status", text: flowVolumeStatusText(savePath, result) });
+}
+
+export const CLASH_ROUTE_MESSAGE =
+  "Clash detection needs a B-rep source; mesh sources have no exact boolean geometry to intersect.";
+export const CLASH_CLEARANCE_MESSAGE = "Clearance must be a number >= 0 (mm).";
+
+/** Clash detection is an exact-boolean concept: B-rep sources only. */
+export function clashRouteRefusal(route: FileRoute | undefined): string | null {
+  return !route || route.strategy !== "occt" ? CLASH_ROUTE_MESSAGE : null;
+}
+
+/**
+ * cad 3.16.0's clearance guard (provider.ts's own): an unusable value must
+ * never reach the kernel as NaN — refused up front.
+ */
+export function clashClearanceRefusal(minClearance: number | undefined): string | null {
+  return minClearance !== undefined && !(Number.isFinite(minClearance) && minClearance >= 0)
+    ? CLASH_CLEARANCE_MESSAGE
+    : null;
+}
+
+/**
+ * One clash operand (mirrors checkInterferenceTool's resolveOperand):
+ * volumes only; unknown or volume-less degrades to a warning, never a throw.
+ */
+export function clashOperandVolumes(
+  parts: readonly Part[],
+  label: "A" | "B",
+  partName: string,
+): { volumes: string[]; warning?: string } {
+  const part = parts.find((p) => p.name === partName);
+  if (!part) return { volumes: [], warning: `Part "${partName}" (operand ${label}) not found.` };
+  if (part.volumes.length === 0) {
+    return { volumes: [], warning: `Part "${partName}" (operand ${label}) has no assigned solids (volumes).` };
+  }
+  return { volumes: part.volumes };
+}
+
+/** The all-pairs gate: at least two Parts with assigned solids are needed. */
+export function clashAllUsableRefusal(usableCount: number): string | null {
+  if (usableCount === 0) return "No Parts with assigned solids — assign solids to at least two Parts first.";
+  if (usableCount === 1) return "Only one Part has assigned solids — at least two are needed to check for clashes.";
+  return null;
+}
+
+/**
+ * The bounded-run options object, present only when the caller named a
+ * budget or a clearance (cad 2.5.0/3.16.0); pairs past the budget come back
+ * `unchecked` and are never reported clash-free.
+ */
+export function clashAllOptionsOf(args: {
+  maxPairs?: number;
+  maxBooleans?: number;
+  minClearance?: number;
+}): InterferenceAllOptions | undefined {
+  return args.maxPairs !== undefined || args.maxBooleans !== undefined || args.minClearance !== undefined
+    ? {
+        maxPairs: args.maxPairs,
+        maxBooleans: args.maxBooleans,
+        ...(args.minClearance !== undefined ? { minClearance: args.minClearance } : {}),
+      }
+    : undefined;
+}
+
+/** The pair-count guard sentence (one row per pair, checked or not). */
+export function clashPairCountRefusal(partCount: number, actualPairs: number): string | null {
+  const expected = (partCount * (partCount - 1)) / 2;
+  return actualPairs !== expected
+    ? `Interference pipeline returned ${actualPairs} pair(s) for ${partCount} part(s) — expected ${expected}.`
+    : null;
+}
+
+/** Pair rows named in the kernel's i<j enumeration order. */
+export function clashAllNamedPairs(
+  pairs: readonly InterferencePairResult[],
+  names: readonly string[],
+): Array<InterferencePairResult & { partA: string; partB: string }> {
+  const named: Array<InterferencePairResult & { partA: string; partB: string }> = [];
+  for (let x = 0, n = 0; x < names.length; x++) {
+    for (let y = x + 1; y < names.length; y++, n++) {
+      named.push({ ...pairs[n], partA: names[x], partB: names[y] });
+    }
+  }
+  return named;
+}
+
+/** The `clashCheckAllResult` post (partial iff the budget left pairs unchecked). */
+export function clashAllMessage(
+  requestId: string,
+  result: InterferenceAllSummary,
+  named: Array<InterferencePairResult & { partA: string; partB: string }>,
+): Extract<HostToWebview, { type: "clashCheckAllResult" }> {
+  return {
+    type: "clashCheckAllResult",
+    requestId,
+    pairs: named,
+    warnings: result.warnings,
+    totalPairs: result.totalPairs,
+    checkedPairs: result.checkedPairs,
+    screenedPairs: result.screenedPairs,
+    partial: result.uncheckedCount > 0,
+  };
+}
+
+/** Effects of the single-pair clash check, injected (cadHost wires the real ones). */
+export interface ClashCheckDeps {
+  readParts: () => Promise<Part[]>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  checkInterference: (
+    bytes: Uint8Array, format: string, ops: EditOp[], a: string[], b: string[], minClearance?: number,
+  ) => Promise<InterferenceResult>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One single-pair clash check (extracted from cadHost's branch): B-rep +
+ * clearance gates, operand resolution degrading to warnings + an empty
+ * result, then the boolean over the replayed tail with unresolved-id
+ * status lines. The error post stays with the caller.
+ */
+export async function runClashCheck(
+  deps: ClashCheckDeps,
+  args: { requestId: string; route: FileRoute | undefined; partA: string; partB: string; minClearance?: number },
+): Promise<void> {
+  const routeRefusal = clashRouteRefusal(args.route);
+  if (routeRefusal) throw new Error(routeRefusal);
+  const clearanceRefusal = clashClearanceRefusal(args.minClearance);
+  if (clearanceRefusal) throw new Error(clearanceRefusal);
+
+  const warnings: string[] = [];
+  const resolveOperand = async (label: "A" | "B", partName: string): Promise<string[]> => {
+    const { volumes, warning } = clashOperandVolumes(await deps.readParts(), label, partName);
+    if (warning) warnings.push(warning);
+    return volumes;
+  };
+  const [idsA, idsB] = await Promise.all([
+    resolveOperand("A", args.partA),
+    resolveOperand("B", args.partB),
+  ]);
+  if (idsA.length === 0 || idsB.length === 0) {
+    for (const w of warnings) deps.post({ type: "status", text: w });
+    deps.post({
+      type: "clashCheckResult",
+      requestId: args.requestId,
+      result: { hasOverlap: false, overlapVolume: 0, unresolvedA: [], unresolvedB: [] },
+    });
+    return;
+  }
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.checkInterference(
+    src.bytes, src.format, deps.tailOps(), idsA, idsB,
+    ...(args.minClearance !== undefined ? [args.minClearance] : []),
+  );
+  for (const w of warnings) deps.post({ type: "status", text: w });
+  if (result.unresolvedA.length > 0) {
+    deps.post({ type: "status", text: `Operand A: unresolved id(s) ${result.unresolvedA.join(", ")}.` });
+  }
+  if (result.unresolvedB.length > 0) {
+    deps.post({ type: "status", text: `Operand B: unresolved id(s) ${result.unresolvedB.join(", ")}.` });
+  }
+  deps.post({ type: "clashCheckResult", requestId: args.requestId, result });
+}
+
+/** Effects of the all-pairs clash check, injected (cadHost wires the real ones). */
+export interface ClashCheckAllDeps {
+  readParts: () => Promise<Part[]>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  checkInterferenceAll: (
+    bytes: Uint8Array, format: string, ops: EditOp[], groups: string[][], options?: InterferenceAllOptions,
+  ) => Promise<InterferenceAllSummary>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * The all-pairs clash check (extracted from cadHost's branch): same gates,
+ * every Part with volumes, one parse/replay total, the pair-count guard,
+ * then warnings and the named result. The error post stays with the caller.
+ */
+export async function runClashCheckAll(
+  deps: ClashCheckAllDeps,
+  args: { requestId: string; route: FileRoute | undefined; maxPairs?: number; maxBooleans?: number; minClearance?: number },
+): Promise<void> {
+  const routeRefusal = clashRouteRefusal(args.route);
+  if (routeRefusal) throw new Error(routeRefusal);
+  const clearanceRefusal = clashClearanceRefusal(args.minClearance);
+  if (clearanceRefusal) throw new Error(clearanceRefusal);
+
+  const parts = await deps.readParts();
+  const usable = parts.filter((p) => p.volumes.length > 0);
+  const usableRefusal = clashAllUsableRefusal(usable.length);
+  if (usableRefusal) throw new Error(usableRefusal);
+
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.checkInterferenceAll(
+    src.bytes, src.format, deps.tailOps(),
+    usable.map((p) => p.volumes),
+    clashAllOptionsOf(args),
+  );
+  const countRefusal = clashPairCountRefusal(usable.length, result.pairs.length);
+  if (countRefusal) throw new Error(countRefusal);
+  for (const w of result.warnings) deps.post({ type: "status", text: w });
+  deps.post(clashAllMessage(args.requestId, result, clashAllNamedPairs(result.pairs, usable.map((p) => p.name))));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

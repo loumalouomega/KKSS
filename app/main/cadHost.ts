@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2073,66 +2073,20 @@ export class CadHost {
 
     if (msg.type === "clashCheckRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "Clash detection needs a B-rep source; mesh sources have no exact boolean geometry to intersect."
-          );
-        }
-        // cad 3.16.0's clearance (provider.ts's own guard): a distance query
-        // beside the intersection, in mm. Refused up front so an unusable value
-        // never reaches the kernel as NaN.
-        if (msg.minClearance !== undefined && !(Number.isFinite(msg.minClearance) && msg.minClearance >= 0)) {
-          throw new Error("Clearance must be a number >= 0 (mm).");
-        }
-        // Mirror checkInterferenceTool's resolveOperand: volumes only
-        // (interference is a solid-only concept); unknown/empty degrades to
-        // a warning, never a throw.
-        const warnings: string[] = [];
-        const resolveOperand = async (label: "A" | "B", partName: string): Promise<string[]> => {
-          const parts = await readParts(doc.path);
-          const part = parts.find((p) => p.name === partName);
-          if (!part) {
-            warnings.push(`Part "${partName}" (operand ${label}) not found.`);
-            return [];
-          }
-          if (part.volumes.length === 0) {
-            warnings.push(`Part "${partName}" (operand ${label}) has no assigned solids (volumes).`);
-          }
-          return part.volumes;
-        };
-        const [idsA, idsB] = await Promise.all([
-          resolveOperand("A", msg.partA),
-          resolveOperand("B", msg.partB),
-        ]);
-        if (idsA.length === 0 || idsB.length === 0) {
-          for (const w of warnings) this.post({ type: "status", text: w });
-          this.post({
-            type: "clashCheckResult",
-            requestId: msg.requestId,
-            result: { hasOverlap: false, overlapVolume: 0, unresolvedA: [], unresolvedB: [] },
-          });
-          return;
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.checkInterference(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          idsA,
-          idsB,
-          ...(msg.minClearance !== undefined ? [msg.minClearance] : [])
-        );
-        for (const w of warnings) this.post({ type: "status", text: w });
-        if (result.unresolvedA.length > 0) {
-          this.post({ type: "status", text: `Operand A: unresolved id(s) ${result.unresolvedA.join(", ")}.` });
-        }
-        if (result.unresolvedB.length > 0) {
-          this.post({ type: "status", text: `Operand B: unresolved id(s) ${result.unresolvedB.join(", ")}.` });
-        }
-        this.post({ type: "clashCheckResult", requestId: msg.requestId, result });
+        await runClashCheck({
+          readParts: () => readParts(doc.path),
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          checkInterference: (bytes, format, ops, a, b, minClearance) =>
+            cadCompute.checkInterference(
+              this.runtimePath, bytes, format as OcctSourceFormat, ops, a, b,
+              ...(minClearance !== undefined ? [minClearance] : []),
+            ),
+          post: (message) => this.post(message),
+        }, {
+          requestId: msg.requestId, route: doc.route,
+          partA: msg.partA, partB: msg.partB, minClearance: msg.minClearance,
+        });
       } catch (err) {
         this.post({ type: "clashCheckError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2145,67 +2099,16 @@ export class CadHost {
     // i<j enumeration order.
     if (msg.type === "clashCheckAllRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "Clash detection needs a B-rep source; mesh sources have no exact boolean geometry to intersect."
-          );
-        }
-        // cad 3.16.0's clearance — same guard as the single-pair handler above.
-        if (msg.minClearance !== undefined && !(Number.isFinite(msg.minClearance) && msg.minClearance >= 0)) {
-          throw new Error("Clearance must be a number >= 0 (mm).");
-        }
-        const parts = await readParts(doc.path);
-        const usable = parts.filter((p) => p.volumes.length > 0);
-        if (usable.length < 2) {
-          throw new Error(
-            usable.length === 0
-              ? "No Parts with assigned solids — assign solids to at least two Parts first."
-              : "Only one Part has assigned solids — at least two are needed to check for clashes."
-          );
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.checkInterferenceAll(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          usable.map((p) => p.volumes),
-          // cad 2.5.0's bounded run: pairs past the budget come back as
-          // `unchecked` placeholders (still one row per pair, so the count
-          // check below holds) and are never reported as clash-free. cad
-          // 3.16.0's clearance rides the same options object.
-          msg.maxPairs !== undefined || msg.maxBooleans !== undefined || msg.minClearance !== undefined
-            ? {
-                maxPairs: msg.maxPairs,
-                maxBooleans: msg.maxBooleans,
-                ...(msg.minClearance !== undefined ? { minClearance: msg.minClearance } : {}),
-              }
-            : undefined
-        );
-        const expected = (usable.length * (usable.length - 1)) / 2;
-        if (result.pairs.length !== expected) {
-          throw new Error(
-            `Interference pipeline returned ${result.pairs.length} pair(s) for ${usable.length} part(s) — expected ${expected}.`
-          );
-        }
-        for (const w of result.warnings) this.post({ type: "status", text: w });
-        const named: Array<(typeof result.pairs)[number] & { partA: string; partB: string }> = [];
-        for (let x = 0, n = 0; x < usable.length; x++) {
-          for (let y = x + 1; y < usable.length; y++, n++) {
-            named.push({ ...result.pairs[n], partA: usable[x].name, partB: usable[y].name });
-          }
-        }
-        this.post({
-          type: "clashCheckAllResult",
-          requestId: msg.requestId,
-          pairs: named,
-          warnings: result.warnings,
-          totalPairs: result.totalPairs,
-          checkedPairs: result.checkedPairs,
-          screenedPairs: result.screenedPairs,
-          partial: result.uncheckedCount > 0,
+        await runClashCheckAll({
+          readParts: () => readParts(doc.path),
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          checkInterferenceAll: (bytes, format, ops, groups, options) =>
+            cadCompute.checkInterferenceAll(this.runtimePath, bytes, format as OcctSourceFormat, ops, groups, options),
+          post: (message) => this.post(message),
+        }, {
+          requestId: msg.requestId, route: doc.route,
+          maxPairs: msg.maxPairs, maxBooleans: msg.maxBooleans, minClearance: msg.minClearance,
         });
       } catch (err) {
         this.post({ type: "clashCheckAllError", requestId: msg.requestId, message: (err as Error).message });
