@@ -10,6 +10,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { scenario, assert, menu, quitApp, selectFile } from './context.mjs';
 import { kratosFixture } from './fixtures.mjs';
 import { root, until } from '../e2eShared.mjs';
@@ -165,7 +166,29 @@ await scenario('task-states', async (c) => {
     await capture('plan-preview', app, 'home', home);
     await quitApp(app);
   }
-  // 10. Chat with a write-tool approval pending (loopback fixture provider;
+  // 10. Home showing a run review (fixture succeeded run injected into the
+  // plan-preview block's project, the home-workflows pattern).
+  {
+    const projectFile = path.join(c.dir, '.kkss/project.json');
+    const p = JSON.parse(fs.readFileSync(projectFile, 'utf8'));
+    const study = p.studies[0];
+    const directory = '.kkss/runs/fixture-run';
+    fs.mkdirSync(path.join(c.dir, directory), { recursive: true });
+    const resultPath = `${directory}/result.vtk`;
+    const vtk = '# vtk DataFile Version 3.0\nQuantity\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS 4 float\n0 0 0 1 0 0 0 1 0 0 0 1\nCELLS 1 5\n4 0 1 2 3\nCELL_TYPES 1\n10\nPOINT_DATA 4\nSCALARS TEMPERATURE float 1\nLOOKUP_TABLE default\n1 2 3 4\n';
+    fs.writeFileSync(path.join(c.dir, resultPath), vtk);
+    p.activeRunId = 'fixture-run';
+    study.runs = [{ id: 'fixture-run', studyId: study.id, sourceRevision: study.source.revision, meshRevision: 'fixture', settings: study.caseSettings, directory, state: 'succeeded', artifacts: [{ role: 'result', ownerId: 'fixture-run', reference: { kind: 'project', path: resultPath, revision: createHash('sha256').update(vtk).digest('hex') } }] }];
+    fs.writeFileSync(projectFile, JSON.stringify(p));
+    const app = await c.launch(undefined);
+    const home = await c.page(app, 'home');
+    await home.locator('#study-review-run:enabled').waitFor();
+    await home.locator('#study-review-run').click();
+    await until(async () => (await home.locator('#run-review').textContent())?.trim().length > 50, 'run review populated', 60_000);
+    await capture('run-review', app, 'home', home);
+    await quitApp(app);
+  }
+  // 11. Chat with a write-tool approval pending (loopback fixture provider;
   // llmToolApproval deliberately unset so the default asks before writes).
   // Kept last: it re-seeds the shared profile with LLM settings.
   {
