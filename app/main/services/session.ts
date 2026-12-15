@@ -24,6 +24,7 @@ import {
   SESSION_KEY,
   type RestorePlan,
   type SessionState,
+  type SessionWindowBounds,
 } from "./sessionCore";
 
 /** Settings ▸ Restore Last Session (default on). */
@@ -46,8 +47,7 @@ export function loadSession(): RestorePlan | undefined {
 }
 
 /**
- * Every document path the stored session would reopen, unpruned.
- *
+ * Every document path the stored session would reopen, unpruned. *
  * Used as the cloud cache's eviction `keep` set: the pruned view from
  * `loadSession()` is the wrong input there, because a path it already dropped
  * is exactly the one eviction must not have taken.
@@ -56,6 +56,11 @@ export function sessionPaths(): string[] {
   const stored = parseSession(stateStore.get(SESSION_KEY));
   if (!stored) return [];
   return [...stored.cad.files, ...stored.mesh.files];
+}
+
+/** The stored window bounds, unresolved (display fitting is the caller's). */
+export function storedSessionWindow(): SessionWindowBounds | undefined {
+  return parseSession(stateStore.get(SESSION_KEY))?.window;
 }
 
 export function saveSession(state: SessionState): void {

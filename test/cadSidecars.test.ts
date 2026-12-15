@@ -64,7 +64,7 @@ describe("cadSidecars", () => {
   });
 
   it("keeps configurations and sketch constraints on disk when writeEdits omits them", async () => {
-    await writeEdits(model, [], [], 0, { configurations: [{ name: "Fine", variables: { size: "2" } }], activeConfiguration: "Fine" }, [{ kind: "fixed", at: { op: 0, at: "start" } }]);
+    await writeEdits(model, [], [], 0, { configurations: [{ name: "Fine", overrides: { size: "2" } }], activeConfiguration: "Fine" }, [{ kind: "fixed", at: { op: 0, at: "start" } }]);
     const first = await readEdits(model);
     expect(first.configurations?.map((c) => c.name)).toEqual(["Fine"]);
     expect(first.sketchConstraints).toEqual([{ kind: "fixed", at: { op: 0, at: "start" } }]);

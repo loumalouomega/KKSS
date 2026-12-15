@@ -64,6 +64,9 @@ export interface MenuDeps {
   toggleChat(): void;
   toggleJobs(): void;
   toggleStudy(): void;
+  /** View ▸ Reset Layout (roadmap item 13): window back to the default size
+   *  centred on the primary display, unmaximised. */
+  resetLayout(): void;
   /** Interface-scale controls (see index.ts) — step through the shell's zoom presets. */
   zoom: {
     stepIn(): void;
@@ -727,6 +730,10 @@ export function installMenu(deps: MenuDeps): void {
             deps.main.setPresentation(!deps.main.presentation());
             installMenu(deps);
           },
+        },
+        {
+          label: t("Reset Layout"),
+          click: () => deps.resetLayout(),
         },
         // Escape leaves presentation, but only while it is on: a permanent Esc
         // accelerator would compete with every dialog and form for the key.

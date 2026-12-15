@@ -3,7 +3,7 @@ import { configureLocale } from "./services/locale";
 import { t, translate } from "../shared/i18n";
 import { beginOpen, configurePerformance } from "./services/performance";
 /** KKSS Electron main entry. */
-import { app, clipboard, dialog, ipcMain, Menu, shell } from "electron";
+import { app, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
 import * as fsSync from "node:fs";
 import * as path from "node:path";
 import { homedir, tmpdir } from "node:os";
@@ -95,8 +95,9 @@ import {
   restoreEnabled,
   saveSession,
   sessionPaths,
+  storedSessionWindow,
 } from "./services/session";
-import { captureSession } from "./services/sessionCore";
+import { captureSession, resolveWindowBounds } from "./services/sessionCore";
 import { HOME_RECENT_LIMIT } from "./services/recentFilesCore";
 import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore";
 import { __configureVscodeShim } from "./vscodeShim";
@@ -850,6 +851,11 @@ function currentSession() {
     screen: main!.screen(),
     terminal: main!.terminalVisible(),
     chat: main!.chatVisible(),
+    jobs: main!.jobsVisible(),
+    study: main!.studyVisible(),
+    window: main && !main.win.isDestroyed()
+      ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true } : {}) }
+      : undefined,
   });
 }
 
@@ -1338,7 +1344,8 @@ function showTabContextMenu(mode: Mode, tabId: string): void {
 }
 
 /** Clicking a tab in the strip. */
-function selectTab(mode: Mode, tabId: string): void {  if (!main) return;
+function selectTab(mode: Mode, tabId: string): void {
+  if (!main) return;
   main.setActiveTab(mode, tabId);
   syncTabs(mode);
   maybeSyncSharedLayers(mode === "cad" ? cadHosts.get(tabId)?.currentFile : meshHosts.get(tabId)?.currentFile);
@@ -1708,6 +1715,8 @@ function restoreSession(hasLaunchFile: boolean): boolean {
     // These are toggles with no setVisible(bool), hence the guards.
     if (state.terminal && !main.terminalVisible()) toggleTerminal();
     if (state.chat && !main.chatVisible()) toggleChat();
+    if (state.jobs && !main.jobsVisible()) toggleJobs();
+    if (state.study && !main.studyVisible()) toggleStudy();
     // Both panels focus themselves when shown, so the document the user was
     // last working in gets the focus back.
     if (!hasLaunchFile && (state.screen === "cad" || state.screen === "mesh")) {
@@ -1807,6 +1816,24 @@ messageLog.subscribe((entry) => {
     pushPanels();
   }
 });
+
+/** View ▸ Reset Layout (roadmap item 13): the way back from a persisted
+ *  window placement nobody remembers choosing — default size centred on the
+ *  primary display, unmaximised; the next session save records it. */
+function resetLayout(): void {
+  if (!main || main.win.isDestroyed()) return;
+  const wa = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1360, wa.width);
+  const height = Math.min(860, wa.height);
+  if (main.win.isMaximized()) main.win.unmaximize();
+  main.win.setBounds({
+    x: wa.x + Math.round((wa.width - width) / 2),
+    y: wa.y + Math.round((wa.height - height) / 2),
+    width,
+    height,
+  });
+  saveSessionSoon();
+}
 
 /** Shows/hides the shared terminal panel, attaching the pty session on first use. */
 function toggleTerminal(): void {
@@ -1980,7 +2007,14 @@ app.whenReady().then(() => {
     },
     onCycleTab: (dir) => cycleTab(dir),
     onGoToTab: (index) => goToTab(index),
-  });
+  }, (() => {
+    // Window bounds restore (roadmap item 13): fitted to the displays that
+    // exist now, so a moved/removed monitor never strands the window.
+    if (!restoreEnabled()) return undefined;
+    const stored = storedSessionWindow();
+    if (!stored) return undefined;
+    return resolveWindowBounds(stored, screen.getAllDisplays().map((d) => d.workArea));
+  })());
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
   if (keybindingProblems.length > 0) {
@@ -2293,6 +2327,7 @@ app.whenReady().then(() => {
       stepOut: () => stepUiZoom(-1),
       reset: () => setUiZoom(DEFAULT_ZOOM),
     },
+    resetLayout: () => resetLayout(),
     projectRoot: {
       current: () => projectRoot.explicit(),
       isSet: () => projectRoot.isSet(),

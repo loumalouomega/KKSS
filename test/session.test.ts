@@ -8,9 +8,11 @@ import {
   captureSession,
   isEmptySession,
   parseSession,
+  parseWindowBounds,
   planRestore,
   isEmptyPlan,
   pruneSession,
+  resolveWindowBounds,
   sessionFileCount,
   SESSION_TAB_CAP,
   SESSION_VERSION,
@@ -89,6 +91,52 @@ describe("captureSession", () => {
       chat: true,
     });
     expect(state).toMatchObject({ terminal: true, chat: true });
+  });
+
+  it("records jobs/study visibility and validated window bounds (roadmap item 13)", () => {
+    const state = captureSession({
+      cad: snapshot([], undefined),
+      mesh: snapshot([], undefined),
+      screen: "home",
+      terminal: false,
+      chat: false,
+      jobs: true,
+      study: false,
+      window: { x: 10.4, y: 20.6, width: 1400, height: 900, maximized: true },
+    });
+    expect(state.jobs).toBe(true);
+    expect(state.study).toBe(false);
+    expect(state.window).toEqual({ x: 10, y: 21, width: 1400, height: 900, maximized: true });
+    const bad = captureSession({
+      cad: snapshot([], undefined), mesh: snapshot([], undefined), screen: "home",
+      terminal: false, chat: false, window: { x: 0, y: 0, width: 100, height: 100 },
+    });
+    expect(bad.window).toBeUndefined();
+    // And they round-trip through parseSession.
+    expect(parseSession(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+});
+
+describe("window bounds", () => {
+  const primary = { x: 0, y: 0, width: 1920, height: 1040 };
+  const second = { x: 1920, y: 0, width: 1280, height: 1024 };
+
+  it("keeps a window whose centre is on a connected display, clamped to it", () => {
+    expect(parseWindowBounds({ x: 2000, y: 100, width: 1400, height: 900 })).toEqual({ x: 2000, y: 100, width: 1400, height: 900 });
+    expect(resolveWindowBounds({ x: 2000, y: 100, width: 1400, height: 900 }, [primary, second]))
+      .toEqual({ x: 1920 + Math.max(0, 1280 - 1400), y: 100, width: 1280, height: 900 });
+  });
+
+  it("fits an off-screen window back onto the primary display", () => {
+    expect(resolveWindowBounds({ x: 5000, y: 5000, width: 1400, height: 900 }, [primary, second]))
+      .toEqual({ x: 1920 - 1400, y: 1040 - 900, width: 1400, height: 900 });
+  });
+
+  it("drops malformed stored bounds", () => {
+    expect(parseWindowBounds(null)).toBeUndefined();
+    expect(parseWindowBounds({ x: 0, y: 0, width: 400, height: 900 })).toBeUndefined();
+    expect(parseWindowBounds({ x: "0", y: 0, width: 1400, height: 900 })).toBeUndefined();
+    expect(parseWindowBounds({ x: 0, y: 0, width: 1400, height: 900, maximized: false })).toEqual({ x: 0, y: 0, width: 1400, height: 900 });
   });
 });
 

@@ -756,6 +756,7 @@
   "Sync conflict": "Sync conflict",
   "Close Others": "Close Others",
   "Quantity across runs": "Quantity across runs",
+  "Reset Layout": "Reset Layout",
   "All runs": "All runs",
   "Every run the app knows about: guided queue, mesh-tracked, and simulations started through the Kratos server. Runs continue when this panel closes.": "Every run the app knows about: guided queue, mesh-tracked, and simulations started through the Kratos server. Runs continue when this panel closes.",
   "Guided queue and mesh-tracked runs. Actions belong to the owner that started the run.": "Guided queue and mesh-tracked runs. Actions belong to the owner that started the run.",

@@ -129,11 +129,11 @@ export interface MainWindow {
 export function createMainWindow(
   outDir: string,
   initialZoom = DEFAULT_ZOOM,
-  hooks: MainWindowHooks = {}
+  hooks: MainWindowHooks = {},
+  initialBounds?: { x: number; y: number; width: number; height: number; maximized?: boolean }
 ): MainWindow {
   const win = new BaseWindow({
-    width: 1360,
-    height: 860,
+    ...(initialBounds ? { x: initialBounds.x, y: initialBounds.y, width: initialBounds.width, height: initialBounds.height } : { width: 1360, height: 860 }),
     minWidth: 720,
     minHeight: 480,
     title: DEFAULT_WINDOW_TITLE,
@@ -141,6 +141,7 @@ export function createMainWindow(
     // Window/taskbar icon (Linux; Windows/macOS use the packaged icon).
     icon: path.join(outDir, "icon.png"),
   });
+  if (initialBounds?.maximized) win.maximize();
 
   const shell = new WebContentsView({
     webPreferences: {
