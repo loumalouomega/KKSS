@@ -64,7 +64,10 @@ import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCad
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
+import type { CompareSource } from "../../../cad/src/modelDiffHost";
+import type { CurvatureResult } from "../../../cad/src/curvature";
 import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
 import type { DrawingSheetOptions, DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
 import type { DimensionSource } from "../../../cad/src/svgSilhouette";
@@ -2697,6 +2700,173 @@ export async function runMacroDelete(
   await deps.writeLibrary(library);
   await deps.refresh();
   deps.post({ type: "status", text: `Deleted macro "${args.name}".` });
+}
+
+/** The turntable movie extension from the webview-encoded mime. */
+export function turntableExtensionOf(mime: string): "mp4" | "webm" {
+  return mime.includes("mp4") ? "mp4" : "webm";
+}
+
+/** The save dialog's default: `<stem>-turntable.<ext>` beside the source. */
+export function turntableDefaultPath(docPath: string, ext: "mp4" | "webm"): string {
+  return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-turntable.${ext}`);
+}
+
+export const TURNTABLE_DISCARDED_MESSAGE = "Turntable recording discarded (no save path chosen).";
+export const TURNTABLE_SAME_PATH_MESSAGE =
+  "Choose a different name — the recording is a new file, never over the source.";
+export const turntableSavedText = (savePath: string): string => `Turntable saved to ${savePath}`;
+export const turntableFailedText = (message: string): string => `Turntable save failed: ${message}`;
+
+/** Effects of a turntable save, injected. */
+export interface RecordTurntableDeps {
+  showSaveDialog: (defaultPath: string, ext: "mp4" | "webm") => Promise<string | undefined>;
+  decodeBase64: (dataB64: string) => Uint8Array;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One turntable recording save (extracted from cadHost's branch): the
+ * webview encoded the orbit; the host only picks the path and writes the
+ * bytes. Every outcome is a status post — nothing throws to the caller.
+ */
+export async function runRecordTurntable(
+  deps: RecordTurntableDeps,
+  args: { docPath: string; mime: string; dataB64: string },
+): Promise<void> {
+  try {
+    const ext = turntableExtensionOf(args.mime);
+    const savePath = await deps.showSaveDialog(turntableDefaultPath(args.docPath, ext), ext);
+    if (!savePath) {
+      deps.post({ type: "status", text: TURNTABLE_DISCARDED_MESSAGE });
+      return;
+    }
+    if (savePath === args.docPath) {
+      deps.post({ type: "status", text: TURNTABLE_SAME_PATH_MESSAGE });
+      return;
+    }
+    await deps.writeFile(savePath, deps.decodeBase64(args.dataB64));
+    deps.post({ type: "status", text: turntableSavedText(savePath) });
+  } catch (err) {
+    deps.post({ type: "status", text: turntableFailedText((err as Error).message) });
+  }
+}
+
+/** The `draftResult` post (overlay requested, so it is present — as before). */
+export function draftMessage(
+  requestId: string,
+  result: DraftResult,
+): Extract<HostToWebview, { type: "draftResult" }> {
+  return {
+    type: "draftResult",
+    requestId,
+    report: result.report,
+    positions: encodeBuffer(result.overlay!.positions),
+    values: encodeBuffer(result.overlay!.values),
+  };
+}
+
+/** Effects of the draft check, injected (cadHost wires the real ones). */
+export interface DraftDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  checkDraft: (source: CompareSource, options: CheckDraftOptions) => Promise<DraftResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One draft/undercut check (extracted from cadHost's branch): B-rep sources
+ * replay the tail; display-only formats refuse by name; mesh sources read
+ * the webview-serialised (already edited) STL. The epoch re-checks after
+ * the kernel call; scad warnings post before the result.
+ */
+export async function runDraft(
+  deps: DraftDeps,
+  args: {
+    requestId: string;
+    route: FileRoute | undefined;
+    stl?: string;
+    pull: CheckDraftOptions["pull"];
+    minDraftDeg?: number;
+    twoSided?: boolean;
+  },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  const scadWarnings: string[] = [];
+  let source: CompareSource;
+  if (args.route.strategy === "occt") {
+    const src = await deps.readOcctSource(scadWarnings);
+    source = {
+      kind: "brep",
+      bytes: src.bytes,
+      format: src.format as Extract<CompareSource, { kind: "brep" }>["format"],
+      ops: deps.tailOps(),
+    };
+  } else {
+    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format)) {
+      throw new Error(displayOnlyMeshMessage(args.route.format, "a draft check"));
+    }
+    // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
+    // edits are already in it.
+    if (!args.stl) throw new Error(MESH_DEVIATION_NO_INPUT_MESSAGE);
+    source = { kind: "stl", bytes: Buffer.from(args.stl, "base64") };
+  }
+  const result = await deps.checkDraft(source, {
+    pull: args.pull,
+    minDraftDeg: args.minDraftDeg,
+    twoSided: args.twoSided,
+    overlay: true,
+  });
+  if (!deps.isCurrent()) return;
+  for (const warning of scadWarnings) deps.post({ type: "status", text: warning });
+  deps.post(draftMessage(args.requestId, result));
+}
+
+export const CURVATURE_ROUTE_MESSAGE = "Curvature is B-rep only — mesh sources have no analytic surfaces to evaluate.";
+
+/** The `curvatureResult` post (overlay fields absent unless computed). */
+export function curvatureMessage(
+  requestId: string,
+  result: CurvatureResult,
+): Extract<HostToWebview, { type: "curvatureResult" }> {
+  return {
+    type: "curvatureResult",
+    requestId,
+    faces: result.faces,
+    positions: result.overlay ? encodeBuffer(result.overlay.positions) : undefined,
+    gaussian: result.overlay ? encodeBuffer(result.overlay.gaussian) : undefined,
+    mean: result.overlay ? encodeBuffer(result.overlay.mean) : undefined,
+    max: result.overlay ? encodeBuffer(result.overlay.max) : undefined,
+    min: result.overlay ? encodeBuffer(result.overlay.min) : undefined,
+    isoLines: result.isoLines ? encodeBuffer(result.isoLines) : undefined,
+  };
+}
+
+/** Effects of the curvature computation, injected. */
+export interface CurvatureDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  computeCurvature: (bytes: Uint8Array, format: string, ops: EditOp[], options: { overlay: boolean; iso: boolean }) => Promise<CurvatureResult>;
+  isCurrent: () => boolean;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One curvature request (extracted from cadHost's branch), same epoch shape as the draft check. */
+export async function runCurvature(
+  deps: CurvatureDeps,
+  args: { requestId: string; route: FileRoute | undefined },
+): Promise<void> {
+  if (!args.route) throw new Error(MESH_DEVIATION_UNSUPPORTED_MESSAGE);
+  if (args.route.strategy !== "occt") throw new Error(CURVATURE_ROUTE_MESSAGE);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.computeCurvature(src.bytes, src.format, deps.tailOps(), { overlay: true, iso: true });
+  if (!deps.isCurrent()) return;
+  for (const w of result.warnings) deps.post({ type: "status", text: w });
+  deps.post(curvatureMessage(args.requestId, result));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

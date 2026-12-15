@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runEntityFacts, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CURVATURE_ROUTE_MESSAGE, curvatureMessage, draftMessage, TURNTABLE_DISCARDED_MESSAGE, TURNTABLE_SAME_PATH_MESSAGE, turntableDefaultPath, turntableExtensionOf, turntableFailedText, turntableSavedText, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runCurvature, runDraft, runEntityFacts, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runRecordTurntable, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -1953,6 +1953,112 @@ describe("preset/macro library mutations", () => {
     await runMacroSaveCurrent(full.base as never);
     expect(written[0]["rec"]).toMatchObject({ description: "Recorded from 1 op(s)" });
     expect(full.posts[0].text).toBe('Saved macro "rec".');
+  });
+});
+
+describe("turntable + draft + curvature", () => {
+  it("turntable helpers: extension, default path, sentences", () => {
+    expect(turntableExtensionOf("video/mp4")).toBe("mp4");
+    expect(turntableExtensionOf("video/webm")).toBe("webm");
+    expect(turntableDefaultPath("/m/case.stp", "webm")).toBe("/m/case-turntable.webm");
+    expect(turntableSavedText("/o.webm")).toBe("Turntable saved to /o.webm");
+    expect(turntableFailedText("disk full")).toBe("Turntable save failed: disk full");
+  });
+
+  it("runRecordTurntable: discard and same-path are status lines; success writes decoded bytes", async () => {
+    const posts: Array<{ text?: string }> = [];
+    const events: string[] = [];
+    const base = {
+      showSaveDialog: async () => "/out/case-turntable.webm",
+      decodeBase64: (b64: string) => Buffer.from(b64, "base64"),
+      writeFile: async (p: string) => { events.push(`write:${p}`); },
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    const args = { docPath: "/m/case.stp", mime: "video/webm", dataB64: Buffer.from("MOVIE").toString("base64") };
+    await runRecordTurntable(base as never, args);
+    expect(events).toEqual(["write:/out/case-turntable.webm"]);
+    expect(posts[0].text).toBe("Turntable saved to /out/case-turntable.webm");
+
+    posts.length = 0; events.length = 0;
+    await runRecordTurntable({ ...base, showSaveDialog: async () => undefined } as never, args);
+    expect(posts[0].text).toBe(TURNTABLE_DISCARDED_MESSAGE);
+    expect(events).toEqual([]);
+
+    await runRecordTurntable({ ...base, showSaveDialog: async () => "/m/case.stp" } as never, args);
+    expect(posts[posts.length - 1].text).toBe(TURNTABLE_SAME_PATH_MESSAGE);
+
+    const failing = { ...base, writeFile: async () => { throw new Error("disk full"); } };
+    await runRecordTurntable(failing as never, args);
+    expect(posts[posts.length - 1].text).toBe("Turntable save failed: disk full");
+  });
+
+  function fakeDraftDeps(over: Record<string, unknown> = {}) {
+    const posts: Array<{ type: string; text?: string }> = [];
+    const seen: { source?: unknown; options?: unknown } = {};
+    const base = {
+      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailOps: () => [],
+      checkDraft: async (source: unknown, options: unknown) => {
+        seen.source = source; seen.options = options;
+        return { report: { ok: 1 }, overlay: { positions: new Float32Array([0]), values: new Float32Array([1]) } };
+      },
+      isCurrent: () => true,
+      post: (m: unknown) => { posts.push(m as never); },
+      ...over,
+    };
+    return { base, posts, seen };
+  }
+
+  it("draft: occt source replays the tail; mesh source uses the viewer's STL; display-only refuses by name", async () => {
+    const occt = fakeDraftDeps();
+    await runDraft(occt.base as never, { requestId: "r1", route: routeFile("/m/case.stp"), pull: "z" as never });
+    expect(occt.seen.source).toMatchObject({ kind: "brep", format: "step" });
+    expect(occt.seen.options).toMatchObject({ pull: "z", overlay: true });
+    expect(occt.posts.map((p) => p.type)).toEqual(["status", "draftResult"]);
+
+    const mesh = fakeDraftDeps();
+    await runDraft(mesh.base as never, {
+      requestId: "r1", route: routeFile("/m/case.vtk"), stl: Buffer.from("STL").toString("base64"), pull: "y" as never,
+    });
+    expect(mesh.seen.source).toEqual({ kind: "stl", bytes: Buffer.from("STL") });
+
+    const noStl = fakeDraftDeps();
+    await expect(runDraft(noStl.base as never, { requestId: "r1", route: routeFile("/m/case.vtk"), pull: "y" as never }))
+      .rejects.toThrow("missing STL data");
+
+    const displayOnly = fakeDraftDeps();
+    await expect(runDraft(displayOnly.base as never, { requestId: "r1", route: routeFile("/m/case.3mf"), pull: "y" as never }))
+      .rejects.toThrow(/3mf|COL\w*DA|display/i);
+
+    const noRoute = fakeDraftDeps();
+    await expect(runDraft(noRoute.base as never, { requestId: "r1", route: undefined, pull: "y" as never }))
+      .rejects.toThrow("Unsupported file type.");
+
+    expect(draftMessage("r", { report: {}, overlay: { positions: new Float32Array(), values: new Float32Array() } } as never))
+      .toMatchObject({ type: "draftResult", requestId: "r" });
+  });
+
+  it("curvature: B-rep gate, scad then kernel warnings, overlay fields optional", async () => {
+    const posts: Array<{ type: string; text?: string; positions?: unknown }> = [];
+    const deps = {
+      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailOps: () => [],
+      computeCurvature: async () => ({
+        faces: [], warnings: ["kern-warn"],
+        overlay: { positions: new Float32Array([0]), gaussian: new Float32Array(), mean: new Float32Array(), max: new Float32Array(), min: new Float32Array() },
+      }),
+      isCurrent: () => true,
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    await runCurvature(deps as never, { requestId: "r1", route: routeFile("/m/case.stp") });
+    expect(posts.map((p) => p.type)).toEqual(["status", "status", "curvatureResult"]);
+    expect(posts[2].positions).toBeDefined();
+    await expect(runCurvature(deps as never, { requestId: "r1", route: routeFile("/m/case.vtk") }))
+      .rejects.toThrow(CURVATURE_ROUTE_MESSAGE);
+
+    const bare = curvatureMessage("r", { faces: [], warnings: [] } as never);
+    expect(bare.positions).toBeUndefined();
+    expect(bare.isoLines).toBeUndefined();
   });
 });
 

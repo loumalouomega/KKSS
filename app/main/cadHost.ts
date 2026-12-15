@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1881,28 +1881,13 @@ export class CadHost {
     if (msg.type === "recordTurntable") {
       // Turntable recording (cad 4.0.0, roadmap 5.11): the webview encoded the
       // orbit; the host only picks the path and writes the bytes.
-      void (async () => {
-        try {
-          const baseName = baseStemOf(doc.path);
-          const ext = msg.mime.includes("mp4") ? "mp4" : "webm";
-          const savePath = await showSaveDialog({
-            defaultPath: path.join(path.dirname(doc.path), `${baseName}-turntable.${ext}`),
-            filters: [{ name: "Movies", extensions: [ext] }],
-          });
-          if (!savePath) {
-            this.post({ type: "status", text: "Turntable recording discarded (no save path chosen)." });
-            return;
-          }
-          if (savePath === doc.path) {
-            this.post({ type: "status", text: "Choose a different name — the recording is a new file, never over the source." });
-            return;
-          }
-          await fs.writeFile(savePath, Buffer.from(msg.dataB64, "base64"));
-          this.post({ type: "status", text: `Turntable saved to ${savePath}` });
-        } catch (err) {
-          this.post({ type: "status", text: `Turntable save failed: ${(err as Error).message}` });
-        }
-      })();
+      void runRecordTurntable({
+        showSaveDialog: async (defaultPath, ext) =>
+          (await showSaveDialog({ defaultPath, filters: [{ name: "Movies", extensions: [ext] }] })) ?? undefined,
+        decodeBase64: (dataB64) => Buffer.from(dataB64, "base64"),
+        writeFile: (file, bytes) => fs.writeFile(file, bytes),
+        post: (message) => this.post(message),
+      }, { docPath: doc.path, mime: msg.mime, dataB64: msg.dataB64 }).catch(() => {});
       return;
     }
 
@@ -2612,40 +2597,15 @@ export class CadHost {
       // reduces to, plus the per-corner draft overlay the view colours by.
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        let source: Parameters<typeof cadCompute.checkDraft>[1];
-        const scadWarnings: string[] = [];
-        if (doc.route.strategy === "occt") {
-          const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-          source = {
-            kind: "brep",
-            bytes: src.bytes,
-            format: src.format as OcctSourceFormat,
-            ops: replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          };
-        } else {
-          if (DISPLAY_ONLY_MESH_FORMATS.has(doc.route.format)) {
-            throw new Error(displayOnlyMeshMessage(doc.route.format, "a draft check"));
-          }
-          // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
-          // edits are already in it.
-          if (!msg.stl) throw new Error("No mesh geometry available: missing STL data.");
-          source = { kind: "stl", bytes: Buffer.from(msg.stl, "base64") };
-        }
-        const result = await cadCompute.checkDraft(this.runtimePath, source, {
-          pull: msg.pull as Axis,
-          minDraftDeg: msg.minDraftDeg,
-          twoSided: msg.twoSided,
-          overlay: true,
-        });
-        if (epoch !== this.epoch) return;
-        for (const warning of scadWarnings) this.post({ type: "status", text: warning });
-        this.post({
-          type: "draftResult",
-          requestId: msg.requestId,
-          report: result.report,
-          positions: encodeBuffer(result.overlay!.positions),
-          values: encodeBuffer(result.overlay!.values),
+        await runDraft({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          checkDraft: (source, options) => cadCompute.checkDraft(this.runtimePath, source, options),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, {
+          requestId: msg.requestId, route: doc.route, stl: msg.stl,
+          pull: msg.pull as Axis, minDraftDeg: msg.minDraftDeg, twoSided: msg.twoSided,
         });
       } catch (err) {
         if (epoch === this.epoch) {
@@ -2687,31 +2647,14 @@ export class CadHost {
     if (msg.type === "curvatureRequest") {
       const epoch = this.epoch;
       try {
-        if (!doc.route) throw new Error("Unsupported file type.");
-        if (doc.route.strategy !== "occt") throw new Error("Curvature is B-rep only — mesh sources have no analytic surfaces to evaluate.");
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.computeCurvature(
-          this.runtimePath,
-          src.bytes,
-          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
-          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
-          { overlay: true, iso: true }
-        );
-        if (epoch !== this.epoch) return;
-        for (const w of result.warnings) this.post({ type: "status", text: w });
-        this.post({
-          type: "curvatureResult",
-          requestId: msg.requestId,
-          faces: result.faces,
-          positions: result.overlay ? encodeBuffer(result.overlay.positions) : undefined,
-          gaussian: result.overlay ? encodeBuffer(result.overlay.gaussian) : undefined,
-          mean: result.overlay ? encodeBuffer(result.overlay.mean) : undefined,
-          max: result.overlay ? encodeBuffer(result.overlay.max) : undefined,
-          min: result.overlay ? encodeBuffer(result.overlay.min) : undefined,
-          isoLines: result.isoLines ? encodeBuffer(result.isoLines) : undefined,
-        });
+        await runCurvature({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          computeCurvature: (bytes, format, ops, options) =>
+            cadCompute.computeCurvature(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
+          isCurrent: () => epoch === this.epoch,
+          post: (message) => this.post(message),
+        }, { requestId: msg.requestId, route: doc.route });
       } catch (err) {
         if (epoch === this.epoch) {
           this.post({ type: "curvatureError", requestId: msg.requestId, message: (err as Error).message });
