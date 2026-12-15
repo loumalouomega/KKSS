@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -388,6 +388,41 @@ describe("runMeshingGenerate", () => {
       postResult: () => {},
     }, "req-9")).rejects.toThrow("gmsh died");
     expect(seen).toEqual([null]);
+  });
+});
+
+describe("writeCompanionFixup / partitionOutputsOf", () => {
+  it("writes the companion beside the save path, then returns the fixed bytes", async () => {
+    const writes: Array<[string, string]> = [];
+    const bytes = await writeCompanionFixup({
+      saveDir: join("out"),
+      companionName: "case.h5",
+      companionBytes: Buffer.from("H5BYTES"),
+      text: 'File="mesh_h5.h5"',
+      fixup: (text, name) => rewriteCompanionReference(text, "mesh_h5.h5", name),
+      writeFile: async (p, b) => { writes.push([p, Buffer.from(b).toString("utf8")]); },
+    });
+    expect(writes).toEqual([[join("out", "case.h5"), "H5BYTES"]]);
+    expect(bytes.toString("utf8")).toBe('File="case.h5"');
+  });
+
+  it("a failed companion write propagates and fixup never runs", async () => {
+    let fixed = false;
+    await expect(writeCompanionFixup({
+      saveDir: join("out"), companionName: "c.xao", companionBytes: Buffer.from("x"), text: "t",
+      fixup: (t) => { fixed = true; return t; },
+      writeFile: async () => { throw new Error("disk full"); },
+    })).rejects.toThrow("disk full");
+    expect(fixed).toBe(false);
+  });
+
+  it("assembles one file per rank plus the manifest, utf8-encoded", () => {
+    const out = partitionOutputsOf(join("d"), "case", [{ rank: 0, text: "A" }, { rank: 1, text: "B" }], "{\"m\":1}");
+    expect(out.map((o) => [path.basename(o.file), o.bytes.toString("utf8")])).toEqual([
+      ["case_0.mdpa", "A"],
+      ["case_1.mdpa", "B"],
+      ["case.partition.json", "{\"m\":1}"],
+    ]);
   });
 });
 

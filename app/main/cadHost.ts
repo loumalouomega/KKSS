@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1874,10 +1874,14 @@ export class CadHost {
             // B-rep geometry can't be textually unrolled — write the XAO
             // companion beside the chosen path and point the Merge stub at it
             // (same fix-up as provider.ts).
-            const xaoName = xaoCompanionName(savePath);
-            await fs.writeFile(path.join(path.dirname(savePath), xaoName), geo.xao);
-            const fixedText = fixupGeoUnrolledXao(geo.text, xaoName);
-            return Buffer.from(fixedText, "utf8");
+            return writeCompanionFixup({
+              saveDir: path.dirname(savePath),
+              companionName: xaoCompanionName(savePath),
+              companionBytes: geo.xao,
+              text: geo.text,
+              fixup: fixupGeoUnrolledXao,
+              writeFile: (p, b) => fs.writeFile(p, b),
+            });
           }, assertJobActive);
         } else if ((msg.target === "mdpaElements" || msg.target === "mdpaGeometries") && (options.mdpaRanks ?? 1) >= 2) {
           // cad 3.31.0: one MDPA per MPI rank plus a manifest. The save dialog
@@ -1901,13 +1905,7 @@ export class CadHost {
             );
             assertJobActive();
             const dir = path.dirname(saveDialogPath);
-            const outputs = [
-              ...split.files.map((f) => ({ file: path.join(dir, rankFileName(stem, f.rank)), bytes: Buffer.from(f.text, "utf8") })),
-              {
-                file: path.join(dir, partitionManifestName(stem)),
-                bytes: Buffer.from(partitionManifestJson(split.report, { source: path.basename(doc.path), format: msg.target }), "utf8"),
-              },
-            ];
+            const outputs = partitionOutputsOf(dir, stem, split.files, partitionManifestJson(split.report, { source: path.basename(doc.path), format: msg.target }));
             // The dialog only confirmed ONE name; the siblings must not be replaced unasked.
             const existing = outputs.filter((o) => fsSync.existsSync(o.file)).map((o) => path.basename(o.file));
             let go = true;
@@ -1956,10 +1954,14 @@ export class CadHost {
             if (!companion) return Buffer.from(bytes);
             // xdmf's HDF5 companion — same "write beside the chosen save path
             // and rewrite the embedded reference" pattern as geoUnrolled's .xao.
-            const h5Name = h5CompanionName(savePath);
-            await fs.writeFile(path.join(path.dirname(savePath), h5Name), companion.bytes);
-            const fixedText = rewriteCompanionReference(Buffer.from(bytes).toString("utf8"), companion.name, h5Name);
-            return Buffer.from(fixedText, "utf8");
+            return writeCompanionFixup({
+              saveDir: path.dirname(savePath),
+              companionName: h5CompanionName(savePath),
+              companionBytes: companion.bytes,
+              text: Buffer.from(bytes).toString("utf8"),
+              fixup: (text, name) => rewriteCompanionReference(text, companion.name, name),
+              writeFile: (p, b) => fs.writeFile(p, b),
+            });
           }, assertJobActive);
         } else {
           const format = meshExportFormat(msg.target);

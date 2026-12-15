@@ -462,6 +462,38 @@ export function meshioPartsOutcome<T>(existingParts: T[], builtParts: T[]): { pa
     : { parts: existingParts, persist: false };
 }
 
+/**
+ * Write a companion file beside the chosen save path and return the main
+ * file's bytes with its embedded reference rewritten to the written name —
+ * the geoUnrolled (.xao) and XDMF (.h5) pattern, differing only in the
+ * rewrite. The write is injected so the ordering (companion first, then
+ * the fixed bytes to the caller's promptSaveAndWrite) stays testable.
+ */
+export async function writeCompanionFixup(args: {
+  saveDir: string;
+  companionName: string;
+  companionBytes: Uint8Array;
+  text: string;
+  fixup: (text: string, companionName: string) => string;
+  writeFile: (path: string, bytes: Uint8Array) => Promise<void>;
+}): Promise<Buffer> {
+  await args.writeFile(path.join(args.saveDir, args.companionName), args.companionBytes);
+  return Buffer.from(args.fixup(args.text, args.companionName), "utf8");
+}
+
+/** Every file a partitioned export writes: one per rank plus the manifest. */
+export function partitionOutputsOf(
+  dir: string,
+  stem: string,
+  files: readonly { rank: number; text: string }[],
+  manifestJson: string,
+): Array<{ file: string; bytes: Buffer }> {
+  return [
+    ...files.map((f) => ({ file: path.join(dir, rankFileName(stem, f.rank)), bytes: Buffer.from(f.text, "utf8") })),
+    { file: path.join(dir, partitionManifestName(stem)), bytes: Buffer.from(manifestJson, "utf8") },
+  ];
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;
