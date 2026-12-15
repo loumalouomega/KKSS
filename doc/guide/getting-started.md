@@ -414,7 +414,7 @@ Viewer actions (mesh quality, field visualization, find entity…) are *not* in 
 
 ### Tabs — several open documents at once
 
-Each mode (Pre-Processing and Post-Processing) shows a row of tabs below the toolbar, one per open document. Click **+** at the end of the strip, or **File ▸ New CAD Tab** / **New Mesh Tab**, to open a second document alongside the first — each tab keeps its own camera position, edit history, and (in Post-Processing) its own Flowgraph session, completely independent of the others. Click a tab to switch to it; click its **×** to close it. Closing a CAD tab needs no confirmation, since the CAD viewer autosaves its sidecars; closing a mesh tab with unsaved operations prompts first (see below). A mesh exported from a Pre-Processing tab (**File ▸ Export…** to `.mdpa`/`.vtk`/…) opens in a *new* Post-Processing tab. Exporting again to the same path refreshes its existing tab if it has no unsaved mesh edits; unrelated and dirty tabs are preserved.
+Each mode (Pre-Processing and Post-Processing) shows a row of tabs below the toolbar, one per open document. Click **+** at the end of the strip, or **File ▸ New CAD Tab** / **New Mesh Tab**, to open a second document alongside the first — each tab keeps its own camera position, edit history, and (in Post-Processing) its own Flowgraph session, completely independent of the others. Click a tab to switch to it; click its **×** to close it. Right-clicking a tab offers **Close Tab**, **Close Others**, **Close to the Right**, **Copy Path**, **Reveal in File Manager** and **Reload from Disk**; dropping several files at once opens the first in the focused tab (through the usual unsaved-changes prompt) and each remaining one in its own new tab. Closing a CAD tab needs no confirmation, since the CAD viewer autosaves its sidecars; closing a mesh tab with unsaved operations prompts first (see below). A mesh exported from a Pre-Processing tab (**File ▸ Export…** to `.mdpa`/`.vtk`/…) opens in a *new* Post-Processing tab. Exporting again to the same path refreshes its existing tab if it has no unsaved mesh edits; unrelated and dirty tabs are preserved.
 
 ## If a view stops responding
 
@@ -431,6 +431,8 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | `F1` | Open the manual at the section for the focused screen or viewer panel (Home, editor, CAD, Post-Processing, chat) |
 | Settings ▸ **Help** | Each Settings category heading has a **Help** button that opens its manual section; disabled Home buttons and menu items state why in their label or tooltip |
 | `Ctrl+W` | Close the focused tab |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Cycle to the next / previous tab of the current mode |
+| `Ctrl+1` … `Ctrl+9` (`Cmd` on macOS) | Go to the nth tab of the current mode |
 | `Ctrl+S` | Save (CAD: flush sidecars, then write unbaked edits into the STEP/IGES/BREP/STL/OBJ/PLY source · Mesh: overwrite the source file) |
 | `Ctrl+Shift+S` | Save As |
 | `Ctrl+E` | Export |

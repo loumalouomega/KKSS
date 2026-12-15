@@ -72,6 +72,10 @@ export interface MainWindowHooks {
    * the focused surface — need to know when focus moved.
    */
   onFocusChanged?: (ref: ViewRef) => void;
+  /** Ctrl+Tab / Ctrl+Shift+Tab in any view: cycle the active mode's tabs. */
+  onCycleTab?: (dir: 1 | -1) => void;
+  /** Ctrl/Cmd+1…9 in any view: activate the nth tab of the active mode. */
+  onGoToTab?: (index: number) => void;
 }
 
 export interface MainWindow {
@@ -318,6 +322,20 @@ export function createMainWindow(
       if (input.type === "keyDown" && input.key === "F6" && !input.control && !input.alt && !input.meta) {
         event.preventDefault();
         focus(nextRegion(regions(), view, input.shift));
+        return;
+      }
+      // Tab cycling (roadmap item 14): Ctrl+Tab everywhere (Cmd+Tab is the
+      // OS switcher on macOS); Ctrl/Cmd+1…9 jumps by position. Reported,
+      // never acted on here — index.ts owns the tab registry.
+      if (input.type === "keyDown" && input.control && !input.alt && !input.meta && input.key === "Tab") {
+        event.preventDefault();
+        hooks.onCycleTab?.(input.shift ? -1 : 1);
+        return;
+      }
+      const digitMod = process.platform === "darwin" ? input.meta : input.control;
+      if (input.type === "keyDown" && digitMod && !input.alt && /^[1-9]$/.test(input.key)) {
+        event.preventDefault();
+        hooks.onGoToTab?.(Number(input.key) - 1);
       }
     });
     const report = (reason: string) => {

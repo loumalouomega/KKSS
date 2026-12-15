@@ -724,6 +724,8 @@ export type TabsToHost =
   | { type: "closeTab"; mode: Mode; tabId: string }
   /** Clicking a tab — focuses it. */
   | { type: "selectTab"; mode: Mode; tabId: string }
+  /** Right-clicking a tab — main shows the native tab menu at the cursor. */
+  | { type: "tabContextMenu"; mode: Mode; tabId: string }
   /** The strip's measured content width (CSS px), so main can size the
    *  overlay view and clear the same width in the webview's menubar. */
   | { type: "tabsWidth"; width: number };

@@ -1264,9 +1264,78 @@ async function closeTab(mode: Mode, tabId: string): Promise<void> {
   syncTabs(mode);
 }
 
-/** Clicking a tab in the strip. */
-function selectTab(mode: Mode, tabId: string): void {
+/** Ctrl+Tab cycling (roadmap item 14): next/previous tab of the mode on
+ *  screen, wrapping. Reporting only — windows.ts preventDefaults the key. */
+function cycleTab(dir: 1 | -1): void {
   if (!main) return;
+  const mode = main.mode();
+  if (main.screen() !== mode) return;
+  const tabs = main.tabs(mode);
+  if (tabs.length < 2) return;
+  const active = main.activeTabId(mode);
+  const index = tabs.findIndex((t) => t.id === active);
+  const next = tabs[(index + dir + tabs.length) % tabs.length];
+  if (next) selectTab(mode, next.id);
+}
+
+/** Ctrl/Cmd+1…9: activate the nth tab (1-based) of the mode on screen. */
+function goToTab(index: number): void {
+  if (!main) return;
+  const mode = main.mode();
+  if (main.screen() !== mode) return;
+  const tab = main.tabs(mode)[index];
+  if (tab) selectTab(mode, tab.id);
+}
+
+/** Right-click menu for a tab (roadmap item 14): the strip's own actions,
+ *  through the same close path (dirty prompts included) as the ✕ button. */
+function showTabContextMenu(mode: Mode, tabId: string): void {
+  if (!main) return;
+  const hosts = mode === "cad" ? cadHosts : meshHosts;
+  const host = hosts.get(tabId);
+  const tabs = main.tabs(mode);
+  const index = tabs.findIndex((t) => t.id === tabId);
+  if (index < 0) return;
+  const closeMany = async (ids: string[]): Promise<void> => {
+    for (const id of ids) await closeTab(mode, id);
+  };
+  const menu = Menu.buildFromTemplate([
+    { label: t("Close Tab"), click: () => void closeTab(mode, tabId) },
+    {
+      label: t("Close Others"),
+      enabled: tabs.length > 1,
+      click: () => void closeMany(tabs.filter((t) => t.id !== tabId).map((t) => t.id)),
+    },
+    {
+      label: t("Close to the Right"),
+      enabled: index < tabs.length - 1,
+      click: () => void closeMany(tabs.slice(index + 1).map((t) => t.id)),
+    },
+    { type: "separator" },
+    {
+      label: t("Copy Path"),
+      enabled: !!host?.currentFile,
+      click: () => { if (host?.currentFile) clipboard.writeText(host.currentFile); },
+    },
+    {
+      label: t("Reveal in File Manager"),
+      enabled: !!host?.currentFile,
+      click: () => { if (host?.currentFile) shell.showItemInFolder(host.currentFile); },
+    },
+    {
+      label: t("Reload from Disk"),
+      enabled: !!host?.currentFile,
+      click: () => {
+        if (mode === "cad") (host as CadHost).reloadFromDisk();
+        else (host as MeshHost).dispatchReload();
+      },
+    },
+  ]);
+  menu.popup({ window: main.win });
+}
+
+/** Clicking a tab in the strip. */
+function selectTab(mode: Mode, tabId: string): void {  if (!main) return;
   main.setActiveTab(mode, tabId);
   syncTabs(mode);
   maybeSyncSharedLayers(mode === "cad" ? cadHosts.get(tabId)?.currentFile : meshHosts.get(tabId)?.currentFile);
@@ -1883,6 +1952,8 @@ app.whenReady().then(() => {
       focusedViewRef = ref;
       refreshHistoryMenuItems();
     },
+    onCycleTab: (dir) => cycleTab(dir),
+    onGoToTab: (index) => goToTab(index),
   });
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
@@ -2365,10 +2436,33 @@ app.whenReady().then(() => {
   }, CLOUD_STARTUP_DELAY_MS);
 
   ipcMain.on("app:dropFile", (event, file: unknown) => {
-    if (!main || typeof file !== "string" || !path.isAbsolute(file)) return;
+    if (!main) return;
+    const paths = (Array.isArray(file) ? file : [file]).filter(
+      (p): p is string => typeof p === "string" && path.isAbsolute(p)
+    );
+    if (!paths.length) return;
     const views = [main.home, main.shell, ...main.tabs("cad").map(tab => tab.view), ...main.tabs("mesh").map(tab => tab.view)];
     if (!views.some(view => view.webContents === event.sender)) return;
-    void openFile(file);
+    void (async () => {
+      // First file through the guarded replace path (dirty prompt included);
+      // the rest each in their own new tab — appending never discards, so no
+      // prompt, but recents and cloud staging track them like any user open.
+      await openFile(paths[0]);
+      for (const extra of paths.slice(1)) {
+        const mode = modeForFile(extra, main!.mode());
+        if (!mode) {
+          reportUnsupported(extra);
+          continue;
+        }
+        const tab = createTab(mode);
+        const host = (mode === "cad" ? cadHosts : meshHosts).get(tab.id);
+        if (!host) continue;
+        host.openPath(extra);
+        cloud?.trackIfStaged(extra);
+        recentFiles.record(extra, mode);
+        syncTabs(mode);
+      }
+    })();
   });
 
   ipcMain.on("home:toHost", (_event, raw) => {
@@ -2552,6 +2646,9 @@ app.whenReady().then(() => {
         break;
       case "selectTab":
         selectTab(msg.mode, msg.tabId);
+        break;
+      case "tabContextMenu":
+        showTabContextMenu(msg.mode, msg.tabId);
         break;
       case "tabsWidth":
         lastTabsWidthCss = msg.width;

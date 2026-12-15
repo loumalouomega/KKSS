@@ -721,7 +721,12 @@ resubmitted automatically.
   `documentReplacementQueue`: menu, toolbar, recents and the first OS dropped
   file all preserve the document on Cancel or failed Save. Queued replacements
   capture the host/document and recheck it after consent; external launch opens
-  reserve separate tabs and never replace unsaved work. Entering a mode screen
+  reserve separate tabs and never replace unsaved work. Further dropped files
+  (multi-file drop, roadmap item 14) each open in a new tab the same way, and
+  `Ctrl+Tab`/`Ctrl+Shift+Tab`/`Ctrl+1…9` cycle tabs through `windows.ts`'
+  `before-input-event` hooks (`onCycleTab`/`onGoToTab`); the strip's right-click
+  menu (`tabContextMenu`) offers Close Others/Right (through the same per-tab
+  discard prompts), Copy Path, Reveal and Reload from Disk. Entering a mode screen
   (`setScreen`) guarantees it has at least one tab, creating a blank one if
   the user closed every tab of that mode, so the viewer is never left
   literally empty. `.stl/.obj/.ply` are viewable in both modes — the active

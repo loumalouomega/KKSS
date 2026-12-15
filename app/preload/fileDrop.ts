@@ -4,9 +4,12 @@ window.addEventListener("dragover", event => {
   if (event.dataTransfer?.types.includes("Files")) event.preventDefault();
 }, true);
 window.addEventListener("drop", event => {
-  const file = event.dataTransfer?.files[0];
-  if (!file) return;
+  const files = event.dataTransfer?.files;
+  if (!files?.length) return;
   event.preventDefault(); event.stopImmediatePropagation();
-  const path = webUtils.getPathForFile(file);
-  if (path) ipcRenderer.send("app:dropFile", path);
+  // Every dropped file, in drop order: the first replaces the focused tab
+  // through the guarded open path in main, the rest open in their own new
+  // tabs (roadmap item 14) — forwarding only files[0] silently lost the rest.
+  const paths = [...files].map((f) => webUtils.getPathForFile(f)).filter((p) => p);
+  if (paths.length) ipcRenderer.send("app:dropFile", paths);
 }, true);
