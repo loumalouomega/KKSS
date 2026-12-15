@@ -96,6 +96,7 @@ import {
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 import { sanitizeStudyLimits } from './verdicts';
+import { filterPresentationCommands } from '../viewCommands';
 import { modelFormChoices, valueAtPath } from './modelForm';
 export interface WorkflowDeps {
   root(): string | undefined;
@@ -106,6 +107,11 @@ export interface WorkflowDeps {
   /** Capture the focused CAD/mesh view (`app__view_snapshot`, roadmap item
    *  32). Absent (headless, tests) the tool says so instead of guessing. */
   captureView?(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }>;
+  /** The focused viewer's embedder command catalogue, unfiltered
+   *  (`app__view_commands`/`app__view_command`, roadmap item 33); the
+   *  presentation filter is services/viewCommands.ts, applied in the tools. */
+  viewCatalogue?(): Promise<{ mode: "cad" | "mesh"; entries: import("../viewCommands").ViewCommandEntry[] }>;
+  invokeViewCommand?(id: string, args?: Record<string, unknown>): Promise<{ ok?: boolean; reason?: string; sent?: boolean }>;
   changed(): void;
   templatesDir?(): string;
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
@@ -3015,6 +3021,25 @@ export class WorkflowService {
             { type: 'image', data: shot.data, mimeType: shot.mimeType },
           ],
         };
+      }),
+      tool('view_commands', 'List the presentation commands of the focused CAD or mesh view that the assistant may run (framing, standard views, display toggles, panel reveals): each with its id, title, category, availability and parameters. Only presentation is offered — commands that would edit a document, save a file or run a case are never listed here.', {}, [], async () => {
+        if (!this.deps.viewCatalogue) throw new Error('View commands are unavailable here (no focused viewer; headless runs have none).');
+        const { mode, entries } = await this.deps.viewCatalogue();
+        return { mode, commands: filterPresentationCommands(mode, entries) };
+      }),
+      tool('view_command', 'Run one presentation command by id in the focused view (from app__view_commands), with optional args by parameter name. Presentation only: framing the model, a standard view, a display toggle, the zoom-to-selection framing on CAD. It changes what the user sees, never a document. Returns what the view reported (mesh view commands report only that they were sent).', {
+        id: str,
+        args: { type: 'object', additionalProperties: true },
+      }, ['id'], async args => {
+        if (!this.deps.viewCatalogue || !this.deps.invokeViewCommand) throw new Error('View commands are unavailable here (no focused viewer; headless runs have none).');
+        const id = text(args, 'id');
+        const { mode, entries } = await this.deps.viewCatalogue();
+        const entry = filterPresentationCommands(mode, entries).find(e => e.id === id);
+        if (!entry) throw new Error(`"${id}" is not an available presentation command of the focused ${mode === 'cad' ? 'CAD' : 'mesh'} view. Use app__view_commands to list them.`);
+        if (!entry.available) throw new Error(`"${id}" is unavailable: ${entry.reason ?? 'not available now'}`);
+        const callArgs = args.args && typeof args.args === 'object' && !Array.isArray(args.args) ? args.args as Record<string, unknown> : undefined;
+        const result = await this.deps.invokeViewCommand(id, callArgs);
+        return { mode, id, ...result };
       }),
       tool('study_list', 'List the current project studies and geometry-to-results readiness.', {}, [], () => this.snapshot()),
       tool('study_import_handoff', 'Import a version-1 CAD MDPA handoff after verifying current source and mesh hashes. Converts references to portable project-relative paths where possible.', { name: str, manifestPath: str }, ['name', 'manifestPath'], args => this.importHandoff(args)),

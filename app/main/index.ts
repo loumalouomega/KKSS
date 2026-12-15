@@ -634,6 +634,50 @@ async function captureFocusedView(): Promise<{ data: string; mimeType: string; m
   return { data: sized.toPNG().toString("base64"), mimeType: "image/png", mode, file: host?.currentFile };
 }
 
+/** The focused viewer's raw embedder catalogue for `app__view_commands`
+ *  (roadmap item 33): mesh builds it from the submodule's pure spec, cad
+ *  answers a round-trip. CAD gains the host-direct `zoomToSelection`
+ *  pseudo-command whenever a selection exists to frame. */
+async function focusedViewCatalogue(): Promise<{ mode: "cad" | "mesh"; entries: import("./services/viewCommands").ViewCommandEntry[] }> {
+  const mode = main?.mode();
+  if (mode === "cad") {
+    const host = activeCadHost();
+    if (!host) throw new Error("No CAD document is open in the focused tab.");
+    const entries = await host.requestCommandCatalogue();
+    if (host.selectionSummary()) {
+      entries.push({ id: "zoomToSelection", title: "Frame the current selection", category: "View", available: true });
+    }
+    return { mode, entries };
+  }
+  if (mode === "mesh") {
+    const host = activeMeshHost();
+    if (!host) throw new Error("No mesh document is open in the focused tab.");
+    return { mode, entries: host.viewCommandCatalogue() };
+  }
+  throw new Error("No focused CAD or mesh view is available.");
+}
+
+/** Invoke one (already presentation-filtered) view command on the focused
+ *  view. Mesh re-checks its own filter before sending; cad answers. */
+async function invokeFocusedViewCommand(id: string, args?: Record<string, unknown>): Promise<{ ok?: boolean; reason?: string; sent?: boolean }> {
+  const mode = main?.mode();
+  if (mode === "cad") {
+    const host = activeCadHost();
+    if (!host) throw new Error("No CAD document is open in the focused tab.");
+    if (id === "zoomToSelection") {
+      host.zoomToSelection();
+      return { sent: true };
+    }
+    return host.runViewCommand(id);
+  }
+  if (mode === "mesh") {
+    const host = activeMeshHost();
+    if (!host) throw new Error("No mesh document is open in the focused tab.");
+    return host.invokeViewCommand(id, args);
+  }
+  throw new Error("No focused CAD or mesh view is available.");
+}
+
 /**
  * Renderer-crash recovery. windows.ts reports a dead view; the policy lives
  * here because this module owns the host maps and so knows what to replay.
@@ -2188,6 +2232,8 @@ app.whenReady().then(() => {
     }),
     open: async (file) => { await openFile(file); },
     captureView: () => captureFocusedView(),
+    viewCatalogue: () => focusedViewCatalogue(),
+    invokeViewCommand: (id, args) => invokeFocusedViewCommand(id, args),
     changed: () => { sessionJournal?.record("queue", "workflow/queue updated"); void pushWorkflows(); },
     templatesDir: () => path.join(app.getPath("userData"), "templates"),
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
