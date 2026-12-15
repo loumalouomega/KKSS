@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, runBom, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -1266,6 +1266,74 @@ describe("runClashCheckAll", () => {
       checkInterferenceAll: async () => ({ pairs: [pair()], warnings: [], totalPairs: 3, checkedPairs: 1, screenedPairs: 0, uncheckedCount: 0 }) as never,
     });
     await expect(runClashCheckAll(bad.deps, args)).rejects.toThrow("expected 3");
+  });
+});
+
+describe("occt panel handlers (hole table / exact measure / BOM)", () => {
+  it("occtRouteRefusal carries the caller's wording", () => {
+    expect(occtRouteRefusal(routeFile("/m/case.stp"), "MSG")).toBeNull();
+    expect(occtRouteRefusal(routeFile("/m/case.med"), "MSG")).toBe("MSG");
+    expect(occtRouteRefusal(undefined, "MSG")).toBe("MSG");
+    expect(BOM_NO_PARTS_WARNING).toBe("No parts defined on this document.");
+    expect(bomEmptyMessage("r1")).toMatchObject({ type: "bomResult", rows: [], warnings: [BOM_NO_PARTS_WARNING] });
+    expect(holeTableMessage("r1", { rows: [{ id: 1 } as never], warnings: ["w"] }, ["src"])).toMatchObject({
+      type: "holeTableResult", warnings: ["src", "w"],
+    });
+  });
+
+  function fakePanelDeps(over: Record<string, unknown> = {}) {
+    const posts: Array<{ type: string; text?: string; warnings?: string[] }> = [];
+    const base = {
+      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
+      tailOps: () => [],
+      post: (m: unknown) => { posts.push(m as never); },
+    };
+    return { base: { ...base, ...over }, posts };
+  }
+
+  it("hole table: gate, scad warning posted + merged, rows posted", async () => {
+    const { base, posts } = fakePanelDeps({
+      computeHoleTable: async () => ({ rows: [{ id: 1 }], warnings: ["hole-warn"] }),
+    });
+    await runHoleTable(base as never, { requestId: "r1", route: routeFile("/m/case.stp") });
+    expect(posts.map((p) => p.type)).toEqual(["status", "holeTableResult"]);
+    expect(posts[1].warnings).toEqual(["scad-warn", "hole-warn"]);
+    await expect(runHoleTable(base as never, { requestId: "r1", route: routeFile("/m/case.med") }))
+      .rejects.toThrow(HOLE_TABLE_ROUTE_MESSAGE);
+  });
+
+  it("exact measure: gate wording, kind/ids forwarded, result posted bare", async () => {
+    const seen: unknown[] = [];
+    const { base, posts } = fakePanelDeps({
+      measureExact: async (_b: unknown, _f: unknown, _o: unknown, kind: string, a: string, b?: string) => {
+        seen.push(kind, a, b);
+        return { kind, value: 42 };
+      },
+    });
+    await runMeasureExact(base as never, {
+      requestId: "r1", route: routeFile("/m/case.stp"), kind: "distance", entityIdA: "face-0", entityIdB: "face-1",
+    });
+    expect(seen).toEqual(["distance", "face-0", "face-1"]);
+    expect(posts.map((p) => p.type)).toEqual(["status", "measureExactResult"]);
+    await expect(runMeasureExact(base as never, { requestId: "r1", route: undefined, kind: "radius", entityIdA: "e0" }))
+      .rejects.toThrow(MEASURE_EXACT_ROUTE_MESSAGE);
+  });
+
+  it("BOM: no-parts short-circuit, then scad warning posted + merged into rows post", async () => {
+    const empty = fakePanelDeps({ readParts: async () => [], computeBom: async () => ({ rows: [], warnings: [] }) });
+    await runBom(empty.base as never, { requestId: "r2", route: routeFile("/m/case.stp") });
+    expect(empty.posts).toHaveLength(1);
+    expect(empty.posts[0]).toMatchObject({ type: "bomResult", warnings: [BOM_NO_PARTS_WARNING] });
+
+    const full = fakePanelDeps({
+      readParts: async () => [{ name: "P" } as Part],
+      computeBom: async () => ({ rows: [{ part: "P" }], warnings: ["bom-warn"] }),
+    });
+    await runBom(full.base as never, { requestId: "r2", route: routeFile("/m/case.stp") });
+    expect(full.posts.map((p) => p.type)).toEqual(["status", "bomResult"]);
+    expect(full.posts[1].warnings).toEqual(["scad-warn", "bom-warn"]);
+    await expect(runBom(full.base as never, { requestId: "r2", route: routeFile("/m/case.med") }))
+      .rejects.toThrow(BOM_ROUTE_MESSAGE);
   });
 });
 

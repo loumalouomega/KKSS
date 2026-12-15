@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runBom, runClashCheck, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMeasureExact, runMeshDeviation, runMeshingExport, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1947,19 +1947,13 @@ export class CadHost {
 
     if (msg.type === "holeTableRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error("Hole tables enumerate analytic B-rep cylinder faces; mesh sources have none.");
-        }
-        const sourceWarnings: string[] = [];
-        const source = await this.readOcctSource(doc.path, doc.route.format, sourceWarnings);
-        for (const warning of sourceWarnings) this.post({ type: "status", text: warning });
-        const result = await cadCompute.computeHoleTable(
-          this.runtimePath,
-          source.bytes,
-          source.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough)
-        );
-        this.post({ type: "holeTableResult", requestId: msg.requestId, rows: result.rows, warnings: [...sourceWarnings, ...result.warnings] });
+        await runHoleTable({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
+          computeHoleTable: (bytes, format, ops) =>
+            cadCompute.computeHoleTable(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops),
+        }, { requestId: msg.requestId, route: doc.route });
       } catch (err) {
         this.post({ type: "holeTableError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -1968,25 +1962,16 @@ export class CadHost {
 
     if (msg.type === "measureExactRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "Exact measurement requires a B-rep source; mesh sources have no host-side geometry to re-derive it from."
-          );
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const bytes = src.bytes;
-        const result = await cadCompute.measureExact(
-          this.runtimePath,
-          bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          msg.kind,
-          msg.entityIdA,
-          msg.entityIdB
-        );
-        this.post({ type: "measureExactResult", requestId: msg.requestId, result });
+        await runMeasureExact({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
+          measureExact: (bytes, format, ops, kind, entityIdA, entityIdB) =>
+            cadCompute.measureExact(this.runtimePath, bytes, format as OcctSourceFormat, ops, kind, entityIdA, entityIdB),
+        }, {
+          requestId: msg.requestId, route: doc.route,
+          kind: msg.kind, entityIdA: msg.entityIdA, entityIdB: msg.entityIdB,
+        });
       } catch (err) {
         this.post({ type: "measureExactError", requestId: msg.requestId, message: (err as Error).message });
       }
@@ -2118,37 +2103,14 @@ export class CadHost {
 
     if (msg.type === "bomRequest") {
       try {
-        if (!doc.route || doc.route.strategy !== "occt") {
-          throw new Error(
-            "BOM rows are computed for B-rep sources on the host; mesh sources have no per-part rows to compute."
-          );
-        }
-        const parts = await readParts(doc.path);
-        if (parts.length === 0) {
-          this.post({
-            type: "bomResult",
-            requestId: msg.requestId,
-            rows: [],
-            warnings: ["No parts defined on this document."],
-          });
-          return;
-        }
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const result = await cadCompute.computeBom(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
-          replayTail(this.effectiveEdits(), this.currentBakedThrough),
-          parts
-        );
-        this.post({
-          type: "bomResult",
-          requestId: msg.requestId,
-          rows: result.rows,
-          warnings: [...scadWarnings, ...result.warnings],
-        });
+        await runBom({
+          readParts: () => readParts(doc.path),
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+          tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          post: (message) => this.post(message),
+          computeBom: (bytes, format, ops, parts) =>
+            cadCompute.computeBom(this.runtimePath, bytes, format as OcctSourceFormat, ops, parts),
+        }, { requestId: msg.requestId, route: doc.route });
       } catch (err) {
         this.post({ type: "bomError", requestId: msg.requestId, message: (err as Error).message });
       }

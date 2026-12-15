@@ -15,8 +15,10 @@ import type { EditOp, OpOutcome } from "../../../cad/src/editOps";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type {
-  InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
+  ExactMeasureKind, ExactMeasureResult, InterferenceAllOptions, InterferenceAllSummary, InterferencePairResult, InterferenceResult,
 } from "../../../cad/src/entityFacts";
+import type { BomRow } from "../../../cad/src/bomExport";
+import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, sweepOutputName, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
@@ -1601,6 +1603,118 @@ export async function runClashCheckAll(
   if (countRefusal) throw new Error(countRefusal);
   for (const w of result.warnings) deps.post({ type: "status", text: w });
   deps.post(clashAllMessage(args.requestId, result, clashAllNamedPairs(result.pairs, usable.map((p) => p.name))));
+}
+
+/** The shared B-rep-only gate of the analytic panel handlers, refusal wording per handler. */
+export function occtRouteRefusal(route: FileRoute | undefined, message: string): string | null {
+  return !route || route.strategy !== "occt" ? message : null;
+}
+
+export const HOLE_TABLE_ROUTE_MESSAGE = "Hole tables enumerate analytic B-rep cylinder faces; mesh sources have none.";
+export const MEASURE_EXACT_ROUTE_MESSAGE =
+  "Exact measurement requires a B-rep source; mesh sources have no host-side geometry to re-derive it from.";
+export const BOM_ROUTE_MESSAGE =
+  "BOM rows are computed for B-rep sources on the host; mesh sources have no per-part rows to compute.";
+export const BOM_NO_PARTS_WARNING = "No parts defined on this document.";
+
+/** The `holeTableResult` post (source warnings ride along as well as posted). */
+export function holeTableMessage(
+  requestId: string,
+  result: { rows: HoleTableRow[]; warnings: string[] },
+  sourceWarnings: readonly string[],
+): Extract<HostToWebview, { type: "holeTableResult" }> {
+  return { type: "holeTableResult", requestId, rows: result.rows, warnings: [...sourceWarnings, ...result.warnings] };
+}
+
+/** The empty-parts `bomResult` short-circuit post. */
+export function bomEmptyMessage(requestId: string): Extract<HostToWebview, { type: "bomResult" }> {
+  return { type: "bomResult", requestId, rows: [], warnings: [BOM_NO_PARTS_WARNING] };
+}
+
+/** Effects of the hole-table handler's source read, injected. */
+export interface OcctPanelDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  post: (msg: HostToWebview) => void;
+}
+
+/** Effects of the hole-table computation, injected (cadHost wires the real ones). */
+export interface HoleTableDeps extends OcctPanelDeps {
+  computeHoleTable: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<{ rows: HoleTableRow[]; warnings: string[] }>;
+}
+
+/**
+ * One hole-table request (extracted from cadHost's branch): B-rep gate,
+ * source warnings posted as status and merged into the result, rows from
+ * the kernel over the replayed tail. The error post stays with the caller.
+ */
+export async function runHoleTable(
+  deps: HoleTableDeps,
+  args: { requestId: string; route: FileRoute | undefined },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, HOLE_TABLE_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const sourceWarnings: string[] = [];
+  const source = await deps.readOcctSource(sourceWarnings);
+  for (const warning of sourceWarnings) deps.post({ type: "status", text: warning });
+  const result = await deps.computeHoleTable(source.bytes, source.format, deps.tailOps());
+  deps.post(holeTableMessage(args.requestId, result, sourceWarnings));
+}
+
+/** Effects of the exact-measure computation, injected (cadHost wires the real ones). */
+export interface MeasureExactDeps extends OcctPanelDeps {
+  measureExact: (
+    bytes: Uint8Array, format: string, ops: EditOp[], kind: ExactMeasureKind, entityIdA: string, entityIdB?: string,
+  ) => Promise<ExactMeasureResult>;
+}
+
+/** One exact-measure request (extracted from cadHost's branch), same shape as the hole table. */
+export async function runMeasureExact(
+  deps: MeasureExactDeps,
+  args: { requestId: string; route: FileRoute | undefined; kind: ExactMeasureKind; entityIdA: string; entityIdB?: string },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, MEASURE_EXACT_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.measureExact(src.bytes, src.format, deps.tailOps(), args.kind, args.entityIdA, args.entityIdB);
+  deps.post({ type: "measureExactResult", requestId: args.requestId, result });
+}
+
+/** Effects of the BOM computation, injected (cadHost wires the real ones). */
+export interface BomDeps extends OcctPanelDeps {
+  readParts: () => Promise<Part[]>;
+  computeBom: (bytes: Uint8Array, format: string, ops: EditOp[], parts: Part[]) => Promise<{ rows: BomRow[]; warnings: string[] }>;
+}
+
+/**
+ * One BOM request (extracted from cadHost's branch): B-rep gate, the
+ * no-parts short-circuit, then rows over the replayed tail with the scad
+ * warnings posted as status and merged into the result. The error post
+ * stays with the caller.
+ */
+export async function runBom(
+  deps: BomDeps,
+  args: { requestId: string; route: FileRoute | undefined },
+): Promise<void> {
+  const refusal = occtRouteRefusal(args.route, BOM_ROUTE_MESSAGE);
+  if (refusal) throw new Error(refusal);
+  const parts = await deps.readParts();
+  if (parts.length === 0) {
+    deps.post(bomEmptyMessage(args.requestId));
+    return;
+  }
+  const scadWarnings: string[] = [];
+  const src = await deps.readOcctSource(scadWarnings);
+  for (const w of scadWarnings) deps.post({ type: "status", text: w });
+  const result = await deps.computeBom(src.bytes, src.format, deps.tailOps(), parts);
+  deps.post({
+    type: "bomResult",
+    requestId: args.requestId,
+    rows: result.rows,
+    warnings: [...scadWarnings, ...result.warnings],
+  });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
