@@ -10,6 +10,9 @@ import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
 import { encodeBuffer, type HostToWebview } from "../../../cad/src/protocol";
 import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
+import type { remeshMesh } from "../../../cad/src/meshioService";
+
+type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshResult } from "../../../cad/src/gmshService";
 
 /** The `.xao` companion written beside a geoUnrolled save path. */
@@ -120,6 +123,53 @@ export function meshSweepResultMessage(
     note: SWEEP_NOTE,
     outputDir,
   };
+}
+
+/** Default remesh save path: `<stem>-remeshed.med` beside the source. */
+export function remeshDefaultPath(docPath: string): string {
+  return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-remeshed.med`);
+}
+
+/**
+ * MMG remesh always writes a NEW .med (named regions survive only there):
+ * refuse the source path itself and any non-.med target. Returns the
+ * refusal sentence, or null when the target is acceptable.
+ */
+export function remeshTargetRefusal(sourcePath: string, savePath: string): string | null {
+  if (path.resolve(savePath) === path.resolve(sourcePath)) {
+    return "MMG always writes a new file; choose a path different from the source";
+  }
+  if (!savePath.toLowerCase().endsWith(".med")) {
+    return "MMG output must be .med to preserve named regions";
+  }
+  return null;
+}
+
+/** Every file a remesh would create: the mesh and its Parts sidecar. */
+export function remeshTargets(savePath: string): string[] {
+  return [savePath, `${savePath}.parts.json`];
+}
+
+/** The `remeshResult` post after a landed remesh (adapt facts when present). */
+export function remeshResultMessage(
+  requestId: string,
+  result: RemeshOutcome,
+  written: string,
+  warnings: readonly string[],
+): Extract<HostToWebview, { type: "remeshResult" }> {
+  return {
+    type: "remeshResult",
+    requestId,
+    report: result.report,
+    adapt: "adapt" in result ? result.adapt : undefined,
+    written,
+    warnings: [...warnings],
+  };
+}
+
+/** The dialog-dismissed remesh post (cancelled, nothing written). */
+export function remeshCancelledMessage(requestId: string): Extract<HostToWebview, { type: "remeshResult" }> {
+  return { type: "remeshResult", requestId, cancelled: true, warnings: [] };
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

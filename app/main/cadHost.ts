@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2759,21 +2759,16 @@ export class CadHost {
         if (msg.source !== "file" && msg.source !== "generated") {
           throw new Error("MMG input must be file or generated");
         }
-        const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
         const savePath = await showSaveDialog({
-          defaultPath: path.join(path.dirname(doc.path), `${baseName}-remeshed.med`),
+          defaultPath: remeshDefaultPath(doc.path),
           filters: [{ name: "MED mesh (named regions)", extensions: ["med"] }],
         });
         if (!savePath) {
-          this.post({ type: "remeshResult", requestId: msg.requestId, cancelled: true, warnings: [] });
+          this.post(remeshCancelledMessage(msg.requestId));
           return;
         }
-        if (path.resolve(savePath) === path.resolve(doc.path)) {
-          throw new Error("MMG always writes a new file; choose a path different from the source");
-        }
-        if (!savePath.toLowerCase().endsWith(".med")) {
-          throw new Error("MMG output must be .med to preserve named regions");
-        }
+        const refusal = remeshTargetRefusal(doc.path, savePath);
+        if (refusal) throw new Error(refusal);
         await this.assertRemeshTargetsAbsent(savePath);
         await runOwnedJob({ ownerId: doc.path, requestId: msg.requestId, label: "MMG remesh" }, async () => {
           const assertJobActive = () => {
@@ -2829,14 +2824,7 @@ export class CadHost {
           await this.assertRemeshTargetsAbsent(savePath);
           await fs.writeFile(savePath, result.bytes);
           await writeParts(savePath, rebound.parts);
-          this.post({
-            type: "remeshResult",
-            requestId: msg.requestId,
-            report: result.report,
-            adapt: "adapt" in result ? result.adapt : undefined,
-            written: savePath,
-            warnings: [...warnings, ...result.warnings, ...rebound.warnings],
-          });
+          this.post(remeshResultMessage(msg.requestId, result, savePath, [...warnings, ...result.warnings, ...rebound.warnings]));
         });
       } catch (err) {
         this.post({ type: "remeshError", requestId: msg.requestId, message: (err as Error).message });
@@ -5146,7 +5134,7 @@ export class CadHost {
    * overwritten; the user picks another name.
    */
   private async assertRemeshTargetsAbsent(savePath: string): Promise<void> {
-    for (const target of [savePath, `${savePath}.parts.json`]) {
+    for (const target of remeshTargets(savePath)) {
       try {
         await fs.stat(target);
       } catch (err) {

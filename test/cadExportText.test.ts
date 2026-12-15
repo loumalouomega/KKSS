@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
 import type { MeshResult } from "../cad/src/gmshService";
@@ -87,6 +87,34 @@ describe("meshSweepResultMessage", () => {
     expect(meshSweepResultMessage("req-3", undefined, true, ["x"], "/dir")).toEqual({
       type: "meshSweepResult", requestId: "req-3", runs: [], cancelled: true, warnings: ["x"], note: SWEEP_NOTE, outputDir: "/dir",
     });
+  });
+});
+
+describe("remesh targets and messages", () => {
+  it("defaults the save path beside the source with the remeshed suffix", () => {
+    expect(remeshDefaultPath(join("models", "case.post.msh"))).toBe(join("models", "case.post-remeshed.med"));
+  });
+
+  it("refuses the source path itself and non-.med targets, accepts new .med paths", () => {
+    const src = join("models", "case.med");
+    expect(remeshTargetRefusal(src, src)).toContain("different from the source");
+    expect(remeshTargetRefusal(src, join("models", ".", "case.med"))).toContain("different from the source");
+    expect(remeshTargetRefusal(src, join("models", "out.vtk"))).toContain(".med");
+    expect(remeshTargetRefusal(src, join("models", "out.MED"))).toBeNull();
+    expect(remeshTargetRefusal(src, join("models", "out.med"))).toBeNull();
+  });
+
+  it("lists both files a remesh creates", () => {
+    expect(remeshTargets(join("o", "x.med"))).toEqual([join("o", "x.med"), join("o", "x.med.parts.json")]);
+  });
+
+  it("assembles result and cancelled messages", () => {
+    const result = { report: { cells: 3 }, warnings: ["w"] } as unknown as Parameters<typeof remeshResultMessage>[1];
+    const msg = remeshResultMessage("req-9", result, "/out/x.med", ["a", "w", "b"]);
+    expect(msg).toMatchObject({ type: "remeshResult", requestId: "req-9", written: "/out/x.med", warnings: ["a", "w", "b"] });
+    expect(msg.report).toEqual({ cells: 3 });
+    expect(msg.adapt).toBeUndefined();
+    expect(remeshCancelledMessage("req-10")).toEqual({ type: "remeshResult", requestId: "req-10", cancelled: true, warnings: [] });
   });
 });
 
