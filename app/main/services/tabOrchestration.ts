@@ -11,6 +11,10 @@ import * as path from "node:path";
 import type { ShellTabInfo } from "../ipc";
 import type { ScreenState } from "./editSurface";
 import { tabInfoOf, windowTitleOf } from "./tabInfo";
+import { latestResultFile } from "../../../mesh/src/problemtype/runCore";
+import { lastStageOutputFolder } from "../../../mesh/src/problemtype/outputDiscovery";
+import { findGroupForFile, groupVtkFiles } from "../../../mesh/src/parser/vtkFileGroup";
+import { TIMELINE_EXTENSIONS } from "../../../mesh/src/parser/meshFormats";
 
 export type TabOrchestrationMode = "cad" | "mesh";
 
@@ -250,6 +254,55 @@ export function runContextLostOffer(
     deps.markRestored();
     deps.recover();
   });
+}
+
+/** Effects of opening a case's latest results, injected. */
+export interface OpenLatestResultsDeps {
+  listDir: (dir: string) => string[];
+  existingMeshTabs: () => readonly {
+    openPanelPaths: () => readonly string[];
+    revealLatestFrame: (path: string) => boolean;
+  }[];
+  openNewMeshTab: (path: string) => void;
+  toastNoResults: (folder: string) => void;
+}
+
+/**
+ * Open a case's latest results (extracted from index.ts's
+ * openLatestResults, the mesh `kratos.vtk.openLatestResults` route): the
+ * output folder is the caller's override, else the last stage's, else
+ * `vtk_output`. If an open mesh tab is already showing this case's
+ * series, jump THAT tab to the newest step rather than opening a
+ * duplicate; otherwise open the latest file in a NEW mesh tab (results
+ * never replace what the user has focused). No result files yet is a
+ * named toast, not an error.
+ */
+export function runOpenLatestResults(
+  deps: OpenLatestResultsDeps,
+  args: { caseDir: string; excludeNewest?: boolean; outputFolder?: string },
+): void {
+  const folder = args.outputFolder ?? lastStageOutputFolder(args.caseDir) ?? "vtk_output";
+  const outDir = path.join(args.caseDir, folder);
+  let names: string[] = [];
+  try {
+    names = deps.listDir(outDir);
+  } catch {
+    /* reported below */
+  }
+  const latest = latestResultFile(names, { excludeNewest: args.excludeNewest });
+  if (!latest) {
+    deps.toastNoResults(folder);
+    return;
+  }
+  const groups = groupVtkFiles(names, TIMELINE_EXTENSIONS);
+  for (const host of deps.existingMeshTabs()) {
+    for (const open of host.openPanelPaths()) {
+      if (path.dirname(open) !== outDir) continue;
+      if (!findGroupForFile(groups, path.basename(open))) continue;
+      if (host.revealLatestFrame(open)) return;
+    }
+  }
+  deps.openNewMeshTab(path.join(outDir, latest.fileName));
 }
 
 /** Effects of the tab-strip sync, injected. */

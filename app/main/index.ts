@@ -54,7 +54,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile, runReportUnsupported } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
 import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
@@ -124,10 +124,7 @@ import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore"
 import { __configureVscodeShim } from "./vscodeShim";
 import { openMesh } from "../../mesh/src/meshExport";
 import { previewMaterialTables } from "../../mesh/src/materialsPreview";
-import { latestResultFile } from "../../mesh/src/problemtype/runCore";
-import { lastStageOutputFolder } from "../../mesh/src/problemtype/outputDiscovery";
-import { groupVtkFiles, findGroupForFile } from "../../mesh/src/parser/vtkFileGroup";
-import { TIMELINE_EXTENSIONS, meshExtname } from "../../mesh/src/parser/meshFormats";
+import { meshExtname } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
 import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
 import { RecoveryService } from "./services/recovery";
@@ -1190,36 +1187,19 @@ function createTab(mode: Mode) {
  * (`lastStageOutputFolder`), the final state of the run.
  */
 function openLatestResults(caseDir: string, options?: { excludeNewest?: boolean; outputFolder?: string }): void {
-  const folder = options?.outputFolder ?? lastStageOutputFolder(caseDir) ?? "vtk_output";
-  const outDir = path.join(caseDir, folder);
-  let names: string[] = [];
-  try {
-    names = fsSync.readdirSync(outDir);
-  } catch {
-    /* reported below */
-  }
-  const latest = latestResultFile(names, { excludeNewest: options?.excludeNewest });
-  if (!latest) {
-    toast(
-      "info",
-      t("No results in {0}/ yet — run the case first (results appear as the solver writes steps).", { 0: folder })
-    );
-    return;
-  }
-  const groups = groupVtkFiles(names, TIMELINE_EXTENSIONS);
-  for (const host of meshHosts.values()) {
-    for (const open of host.openPanelPaths()) {
-      if (path.dirname(open) !== outDir) continue;
-      if (!findGroupForFile(groups, path.basename(open))) continue;
-      if (host.revealLatestFrame(open)) return;
-    }
-  }
-  // No tab is showing it — open in a NEW mesh tab, matching the pre → post
-  // sync rule that results never replace what the user has focused.
-  const tab = createTab("mesh");
-  meshHosts.get(tab.id)?.openPath(path.join(outDir, latest.fileName));
-  setScreen("mesh");
+  runOpenLatestResults({
+    listDir: (dir) => fsSync.readdirSync(dir),
+    existingMeshTabs: () => [...meshHosts.values()],
+    openNewMeshTab: (file) => {
+      const tab = createTab("mesh");
+      meshHosts.get(tab.id)?.openPath(file);
+      setScreen("mesh");
+    },
+    toastNoResults: (folder) =>
+      toast("info", t("No results in {0}/ yet — run the case first (results appear as the solver writes steps).", { 0: folder })),
+  }, { caseDir, excludeNewest: options?.excludeNewest, outputFolder: options?.outputFolder });
 }
+
 
 /** The focused tab's id for `mode`, creating a fresh (blank) tab if none is open. */
 function ensureActiveTab(mode: Mode): string {

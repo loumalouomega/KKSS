@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  meshExportSyncPlan, runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
-  type CloseTabDeps, type ContextLostOfferDeps, type CreateTabDeps, type MeshExportSyncDeps, type SyncTabsDeps, type WindowCloseDeps,
+  meshExportSyncPlan, runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
+  type CloseTabDeps, type ContextLostOfferDeps, type CreateTabDeps, type MeshExportSyncDeps, type OpenLatestResultsDeps, type SyncTabsDeps, type WindowCloseDeps,
 } from "../app/main/services/tabOrchestration";
 
 interface FakeHost {
@@ -318,6 +318,62 @@ describe("runContextLostOffer", () => {
     const { deps, events } = fakeOfferDeps({ hasHost: () => false });
     runContextLostOffer(deps, { label: "Mesh viewer", file: undefined });
     expect(events).toEqual([]);
+  });
+});
+
+describe("runOpenLatestResults", () => {
+  const series = ["case_0_0.vtk", "case_0_1.vtk", "case_0_2.vtk"];
+
+  function fakeLatestDeps(over: Partial<OpenLatestResultsDeps> = {}) {
+    const events: string[] = [];
+    const deps: OpenLatestResultsDeps = {
+      listDir: (dir) => { events.push(`list:${dir}`); return series; },
+      existingMeshTabs: () => [],
+      openNewMeshTab: (p) => { events.push(`new:${p}`); },
+      toastNoResults: (folder) => { events.push(`none:${folder}`); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("no tab showing the series: opens the newest step in a new tab", () => {
+    const { deps, events } = fakeLatestDeps();
+    runOpenLatestResults(deps, { caseDir: "/case" });
+    expect(events).toEqual(["list:/case/vtk_output", "new:/case/vtk_output/case_0_2.vtk"]);
+  });
+
+  it("excludeNewest picks the previous step (unfinished run)", () => {
+    const { deps, events } = fakeLatestDeps();
+    runOpenLatestResults(deps, { caseDir: "/case", excludeNewest: true });
+    expect(events).toContain("new:/case/vtk_output/case_0_1.vtk");
+  });
+
+  it("a tab already showing the series jumps to the newest frame instead", () => {
+    const revealed: string[] = [];
+    const { deps, events } = fakeLatestDeps({
+      existingMeshTabs: () => [{
+        openPanelPaths: () => ["/case/vtk_output/case_0_1.vtk", "/elsewhere/other_0.vtk"],
+        revealLatestFrame: (p) => { revealed.push(p); return true; },
+      }],
+    });
+    runOpenLatestResults(deps, { caseDir: "/case" });
+    expect(revealed).toEqual(["/case/vtk_output/case_0_1.vtk"]);
+    expect(events.some((e) => e.startsWith("new:"))).toBe(false);
+  });
+
+  it("reveal declining falls through to a new tab; empty output toasts by folder name", () => {
+    const declining = fakeLatestDeps({
+      existingMeshTabs: () => [{
+        openPanelPaths: () => ["/case/vtk_output/case_0_1.vtk"],
+        revealLatestFrame: () => false,
+      }],
+    });
+    runOpenLatestResults(declining.deps, { caseDir: "/case" });
+    expect(declining.events).toContain("new:/case/vtk_output/case_0_2.vtk");
+
+    const empty = fakeLatestDeps({ listDir: () => { throw new Error("ENOENT"); } });
+    runOpenLatestResults(empty.deps, { caseDir: "/case", outputFolder: "design_fields" });
+    expect(empty.events).toEqual(["none:design_fields"]); // overridden listDir throws before recording
   });
 });
 
