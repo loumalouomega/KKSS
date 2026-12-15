@@ -8,8 +8,10 @@
  * diff. Regenerate deliberately with KKSS_UPDATE_TASK_STATES=1.
  */
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
-import { scenario, assert, quitApp } from './context.mjs';
+import { scenario, assert, menu, quitApp, selectFile } from './context.mjs';
+import { kratosFixture } from './fixtures.mjs';
 import { root, until } from '../e2eShared.mjs';
 
 const FIXTURES = path.join(root, 'test', 'fixtures', 'task-states');
@@ -117,6 +119,62 @@ await scenario('task-states', async (c) => {
     const jobs = await c.page(app, 'jobs');
     await capture('jobs-open', app, 'jobs', jobs);
     await quitApp(app);
+  }
+
+  // 7. Text editor open (Home's Text Editor button over a mocked picker).
+  {
+    const app = await c.launch(undefined);
+    const home = await c.page(app, 'home');
+    await home.getByRole('button', { name: /Text Editor/ }).waitFor();
+    await selectFile(app, c.copy('package.json', 'Save.json'));
+    await home.getByRole('button', { name: /Text Editor/ }).click();
+    const editor = await c.page(app, 'editor');
+    await editor.locator('#editor-path').filter({ hasText: 'Save.json' }).waitFor();
+    await capture('editor-open', app, 'editor', editor);
+    await quitApp(app);
+  }
+  // 8. Settings window open.
+  {
+    const app = await c.launch(undefined);
+    await menu(app, 'Open Settings…');
+    const settings = await c.page(app, 'settings');
+    await settings.locator('[data-id="general.language"]').waitFor();
+    await settings.bringToFront().catch(() => {});
+    await capture('settings-open', app, 'settings', settings);
+    await quitApp(app);
+  }
+  // 9. Chat with a write-tool approval pending (loopback fixture provider;
+  // llmToolApproval deliberately unset so the default asks before writes).
+  // Kept last: it re-seeds the shared profile with LLM settings.
+  {
+    const fixture = kratosFixture(c.dir);
+    const server = http.createServer(async (req, res) => {
+      let raw = ''; for await (const b of req) raw += b;
+      const request = JSON.parse(raw);
+      const lastUser = request.messages.filter(m => m.role === 'user').at(-1).content;
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      const emit = (delta, finish_reason = null) => res.write(`data: ${JSON.stringify({ choices: [{ index: 0, delta, finish_reason }] })}\n\n`);
+      const done = () => { res.write('data: [DONE]\n\n'); res.end(); };
+      if (request.messages.at(-1).role === 'tool') { emit({ content: 'Recorded.' }); done(); return; }
+      if (String(lastUser).includes('approve-tool')) {
+        emit({ tool_calls: [{ index: 0, id: 'call-approve', type: 'function', function: { name: 'kratos__job_cancel', arguments: JSON.stringify({ job_id: 'e2e-job' }) } }] }, 'tool_calls'); done(); return;
+      }
+      emit({ content: 'Fixture ready.' }); done();
+    });
+    await new Promise(r => server.listen(0, '127.0.0.1', r));
+    c.seed({ uiTheme: 'dark', llmProvider: 'openai', llmModelOpenai: 'fixture', llmOpenaiBaseUrl: `http://127.0.0.1:${server.address().port}/v1` });
+    try {
+      const app = await c.launch(undefined, { env: fixture.env });
+      const shell = await c.page(app, 'shell');
+      await shell.locator('#chat-btn').click();
+      const chat = await c.page(app, 'chat');
+      await until(async () => await chat.locator('#servers .server-dot.ready[title^="Kratos jobs fixture:"]').count() === 1, 'Kratos fixture ready', 60_000);
+      await chat.locator('#input').fill('approve-tool please');
+      await chat.locator('#input').press('Enter');
+      await chat.getByRole('button', { name: 'Deny', exact: true }).waitFor();
+      await capture('chat-approval', app, 'chat', chat);
+      await quitApp(app);
+    } finally { server.close(); }
   }
 
   fs.mkdirSync(FIXTURES, { recursive: true });

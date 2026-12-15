@@ -640,6 +640,11 @@
       "enabled": true
     },
     {
+      "path": "View > Command Palette…",
+      "label": "Command Palette…",
+      "enabled": true
+    },
+    {
       "path": "View > Toggle Jobs",
       "label": "Toggle Jobs",
       "enabled": true
@@ -1067,6 +1072,16 @@
     {
       "path": "Help > Examples > Virtual wind tunnel",
       "label": "Virtual wind tunnel",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Natural convection in a cavity",
+      "label": "Natural convection in a cavity",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Convection in a heated channel",
+      "label": "Convection in a heated channel",
       "enabled": true
     },
     {
