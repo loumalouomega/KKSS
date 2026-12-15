@@ -768,11 +768,51 @@ export function fitOutcomeMessage(
     : { type: "error", message: `The fitted solid failed OpenCASCADE's B-rep check (${summary}) — written to ${savePath}, but inspect it before relying on it.` };
 }
 
-/** Primitive export needs a B-rep source (mesh surfaces have nothing to classify). */
-export function primitiveExportRefusal(route: FileRoute): string | null {
-  return route.strategy !== "occt"
+/**
+ * Primitive flows need a B-rep source (mesh surfaces have nothing to
+ * classify): "export" for the decomposition file export, "macros" for the
+ * save-as-macro variant — same sentence shape, different noun.
+ */
+export function primitiveExportRefusal(route: FileRoute, what: "export" | "macros"): string | null {
+  if (route.strategy === "occt") return null;
+  return what === "export"
     ? "Primitive export needs a B-rep source; mesh sources have no analytic surfaces to classify."
-    : null;
+    : "Primitive macros need a B-rep source; mesh sources have no analytic surfaces to classify.";
+}
+
+/** Save-macro name prompt, counting what the emission produced. */
+export function primitiveMacroNamePrompt(opsCount: number, variablesCount: number): string {
+  return `Name for this macro (${opsCount} op(s), ${variablesCount} variable(s))`;
+}
+
+/** The macro script document: declared variables plus one step per emitted op. */
+export function primitiveMacroScriptDoc<V, O>(variables: V[], ops: O[]): { variables: V[]; steps: Array<{ op: O }> } {
+  return { variables, steps: ops.map((op) => ({ op })) };
+}
+
+/** Refusal when the emitted script dry-compiles to no ops. */
+export function primitiveMacroProbeRefusal(name: string): string {
+  return `Refusing to save "${name}": the emitted script compiled to no ops.`;
+}
+
+/** Saved-macro status (notes when an existing macro was replaced). */
+export function savedMacroMessage(name: string, existed: boolean): string {
+  return `Saved macro "${name}"${existed ? " (replaced existing)." : "."}`;
+}
+
+/** Mesh-ops output extension: the compound GiD key is not a bare extension. */
+export function meshioOpsExtension(extKey: string, routeFormat: string): string {
+  return extKey.includes(".") ? routeFormat : extKey;
+}
+
+/** Per-step status line for a meshio op (skipped steps say so). */
+export function meshOpStepText(step: { op: string; applied: boolean; detail: string }): string {
+  return `Mesh op ${step.op}: ${step.applied ? step.detail : `skipped — ${step.detail}`}`;
+}
+
+/** Remesh absent-target refusal naming the existing file. */
+export function remeshAlreadyExistsMessage(target: string): string {
+  return `MMG always writes new files; choose an unused output path. Already exists: ${target}`;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

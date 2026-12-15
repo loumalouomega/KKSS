@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
@@ -620,9 +620,30 @@ describe("fit choices, summary and primitive-export gate", () => {
     expect(failed).toMatchObject({ message: expect.stringContaining("inspect it before relying on it") });
   });
 
-  it("primitive export needs an OCCT route", () => {
-    expect(primitiveExportRefusal(routeFile("a.step")!)).toBeNull();
-    expect(primitiveExportRefusal(routeFile("a.stl")!)).toContain("B-rep source");
+  it("primitive export/macros need an OCCT route, with per-flow wording", () => {
+    expect(primitiveExportRefusal(routeFile("a.step")!, "export")).toBeNull();
+    expect(primitiveExportRefusal(routeFile("a.stl")!, "export")).toBe(
+      "Primitive export needs a B-rep source; mesh sources have no analytic surfaces to classify.",
+    );
+    expect(primitiveExportRefusal(routeFile("a.stl")!, "macros")).toBe(
+      "Primitive macros need a B-rep source; mesh sources have no analytic surfaces to classify.",
+    );
+  });
+
+  it("macro prompt, script doc, probe refusal and saved message", () => {
+    expect(primitiveMacroNamePrompt(3, 2)).toBe("Name for this macro (3 op(s), 2 variable(s))");
+    expect(primitiveMacroScriptDoc(["v"], [{ op: "extrude" }])).toEqual({ variables: ["v"], steps: [{ op: { op: "extrude" } }] });
+    expect(primitiveMacroProbeRefusal("bore")).toBe('Refusing to save "bore": the emitted script compiled to no ops.');
+    expect(savedMacroMessage("bore", false)).toBe('Saved macro "bore".');
+    expect(savedMacroMessage("bore", true)).toBe('Saved macro "bore" (replaced existing).');
+  });
+
+  it("meshio ops extension falls back to the route format for compound keys", () => {
+    expect(meshioOpsExtension("post.msh", "postMesh")).toBe("postMesh");
+    expect(meshioOpsExtension("vtk", "vtk")).toBe("vtk");
+    expect(meshOpStepText({ op: "decimate", applied: true, detail: "ok" })).toBe("Mesh op decimate: ok");
+    expect(meshOpStepText({ op: "decimate", applied: false, detail: "nope" })).toBe("Mesh op decimate: skipped — nope");
+    expect(remeshAlreadyExistsMessage("/out/x.med")).toContain("Already exists: /out/x.med");
   });
 });
 

@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4743,7 +4743,7 @@ export class CadHost {
    * posts an explanatory error rather than writing an empty file.
    */
   private async handleDecomposeExport(modelPath: string, route: FileRoute): Promise<void> {
-    const refusal = primitiveExportRefusal(route);
+    const refusal = primitiveExportRefusal(route, "export");
     if (refusal) {
       this.post({ type: "error", message: refusal });
       return;
@@ -4795,11 +4795,8 @@ export class CadHost {
    */
   private async handleDecomposeSaveMacro(modelPath: string, route: FileRoute): Promise<void> {
     try {
-      if (route.strategy !== "occt") {
-        throw new Error(
-          "Primitive macros need a B-rep source; mesh sources have no analytic surfaces to classify."
-        );
-      }
+      const refusal = primitiveExportRefusal(route, "macros");
+      if (refusal) throw new Error(refusal);
       const scadWarnings: string[] = [];
       const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
       for (const w of scadWarnings) this.post({ type: "status", text: w });
@@ -4817,28 +4814,22 @@ export class CadHost {
       }
       const name = await showInputBox({
         title: "Save primitives as macro",
-        prompt: `Name for this macro (${emission.ops.length} op(s), ${emission.variables.length} variable(s))`,
+        prompt: primitiveMacroNamePrompt(emission.ops.length, emission.variables.length),
         placeHolder: "recognized-primitives",
       });
       if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
       const trimmed = name.trim();
-      const scriptDoc: Record<string, unknown> = {
-        variables: emission.variables,
-        steps: emission.ops.map((op) => ({ op })),
-      };
+      const scriptDoc: Record<string, unknown> = primitiveMacroScriptDoc(emission.variables, emission.ops);
       const probe = compileParametricScript(scriptDoc, {});
       if (probe.ops.length === 0) {
-        throw new Error(`Refusing to save "${trimmed}": the emitted script compiled to no ops.`);
+        throw new Error(primitiveMacroProbeRefusal(trimmed));
       }
       const library = await readMacros(modelPath);
       const existed = Object.prototype.hasOwnProperty.call(library, trimmed);
       library[trimmed] = { name: trimmed, script: scriptDoc };
       await writeMacros(modelPath, library);
       await this.sendMacros();
-      this.post({
-        type: "status",
-        text: `Saved macro "${trimmed}"${existed ? " (replaced existing)." : "."}`,
-      });
+      this.post({ type: "status", text: savedMacroMessage(trimmed, existed) });
     } catch (err) {
       this.post({ type: "error", message: (err as Error).message });
     }
@@ -4866,7 +4857,7 @@ export class CadHost {
     const extKey = matchExtension(modelPath) ?? route.format;
     // The save-dialog filter takes a bare extension; the compound GiD key
     // (post.msh) is not one — fall back to the route format there.
-    const ext = extKey.includes(".") ? route.format : extKey;
+    const ext = meshioOpsExtension(extKey, route.format);
     let report: { steps: Array<{ op: string; applied: boolean; detail: string }>; warnings: string[] } | null =
       null;
     await this.promptSaveAndWrite(modelPath, ext, `${route.format.toUpperCase()} Mesh`, async () => {
@@ -4874,10 +4865,7 @@ export class CadHost {
       const result = await cadCompute.runMeshioOps(sourceBytes, route.format, ops, ext);
       report = { steps: result.steps, warnings: result.warnings };
       for (const step of result.steps) {
-        this.post({
-          type: "status",
-          text: `Mesh op ${step.op}: ${step.applied ? step.detail : `skipped — ${step.detail}`}`,
-        });
+        this.post({ type: "status", text: meshOpStepText(step) });
       }
       for (const warning of result.warnings) this.post({ type: "status", text: warning });
       return result.bytes;
@@ -4899,7 +4887,7 @@ export class CadHost {
         if ((err as NodeJS.ErrnoException).code === "ENOENT") continue;
         throw err;
       }
-      throw new Error(`MMG always writes new files; choose an unused output path. Already exists: ${target}`);
+      throw new Error(remeshAlreadyExistsMessage(target));
     }
   }
 
