@@ -121,6 +121,45 @@ export interface SelectTabDeps {
   syncSharedLayersFor: (mode: TabOrchestrationMode, tabId: string) => void;
 }
 
+/** Effects of the window-close sequence, injected. */
+export interface WindowCloseDeps<H> {
+  isHeadlessStopping: () => boolean;
+  dirtyHosts: () => readonly H[];
+  closeMayPrompt: () => boolean;
+  confirmDiscard: (host: H) => Promise<boolean>;
+  editorDirty: () => boolean;
+  editorConfirmClose: () => void;
+  destroyWindow: () => void;
+}
+
+/**
+ * The window-close sequence (extracted from index.ts's win.on("close")):
+ * closing is the one destructive path for unsaved buffers, so dirty tabs
+ * (CAD and mesh) are confirmed first — one dialog per dirty tab,
+ * sequentially, a Cancel aborting the whole close before the editor is
+ * even asked. If the editor is also dirty its own confirmClose owns the
+ * destroy; otherwise the window destroys itself once every tab resolved.
+ * `closeMayPrompt` false (a quit already in flight) lets the close
+ * through untouched.
+ */
+export async function runWindowClose<H>(
+  deps: WindowCloseDeps<H>,
+  event: { preventDefault: () => void },
+): Promise<void> {
+  if (deps.isHeadlessStopping()) return;
+  const dirty = deps.dirtyHosts();
+  if (!deps.closeMayPrompt()) return;
+  event.preventDefault();
+  for (const host of dirty) {
+    if (!(await deps.confirmDiscard(host))) return;
+  }
+  if (deps.editorDirty()) {
+    deps.editorConfirmClose();
+    return;
+  }
+  deps.destroyWindow();
+}
+
 /** Effects of the tab-strip sync, injected. */
 export interface SyncTabsDeps<H> {
   hasWindow: () => boolean;

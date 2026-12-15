@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  runCloseTab, runCreateTab, runSelectTab, runSyncTabs, screenStateOf,
-  type CloseTabDeps, type CreateTabDeps, type SyncTabsDeps,
+  runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf,
+  type CloseTabDeps, type CreateTabDeps, type SyncTabsDeps, type WindowCloseDeps,
 } from "../app/main/services/tabOrchestration";
 
 interface FakeHost {
@@ -181,6 +181,59 @@ describe("runSyncTabs + screenStateOf", () => {
     expect(live.screen).toBe("mesh");
     expect(live.visible).toEqual({ terminal: true, chat: false, study: false, jobs: true, project: false });
     expect(live.activeTabId("mesh")).toBe("mesh-2");
+  });
+});
+
+describe("runWindowClose", () => {
+  function fakeCloseDeps(over: Partial<WindowCloseDeps<string>> = {}) {
+    const events: string[] = [];
+    const deps: WindowCloseDeps<string> = {
+      isHeadlessStopping: () => false,
+      dirtyHosts: () => ["h1", "h2"],
+      closeMayPrompt: () => true,
+      confirmDiscard: async (h) => { events.push(`confirm:${h}`); return true; },
+      editorDirty: () => false,
+      editorConfirmClose: () => { events.push("editorClose"); },
+      destroyWindow: () => { events.push("destroy"); },
+      ...over,
+    };
+    return { deps, events };
+  }
+  const ev = () => ({ preventDefault: () => {} });
+
+  it("confirms each dirty tab in order, then destroys", async () => {
+    const { deps, events } = fakeCloseDeps();
+    let prevented = false;
+    await runWindowClose(deps, { preventDefault: () => { prevented = true; } });
+    expect(prevented).toBe(true);
+    expect(events).toEqual(["confirm:h1", "confirm:h2", "destroy"]);
+  });
+
+  it("a refused tab aborts before the editor is asked and before destroy", async () => {
+    const { deps, events } = fakeCloseDeps({
+      confirmDiscard: async (h) => { events.push(`confirm:${h}`); return h !== "h2"; },
+    });
+    await runWindowClose(deps, ev());
+    expect(events).toEqual(["confirm:h1", "confirm:h2"]);
+  });
+
+  it("dirty editor takes over the destroy via its own confirmClose", async () => {
+    const { deps, events } = fakeCloseDeps({ editorDirty: () => true });
+    await runWindowClose(deps, ev());
+    expect(events).toEqual(["confirm:h1", "confirm:h2", "editorClose"]);
+  });
+
+  it("headless stop and a spent prompt both let the close through untouched", async () => {
+    const stopping = fakeCloseDeps({ isHeadlessStopping: () => true });
+    let prevented = false;
+    await runWindowClose(stopping.deps, { preventDefault: () => { prevented = true; } });
+    expect(prevented).toBe(false);
+    expect(stopping.events).toEqual([]);
+
+    const spent = fakeCloseDeps({ closeMayPrompt: () => false });
+    await runWindowClose(spent.deps, { preventDefault: () => { prevented = true; } });
+    expect(prevented).toBe(false);
+    expect(spent.events).toEqual([]);
   });
 });
 

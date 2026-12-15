@@ -54,7 +54,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -2313,20 +2313,15 @@ app.whenReady().then(() => {
   // it finishes (the pendingClose flag); otherwise this destroys the window
   // itself once every mesh tab has resolved.
   main.win.on("close", (event) => {
-    if (headlessStopping) return;
-    const dirtyTabs = [...cadHosts.values(), ...meshHosts.values()].filter((host) => host.isDirty());
-    if (!closeMayPrompt()) return;
-    event.preventDefault();
-    void (async () => {
-      for (const host of dirtyTabs) {
-        if (!(await confirmDiscardTab(host))) return;
-      }
-      if (editor?.isDirty()) {
-        void editor.confirmClose();
-        return;
-      }
-      main?.win.destroy();
-    })();
+    void runWindowClose({
+      isHeadlessStopping: () => headlessStopping,
+      dirtyHosts: () => [...cadHosts.values(), ...meshHosts.values()].filter((host) => host.isDirty()),
+      closeMayPrompt: () => closeMayPrompt(),
+      confirmDiscard: (host) => confirmDiscardTab(host),
+      editorDirty: () => editor?.isDirty() ?? false,
+      editorConfirmClose: () => { void editor?.confirmClose(); },
+      destroyWindow: () => main?.win.destroy(),
+    }, event);
   });
 
   terminal = new TerminalService(
