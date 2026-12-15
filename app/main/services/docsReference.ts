@@ -2,6 +2,7 @@
 // registry rows and the policy tables as arguments so a test can render the
 // same islands the page holds and fail when they drift.
 import type { SettingEntry } from "./settings/registry";
+import type { ShortcutCommand } from "./keybindingsCore";
 
 export const REFERENCE_ISLANDS = ["settings-reference", "tool-reference"] as const;
 export type ReferenceIsland = (typeof REFERENCE_ISLANDS)[number];
@@ -172,6 +173,56 @@ export const CHOOSER_ROWS: readonly ChooserRow[] = [
   { problem: "Large-deformation soil/impact (MPM)?", id: "mpm", fidelity: "Material Point Method", needs: "MPMApplication", tutorial: "" },
   { problem: "Something this list does not cover", id: "", fidelity: "—", needs: "See Known limitations; a workspace `.js`/`.py` problemtype can add one", tutorial: "" },
 ];
+
+// ---------------------------------------------------------------------------
+// Keyboard shortcuts island (roadmap item 15): the customisable accelerators
+// for getting-started.md, generated from menu.ts's own accel(id, fallback)
+// calls cross-checked against keybindingsCore's SHORTCUT_COMMANDS — a menu
+// id with no table row (unrebindable), a table row with no menu call, or a
+// disagreeing default all fail the generator (and therefore the test).
+// ---------------------------------------------------------------------------
+
+export interface MenuAccelCall {
+  id: string;
+  /** The literal fallback, or null for a conditional (platform-split) one. */
+  accelerator: string | null;
+}
+
+/** Every `accel("id", ...)` call in menu.ts source, in source order. */
+export function menuAccelCalls(menuSource: string): MenuAccelCall[] {
+  const calls: MenuAccelCall[] = [];
+  for (const m of menuSource.matchAll(/accel\(\s*"([^"]+)"/g)) {
+    const literal = new RegExp(`accel\\(\\s*"${m[1]}"\\s*,\\s*"([^"]*)"`).exec(menuSource);
+    calls.push({ id: m[1], accelerator: literal?.[1] ?? null });
+  }
+  return calls;
+}
+
+function shortcutDisplay(accelerator: string): string {
+  const shown = accelerator.replace(/CmdOrCtrl/g, "Ctrl");
+  return shown.includes("`") ? `\`\` ${shown} \`\`` : code(shown);
+}
+
+/** The customisable-accelerators table for the guide, from the menu calls. */
+export function shortcutReference(menuSource: string, commands: readonly ShortcutCommand[]): string {
+  const calls = menuAccelCalls(menuSource);
+  const byId = new Map(commands.map((c) => [c.id, c]));
+  const seen = new Set<string>();
+  for (const call of calls) {
+    const cmd = byId.get(call.id);
+    if (!cmd) throw new Error(`menu.ts accel("${call.id}") has no SHORTCUT_COMMANDS row — add one in keybindingsCore.ts`);
+    if (call.accelerator !== null && call.accelerator !== cmd.defaultAccelerator) {
+      throw new Error(`menu.ts default for "${call.id}" is "${call.accelerator}" but SHORTCUT_COMMANDS says "${cmd.defaultAccelerator}"`);
+    }
+    seen.add(call.id);
+  }
+  for (const cmd of commands) {
+    if (!seen.has(cmd.id)) throw new Error(`SHORTCUT_COMMANDS "${cmd.id}" has no accel() call in menu.ts`);
+  }
+  const out = ["| Shortcut | Command | Menu |", "| --- | --- | --- |"];
+  for (const cmd of commands) out.push(`| ${shortcutDisplay(cmd.defaultAccelerator)} | ${cell(cmd.label)} | ${cell(cmd.group)} |`);
+  return out.join("\n");
+}
 
 /** The problem → problemtype table for the chooser page. */
 export function problemtypeChooserReference(rows: readonly ChooserRow[]): string {

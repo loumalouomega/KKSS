@@ -4,7 +4,8 @@ import * as path from "node:path";
 import { CATEGORIES, buildRegistry } from "../app/main/services/settings/registry";
 import { TOOL_ACCESS } from "../app/main/services/chat/toolPolicy";
 import { SCOPED_TOOL_PATH_ARGS } from "../app/main/services/chat/toolPaths";
-import { replaceIsland, settingsReference, toolReference, migrationReference, problemtypeChooserReference, CHOOSER_ROWS, GID_ROWS, PARAVIEW_ROWS, SALOME_ROWS, REFERENCE_ISLANDS } from "../app/main/services/docsReference";
+import { replaceIsland, settingsReference, toolReference, migrationReference, problemtypeChooserReference, shortcutReference, CHOOSER_ROWS, GID_ROWS, PARAVIEW_ROWS, SALOME_ROWS, REFERENCE_ISLANDS } from "../app/main/services/docsReference";
+import { SHORTCUT_COMMANDS } from "../app/main/services/keybindingsCore";
 import { headingSlug } from "../app/main/services/helpMap";
 import { BUILTIN_PROBLEMTYPES } from "../mesh/src/problemtype/builtins/index";
 
@@ -73,6 +74,18 @@ describe("migration pages and problemtype chooser", () => {
         }
       }
     }
+  });
+
+  // Roadmap item 15: the shortcuts table in getting-started.md is generated
+  // from menu.ts's accel() defaults cross-checked against SHORTCUT_COMMANDS
+  // (shortcutReference throws on any disagreement, so this also pins the two).
+  it("matches the shortcuts island in getting-started.md (UPDATE_DOCS_REFERENCE=1 rewrites it)", () => {
+    const menuSource = fs.readFileSync(path.resolve(__dirname, "../app/main/menu.ts"), "utf8");
+    const filePath = path.join(guideDir, "getting-started.md");
+    const text = fs.readFileSync(filePath, "utf8");
+    const fresh = replaceIsland(text, "shortcuts-table", shortcutReference(menuSource, SHORTCUT_COMMANDS));
+    if (process.env.UPDATE_DOCS_REFERENCE === "1") fs.writeFileSync(filePath, fresh);
+    else expect(text === fresh, "getting-started.md shortcuts island is stale: run UPDATE_DOCS_REFERENCE=1 npm test -- docsReference").toBe(true);
   });
 
   it("resolves every chooser problemtype and tutorial", () => {

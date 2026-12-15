@@ -429,36 +429,46 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 
 **Help ▸ Keyboard Shortcuts…** lists every accelerator the menu actually runs (generated from the built menu, so it cannot drift from this table), followed by the CAD viewer's single-key shortcuts at their effective bindings (your `cadPreview.keymap` overrides applied); the mesh viewer's keys are not listed there yet because upstream exports no catalogue for them. The window opens your `keybindings.json` in the user data folder. There you can rebind any listed command — `{"view.toggleChat": "CmdOrCtrl+Alt+L"}` — which takes effect at next launch; unknown commands, duplicates and OS-reserved combinations are reported in that window and ignored, never fatal. Accelerators use Electron's spelling (`CmdOrCtrl`, `Ctrl`, `Alt`, `Shift`, one key or `F1`–`F12`).
 
-| Shortcut | Action |
-| --- | --- |
-| `Ctrl+O` | Open a file into the focused tab; prompt before replacing unsaved mesh edits |
-| — | **File ▸ Open Folder…** sets the project folder; **Clear Project Root** reverts to inferring it |
-| — | **File ▸ Open Recent** reopens one of the last ten files, in the mode it was opened in |
-| — | **File ▸ New Blank Model…** creates an empty `.brep` to build from scratch (Pre-Processing) |
-| `F1` | Open the manual at the section for the focused screen or viewer panel (Home, editor, CAD, Post-Processing, chat) |
-| Settings ▸ **Help** | Each Settings category heading has a **Help** button that opens its manual section; disabled Home buttons and menu items state why in their label or tooltip |
-| `Ctrl+W` | Close the focused tab |
-| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Cycle to the next / previous tab of the current mode |
-| `Ctrl+1` … `Ctrl+9` (`Cmd` on macOS) | Go to the nth tab of the current mode |
-| `Ctrl+S` | Save (CAD: flush sidecars, then write unbaked edits into the STEP/IGES/BREP/STL/OBJ/PLY source · Mesh: overwrite the source file) |
-| `Ctrl+Shift+S` | Save As |
-| `Ctrl+E` | Export |
-| `Ctrl+Alt+S` / `Ctrl+Alt+O` | Save / Load a problem archive (Post-Processing) |
-| `Ctrl+Alt+R` | Reload the focused document from disk, replaying applied edits (Post-Processing) |
-| `Ctrl+Z` / `Ctrl+Shift+Z` | **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation (the item names it — *Undo Smooth*), a Pre-Processing tab its last edit (never past a save). A Post-Processing tab with nothing to undo disables the item, labelled *nothing to undo* |
-| `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` | **Edit ▸ Cut / Copy / Paste / Select All** in whichever text field has focus (`Cmd` on macOS, where they only work through this menu) |
-| `Ctrl+Alt+P` | Screenshot the current view to PNG |
-| `Ctrl+0` | Back to the home screen (main menu) |
-| `Ctrl+1` / `Ctrl+2` | Switch to Pre-Processing / Post-Processing |
-| ``Ctrl+` `` | Toggle the bottom panel (Terminal, Messages, Progress, Log) |
-| `Ctrl+Shift+L` | Toggle the AI chat sidebar |
-| `Ctrl+Shift+P` (and `Ctrl+K` outside the viewers) | **Command Palette**: search every menu item, setting, open tab, recent file, example and manual page |
-| `Ctrl+,` | Open the Settings page |
-| `Ctrl +` / `Ctrl -` / `Ctrl+Shift+0` | Interface scale: step up, step down, reset to 100 % (**View ▸ Zoom In / Zoom Out / Reset Zoom**) |
-| `F11` (`Ctrl+Cmd+F` on macOS) | **View ▸ Full Screen** |
-| `Ctrl+Alt+P`, `Esc` | **View ▸ Presentation Mode**: hide the toolbar, tab strip and every panel so the focused viewer fills the window (`Esc` leaves; opening a panel also leaves). Panels keep their state, and the mode is not remembered across launches |
-| `F6` / `Shift+F6` | Move focus forward / backward through the visible regions |
-| `Ctrl+Shift+I` | Toggle the developer tools of the current view (**View ▸ Toggle Developer Tools**) |
+The customisable menu accelerators (rebindable in `keybindings.json`; this table is generated from the menu's own defaults and cross-checked against them):
+
+<!-- reference:shortcuts-table:begin -->
+
+| Shortcut | Command | Menu |
+| --- | --- | --- |
+| `Ctrl+O` | Open… | File |
+| `Ctrl+S` | Save | File |
+| `Ctrl+Shift+S` | Save As… | File |
+| `Ctrl+E` | Export… | File |
+| `Ctrl+W` | Close Tab | File |
+| `Ctrl+Alt+S` | Save Problem… | File |
+| `Ctrl+Alt+O` | Load Problem… | File |
+| `Ctrl+Alt+P` | Screenshot… | File |
+| `Ctrl+0` | Home | View |
+| `Ctrl+1` | Pre-Processing (CAD) | View |
+| `Ctrl+2` | Post-Processing (Mesh) | View |
+| `Ctrl+-` | Zoom Out | View |
+| `Ctrl+Shift+0` | Reset Zoom | View |
+| `F11` | Full Screen | View |
+| `` Ctrl+` `` | Toggle Terminal | View |
+| `Ctrl+Shift+P` | Command Palette | View |
+| `Ctrl+Shift+L` | Toggle AI Chat | View |
+| `Ctrl+Shift+Y` | Toggle Study Panel | View |
+| `Ctrl+Shift+E` | Toggle Project Panel | View |
+| `Ctrl+,` | Open Settings… | Settings |
+| `F1` | Help for This Screen | Help |
+
+<!-- reference:shortcuts-table:end -->
+
+Fixed chords that are not menu accelerators:
+
+- `Ctrl+Tab` / `Ctrl+Shift+Tab` cycle to the next / previous tab of the current mode; `Ctrl+1` … `Ctrl+9` (`Cmd` on macOS) go to the nth tab.
+- `Ctrl+Z` / `Ctrl+Shift+Z` — **Edit ▸ Undo / Redo**, routed by focus: a text field or the editor gets the native undo, a Post-Processing tab undoes its last mesh operation (the item names it — *Undo Smooth*), a Pre-Processing tab its last edit (never past a save). A Post-Processing tab with nothing to undo disables the item, labelled *nothing to undo*.
+- `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` — **Edit ▸ Cut / Copy / Paste / Select All** in whichever text field has focus (`Cmd` on macOS, where they only work through this menu).
+- `Ctrl+Alt+R` reloads the focused document from disk, replaying applied edits (Post-Processing).
+- `Ctrl+Plus` / `Ctrl+=` zoom the interface in (the Zoom Out / Reset Zoom twins are customisable, above); `Ctrl+Shift+I` toggles the developer tools of the current view.
+- `Ctrl+K` opens the **Command Palette** anywhere except a focused viewer tab (the viewers keep `Ctrl+K` for their own command search); `F6` / `Shift+F6` move focus forward / backward through the visible regions.
+- `Esc` leaves **View ▸ Presentation Mode** (opening a panel also leaves; panels keep their state, and the mode is not remembered across launches).
+- **File ▸ Open Folder…** (sets the project folder; **Clear Project Root** reverts to inferring it), **File ▸ Open Recent** (one of the last ten files, in the mode it was opened in) and **File ▸ New Blank Model…** (an empty `.brep` to build from scratch, Pre-Processing) have no accelerator. Each Settings category heading has a **Help** button that opens its manual section; disabled Home buttons and menu items state why in their label or tooltip.
 
 On macOS use `Cmd` instead of `Ctrl`.
 
