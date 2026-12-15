@@ -367,8 +367,21 @@ def two_fluids(root):
     return d
 
 
+def eigen_freefree(root):
+    d = case_dir(root, 'eigen-free-free')
+    freqs = [60343.23514723292, 69516.64918861612, 89122.93127792474, 138810.02904317636,
+             143104.54565215515, 151525.7870177328, 178594.25693624065, 229067.5910768147,
+             241332.1144778073, 267665.3051096]
+    eig = [(2 * math.pi * f) ** 2 for f in freqs]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    (d / 'recipe.json').write_text(json.dumps({'problem': {'eigenCount': 10}}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin Nodes\n1 0 0 0\n2 1 0 0\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 1 2\nEnd Elements\n')
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids, 'eigen-free-free': eigen_freefree}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)

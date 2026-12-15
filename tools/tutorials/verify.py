@@ -1428,6 +1428,14 @@ def _scale_eigenvalues(text, path):
     return re.sub(r'Eigenvalues = \[(.*?)\]', repl, text)
 
 
+def _inject_rigid_mode(text, path):
+    def repl(m):
+        vals = sorted(float(x) for x in m.group(1).replace(',', ' ').split())
+        vals[0] = 1.0
+        return 'Eigenvalues = [' + ', '.join(repr(v) for v in vals) + ']'
+    return re.sub(r'Eigenvalues = \[(.*?)\]', repl, text)
+
+
 def _lift_outlet_pressure(points, cells, fields):
     xmax = max(xyz[0] for xyz in points)
     for xyz, row in zip(points, fields['PRESSURE']):
@@ -1437,8 +1445,7 @@ def _lift_outlet_pressure(points, cells, fields):
 
 # case -> (what is wrong with the data, the check that must catch it, perturbation). Post-processing controls: each one
 # proves the named check fails on wrong data. Solver-side controls (coarse mesh, dropped condition, one iteration) need a re-solve
-# and are not run here; the eigen-free-free case reads the log too and has none yet (its rigid-mode checks
-# need a dedicated perturbation).
+# and are not run here.
 NEGATIVE_CONTROLS = {
     'structural': ('displacement three times too large', 'beam_displacement_relative_error', _scale_displacement),
     'thermal': ('one node 10 mK off the linear profile', 'linear_temperature_error_K', _warm_one_node),
@@ -1455,6 +1462,7 @@ NEGATIVE_CONTROLS = {
     'fsi-mok': ('fluid velocity halved everywhere (inlet profile effectively dropped)', 'inlet_profile_error_m_per_s', _halve_velocity),
     'eigen': ('eigenvalues scaled by 1.44 in the solver log (frequencies 1.2x)', 'first_lateral_frequency_relative_error', None, _scale_eigenvalues),
     'two-fluids': ('level set shifted +0.05 m (column shrunk)', 'column_area_error_at_start', _shift_distance),
+    'eigen-free-free': ('a rigid-body mode injected at ~0 Hz in the solver log', 'rigid_modes_reported_count', None, _inject_rigid_mode),
 }
 
 
