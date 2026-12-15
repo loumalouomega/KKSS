@@ -171,6 +171,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // directories are only read.
   app__run_compare: "read",
   app__runs_list: "read",
+  app__view_snapshot: "read",
   app__run_quantity_table: "read",
   app__run_review_export: "write",
   app__run_quantity_evaluate: "write",

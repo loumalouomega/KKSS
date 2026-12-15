@@ -1314,5 +1314,7 @@
   "Pass": "Pass",
   "Marginal": "Marginal",
   "Fail": "Fail",
-  "Not assessed": "Not assessed"
+  "Not assessed": "Not assessed",
+  "View Snapshot": "View Snapshot",
+  "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot.": "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot."
 }

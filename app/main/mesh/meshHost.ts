@@ -1,4 +1,5 @@
 import { finishOpen } from "../services/performance";
+import { sanitizeSelection, type SelectionSummary } from "../services/selectionSummary";
 /**
  * Mesh mode host — reuses the submodule's MdpaEditorProvider and
  * VtkEditorProvider classes UNMODIFIED. Their `vscode` import is satisfied by
@@ -302,6 +303,16 @@ export class MeshHost {
   focusedPanel(): string | undefined {
     return this.focusedPanelId;
   }
+  /** The viewer's last `selectionChanged` report (mesh item 73's embedder
+   *  contract), normalized for the chat context suffix. */
+  private selection: SelectionSummary | undefined;
+  selectionSummary(): SelectionSummary | undefined {
+    return this.selection;
+  }
+  /** This tab's view contents — what `app__view_snapshot` captures. */
+  viewWebContents(): WebContentsView["webContents"] {
+    return this.view.webContents;
+  }
   /** Per-tab checkpoint identity; stable for this host's lifetime. */
   private readonly checkpointId = `mesh-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
   private checkpointTimer: NodeJS.Timeout | undefined;
@@ -531,6 +542,7 @@ export class MeshHost {
     this.setDirty(false);
     this.historyReport = { canUndo: false, canRedo: false }; // the viewer re-posts on ready
     this.focusedPanelId = undefined;
+    this.selection = undefined;
     this.currentPath = fsPath;
     this.pendingOpen = fsPath;
     this.hooks.onTitle(path.basename(fsPath));
@@ -696,6 +708,11 @@ export class MeshHost {
       // Field panel): kept for Help ▸ Help for This Screen (F1).
       else if (msg?.type === "panelFocused" && typeof (msg as { panelId?: unknown }).panelId === "string") {
         this.focusedPanelId = (msg as { panelId: string }).panelId;
+      }
+      // mesh item 73's `selectionChanged` embedder event: kept (sanitized)
+      // for the chat context suffix, so "this node" resolves to ids.
+      else if (msg?.type === "selectionChanged") {
+        this.selection = sanitizeSelection(msg);
       }
     });
     panel.onReveal(() => this.hooks.onReveal());

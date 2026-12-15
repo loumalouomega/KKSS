@@ -606,6 +606,34 @@ function activeMeshHost(): MeshHost | undefined {
   return id ? meshHosts.get(id) : undefined;
 }
 
+/** The focused mode view's selection summary (roadmap item 32): the cad host
+ *  on the CAD screen, the mesh host on the Post-Processing screen. */
+function focusedSelection(): { selection: import("./services/selectionSummary").SelectionSummary; mode: "cad" | "mesh" } | undefined {
+  const mode = main?.mode();
+  if (!mode) return undefined;
+  const selection = (mode === "cad" ? activeCadHost() : activeMeshHost())?.selectionSummary();
+  return selection ? { selection, mode } : undefined;
+}
+
+/** Capture the focused mode view for `app__view_snapshot` (roadmap item 32).
+ *  Only a mode view is ever captured — never chat, the terminal or Settings —
+ *  downscaled to 1024 px wide so the image stays a bounded tool result. */
+async function captureFocusedView(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }> {
+  if (stateStore.get<boolean>("llmViewSnapshot", true) === false) {
+    throw new Error("View snapshots are turned off in Settings ▸ LLM Assistant (View Snapshot).");
+  }
+  const mode = main?.mode();
+  const host = mode === "cad" ? activeCadHost() : activeMeshHost();
+  const contents = host?.viewWebContents();
+  if (!mode || !contents || contents.isDestroyed()) {
+    throw new Error("No focused CAD or mesh view is available to capture.");
+  }
+  const image = await contents.capturePage();
+  const width = image.getSize().width;
+  const sized = width > 1024 ? image.resize({ width: 1024 }) : image;
+  return { data: sized.toPNG().toString("base64"), mimeType: "image/png", mode, file: host?.currentFile };
+}
+
 /**
  * Renderer-crash recovery. windows.ts reports a dead view; the policy lives
  * here because this module owns the host maps and so knows what to replay.
@@ -2159,6 +2187,7 @@ app.whenReady().then(() => {
       extraEnv: stateStore.get<Record<string, string>>("kratos.extraEnv", {}) ?? {},
     }),
     open: async (file) => { await openFile(file); },
+    captureView: () => captureFocusedView(),
     changed: () => { sessionJournal?.record("queue", "workflow/queue updated"); void pushWorkflows(); },
     templatesDir: () => path.join(app.getPath("userData"), "templates"),
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
@@ -2298,6 +2327,8 @@ app.whenReady().then(() => {
       kratosHost: kratosRemoteHost(),
       viewRestored: lastViewRestoreAt,
       externallyChanged: docWatcher.externallyChangedFiles(),
+      selection: focusedSelection()?.selection,
+      selectionMode: focusedSelection()?.mode,
       // A staged path is valid for this session but not stable across them, so
       // the assistant is told which documents are cloud-backed rather than
       // being left to assume every path it sees is durable.

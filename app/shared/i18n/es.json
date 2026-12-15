@@ -1314,5 +1314,7 @@
   "Pass": "Superado",
   "Marginal": "Marginal",
   "Fail": "Fallado",
-  "Not assessed": "No evaluado"
+  "Not assessed": "No evaluado",
+  "View Snapshot": "Captura de la vista",
+  "Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot.": "Permite que el asistente capture la vista CAD o de malla enfocada (app__view_snapshot) para ver lo que ves en la pantalla. Solo se captura una vista de modo, nunca el chat, la terminal ni los ajustes. Desactívalo para rechazar todas las capturas."
 }

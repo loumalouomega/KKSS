@@ -1002,6 +1002,16 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("Show Kraty, a small animated face in the chat sidebar that reacts to what the assistant is doing. It only reflects the sidebar's own state and never speaks unprompted."),
     },
     {
+      id: "llm.viewSnapshot",
+      label: t("View Snapshot"),
+      category: "LLM Assistant",
+      type: "boolean",
+      storeKey: "llmViewSnapshot",
+      default: true,
+      applies: "live",
+      description: t("Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot."),
+    },
+    {
       id: "llm.mcpServers",
       label: t("MCP Servers"),
       category: "LLM Assistant",

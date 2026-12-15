@@ -692,7 +692,8 @@ export class McpManager {
 
     if (namespaced.startsWith("app__")) {
       const result = await callAppTool(namespaced, args);
-      return { ok: !result.isError, text: truncate(flattenContent(result.content), RESULT_CHARS) };
+      const images = extractImages(result.content);
+      return { ok: !result.isError, text: truncate(flattenContent(result.content), RESULT_CHARS), ...(images.length ? { images } : {}) };
     }
     // Synthetic resource/prompt tools are served from the aggregation layer, not a child.
     if (namespaced.startsWith(`${META_NAMESPACE}${NAMESPACE_SEPARATOR}`)) {

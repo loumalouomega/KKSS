@@ -14,6 +14,12 @@ export async function callAppTool(name: string, args: Record<string, unknown>): 
     if (!tool) throw new Error(`Unknown app tool: ${name}`);
     if (!args || typeof args !== 'object' || Array.isArray(args)) throw new Error('Arguments must be an object.');
     const value = await tool.invoke(args);
+    // A tool may return MCP content blocks verbatim (app__view_snapshot's
+    // image): they pass through untouched here and are capped/displayed by
+    // the callers' extractImages path, exactly like a server's image blocks.
+    if (value && typeof value === 'object' && !Array.isArray(value) && Array.isArray((value as { content?: unknown }).content)) {
+      return { content: (value as { content: CallToolResult['content'] }).content };
+    }
     return { content: [{ type: 'text', text: JSON.stringify(value ?? null) }] };
   } catch (e) { return { isError: true, content: [{ type: 'text', text: e instanceof Error ? e.message : String(e) }] }; }
 }

@@ -282,6 +282,8 @@ If even that is not enough, you will get the "start a new conversation" message.
 
 Some tools return pictures — a rendered snapshot of a model, or a side-by-side comparison of two. Those appear in the tool's entry in the transcript, so when the assistant says a part looks wrong you can look at the same image it did. A result that has just arrived opens by itself; older ones in a long conversation stay folded away until you click them.
 
+The assistant can also look at your screen itself: `app__view_snapshot` captures the focused CAD or mesh view (downscaled, presentation only — nothing is written) when you refer to what is on screen, and it appears in the transcript the same way. Only a mode view is ever captured, never this chat, the terminal or Settings, and **Settings ▸ LLM Assistant ▸ View Snapshot** turns it off. Your current selection reaches it too: each turn's context carries the focused viewer's selection — kinds and counts, Part or SubModelPart names and a bounded sample of ids — so "this face" or "these nodes" resolves without you describing the screen.
+
 These tool-result images live for as long as the app is running. They are not written into the saved conversation, so reopening it later shows the tool call and its text, without the pictures. (Files *you* attach are different — see below.)
 
 ### Kraty

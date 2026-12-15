@@ -103,6 +103,9 @@ export interface WorkflowDeps {
   runtime: Pick<KratosRuntime, 'discover'>;
   environment(): { threads?: number; mpiRanks?: number; python: string; env: NodeJS.ProcessEnv; bundledPython?: string; installPath?: string; extraEnv?: Record<string, string> };
   open(file: string): Promise<void>;
+  /** Capture the focused CAD/mesh view (`app__view_snapshot`, roadmap item
+   *  32). Absent (headless, tests) the tool says so instead of guessing. */
+  captureView?(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }>;
   changed(): void;
   templatesDir?(): string;
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
@@ -3003,6 +3006,16 @@ export class WorkflowService {
     const str = { type: 'string', minLength: 1 };
     return [
       tool('check_simulation_environment', 'Check manual and tool-server runtimes independently without installing software. Reports selected case requirements and available resources.', {}, [], () => this.environment(true)),
+      tool('view_snapshot', 'Capture the focused CAD or mesh view as an image, so you can see what the user sees (presentation only: nothing is written or changed). The image is shown in the transcript like other tool images. Call it when the user refers to what is on screen ("this face", "the red region"). Only a mode view is captured, never the chat, terminal or Settings; the Settings toggle can turn this off.', {}, [], async () => {
+        if (!this.deps.captureView) throw new Error('View snapshots are unavailable here (no focused viewer; headless runs never capture).');
+        const shot = await this.deps.captureView();
+        return {
+          content: [
+            { type: 'text', text: JSON.stringify({ captured: true, mode: shot.mode, file: shot.file ?? null }) },
+            { type: 'image', data: shot.data, mimeType: shot.mimeType },
+          ],
+        };
+      }),
       tool('study_list', 'List the current project studies and geometry-to-results readiness.', {}, [], () => this.snapshot()),
       tool('study_import_handoff', 'Import a version-1 CAD MDPA handoff after verifying current source and mesh hashes. Converts references to portable project-relative paths where possible.', { name: str, manifestPath: str }, ['name', 'manifestPath'], args => this.importHandoff(args)),
       tool('study_create', 'Create an opt-in study in the selected project, referencing existing geometry without changing it.', { name: str, source: str }, ['name', 'source'], async args => {

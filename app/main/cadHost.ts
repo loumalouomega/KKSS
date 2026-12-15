@@ -1,4 +1,5 @@
 import { finishOpen } from "./services/performance";
+import { sanitizeSelection, type SelectionSummary } from "./services/selectionSummary";
 /**
  * CAD mode host adapter — a 1:1 port of cad/src/provider.ts's
  * resolveCustomEditor message loop onto Electron primitives.
@@ -451,6 +452,17 @@ export class CadHost {
   /** The focused panel's DOM id, for Help ▸ Help for This Screen. */
   focusedPanel(): string | undefined {
     return this.focusedPanelId;
+  }
+  /** The viewer's last `selectionChanged` report (embedder contract),
+   *  normalized for the chat context suffix; undefined when nothing is
+   *  selected or no document is open. */
+  private selection: SelectionSummary | undefined;
+  selectionSummary(): SelectionSummary | undefined {
+    return this.selection;
+  }
+  /** This tab's view contents — what `app__view_snapshot` captures. */
+  viewWebContents(): WebContentsView["webContents"] {
+    return this.view.webContents;
   }
   private configState(): ConfigurationState {
     return { configurations: this.currentConfigurations, activeConfiguration: this.currentActiveConfiguration };
@@ -1142,6 +1154,7 @@ export class CadHost {
     this.lastSketchReport = null;
     this.lastSketchSkipped = [];
     this.focusedPanelId = undefined;
+    this.selection = undefined;
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
@@ -1358,6 +1371,12 @@ export class CadHost {
       // cad 3.45.0's embedder contract: remember which sidebar panel has
       // focus so Help ▸ Help for This Screen (F1) opens its guide section.
       if (typeof msg.panelId === "string") this.focusedPanelId = msg.panelId;
+      return;
+    }
+    if (msg.type === "selectionChanged") {
+      // The embedder selection report: kept (sanitized) for the chat context
+      // suffix, so "this face" resolves to ids the tools accept.
+      this.selection = sanitizeSelection(msg);
       return;
     }
     if (msg.type === "ready") {
