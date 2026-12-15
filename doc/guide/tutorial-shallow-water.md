@@ -11,6 +11,7 @@ This tutorial sets up a basin of still water 1 m deep in a 4 × 1 m rectangle an
 | Run | 8 frames, end time 0.125 |
 | Kratos packages | `KratosShallowWaterApplication==10.4.3` |
 | Download | [shallow-water case with its verification record](/examples/tutorials/shallow-water.zip) |
+| Open in KKSS | [Open the shallow-water example in KKSS](kkss://open?example=shallow-water) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

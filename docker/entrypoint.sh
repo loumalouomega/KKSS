@@ -76,7 +76,7 @@ if [ "${KKSS_GPU:-0}" = 1 ]; then
   FLAGS=(--no-sandbox --disable-gpu-sandbox --use-gl=angle --use-angle=gl-egl --disable-dev-shm-usage)
 fi
 FILE_ARG=(); [ -n "${OPEN_FILE:-}" ] && FILE_ARG=("$OPEN_FILE")
-env -u ELECTRON_RUN_AS_NODE "$KKSS_BIN" "${FLAGS[@]}" "${FILE_ARG[@]}" &
+env -u ELECTRON_RUN_AS_NODE "$KKSS_BIN" "${FLAGS[@]}" "${FILE_ARG[@]}" "$@" &
 APP_PID=$!; track "$APP_PID" KKSS
 (
   for _ in $(seq 1 60); do

@@ -11,6 +11,7 @@ A fluid channel runs over a thin elastic slab that is held at both ends, and the
 | Run | 3 frames, end time 0.15 |
 | Kratos packages | `KratosCoSimulationApplication==10.4.3`, `KratosFluidDynamicsApplication==10.4.3`, `KratosStructuralMechanicsApplication==10.4.3`, `KratosMappingApplication==10.4.3`, `KratosMeshMovingApplication==10.4.3` |
 | Download | [cosim case with its verification record](/examples/tutorials/cosim.zip) |
+| Open in KKSS | [Open the cosim example in KKSS](kkss://open?example=cosim) |
 
 KratosCoSimulationApplication, KratosMappingApplication, KratosMeshMovingApplication are not in the docker runtime’s pinned requirements yet; install them from the same Kratos 10.4.3 build.
 <!-- tutorial:glance:end -->

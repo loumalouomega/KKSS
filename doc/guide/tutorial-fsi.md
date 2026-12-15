@@ -11,6 +11,7 @@ A flexible wall in a convergent channel is bent by the flow it holds back. The f
 | Run | 50 frames, end time 25 |
 | Kratos packages | `KratosFSIApplication==10.4.3`, `KratosFluidDynamicsApplication==10.4.3`, `KratosStructuralMechanicsApplication==10.4.3`, `KratosMappingApplication==10.4.3`, `KratosMeshMovingApplication==10.4.3` |
 | Download | [fsi case with its verification record](/examples/tutorials/fsi.zip) |
+| Open in KKSS | [Open the fsi example in KKSS](kkss://open?example=fsi) |
 
 KratosFSIApplication, KratosMappingApplication, KratosMeshMovingApplication are not in the docker runtime’s pinned requirements yet; install them from the same Kratos 10.4.3 build.
 <!-- tutorial:glance:end -->

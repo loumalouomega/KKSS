@@ -11,6 +11,7 @@ This tutorial computes incompressible potential flow through a 4 × 1 m rectangl
 | Run | 1 frame, end time 1 |
 | Kratos packages | `KratosCompressiblePotentialFlowApplication==10.4.3` |
 | Download | [potential-flow case with its verification record](/examples/tutorials/potential-flow.zip) |
+| Open in KKSS | [Open the potential-flow example in KKSS](kkss://open?example=potential-flow) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

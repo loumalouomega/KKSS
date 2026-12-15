@@ -11,6 +11,7 @@ A viscous Newtonian fluid (density 1000 kg/m³, dynamic viscosity 0.6 Pa·s) flo
 | Run | 51 frames, end time 5 |
 | Kratos packages | `KratosFluidDynamicsApplication==10.4.3` |
 | Download | [fluid case with its verification record](/examples/tutorials/fluid.zip) |
+| Open in KKSS | [Open the fluid example in KKSS](kkss://open?example=fluid) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

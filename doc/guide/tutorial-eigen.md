@@ -11,6 +11,7 @@ The static tutorial loads this cantilever and asks how far it bends. Here the lo
 | Run | no VTK time series |
 | Kratos packages | `KratosStructuralMechanicsApplication==10.4.3`, `KratosLinearSolversApplication==10.4.3` |
 | Download | [eigen case with its verification record](/examples/tutorials/eigen.zip) |
+| Open in KKSS | [Open the eigen example in KKSS](kkss://open?example=eigen) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

@@ -11,6 +11,7 @@ This tutorial solves steady heat conduction through a solid block, with one end 
 | Run | 1 frame, end time 1 |
 | Kratos packages | `KratosConvectionDiffusionApplication==10.4.3` |
 | Download | [thermal case with its verification record](/examples/tutorials/thermal.zip) |
+| Open in KKSS | [Open the thermal example in KKSS](kkss://open?example=thermal) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

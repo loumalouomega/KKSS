@@ -6,6 +6,8 @@ The default Compose file is a single-user deployment. For multiple users, the re
 
 The gateway uses Caddy for the public edge because its [automatic HTTPS](https://caddyserver.com/docs/automatic-https) and [WebSocket-capable reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy) cover both edge concerns in one component. nginx would require a separate certificate lifecycle configuration here, while oauth2-proxy covers OIDC but leaves local accounts, stream tracking and broker ownership to another service. The direct TLS overlay accepts mounted `KKSS_TLS_CERT`/`KKSS_TLS_KEY` files or uses `KKSS_PUBLIC_URL` for ACME; the proxy overlay is for operators who already terminate TLS upstream.
 
+To start a streamed session straight on a tutorial case, pass the example on the container command line — the entrypoint forwards it to the app (`kkss --example <id>`, the same launch the desktop `kkss://open?example=<id>` links use, e.g. `structural`, `fluid`, `wind-tunnel`): it unpacks that case into the session workspace and opens its geometry. Without it, the session starts on Home as usual.
+
 ## Three ways to start it
 
 Every release publishes a **linux/amd64 + linux/arm64** image to both [GitHub Container Registry](https://github.com/loumalouomega/KKSS/pkgs/container/kkss) (`ghcr.io/loumalouomega/kkss`) and [Docker Hub](https://hub.docker.com/r/vmataix/kkss) (`vmataix/kkss`). The two are the same image; use whichever you prefer.
