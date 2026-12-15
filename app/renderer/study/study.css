@@ -21,8 +21,6 @@ main {
   gap: var(--ui-s-4);
 }
 
-.section-header { flex: none; flex-wrap: wrap; }
-.section-header h1 { margin: 0; font-size: inherit; }
 
 .hint, #empty {
   margin: 0;

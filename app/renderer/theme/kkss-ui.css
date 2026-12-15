@@ -290,6 +290,16 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Title-row variant (jobs/study/project panels): the header is a fixed title
+   row, not a flex participant, and its h1 sits at the header's own size. */
+.section-header.title-row {
+  flex: none;
+  flex-wrap: wrap;
+}
+.section-header.title-row h1 {
+  margin: 0;
+  font-size: inherit;
+}
 /* The 22px tile behind a header glyph. */
 .panel-icon {
   display: inline-flex;
@@ -392,6 +402,12 @@ textarea {
 }
 .toast.error {
   border-color: var(--vscode-errorForeground);
+}
+/* Buttons inside a toast are compact (the toast is a one-line chip). */
+.toast .btn {
+  height: 20px;
+  padding: 0 var(--ui-s-2);
+  font-size: var(--ui-fs-sm);
 }
 
 /* The one animation the chrome has. */

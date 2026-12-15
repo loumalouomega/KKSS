@@ -21,17 +21,6 @@ main {
   padding: var(--ui-s-4);
 }
 
-.section-header {
-  flex: none;
-  flex-wrap: wrap;
-}
-
-/* The header is a title row, not a heading level of its own weight. */
-.section-header h1 {
-  margin: 0;
-  font-size: inherit;
-}
-
 .hint,
 #selected-id {
   margin: 0;
