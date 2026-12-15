@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
 import type { MeshResult } from "../cad/src/gmshService";
 
@@ -70,6 +71,22 @@ describe("meshingResultMessage / deviationMaxOf", () => {
     expect(deviationMaxOf([0.1], 0.25)).toBe(0.25);
     expect(deviationMaxOf([Number.NaN, Number.POSITIVE_INFINITY, 0.4], 0)).toBe(0.4);
     expect(deviationMaxOf([], 0.5)).toBe(0.5);
+  });
+});
+
+describe("meshSweepResultMessage", () => {
+  const run = { size: 2, status: "ok", nodeCount: 10, elementCount: 5, elapsedMs: 3 } as MeshSweepRun;
+
+  it("forwards a completed sweep with the shared note", () => {
+    const msg = meshSweepResultMessage("req-1", { runs: [run], cancelled: false }, false, ["w1"], "/out");
+    expect(msg).toEqual({ type: "meshSweepResult", requestId: "req-1", runs: [run], cancelled: false, warnings: ["w1"], note: SWEEP_NOTE, outputDir: "/out" });
+  });
+
+  it("forces cancelled on the partial path and defaults missing outcome parts", () => {
+    expect(meshSweepResultMessage("req-2", { runs: [run], cancelled: false }, true, [], null)).toMatchObject({ runs: [run], cancelled: true, outputDir: null });
+    expect(meshSweepResultMessage("req-3", undefined, true, ["x"], "/dir")).toEqual({
+      type: "meshSweepResult", requestId: "req-3", runs: [], cancelled: true, warnings: ["x"], note: SWEEP_NOTE, outputDir: "/dir",
+    });
   });
 });
 

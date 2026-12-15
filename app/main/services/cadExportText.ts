@@ -9,6 +9,7 @@
 import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
 import { encodeBuffer, type HostToWebview } from "../../../cad/src/protocol";
+import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import type { MeshResult } from "../../../cad/src/gmshService";
 
 /** The `.xao` companion written beside a geoUnrolled save path. */
@@ -96,6 +97,29 @@ export function deviationMaxOf(distances: ArrayLike<number>, floor: number): num
     if (Number.isFinite(distance) && distance > max) max = distance;
   }
   return max;
+}
+
+/**
+ * The `meshSweepResult` post, singular and cancelled paths alike: a partial
+ * sweep on cancel is a normal result upstream, so the cancelled path passes
+ * the completed rows with `cancelled: true` forced.
+ */
+export function meshSweepResultMessage(
+  requestId: string,
+  outcome: MeshSweepOutcome | undefined,
+  cancelled: boolean,
+  warnings: readonly string[],
+  outputDir: string | null,
+): Extract<HostToWebview, { type: "meshSweepResult" }> {
+  return {
+    type: "meshSweepResult",
+    requestId,
+    runs: outcome?.runs ?? [],
+    cancelled,
+    warnings: [...warnings],
+    note: SWEEP_NOTE,
+    outputDir,
+  };
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, deviationMaxOf, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1802,7 +1802,7 @@ export class CadHost {
           if (!input) throw new Error("No mesh geometry available: missing STL data.");
           const { parts, options } = await this.resolveMeshPartsAndOptions(input, msg.options);
           const warnings: string[] = [];
-          const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+          const baseName = baseStemOf(doc.path);
           const outcome = await runCadMeshSweep(
             sizes,
             options,
@@ -1825,15 +1825,7 @@ export class CadHost {
           completedSweep = { outcome, warnings, outputDir: outputDir ?? null };
         });
         if (completedSweep) {
-          this.post({
-            type: "meshSweepResult",
-            requestId: msg.requestId,
-            runs: completedSweep.outcome.runs,
-            cancelled: completedSweep.outcome.cancelled,
-            warnings: completedSweep.warnings,
-            note: SWEEP_NOTE,
-            outputDir: completedSweep.outputDir,
-          });
+          this.post(meshSweepResultMessage(msg.requestId, completedSweep.outcome, completedSweep.outcome.cancelled, completedSweep.warnings, completedSweep.outputDir));
         }
       } catch (err) {
         // runOwnedJob marks an owner-cancelled task as rejected after its body
@@ -1843,15 +1835,7 @@ export class CadHost {
           jobStatus(doc.path, msg.requestId)?.state ?? ""
         );
         if (completedSweep?.outcome.cancelled || cancelled) {
-          this.post({
-            type: "meshSweepResult",
-            requestId: msg.requestId,
-            runs: completedSweep?.outcome.runs ?? [],
-            cancelled: true,
-            warnings: completedSweep?.warnings ?? [],
-            note: SWEEP_NOTE,
-            outputDir: completedSweep?.outputDir ?? outputDir ?? null,
-          });
+          this.post(meshSweepResultMessage(msg.requestId, completedSweep?.outcome, true, completedSweep?.warnings ?? [], completedSweep?.outputDir ?? outputDir ?? null));
         } else {
           this.post({ type: "meshSweepError", requestId: msg.requestId, message: (err as Error).message });
         }
