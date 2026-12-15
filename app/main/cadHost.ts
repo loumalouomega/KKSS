@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4500,10 +4500,7 @@ export class CadHost {
             : route.format === "gltf"
               ? { kind: "gltf", bytes, externalBuffers: await this.gltfBuffers("gltf", bytes) }
               : { kind: route.format as "stl" | "obj" | "ply", bytes };
-        const views = (["front", "top", "right", "iso-ftr"] as const).map((view) => {
-          const key = view === "iso-ftr" ? "ISO" : view.toUpperCase();
-          return { name: view, ...SVG_VIEWS[key] };
-        });
+        const views = drawingSheetViews();
         const result = await cadCompute.exportDrawingSheet(this.runtimePath, source, {
           views,
           format,
@@ -4527,26 +4524,14 @@ export class CadHost {
   private async handlePromoteToBrep(mergeFacets = false): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    if (!COMPARABLE_MESH_FORMATS.has(doc.route.format)) {
-      this.post({
-        type: "error",
-        message:
-          doc.route.strategy === "three"
-            ? displayOnlyMeshMessage(doc.route.format, "Promote to B-rep")
-            : "Promote to B-rep requires an STL/OBJ/PLY/glTF source.",
-      });
+    const refusal = promoteRefusal(doc.route);
+    if (refusal) {
+      this.post({ type: "error", message: refusal });
       return;
     }
     const meshFormat = doc.route.format as MeshParseFormat;
 
-    const picked = await showQuickPick(
-      [...BREP_FORMATS].map((format) => ({
-        label: EXPORT_LABEL[format],
-        description: `.${EXPORT_EXTENSION[format]}`,
-        format: format as Extract<CadFormat, "step" | "iges" | "brep">,
-      })),
-      { placeHolder: "Promote to B-rep as…" }
-    );
+    const picked = await showQuickPick(promoteFormatChoices(), { placeHolder: "Promote to B-rep as…" });
     if (!picked) return;
     const unit = await this.pickExportUnit();
 

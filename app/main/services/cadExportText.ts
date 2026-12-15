@@ -19,6 +19,9 @@ import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
 import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute } from "../../../cad/src/fileRouter";
+import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
+import type { DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
+import { BREP_FORMATS } from "./cadConfigState";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshService";
@@ -625,6 +628,34 @@ export function sheetSectionOf(args: {
     origin: [nx * args.offset, ny * args.offset, nz * args.offset],
     normal: args.normal,
   }];
+}
+
+/** The four drawing-sheet views with cad's per-view direction/up tables. */
+export function drawingSheetViews(): DrawingSheetView[] {
+  return (["front", "top", "right", "iso-ftr"] as const).map((view) => {
+    const key = view === "iso-ftr" ? "ISO" : view.toUpperCase();
+    return { name: view, ...SVG_VIEWS[key as keyof typeof SVG_VIEWS] };
+  });
+}
+
+/**
+ * Promote-to-B-rep source gate: comparable meshes only; display-only
+ * three-format sources are refused by name, everything else generically.
+ */
+export function promoteRefusal(route: FileRoute): string | null {
+  if (COMPARABLE_MESH_FORMATS.has(route.format)) return null;
+  return route.strategy === "three"
+    ? displayOnlyMeshMessage(route.format, "Promote to B-rep")
+    : "Promote to B-rep requires an STL/OBJ/PLY/glTF source.";
+}
+
+/** Promote-to-B-rep output-format quick-pick rows (the B-rep targets). */
+export function promoteFormatChoices(): Array<{ label: string; description: string; format: Extract<CadFormat, "step" | "iges" | "brep"> }> {
+  return [...BREP_FORMATS].map((format) => ({
+    label: EXPORT_LABEL[format],
+    description: `.${EXPORT_EXTENSION[format]}`,
+    format: format as Extract<CadFormat, "step" | "iges" | "brep">,
+  }));
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

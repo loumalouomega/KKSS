@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
@@ -498,6 +499,28 @@ describe("drawing section picks and assembly", () => {
       id: "Section-A-A", label: "Section A A", view: "front", origin: [0, 2.5, 0], normal: [0, 1, 0],
     }]);
     expect(sheetSectionOf({ labelText: "", view: "iso-ftr", normal: [1, 0, 0], offset: -4 })[0]).toMatchObject({ id: "A", label: "A", origin: [-4, 0, 0] });
+  });
+});
+
+describe("drawingSheetViews / promote gate", () => {
+  it("assembles the four sheet views from cad's tables (iso-ftr reads ISO)", () => {
+    const views = drawingSheetViews();
+    expect(views.map((v) => v.name)).toEqual(["front", "top", "right", "iso-ftr"]);
+    expect(views[0]).toEqual({ name: "front", ...SVG_VIEWS.FRONT });
+    expect(views[3]).toEqual({ name: "iso-ftr", ...SVG_VIEWS.ISO });
+  });
+
+  it("promote refuses non-comparable sources by name or generically", () => {
+    expect(promoteRefusal(routeFile("a.stl")!)).toBeNull();
+    expect(promoteRefusal(routeFile("a.step")!)).toContain("STL/OBJ/PLY/glTF");
+    expect(promoteRefusal(routeFile("a.3mf")!)).toMatch(/3MF|display/i);
+    expect(promoteRefusal(routeFile("a.3mf")!)).not.toContain("STL/OBJ/PLY/glTF source");
+  });
+
+  it("promote choices are the B-rep targets with extensions", () => {
+    const choices = promoteFormatChoices();
+    expect(choices.map((c) => c.format).sort()).toEqual(["brep", "iges", "step"]);
+    for (const c of choices) expect(c.description).toBe(`.${EXPORT_EXTENSION[c.format]}`);
   });
 });
 
