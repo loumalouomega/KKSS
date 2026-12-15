@@ -128,6 +128,45 @@ export const cases = [
     field: 'TEMPERATURE', timeout: 1200000,
   },
   {
+    // Conjugate heat transfer: air forced through a duct over a heated
+    // aluminium slab (roadmap item *Heatsink in a duct*). Gravity is off
+    // (forced convection): with the Boussinesq force on, the heated-channel
+    // circulation makes the fluid Newton iteration diverge within ~20 steps
+    // on the pinned runtime and the coupling explodes; with it off the
+    // coupled solve converges every step (verified in verify.py by counting
+    // the solver's own convergence lines). The mesh resolves the solid
+    // (25 mm on a 100 mm slab); coarser interface meshes undershoot at the
+    // interface and the mortar redistribution amplifies it.
+    id: 'conjugate-channel', title: 'Heated channel (conjugate heat transfer)', problemtype: 'conjugateHeatTransfer',
+    cht: { widthMm: 1000, fluidHeightMm: 300, solidHeightMm: 100 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'channel.brep',
+    ops: [
+      { op: 'addBox', center: [500, 150, 50], size: [1000, 300, 100] },
+      { op: 'addBox', center: [500, -50, 50], size: [1000, 100, 100] },
+    ],
+    options: { dimension: 3, sizeMin: 25, sizeMax: 25 },
+    values: { problem: { gravityVector: [0, 0, 0], timeStep: 0.02, endTime: 60, echoLevel: 1 } },
+    assignments: [
+      assignment('parts', 'Fluid'),
+      assignment('inlet', 'Inlet', { modulus: 0.1, direction: 'x' }),
+      assignment('outlet', 'Outlet', { value: 0 }),
+      assignment('slip', 'Walls'),
+      assignment('fluidThermalInterface', 'Interface'),
+      assignment('t_temperature', 'Inlet', { value: 300 }),
+      assignment('initialTemperature', 'Fluid', { value: 300 }),
+      assignment('t_initialTemperature', 'Fluid', { value: 300 }),
+      assignment('s_parts', 'Solid'),
+      assignment('solidThermalInterface', 'Interface'),
+      assignment('s_temperature', 'Base', { value: 350 }),
+      assignment('s_initialTemperature', 'Solid', { value: 300 }),
+    ],
+    materials: [
+      material('Fluid', 'newtonian_3d', { DENSITY: 1.2, DYNAMIC_VISCOSITY: 0.000018, CONDUCTIVITY: 0.026, SPECIFIC_HEAT: 1005 }),
+      material('Solid', 'solid_thermal', { DENSITY: 2700, CONDUCTIVITY: 180, SPECIFIC_HEAT: 900 }),
+    ],
+    field: 'TEMPERATURE', timeout: 1800000,
+  },
+  {
     // Quarter model of a plate with a central hole under uniaxial tension:
     // full plate 100 x 200 mm, hole diameter 20 mm (d/W = 0.2), traction
     // 100 MPa on the cut edge. Symmetry supports fix only the normal

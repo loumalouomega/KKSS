@@ -28,6 +28,7 @@ export const PAGES = {
   'adaptive-l': 'tutorial-adaptive-l.md',
   'shake-table': 'tutorial-shake-table.md',
   'buoyancy-cavity': 'tutorial-buoyancy-cavity.md',
+  'conjugate-channel': 'tutorial-conjugate-channel.md',
   'thermal-stress-clamped': 'tutorial-thermal-stress-clamped.md',
   'thermal-stress-free': 'tutorial-thermal-stress-free.md',
   'thermal-stress-bimetal': 'tutorial-thermal-stress-bimetal.md',

@@ -32,6 +32,8 @@ export const WIZARD_EXAMPLES: readonly WizardExample[] = [
   { id: "fsi", family: "coupled", label: "Fluid-structure interaction (Mok)" },
   { id: "cosim", family: "coupled", label: "Partitioned coupling (CoSimulation)" },
   { id: "wind-tunnel", family: "wind-tunnel", label: "Virtual wind tunnel" },
+  { id: "buoyancy-cavity", family: "coupled", label: "Natural convection in a cavity" },
+  { id: "conjugate-channel", family: "coupled", label: "Convection in a heated channel" },
 ];
 
 export function examplesFor(family: string): WizardExample[] {

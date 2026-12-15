@@ -87,6 +87,7 @@ export default defineConfig({
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },
               { text: 'Natural Convection (Cavity)', link: '/guide/tutorial-buoyancy-cavity' },
+              { text: 'Conjugate Heat Transfer (Channel)', link: '/guide/tutorial-conjugate-channel' },
               { text: 'Thermal Stress: Clamped Bar', link: '/guide/tutorial-thermal-stress-clamped' },
               { text: 'Thermal Stress: Free Expansion', link: '/guide/tutorial-thermal-stress-free' },
               { text: 'Bimetal Strip', link: '/guide/tutorial-thermal-stress-bimetal' },

@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "source": "channel.brep",
+  "parts": [
+    {
+      "id": "bcad11b3-762f-4582-b431-213c3b3009f9",
+      "name": "Fluid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "ae589518-babc-4b11-ad7d-dfc2726088a2",
+      "name": "Solid",
+      "color": "#3cb44b",
+      "volumes": [
+        "solid-1"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "e70a2bca-2373-44a4-8482-6f8326349ca5",
+      "name": "Inlet",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-0"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "64424dcc-3349-4b93-b656-49898b5a6a3b",
+      "name": "Outlet",
+      "color": "#f58231",
+      "volumes": [],
+      "surfaces": [
+        "face-1"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "dabd13fa-fe60-4720-906f-0cc6fecc7a1a",
+      "name": "Walls",
+      "color": "#911eb4",
+      "volumes": [],
+      "surfaces": [
+        "face-3",
+        "face-4",
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "d7cbfb1e-997c-4b1d-b87f-317793f1faa0",
+      "name": "Interface",
+      "color": "#42d4f4",
+      "volumes": [],
+      "surfaces": [
+        "face-2",
+        "face-9"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "005df6c6-545b-4200-a277-962f3debcaf3",
+      "name": "Base",
+      "color": "#f032e6",
+      "volumes": [],
+      "surfaces": [
+        "face-8"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

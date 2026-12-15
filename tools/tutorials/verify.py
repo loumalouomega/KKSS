@@ -922,7 +922,59 @@ def _verify(case, directory):
         assert math.isfinite(value) and value >= limit, f'{name}: {value} < {limit}'
         checks[name] = {'measured': value, 'minimum': limit}
 
-    if case == 'buoyancy-cavity':
+    if case == 'conjugate-channel':
+        # Air at 300 K forced at 0.1 m/s over an aluminium slab whose base
+        # is fixed at 350 K; gravity off (forced convection — with the
+        # Boussinesq force on, the coupled fluid Newton iteration diverges
+        # within ~20 steps on the pinned runtime and the temperature
+        # coupling explodes; with it off every step converges). 60 s
+        # transient (3000 steps at dt = 0.02). The coupling evidence is the
+        # solver's own log lines. Thermal quantities are a transient
+        # snapshot — the heat wave has penetrated ~67 mm of the 100 mm slab
+        # at t = 60 s — so heat pickup and thermal resistance are reported,
+        # not balanced against a steady conduction estimate.
+        fluid_series = sorted((directory / 'vtk_output').glob('FluidModelPart_*.vtk'), key=lambda q: int(q.stem.rsplit('_', 1)[1]))
+        solid_series = sorted((directory / 'vtk_output').glob('ThermalModelPart_*.vtk'), key=lambda q: int(q.stem.rsplit('_', 1)[1]))
+        assert fluid_series and solid_series, 'CHT case wrote only one domain series'
+        fp, fcells, ff = vtk(fluid_series[-1])
+        sp, _scells, sf = vtk(solid_series[-1])
+        p, cells, fields = fp, fcells, ff
+        files = fluid_series
+        log_text = (directory / 'solver.log').read_text()
+        check('coupling_unconverged_steps', max(0, len(fluid_series) - log_text.count('Converged in')), 0)
+        check('nan_coupling_residuals', log_text.count('Relative residual: nan'), 0)
+        check('fluid_nonconvergences', log_text.count('Fluid solver did not converge'), 0)
+        ftemps = [t[0] for t in ff['TEMPERATURE']]
+        stemps = [t[0] for t in sf['TEMPERATURE']]
+        check('fluid_temperature_undershoot_K', 300 - min(ftemps), 8)
+        check_min('fluid_max_temperature_K', max(ftemps), 320)
+        check_min('solid_min_temperature_K', min(stemps), 300)
+        check('solid_temperature_overshoot_K', max(stemps) - 350, 0.5)
+        iface_t = [t for (pt, t) in zip(sp, stemps) if abs(pt[1]) < 1e-9]
+        interface_mean = sum(iface_t) / len(iface_t)
+        check_min('interface_mean_temperature_K', interface_mean, 310)
+        v_in = [ff['VELOCITY'][i][0] for i, pt in enumerate(fp) if abs(pt[0]) < 1e-9]
+        v_out = [ff['VELOCITY'][i][0] for i, pt in enumerate(fp) if abs(pt[0] - 1.0) < 1e-9]
+        t_out = [ff['TEMPERATURE'][i][0] for i, pt in enumerate(fp) if abs(pt[0] - 1.0) < 1e-9]
+        mean_v_in = sum(v_in) / len(v_in)
+        mean_v_out = sum(v_out) / len(v_out)
+        check('mass_flux_imbalance_relative', abs(mean_v_in - mean_v_out) / mean_v_in, 0.02)
+        # Hydraulic diameter of the 300 x 100 mm duct; inlet Reynolds number.
+        reynolds = 1.2 * 0.1 * (2 * 0.3 * 0.1 / 0.4) / 1.8e-5
+        check('inlet_reynolds_number', reynolds, 2300)
+        # Node-mean outlet temperature (the warm layer hugs the interface,
+        # where the corner nodes carry the interface temperature at both
+        # faces; the inlet reference is therefore the imposed 300 K, not
+        # the contaminated inlet-face mean).
+        outlet_mean = sum(t_out) / len(t_out)
+        rise = outlet_mean - 300
+        check_min('outlet_bulk_rise_K', rise, 0.5)
+        q_air = 1.2 * 0.1 * (0.3 * 0.1) * 1005 * rise
+        checks['heat_pickup_W'] = q_air
+        checks['thermal_resistance_K_per_W'] = 50 / q_air if q_air > 0 else float('nan')
+        checks['interface_mean_temperature_K'] = interface_mean
+        checks['steps'] = len(fluid_series)
+    elif case == 'buoyancy-cavity':
         # Square cavity, hot left wall (350 K) / cold right wall (293.15 K),
         # adiabatic top/bottom, air. At Ra ~ 8e5 the plume is unsteady, so
         # wall fluxes are time-averaged over the last 200 frames (50 s);
@@ -1226,6 +1278,17 @@ LIMIT_REASONS = {
     'deflection_change_ratio': 'Successive cycle changes must shrink as the mesh converges: a growing change means the adaptation is not converging the quantity.',
     'peak_stress_growth_factor': 'The re-entrant corner is a stress singularity, so the recovered peak von Mises stress must not decrease under refinement; growth confirms the corner field is being captured rather than smoothed away.',
     'linear_temperature_error_K': 'Steady conduction between two fixed-temperature faces with constant conductivity is exactly linear; the solve must reproduce it to well under a millikelvin.',
+    'coupling_unconverged_steps': 'ConjugateHeatTransferSolver prints "Converged in N iterations" per accepted step; a step without that line ended on the iteration cap. The tutorial case is only credible if the partitioned coupling converged every step (3000 of 3000 when published).',
+    'nan_coupling_residuals': 'A NaN relative residual is the signature of the unstable coupling (temperatures exploding between iterations); the published run has none.',
+    'fluid_nonconvergences': 'The fluid Newton iteration must converge every step: its failures precede the coupling blow-up seen in development when the Boussinesq force is left on. Zero is required; the published run has none.',
+    'fluid_temperature_undershoot_K': 'Galerkin wiggle on a 25 mm mesh lets the coldest fluid nodes dip a few kelvin below the 300 K inlet; 8 K bounds numerical wiggle while still catching a genuinely diverging thermal solve.',
+    'fluid_max_temperature_K': 'The fluid can only be heated by the 350 K slab through the interface; exceeding 320 K somewhere proves the heat wave arrived (the published run peaks at ~329 K at the interface).',
+    'solid_min_temperature_K': 'After 60 s the heat wave (sqrt(alpha t) ~ 67 mm) has warmed the whole 100 mm slab past the air temperature; a minimum below 300 K would mean unphysical cooling or a dead solid solve.',
+    'solid_temperature_overshoot_K': 'The slab is bounded by its 350 K base condition and a ~300-330 K interface; anything above 350.5 K is solver overshoot, not physics.',
+    'interface_mean_temperature_K': 'The solid-side interface mean temperature is the heat-arrival evidence: ~329 K when published, against a 310 K floor that still separates "wave arrived" from "interface still cold".',
+    'mass_flux_imbalance_relative': 'For incompressible flow the face-mean axial velocity at outlet must match the imposed inlet value; 2% bounds node-mean quadrature on a developing profile.',
+    'inlet_reynolds_number': 'The duct Reynolds number (~1000) confirms the laminar regime the slip-wall channel model assumes; above 2300 the case would need a turbulence model it does not carry.',
+    'outlet_bulk_rise_K': 'Node-mean outlet temperature minus the imposed 300 K inlet: the air must measurably warm (published ~2.6 K on this estimator). The warm layer hugs the interface, so the estimator is crude — hence a 0.5 K floor, not a balance claim.',
     'nusselt_relative_error': 'Referenced to the de Vahl Davis square-cavity benchmark (Nu = 8.82 at Ra = 1e6, Pr = 0.71) scaled to this Ra: the Boussinesq model is stretched at DeltaT/T ~ 0.19, the boundary layer is a few elements thick, and the plume is unsteady (hence the time average); 25% still separates developed convection from conduction-only (Nu ~ 1) or a wrong-side gravity. The MacGregor-Emery correlation reads ~50% higher at this Ra and is not used.',
     'wall_heat_balance_relative': 'Time-averaged over the last 200 frames with adiabatic top/bottom walls, the heat in at the hot wall must leave at the cold wall; 15% bounds gradient recovery on a coarse boundary-layer mesh.',
     'temperature_overshoot_K': 'A bounded natural-convection solve stays between the wall temperatures (2 K for contact/Galerkin wiggle); excursion far beyond that is the signature of the unstable coupling reported during development.',

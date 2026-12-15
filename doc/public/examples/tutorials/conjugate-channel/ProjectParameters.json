@@ -1,0 +1,351 @@
+{
+    "analysis_stage": "KratosMultiphysics.ConvectionDiffusionApplication.convection_diffusion_analysis",
+    "problem_data": {
+        "problem_name": "mesh",
+        "parallel_type": "OpenMP",
+        "echo_level": 1,
+        "start_time": 0,
+        "end_time": 60
+    },
+    "solver_settings": {
+        "solver_type": "conjugate_heat_transfer",
+        "domain_size": 3,
+        "echo_level": 0,
+        "fluid_domain_solver_settings": {
+            "solver_type": "ThermallyCoupled",
+            "domain_size": 3,
+            "echo_level": 0,
+            "fluid_solver_settings": {
+                "model_part_name": "FluidModelPart",
+                "domain_size": 3,
+                "solver_type": "Monolithic",
+                "model_import_settings": {
+                    "input_type": "use_input_model_part"
+                },
+                "material_import_settings": {
+                    "materials_filename": "FluidMaterials.json"
+                },
+                "echo_level": 1,
+                "compute_reactions": false,
+                "volume_model_part_name": "FluidModelPart.Fluid",
+                "skin_parts": [
+                    "FluidModelPart.Inlet",
+                    "FluidModelPart.Outlet",
+                    "FluidModelPart.Walls",
+                    "FluidModelPart.Interface",
+                    "FluidModelPart.Inlet",
+                    "FluidModelPart.Fluid"
+                ],
+                "no_skin_parts": [],
+                "time_stepping": {
+                    "automatic_time_step": false,
+                    "time_step": 0.02
+                },
+                "maximum_iterations": 10,
+                "relative_velocity_tolerance": 0.001,
+                "absolute_velocity_tolerance": 0.00001,
+                "relative_pressure_tolerance": 0.001,
+                "absolute_pressure_tolerance": 0.00001,
+                "time_scheme": "bossak",
+                "formulation": {
+                    "element_type": "qsvms",
+                    "use_orthogonal_subscales": false,
+                    "dynamic_tau": 1
+                },
+                "reform_dofs_at_each_step": false
+            },
+            "thermal_solver_settings": {
+                "solver_type": "transient",
+                "analysis_type": "linear",
+                "model_part_name": "FluidThermalModelPart",
+                "domain_size": 3,
+                "model_import_settings": {
+                    "input_type": "use_input_model_part"
+                },
+                "material_import_settings": {
+                    "materials_filename": "BuoyancyMaterials.json"
+                },
+                "echo_level": 1,
+                "problem_domain_sub_model_part_list": [
+                    "FluidThermalModelPart.Fluid"
+                ],
+                "time_stepping": {
+                    "time_step": 0.02
+                }
+            }
+        },
+        "solid_domain_solver_settings": {
+            "thermal_solver_settings": {
+                "solver_type": "transient",
+                "analysis_type": "linear",
+                "model_part_name": "ThermalModelPart",
+                "domain_size": 3,
+                "model_import_settings": {
+                    "input_type": "use_input_model_part"
+                },
+                "material_import_settings": {
+                    "materials_filename": "SolidMaterials.json"
+                },
+                "echo_level": 1,
+                "problem_domain_sub_model_part_list": [
+                    "ThermalModelPart.Solid"
+                ],
+                "processes_sub_model_part_list": [
+                    "ThermalModelPart.Interface",
+                    "ThermalModelPart.Base",
+                    "ThermalModelPart.Solid"
+                ],
+                "time_stepping": {
+                    "time_step": 0.02
+                }
+            }
+        },
+        "coupling_settings": {
+            "max_iteration": 10,
+            "temperature_relative_tolerance": 0.00001,
+            "fluid_interfaces_list": [
+                "FluidThermalModelPart.Interface"
+            ],
+            "solid_interfaces_list": [
+                "ThermalModelPart.Interface"
+            ]
+        }
+    },
+    "processes": {
+        "auxiliar_process_list": [],
+        "solid_list_other_processes": [],
+        "solid_initial_conditions_process_list": [
+            {
+                "python_module": "assign_scalar_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignScalarVariableProcess",
+                "Parameters": {
+                    "model_part_name": "ThermalModelPart.Solid",
+                    "variable_name": "TEMPERATURE",
+                    "interval": [
+                        0,
+                        0
+                    ],
+                    "constrained": false,
+                    "value": 300
+                }
+            }
+        ],
+        "solid_constraints_process_list": [
+            {
+                "python_module": "apply_thermal_face_process",
+                "kratos_module": "KratosMultiphysics.ConvectionDiffusionApplication",
+                "process_name": "ApplyThermalFaceProcess",
+                "Parameters": {
+                    "model_part_name": "ThermalModelPart.Interface",
+                    "ambient_temperature": 0.0,
+                    "add_ambient_radiation": false,
+                    "add_ambient_convection": false
+                }
+            },
+            {
+                "python_module": "assign_scalar_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignScalarVariableProcess",
+                "Parameters": {
+                    "model_part_name": "ThermalModelPart.Base",
+                    "variable_name": "TEMPERATURE",
+                    "constrained": true,
+                    "value": 350,
+                    "interval": [
+                        0,
+                        "End"
+                    ]
+                }
+            }
+        ],
+        "fluid_constraints_process_list": [
+            {
+                "python_module": "apply_inlet_process",
+                "kratos_module": "KratosMultiphysics.FluidDynamicsApplication",
+                "Parameters": {
+                    "model_part_name": "FluidModelPart.Inlet",
+                    "variable_name": "VELOCITY",
+                    "modulus": 0.1,
+                    "direction": [
+                        1,
+                        0,
+                        0
+                    ],
+                    "interval": [
+                        0,
+                        "End"
+                    ]
+                }
+            },
+            {
+                "python_module": "apply_outlet_process",
+                "kratos_module": "KratosMultiphysics.FluidDynamicsApplication",
+                "Parameters": {
+                    "model_part_name": "FluidModelPart.Outlet",
+                    "variable_name": "PRESSURE",
+                    "constrained": true,
+                    "value": 0,
+                    "hydrostatic_outlet": false,
+                    "h_top": 0
+                }
+            },
+            {
+                "python_module": "apply_slip_process",
+                "kratos_module": "KratosMultiphysics.FluidDynamicsApplication",
+                "process_name": "ApplySlipProcess",
+                "Parameters": {
+                    "model_part_name": "FluidModelPart.Walls"
+                }
+            },
+            {
+                "python_module": "apply_thermal_face_process",
+                "kratos_module": "KratosMultiphysics.ConvectionDiffusionApplication",
+                "process_name": "ApplyThermalFaceProcess",
+                "Parameters": {
+                    "model_part_name": "FluidThermalModelPart.Interface",
+                    "ambient_temperature": 0.0,
+                    "add_ambient_radiation": false,
+                    "add_ambient_convection": false
+                }
+            },
+            {
+                "python_module": "assign_scalar_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignScalarVariableProcess",
+                "Parameters": {
+                    "model_part_name": "FluidThermalModelPart.Inlet",
+                    "variable_name": "TEMPERATURE",
+                    "constrained": true,
+                    "value": 300,
+                    "interval": [
+                        0,
+                        "End"
+                    ]
+                }
+            },
+            {
+                "python_module": "assign_scalar_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignScalarVariableProcess",
+                "Parameters": {
+                    "model_part_name": "FluidThermalModelPart.Fluid",
+                    "variable_name": "TEMPERATURE",
+                    "interval": [
+                        0,
+                        0
+                    ],
+                    "constrained": false,
+                    "value": 300
+                }
+            },
+            {
+                "python_module": "assign_scalar_variable_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "AssignScalarVariableProcess",
+                "Parameters": {
+                    "model_part_name": "FluidThermalModelPart.Fluid",
+                    "variable_name": "TEMPERATURE",
+                    "interval": [
+                        0,
+                        0
+                    ],
+                    "constrained": false,
+                    "value": 300
+                }
+            },
+            {
+                "python_module": "apply_boussinesq_force_process",
+                "kratos_module": "KratosMultiphysics.FluidDynamicsApplication",
+                "process_name": "ApplyBoussinesqForceProcess",
+                "Parameters": {
+                    "model_part_name": "FluidModelPart.Fluid",
+                    "gravity": [
+                        0,
+                        0,
+                        0
+                    ],
+                    "ambient_temperature": 293.15
+                }
+            }
+        ]
+    },
+    "output_processes": {
+        "gid_output": [],
+        "vtk_output": [
+            {
+                "python_module": "vtk_output_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "VtkOutputProcess",
+                "help": "This process writes postprocessing files for Paraview",
+                "Parameters": {
+                    "model_part_name": "FluidModelPart",
+                    "output_control_type": "step",
+                    "output_interval": 1,
+                    "file_format": "ascii",
+                    "output_precision": 7,
+                    "output_sub_model_parts": false,
+                    "output_path": "vtk_output",
+                    "save_output_files_in_folder": true,
+                    "nodal_solution_step_data_variables": [
+                        "VELOCITY",
+                        "PRESSURE",
+                        "TEMPERATURE"
+                    ],
+                    "nodal_data_value_variables": [],
+                    "element_data_value_variables": [],
+                    "condition_data_value_variables": [],
+                    "gauss_point_variables_extrapolated_to_nodes": []
+                }
+            },
+            {
+                "python_module": "vtk_output_process",
+                "kratos_module": "KratosMultiphysics",
+                "process_name": "VtkOutputProcess",
+                "help": "This process writes postprocessing files for Paraview",
+                "Parameters": {
+                    "model_part_name": "ThermalModelPart",
+                    "output_control_type": "step",
+                    "output_interval": 1,
+                    "file_format": "ascii",
+                    "output_precision": 7,
+                    "output_sub_model_parts": false,
+                    "output_path": "vtk_output",
+                    "save_output_files_in_folder": true,
+                    "nodal_solution_step_data_variables": [
+                        "TEMPERATURE"
+                    ],
+                    "nodal_data_value_variables": [],
+                    "element_data_value_variables": [],
+                    "condition_data_value_variables": [],
+                    "gauss_point_variables_extrapolated_to_nodes": []
+                }
+            }
+        ]
+    },
+    "modelers": [
+        {
+            "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
+            "parameters": {
+                "input_filename": "mesh_Fluid",
+                "model_part_name": "FluidModelPart"
+            }
+        },
+        {
+            "name": "Modelers.KratosMultiphysics.ImportMDPAModeler",
+            "parameters": {
+                "input_filename": "mesh_Solid",
+                "model_part_name": "ThermalModelPart"
+            }
+        },
+        {
+            "name": "Modelers.KratosMultiphysics.ConnectivityPreserveModeler",
+            "parameters": {
+                "origin_model_part_name": "FluidModelPart",
+                "destination_model_part_name": "FluidThermalModelPart",
+                "reference_element": "Element3D4N",
+                "reference_condition": "SurfaceCondition3D3N"
+            }
+        }
+    ]
+}

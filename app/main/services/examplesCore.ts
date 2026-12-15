@@ -26,6 +26,8 @@ export const EXAMPLES: readonly ExampleCase[] = [
   { id: "cosim", label: "Partitioned coupling (CoSimulation)" },
   { id: "two-fluids", label: "Two-fluid dam break" },
   { id: "wind-tunnel", label: "Virtual wind tunnel" },
+  { id: "buoyancy-cavity", label: "Natural convection in a cavity" },
+  { id: "conjugate-channel", label: "Convection in a heated channel" },
 ];
 
 export const MAX_FILES = 500;

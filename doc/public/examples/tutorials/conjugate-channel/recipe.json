@@ -1,0 +1,505 @@
+{
+  "id": "conjugate-channel",
+  "title": "Heated channel (conjugate heat transfer)",
+  "problemtype": "conjugateHeatTransfer",
+  "cht": {
+    "widthMm": 1000,
+    "fluidHeightMm": 300,
+    "solidHeightMm": 100
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "geometry": "channel.brep",
+  "ops": [
+    {
+      "op": "addBox",
+      "center": [
+        500,
+        150,
+        50
+      ],
+      "size": [
+        1000,
+        300,
+        100
+      ]
+    },
+    {
+      "op": "addBox",
+      "center": [
+        500,
+        -50,
+        50
+      ],
+      "size": [
+        1000,
+        100,
+        100
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 3,
+    "sizeMin": 25,
+    "sizeMax": 25
+  },
+  "values": {
+    "problem": {
+      "gravityVector": [
+        0,
+        0,
+        0
+      ],
+      "timeStep": 0.02,
+      "endTime": 60,
+      "echoLevel": 1
+    }
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Fluid",
+      "values": {}
+    },
+    {
+      "conditionId": "inlet",
+      "smpPath": "Inlet",
+      "values": {
+        "modulus": 0.1,
+        "direction": "x"
+      }
+    },
+    {
+      "conditionId": "outlet",
+      "smpPath": "Outlet",
+      "values": {
+        "value": 0
+      }
+    },
+    {
+      "conditionId": "slip",
+      "smpPath": "Walls",
+      "values": {}
+    },
+    {
+      "conditionId": "fluidThermalInterface",
+      "smpPath": "Interface",
+      "values": {}
+    },
+    {
+      "conditionId": "t_temperature",
+      "smpPath": "Inlet",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "initialTemperature",
+      "smpPath": "Fluid",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "t_initialTemperature",
+      "smpPath": "Fluid",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "s_parts",
+      "smpPath": "Solid",
+      "values": {}
+    },
+    {
+      "conditionId": "solidThermalInterface",
+      "smpPath": "Interface",
+      "values": {}
+    },
+    {
+      "conditionId": "s_temperature",
+      "smpPath": "Base",
+      "values": {
+        "value": 350
+      }
+    },
+    {
+      "conditionId": "s_initialTemperature",
+      "smpPath": "Solid",
+      "values": {
+        "value": 300
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Fluid",
+      "lawId": "newtonian_3d",
+      "values": {
+        "DENSITY": 1.2,
+        "DYNAMIC_VISCOSITY": 0.000018,
+        "CONDUCTIVITY": 0.026,
+        "SPECIFIC_HEAT": 1005
+      }
+    },
+    {
+      "smpPath": "Solid",
+      "lawId": "solid_thermal",
+      "values": {
+        "DENSITY": 2700,
+        "CONDUCTIVITY": 180,
+        "SPECIFIC_HEAT": 900
+      }
+    }
+  ],
+  "field": "TEMPERATURE",
+  "timeout": 1800000,
+  "parts": [
+    {
+      "name": "Fluid",
+      "volumes": [
+        "solid-0"
+      ]
+    },
+    {
+      "name": "Solid",
+      "volumes": [
+        "solid-1"
+      ]
+    },
+    {
+      "name": "Inlet",
+      "surfaces": [
+        "face-0"
+      ]
+    },
+    {
+      "name": "Outlet",
+      "surfaces": [
+        "face-1"
+      ]
+    },
+    {
+      "name": "Walls",
+      "surfaces": [
+        "face-3",
+        "face-4",
+        "face-5"
+      ]
+    },
+    {
+      "name": "Interface",
+      "surfaces": [
+        "face-2",
+        "face-9"
+      ]
+    },
+    {
+      "name": "Base",
+      "surfaces": [
+        "face-8"
+      ]
+    }
+  ],
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "conjugateHeatTransfer",
+    "source": "generated/conjugate-channel/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": null,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "ConvectionDiffusionApplication",
+      "FluidDynamicsApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Fluid",
+        "lawId": "newtonian_3d",
+        "law": "Newtonian3DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1.2
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.000018
+          },
+          {
+            "id": "CONDUCTIVITY",
+            "label": "Thermal conductivity [W/(m·K)]",
+            "unit": "W/(m·K)",
+            "required": false,
+            "status": "provided",
+            "value": 0.026
+          },
+          {
+            "id": "SPECIFIC_HEAT",
+            "label": "Specific heat [J/(kg·K)]",
+            "unit": "J/(kg·K)",
+            "required": false,
+            "status": "provided",
+            "value": 1005
+          }
+        ]
+      },
+      {
+        "smpPath": "Solid",
+        "lawId": "solid_thermal",
+        "law": "solid_thermal",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 2700
+          },
+          {
+            "id": "CONDUCTIVITY",
+            "label": "Conductivity [W/(m·K)]",
+            "unit": "W/(m·K)",
+            "required": false,
+            "status": "provided",
+            "value": 180
+          },
+          {
+            "id": "SPECIFIC_HEAT",
+            "label": "Specific heat [J/(kg·K)]",
+            "unit": "J/(kg·K)",
+            "required": false,
+            "status": "provided",
+            "value": 900
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "conjugateHeatTransfer",
+      "values": {
+        "problem": {
+          "strategy": "monolithic",
+          "elementType": "qsvms",
+          "timeIntegrated": false,
+          "ficBeta": 0.8,
+          "soundVelocity": 1000000000000,
+          "nonNewtonian": false,
+          "powerLawK": 0.000001,
+          "powerLawN": 1,
+          "yieldStress": 0,
+          "regularization": 100,
+          "forceSteadyState": false,
+          "timeOrder": 2,
+          "useSlipConditions": true,
+          "considerPeriodic": false,
+          "timeScheme": "bossak",
+          "bossakAlpha": -0.3,
+          "oss": false,
+          "dynamicTau": 1,
+          "timeStepMode": "fixed",
+          "startTime": 0,
+          "timeStep": 0.02,
+          "courantTarget": 1,
+          "minDeltaTime": 0.0001,
+          "maxDeltaTime": 0.1,
+          "endTime": 60,
+          "maxIterations": 10,
+          "relVelTol": 0.001,
+          "absVelTol": 0.00001,
+          "relPresTol": 0.001,
+          "absPresTol": 0.00001,
+          "velocityTolerance": 0.001,
+          "maxVelocityIterations": 4,
+          "predictorCorrector": false,
+          "pressureTolerance": 0.001,
+          "maxPressureIterations": 4,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1,
+          "computeReactions": false,
+          "gravityVector": [
+            0,
+            0,
+            0
+          ],
+          "ambientTemperature": 293.15,
+          "chtMaxIteration": 10,
+          "chtTolerance": 0.00001
+        },
+        "thermal": {
+          "t_analysisType": "linear",
+          "t_convergenceCriterion": "residual_criterion",
+          "t_residualRelTol": 0.00001,
+          "t_residualAbsTol": 1e-7,
+          "t_temperatureRelTol": 0.00001,
+          "t_temperatureAbsTol": 1e-7,
+          "t_maxIteration": 10,
+          "t_lineSearch": false,
+          "t_linearSolver": "automatic",
+          "t_linearMaxIteration": 200,
+          "t_linearTolerance": 1e-7,
+          "t_preconditioner": "none",
+          "t_computeReactions": false,
+          "t_bodyHeat": 0
+        },
+        "solid": {
+          "s_analysisType": "linear",
+          "s_convergenceCriterion": "residual_criterion",
+          "s_residualRelTol": 0.00001,
+          "s_residualAbsTol": 1e-7,
+          "s_temperatureRelTol": 0.00001,
+          "s_temperatureAbsTol": 1e-7,
+          "s_maxIteration": 10,
+          "s_lineSearch": false,
+          "s_linearSolver": "automatic",
+          "s_linearMaxIteration": 200,
+          "s_linearTolerance": 1e-7,
+          "s_preconditioner": "none",
+          "s_computeReactions": false
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Fluid",
+          "values": {}
+        },
+        {
+          "conditionId": "inlet",
+          "smpPath": "Inlet",
+          "values": {
+            "modulus": 0.1,
+            "direction": "x"
+          }
+        },
+        {
+          "conditionId": "outlet",
+          "smpPath": "Outlet",
+          "values": {
+            "value": 0
+          }
+        },
+        {
+          "conditionId": "slip",
+          "smpPath": "Walls",
+          "values": {}
+        },
+        {
+          "conditionId": "fluidThermalInterface",
+          "smpPath": "Interface",
+          "values": {}
+        },
+        {
+          "conditionId": "t_temperature",
+          "smpPath": "Inlet",
+          "values": {
+            "value": 300
+          }
+        },
+        {
+          "conditionId": "initialTemperature",
+          "smpPath": "Fluid",
+          "values": {
+            "value": 300
+          }
+        },
+        {
+          "conditionId": "t_initialTemperature",
+          "smpPath": "Fluid",
+          "values": {
+            "value": 300
+          }
+        },
+        {
+          "conditionId": "s_parts",
+          "smpPath": "Solid",
+          "values": {}
+        },
+        {
+          "conditionId": "solidThermalInterface",
+          "smpPath": "Interface",
+          "values": {}
+        },
+        {
+          "conditionId": "s_temperature",
+          "smpPath": "Base",
+          "values": {
+            "value": 350
+          }
+        },
+        {
+          "conditionId": "s_initialTemperature",
+          "smpPath": "Solid",
+          "values": {
+            "value": 300
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Fluid",
+          "lawId": "newtonian_3d",
+          "values": {
+            "DENSITY": 1.2,
+            "DYNAMIC_VISCOSITY": 0.000018,
+            "CONDUCTIVITY": 0.026,
+            "SPECIFIC_HEAT": 1005
+          }
+        },
+        {
+          "smpPath": "Solid",
+          "lawId": "solid_thermal",
+          "values": {
+            "DENSITY": 2700,
+            "CONDUCTIVITY": 180,
+            "SPECIFIC_HEAT": 900
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "VELOCITY",
+          "PRESSURE",
+          "TEMPERATURE"
+        ]
+      }
+    }
+  }
+}

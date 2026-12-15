@@ -343,6 +343,47 @@ try {
           { name: 'Load', lines: load },
           { name: 'Hole', lines: hole, meshSize: 0.5 },
         ];
+      } else if (c.cht) {
+        // Two stacked boxes: air channel over a heated solid slab. Classify
+        // faces by centre (fluid inlet/outlet/interface/walls, solid
+        // interface/base); the two interface faces share one Part name and
+        // the generator splits it per domain.
+        const { widthMm: W, fluidHeightMm: Hf, solidHeightMm: Hs } = c.cht;
+        const chtSolids = inventory.solids ?? [];
+        if (chtSolids.length !== 2) throw Error(`CHT needs two solids, found ${chtSolids.length}`);
+        const at = (v, t) => Math.abs(v - t) < 1e-6;
+        const faces = [];
+        for (const s of chtSolids) for (const id of s.faceIds ?? []) {
+          const info = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          faces.push({ id, solid: s.id, center: info.center });
+        }
+        const fluidSolid = chtSolids.find(s => faces.some(f => f.solid === s.id && at(f.center[1], Hf)))?.id;
+        const solidSolid = chtSolids.find(s => s.id !== fluidSolid)?.id;
+        const inlet = [], outlet = [], walls = [], base = [];
+        let fluidInterface = null, solidInterface = null;
+        for (const f of faces) {
+          const [x, y] = f.center;
+          if (f.solid === fluidSolid) {
+            if (at(x, 0)) inlet.push(f.id);
+            else if (at(x, W)) outlet.push(f.id);
+            else if (at(y, 0)) fluidInterface = f.id;
+            else walls.push(f.id);
+          } else {
+            if (at(y, 0)) solidInterface = f.id;
+            else if (at(y, -Hs)) base.push(f.id);
+          }
+        }
+        if (!fluidSolid || !solidSolid || !fluidInterface || !solidInterface || inlet.length !== 1 || outlet.length !== 1 || base.length !== 1)
+          throw Error('Unexpected CHT boundary topology');
+        parts = [
+          { name: 'Fluid', volumes: [fluidSolid] },
+          { name: 'Solid', volumes: [solidSolid] },
+          { name: 'Inlet', surfaces: inlet },
+          { name: 'Outlet', surfaces: outlet },
+          { name: 'Walls', surfaces: walls },
+          { name: 'Interface', surfaces: [fluidInterface, solidInterface] },
+          { name: 'Base', surfaces: base },
+        ];
       } else if (c.cavity) {
         // Square cavity face: classify the four edges by centre (hot left,
         // cold right, adiabatic top/bottom walls).

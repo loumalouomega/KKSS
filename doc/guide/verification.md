@@ -16,6 +16,16 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | buoyancy-cavity | `wall_heat_balance_relative` | 0.01651956 | ≤ 0.15 | 10.4.3 | 1988 nodes / 3802 cells |
 | buoyancy-cavity | `temperature_overshoot_K` | 0.00001 | ≤ 2 | 10.4.3 | 1988 nodes / 3802 cells |
 | buoyancy-cavity | `max_velocity_m_per_s` | 0.1043642 | ≥ 0.01 | 10.4.3 | 1988 nodes / 3802 cells |
+| conjugate-channel | `coupling_unconverged_steps` | 0 | ≤ 0 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `nan_coupling_residuals` | 0 | ≤ 0 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `fluid_nonconvergences` | 0 | ≤ 0 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `fluid_temperature_undershoot_K` | 6.45145 | ≤ 8 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `fluid_max_temperature_K` | 329.1234 | ≥ 320 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `solid_min_temperature_K` | 328.461 | ≥ 300 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `solid_temperature_overshoot_K` | 0 | ≤ 0.5 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `mass_flux_imbalance_relative` | 0 | ≤ 0.02 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `inlet_reynolds_number` | 1000 | ≤ 2300 | 10.4.3 | 2481 nodes / 9744 cells |
+| conjugate-channel | `outlet_bulk_rise_K` | 2.648993 | ≥ 0.5 | 10.4.3 | 2481 nodes / 9744 cells |
 | cosim | `inlet_velocity_error_m_per_s` | 0 | ≤ 0.000001 | 10.4.3 | 561 nodes / 1436 cells |
 | cosim | `outlet_pressure_error_Pa` | 0 | ≤ 0.000001 | 10.4.3 | 561 nodes / 1436 cells |
 | cosim | `inlet_face_mean_m_per_s` | 0.01 | ≤ 0.02 | 10.4.3 | 561 nodes / 1436 cells |
