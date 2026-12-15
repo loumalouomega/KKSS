@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
 import { DISPLAY_UNITS, UNIT_LABELS } from "../cad/src/lengthUnits";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
@@ -19,6 +19,26 @@ describe("export dialog defaults", () => {
     expect(choices.map((c) => c.unit)).toEqual([...DISPLAY_UNITS]);
     expect(choices[0]).toEqual({ unit: "mm", label: "Native (mm) — no conversion" });
     for (const c of choices.slice(1)) expect(c.label).toBe(UNIT_LABELS[c.unit]);
+  });
+});
+
+describe("blank model decisions", () => {
+  it("defaults beside the document, else the effective root, else a bare name", () => {
+    expect(blankModelDefaultPath(join("models"), join("root"))).toBe(join("models", "untitled.brep"));
+    expect(blankModelDefaultPath(undefined, join("root"))).toBe(join("root", "untitled.brep"));
+    expect(blankModelDefaultPath(undefined, undefined)).toBe("untitled.brep");
+  });
+
+  it("routes only occt/brep destinations, naming the offender otherwise", () => {
+    expect(blankModelRouteRefusal({ strategy: "occt", format: "brep" }, join("x", "untitled.brep"))).toBeNull();
+    expect(blankModelRouteRefusal({ strategy: "occt", format: "step" }, join("x", "a.step"))).toContain('"a.step"');
+    expect(blankModelRouteRefusal({ strategy: "three", format: "stl" }, join("x", "a.stl"))).toContain('"a.stl"');
+    expect(blankModelRouteRefusal(undefined, join("x", "a.txt"))).toContain('"a.txt"');
+  });
+
+  it("refuses an existing destination by name and keeps the created wording stable", () => {
+    expect(blankModelExistsMessage(join("x", "untitled.brep"))).toContain('"untitled.brep" already exists');
+    expect(BLANK_MODEL_CREATED_MESSAGE).toContain(".edits.json sidecar beside it");
   });
 });
 

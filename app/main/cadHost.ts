@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { baseStemOf, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4170,9 +4170,8 @@ export class CadHost {
       // With no open document, fall back to the project root rather than a bare
       // relative name — that would resolve against the process cwd, which is
       // arbitrary in a packaged app.
-      const defaultDir = this.doc ? path.dirname(this.doc.path) : projectRoot.effective();
       const destPath = await showSaveDialog({
-        defaultPath: defaultDir ? path.join(defaultDir, "untitled.brep") : "untitled.brep",
+        defaultPath: blankModelDefaultPath(this.doc ? path.dirname(this.doc.path) : undefined, projectRoot.effective()),
         filters: [{ name: "CAD (B-rep)", extensions: ["brep"] }],
       });
       if (!destPath) return;
@@ -4180,12 +4179,9 @@ export class CadHost {
       // The dialog's filter is advisory on some platforms, so verify the
       // extension actually routes — the same cross-check, and the same
       // reasoning, as loadPreprocessDialog's.
-      const route = routeFile(destPath);
-      if (!route || route.strategy !== "occt" || route.format !== "brep") {
-        this.post({
-          type: "error",
-          message: `A blank model must be created as a .brep file — "${path.basename(destPath)}" is not one.`,
-        });
+      const routeRefusal = blankModelRouteRefusal(routeFile(destPath), destPath);
+      if (routeRefusal) {
+        this.post({ type: "error", message: routeRefusal });
         return;
       }
 
@@ -4199,12 +4195,7 @@ export class CadHost {
           .then(() => true)
           .catch(() => false)
       ) {
-        this.post({
-          type: "error",
-          message:
-            `"${path.basename(destPath)}" already exists. New Blank Model only creates new ` +
-            `files — use File ▸ Open… to open the existing one.`,
-        });
+        this.post({ type: "error", message: blankModelExistsMessage(destPath) });
         return;
       }
 
@@ -4214,13 +4205,7 @@ export class CadHost {
       await fs.writeFile(destPath, built.bytes);
       allowRoot(path.dirname(destPath));
 
-      this.post({
-        type: "status",
-        text:
-          "Blank model created — build it with the Edits panel. Your geometry lives in the " +
-          ".edits.json sidecar beside it, so keep the pair together, or use File ▸ Export… / " +
-          "Save Preprocess… to produce a standalone file.",
-      });
+      this.post({ type: "status", text: BLANK_MODEL_CREATED_MESSAGE });
       this.hooks.onOpenRequest(destPath);
     } catch (err) {
       this.post({ type: "error", message: `New blank model failed: ${(err as Error).message}` });

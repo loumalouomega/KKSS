@@ -143,6 +143,35 @@ export function meshSweepResultMessage(
   };
 }
 
+/**
+ * New Blank Model dialog decisions (provider.newBlankModelDialog): the
+ * default path (beside the current document, else the effective project
+ * root, else a bare name), the route cross-check (the dialog filter is
+ * advisory on some platforms), and the refuse-to-overwrite message —
+ * blanking an existing model would leave its own `.edits.json` replaying
+ * against an empty base, so it refuses and names the fix.
+ */
+export function blankModelDefaultPath(docDir: string | undefined, effectiveRoot: string | undefined): string {
+  const dir = docDir ?? effectiveRoot;
+  return dir ? path.join(dir, "untitled.brep") : "untitled.brep";
+}
+
+export function blankModelRouteRefusal(route: { strategy: string; format: string } | undefined, destPath: string): string | null {
+  if (!route || route.strategy !== "occt" || route.format !== "brep") {
+    return `A blank model must be created as a .brep file — "${path.basename(destPath)}" is not one.`;
+  }
+  return null;
+}
+
+export function blankModelExistsMessage(destPath: string): string {
+  return `"${path.basename(destPath)}" already exists. New Blank Model only creates new files — use File ▸ Open… to open the existing one.`;
+}
+
+export const BLANK_MODEL_CREATED_MESSAGE =
+  "Blank model created — build it with the Edits panel. Your geometry lives in the " +
+  ".edits.json sidecar beside it, so keep the pair together, or use File ▸ Export… / " +
+  "Save Preprocess… to produce a standalone file.";
+
 /** Default remesh save path: `<stem>-remeshed.med` beside the source. */
 export function remeshDefaultPath(docPath: string): string {
   return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-remeshed.med`);
