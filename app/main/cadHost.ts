@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3896,45 +3896,24 @@ export class CadHost {
    * posts an explanatory error rather than writing an empty file.
    */
   private async handleDecomposeExport(modelPath: string, route: FileRoute): Promise<void> {
-    const refusal = primitiveExportRefusal(route, "export");
-    if (refusal) {
-      this.post({ type: "error", message: refusal });
-      return;
-    }
-    const picked = await showQuickPick(promoteFormatChoices(), { placeHolder: "Export recognized primitives as…" });
-    if (!picked) return;
-    const unit = await this.pickExportUnit();
-
-    await this.promptSaveAndWrite(
-      modelPath,
-      EXPORT_EXTENSION[picked.format],
-      EXPORT_LABEL[picked.format],
-      async () => {
+    await runDecomposeExport({
+      pickFormat: async () => (await showQuickPick(promoteFormatChoices(), { placeHolder: "Export recognized primitives as…" })) ?? undefined,
+      pickUnit: () => this.pickExportUnit(),
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(modelPath, ext, filterLabel, getBytes),
+      recognizeAndEmit: async () => {
         const scadWarnings: string[] = [];
         const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
         for (const w of scadWarnings) this.post({ type: "status", text: w });
         const report = await cadCompute.recognizePrimitives(
-          this.runtimePath,
-          src.bytes,
-          src.format as OcctSourceFormat,
+          this.runtimePath, src.bytes, src.format as OcctSourceFormat,
           replayTail(this.effectiveEdits(), this.currentBakedThrough)
         );
-        const emission = emitPrimitiveOps(report, {
-          existingVariableNames: this.currentVariables.map((v) => v.name),
-        });
-        if (emission.ops.length === 0) {
-          throw new Error("No primitives recognized — nothing to export.");
-        }
-        const build = await cadCompute.buildPrimitivesFile(
-          this.runtimePath,
-          emission.ops,
-          picked.format,
-          unit
-        );
-        for (const w of [...emission.warnings, ...build.warnings]) this.post({ type: "status", text: w });
-        return build.bytes;
-      }
-    );
+        return emitPrimitiveOps(report, { existingVariableNames: this.currentVariables.map((v) => v.name) });
+      },
+      buildPrimitivesFile: (ops, format, unit) => cadCompute.buildPrimitivesFile(this.runtimePath, ops, format, unit),
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { route });
   }
 
   /**
@@ -3948,41 +3927,28 @@ export class CadHost {
    */
   private async handleDecomposeSaveMacro(modelPath: string, route: FileRoute): Promise<void> {
     try {
-      const refusal = primitiveExportRefusal(route, "macros");
-      if (refusal) throw new Error(refusal);
-      const scadWarnings: string[] = [];
-      const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
-      for (const w of scadWarnings) this.post({ type: "status", text: w });
-      const report = await cadCompute.recognizePrimitives(
-        this.runtimePath,
-        src.bytes,
-        src.format as OcctSourceFormat,
-        replayTail(this.effectiveEdits(), this.currentBakedThrough)
-      );
-      const emission = emitPrimitiveOps(report, {
-        existingVariableNames: this.currentVariables.map((v) => v.name),
-      });
-      if (emission.ops.length === 0) {
-        throw new Error("No primitives recognized — nothing to save.");
-      }
-      const name = await showInputBox({
-        title: "Save primitives as macro",
-        prompt: primitiveMacroNamePrompt(emission.ops.length, emission.variables.length),
-        placeHolder: "recognized-primitives",
-      });
-      if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
-      const trimmed = name.trim();
-      const scriptDoc: Record<string, unknown> = primitiveMacroScriptDoc(emission.variables, emission.ops);
-      const probe = compileParametricScript(scriptDoc, {});
-      if (probe.ops.length === 0) {
-        throw new Error(primitiveMacroProbeRefusal(trimmed));
-      }
-      const library = await readMacros(modelPath);
-      const existed = Object.prototype.hasOwnProperty.call(library, trimmed);
-      library[trimmed] = { name: trimmed, script: scriptDoc };
-      await writeMacros(modelPath, library);
-      await this.sendMacros();
-      this.post({ type: "status", text: savedMacroMessage(trimmed, existed) });
+      await runDecomposeSaveMacro({
+      recognizeAndEmit: async () => {
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const report = await cadCompute.recognizePrimitives(
+          this.runtimePath, src.bytes, src.format as OcctSourceFormat,
+          replayTail(this.effectiveEdits(), this.currentBakedThrough)
+        );
+        return emitPrimitiveOps(report, { existingVariableNames: this.currentVariables.map((v) => v.name) });
+      },
+        promptName: (opsCount, variablesCount) => showInputBox({
+          title: "Save primitives as macro",
+          prompt: primitiveMacroNamePrompt(opsCount, variablesCount),
+          placeHolder: "recognized-primitives",
+        }),
+        readLibrary: () => readMacros(modelPath),
+        writeLibrary: (library) => writeMacros(modelPath, library),
+        refresh: () => this.sendMacros(),
+        postStatus: (text) => this.post({ type: "status", text }),
+        postError: (message) => this.post({ type: "error", message }),
+      }, { route });
     } catch (err) {
       this.post({ type: "error", message: (err as Error).message });
     }

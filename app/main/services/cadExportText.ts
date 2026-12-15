@@ -49,6 +49,7 @@ export interface MeshioOpsStepReport {
 import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
+import type { PrimitiveEmission } from "../../../cad/src/primitiveEmit";
 import type { BrepHealthReport } from "../../../cad/src/brepHealthReport";
 import type { PassageAnalysisResult } from "../../../cad/src/passageAnalysisHost";
 import { SIZE_MAX_SENTINEL } from "../../../cad/src/meshOptions";
@@ -1306,6 +1307,97 @@ export async function runRemeshJobBody(
   deps.post(remeshResultMessage(args.requestId, result, args.savePath, [...warnings, ...result.warnings, ...rebound.warnings]));
 }
 
+
+export const DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE = "No primitives recognized — nothing to export.";
+export const DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE = "No primitives recognized — nothing to save.";
+
+/** Effects of the decompose-file export, injected (cadHost owns dialogs + recognition). */
+export interface DecomposeExportDeps {
+  pickFormat: () => Promise<{ format: Extract<CadFormat, "step" | "iges" | "brep"> } | undefined>;
+  pickUnit: () => Promise<DisplayUnit>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  recognizeAndEmit: () => Promise<PrimitiveEmission>;
+  buildPrimitivesFile: (ops: EditOp[], format: Extract<CadFormat, "step" | "iges" | "brep">, unit: DisplayUnit) => Promise<{ bytes: Uint8Array; warnings: string[] }>;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * Primitives panel, export variant (extracted from cadHost's handle*): a
+ * ONE-SHOT export — recognize each solid, emit parametric creation ops,
+ * write a brand-new STEP/IGES/BREP the user opens separately. Emission is
+ * computed fresh here, never trusting a client snapshot; zero recognized
+ * solids refuses rather than writing an empty file.
+ */
+export async function runDecomposeExport(
+  deps: DecomposeExportDeps,
+  args: { route: FileRoute },
+): Promise<void> {
+  const refusal = primitiveExportRefusal(args.route, "export");
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const picked = await deps.pickFormat();
+  if (!picked) return;
+  const unit = await deps.pickUnit();
+  await deps.promptSaveAndWrite(EXPORT_EXTENSION[picked.format], EXPORT_LABEL[picked.format], async () => {
+    const emission = await deps.recognizeAndEmit();
+    if (emission.ops.length === 0) {
+      throw new Error(DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE);
+    }
+    const build = await deps.buildPrimitivesFile(emission.ops, picked.format, unit);
+    for (const w of [...emission.warnings, ...build.warnings]) deps.postStatus(w);
+    return build.bytes;
+  });
+}
+
+/** Effects of the decompose save-macro variant, injected. */
+export interface DecomposeSaveMacroDeps {
+  recognizeAndEmit: () => Promise<PrimitiveEmission>;
+  promptName: (opsCount: number, variablesCount: number) => Promise<string | undefined>;
+  readLibrary: () => Promise<ScriptLibrary>;
+  writeLibrary: (library: ScriptLibrary) => Promise<void>;
+  refresh: () => Promise<void>;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * Primitives panel, save-macro variant (extracted from cadHost's handle*):
+ * the same emission saved as a reusable parameterized macro into the
+ * folder library (the file macroSaveCurrent writes, so it is runnable by
+ * an agent and vice versa). The emitted script is dry-compiled against its
+ * own declared defaults before saving — a broken macro never enters the
+ * library silently. The caller posts the prefixed error on throw.
+ */
+export async function runDecomposeSaveMacro(
+  deps: DecomposeSaveMacroDeps,
+  args: { route: FileRoute },
+): Promise<void> {
+  const refusal = primitiveExportRefusal(args.route, "macros");
+  if (refusal) throw new Error(refusal);
+  const emission = await deps.recognizeAndEmit();
+  if (emission.ops.length === 0) {
+    throw new Error(DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE);
+  }
+  const name = await deps.promptName(emission.ops.length, emission.variables.length);
+  if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
+  const trimmed = name.trim();
+  const scriptDoc: Record<string, unknown> = primitiveMacroScriptDoc(emission.variables, emission.ops);
+  const probe = compileParametricScript(scriptDoc, {});
+  if (probe.ops.length === 0) {
+    throw new Error(primitiveMacroProbeRefusal(trimmed));
+  }
+  const library = await deps.readLibrary();
+  const existed = Object.prototype.hasOwnProperty.call(library, trimmed);
+  library[trimmed] = { name: trimmed, script: scriptDoc };
+  await deps.writeLibrary(library);
+  await deps.refresh();
+  deps.postStatus(savedMacroMessage(trimmed, existed));
+}
 
 /** Panel handlers live in cadPanels.ts (split at the module-size ceiling). */
 export * from "./cadPanels";
