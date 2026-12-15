@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -258,6 +258,26 @@ describe("loadMeshBytesMessage", () => {
     expect(msg.meshConstraints?.summary).toBe([mdpaConstraintSummary(links), "n1", "note-x"].join(" · "));
     expect(msg.meshConstraints?.constraintCount).toBe(3);
     expect(msg.meshConstraints?.variables).toEqual(["DISPLACEMENT"]);
+  });
+});
+
+describe("auto-create Parts gates", () => {
+  it("colour groups: needs a non-empty group list, an edit-free tail, and no session Parts", () => {
+    const groups = [{ color: [1, 0, 0] }];
+    expect(shouldConsiderCsgColorParts(groups, 0, 0)).toBe(true);
+    expect(shouldConsiderCsgColorParts(undefined, 0, 0)).toBe(false);
+    expect(shouldConsiderCsgColorParts([], 0, 0)).toBe(false);
+    expect(shouldConsiderCsgColorParts(groups, 1, 0)).toBe(false);
+    expect(shouldConsiderCsgColorParts(groups, 0, 2)).toBe(false);
+  });
+
+  it("STEP layer facts: needs solids or faces, an edit-free tail, and no session Parts", () => {
+    expect(shouldConsiderStepLayerParts({ solids: [{}], faces: [] }, 0, 0)).toBe(true);
+    expect(shouldConsiderStepLayerParts({ solids: [], faces: [{}] }, 0, 0)).toBe(true);
+    expect(shouldConsiderStepLayerParts({ solids: [], faces: [] }, 0, 0)).toBe(false);
+    expect(shouldConsiderStepLayerParts(null, 0, 0)).toBe(false);
+    expect(shouldConsiderStepLayerParts({ solids: [{}], faces: [] }, 3, 0)).toBe(false);
+    expect(shouldConsiderStepLayerParts({ solids: [{}], faces: [] }, 0, 1)).toBe(false);
   });
 });
 

@@ -349,6 +349,30 @@ export function loadMeshBytesMessage(args: {
   };
 }
 
+/**
+ * Auto-create-Parts gates (provider.autoCreateCsgColorParts /
+ * autoCreateStepLayerParts), the session-side half: only with an
+ * edit-free replay tail (colours/facts name base shapes a replayed op
+ * could renumber) and no Parts yet in session (the host then also checks
+ * the on-disk sidecar before creating). Input presence is the caller's
+ * first check, folded in here for the two shapes separately.
+ */
+export function shouldConsiderCsgColorParts(
+  groups: readonly unknown[] | undefined,
+  tailLength: number,
+  sessionPartsCount: number,
+): boolean {
+  return !!groups && groups.length > 0 && tailLength === 0 && sessionPartsCount === 0;
+}
+
+export function shouldConsiderStepLayerParts(
+  report: { solids: unknown[]; faces: unknown[] } | null | undefined,
+  tailLength: number,
+  sessionPartsCount: number,
+): boolean {
+  return !!report && (report.solids.length > 0 || report.faces.length > 0) && tailLength === 0 && sessionPartsCount === 0;
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;

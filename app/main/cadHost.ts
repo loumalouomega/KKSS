@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1235,8 +1235,8 @@ export class CadHost {
     const doc = this.doc;
     if (!groups || groups.length === 0 || !doc) return;
     try {
-      if (replayTail(this.effectiveEdits(), this.currentBakedThrough).length > 0) return;
-      if (this.currentParts.length > 0 || (await readParts(doc.path)).length > 0) return;
+      if (!shouldConsiderCsgColorParts(groups, replayTail(this.effectiveEdits(), this.currentBakedThrough).length, this.currentParts.length)) return;
+      if ((await readParts(doc.path)).length > 0) return;
       const parts = buildPartsFromCsgColors(groups);
       if (parts.length === 0) return;
       this.currentParts = parts;
@@ -1262,8 +1262,8 @@ export class CadHost {
     const doc = this.doc;
     if (!report || (report.solids.length === 0 && report.faces.length === 0) || !doc) return;
     try {
-      if (replayTail(this.effectiveEdits(), this.currentBakedThrough).length > 0) return;
-      if (this.currentParts.length > 0 || (await readParts(doc.path)).length > 0) return;
+      if (!shouldConsiderStepLayerParts(report, replayTail(this.effectiveEdits(), this.currentBakedThrough).length, this.currentParts.length)) return;
+      if ((await readParts(doc.path)).length > 0) return;
       const { parts, warnings } = buildPartsFromXcafFacts(report, PALETTE);
       if (parts.length === 0) return;
       this.currentParts = parts;
