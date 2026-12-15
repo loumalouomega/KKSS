@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3636,96 +3636,32 @@ export class CadHost {
    * Pinned annotations are baked in via `dimensionDrawings`.
    */
   private async handleExportSheet(modelPath: string, route: FileRoute): Promise<void> {
-    const refusal = drawingSheetRefusal(route);
-    if (refusal) {
-      this.post({ type: "error", message: refusal });
-      return;
-    }
-
-    const formatPick = await showQuickPick(drawingSheetFormatChoices(), { placeHolder: "Drawing sheet format…" });
-    if (!formatPick) return;
-
-    const paperPick = await showQuickPick(drawingPaperChoices(PAPER_SIZES), { placeHolder: "Paper size…" });
-    if (!paperPick) return;
-
-    const format = formatPick.format;
-    const name = path.basename(modelPath);
-    // cad 4.0.0's named section views (roadmap item 37a): one section per
-    // export through native picks — parent view, cutting-plane axis and
-    // offset. Sections cannot combine with a layer filter (the kernel
-    // refuses), so choosing one skips the layer pick below.
-    let sheetSections: SheetSectionSpec[] | undefined;
-    const sectionPick = await showQuickPick(drawingSectionChoices(), { placeHolder: "Section views…" });
-    if (!sectionPick) return;
-    if (sectionPick.section) {
-      const parentPick = await showQuickPick(drawingSectionParentChoices(), { placeHolder: "Section parent view…" });
-      if (!parentPick) return;
-      const axisPick = await showQuickPick(drawingSectionAxisChoices(), { placeHolder: "Section plane…" });
-      if (!axisPick) return;
-      const offsetText = await showInputBox({
+    await runExportSheet({
+      pickFormat: async () => (await showQuickPick(drawingSheetFormatChoices(), { placeHolder: "Drawing sheet format…" })) ?? undefined,
+      pickPaper: async () => (await showQuickPick(drawingPaperChoices(PAPER_SIZES), { placeHolder: "Paper size…" })) ?? undefined,
+      pickSectionChoice: async () => (await showQuickPick(drawingSectionChoices(), { placeHolder: "Section views…" })) ?? undefined,
+      pickSectionParent: async () =>
+        (await showQuickPick(drawingSectionParentChoices(), { placeHolder: "Section parent view…" })) ?? undefined,
+      pickSectionAxis: async () =>
+        (await showQuickPick(drawingSectionAxisChoices(), { placeHolder: "Section plane…" })) ?? undefined,
+      promptOffset: () => showInputBox({
         prompt: "Offset of the cutting plane along its normal, in model units (mm for STEP)",
         value: "0",
-      });
-      if (offsetText === undefined) return;
-      const offset = parseSectionOffset(offsetText);
-      if (offset === null) {
-        this.post({ type: "error", message: sectionOffsetRefusal(offsetText) });
-        return;
-      }
-      const labelText = await showInputBox({ prompt: "Section label", value: "A" });
-      if (labelText === undefined) return;
-      sheetSections = sheetSectionOf({ labelText, view: parentPick.view, normal: axisPick.normal, offset });
-      this.post({ type: "status", text: "Section views cannot combine with a layer filter — drawing unfiltered." });
-    }
-    // Drawing sheets resolve the layer filter from the sheet form's layer
-    // checkboxes upstream; KKSS's sheet flow has no such form, so offer the
-    // same All/Visible/Named pick as the silhouette path.
-    const sheetLayerFilter = sheetSections ? undefined : await this.pickLayersFilter(route);
-    if (sheetLayerFilter === null) return;
-    // cad 3.28.0's hole callouts need the B-rep's cylindrical faces, so the
-    // quick-pick is B-rep only (mesh sources keep the plain sheet path).
-    const holePick =
-      route.strategy === "occt"
-        ? await showQuickPick(holeCalloutChoices(), { placeHolder: "Hole callouts…" })
-        : undefined;
-    if (route.strategy === "occt" && !holePick) return;
-    await this.promptSaveAndWrite(
-      modelPath,
-      format,
-      format === "dxf" ? "DXF Drawing" : "SVG Drawing",
-      async () => {
-        const scadWarnings: string[] = [];
-        const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
-        for (const w of scadWarnings) this.post({ type: "status", text: w });
-        const bytes = src.bytes;
-        const source: CompareSource =
-          route.strategy === "occt"
-            ? {
-                kind: "brep",
-                bytes,
-                format: src.format as OcctSourceFormat,
-                ops: replayTail(this.effectiveEdits(), this.currentBakedThrough),
-              }
-            : route.format === "gltf"
-              ? { kind: "gltf", bytes, externalBuffers: await this.gltfBuffers("gltf", bytes) }
-              : { kind: route.format as "stl" | "obj" | "ply", bytes };
-        const views = drawingSheetViews();
-        const result = await cadCompute.exportDrawingSheet(this.runtimePath, source, drawingSheetOptionsOf({
-          views,
-          format,
-          paper: paperPick.paper,
-          annotations: this.currentAnnotations,
-          layerFilter: sheetLayerFilter,
-          sections: sheetSections,
-          holeCallouts: holePick?.holeCallouts,
-          title: name,
-          date: new Date().toISOString().slice(0, 10),
-        }));
-        for (const warning of result.warnings) this.post({ type: "status", text: warning });
-        this.post({ type: "status", text: drawingSheetStatusText(result) });
-        return Buffer.from(result.content, "utf8");
-      }
-    );
+      }),
+      promptLabel: () => showInputBox({ prompt: "Section label", value: "A" }),
+      pickLayersFilter: (r) => this.pickLayersFilter(r),
+      pickHoleCallouts: async () =>
+        (await showQuickPick(holeCalloutChoices(), { placeHolder: "Hole callouts…" })) ?? undefined,
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(modelPath, ext, filterLabel, getBytes),
+      readOcctSource: (warnings) => this.readOcctSource(modelPath, route.format, warnings),
+      tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+      gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
+      exportDrawingSheet: (source, options) => cadCompute.exportDrawingSheet(this.runtimePath, source, options),
+      annotations: () => this.currentAnnotations,
+      today: () => new Date().toISOString().slice(0, 10),
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { modelPath, route });
   }
 
   /** Mesh Health ▸ Promote to B-rep (provider.handlePromoteToBrep). */

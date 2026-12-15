@@ -50,7 +50,7 @@ import type { BomRow } from "../../../cad/src/bomExport";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
 import type { PrimitiveEmission } from "../../../cad/src/primitiveEmit";
-import type { SvgSilhouetteOptions, SvgSilhouetteResult } from "../../../cad/src/svgSilhouetteHost";
+import type { DrawingSheetResult, SvgSilhouetteOptions, SvgSilhouetteResult } from "../../../cad/src/svgSilhouetteHost";
 import type { BrepHealthReport } from "../../../cad/src/brepHealthReport";
 import type { PassageAnalysisResult } from "../../../cad/src/passageAnalysisHost";
 import { SIZE_MAX_SENTINEL } from "../../../cad/src/meshOptions";
@@ -1448,17 +1448,10 @@ export async function runExportSilhouette(
     const src = await deps.readOcctSource(scadWarnings);
     for (const w of scadWarnings) deps.postStatus(w);
     const bytes = src.bytes;
-    const source: CompareSource =
-      args.route.strategy === "occt"
-        ? {
-            kind: "brep",
-            bytes,
-            format: src.format as Extract<CompareSource, { kind: "brep" }>["format"],
-            ops: deps.tailOps(),
-          }
-        : args.route.format === "gltf"
-          ? { kind: "gltf", bytes, externalBuffers: await deps.gltfBuffers(bytes) }
-          : { kind: args.route.format as "stl" | "obj" | "ply", bytes };
+    const source = compareSourceOf(
+      args.route, bytes, src.format, deps.tailOps(),
+      args.route.format === "gltf" ? await deps.gltfBuffers(bytes) : undefined,
+    );
     const result = await deps.exportSilhouette(source, {
       direction: picked.direction,
       up: picked.up,
@@ -1471,6 +1464,134 @@ export async function runExportSilhouette(
     });
     for (const warning of result.warnings) deps.postStatus(warning);
     return Buffer.from(silhouetteContentOf(result, args.format), "utf8");
+  });
+}
+
+/**
+ * The kernel compare-source for a drawing export: B-rep sources replay the
+ * tail; glTF carries its external buffers; other mesh formats pass through
+ * as their own kind. `external` is resolved by the caller (glTF only).
+ */
+export function compareSourceOf(
+  route: FileRoute,
+  bytes: Uint8Array,
+  srcFormat: string,
+  ops: EditOp[],
+  external?: GltfExternalBuffers,
+): CompareSource {
+  return route.strategy === "occt"
+    ? { kind: "brep", bytes, format: srcFormat as Extract<CompareSource, { kind: "brep" }>["format"], ops }
+    : route.format === "gltf"
+      ? { kind: "gltf", bytes, externalBuffers: external }
+      : { kind: route.format as "stl" | "obj" | "ply", bytes };
+}
+
+export const SHEET_SECTION_LAYER_NOTE = "Section views cannot combine with a layer filter — drawing unfiltered.";
+
+/** Effects of the drawing-sheet export, injected (cadHost owns the picks). */
+export interface ExportSheetDeps {
+  pickFormat: () => Promise<{ format: "svg" | "dxf" } | undefined>;
+  pickPaper: () => Promise<{ paper: PaperSize } | undefined>;
+  pickSectionChoice: () => Promise<{ section: boolean } | undefined>;
+  pickSectionParent: () => Promise<{ view: "front" | "top" | "right" | "iso-ftr" } | undefined>;
+  pickSectionAxis: () => Promise<{ normal: [number, number, number] } | undefined>;
+  promptOffset: () => Promise<string | undefined>;
+  promptLabel: () => Promise<string | undefined>;
+  pickLayersFilter: (route: FileRoute) => Promise<unknown> | unknown;
+  pickHoleCallouts: () => Promise<{ holeCallouts: boolean } | undefined>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  gltfBuffers: (bytes: Uint8Array) => Promise<GltfExternalBuffers | undefined>;
+  exportDrawingSheet: (source: CompareSource, options: DrawingSheetOptions) => Promise<DrawingSheetResult>;
+  annotations: () => DimensionSource[];
+  today: () => string;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * File ▸ Export Drawing Sheet… (extracted from cadHost's handleExportSheet):
+ * format → paper → optional section (parent/axis/offset/label; sections
+ * skip the layer filter, which the kernel refuses to combine) → hole
+ * callouts (B-rep only) → save prompt → sheet. Deliberately no unit pick
+ * (the scale ratio must stay in real mm). Any dismissed pick writes
+ * nothing.
+ */
+export async function runExportSheet(
+  deps: ExportSheetDeps,
+  args: { modelPath: string; route: FileRoute },
+): Promise<void> {
+  const refusal = drawingSheetRefusal(args.route);
+  if (refusal) {
+    deps.postError(refusal);
+    return;
+  }
+  const formatPick = await deps.pickFormat();
+  if (!formatPick) return;
+  const paperPick = await deps.pickPaper();
+  if (!paperPick) return;
+  const format = formatPick.format;
+  const name = path.basename(args.modelPath);
+  // cad 4.0.0's named section views (roadmap item 37a): one section per
+  // export through native picks — parent view, cutting-plane axis and
+  // offset. Sections cannot combine with a layer filter (the kernel
+  // refuses), so choosing one skips the layer pick below.
+  let sheetSections: SheetSectionSpec[] | undefined;
+  const sectionPick = await deps.pickSectionChoice();
+  if (!sectionPick) return;
+  if (sectionPick.section) {
+    const parentPick = await deps.pickSectionParent();
+    if (!parentPick) return;
+    const axisPick = await deps.pickSectionAxis();
+    if (!axisPick) return;
+    const offsetText = await deps.promptOffset();
+    if (offsetText === undefined) return;
+    const offset = parseSectionOffset(offsetText);
+    if (offset === null) {
+      deps.postError(sectionOffsetRefusal(offsetText));
+      return;
+    }
+    const labelText = await deps.promptLabel();
+    if (labelText === undefined) return;
+    sheetSections = sheetSectionOf({ labelText, view: parentPick.view, normal: axisPick.normal, offset });
+    deps.postStatus(SHEET_SECTION_LAYER_NOTE);
+  }
+  // Drawing sheets resolve the layer filter from the sheet form's layer
+  // checkboxes upstream; KKSS's sheet flow has no such form, so offer the
+  // same All/Visible/Named pick as the silhouette path.
+  const sheetLayerFilter = sheetSections ? undefined : await deps.pickLayersFilter(args.route);
+  if (sheetLayerFilter === null) return;
+  // cad 3.28.0's hole callouts need the B-rep's cylindrical faces, so the
+  // quick-pick is B-rep only (mesh sources keep the plain sheet path).
+  const holePick =
+    args.route.strategy === "occt" ? await deps.pickHoleCallouts() : undefined;
+  if (args.route.strategy === "occt" && !holePick) return;
+  await deps.promptSaveAndWrite(format, format === "dxf" ? "DXF Drawing" : "SVG Drawing", async () => {
+    const scadWarnings: string[] = [];
+    const src = await deps.readOcctSource(scadWarnings);
+    for (const w of scadWarnings) deps.postStatus(w);
+    const bytes = src.bytes;
+    const source = compareSourceOf(
+      args.route, bytes, src.format, deps.tailOps(),
+      args.route.format === "gltf" ? await deps.gltfBuffers(bytes) : undefined,
+    );
+    const result = await deps.exportDrawingSheet(source, drawingSheetOptionsOf({
+      views: drawingSheetViews(),
+      format,
+      paper: paperPick.paper,
+      annotations: deps.annotations(),
+      layerFilter: sheetLayerFilter as LayerDrawSubset[] | undefined,
+      sections: sheetSections,
+      holeCallouts: holePick?.holeCallouts,
+      title: name,
+      date: deps.today(),
+    }));
+    for (const warning of result.warnings) deps.postStatus(warning);
+    deps.postStatus(drawingSheetStatusText(result));
+    return Buffer.from(result.content, "utf8");
   });
 }
 
