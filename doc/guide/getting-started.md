@@ -427,7 +427,7 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 
 ## Keyboard shortcuts
 
-**Help ▸ Keyboard Shortcuts…** lists every accelerator the menu actually runs (generated from the built menu, so it cannot drift from this table) and opens your `keybindings.json` in the user data folder. There you can rebind any listed command — `{"view.toggleChat": "CmdOrCtrl+Alt+L"}` — which takes effect at next launch; unknown commands, duplicates and OS-reserved combinations are reported in that window and ignored, never fatal. Accelerators use Electron's spelling (`CmdOrCtrl`, `Ctrl`, `Alt`, `Shift`, one key or `F1`–`F12`).
+**Help ▸ Keyboard Shortcuts…** lists every accelerator the menu actually runs (generated from the built menu, so it cannot drift from this table), followed by the CAD viewer's single-key shortcuts at their effective bindings (your `cadPreview.keymap` overrides applied); the mesh viewer's keys are not listed there yet because upstream exports no catalogue for them. The window opens your `keybindings.json` in the user data folder. There you can rebind any listed command — `{"view.toggleChat": "CmdOrCtrl+Alt+L"}` — which takes effect at next launch; unknown commands, duplicates and OS-reserved combinations are reported in that window and ignored, never fatal. Accelerators use Electron's spelling (`CmdOrCtrl`, `Ctrl`, `Alt`, `Shift`, one key or `F1`–`F12`).
 
 | Shortcut | Action |
 | --- | --- |

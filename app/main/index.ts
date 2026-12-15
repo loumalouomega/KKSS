@@ -46,6 +46,7 @@ import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
+import { cadViewerRows } from "./services/viewerShortcuts";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -2174,6 +2175,11 @@ app.whenReady().then(() => {
   }
   configureShortcutsWindow(__dirname, {
     getInit: () => ({ rows: [], problems: keybindingProblems, keybindingsPath }),
+    viewerRows: () => {
+      const entry = entryById("cadPreview.keymap");
+      if (!entry?.storeKey) return [];
+      return cadViewerRows(effective(entry, stateStore.get(entry.storeKey)) as Record<string, string>);
+    },
     openKeybindings: () => {
       try {
         if (!fsSync.existsSync(keybindingsPath)) fsSync.writeFileSync(keybindingsPath, "{}\n", "utf8");

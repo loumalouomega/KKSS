@@ -14,6 +14,8 @@ import type { ShortcutsInit, ShortcutsToHost } from "../ipc";
 export interface ShortcutsDeps {
   /** Fresh data at every open (the built menu may have been rebuilt). */
   getInit(): ShortcutsInit;
+  /** Viewer single-key shortcuts (the CAD viewer's keymap-resolved table). */
+  viewerRows(): ShortcutsInit["rows"];
   /** Create keybindings.json when missing and open it in the text editor. */
   openKeybindings(): void;
 }
@@ -48,6 +50,9 @@ function collectRows(): ShortcutsInit["rows"] {
     }
   };
   walk(menu.items, "");
+  try {
+    rows.push(...(deps?.viewerRows() ?? []));
+  } catch { /* a viewer catalogue failure never empties the menu list */ }
   return rows;
 }
 
