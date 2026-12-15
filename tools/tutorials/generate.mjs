@@ -511,7 +511,7 @@ try {
       // Opt-in (the scheduled verification workflow sets it): prove each single-physics check fails on deliberately wrong data.
       // A control that is not detected, or trips a different check, fails the case.
       let controls;
-      if (process.env.KKSS_VERIFY_CONTROLS === '1' && ['structural', 'thermal', 'potential-flow', 'shallow-water', 'fluid', 'buoyancy-cavity', 'conjugate-channel', 'shake-table'].includes(c.id)) {
+      if (process.env.KKSS_VERIFY_CONTROLS === '1' && ['structural', 'thermal', 'potential-flow', 'shallow-water', 'fluid', 'buoyancy-cavity', 'conjugate-channel', 'shake-table', 'rans'].includes(c.id)) {
         controls = [JSON.parse((await exec(python, [path.join(root, 'tools/tutorials/verify.py'), '--controls', c.id, dir], { maxBuffer: 1024 * 1024 })).stdout)];
       }
       const inputs = {};

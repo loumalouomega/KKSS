@@ -165,8 +165,54 @@ def shake(root):
     return d
 
 
+def rans(root):
+    d = case_dir(root, 'rans')
+    width, height, cx, cy, radius, inlet = 2.0, 0.6, 0.5, 0.3, 0.06, 1.0
+    density, viscosity = 1.204, 1.825e-05
+    nu = viscosity / density
+    pts, tris = grid(40, 12, width, height)
+    pts += [[cx + radius * math.cos(2 * math.pi * k / 32), cy + radius * math.sin(2 * math.pi * k / 32), 0.0] for k in range(32)]
+    velocity, pressure = [], []
+    for x, y, _ in pts:
+        if x == 0.0:
+            velocity.append([inlet, 0.0, 0.0])
+        elif math.hypot(x - cx, y - cy) <= radius + 0.0015:
+            velocity.append([0.0, 0.0, 0.0])
+        elif cx + 1.5 * radius <= x <= cx + 5 * radius and abs(y - cy) <= 0.35 * radius:
+            velocity.append([0.9, 0.0, 0.0])
+        else:
+            velocity.append([inlet, 0.0, 0.0])
+        # Linear pressure drop sized so the momentum balance predicts the
+        # synthetic drag (0.18 N/m): (in_p - out_p) * height = 0.3 * 0.6.
+        pressure.append([0.3 * (1 - x / width)])
+    # Shoulder stations: boost the nearest interior node's speed so the
+    # reconstructed y+ lands mid-log-layer (~100) at every station.
+    wall_ids = [i for i, xyz in enumerate(pts) if abs(math.hypot(xyz[0] - cx, xyz[1] - cy) - radius) <= 1e-6]
+    for i in wall_ids:
+        ang = abs(math.degrees(math.atan2(pts[i][1] - cy, pts[i][0] - cx)))
+        if not 45 < ang < 135:
+            continue
+        x, y = pts[i][0], pts[i][1]
+        j = min((k for k in range(len(pts)) if math.hypot(pts[k][0] - cx, pts[k][1] - cy) - radius > 0.001),
+                key=lambda k: math.hypot(pts[k][0] - x, pts[k][1] - y))
+        h = math.hypot(pts[j][0] - x, pts[j][1] - y)
+        velocity[j] = [100.0 ** 2 * nu / h, 0.0, 0.0]
+    fields = {'VELOCITY': velocity, 'PRESSURE': pressure,
+              'TURBULENT_KINETIC_ENERGY': [[0.01] for _ in pts],
+              'TURBULENT_VISCOSITY': [[0.001] for _ in pts],
+              'RANS_Y_PLUS': [[100.0] for _ in pts]}
+    write_vtk(d / 'vtk_output' / 'R_0_1.vtk', pts, tris, fields)
+    (d / 'recipe.json').write_text(json.dumps({
+        'obstacle': {'widthMm': width * 1000, 'heightMm': height * 1000, 'centerMm': [cx * 1000, cy * 1000], 'radiusMm': radius * 1000},
+        'assignments': [{'conditionId': 'inlet', 'values': {'modulus': inlet}}],
+        'materials': [{'smpPath': 'Domain', 'values': {'DENSITY': density, 'DYNAMIC_VISCOSITY': viscosity}}]}))
+    (d / 'mesh_case.mdpa').write_text(''.join(f'Begin SubModelPart {n}\nEnd SubModelPart\n' for n in ('Domain', 'Inlet', 'Outlet', 'Walls', 'Obstacle')))
+    (d / 'FluidModelPart_drag.dat').write_text(''.join(f'{0.1 * (i + 1)} 0.18 0.0\n' for i in range(10)))
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
