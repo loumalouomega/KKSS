@@ -788,7 +788,6 @@
   "Close to the Right": "Cerrar a la derecha",
   "Copy Path": "Copiar ruta",
   "Reveal in File Manager": "Mostrar en el explorador de archivos",
-  "Reload from Disk": "Recargar desde el disco",
   "Update ready to install": "Actualización lista para instalar",
   "View crashed": "La vista se ha cerrado",
   "Alerts": "Alertas",
@@ -1311,5 +1310,9 @@
   "Reloaded {0} after external change.": "Se recargó {0} tras un cambio externo.",
   "{0} changed on disk while you have unsaved edits.": "{0} cambió en el disco mientras hay ediciones sin guardar.",
   "Reload and discard": "Recargar y descartar",
-  "Keep mine": "Conservar los míos"
+  "Keep mine": "Conservar los míos",
+  "Pass": "Superado",
+  "Marginal": "Marginal",
+  "Fail": "Fallado",
+  "Not assessed": "No evaluado"
 }

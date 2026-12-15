@@ -39,6 +39,7 @@ export function parseProject(raw: unknown): Project {
   for (const study of raw.studies) {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
+    if (study.limits !== undefined && (!Array.isArray(study.limits) || study.limits.some(l => !record(l) || typeof l.label !== 'string' || typeof l.field !== 'string' || typeof l.component !== 'string' || !['max', 'min', 'band', 'balance'].includes(l.kind as string)))) throw new Error('Invalid study limits.');
     resolveReference('/', study.source as unknown as Reference);
     if (study.mesh) resolveReference('/', study.mesh as unknown as Reference);
     ids.add(study.id);

@@ -25,6 +25,23 @@ export interface Quantity {
   region: string; time: number; reduction: string; unit: string;
   value: number | null; runId: string; source: Reference;
 }
+/** One user-entered limit for the review's Verdicts block (verdicts.ts).
+ *  `max`/`min` compare a limit against the extreme matching saved quantity;
+ *  `band` asks whether any matching quantity falls inside [low, high];
+ *  `balance` compares the extreme of the main selector with the latest match
+ *  of the `other*` selector. `margin` is the fraction of the limit (or of
+ *  the band width) that counts as the amber zone. */
+export interface StudyLimit {
+  label: string;
+  kind: 'max' | 'min' | 'band' | 'balance';
+  field: string; component: string;
+  region?: string; unit?: string;
+  limit?: number;
+  low?: number; high?: number;
+  margin?: number;
+  otherField?: string; otherComponent?: string; otherRegion?: string; otherUnit?: string;
+  tolerancePercent?: number;
+}
 export interface Evidence {
   version: 1; runId: string; findings: Finding[];
   mesh: { nodes?: number; elements?: number; conditions?: number; quality?: Json };
@@ -67,6 +84,10 @@ export interface Study {
    *  derived ones (workflows/assumptions.ts). Not fingerprinted: they do not
    *  change any solve, so recording one never stales a run. */
   assumptions?: string[];
+  /** User-entered engineering limits assessed against a run's saved
+   *  quantities in its review (workflows/verdicts.ts). Not fingerprinted,
+   *  like assumptions: a limit judges a result, it never changes one. */
+  limits?: StudyLimit[];
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }

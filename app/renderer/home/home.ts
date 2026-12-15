@@ -10,7 +10,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
-import { findingRows, showArgs } from "./findings";
+import { findingRows, showArgs, verdictRows } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
 import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand } from "./wizard";
@@ -255,6 +255,38 @@ function renderFindings(value: unknown): void {
       const fix = row.fix;
       fixBtn.addEventListener("click", () => runFixTarget(selectedStudy!.id, fix, true));
       item.append(fixBtn);
+    }
+    list.append(item);
+  }
+}
+
+const VERDICT_STATUS_TEXT = { pass: "Pass", marginal: "Marginal", fail: "Fail", "not-assessed": "Not assessed" } as const;
+
+/** Fills the verdicts list under a run review: the study's own limits against
+ *  this run's saved quantities. The status word carries the colour, never the
+ *  colour alone; a fact quantity gets the same Show as a finding. */
+function renderVerdicts(value: unknown): void {
+  const list = document.getElementById("run-review-verdicts") as HTMLElement;
+  list.replaceChildren();
+  const rows = verdictRows(value);
+  list.hidden = !rows?.length;
+  for (const row of rows ?? []) {
+    const item = document.createElement("li");
+    item.className = `finding verdict verdict-${row.status}`;
+    const text = document.createElement("span");
+    const status = document.createElement("strong");
+    status.className = "verdict-status";
+    status.textContent = t(VERDICT_STATUS_TEXT[row.status]);
+    text.append(status, document.createTextNode(` ${row.label}: ${row.detail}`));
+    item.append(text);
+    const args = row.stage ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
+    if (args) {
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "btn-link";
+      show.textContent = t("Show");
+      show.addEventListener("click", () => workflowCall("study_open", args, true));
+      item.append(show);
     }
     list.append(item);
   }
@@ -992,6 +1024,7 @@ api.onMessage((raw) => {
     const plots = document.getElementById("run-review-plots")!;
     plots.replaceChildren();
     renderFindings(value);
+    renderVerdicts(value);
     const samples = value && typeof value === "object" ? (value as { evidence?: { convergence?: { samples?: unknown } } }).evidence?.convergence?.samples : undefined;
     if (Array.isArray(samples) && samples.every(s => s && typeof s === "object" && typeof s.iteration === "number" &&
       (s.converged === null || typeof s.converged === "boolean"))) {

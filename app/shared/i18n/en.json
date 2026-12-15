@@ -788,7 +788,6 @@
   "Close to the Right": "Close to the Right",
   "Copy Path": "Copy Path",
   "Reveal in File Manager": "Reveal in File Manager",
-  "Reload from Disk": "Reload from Disk",
   "Update ready to install": "Update ready to install",
   "View crashed": "View crashed",
   "Alerts": "Alerts",
@@ -1311,5 +1310,9 @@
   "Reloaded {0} after external change.": "Reloaded {0} after external change.",
   "{0} changed on disk while you have unsaved edits.": "{0} changed on disk while you have unsaved edits.",
   "Reload and discard": "Reload and discard",
-  "Keep mine": "Keep mine"
+  "Keep mine": "Keep mine",
+  "Pass": "Pass",
+  "Marginal": "Marginal",
+  "Fail": "Fail",
+  "Not assessed": "Not assessed"
 }

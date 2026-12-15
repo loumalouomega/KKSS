@@ -95,6 +95,7 @@ import {
   type QuantityBinding,
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
+import { sanitizeStudyLimits } from './verdicts';
 import { modelFormChoices, valueAtPath } from './modelForm';
 export interface WorkflowDeps {
   root(): string | undefined;
@@ -2977,6 +2978,26 @@ export class WorkflowService {
     };
   }
 
+  /** Replace a study's user-entered engineering limits (roadmap item 24).
+   *  They judge results, never change one: not fingerprinted, so recording
+   *  limits stales nothing; every later run review assesses them against
+   *  that run's saved quantities. An empty list clears them. */
+  private async setStudyLimits(args: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const studyId = text(args, 'studyId');
+    if (!Array.isArray(args.limits)) throw new Error('limits must be an array.');
+    const limits = sanitizeStudyLimits(args.limits);
+    if (args.limits.length > 0 && limits.length === 0) {
+      throw new Error('No valid limit: each needs a kind (max, min, band or balance), a field and component, and its number(s) — limit for max/min, low and high for band, otherField and otherComponent for balance.');
+    }
+    const updated = await this.change(p => {
+      const current = this.study(p, studyId);
+      if (limits.length > 0) current.limits = limits;
+      else delete current.limits;
+      return current;
+    });
+    return { studyId: updated.id, limits };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -3052,6 +3073,21 @@ export class WorkflowService {
         studyId: str,
         assumptions: { type: 'array', items: str, maxItems: 20 },
       }, ['studyId', 'assumptions'], args => this.setStudyAssumptions(args)),
+      tool('study_limits_set', 'Replace a study\'s user-entered engineering limits. Every run review then assesses them against that run\'s saved quantities as Verdicts tiles (pass, marginal within the margin, fail, or not assessed with the reason when no matching quantity or its unit is missing); a verdict is a comparison against the user\'s own number, never a claim that a design is safe. Each limit: label, kind (max|min|band|balance), field and component of a saved quantity, optional region and unit; limit for max/min, low and high for band, otherField/otherComponent (and optional otherRegion/otherUnit) plus tolerancePercent for balance; margin is the amber-zone fraction (default 0.1). Limits change no solve and stale nothing. An empty list clears them.', {
+        studyId: str,
+        limits: {
+          type: 'array', maxItems: 20,
+          items: {
+            type: 'object', additionalProperties: false,
+            properties: {
+              label: str, kind: { type: 'string', enum: ['max', 'min', 'band', 'balance'] },
+              field: str, component: str, region: str, unit: str,
+              limit: { type: 'number' }, low: { type: 'number' }, high: { type: 'number' }, margin: { type: 'number' },
+              otherField: str, otherComponent: str, otherRegion: str, otherUnit: str, tolerancePercent: { type: 'number' },
+            },
+          },
+        },
+      }, ['studyId', 'limits'], args => this.setStudyLimits(args)),
       tool('study_select', 'Select a study and optionally one of its owned runs.', { studyId: str, runId: str }, ['studyId'], args => this.change(p => {
         const study = this.study(p, text(args, 'studyId'));
         if (args.runId && !study.runs.some(r => r.id === args.runId)) throw new Error('Run does not belong to this study.');
