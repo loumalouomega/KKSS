@@ -13,3 +13,6 @@ KratosLinearSolversApplication==10.4.3
 # mesh 5.44.0's structural contact authoring: guided contact solves need the
 # ContactStructuralMechanicsApplication at the solver (RANS precedent).
 KratosContactStructuralMechanicsApplication==10.4.3
+# The thermal-stress tutorials' thermal-elastic laws (item 45): the structural
+# thermal laws live in ConstitutiveLawsApplication.
+KratosConstitutiveLawsApplication==10.4.3

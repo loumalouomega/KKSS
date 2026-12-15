@@ -230,6 +230,22 @@ kratoscompressiblepotentialflowapplication==10.4.3 \
     --hash=sha256:cbe631db7e0ab7037be703d1e772075cd36e06d117978013ea2066969c2ef079 \
     --hash=sha256:cc96f1d849d830324fbd80d25fa5e898e8a3bebd64b171a7ac2582e1b0cfe50b
     # via -r docker/kratos/requirements.in
+kratosconstitutivelawsapplication==10.4.3 \
+    --hash=sha256:1f1804f9c5db4025cdc0a531df84ea633e90cc8a926157b57c441aa1ff8b10cd \
+    --hash=sha256:26c617e7e1a80680516a2621eca00b19113182af0b714a0d36228c1d2a3415f3 \
+    --hash=sha256:28a174b7072302b5373125e47928274a0d0ffaa1978f4b226dda900ce3d691d4 \
+    --hash=sha256:5501949cb97ee0a9d437c91fc7b97ca4f5e997a4024a153b851f4e034580d724 \
+    --hash=sha256:63447f404f493e7a840e61dc43e474dddc7b52b09b3b75ac57a38d7dee478ae6 \
+    --hash=sha256:6ac8d1720c4c194b0eb16d4abad1ad73545f634d5eb132120da05e4ac43276a3 \
+    --hash=sha256:7fb3ac2b2a617404e92eba388909b29493f2a9a63d6eb36882bfe73d4d833ee3 \
+    --hash=sha256:812fc97cec9adf503d18f91ac6b9be42368f8ee6c46c799927b532d59d604b4f \
+    --hash=sha256:951e01cee0cbdbf1b61e461acbfbb6f499834cbff24fe100741141e31b00efb5 \
+    --hash=sha256:9d6107ae9af2b4c2b88ee89473d943a6847724d1024ae30e6599b55ace0f2ebb \
+    --hash=sha256:be61ef87a9b8b312b33af08a72b315eaa2fecedb40b46fc9570d8ca867cd4248 \
+    --hash=sha256:c293329b030df270d50b1873cff26c5b22d34d4d5a34441772e14381a5af7f0c \
+    --hash=sha256:d961b464184f1a2a7a974d8a97286f97ad0c859c7fede811b1bf4ba24cf006a7 \
+    --hash=sha256:dcef81fca882153c5ae696479ff15e5e912cd452e07d3d0da2f1121a431ffec0
+    # via -r docker/kratos/requirements.in
 kratoscontactstructuralmechanicsapplication==10.4.3 \
     --hash=sha256:0457ab79912a8c483e60081a08b080013ec62fbfeeb81c55449a76d3be0bcc68 \
     --hash=sha256:0e83c1aba0580c00f296cf49e4aca2cbe0458836d09dae6d7342343841c88a3e \
@@ -315,6 +331,7 @@ kratosmultiphysics==10.4.3 \
     # via
     #   -r docker/kratos/requirements.in
     #   kratoscompressiblepotentialflowapplication
+    #   kratosconstitutivelawsapplication
     #   kratoscontactstructuralmechanicsapplication
     #   kratosconvectiondiffusionapplication
     #   kratosfluiddynamicsapplication
