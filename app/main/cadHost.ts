@@ -275,6 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf } from "./services/cadConfigState";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -314,8 +315,6 @@ export const CAD_DEFAULT_KEYS = {
 
 /** Debounce window for autosaving the parts/edits/mesh-options sidecars (provider.ts). */
 const PARTS_SAVE_DEBOUNCE_MS = 500;
-
-const BREP_FORMATS: ReadonlySet<CadFormat> = new Set(["step", "iges", "brep"]);
 
 /**
  * What the OCCT pipeline accepts as a *source*. `.csg` joined it in cad 1.12.0
@@ -490,22 +489,18 @@ export class CadHost {
     if (this.doc) this.post({ type: "zoomToSelection" });
   }
   private configState(): ConfigurationState {
-    return { configurations: this.currentConfigurations, activeConfiguration: this.currentActiveConfiguration };
+    return configStateOf(this.currentConfigurations, this.currentActiveConfiguration);
   }
   /** The ops every replay consumes: `currentEdits` with the ACTIVE configuration's suppressed indices overlaid (clones
    *  carrying `suppressed: true`). `currentEdits` itself — persisted, posted back and rebound — is never touched, so the
    *  user's own suppress toggle stays independent of the configuration's (cad 3.38.0, provider.effectiveEdits). */
   private effectiveEdits(): EditOp[] {
-    return applySuppression(this.currentEdits, findConfiguration(this.configState(), this.currentActiveConfiguration));
+    return effectiveEditsOf(this.currentEdits, this.currentConfigurations, this.currentActiveConfiguration);
   }
   /** Saving bakes the replayed tail into the source and moves the watermark past every op, so a tail op the active
    *  configuration suppresses would vanish from every configuration. Returns the refusal text, or null. */
   private configSuppressionSaveRefusal(): string | null {
-    const active = findConfiguration(this.configState(), this.currentActiveConfiguration);
-    const hit = (active?.suppressed ?? []).filter((i) => i >= this.currentBakedThrough && i < this.currentEdits.length);
-    return hit.length === 0
-      ? null
-      : `configuration "${active!.name}" suppresses unsaved op(s) ${hit.join(", ")}; saving would bake that suppression into the file for every configuration. Switch to Base (or unsuppress them) first.`;
+    return configSuppressionSaveRefusalOf(this.currentEdits, this.currentConfigurations, this.currentActiveConfiguration, this.currentBakedThrough);
   }
   /**
    * File ▸ Report Issue… / a ⚠ row / a kernel-crash button (cad 3.38.0, provider.reportIssue). Builds a
@@ -762,13 +757,7 @@ export class CadHost {
   // formats with an in-place writer); an unbaked tail on anything else is
   // sidecar-only and autosaved.
   private isDocumentDirty(): boolean {
-    const route = this.doc?.route;
-    return (
-      !!route &&
-      this.currentEdits.length > this.currentBakedThrough &&
-      ((route.strategy === "occt" && BREP_FORMATS.has(route.format)) ||
-        (route.strategy === "three" && MESH_SAVE_IN_PLACE_FORMATS.has(route.format)))
-    );
+    return cadDocumentDirty(this.doc?.route, this.currentEdits.length, this.currentBakedThrough);
   }
 
   /** Deduplicated, so it is safe to call wherever the op list can change. */

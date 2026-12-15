@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf } from "../app/main/services/cadConfigState";
+import type { Configuration } from "../cad/src/configurations";
+import type { EditOp } from "../cad/src/editOps";
+import type { FileRoute } from "../cad/src/fileRouter";
+
+const ops = [{ op: "translate" }, { op: "rotate" }, { op: "scale" }] as unknown as EditOp[];
+const configs: Configuration[] = [
+  { name: "Base", overrides: {} },
+  { name: "Alt", overrides: {}, suppressed: [1] },
+];
+
+describe("configStateOf / effectiveEditsOf", () => {
+  it("passes the pair through, and no active configuration means no overlay", () => {
+    expect(configStateOf(configs, "Alt")).toEqual({ configurations: configs, activeConfiguration: "Alt" });
+    expect(effectiveEditsOf(ops, configs, null)).toBe(ops);
+    expect(effectiveEditsOf(ops, configs, "missing")).toBe(ops);
+  });
+
+  it("overlays the active configuration's suppressed indices without mutating the stored ops", () => {
+    const out = effectiveEditsOf(ops, configs, "Alt");
+    expect(out[1]).toMatchObject({ suppressed: true });
+    expect(out[0]).toBe(ops[0]);
+    expect(ops[1]).not.toHaveProperty("suppressed");
+  });
+});
+
+describe("configSuppressionSaveRefusalOf", () => {
+  it("refuses naming the configuration and the unsaved suppressed indices", () => {
+    expect(configSuppressionSaveRefusalOf(ops, configs, "Alt", 0)).toContain('"Alt"');
+    expect(configSuppressionSaveRefusalOf(ops, configs, "Alt", 0)).toContain("1");
+  });
+
+  it("ignores suppressions already baked past the watermark or out of range", () => {
+    expect(configSuppressionSaveRefusalOf(ops, configs, "Alt", 2)).toBeNull();
+    expect(configSuppressionSaveRefusalOf(ops, [{ name: "Far", overrides: {}, suppressed: [9] }], "Far", 0)).toBeNull();
+    expect(configSuppressionSaveRefusalOf(ops, configs, null, 0)).toBeNull();
+    expect(configSuppressionSaveRefusalOf(ops, configs, "Base", 0)).toBeNull();
+  });
+});
+
+describe("cadDocumentDirty", () => {
+  const route = (strategy: string, format: string): FileRoute => ({ strategy, format }) as unknown as FileRoute;
+
+  it("is dirty only with an unbaked tail on a saveable source", () => {
+    expect(cadDocumentDirty(route("occt", "step"), 2, 1)).toBe(true);
+    expect(cadDocumentDirty(route("occt", "step"), 1, 1)).toBe(false);
+    expect(cadDocumentDirty(route("occt", "step"), 0, 0)).toBe(false);
+    expect(cadDocumentDirty(undefined, 2, 0)).toBe(false);
+  });
+
+  it("covers the B-rep formats and save-in-place mesh formats, not display-only ones", () => {
+    for (const format of ["step", "iges", "brep"]) expect(cadDocumentDirty(route("occt", format), 1, 0)).toBe(true);
+    expect(cadDocumentDirty(route("occt", "csg"), 1, 0)).toBe(false);
+    expect(cadDocumentDirty(route("three", "stl"), 1, 0)).toBe(true);
+    expect(cadDocumentDirty(route("three", "3mf"), 1, 0)).toBe(false);
+    expect(BREP_FORMATS.has("step")).toBe(true);
+  });
+});
