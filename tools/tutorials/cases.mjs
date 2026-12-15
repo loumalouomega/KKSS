@@ -127,6 +127,66 @@ export const cases = [
     field: 'DISPLACEMENT',
   },
   {
+    // Item 45: the scaled block bar clamped at BOTH ends and heated uniformly
+    // by 50 K. Exact interior stress is uniaxial sigma = -E*alpha*dT; the
+    // fully fixed ends add triaxial constraint decaying from the faces.
+    id: 'thermal-stress-clamped', title: 'Thermal stress in a clamped bar', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'clamped-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'EndA', surfaces: ['face-3'] }, { name: 'EndB', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'EndA', { value: [0, 0, 0], constrained: true }),
+      assignment('displacement', 'EndB', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Domain', { value: 343.15 }),
+    ],
+    materials: [material('Domain', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 })],
+    field: 'DISPLACEMENT',
+  },
+  {
+    // Item 45: the same bar fixed at one end only — free thermal expansion.
+    id: 'thermal-stress-free', title: 'Free thermal expansion of a bar', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'free-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'EndA', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'EndA', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Domain', { value: 343.15 }),
+    ],
+    materials: [material('Domain', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 })],
+    field: 'DISPLACEMENT',
+  },
+  {
+    // Item 45: bimetal strip — steel/aluminium layers of equal thickness,
+    // one end clamped, uniform +50 K. Checked against Timoshenko's bimetal
+    // curvature formula (tip deflection kappa*L^2/2).
+    id: 'thermal-stress-bimetal', title: 'Bimetal strip curvature', problemtype: 'structural', bimetal: true,
+    bimetalDims: { lengthMm: 100, layerMm: 2, depthMm: 2 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'bimetal.brep',
+    ops: [
+      { op: 'addBox', center: [50, -1, 1], size: [100, 2, 2] },
+      { op: 'addBox', center: [50, 1, 1], size: [100, 2, 2] },
+    ],
+    options: { dimension: 3, sizeMin: 1.0, sizeMax: 1.0 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Steel'), assignment('parts', 'Alu'),
+      assignment('displacement', 'Fixed', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Steel', { value: 343.15 }),
+      assignment('temperature', 'Alu', { value: 343.15 }),
+    ],
+    materials: [
+      material('Steel', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 }),
+      material('Alu', 'thermal_elastic_3d', { DENSITY: 2700, YOUNG_MODULUS: 70000000000, POISSON_RATIO: 0.33, THERMAL_EXPANSION_COEFFICIENT: 0.000023, REFERENCE_TEMPERATURE: 293.15 }),
+    ],
+    field: 'DISPLACEMENT',
+  },
+  {
     id: 'potential-flow', title: 'Uniform potential flow', problemtype: 'potentialFlow', planar: true,
     problem: { formulation: 'incompressible', echoLevel: 1 },
     assignments: [assignment('parts', 'Domain'), assignment('farField', 'Boundary', { angleOfAttack: 0, machInfinity: 0.03, speedOfSound: 340 })],

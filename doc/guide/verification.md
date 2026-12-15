@@ -73,6 +73,12 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | thermal-convective | `convective_profile_error_K` | 0.00001953206 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
 | thermal-generation | `generation_peak_temperature_error_K` | 0.01531288 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
 | thermal-generation | `generation_profile_error_K` | 0.09023544 | ≤ 0.5 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-stress-bimetal | `bimetal_tip_deflection_relative_error` | 0.2091686 | ≤ 0.3 | 10.4.3 | 1362 nodes / 3811 cells |
+| thermal-stress-bimetal | `bimetal_tip_downward_m` | 0.0007528107 | ≥ 0.0002 | 10.4.3 | 1362 nodes / 3811 cells |
+| thermal-stress-clamped | `clamped_bar_stress_relative_error` | 0.09312403 | ≤ 0.15 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-stress-clamped | `clamped_bar_max_axial_displacement_m` | 6.130302e-7 | ≤ 0.000002 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-stress-free | `free_bar_expansion_relative_error` | 0.0345545 | ≤ 0.1 | 10.4.3 | 1048 nodes / 3896 cells |
+| thermal-stress-free | `free_bar_interior_stress_MPa` | 0.1049208 | ≤ 2 | 10.4.3 | 1048 nodes / 3896 cells |
 | two-fluids | `column_area_error_at_start` | 0.000008645698 | ≤ 0.01 | 10.4.3 | 2475 nodes / 4724 cells |
 | two-fluids | `water_area_drift` | 0.005252038 | ≤ 0.02 | 10.4.3 | 2475 nodes / 4724 cells |
 | two-fluids | `front_advance_m` | 1.148354 | ≥ 0.5 | 10.4.3 | 2475 nodes / 4724 cells |

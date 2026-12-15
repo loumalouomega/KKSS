@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "source": "free-bar.stp",
+  "parts": [
+    {
+      "id": "a023f0a5-daee-405c-9370-9f318b650a8c",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "68d5090b-d957-4a71-99e2-5280bc316fa2",
+      "name": "EndA",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

@@ -159,6 +159,29 @@ try {
           { name: 'Walls', lines: walls }, { name: 'Slip', lines: slip }, { name: 'Fixed', lines: fixed },
           { name: 'Interface', lines: iface, meshGrading: { sizeAtWall: 2, sizeFar: 30, distNear: 12, distFar: 150 } },
         ];
+      } else if (c.bimetal) {
+        // Two stacked boxes: classify solids by centre height (lower = steel,
+        // upper = aluminium) and collect the x=0 faces of both as the clamp.
+        const layerMm = c.bimetalDims.layerMm;
+        const solids = inventory.solids ?? [];
+        if (solids.length !== 2) throw Error(`Bimetal strip needs two solids, found ${solids.length}`);
+        const at = (v, target) => Math.abs(v - target) < 1e-6;
+        let steel = null, alu = null;
+        const fixed = [];
+        for (const s of solids) {
+          for (const id of s.faceIds ?? []) {
+            const info = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+            if (at(info.center[0], 0)) fixed.push(id);
+            if (at(info.center[1], -layerMm / 2)) steel = s.id;
+            if (at(info.center[1], layerMm / 2)) alu = s.id;
+          }
+        }
+        if (!steel || !alu || fixed.length !== 2) throw Error(`Unexpected bimetal topology (steel=${steel}, alu=${alu}, fixed=${fixed.length})`);
+        parts = [
+          { name: 'Steel', volumes: [steel] },
+          { name: 'Alu', volumes: [alu] },
+          { name: 'Fixed', surfaces: fixed },
+        ];
       } else if (c.plateHole) {
         // Quarter plate with a corner hole: classify every outline edge by its
         // centre. Symmetry edges (x=0 above the hole, y=0 right of it), the

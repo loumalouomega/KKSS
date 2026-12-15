@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "clamped-bar.stp",
+  "parts": [
+    {
+      "id": "fbcc7a69-f283-449e-a3eb-dff6e4591b27",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "cfe232cb-522a-42d1-8295-82009af4bb64",
+      "name": "EndA",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "20a2fa9a-c699-46e5-bb41-2677e97332ad",
+      "name": "EndB",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

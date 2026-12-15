@@ -1,0 +1,50 @@
+{
+  "case": "thermal-stress-clamped",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "clamped_bar_stress_relative_error": {
+      "measured": 0.09312403264450432,
+      "maximum": 0.15,
+      "reason": "A fully clamped bar heated uniformly carries -E*alpha*dT in its interior; 15 % covers the triaxial end restraint decaying from the fixed faces at this 6:1 aspect, and separates the right expansion coefficient from a missing thermal law (zero stress)."
+    },
+    "clamped_bar_stress_MPa": 137.73362811320754,
+    "clamped_bar_expected_MPa": 126,
+    "clamped_bar_max_axial_displacement_m": {
+      "measured": 6.1303018e-7,
+      "maximum": 0.000002,
+      "reason": "Both ends are fixed, so axial displacement vanishes everywhere in the exact solution; 2 micrometres bounds solver and recovery noise."
+    }
+  },
+  "files": {
+    "clamped-bar.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "clamped-bar.stp.edits.json": "e8244b819408e8853a13148cdf9a011cea14a829f98736606169f2d488b50b23",
+    "clamped-bar.stp.mesh.json": "d6c176db492d01555e33b30dbac3ec7ec8433a3afe4d02a42a7c0253b3d7f64c",
+    "clamped-bar.stp.parts.json": "fe3f17d4e4aea8026d4258bcf092dc107984ea51f1deddd6158c39f3e6aaa824",
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7a89983e1a4bf5ab591fb6181b336c92215c5746b37469eab174b59083edd7ca",
+    "mesh_case.mdpa": "aab680ddb7bfc8b476c27090c7a5b9fc450d92b4db806fb85c081c946ee34b1b",
+    "mesh.kratoscase.json": "b72464ca16c4a0c3c8211542c54f05fd02e296d9625796ae3d8cca6e0abd0336",
+    "mesh.mdpa": "80811f2c7a21443d523f1cc16f24e27cce09722fa4d8e1ca6d41e4b1aa7bf508",
+    "ProjectParameters.json": "4e5d6c355cfafecf8d5b5f82ae74668aa2c68aad959edf89eb1b19429be39eb7",
+    "recipe.json": "51ce5f2153e20ba552ff6fc448ce64f20e8efd5e8b98346349dd19d5ed5dee4b",
+    "StructuralMaterials.json": "32361774fa78ed44b1e79fc90c3e792ee02a0e97d20d827d4edf02dcfe8b5148"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "case": "thermal-stress-free",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "free_bar_expansion_relative_error": {
+      "measured": 0.034554504085846795,
+      "maximum": 0.1,
+      "reason": "A bar free to expand lengthens by alpha*dT*L exactly; 10 % separates the right coefficient and temperature rise from a missing thermal law (no movement)."
+    },
+    "free_bar_tip_expansion_m": 0.000011173188147540983,
+    "free_bar_expected_m": 0.00001079999952,
+    "free_bar_interior_stress_MPa": {
+      "measured": 0.10492084885849057,
+      "maximum": 2,
+      "reason": "Away from the fixed end the free bar is stress-free; 2 MPa bounds the end-restraint field that decays within about one section depth."
+    }
+  },
+  "files": {
+    "free-bar.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "free-bar.stp.edits.json": "3def27e96071c6124b229ed39de30a79e7c0e7cbd761a5c6e2279b5c050d10e0",
+    "free-bar.stp.mesh.json": "6e8c4380c83bd9f971a3b3f16a4253fa2e9df083b7841c7925bb76ae8e6d3c71",
+    "free-bar.stp.parts.json": "697e52d22b4400330f87c9cf064f6f5ae57d7b67753bfb335132d2d19af14e8e",
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7a89983e1a4bf5ab591fb6181b336c92215c5746b37469eab174b59083edd7ca",
+    "mesh_case.mdpa": "1e28be4b5c83a69c224d29b0efb55f8580835957a014d022613645da17ff5253",
+    "mesh.kratoscase.json": "cd2871c29208ef7bf87135b633ad9a47b4dbeb866a772516c3729968a8695335",
+    "mesh.mdpa": "580fc29521b369e561054d24ecc53276826030245c5a9ee7d40b968116162fe0",
+    "ProjectParameters.json": "3b0ab4ee3fc0b6f3fd0b50d7d960198305557fec9fab0831a3ec6f6bf9f4f553",
+    "recipe.json": "b8b3ad2c2f33ee33f0db8d994bb87be6d46c9b61855f1c4be0751e639f1acc88",
+    "StructuralMaterials.json": "32361774fa78ed44b1e79fc90c3e792ee02a0e97d20d827d4edf02dcfe8b5148"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+  }
+}

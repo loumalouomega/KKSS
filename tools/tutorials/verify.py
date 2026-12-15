@@ -924,6 +924,59 @@ def _verify(case, directory):
         xmax = max(v[0] for v in p)
         load_ux = [d[0] for v, d in zip(p, fields['DISPLACEMENT']) if abs(v[0] - xmax) < 1e-9]
         check_min('load_face_mean_ux_m', sum(load_ux) / len(load_ux), 1e-6)
+    elif case in ('thermal-stress-clamped', 'thermal-stress-free'):
+        # Uniform +50 K over the reference temperature. Clamped: interior
+        # stress is -E*alpha*dT (mid-slice mean, away from end restraint).
+        # Free: tip expansion is alpha*dT*L and the interior is stress-free.
+        recipe = json.loads((directory / 'recipe.json').read_text())
+        mat = recipe['materials'][0]['values']
+        young, alpha = mat['YOUNG_MODULUS'], mat['THERMAL_EXPANSION_COEFFICIENT']
+        delta_t = (next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+                   - mat.get('REFERENCE_TEMPERATURE', 293.15))
+        xmin, xmax = min(v[0] for v in p), max(v[0] for v in p)
+        length = xmax - xmin
+        mid = (xmin + xmax) / 2
+        band = [t[0] / 1e6 for v, t in zip(p, fields['VON_MISES_STRESS']) if abs(v[0] - mid) < 0.001]
+        if case == 'thermal-stress-clamped':
+            expected = young * alpha * delta_t / 1e6
+            measured = sum(band) / len(band)
+            check('clamped_bar_stress_relative_error', abs(measured - expected) / expected, 0.15)
+            checks['clamped_bar_stress_MPa'] = measured
+            checks['clamped_bar_expected_MPa'] = expected
+            check('clamped_bar_max_axial_displacement_m', max(abs(d[0]) for d in fields['DISPLACEMENT']), 2e-6)
+        else:
+            tip = [d[0] for v, d in zip(p, fields['DISPLACEMENT']) if abs(v[0] - xmax) < 1e-9]
+            measured = sum(tip) / len(tip)
+            expected = alpha * delta_t * length
+            check('free_bar_expansion_relative_error', abs(measured - expected) / expected, 0.10)
+            checks['free_bar_tip_expansion_m'] = measured
+            checks['free_bar_expected_m'] = expected
+            check('free_bar_interior_stress_MPa', sum(band) / len(band), 2.0)
+    elif case == 'thermal-stress-bimetal':
+        # Timoshenko bimetal curvature for equal-thickness layers:
+        # kappa = 6*dalpha*dT*(1+m)^2 / (h*(3*(1+m)^2 + (1+m*n)*(m^2 + 1/(m*n))))
+        # with m = t1/t2 = 1, n = E1/E2 (steel/aluminium). Tip deflection of
+        # the clamped strip is kappa*L^2/2, downward (aluminium on top).
+        recipe = json.loads((directory / 'recipe.json').read_text())
+        by_part = {m['smpPath']: m['values'] for m in recipe['materials']}
+        steel, alu = by_part['Steel'], by_part['Alu']
+        delta_t = (next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+                   - steel.get('REFERENCE_TEMPERATURE', 293.15))
+        m_ratio = 1.0
+        n_ratio = steel['YOUNG_MODULUS'] / alu['YOUNG_MODULUS']
+        dalpha = alu['THERMAL_EXPANSION_COEFFICIENT'] - steel['THERMAL_EXPANSION_COEFFICIENT']
+        total_h = 0.004
+        kappa = (6 * dalpha * delta_t * (1 + m_ratio) ** 2
+                 / (total_h * (3 * (1 + m_ratio) ** 2 + (1 + m_ratio * n_ratio) * (m_ratio ** 2 + 1 / (m_ratio * n_ratio)))))
+        xmax = max(v[0] for v in p)
+        length = xmax - min(v[0] for v in p)
+        tip_uy = [d[1] for v, d in zip(p, fields['DISPLACEMENT']) if abs(v[0] - xmax) < 1e-9]
+        measured = sum(tip_uy) / len(tip_uy)
+        expected = kappa * length ** 2 / 2
+        check('bimetal_tip_deflection_relative_error', abs(abs(measured) - expected) / expected, 0.30)
+        check_min('bimetal_tip_downward_m', -measured, 2e-4)
+        checks['bimetal_tip_deflection_m'] = measured
+        checks['bimetal_expected_deflection_m'] = -expected
     elif case == 'fluid':
         recipe = json.loads((directory / 'recipe.json').read_text())
         obstacle = recipe['obstacle']
@@ -1014,6 +1067,12 @@ LIMIT_REASONS = {
     'symmetry_reaction_balance_relative_error': 'Equilibrium: the symmetry-plane reaction balances the applied traction on the quarter section; 5 % bounds nodal reaction recovery error.',
     'symmetry_shear_reaction_residual_relative': 'By symmetry the net shear reaction on the horizontal cut plane is zero; 2 % of the applied load bounds recovery error.',
     'load_face_mean_ux_m': 'Positive mean displacement of the loaded face proves the traction is tensile (pulling out), not compressive; a sign error flips this.',
+    'clamped_bar_stress_relative_error': 'A fully clamped bar heated uniformly carries -E*alpha*dT in its interior; 15 % covers the triaxial end restraint decaying from the fixed faces at this 6:1 aspect, and separates the right expansion coefficient from a missing thermal law (zero stress).',
+    'clamped_bar_max_axial_displacement_m': 'Both ends are fixed, so axial displacement vanishes everywhere in the exact solution; 2 micrometres bounds solver and recovery noise.',
+    'free_bar_expansion_relative_error': 'A bar free to expand lengthens by alpha*dT*L exactly; 10 % separates the right coefficient and temperature rise from a missing thermal law (no movement).',
+    'free_bar_interior_stress_MPa': 'Away from the fixed end the free bar is stress-free; 2 MPa bounds the end-restraint field that decays within about one section depth.',
+    'bimetal_tip_deflection_relative_error': 'Timoshenko bimetal curvature assumes perfect bonding and plane sections; the clamped end restrains curvature over about one strip thickness and shear deformation softens the strip, together measured at about 20 % here — 30 % still separates the right sign, layer order and expansion mismatch from any of those wrong.',
+    'bimetal_tip_downward_m': 'The aluminium layer on top expands more, so the strip must curl downward; an upward tip means the layers or the sign of the mismatch are swapped.',
     'inlet_velocity_error_m_per_s': _EXACT_INLET,
     'inlet_profile_error_m_per_s': _EXACT_INLET,
     'outlet_pressure_error_Pa': _EXACT_OUTLET,
