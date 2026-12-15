@@ -1,4 +1,5 @@
 import { documentReplacementQueue } from "./services/documentReplacement";
+import { printHtmlToPdf } from "./services/staticReport";
 import { configureLocale } from "./services/locale";
 import { t, translate } from "../shared/i18n";
 import { beginOpen, configurePerformance } from "./services/performance";
@@ -2233,6 +2234,7 @@ app.whenReady().then(() => {
     open: async (file) => { await openFile(file); },
     captureView: () => captureFocusedView(),
     viewCatalogue: () => focusedViewCatalogue(),
+    printHtmlToPdf: (html) => printHtmlToPdf(html),
     invokeViewCommand: (id, args) => invokeFocusedViewCommand(id, args),
     changed: () => { sessionJournal?.record("queue", "workflow/queue updated"); void pushWorkflows(); },
     templatesDir: () => path.join(app.getPath("userData"), "templates"),

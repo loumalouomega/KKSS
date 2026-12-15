@@ -1355,3 +1355,48 @@ describe('goal-seek iterates', () => {
     expect(sens.responseSurfaces[0].rSquared).toBeCloseTo(1, 8);
   });
 });
+
+describe('report PDF export', () => {
+  /** A project with one study and one terminal run (no artifacts needed:
+   *  the review builds from the run record either way). */
+  async function exportProject(root: string, withPrinter: boolean) {
+    const printed: string[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      ...(withPrinter ? { printHtmlToPdf: async (html: string) => { printed.push(html); return new TextEncoder().encode('%PDF-1.4 fake'); } } : {}) });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Cantilever', source: path.join(root, 'beam.step') }) as Study;
+    const runId = '22222222-3333-4444-5555-666666666666';
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.runs.push({ id: runId, studyId: study.id, sourceRevision: study.source.revision,
+        meshRevision: 'mesh-rev', settings: study.caseSettings, directory: `.kkss/runs/${runId}`, state: 'succeeded', artifacts: [] });
+      return stored;
+    });
+    return { service, invoke, study, runId, printed };
+  }
+
+  it('writes JSON and HTML by default, and a PDF from the same HTML on request', async () => {
+    const root = await temp();
+    const { invoke, study, runId, printed } = await exportProject(root, true);
+    const htmlOnly = await invoke('run_review_export', { studyId: study.id, runId }) as { jsonFile: string; htmlFile: string; pdfFile?: string };
+    expect(htmlOnly.pdfFile).toBeUndefined();
+    expect(await fs.readFile(htmlOnly.htmlFile, 'utf8')).toContain('Run review');
+    const both = await invoke('run_review_export', { studyId: study.id, runId, format: 'pdf' }) as { pdfFile?: string };
+    expect(both.pdfFile).toBe(path.join(root, '.kkss', 'reviews', `${runId}.pdf`));
+    expect(await fs.readFile(both.pdfFile!, 'utf8')).toBe('%PDF-1.4 fake');
+    // The PDF was rendered from the exact HTML on disk.
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toBe(await fs.readFile(path.join(root, '.kkss', 'reviews', `${runId}.html`), 'utf8'));
+    await expect(invoke('run_review_export', { studyId: study.id, runId, format: 'doc' })).rejects.toThrow(/format must be/);
+  });
+
+  it('refuses a PDF request with no printer, writing nothing', async () => {
+    const root = await temp();
+    const { invoke, study, runId } = await exportProject(root, false);
+    await expect(invoke('run_review_export', { studyId: study.id, runId, format: 'pdf' })).rejects.toThrow(/headless/);
+    await expect(fs.stat(path.join(root, '.kkss', 'reviews', `${runId}.json`))).rejects.toThrow();
+  });
+});

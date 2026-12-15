@@ -114,6 +114,10 @@ export interface WorkflowDeps {
    *  presentation filter is services/viewCommands.ts, applied in the tools. */
   viewCatalogue?(): Promise<{ mode: "cad" | "mesh"; entries: import("../viewCommands").ViewCommandEntry[] }>;
   invokeViewCommand?(id: string, args?: Record<string, unknown>): Promise<{ ok?: boolean; reason?: string; sent?: boolean }>;
+  /** Render an export's HTML to PDF bytes (`format: "pdf"` on the review and
+   *  comparison exports, roadmap item 22). Absent (headless, tests without a
+   *  window), a pdf request is refused with the reason. */
+  printHtmlToPdf?(html: string): Promise<Uint8Array>;
   changed(): void;
   templatesDir?(): string;
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
@@ -3041,6 +3045,25 @@ export class WorkflowService {
     return { projectRoot: root, entries: tree.root, truncated: tree.truncated, fileCount: tree.fileCount };
   }
 
+  /** Write one report export (JSON + offline HTML, plus PDF when asked —
+   *  roadmap item 22): the PDF is rendered from the same HTML by the
+   *  injected printer, so the three files can never disagree. A pdf request
+   *  with no printer (headless) refuses before anything is written. */
+  private async writeReportExport(root: string, stem: string, payload: unknown, html: string, format: unknown): Promise<{ jsonFile: string; htmlFile: string; pdfFile?: string }> {
+    if (format !== undefined && format !== 'html' && format !== 'pdf') throw new Error('format must be "html" or "pdf".');
+    if (format === 'pdf' && !this.deps.printHtmlToPdf) {
+      throw new Error('PDF export needs a window to render through, which headless runs do not have; export again with format "html".');
+    }
+    const directory = path.join(root, '.kkss', 'reviews');
+    const jsonFile = path.join(directory, `${stem}.json`), htmlFile = path.join(directory, `${stem}.html`);
+    await writeFileAtomic(jsonFile, JSON.stringify(payload, null, 2) + '\n');
+    await writeFileAtomic(htmlFile, html);
+    if (format !== 'pdf') return { jsonFile, htmlFile };
+    const pdfFile = path.join(directory, `${stem}.pdf`);
+    await writeFileAtomic(pdfFile, await this.deps.printHtmlToPdf!(html));
+    return { jsonFile, htmlFile, pdfFile };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -3282,13 +3305,10 @@ export class WorkflowService {
         const failed = outcomes.filter(o => !o.ok).length;
         return { fromRunId: from.id, runId: target.id, evaluated: outcomes.length - failed, failed, outcomes };
       }),
-      tool('run_review_export','Export a selected run review as JSON and self-contained offline HTML.', { studyId: str, runId: str }, ['studyId', 'runId'], async args => {
+      tool('run_review_export','Export a selected run review as JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML.', { studyId: str, runId: str, format: { enum: ['html', 'pdf'] } }, ['studyId', 'runId'], async args => {
         const { store, run, review } = await this.buildRunReview(text(args, 'studyId'), text(args, 'runId'));
-        const directory = path.join(store.root, '.kkss', 'reviews');
-        const jsonFile = path.join(directory, `${run.id}.json`), htmlFile = path.join(directory, `${run.id}.html`);
-        await writeFileAtomic(jsonFile, JSON.stringify(review, null, 2) + '\n');
-        await writeFileAtomic(htmlFile, reviewHtml(review));
-        return { jsonFile, htmlFile, findings: review.evidence.findings };
+        const written = await this.writeReportExport(store.root, run.id, review, reviewHtml(review), args.format);
+        return { ...written, findings: review.evidence.findings };
       }),
       tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
         { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema,
@@ -3437,13 +3457,10 @@ export class WorkflowService {
         return previewVariants(this.study(p, text(args, 'studyId')), args.rows as {name: string; settings: Json}[]);
       }),
       tool('variants_compare', 'Compare the parent study and its variants, retaining failed/unconverged/missing rows and comparing only saved scalar definitions with compatible units. Mesh-sensitivity estimates require revision-bound refinement metadata; assumptions and unavailable reasons accompany every result.', { studyId: str }, ['studyId'], async args => (await this.buildVariantComparison(text(args, 'studyId'))).comparison),
-      tool('variants_compare_export', 'Write the current variant comparison as portable JSON and self-contained offline HTML.', { studyId: str }, ['studyId'], async args => {
+      tool('variants_compare_export', 'Write the current variant comparison as portable JSON and self-contained offline HTML; with format "pdf" also as a PDF rendered from the same HTML.', { studyId: str, format: { enum: ['html', 'pdf'] } }, ['studyId'], async args => {
         const { store, comparison } = await this.buildVariantComparison(text(args, 'studyId'));
-        const directory = path.join(store.root, '.kkss', 'reviews');
-        const jsonFile = path.join(directory, `variants-${comparison.parentStudyId}.json`), htmlFile = path.join(directory, `variants-${comparison.parentStudyId}.html`);
-        await writeFileAtomic(jsonFile, JSON.stringify(comparison, null, 2) + '\n');
-        await writeFileAtomic(htmlFile, comparisonHtml(comparison));
-        return { jsonFile, htmlFile, findings: comparison.findings };
+        const written = await this.writeReportExport(store.root, `variants-${comparison.parentStudyId}`, comparison, comparisonHtml(comparison), args.format);
+        return { ...written, findings: comparison.findings };
       }),
       tool('variants_sensitivity', 'Read-only: compute main-effect linear sensitivity (normalized [0, 1] parameter slopes and R²) and optional 1D/2D quadratic response-surface interpolation for a variant group. Missing values are excluded and counted; fewer than parameters + 2 valued rows returns "not enough runs", never a number. Response surfaces are labelled as interpolations of solved runs only.',
         { studyId: str, field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: str, region: str, reduction: str, time: { type: 'number' },
