@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 import {
   captureSession,
+  modeSnapshotOf,
   isEmptySession,
   parseSession,
   parseWindowBounds,
@@ -22,6 +23,57 @@ import {
 
 const snapshot = (files: (string | undefined)[], activeFile?: string) => ({ files, activeFile });
 const base = { terminal: false, chat: false } as const;
+
+describe("modeSnapshotOf", () => {
+  const ref = (name: string) => ({ provider: "gdrive", accountId: "acct", itemId: `id-${name}`, name });
+
+  it("collects files in tab order, the focused file, and cloud origins by path", () => {
+    const files = new Map([["t1", "/a.stp"], ["t2", "/cache/b.mdpa"]]);
+    const snap = modeSnapshotOf({
+      tabIds: ["t1", "t2", "t3"],
+      activeTabId: "t2",
+      currentFileOf: (id) => files.get(id),
+      pendingOf: () => undefined,
+      cloudRefFor: (file) => (file.includes("cache") ? ref("b.mdpa") : undefined),
+    });
+    expect(snap.files).toEqual(["/a.stp", "/cache/b.mdpa", undefined]);
+    expect(snap.activeFile).toBe("/cache/b.mdpa");
+    expect(snap.cloud).toEqual({ "/cache/b.mdpa": ref("b.mdpa") });
+  });
+
+  it("a still-downloading pending tab keeps its saved path and ref while blank", () => {
+    const pending = { path: "/cache/pending.mdpa", ref: { ...ref("pending.mdpa"), parentId: "folder-1" } };
+    const snap = modeSnapshotOf({
+      tabIds: ["t1"],
+      activeTabId: "t1",
+      currentFileOf: () => undefined,
+      pendingOf: () => pending,
+      cloudRefFor: () => undefined,
+    });
+    expect(snap.files).toEqual(["/cache/pending.mdpa"]);
+    expect(snap.activeFile).toBe("/cache/pending.mdpa");
+    expect(snap.cloud).toEqual({ "/cache/pending.mdpa": pending.ref });
+  });
+
+  it("carries parentId only when present, and no active file without an active tab", () => {
+    const withParent = modeSnapshotOf({
+      tabIds: ["t1"], activeTabId: undefined,
+      currentFileOf: () => "/x.mdpa",
+      pendingOf: () => undefined,
+      cloudRefFor: () => ({ ...ref("x.mdpa"), parentId: "p1" }),
+    });
+    expect(withParent.activeFile).toBeUndefined();
+    expect(withParent.cloud).toEqual({ "/x.mdpa": { ...ref("x.mdpa"), parentId: "p1" } });
+    const without = modeSnapshotOf({
+      tabIds: ["t1"], activeTabId: "t1",
+      currentFileOf: () => "/x.mdpa",
+      pendingOf: () => undefined,
+      cloudRefFor: () => ref("x.mdpa"),
+    });
+    expect(without.cloud).toEqual({ "/x.mdpa": ref("x.mdpa") });
+    expect(without.cloud?.["/x.mdpa"]).not.toHaveProperty("parentId");
+  });
+});
 
 describe("captureSession", () => {
   it("keeps tab order and the focused document per mode", () => {

@@ -107,7 +107,7 @@ import {
   storedSessionPanels,
   storedSessionWindow,
 } from "./services/session";
-import { captureSession, resolveWindowBounds } from "./services/sessionCore";
+import { captureSession, modeSnapshotOf, resolveWindowBounds } from "./services/sessionCore";
 import { HOME_RECENT_LIMIT } from "./services/recentFilesCore";
 import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore";
 import { __configureVscodeShim } from "./vscodeShim";
@@ -918,24 +918,16 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
 function currentSession() {
   const snapshot = (mode: Mode) => {
     const hosts = mode === "cad" ? cadHosts : meshHosts;
-    const activeId = main!.activeTabId(mode);
-    // A restored cloud tab still waiting on its download has no document yet;
-    // it keeps its saved path (and ref) so quitting mid-download does not lose it.
-    // Only while the tab is still blank: once the user has put another document
-    // into it, the pending entry (and its ref) no longer describes the tab.
-    const pendingOf = (tabId: string) => (hosts.get(tabId)?.currentFile ? undefined : pendingCloudTabs.get(tabId));
-    const fileOf = (tabId: string) => hosts.get(tabId)?.currentFile ?? pendingOf(tabId)?.path;
-    const files = main!.tabs(mode).map((t) => fileOf(t.id));
-    // The cloud origin of every open staged copy. It must ride the session:
-    // once the cache evicts a document its manifest entry goes with it, and
-    // nothing else can say where it came from (see SessionCloudRef).
-    const refs: Record<string, SessionCloudRef> = {};
-    main!.tabs(mode).forEach((t, k) => {
-      const file = files[k];
-      const ref = file ? (pendingOf(t.id)?.ref ?? cloud?.refFor(file)) : undefined;
-      if (file && ref) refs[file] = { provider: ref.provider, accountId: ref.accountId, itemId: ref.itemId, name: ref.name, ...(ref.parentId ? { parentId: ref.parentId } : {}) };
+    return modeSnapshotOf({
+      tabIds: main!.tabs(mode).map((t) => t.id),
+      activeTabId: main!.activeTabId(mode),
+      currentFileOf: (tabId) => hosts.get(tabId)?.currentFile,
+      // A restored cloud tab still waiting on its download has no document
+      // yet; it keeps its saved path (and ref) so quitting mid-download does
+      // not lose it — only while the tab is still blank.
+      pendingOf: (tabId) => (hosts.get(tabId)?.currentFile ? undefined : pendingCloudTabs.get(tabId)),
+      cloudRefFor: (file) => cloud?.refFor(file),
     });
-    return { files, activeFile: activeId ? fileOf(activeId) : undefined, cloud: refs };
   };
   return captureSession({
     cad: snapshot("cad"),

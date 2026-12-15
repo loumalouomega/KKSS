@@ -104,6 +104,38 @@ export interface ModeSnapshot {
   cloud?: Record<string, SessionCloudRef>;
 }
 
+/** Everything modeSnapshotOf needs from the live window, injected. */
+export interface ModeSnapshotSources {
+  tabIds: readonly string[];
+  activeTabId: string | undefined;
+  currentFileOf: (tabId: string) => string | undefined;
+  /** A restored cloud tab still downloading: its placeholder path/ref, only
+   *  while the tab is still blank (the caller stops offering it once the
+   *  user puts another document into the tab). */
+  pendingOf: (tabId: string) => { path: string; ref: SessionCloudRef } | undefined;
+  cloudRefFor: (file: string) => SessionCloudRef | undefined;
+}
+
+/**
+ * One mode's live snapshot (extracted from index.ts's currentSession): each
+ * tab's document in tab order (a pending cloud placeholder keeps its saved
+ * path so quitting mid-download does not lose it), the focused tab's file,
+ * and the cloud origin of every open staged copy — which must ride the
+ * session because eviction deletes the manifest entry with the file.
+ */
+export function modeSnapshotOf(sources: ModeSnapshotSources): ModeSnapshot {
+  const { tabIds, activeTabId, currentFileOf, pendingOf, cloudRefFor } = sources;
+  const fileOf = (tabId: string) => currentFileOf(tabId) ?? pendingOf(tabId)?.path;
+  const files = tabIds.map(fileOf);
+  const refs: Record<string, SessionCloudRef> = {};
+  tabIds.forEach((tabId, k) => {
+    const file = files[k];
+    const ref = file ? (pendingOf(tabId)?.ref ?? cloudRefFor(file)) : undefined;
+    if (file && ref) refs[file] = { provider: ref.provider, accountId: ref.accountId, itemId: ref.itemId, name: ref.name, ...(ref.parentId ? { parentId: ref.parentId } : {}) };
+  });
+  return { files, activeFile: activeTabId ? fileOf(activeTabId) : undefined, cloud: refs };
+}
+
 function captureMode({ files, activeFile, cloud }: ModeSnapshot): ModeSession {
   // Blank tabs carry no state worth restoring, and reopening them would just
   // accumulate empty tabs across launches.
