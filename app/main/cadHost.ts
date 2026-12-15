@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1709,15 +1709,14 @@ export class CadHost {
     if (msg.type === "meshingGenerate") {
       try {
         await runOwnedJob({ ownerId: doc.path, requestId: msg.requestId, label: "Generating FE mesh" }, async () => {
-        const input = await this.resolveMeshInput(msg.stl);
-        if (!input) throw new Error("No mesh geometry available: missing STL data.");
-        const { parts, options } = await this.resolveMeshPartsAndOptions(input, msg.options);
-        const startedAt = Date.now();
-        this.lastMshText = null;
-        const result = await cadCompute.generateMesh(this.runtimePath, input, options, parts);
-        this.lastMshText = result.mshText;
-        logMessage("info", "cad", `Mesh generated: ${result.nodeCount} nodes, ${result.elementCount} elements (${((Date.now() - startedAt) / 1000).toFixed(1)} s)`);
-        this.post(meshingResultMessage(result, msg.requestId, Date.now() - startedAt));
+          await runMeshingGenerate({
+            resolveInput: () => this.resolveMeshInput(msg.stl),
+            resolvePartsAndOptions: (input) => this.resolveMeshPartsAndOptions(input, msg.options),
+            generate: (input, options, parts) => cadCompute.generateMesh(this.runtimePath, input, options, parts),
+            setLastMshText: (text) => { this.lastMshText = text; },
+            log: (message) => logMessage("info", "cad", message),
+            postResult: (message) => this.post(message),
+          }, msg.requestId);
         });
       } catch (err) {
         this.post({ type: "meshingError", requestId: msg.requestId, message: (err as Error).message });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -330,6 +330,64 @@ describe("meshioPartsOutcome", () => {
     expect(meshioPartsOutcome(existing, built)).toEqual({ parts: built, persist: true });
     expect(meshioPartsOutcome(existing, [])).toEqual({ parts: existing, persist: false });
     expect(meshioPartsOutcome([], [])).toEqual({ parts: [], persist: false });
+  });
+});
+
+describe("runMeshingGenerate", () => {
+  const result = {
+    positions: new Float32Array([1]), indices: new Uint32Array([0]), edges: new Uint32Array([]),
+    elementGroups: [], nodeCount: 12, elementCount: 34, mshText: "MSH-TEXT",
+    engineUsed: "gmsh", warnings: [], conformalApplied: false,
+  } as unknown as MeshResult;
+
+  it("runs resolve → clear → generate → remember → log → post, in order", async () => {
+    const events: string[] = [];
+    const times = [1000, 2500, 2600];
+    let tick = 0;
+    await runMeshingGenerate({
+      resolveInput: async () => { events.push("input"); return { kind: "brep" } as never; },
+      resolvePartsAndOptions: async () => { events.push("parts"); return { parts: [], options: {} as never }; },
+      generate: async () => { events.push("generate"); return result; },
+      setLastMshText: (t) => events.push(`msh:${t === null ? "null" : "set"}`),
+      log: (m) => events.push(`log:${m}`),
+      postResult: (m) => events.push(`post:${m.type}:${m.elapsedMs}`),
+      now: () => times[tick++]!,
+    }, "req-7");
+    expect(events).toEqual([
+      "input",
+      "parts",
+      "msh:null",
+      "generate",
+      "msh:set",
+      "log:Mesh generated: 12 nodes, 34 elements (1.5 s)",
+      "post:meshingResult:1600",
+    ]);
+  });
+
+  it("throws the caller's sentence when there is no geometry, without generating", async () => {
+    let generated = false;
+    await expect(runMeshingGenerate({
+      resolveInput: async () => undefined,
+      resolvePartsAndOptions: async () => { throw new Error("must not be called"); },
+      generate: async () => { generated = true; return result; },
+      setLastMshText: () => {},
+      log: () => {},
+      postResult: () => {},
+    }, "req-8")).rejects.toThrow("No mesh geometry available: missing STL data.");
+    expect(generated).toBe(false);
+  });
+
+  it("a failed generate leaves the last-mesh text cleared", async () => {
+    const seen: (string | null)[] = [];
+    await expect(runMeshingGenerate({
+      resolveInput: async () => ({ kind: "brep" }) as never,
+      resolvePartsAndOptions: async () => ({ parts: [], options: {} as never }),
+      generate: async () => { throw new Error("gmsh died"); },
+      setLastMshText: (t) => seen.push(t),
+      log: () => {},
+      postResult: () => {},
+    }, "req-9")).rejects.toThrow("gmsh died");
+    expect(seen).toEqual([null]);
   });
 });
 

@@ -20,7 +20,9 @@ import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/sr
 import type { CadFormat } from "../../../cad/src/fileRouter";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
-import type { MeshResult } from "../../../cad/src/gmshService";
+import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshService";
+import type { MeshOptions } from "../../../cad/src/meshOptions";
+import type { Part } from "../../../cad/src/protocol";
 
 /**
  * The export-unit quick-pick choices: every display unit, with `mm`
@@ -114,6 +116,38 @@ export function meshingResultMessage(
       belowThresholdCount: result.worstElements.belowThresholdCount,
     },
   };
+}
+
+/** Effects of one meshing-generate run, injected (cadHost wires the real ones). */
+export interface MeshingGenerateDeps {
+  resolveInput: () => Promise<MeshGenerationInput | undefined>;
+  resolvePartsAndOptions: (input: MeshGenerationInput) => Promise<{ parts: Part[]; options: MeshOptions }>;
+  generate: (input: MeshGenerationInput, options: MeshOptions, parts: Part[]) => Promise<MeshResult>;
+  setLastMshText: (text: string | null) => void;
+  log: (message: string) => void;
+  postResult: (msg: Extract<HostToWebview, { type: "meshingResult" }>) => void;
+  now?: () => number;
+}
+
+/**
+ * One FE-mesh generate, in cadHost's original order: resolve input (missing
+ * geometry throws the caller's sentence), resolve parts/options, clear the
+ * last-mesh text BEFORE generating (a failed generate leaves no stale mesh
+ * for the quality gate), generate, remember the MSH text, log the counts
+ * with elapsed seconds, then post the result. The job wrapping, error post
+ * and settled post stay with the caller.
+ */
+export async function runMeshingGenerate(deps: MeshingGenerateDeps, requestId: string): Promise<void> {
+  const now = deps.now ?? Date.now;
+  const input = await deps.resolveInput();
+  if (!input) throw new Error("No mesh geometry available: missing STL data.");
+  const { parts, options } = await deps.resolvePartsAndOptions(input);
+  const startedAt = now();
+  deps.setLastMshText(null);
+  const result = await deps.generate(input, options, parts);
+  deps.setLastMshText(result.mshText);
+  deps.log(`Mesh generated: ${result.nodeCount} nodes, ${result.elementCount} elements (${((now() - startedAt) / 1000).toFixed(1)} s)`);
+  deps.postResult(meshingResultMessage(result, requestId, now() - startedAt));
 }
 
 /** Worst finite deviation distance, floored at the caller's tolerance. */
