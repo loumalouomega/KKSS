@@ -48,6 +48,7 @@ import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
 import { runBeforeQuit, runQuitTeardown, runStopHeadless } from "./services/quitTeardown";
+import { metaServerPortOf, runCopyMetaServerConfig, runEnsureMetaServerToken, runRegenerateMetaServerToken, runSetMetaServerEnabled } from "./services/metaServerControl";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
@@ -1952,68 +1953,72 @@ function toggleJobs(): void {
 
 /** Configured meta-server port (falls back to the default on an invalid value). */
 function metaServerPort(): number {
-  const value = Number(stateStore.get(META_SERVER_KEYS.port, DEFAULT_META_SERVER_PORT));
-  return Number.isInteger(value) && value > 0 && value < 65536 ? value : DEFAULT_META_SERVER_PORT;
+  return metaServerPortOf(stateStore.get(META_SERVER_KEYS.port, DEFAULT_META_SERVER_PORT), DEFAULT_META_SERVER_PORT);
 }
 
 /** Returns the stored bearer token, generating and persisting one on first use. */
 async function ensureMetaServerToken(): Promise<string> {
-  let token = getSecret(META_SERVER_KEYS.token);
-  if (!token) {
-    token = randomUUID();
-    await setSecret(META_SERVER_KEYS.token, token);
-  }
-  return token;
-}
-
-/** Persists the opt-in and starts/stops the listener (surfaces bind errors). */
-async function setMetaServerEnabled(enabled: boolean): Promise<void> {
-  if (!metaServer) return;
-  if (stateStore.isManaged(META_SERVER_KEYS.enabled)) enabled = stateStore.get<boolean>(META_SERVER_KEYS.enabled)!;
-  await stateStore.update(META_SERVER_KEYS.enabled, enabled);
-  if (!enabled) {
-    await metaServer.disable();
-    return;
-  }
-  await ensureMetaServerToken();
-  try {
-    await metaServer.enable();
-    toast("info", t("MCP server listening on {0}", {0: metaServer.address()}));
-  } catch (error) {
-    await stateStore.update(META_SERVER_KEYS.enabled, false);
-    toast("error", t("MCP server failed to start: {0}", {0: error instanceof Error ? error.message : String(error)}));
-  }
-}
-
-/** Copies the endpoint URL + bearer token for pasting into an external MCP client. */
-async function copyMetaServerConfig(): Promise<void> {
-  const token = await ensureMetaServerToken();
-  const url = metaServer?.address() ?? `http://127.0.0.1:${metaServerPort()}/mcp`;
-  clipboard.writeText(`${url}\nAuthorization: Bearer ${token}`);
-  await dialog.showMessageBox({
-    type: "info",
-    title: t("MCP Server Address Copied"),
-    message: t("Endpoint + bearer token copied to the clipboard."),
-    detail:
-      t("URL: {0}\nHeader: Authorization: Bearer {1}\n\n", {0: url, 1: token}) +
-      t("These tools read and write files on disk and can run simulations. Only share this ") +
-      t("address and token with a client you trust.\n\n") +
-      (projectRoot.explicit()
-        ? `Project root: ${projectRoot.explicit()} — note this is a default, not a sandbox: the tools can reach any path the app can.`
-        : "No project root is set; the tools can reach any path the app can."),
+  return runEnsureMetaServerToken({
+    storedToken: () => getSecret(META_SERVER_KEYS.token),
+    mintToken: () => randomUUID(),
+    storeToken: (token) => setSecret(META_SERVER_KEYS.token, token),
   });
 }
 
+
+/** Persists the opt-in and starts/stops the listener (surfaces bind errors). */
+async function setMetaServerEnabled(enabled: boolean): Promise<void> {
+  await runSetMetaServerEnabled({
+    hasServer: () => !!metaServer,
+    managedEnabled: () => (stateStore.isManaged(META_SERVER_KEYS.enabled) ? stateStore.get<boolean>(META_SERVER_KEYS.enabled)! : undefined),
+    persistEnabled: (value) => stateStore.update(META_SERVER_KEYS.enabled, value),
+    disable: () => metaServer!.disable(),
+    ensureToken: () => ensureMetaServerToken(),
+    enable: () => metaServer!.enable(),
+    addressText: () => metaServer!.address(),
+    toastListening: (address) => toast("info", t("MCP server listening on {0}", { 0: address })),
+    toastStartFailed: (message) => toast("error", t("MCP server failed to start: {0}", { 0: message })),
+  }, enabled);
+}
+
+
+/** Copies the endpoint URL + bearer token for pasting into an external MCP client. */
+async function copyMetaServerConfig(): Promise<void> {
+  await runCopyMetaServerConfig({
+    ensureToken: () => ensureMetaServerToken(),
+    serverAddress: () => metaServer?.address(),
+    port: () => metaServerPort(),
+    writeClipboard: (text) => clipboard.writeText(text),
+    showCopied: async (url, token) => {
+      await dialog.showMessageBox({
+        type: "info",
+        title: t("MCP Server Address Copied"),
+        message: t("Endpoint + bearer token copied to the clipboard."),
+        detail:
+          t("URL: {0}\nHeader: Authorization: Bearer {1}\n\n", { 0: url, 1: token }) +
+          t("These tools read and write files on disk and can run simulations. Only share this ") +
+          t("address and token with a client you trust.\n\n") +
+          (projectRoot.explicit()
+            ? `Project root: ${projectRoot.explicit()} — note this is a default, not a sandbox: the tools can reach any path the app can.`
+            : "No project root is set; the tools can reach any path the app can."),
+      });
+    },
+  });
+}
+
+
 /** Rotates the bearer token, restarting the listener if it is running. */
 async function regenerateMetaServerToken(): Promise<void> {
-  if (stateStore.isManaged(META_SERVER_KEYS.token)) return;
-  await setSecret(META_SERVER_KEYS.token, randomUUID());
-  if (metaServer?.isRunning()) {
-    await metaServer.disable();
-    await metaServer.enable();
-  }
-  toast("info", t("MCP server token regenerated — update any connected clients."));
+  await runRegenerateMetaServerToken({
+    tokenIsManaged: () => stateStore.isManaged(META_SERVER_KEYS.token),
+    rotateToken: () => setSecret(META_SERVER_KEYS.token, randomUUID()),
+    serverRunning: () => metaServer?.isRunning() ?? false,
+    disable: () => metaServer!.disable(),
+    enable: () => metaServer!.enable(),
+    toastRegenerated: () => toast("info", t("MCP server token regenerated — update any connected clients.")),
+  });
 }
+
 
 /** Settings ▸ Open Settings… — also the home card and the chat's gear. */
 function openSettings(): void {
