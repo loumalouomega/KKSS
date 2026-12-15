@@ -16,6 +16,8 @@ import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
 import type { remeshMesh, MeshioMetadataSummary, MeshioRegionAssignment } from "../../../cad/src/meshioService";
 import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi";
+import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCadLevels";
+import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
 import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute } from "../../../cad/src/fileRouter";
@@ -734,6 +736,43 @@ export function prismLayerRows(r: PrismLayerReportLike, numSurfaceTriangles: num
     ["Min scaled Jacobian", sigNumber(r.minScaledJacobian)],
     ["Cap closed", r.capClosed ? "yes" : "no"],
   ];
+}
+
+/** Fit-to-CAD quick-pick rows (label/detail from cad's level table). */
+export function fitLevelChoices(): Array<{ label: string; detail: string }> {
+  return FIT_TO_CAD_LEVELS.map((l) => ({ label: l.label, detail: l.detail }));
+}
+
+/** Resolve a picked label back to its level (a dismissed pick resolves to undefined). */
+export function fitLevelByLabel(label: string | undefined): FitToCadLevel | undefined {
+  return FIT_TO_CAD_LEVELS.find((l) => l.label === label);
+}
+
+/** Fit report one-liner: face-kind counts, volume ratio, max deviation. */
+export function fitSummaryOf(r: FitMeshToCadReport): string {
+  return (
+    `${r.numFaces} faces (${r.numPlane} plane, ${r.numCylinder} cylinder, ${r.numSphere} sphere, ` +
+    `${r.numCone} cone, ${r.numTorus} torus), volume ratio ${r.volumeRatio === null ? "n/a" : r.volumeRatio.toFixed(4)}, ` +
+    `max deviation ${r.maxDeviation.toExponential(2)}`
+  );
+}
+
+/** The fit outcome post: status when the B-rep check passed, error naming the save path when it did not. */
+export function fitOutcomeMessage(
+  report: FitMeshToCadReport,
+  savePath: string,
+): { type: "status"; text: string } | { type: "error"; message: string } {
+  const summary = fitSummaryOf(report);
+  return report.valid
+    ? { type: "status", text: `Fitted to CAD: ${summary} — saved to ${savePath}` }
+    : { type: "error", message: `The fitted solid failed OpenCASCADE's B-rep check (${summary}) — written to ${savePath}, but inspect it before relying on it.` };
+}
+
+/** Primitive export needs a B-rep source (mesh surfaces have nothing to classify). */
+export function primitiveExportRefusal(route: FileRoute): string | null {
+  return route.strategy !== "occt"
+    ? "Primitive export needs a B-rep source; mesh sources have no analytic surfaces to classify."
+    : null;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

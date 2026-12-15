@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
+import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
+import type { FitMeshToCadReport } from "../cad/src/meshFitCad";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
@@ -588,6 +590,39 @@ describe("surface tool gate, rows and paths", () => {
       ["Min scaled Jacobian", "0.25"],
       ["Cap closed", "yes"],
     ]);
+  });
+});
+
+describe("fit choices, summary and primitive-export gate", () => {
+  it("lists cad's fit levels and resolves picks by label", () => {
+    expect(fitLevelChoices()).toEqual(FIT_TO_CAD_LEVELS.map((l) => ({ label: l.label, detail: l.detail })));
+    expect(fitLevelByLabel("Kernel defaults (CAD-made meshes)")?.id).toBe("default");
+    expect(fitLevelByLabel(undefined)).toBeUndefined();
+    expect(fitLevelByLabel("nope")).toBeUndefined();
+  });
+
+  const report = (over: Partial<FitMeshToCadReport>): FitMeshToCadReport => ({
+    valid: true, tolerance: 0, volume: 1, skinVolume: 1, volumeRatio: 1.00004, maxDeviation: 0.012345,
+    numFaces: 9, numPlane: 3, numSphere: 1, numCylinder: 2, numCone: 1, numTorus: 1,
+    numFacetedFaces: 1, numPatches: 9, numDemoted: 0, numExactEdges: 0, numApproxEdges: 0,
+    numSolids: 1, numBspline: 0, numSplitPatches: 0, numFillet: 0, ...over,
+  }) as FitMeshToCadReport;
+
+  it("summarizes face kinds, volume ratio (n/a when null) and deviation", () => {
+    expect(fitOutcomeMessage(report({}), "/out/x.step")).toEqual({
+      type: "status",
+      text: "Fitted to CAD: 9 faces (3 plane, 2 cylinder, 1 sphere, 1 cone, 1 torus), volume ratio 1.0000, max deviation 1.23e-2 — saved to /out/x.step",
+    });
+    expect(fitOutcomeMessage(report({ volumeRatio: null }), "/out/x.step").type).toBe("status");
+    const failed = fitOutcomeMessage(report({ valid: false, volumeRatio: null }), "/out/x.step");
+    expect(failed.type).toBe("error");
+    expect(failed).toMatchObject({ message: expect.stringContaining("volume ratio n/a") });
+    expect(failed).toMatchObject({ message: expect.stringContaining("inspect it before relying on it") });
+  });
+
+  it("primitive export needs an OCCT route", () => {
+    expect(primitiveExportRefusal(routeFile("a.step")!)).toBeNull();
+    expect(primitiveExportRefusal(routeFile("a.stl")!)).toContain("B-rep source");
   });
 });
 

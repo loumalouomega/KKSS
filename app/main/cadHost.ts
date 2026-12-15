@@ -268,7 +268,6 @@ import { toKkssUrl, allowRoot } from "./protocol";
 import { projectRoot } from "./services/projectRoot";
 import { showOpenDialog, showSaveDialog } from "./services/dialogs";
 import { showQuickPick, showInputBox } from "./services/quickPick";
-import { FIT_TO_CAD_LEVELS } from "../../cad/src/fitToCadLevels";
 import { stateStore } from "./services/stateStore";
 import { logMessage } from "./services/outputBus";
 import { entryForVscode } from "./services/settings/registry";
@@ -276,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4696,14 +4695,9 @@ export class CadHost {
   private async handleFitMeshToCad(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    if (!COMPARABLE_MESH_FORMATS.has(doc.route.format)) {
-      this.post({
-        type: "error",
-        message:
-          doc.route.strategy === "three"
-            ? displayOnlyMeshMessage(doc.route.format, "Fit to CAD")
-            : "Fit to CAD requires an STL/OBJ/PLY/glTF source.",
-      });
+    const refusal = comparableMeshRefusal(doc.route, "Fit to CAD", "Fit to CAD requires an STL/OBJ/PLY/glTF source.");
+    if (refusal) {
+      this.post({ type: "error", message: refusal });
       return;
     }
     const meshFormat = doc.route.format as MeshParseFormat;
@@ -4711,11 +4705,8 @@ export class CadHost {
     // cad 3.37's fit level: the defaults leave a rough or organic skin mostly faceted,
     // refining the patches first is the measured fix. A dismissed pick writes nothing
     // (provider.handleFitMeshToCad asks before the save dialog too).
-    const picked = (await showQuickPick(
-      FIT_TO_CAD_LEVELS.map((l) => ({ label: l.label, detail: l.detail })),
-      { title: "Fit to CAD", placeHolder: "How should the surface patches be fitted?" },
-    )) as { label: string } | undefined;
-    const level = FIT_TO_CAD_LEVELS.find((l) => l.label === picked?.label);
+    const picked = await showQuickPick(fitLevelChoices(), { title: "Fit to CAD", placeHolder: "How should the surface patches be fitted?" });
+    const level = fitLevelByLabel(picked?.label);
     if (!level) return;
 
     const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
@@ -4735,19 +4726,7 @@ export class CadHost {
       );
       await fs.writeFile(savePath, result.stepBytes);
 
-      const r = result.report;
-      const summary =
-        `${r.numFaces} faces (${r.numPlane} plane, ${r.numCylinder} cylinder, ${r.numSphere} sphere, ` +
-        `${r.numCone} cone, ${r.numTorus} torus), volume ratio ${r.volumeRatio === null ? "n/a" : r.volumeRatio.toFixed(4)}, ` +
-        `max deviation ${r.maxDeviation.toExponential(2)}`;
-      if (r.valid) {
-        this.post({ type: "status", text: `Fitted to CAD: ${summary} — saved to ${savePath}` });
-      } else {
-        this.post({
-          type: "error",
-          message: `The fitted solid failed OpenCASCADE's B-rep check (${summary}) — written to ${savePath}, but inspect it before relying on it.`,
-        });
-      }
+      this.post(fitOutcomeMessage(result.report, savePath));
     } catch (err) {
       this.post({ type: "error", message: `Fit to CAD failed: ${(err as Error).message}` });
     }
@@ -4764,21 +4743,12 @@ export class CadHost {
    * posts an explanatory error rather than writing an empty file.
    */
   private async handleDecomposeExport(modelPath: string, route: FileRoute): Promise<void> {
-    if (route.strategy !== "occt") {
-      this.post({
-        type: "error",
-        message: "Primitive export needs a B-rep source; mesh sources have no analytic surfaces to classify.",
-      });
+    const refusal = primitiveExportRefusal(route);
+    if (refusal) {
+      this.post({ type: "error", message: refusal });
       return;
     }
-    const picked = await showQuickPick(
-      [...BREP_FORMATS].map((format) => ({
-        label: EXPORT_LABEL[format],
-        description: `.${EXPORT_EXTENSION[format]}`,
-        format: format as Extract<CadFormat, "step" | "iges" | "brep">,
-      })),
-      { placeHolder: "Export recognized primitives as…" }
-    );
+    const picked = await showQuickPick(promoteFormatChoices(), { placeHolder: "Export recognized primitives as…" });
     if (!picked) return;
     const unit = await this.pickExportUnit();
 
