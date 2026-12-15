@@ -428,7 +428,7 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | — | **File ▸ Open Folder…** sets the project folder; **Clear Project Root** reverts to inferring it |
 | — | **File ▸ Open Recent** reopens one of the last ten files, in the mode it was opened in |
 | — | **File ▸ New Blank Model…** creates an empty `.brep` to build from scratch (Pre-Processing) |
-| `F1` | Open the manual at the section for the focused screen (Home, editor, CAD, Post-Processing, chat) |
+| `F1` | Open the manual at the section for the focused screen or viewer panel (Home, editor, CAD, Post-Processing, chat) |
 | Settings ▸ **Help** | Each Settings category heading has a **Help** button that opens its manual section; disabled Home buttons and menu items state why in their label or tooltip |
 | `Ctrl+W` | Close the focused tab |
 | `Ctrl+S` | Save (CAD: flush sidecars, then write unbaked edits into the STEP/IGES/BREP/STL/OBJ/PLY source · Mesh: overwrite the source file) |

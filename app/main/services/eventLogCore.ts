@@ -10,7 +10,7 @@ export const MAX_EVENT_TEXT = 200;
 
 export interface DiagEvent {
   at: string;
-  kind: "crash" | "unresponsive" | "responsive" | "unresponsive-answer";
+  kind: "crash" | "unresponsive" | "responsive" | "unresponsive-answer" | "context-lost";
   view: string;
   detail?: string;
 }

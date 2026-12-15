@@ -24,8 +24,11 @@ Exit code 0 does not mean convergence. Open the run review: the convergence moni
 
 The Kratos server runs through `uvx`. If uv is missing the chat shows a setup banner with an **Install** button; use it, or install uv yourself and press retry. CAD and mesh tools stay available meanwhile.
 
-## A remote host cannot be reached
+## A view goes blank (graphics context lost)
 
+A CAD view whose WebGL context was lost stays open but blank — the document is untouched. KKSS shows a toast with **Restore view**, which reloads the document in that tab (view state such as the camera resets; your edits are on disk in the sidecars). This is most common with SwiftShader (the streamed web deployment) on very large models. The mesh viewer has no equivalent detection yet: reload its tab from **File ▸ Reload** equivalents (close and reopen the file) if it stays blank. Oversized CAD files ask before tessellation starts, using the same size threshold as the mesh summary view (**Settings ▸ Mesh Viewer ▸ Large-Mesh Summary Threshold**); set it to 0 to always open in full.
+
+## A remote host cannot be reached
 Run `ssh -o BatchMode=yes <host> true` in a terminal: it must succeed without any prompt. Fix keys or the agent, then retry.
 
 ## Reporting a problem

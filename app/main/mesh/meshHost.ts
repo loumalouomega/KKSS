@@ -295,6 +295,13 @@ export class MeshHost {
    */
   private historyReport: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string } = { canUndo: false, canRedo: false };
   private pageFocusEditable = false;
+  /** The dock panel the webview last reported focused (`panelFocused`, mesh
+   *  item 73's embedder contract) — what F1's context help opens on. */
+  private focusedPanelId: string | undefined;
+  /** The focused panel's id, for Help ▸ Help for This Screen. */
+  focusedPanel(): string | undefined {
+    return this.focusedPanelId;
+  }
   /** Per-tab checkpoint identity; stable for this host's lifetime. */
   private readonly checkpointId = `mesh-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
   private checkpointTimer: NodeJS.Timeout | undefined;
@@ -523,6 +530,7 @@ export class MeshHost {
     this.currentProvider = undefined;
     this.setDirty(false);
     this.historyReport = { canUndo: false, canRedo: false }; // the viewer re-posts on ready
+    this.focusedPanelId = undefined;
     this.currentPath = fsPath;
     this.pendingOpen = fsPath;
     this.hooks.onTitle(path.basename(fsPath));
@@ -683,6 +691,11 @@ export class MeshHost {
           ...(typeof redoLabel === "string" && redoLabel ? { redoLabel } : {}),
         };
         this.hooks.onHistoryChanged();
+      }
+      // mesh item 73's `panelFocused` embedder event (dock panels and the
+      // Field panel): kept for Help ▸ Help for This Screen (F1).
+      else if (msg?.type === "panelFocused" && typeof (msg as { panelId?: unknown }).panelId === "string") {
+        this.focusedPanelId = (msg as { panelId: string }).panelId;
       }
     });
     panel.onReveal(() => this.hooks.onReveal());

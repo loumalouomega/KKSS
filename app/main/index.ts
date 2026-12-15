@@ -38,7 +38,7 @@ import { openExample, extractExample, freshExampleRoot } from "./services/exampl
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
 import { exportDiagnostics } from "./services/diagnostics";
 import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
-import { helpPath, type HelpContext } from "./services/helpMap";
+import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
 import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
@@ -47,6 +47,7 @@ import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
 import { configureAppearance, windowBackground } from "./services/appearance";
 import { configureSettings, refreshSettingsRows, showSettings } from "./services/settings/settingsWindow";
 import { effective, entryById, registry } from "./services/settings/registry";
+import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
 import { TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
 import { outputTools } from "./services/chat/outputTools";
@@ -964,6 +965,9 @@ function refreshHistoryMenuItems(): void {
 
 // cadHostHooks closes over no specific tab, so one object serves every cad tab.
 // meshHostHooks does (onReveal has to focus *this* tab), so it is a factory.
+/** When a view was last restored after a lost WebGL context (ISO time) — told
+ *  to the assistant through the context suffix, never the system prompt. */
+let lastViewRestoreAt: string | undefined;
 const cadHostHooks = {
   onOpenRequest: (fsPath: string) => { void openFile(fsPath); },
   onTitle: () => syncTabs("cad"),
@@ -982,6 +986,23 @@ const cadHostHooks = {
       cancelId: 1,
     });
     return response === 0;
+  },
+  // A lost WebGL context leaves the CAD page alive but blank, with no
+  // render-process-gone event to key the crash recovery on. Offer the same
+  // replay the crash path uses (openPath re-reads the document), from the
+  // user's click — so it never counts against the crash-loop budget.
+  onContextLost: (sessionId: string) => {
+    const host = cadHosts.get(sessionId);
+    if (!host) return;
+    const ref = { kind: "tab" as const, mode: "cad" as const, tabId: sessionId };
+    eventLog.event("context-lost", "CAD viewer", host.currentFile ?? undefined);
+    toast("warning", t("Graphics context lost in a CAD view — the model on disk is unchanged."), {
+      label: t("Restore view"),
+      run: () => {
+        lastViewRestoreAt = new Date().toISOString();
+        recoverView({ ...ref, reason: "webgl-context-lost" }, viewLabel(ref), true);
+      },
+    });
   },
   // Pre → post sync: a mesh exported from CAD that post mode can display
   // (.mdpa, .vtk, …) refreshes a matching clean tab or opens a NEW mesh tab.
@@ -1423,14 +1444,48 @@ function openInAnyTab(fsPath: string): boolean {
  *  open a second document instead. */
 const replaceDocument = documentReplacementQueue();
 const pendingOpenHosts = new WeakSet<CadHost | MeshHost>();
-function openFile(fsPath: string, forcedMode?: Mode, external = false): Promise<boolean> {
-  if (!main) return Promise.resolve(false);
+
+/**
+ * The large-model guard (roadmap item 34): a CAD-routed file bigger than the
+ * mesh summary threshold asks before the kernel starts tessellating it. The
+ * mesh route already has its in-viewer summary at the same threshold, and
+ * session restore / crash replay use `openPath` directly — neither passes
+ * here, so a restore never prompts.
+ */
+async function confirmLargeOpen(resolved: string, mode: Mode): Promise<boolean> {
+  if (mode !== "cad" || !main || main.win.isDestroyed()) return true;
+  let size: number;
+  try {
+    size = fsSync.statSync(resolved).size;
+  } catch {
+    return true; // unmeasurable: the host's own open error path reports it
+  }
+  const entry = entryById("kratos.preview.summaryThresholdMb")!;
+  const thresholdMb = effective(entry, stateStore.get(entry.storeKey!)) as number;
+  if (!isOversizedOpen(size, thresholdMb)) return true;
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "warning",
+    message: t("Large CAD file"),
+    detail: t("{0} is {1} MB. Tessellating it can use a lot of memory and take a while. Open it anyway?", {
+      0: path.basename(resolved),
+      1: String(sizeMbLabel(size)),
+    }),
+    buttons: [t("Open anyway"), t("Cancel")],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  return response === 0;
+}
+
+async function openFile(fsPath: string, forcedMode?: Mode, external = false): Promise<boolean> {
+  if (!main) return false;
   const resolved = path.resolve(fsPath);
   const mode = forcedMode ?? modeForFile(resolved, main.mode());
   if (!mode) {
     reportUnsupported(resolved);
-    return Promise.resolve(false);
+    return false;
   }
+  if (!(await confirmLargeOpen(resolved, mode))) return false;
   const tabId = ensureActiveTab(mode);
   const hosts = mode === "cad" ? cadHosts : meshHosts;
   const host = hosts.get(tabId);
@@ -2043,6 +2098,7 @@ app.whenReady().then(() => {
       activeMesh: activeMeshHost()?.currentFile,
       projectRoot: projectRoot.explicit(),
       kratosHost: kratosRemoteHost(),
+      viewRestored: lastViewRestoreAt,
       externallyChanged: docWatcher.externallyChangedFiles(),
       // A staged path is valid for this session but not stable across them, so
       // the assistant is told which documents are cloud-backed rather than
@@ -2116,6 +2172,16 @@ app.whenReady().then(() => {
     importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
     contextHelp: () => {
       const screen = main!.screen();
+      // A focused viewer panel (the `panelFocused` embedder reports) names
+      // its guide section; anything else falls back to the screen's page.
+      if (screen === "cad" || screen === "mesh") {
+        const host = screen === "cad" ? activeCadHost() : activeMeshHost();
+        const panel = modePanelFor(screen, host?.focusedPanel());
+        if (panel) {
+          showManual(panelHelpPath(panel));
+          return;
+        }
+      }
       const ctx: HelpContext = screen === "cad" || screen === "mesh" || screen === "home" || screen === "editor" ? screen
         : main!.chatVisible() ? "chat" : "home";
       showManual(helpPath(ctx));

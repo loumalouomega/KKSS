@@ -614,6 +614,10 @@ export interface CadHostHooks {
   onDirtyChanged(): void;
   /** Modal "Save in place" / Cancel for a bake into the source file. */
   confirmSaveInPlace(message: string): Promise<boolean>;
+  /** The viewer's WebGL context was lost (cad 4.0.0 `contextLost`): the page
+   *  is alive but blank. `sessionId` is this host's tab id, because the hooks
+   *  object is shared across tabs. */
+  onContextLost(sessionId: string): void;
 }
 
 /** The real filesystem, shaped for `cadSaveInPlace`. */
@@ -659,6 +663,13 @@ export class CadHost {
   private currentSketchConstraints: SketchConstraint[] = [];
   private lastSketchReport: SketchSolveReport | null = null;
   private lastSketchSkipped: Array<{ index: number; reason: string }> = [];
+  /** The sidebar panel the webview last reported focused (`panelFocused`, cad
+   *  3.45.0's embedder contract) — what F1's context help opens on. */
+  private focusedPanelId: string | undefined;
+  /** The focused panel's DOM id, for Help ▸ Help for This Screen. */
+  focusedPanel(): string | undefined {
+    return this.focusedPanelId;
+  }
   private configState(): ConfigurationState {
     return { configurations: this.currentConfigurations, activeConfiguration: this.currentActiveConfiguration };
   }
@@ -1302,6 +1313,7 @@ export class CadHost {
     this.currentSketchConstraints = [];
     this.lastSketchReport = null;
     this.lastSketchSkipped = [];
+    this.focusedPanelId = undefined;
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
@@ -1511,6 +1523,13 @@ export class CadHost {
       // WebGL context loss (cad 4.0.0, roadmap 5.7): the viewer recovers in
       // place; log it so an embedder/operator can correlate driver resets.
       console.error("[cad-preview] WebGL context lost in a viewer; awaiting browser restore");
+      this.hooks.onContextLost(this.sessionId);
+      return;
+    }
+    if (msg.type === "panelFocused") {
+      // cad 3.45.0's embedder contract: remember which sidebar panel has
+      // focus so Help ▸ Help for This Screen (F1) opens its guide section.
+      if (typeof msg.panelId === "string") this.focusedPanelId = msg.panelId;
       return;
     }
     if (msg.type === "ready") {

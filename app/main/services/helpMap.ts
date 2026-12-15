@@ -69,3 +69,30 @@ export function panelHelpPath(panel: ModePanel): string {
   const t = MODE_PANEL_HELP[panel];
   return `guide/${t.page}.html#${t.anchor}`;
 }
+
+/**
+ * The focused panel a viewer reports (`panelFocused`, cad 3.45.0's embedder
+ * contract and mesh item 73's) → the KKSS ModePanel whose guide section
+ * explains it. Viewer panel ids are the webviews' own (cad's collapsible
+ * section DOM ids, mesh's dock action names); anything unmapped lands on the
+ * mode overview, which is also the pre-contract behaviour. Pure, so
+ * test/helpMap.test.ts pins the mapping and every target anchor.
+ */
+const CAD_PANEL_MAP: Readonly<Record<string, ModePanel>> = {
+  "edits-panel": "cad.save",
+};
+
+const MESH_PANEL_MAP: Readonly<Record<string, ModePanel>> = {
+  field: "mesh.import",
+  modeAnimation: "mesh.timeline",
+  linkPreviews: "mesh.timeline",
+  windTunnel: "mesh.problemtypes",
+  optimizationProgress: "mesh.problemtypes",
+  flowgraph: "mesh.problemtypes",
+};
+
+export function modePanelFor(mode: "cad" | "mesh", panelId: string | undefined): ModePanel | undefined {
+  if (!panelId) return undefined;
+  if (mode === "cad") return CAD_PANEL_MAP[panelId] ?? "cad.overview";
+  return MESH_PANEL_MAP[panelId] ?? "mesh.overview";
+}

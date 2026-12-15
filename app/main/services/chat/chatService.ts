@@ -586,6 +586,8 @@ export interface OpenFilesInfo {
   /** The ssh host the Kratos tools run on (Settings ▸ Remote), when not this
    *  machine. Paths given to `kratos__*` tools are then paths on that host. */
   kratosHost?: string;
+  /** ISO time a viewer was last restored after a lost WebGL context. */
+  viewRestored?: string;
   /** Open document paths whose file or sidecar changed on disk since opened/reloaded. */
   externallyChanged?: string[];
 }
@@ -1517,6 +1519,9 @@ export class ChatService {
       describe("Mesh (post-processing) tabs", files.mesh, files.activeMesh),
       files.externallyChanged && files.externallyChanged.length > 0
         ? `Externally changed on disk since opened: ${files.externallyChanged.join(", ")}`
+        : undefined,
+      files.viewRestored
+        ? `A viewer was restored after a lost graphics context at ${files.viewRestored} (the document was reloaded from disk; unsaved view state may differ)`
         : undefined,
     ].filter((p): p is string => !!p);
     if (files.cloud && Object.keys(files.cloud).length > 0) {
