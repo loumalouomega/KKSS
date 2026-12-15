@@ -348,11 +348,8 @@
   "Timeline Frame Cache (MB)": "Caché de fotogramas de la serie temporal (MB)",
   "Memory budget for keeping recently viewed timeline frames parsed, so moving back and forth through a time series does not reread files. 0 turns the cache off.": "Presupuesto de memoria para mantener analizados los fotogramas recientes de la serie temporal, de modo que moverse por ella no vuelva a leer los archivos. Con 0 se desactiva la caché.",
   "3D Renderer": "Renderizador 3D",
-  "vtk.js (default)": "vtk.js (predeterminado)",
-  "VTK-wasm (experimental)": "VTK-wasm (experimental)",
   " — unavailable in this build": " — no disponible en esta compilación",
   "The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it.": "El renderizador 3D se aplica a las vistas previas de malla que se abran a partir de ahora; reabre una vista previa para cambiarlo.",
-  "Rendering backend for mesh previews. VTK-wasm is experimental and opt-in: it falls back to vtk.js with a note when its runtime is missing or cannot start. Applies to previews opened after the change.": "Motor de renderizado de las vistas previas de malla. VTK-wasm es experimental y opcional: si falta su runtime o no puede arrancar, vuelve a vtk.js con un aviso. Se aplica a las vistas previas abiertas después del cambio.",
   "Restore the pre-save backup": "Restaurar la copia anterior al guardado",
   "Keep the current file": "Mantener el archivo actual",
   "Flowgraph Split": "Distribución de Flowgraph",
@@ -1319,5 +1316,8 @@
   "How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately.": "Cómo navegan el ratón y el panel táctil en ambas vistas 3D, la de CAD y la de malla. Predeterminado: arrastrar con el botón izquierdo orbita, el central amplía y el derecho desplaza. Fusion: el botón central desplaza, Mayús+central orbita y el izquierdo queda libre para seleccionar. Panel táctil: arrastrar con el izquierdo orbita, el desplazamiento con dos dedos desplaza y la pinza amplía (una rueda de ratón física también desplaza). En el resto de casos la rueda amplía. CAD lo aplica en la próxima apertura; las vistas de malla abiertas cambian al instante.",
   "Download package…": "Descargar paquete…",
   "Package downloaded and verified: {0} — the system installer has been opened for you.": "Paquete descargado y verificado: {0} — se ha abierto el instalador del sistema.",
-  "Package download failed ({0})": "La descarga del paquete falló ({0})"
+  "Package download failed ({0})": "La descarga del paquete falló ({0})",
+  "VTK-wasm (default)": "VTK-wasm (predeterminado)",
+  "vtk.js (legacy)": "vtk.js (heredado)",
+  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Motor de renderizado de las vistas de malla. VTK-wasm es el predeterminado: el renderizador C++ de VTK compilado a WebAssembly, incluido en la aplicación (sin descarga en tiempo de ejecución). vtk.js se conserva como alternativa heredada. Se aplica a las vistas abiertas después del cambio; si VTK-wasm no puede iniciarse, la vista vuelve a vtk.js automáticamente y lo indica."
 }

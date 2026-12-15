@@ -22,10 +22,10 @@ The four kinds are VS Code's own, so both viewers restyle exactly as they would 
 
 | Value | Meaning |
 | --- | --- |
-| `vtkjs` (default) | The established vtk.js renderer, with the panels, field modes, split view and picking you normally see. |
-| `VTK-wasm` | **Experimental.** VTK's own C++ rendering engine compiled to WebAssembly, through the same panels and features. |
+| `VTK-wasm` (default) | VTK's own C++ rendering engine compiled to WebAssembly, through the same panels and features. |
+| `vtkjs` | The established pure-JavaScript renderer, retained as the legacy fallback — the panels, field modes, split view and picking you normally see. |
 
-VTK-wasm is opt-in and not a replacement: vtk.js stays the default, and switching does nothing to a scene already open — the choice is read when a preview page loads, so it applies to the previews you open afterwards, and KKSS says so when you change it.
+Switching does nothing to a scene already open — the choice is read when a preview page loads, so it applies to the previews you open afterwards, and KKSS says so when you change it.
 
 It needs a host with **WebAssembly JSPI** (`WebAssembly.Suspending`) and WebGL2, and a build that ships the runtime. When any of those is missing, the runtime fails to load, or the install simply does not include it, the preview opens on vtk.js anyway and says so on the status line — nothing about the rest of the viewer changes. In a build without the runtime, the menu marks VTK-wasm *unavailable in this build* and refuses it, so the fallback is explained before you pick it rather than only afterwards. Only VTK-wasm widens the page's Content Security Policy, and only by `'wasm-unsafe-eval'`, which permits WebAssembly to compile and nothing else; the runtime's JavaScript glue is rewritten at build time so it evaluates no dynamic code.
 
@@ -100,7 +100,7 @@ These seed newly opened models; per-model choices saved beside the model (see [P
 | --- | --- | --- |
 | Large-Mesh Summary Threshold (MB) | Meshes above this size open as a header summary with an **Open full mesh anyway** button; `0` always opens in full. | 250 |
 | Timeline Frame Cache (MB) | Memory budget for keeping recently viewed time-series frames parsed, so stepping back and forth does not reread files. Takes effect live. | 256 |
-| 3D Renderer | `vtk.js` or the experimental `VTK-wasm` — see [Mesh 3D renderer](#mesh-3d-renderer). | vtk.js |
+| 3D Renderer | `VTK-wasm` (default) or `vtk.js` (legacy fallback) — see [Mesh 3D renderer](#mesh-3d-renderer). | VTK-wasm |
 | Ribbon (Post-Processing) | Show the ribbon of common view, result, inspection and mesh actions under the menu bar. A choice made inside a document is remembered with it. Applies to previews opened afterwards. | On |
 | Plot Extraction Cache | Keep a bounded on-disk cache of disk-backed plot extractions under the app's mesh storage, so reopening a plot after a restart does not re-extract. Off keeps extractions in memory only. | Off |
 | Mesh Export Provenance | `Automatic`, `Write a full sidecar report` (a `.kratosexport.json` per export series) or `Do not record provenance` — see [Mesh exports](#mesh-exports-and-material-libraries). | Automatic |
@@ -325,7 +325,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | --- | --- | --- | --- | --- | --- |
 | Large-Mesh Summary Threshold (MB) | `kratos.preview.summaryThresholdMb` | number | `250` | nextOpen | `meshSummaryThresholdMb` |
 | Timeline Frame Cache (MB) | `kratos.preview.frameCacheMb` | number | `256` | live | `meshFrameCacheMb` |
-| 3D Renderer | `kratos.preview.renderer` | one of `vtkjs`, `vtkwasm` | `vtkjs` | nextOpen | `kratos.preview.renderer` |
+| 3D Renderer | `kratos.preview.renderer` | one of `vtkwasm`, `vtkjs` | `vtkwasm` | nextOpen | `kratos.preview.renderer` |
 | Ribbon (Post-Processing) | `meshViewer.ribbon` | boolean | `true` | nextOpen | `meshRibbon` |
 | Plot Extraction Cache | `kratos.plots.persistentCache` | boolean | `false` | live | `kratos.plots.persistentCache` |
 | Mesh Export Provenance | `kratos.export.provenance` | one of `auto`, `sidecar`, `none` | `auto` | live | `kratos.export.provenance` |

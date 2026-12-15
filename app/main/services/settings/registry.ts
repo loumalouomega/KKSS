@@ -497,13 +497,13 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       category: "Mesh Viewer",
       type: "enum",
       storeKey: "kratos.preview.renderer",
-      default: "vtkjs",
-      enum: ["vtkjs", "vtkwasm"],
-      enumLabels: [t("vtk.js (default)"), t("VTK-wasm (experimental)")],
+      default: "vtkwasm",
+      enum: ["vtkwasm", "vtkjs"],
+      enumLabels: [t("VTK-wasm (default)"), t("vtk.js (legacy)")],
       applies: "nextOpen",
       vscode: { section: "kratos", key: "preview.renderer" },
       description: t(
-        "Rendering backend for mesh previews. VTK-wasm is experimental and opt-in: it falls back to vtk.js with a note when its runtime is missing or cannot start. Applies to previews opened after the change."
+        "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why."
       ),
     },
     {

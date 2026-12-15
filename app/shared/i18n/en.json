@@ -348,11 +348,8 @@
   "Timeline Frame Cache (MB)": "Timeline Frame Cache (MB)",
   "Memory budget for keeping recently viewed timeline frames parsed, so moving back and forth through a time series does not reread files. 0 turns the cache off.": "Memory budget for keeping recently viewed timeline frames parsed, so moving back and forth through a time series does not reread files. 0 turns the cache off.",
   "3D Renderer": "3D Renderer",
-  "vtk.js (default)": "vtk.js (default)",
-  "VTK-wasm (experimental)": "VTK-wasm (experimental)",
   " — unavailable in this build": " — unavailable in this build",
   "The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it.": "The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it.",
-  "Rendering backend for mesh previews. VTK-wasm is experimental and opt-in: it falls back to vtk.js with a note when its runtime is missing or cannot start. Applies to previews opened after the change.": "Rendering backend for mesh previews. VTK-wasm is experimental and opt-in: it falls back to vtk.js with a note when its runtime is missing or cannot start. Applies to previews opened after the change.",
   "Restore the pre-save backup": "Restore the pre-save backup",
   "Keep the current file": "Keep the current file",
   "Flowgraph Split": "Flowgraph Split",
@@ -1319,5 +1316,8 @@
   "How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately.": "How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately.",
   "Download package…": "Download package…",
   "Package downloaded and verified: {0} — the system installer has been opened for you.": "Package downloaded and verified: {0} — the system installer has been opened for you.",
-  "Package download failed ({0})": "Package download failed ({0})"
+  "Package download failed ({0})": "Package download failed ({0})",
+  "VTK-wasm (default)": "VTK-wasm (default)",
+  "vtk.js (legacy)": "vtk.js (legacy)",
+  "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why.": "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why."
 }

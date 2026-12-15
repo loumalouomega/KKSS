@@ -432,10 +432,16 @@ resubmitted automatically.
 - **Pyodide is staged verbatim beside `out/main.js` (roadmap item 37h).** `mesh/dist/pyodide/` (~13 MB) lands in `out/pyodide/` and `mesh/dist/problemtypes/kratos_problemtype.py` in `out/problemtypes/`; `pyRuntime.ts` resolves both from `__dirname` (= `out/` for `main.js` and `mcpServer.js` alike), so workspace `.py` problemtypes load in the interactive sidebar and through the MCP catalog scan. The pyodide package ships no LICENSE file (MPL-2.0 by package.json field), so the standard MPL-2.0 text is staged as `out/pyodide/LICENSE` and checked by the license gate in `--check-staged` mode. `test/meshMcpRuntime.test.ts` loads a real `.py` problemtype through the staged server — a missing tree surfaces as a per-file catalog error, which is what the test pins against. The explicit-root-only discovery safety rule is unchanged: staging the runtime does not widen when `.py` files execute.
 - **The VTK-wasm renderer runtime is copied as a tree, and is optional.**
   mesh 4.8.0 added an experimental VTK-wasm backend behind
-  `kratos.preview.renderer`. The runtime (patched, eval-free glue + a ~86 MB
+  `kratos.preview.renderer`; since mesh 6.1.0 it is the upstream **default**
+  (`DEFAULT_RENDERER` flipped in `rendererSelect.ts`, and KKSS's registry row
+  followed: default `vtkwasm`, enum order `[vtkwasm, vtkjs]`, labels
+  "VTK-wasm (default)"/"vtk.js (legacy)" — the registry test pins the agreement).
+  The runtime (patched, eval-free glue + a ~86 MB
   `.wasm` + both licence notices) is prepared and hash-verified by mesh's own
   `scripts/vtk-wasm/prepare-assets.mjs`, which its production build runs when
-  `out/vtk-wasm/prepared/` is missing, and staged into `mesh/media/vtk-wasm/`.
+  `out/vtk-wasm/prepared/` is missing (a re-pin needs `vtkwasm:fetch` +
+  `vtkwasm:prepare` explicitly — the prepared tree self-verifies and is never
+  refreshed implicitly), and staged into `mesh/media/vtk-wasm/`.
   `copyArtifacts()` mirrors that to **`out/renderer/mesh/vtk-wasm/`**, beside the
   mesh page that imports `vtkWebAssembly.mjs` from it. It is deliberately NOT a
   `required` preflight entry: an offline build, or `KRATOS_VTK_WASM=skip`, has
@@ -1801,7 +1807,9 @@ workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 110 kratos + 12
-pdf, plus the app-owned tools; 380 policy rows).
+pdf, plus the app-owned tools; 388 policy rows).
+
+**The mesh 6.0.0 → 6.1.0 follow-up (cad stays 4.0.0) needed only the renderer-default flip.** mesh 6.1.0 (8525676) makes VTK-wasm the default renderer (VTK-wasm 9.7.20261206 re-pin; `vtkwasm:fetch` + `vtkwasm:prepare` + `npm run package --prefix mesh` refresh the staged tree, which the parent build then mirrors as before) and fixes quadratic mid-edge NaN parity between the TS oracle and the WASM kernel. No webview-markup, shim, host or MCP-tool change (33 files, renderer + docs only). KKSS side: the `kratos.preview.renderer` registry row follows upstream (default `vtkwasm`, enum order and labels, description), `test/rendererPage.test.ts`'s unset-setting expectation follows `DEFAULT_RENDERER`, and the smoke/renderer-probe menu-default assertions read "VTK-wasm (default)". Verified: typecheck, settings-registry + rendererPage + mesh-MCP-runtime tests, app build, smoke.
 
 **The cad 3.47.0 → 4.0.0 + mesh 5.45.0 → 6.0.0 jump (constrained sketches on PlaneGCS, curvature/symmetry/sheet-metal/flow-volume panels, STEP PMI facts and layer-Parts, NACA/wing/wake builders, kernel-memory ceiling; modal mass, harmonic frequency response, adaptive remeshing, meshio companion probe; KKSS 2.45.0) needed one staged tree, one licence allow-list addition, a full CAD host port, two settings and twelve policy rows. mesh needed no host, shim or markup code, and the `.pt-flash` CSS defect is still present in 6.0.0 (`tools/lib/cssRepair.mjs` stays).**
 

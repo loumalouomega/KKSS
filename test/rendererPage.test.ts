@@ -8,12 +8,14 @@
  * same decision, taken here with mesh's own pure module, and applied by
  * rewriting the served page.
  *
- * Two properties are defended here. First, vtk.js is the untouched default:
- * with it selected the served page must be byte-for-byte the generated one
- * (mesh 5.45.0 made `'wasm-unsafe-eval'` unconditional, so the generated CSP
- * already carries it and the rewrite must not touch the CSP at all). Second,
- * the CSP must never contain `'unsafe-eval'` — a rewrite that quietly widened
- * it would be a CSP regression the generated page cannot show.
+ * Two properties are defended here. First, with vtk.js selected the served
+ * page must be byte-for-byte the generated one (mesh 5.45.0 made
+ * `'wasm-unsafe-eval'` unconditional, so the generated CSP already carries
+ * it and the rewrite must not touch the CSP at all). Second, the CSP must
+ * never contain `'unsafe-eval'` — a rewrite that quietly widened it would
+ * be a CSP regression the generated page cannot show. (Since mesh 6.1.0
+ * VTK-wasm is the upstream default renderer, so an unset setting selects
+ * it when its runtime is installed.)
  */
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
@@ -191,8 +193,8 @@ describe("rendererDecision", () => {
         fallbackReason: undefined,
         base: "./vtk-wasm",
       });
-      // vtk.js stays the default when the runtime is merely present.
-      expect(rendererDecision(dir, undefined)).toMatchObject({ renderer: "vtkjs" });
+      // No setting at all: mesh 6.1.0's default renderer is VTK-wasm.
+      expect(rendererDecision(dir, undefined)).toMatchObject({ renderer: "vtkwasm" });
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }

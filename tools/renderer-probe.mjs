@@ -144,7 +144,7 @@ const base = await run("vtk.js (default)", "vtkjs");
 check("vtk.js: page carries no renderer attribute", base.renderer === null, String(base.renderer));
 check("vtk.js: CSP carries no unsafe-eval (wasm token is unconditional since mesh 5.45.0)", base.csp.includes("script-src kkss: 'wasm-unsafe-eval'") && !base.csp.includes("'unsafe-eval'"));
 check("vtk.js: drawn by vtk.js", !base.wasmCanvas && base.anyCanvas > 0, `${base.anyCanvas} canvas(es)`);
-// View ▸ 3D Renderer: present, mesh-only, both options offered, vtk.js checked.
+// View ▸ 3D Renderer: present, mesh-only, both options offered, VTK-wasm checked (mesh 6.1.0 default).
 check("menu: 3D Renderer is offered in Post-Processing", base.menu?.enabled === true);
 check(
   "menu: both options enabled while the runtime is installed",
@@ -152,8 +152,8 @@ check(
   JSON.stringify(base.menu?.options),
 );
 check(
-  "menu: vtk.js is the checked default",
-  base.menu?.options[0].label === "vtk.js (default)",
+  "menu: VTK-wasm is the checked default",
+  base.menu?.options[0].label === "VTK-wasm (default)",
   base.menu?.options[0]?.label,
 );
 
