@@ -55,6 +55,7 @@ import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCyc
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { homeRecentEntries, runCheckSimulationEnvironment, runInstallKratosSolver, runWizardStart } from "./services/homeActions";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
@@ -408,35 +409,26 @@ async function pushWorkflows(): Promise<void> {
  * rules live in the service), and report back. Opens nothing and records no recents.
  */
 async function wizardStart(kind: "example" | "own", id: string | undefined): Promise<void> {
-  try {
-    let source: string | undefined;
-    if (kind === "example") {
-      if (typeof id !== "string") return void sendHome({ type: "wizardDone" });
-      source = await extractExample(id, __dirname);
-    } else {
-      source = (await showOpenDialog({ title: translate("Choose the geometry for the new simulation"), openLabel: translate("Use this geometry") }))?.[0];
-    }
-    if (!source) return void sendHome({ type: "wizardDone" });
-    const result = await callAppTool("app__study_create", { source, name: path.basename(source, path.extname(source)) });
-    const value = result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-    if (result.isError) { sendHome({ type: "workflowError", message: value }); return; }
-    let studyId: string | undefined;
-    try { studyId = (JSON.parse(value) as { id?: string }).id; } catch { /* the push below still shows the new study */ }
-    await pushWorkflows();
-    sendHome({ type: "wizardDone", studyId });
-  } catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
+  await runWizardStart({
+    extractExample: (exampleId) => extractExample(exampleId, __dirname),
+    pickOwnGeometry: async () =>
+      (await showOpenDialog({ title: translate("Choose the geometry for the new simulation"), openLabel: translate("Use this geometry") }))?.[0],
+    createStudy: (source, name) => callAppTool("app__study_create", { source, name }),
+    sendHome: (message) => sendHome(message),
+    pushWorkflows: () => pushWorkflows(),
+  }, { kind, id });
 }
 
+
 async function checkSimulationEnvironment(): Promise<void> {
-  setScreen("home");
-  sendHome({ type: "workflowBusy", busy: true });
-  try {
-    sendHome({ type: "environmentReport", value: await workflows?.environment(true) });
-    runs?.requestCapabilityRefresh(true);
-  }
-  catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
-  finally { sendHome({ type: "workflowBusy", busy: false }); }
+  await runCheckSimulationEnvironment({
+    goHome: () => setScreen("home"),
+    sendHome: (message) => sendHome(message),
+    environment: async () => workflows?.environment(true),
+    requestCapabilityRefresh: (force) => runs?.requestCapabilityRefresh(force),
+  });
 }
+
 
 /**
  * Home ▸ Install Kratos solver…: a user-initiated, confirmed install of the
@@ -446,71 +438,62 @@ async function checkSimulationEnvironment(): Promise<void> {
  */
 let solverInstall: AbortController | undefined;
 async function installKratosSolver(): Promise<void> {
-  if (solverInstall) { toast("info", t("The Kratos solver install is already running.")); return; }
-  const confirm = await dialog.showMessageBox({
-    type: "question",
-    buttons: [t("Install"), t("Cancel")],
-    defaultId: 0,
-    cancelId: 1,
-    message: t("Install the Kratos solver for KKSS?"),
-    detail: t("KKSS will download Kratos {0} and its applications into a private folder inside its own data directory ({1}). Nothing on your PATH or in your shell profile changes and no administrator rights are used. This needs the uv tool and a network connection, and can take several minutes.", { 0: "10.4.3", 1: path.join(app.getPath("userData"), "runtimes") }),
-  });
-  if (confirm.response !== 0) return;
-  const abort = new AbortController();
-  solverInstall = abort;
-  const progress = progressToast(t("Installing the Kratos solver…"), true);
-  progress.onCancel(() => abort.abort());
-  try {
-    const uv = await new KratosRuntime(app.getPath("userData")).findUv(abort.signal);
-    if (!uv) throw new Error(t("uv is not installed. Use Install uv for KKSS in the environment report first."));
-    const installer = new SolverRuntimeInstaller(app.getPath("userData"), path.join(__dirname, "kratos"));
-    const result = await installer.install(uv, abort.signal);
-    const current = stateStore.get<string>("kratos.pythonPath", "");
-    let adopt = true;
-    if (current && current !== result.python) {
-      adopt = (await dialog.showMessageBox({
+  await runInstallKratosSolver({
+    alreadyRunning: () => !!solverInstall,
+    toastAlreadyRunning: () => toast("info", t("The Kratos solver install is already running.")),
+    confirmInstall: async () => {
+      const confirm = await dialog.showMessageBox({
+        type: "question",
+        buttons: [t("Install"), t("Cancel")],
+        defaultId: 0,
+        cancelId: 1,
+        message: t("Install the Kratos solver for KKSS?"),
+        detail: t("KKSS will download Kratos {0} and its applications into a private folder inside its own data directory ({1}). Nothing on your PATH or in your shell profile changes and no administrator rights are used. This needs the uv tool and a network connection, and can take several minutes.", { 0: "10.4.3", 1: path.join(app.getPath("userData"), "runtimes") }),
+      });
+      return confirm.response === 0;
+    },
+    newAbortController: () => new AbortController(),
+    setRunning: (abort) => { solverInstall = abort; },
+    progressToast: () => progressToast(t("Installing the Kratos solver…"), true),
+    findUv: (signal) => new KratosRuntime(app.getPath("userData")).findUv(signal),
+    uvMissingText: () => t("uv is not installed. Use Install uv for KKSS in the environment report first."),
+    install: (uv, signal) => new SolverRuntimeInstaller(app.getPath("userData"), path.join(__dirname, "kratos")).install(uv, signal),
+    currentPythonPath: () => stateStore.get<string>("kratos.pythonPath", ""),
+    confirmAdopt: async (current, python) => {
+      const answer = await dialog.showMessageBox({
         type: "question", buttons: [t("Use the new runtime"), t("Keep my interpreter")], defaultId: 0, cancelId: 1,
         message: t("Point Kratos Python Interpreter at the new runtime?"),
-        detail: t("Settings ▸ Kratos ▸ Python Interpreter currently holds {0}. The new runtime is at {1}.", { 0: current, 1: result.python }),
-      })).response === 0;
-    }
-    if (adopt) await stateStore.update("kratos.pythonPath", result.python);
-    toast("info", adopt
-      ? t("Kratos solver ready at {0}. {1}", { 0: result.directory, 1: result.note })
-      : t("Kratos solver installed at {0}; your interpreter setting was left as it was.", { 0: result.directory }));
-    await checkSimulationEnvironment();
-  } catch (error) {
-    toast(abort.signal.aborted ? "info" : "error", abort.signal.aborted ? t("Kratos solver install cancelled.") : (error as Error).message);
-  } finally {
-    progress.done();
-    solverInstall = undefined;
-  }
+        detail: t("Settings ▸ Kratos ▸ Python Interpreter currently holds {0}. The new runtime is at {1}.", { 0: current, 1: python }),
+      });
+      return answer.response === 0;
+    },
+    adoptPython: (python) => stateStore.update("kratos.pythonPath", python),
+    toastReady: (adopt, directory, note) => toast("info", adopt
+      ? t("Kratos solver ready at {0}. {1}", { 0: directory, 1: note })
+      : t("Kratos solver installed at {0}; your interpreter setting was left as it was.", { 0: directory })),
+    toastFailure: (aborted, message) => toast(aborted ? "info" : "error", aborted ? t("Kratos solver install cancelled.") : message),
+    refreshEnvironment: () => checkSimulationEnvironment(),
+  });
 }
+
 
 /** Pushes the recents list to the home screen. Label and folder are formatted
  *  here because that renderer is a browser bundle and cannot import node:path.
  *  A file inside the project root shows its folder relative to the root, which
  *  is what makes the list read as "this project's files". */
 function pushRecents(): void {
-  const home = app.getPath("home");
-  const root = projectRoot.explicit();
   sendHome({
     type: "recents",
-    entries: recentFiles
-      .list()
-      .slice(0, HOME_RECENT_LIMIT)
-      .map((entry) => ({
-        path: entry.path,
-        mode: entry.mode,
-        label: entry.cloud ? entry.cloud.name : recentLabel(entry.path),
-        // The renderer has no node:path, so both shapes are formatted here. A
-        // staging path would read as gibberish, hence the provider and folder.
-        description: entry.cloud
-          ? `${providerLabel(entry.cloud.provider)} · ${entry.cloud.folder ?? "cloud"}`
-          : describeWithin(root, entry.path, home),
-      })),
+    entries: homeRecentEntries(recentFiles.list(), {
+      limit: HOME_RECENT_LIMIT,
+      labelOf: (entry) => recentLabel(entry.path),
+      descriptionOf: (entry) => entry.cloud
+        ? `${providerLabel(entry.cloud.provider)} · ${entry.cloud.folder ?? "cloud"}`
+        : describeWithin(projectRoot.explicit(), entry.path, app.getPath("home")),
+    }),
   });
 }
+
 
 /** A short code (translated by the Home renderer) for what the session was doing. */
 function recoveryTask(): string | undefined {
