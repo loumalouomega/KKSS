@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { flattenProjectTree, isProjectRelativePath, parseProjectMessage } from "../app/main/services/projectPanelCore";
+import { createTrailingDebouncer, flattenProjectTree, isProjectRelativePath, isProjectWatchEvent, parseProjectMessage } from "../app/main/services/projectPanelCore";
 import { planDocumentFiles, planDocumentRename } from "../app/main/services/projectPanelPlan";
 
 describe("parseProjectMessage", () => {
@@ -77,5 +77,40 @@ describe("rename/delete planning", () => {
   it("plans a delete set of document plus present sidecars only", () => {
     expect(planDocumentFiles(dir, "geo/other.step")).toEqual({ files: ["geo/other.step"] });
     expect(planDocumentFiles(dir, "case.mdpa").files).toEqual(["case.mdpa", "case.kratosrun.json", "case.kratosview.json"]);
+  });
+});
+
+describe("watcher predicate + debouncer", () => {
+  it("ignores app bookkeeping and vendored trees, accepts ordinary paths", () => {
+    expect(isProjectWatchEvent("geo/beam.step")).toBe(true);
+    expect(isProjectWatchEvent("beam.step")).toBe(true);
+    expect(isProjectWatchEvent("a/b/c/d.step")).toBe(true);
+    expect(isProjectWatchEvent(".kkss/project.json")).toBe(false);
+    expect(isProjectWatchEvent(".kkss/runs/r1/solve/out.vtu")).toBe(false);
+    expect(isProjectWatchEvent("node_modules/pkg/index.js")).toBe(false);
+    expect(isProjectWatchEvent("cad/node_modules/x/y.js")).toBe(false);
+    expect(isProjectWatchEvent(".git/config")).toBe(false);
+    expect(isProjectWatchEvent("")).toBe(false);
+  });
+  it("debounces a burst to one trailing fire and honours cancel", () => {
+    const timers = new Map<number, () => void>();
+    let seq = 0;
+    const scheduler = {
+      setTimeout: (cb: () => void) => { const id = ++seq; timers.set(id, cb); return id; },
+      clearTimeout: (h: unknown) => { timers.delete(h as number); },
+    };
+    let fires = 0;
+    const deb = createTrailingDebouncer(scheduler, 800, () => { fires++; });
+    deb.trigger(); deb.trigger(); deb.trigger();
+    expect(deb.pending()).toBe(true);
+    expect(timers.size).toBe(1); // earlier timers were cleared
+    for (const [id, cb] of [...timers]) { timers.delete(id); cb(); }
+    expect(fires).toBe(1);
+    expect(deb.pending()).toBe(false);
+    deb.trigger();
+    deb.cancel();
+    expect(deb.pending()).toBe(false);
+    expect(timers.size).toBe(0);
+    expect(fires).toBe(1);
   });
 });

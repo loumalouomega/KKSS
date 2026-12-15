@@ -3,7 +3,8 @@
  * panel lists its KKSS documents (sidecars folded beneath), Attach stores a
  * mesh document (and a CAD document as source) on the active study, Open
  * switches to the owning mode's screen with that document, Reveal does not
- * crash the panel, and Escape hides it again.
+ * crash the panel, externally added files appear without a manual Refresh
+ * (watcher-driven refresh), and Escape hides it again.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -87,6 +88,13 @@ await scenario('project-panel', async (c) => {
   await panel.locator('.row.kind-document[data-path="geo/dispose.mdpa"] button', { hasText: 'Delete' }).click();
   await panel.locator('.row.kind-document[data-path="geo/dispose.mdpa"] button', { hasText: 'Confirm delete' }).click();
   await until(async () => !fs.existsSync(path.join(project, 'geo', 'dispose.mdpa')), 'document deleted', 15_000);
+
+  // Watcher-driven refresh: a file added from outside the app appears with
+  // no Refresh click, and removing it again takes it back out of the list.
+  fs.copyFileSync(path.join(root, 'cad/examples/STP/block.stp'), path.join(project, 'geo', 'late.step'));
+  await until(async () => (await panel.locator('.row.kind-document[data-path="geo/late.step"]').count()) === 1, 'externally added file listed', 20_000);
+  fs.unlinkSync(path.join(project, 'geo', 'late.step'));
+  await until(async () => (await panel.locator('.row.kind-document[data-path="geo/late.step"]').count()) === 0, 'externally removed file unlisted', 20_000);
 
   // Reveal asks the file manager; headless there is nothing to see, but the
   // panel must stay alive and responsive.

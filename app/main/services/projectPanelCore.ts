@@ -54,6 +54,56 @@ export interface ProjectPanelRow {
   referencedBy?: string[];
 }
 
+/**
+ * Whether a watcher event under the project root should refresh the tree:
+ * app bookkeeping (`.kkss/` — its changes are the store's, already pushed
+ * through the workflow snapshot) and vendored/build trees never count.
+ * Everything else does, including files the tree itself will filter out —
+ * the walk is the authority on listing, this only decides freshness.
+ */
+export function isProjectWatchEvent(relPath: string): boolean {
+  if (!relPath || relPath.startsWith("/") || relPath.includes("\\")) return false;
+  const segments = relPath.split("/");
+  if (segments[0] === ".kkss") return false;
+  return !segments.some(seg => seg === "node_modules" || seg === ".git");
+}
+
+export interface DebounceScheduler {
+  setTimeout(cb: () => void, ms: number): unknown;
+  clearTimeout(handle: unknown): void;
+}
+
+/** Trailing-edge debouncer with the scheduler injected (unit-testable
+ *  without real timers): a burst of triggers fires once, delayMs after the
+ *  last one. `cancel()` drops a pending fire (root changed / disposing). */
+export function createTrailingDebouncer(
+  scheduler: DebounceScheduler,
+  delayMs: number,
+  onFire: () => void,
+): { trigger(): void; cancel(): void; pending(): boolean } {
+  let handle: unknown;
+  let scheduled = false;
+  return {
+    trigger(): void {
+      if (scheduled) scheduler.clearTimeout(handle);
+      scheduled = true;
+      handle = scheduler.setTimeout(() => {
+        scheduled = false;
+        handle = undefined;
+        onFire();
+      }, delayMs);
+    },
+    cancel(): void {
+      if (scheduled) scheduler.clearTimeout(handle);
+      scheduled = false;
+      handle = undefined;
+    },
+    pending(): boolean {
+      return scheduled;
+    },
+  };
+}
+
 /** Depth-first flattening for the renderer's indented list. Sidecars sit one
  *  level under their document (their nesting in the tree), runs under their
  *  study, exactly as `buildProjectTree` shaped them. */

@@ -61,6 +61,7 @@ import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
 import { ProjectPanelService } from "./services/projectPanel";
+import { ProjectWatchService } from "./services/projectWatch";
 import { planDocumentFiles, planDocumentRename } from "./services/projectPanelPlan";
 import { SolverRuntimeInstaller } from "./services/workflows/solverRuntime";
 import { buildStudyPanel } from "./services/studyPanelCore";
@@ -287,6 +288,7 @@ let hookEngine: HookEngine | null = null;
 let jobs: JobsService | null = null;
 let studyPanel: StudyPanelService | null = null;
 let projectPanel: ProjectPanelService | null = null;
+let projectWatch: ProjectWatchService | null = null;
 let workflows: WorkflowService | undefined;
 let metaServer: MetaMcpServer | null = null;
 let cloud: CloudService | null = null;
@@ -2401,6 +2403,8 @@ app.whenReady().then(() => {
     },
     fail: (message) => toast("error", message),
   });
+  projectWatch = new ProjectWatchService({ onChange: () => void projectPanel?.refresh() });
+  projectWatch.setRoot(projectRoot.explicit());
   jobs = new JobsService({
     hub: mcpHub,
     hide: () => { if (main?.jobsVisible()) toggleJobs(); },
@@ -2667,6 +2671,7 @@ app.whenReady().then(() => {
   // their folders, so both surfaces are rebuilt with it.
   projectRoot.onDidChange(() => {
     void projectPanel?.refresh();
+    projectWatch?.setRoot(projectRoot.explicit());
     userServers?.reloadProject();
     installMenu(menuDeps);
     refreshSettingsRows();
@@ -3070,6 +3075,7 @@ app.on("will-quit", () => {
   jobs?.dispose();
   studyPanel?.dispose();
   projectPanel?.dispose();
+  projectWatch?.dispose();
   void mcpHub?.dispose();
   flowgraph?.dispose();
   // Stops live solves (or detaches them, per kratos.run.stopOnWindowClose) so
