@@ -16,3 +16,6 @@ KratosContactStructuralMechanicsApplication==10.4.3
 # The thermal-stress tutorials' thermal-elastic laws (item 45): the structural
 # thermal laws live in ConstitutiveLawsApplication.
 KratosConstitutiveLawsApplication==10.4.3
+# The conjugate-heat-transfer tutorial: ConjugateHeatTransferSolver imports
+# FSIApplication (its partitioned utilities).
+KratosFSIApplication==10.4.3

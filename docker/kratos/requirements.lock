@@ -293,6 +293,24 @@ kratosfluiddynamicsapplication==10.4.3 \
     --hash=sha256:cc76067702b84dc8ff2803db083445994090d853541e8e94e4aad5c24c7c250b \
     --hash=sha256:d9396a18cea070ea4afa5e2c077060f528de090c817e29bf30240d1647002a96 \
     --hash=sha256:e473dff3cbf59d85019e4f0ae21675e44f5470841a6efc591d95599210c3adbd
+    # via
+    #   -r docker/kratos/requirements.in
+    #   kratosfsiapplication
+kratosfsiapplication==10.4.3 \
+    --hash=sha256:12fabc2ca017c8cd990c0d6a0b3a73a0fc0f6f51e75aee8e768ddc06d5e2e8c5 \
+    --hash=sha256:1a6de1830219449f3ce7239d7c9f2893db0569ff25c496911f9e5088938857cf \
+    --hash=sha256:2a7d71d4f5621f01db7af2375650202ace90d590f0c97743b214e96cc27e7462 \
+    --hash=sha256:33680364d83ba7f93451d924a93d8886295fe1b282f4189dae68bda86e1adb45 \
+    --hash=sha256:40d307f3315bbee70790b5d04c1829404371312596d38cdf826930dd2550ca33 \
+    --hash=sha256:45b9b67af273b34391cfcaf60ef8ebcac640bb91214f737d6402107a2470872a \
+    --hash=sha256:4c852c968be7a791435664433d4be86ce61d495a14a0e3f9d051232957e5f436 \
+    --hash=sha256:6b3ebad965dacbabe637e7e18b1190afa0b8006e937f9dc4c8da7f47392ffb69 \
+    --hash=sha256:a6e5aac77c22db08cd6f4844a0cdf6dee45f58b213040bd1de07ae9087a9aacf \
+    --hash=sha256:b0a860c2936f12a322ba0cd6e531618e460c9f2c0d14359994b3f3e26abd901e \
+    --hash=sha256:b4e4763e3342ff6a58647ef9f4e55e1b1239b827bfa9ee8c8a373be586ce261b \
+    --hash=sha256:c39994c6b98d0d20d56be54d514057921b28ee2402eb99f68d30d74f448ea3ef \
+    --hash=sha256:dd2c615d3fbc58ef0c346acd1e8da209d1ae8bfbc22ee0a110a885c54ee0ad40 \
+    --hash=sha256:e9a5c5efb094a9fc1ca6f120726bfc2335bc706343167334a0a4665c11d8e47f
     # via -r docker/kratos/requirements.in
 kratoslinearsolversapplication==10.4.3 \
     --hash=sha256:07c3d6254e0a831f7498b672fc9d61b0717723cf2d32e9459c651868adf7bf9f \
@@ -313,6 +331,38 @@ kratoslinearsolversapplication==10.4.3 \
     #   -r docker/kratos/requirements.in
     #   kratosfluiddynamicsapplication
     #   kratosstructuralmechanicsapplication
+kratosmappingapplication==10.4.3 \
+    --hash=sha256:33813b12e4ef5816b94eec1358624a609acd2f1d38797bc451df1c526b321681 \
+    --hash=sha256:49348d573e941028cfa3c99d9d75d2cfb08867b912850603a0c046c7777fa526 \
+    --hash=sha256:630c23fb257a28983eb35cd4cf4df9b0788cf68449d17a40193d5d3645a68bfe \
+    --hash=sha256:6c7ebf29e96a6cc37d24c745c5f3f2df42674ad0d1096cb59b71c17b7b70e9f7 \
+    --hash=sha256:6c99e98659ba3db1cd7095048a286e7c1b502e1daf448fd4d9b374289b44b404 \
+    --hash=sha256:72e03dc8e33d24b1f54a377089161a2fbe77d548080c1e9682f7706e51b7eb04 \
+    --hash=sha256:74ad879b6ea4a16678dac9195a9a0a06153b50786b473fcc5a07f0e8614c805b \
+    --hash=sha256:7ffff05cc7e82ca9a6785841c8f6863e836802b7eacf7fd03ee633ddbc5f367a \
+    --hash=sha256:8fa3534d4bb8f5a9be3fbc4f53c4d660c0afc29600fe99cffb4d66a7b7599394 \
+    --hash=sha256:9eea1237a6e0b10f3b82b31be6679ecedb5152b0c4c764a912254df6cc5abab9 \
+    --hash=sha256:9ef6b5edb5b5a189ea0f5e528d0ed9a7e4f984242ff012f756a985b3da1c5d74 \
+    --hash=sha256:a785b3c90130c71068f0287eeb96ec7f91cc8db7216bb50a3ea7bad66733b9c9 \
+    --hash=sha256:c5b1ee316e57d916b6fcc6d714af1e1954c36c86a38680777e8be17faedb45e0 \
+    --hash=sha256:fb1a93c1b1d2699efdb7d0aede2ab0b8020abbb93b8a69f2dc5252b60cc381a3
+    # via kratosfsiapplication
+kratosmeshmovingapplication==10.4.3 \
+    --hash=sha256:0c5958713f54a3cd49ff6f8b6f5273a2c30179db0384560a381b40d424a05361 \
+    --hash=sha256:1b0ba4ccec5d7560550bf87f10bc092ee82d992c8ded184cce1bd2374d57dd33 \
+    --hash=sha256:2e131c5cd6717f538ecca6c746b349af88d0d9ddf479655fc012f4f5ef440c2c \
+    --hash=sha256:34de8dd017442ed122223c7560c90d93067875b06af39b5679b80dc046c00b2b \
+    --hash=sha256:6133124a60964644d194a475bb4029a3251e44e2bfff2512cc5aea033fb66f9b \
+    --hash=sha256:926ece7823a3e992a6beb30aa7dcd6b9861fc04afce88e9e03c9e8a74fbf4d32 \
+    --hash=sha256:93892100116baeb98c43604c11a9ae36c6e40cc4c2099f8728b45300101d1a62 \
+    --hash=sha256:960e15e322ad56f78120cf241dcaaee7d091ff5d4386038eb476b01addd5ad80 \
+    --hash=sha256:beb1c21566a213ad543347a4e1c18839569f9f52321922594752cd55efde5df2 \
+    --hash=sha256:cbab6d0296d847cdc2321db407350c880f212f2c6d5b9bc7026571c4cba3b1e6 \
+    --hash=sha256:e31f6eb6fcbe0465c083a08a3d83f984104971fa775f8d8628b4d9b4c79f9ec9 \
+    --hash=sha256:ecf2f4808ba43ade4810b1e2180749c0c9f72dd41a1ae525f22e57c6ca10994f \
+    --hash=sha256:f0b7b9089754b073fa92a1473fbbfd21078f7657559ce032323d589c81e7fa38 \
+    --hash=sha256:f0cee52ab30b9eb30c9b82ed39b0cb6cc5b99a58842c38cf89353d9cf31587c8
+    # via kratosfsiapplication
 kratosmultiphysics==10.4.3 \
     --hash=sha256:4ab178a65ae3c9cb1f93689f9e4763cb8b8cfe35c1eb776b5af1c34b8752d0dc \
     --hash=sha256:4c56c29656598e91a865ea5526db9095f65ef530c304824aed137dba1ca822d6 \
@@ -335,7 +385,10 @@ kratosmultiphysics==10.4.3 \
     #   kratoscontactstructuralmechanicsapplication
     #   kratosconvectiondiffusionapplication
     #   kratosfluiddynamicsapplication
+    #   kratosfsiapplication
     #   kratoslinearsolversapplication
+    #   kratosmappingapplication
+    #   kratosmeshmovingapplication
     #   kratosransapplication
     #   kratosshallowwaterapplication
     #   kratosstructuralmechanicsapplication
@@ -389,6 +442,7 @@ kratosstructuralmechanicsapplication==10.4.3 \
     # via
     #   -r docker/kratos/requirements.in
     #   kratoscontactstructuralmechanicsapplication
+    #   kratosfsiapplication
 markdown-it-py==4.2.0 \
     --hash=sha256:04a21681d6fbb623de53f6f364d352309d4094dd4194040a10fd51833e418d49 \
     --hash=sha256:9f7ebbcd14fe59494226453aed97c1070d83f8d24b6fc3a3bcf9a38092641c4a
