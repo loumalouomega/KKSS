@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf } from "../app/main/services/cadConfigState";
+import * as path from "node:path";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf } from "../app/main/services/cadConfigState";
 import type { Configuration } from "../cad/src/configurations";
 import type { EditOp } from "../cad/src/editOps";
 import type { FileRoute } from "../cad/src/fileRouter";
@@ -36,6 +37,37 @@ describe("configSuppressionSaveRefusalOf", () => {
     expect(configSuppressionSaveRefusalOf(ops, [{ name: "Far", overrides: {}, suppressed: [9] }], "Far", 0)).toBeNull();
     expect(configSuppressionSaveRefusalOf(ops, configs, null, 0)).toBeNull();
     expect(configSuppressionSaveRefusalOf(ops, configs, "Base", 0)).toBeNull();
+  });
+});
+
+describe("relativePathOf", () => {
+  const root = path.join(path.sep, "proj");
+  it("quotes paths inside the explicit root, nothing outside it", () => {
+    expect(relativePathOf(path.join(root, "a", "b.step"), root)).toBe("a/b.step");
+    expect(relativePathOf(path.join(path.sep, "elsewhere", "b.step"), root)).toBeUndefined();
+    expect(relativePathOf(path.join(`${root}2`, "b.step"), root)).toBeUndefined();
+    expect(relativePathOf(root, root)).toBeUndefined();
+    expect(relativePathOf(path.join(root, "b.step"), undefined)).toBeUndefined();
+  });
+});
+
+describe("nextDocumentInfoSync", () => {
+  const info = (dirty: boolean, name = "a.step") => ({ type: "documentInfo" as const, name, dirty });
+
+  it("posts the first report and reports the initial dirty state", () => {
+    const first = nextDocumentInfoSync({ serialized: "", dirty: false }, info(false));
+    expect(first).toMatchObject({ dirtyChanged: false, post: true });
+    expect(first.state.dirty).toBe(false);
+    expect(first.state.serialized).toContain("a.step");
+  });
+
+  it("suppresses an unchanged chip but still reports a dirty flip", () => {
+    const s1 = nextDocumentInfoSync({ serialized: "", dirty: false }, info(true)).state;
+    const same = nextDocumentInfoSync(s1, info(true));
+    expect(same).toMatchObject({ dirtyChanged: false, post: false });
+    const flipped = nextDocumentInfoSync(s1, info(false));
+    expect(flipped).toMatchObject({ dirtyChanged: true, post: true });
+    expect(flipped.state.dirty).toBe(false);
   });
 });
 

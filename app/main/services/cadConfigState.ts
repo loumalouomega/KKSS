@@ -6,6 +6,7 @@
  * session fields and passes them in; semantics identical to the methods
  * these replaced (provider.ts parity — see cadHost's header).
  */
+import * as path from "node:path";
 import { applySuppression, findConfiguration, type Configuration, type ConfigurationState } from "../../../cad/src/configurations";
 import type { EditOp } from "../../../cad/src/editOps";
 import { MESH_SAVE_IN_PLACE_FORMATS } from "../../../cad/src/exportTargets";
@@ -49,6 +50,44 @@ export function configSuppressionSaveRefusalOf(
   return hit.length === 0
     ? null
     : `configuration "${active!.name}" suppresses unsaved op(s) ${hit.join(", ")}; saving would bake that suppression into the file for every configuration. Switch to Base (or unsuppress them) first.`;
+}
+
+/**
+ * Copy-reference relative path (cad 3.16.0): the document's path relative to
+ * the explicit project root, only while it really sits inside it; undefined
+ * otherwise — a quote then carries the absolute path, never a made-up
+ * relative one. The root itself (empty relative) is not inside.
+ */
+export function relativePathOf(docPath: string, explicitRoot: string | undefined): string | undefined {
+  if (!explicitRoot) return undefined;
+  const relative = path.relative(explicitRoot, docPath);
+  if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
+  return relative.split(path.sep).join("/");
+}
+
+export interface DocumentInfoSyncState {
+  serialized: string;
+  dirty: boolean;
+}
+
+/**
+ * The document-info dedup state machine (cadHost.syncDocumentInfo): the chip
+ * post is suppressed when the serialized info is unchanged, while a dirty
+ * flip is reported (tab dot) regardless — the chip may be unchanged while a
+ * reset `dirty` still needs reconciling. The caller updates its stored
+ * state from the returned value and posts/hooks in that order.
+ */
+export function nextDocumentInfoSync(
+  prev: DocumentInfoSyncState,
+  info: { dirty: boolean },
+): { state: DocumentInfoSyncState; dirtyChanged: boolean; post: boolean } {
+  const dirtyChanged = info.dirty !== prev.dirty;
+  const serialized = JSON.stringify(info);
+  return {
+    state: { serialized, dirty: info.dirty },
+    dirtyChanged,
+    post: serialized !== prev.serialized,
+  };
 }
 
 /**

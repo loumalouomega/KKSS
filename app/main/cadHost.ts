@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf } from "./services/cadConfigState";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf } from "./services/cadConfigState";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -773,17 +773,13 @@ export class CadHost {
       dirty,
       unsavedEdits: dirty ? this.currentEdits.length - this.currentBakedThrough : 0,
     };
-    const serialized = JSON.stringify(info);
     // The tab dot follows the same predicate as the chip, reported on a flip
-    // only. Before the dedup return: the chip may be unchanged while a reset
-    // `lastDirty` still needs reconciling.
-    if (dirty !== this.lastDirty) {
-      this.lastDirty = dirty;
-      this.hooks.onDirtyChanged();
-    }
-    if (serialized === this.lastDocumentInfo) return;
-    this.lastDocumentInfo = serialized;
-    this.post(info);
+    // only (before the dedup return — see nextDocumentInfoSync).
+    const sync = nextDocumentInfoSync({ serialized: this.lastDocumentInfo, dirty: this.lastDirty }, info);
+    this.lastDocumentInfo = sync.state.serialized;
+    this.lastDirty = sync.state.dirty;
+    if (sync.dirtyChanged) this.hooks.onDirtyChanged();
+    if (sync.post) this.post(info);
   }
 
   /**
@@ -797,11 +793,7 @@ export class CadHost {
    * made-up relative one.
    */
   private relativePath(): string | undefined {
-    const root = projectRoot.explicit();
-    if (!root) return undefined;
-    const relative = path.relative(root, this.doc!.path);
-    if (!relative || relative.startsWith("..") || path.isAbsolute(relative)) return undefined;
-    return relative.split(path.sep).join("/");
+    return relativePathOf(this.doc!.path, projectRoot.explicit());
   }
 
   /** Unsaved edits that File ▸ Save would write into the source file. */
