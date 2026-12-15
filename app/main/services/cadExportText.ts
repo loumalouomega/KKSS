@@ -373,6 +373,32 @@ export function shouldConsiderStepLayerParts(
   return !!report && (report.solids.length > 0 || report.faces.length > 0) && tailLength === 0 && sessionPartsCount === 0;
 }
 
+/** Status note when the hanging-node interfaces stay in the displayed surface. */
+export const INTERFACE_DROP_DECLINED_NOTE =
+  "the model is too large to take the hanging-node interfaces out of the displayed surface — they are drawn as internal walls";
+
+/**
+ * The display-boundary decision after `dropInterfaceFacets`: declined
+ * (too many facet/quad pairs) keeps the surface and explains why; an
+ * applied drop filters the per-triangle region assignment by the keep
+ * mask so it still aligns with the trimmed STL. The caller swaps the STL
+ * bytes when `applied` (the dropped text rides the cad result).
+ */
+export function applyInterfaceDrop(
+  regions: MeshioRegionAssignment | undefined,
+  dropped: { keep: boolean[]; dropped: number; declined: boolean },
+): { applied: boolean; regions: MeshioRegionAssignment | undefined; note: string | undefined } {
+  if (dropped.declined) return { applied: false, regions, note: INTERFACE_DROP_DECLINED_NOTE };
+  if (dropped.dropped === 0) return { applied: false, regions, note: undefined };
+  return {
+    applied: true,
+    regions: regions
+      ? { regionNames: regions.regionNames, triangleRegion: Int32Array.from(regions.triangleRegion.filter((_, i) => dropped.keep[i])) }
+      : regions,
+    note: undefined,
+  };
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;

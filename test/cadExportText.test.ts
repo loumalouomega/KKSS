@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepPmiMessage, xaoCompanionName } from "../app/main/services/cadExportText";
 import { formatPmiDimension, type XcafPmiReport } from "../cad/src/xcafPmi";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../cad/src/mdpaConstraints";
 import type { MeshioMetadataSummary } from "../cad/src/meshioService";
@@ -278,6 +278,34 @@ describe("auto-create Parts gates", () => {
     expect(shouldConsiderStepLayerParts(null, 0, 0)).toBe(false);
     expect(shouldConsiderStepLayerParts({ solids: [{}], faces: [] }, 3, 0)).toBe(false);
     expect(shouldConsiderStepLayerParts({ solids: [{}], faces: [] }, 0, 1)).toBe(false);
+  });
+});
+
+describe("applyInterfaceDrop", () => {
+  const regions = { regionNames: ["wet"], triangleRegion: Int32Array.from([0, -1, 0, -1]) };
+
+  it("declined keeps the surface and regions, with the explanatory note", () => {
+    const out = applyInterfaceDrop(regions, { keep: [true, true, true, true], dropped: 0, declined: true });
+    expect(out).toEqual({ applied: false, regions, note: INTERFACE_DROP_DECLINED_NOTE });
+  });
+
+  it("zero dropped changes nothing", () => {
+    expect(applyInterfaceDrop(regions, { keep: [true, true, true, true], dropped: 0, declined: false }))
+      .toEqual({ applied: false, regions, note: undefined });
+  });
+
+  it("applied drop filters the region assignment by the keep mask", () => {
+    const out = applyInterfaceDrop(regions, { keep: [true, false, true, false], dropped: 2, declined: false });
+    expect(out.applied).toBe(true);
+    expect(out.note).toBeUndefined();
+    expect(out.regions?.regionNames).toEqual(["wet"]);
+    expect([...out.regions!.triangleRegion]).toEqual([0, 0]);
+    expect(regions.triangleRegion).toHaveLength(4);
+  });
+
+  it("applied drop without regions stays undefined", () => {
+    const out = applyInterfaceDrop(undefined, { keep: [false], dropped: 1, declined: false });
+    expect(out).toEqual({ applied: true, regions: undefined, note: undefined });
   });
 });
 
