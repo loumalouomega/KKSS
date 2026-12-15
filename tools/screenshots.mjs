@@ -28,6 +28,7 @@ import * as path from "node:path";
 import { launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
 
 import { jobsScenario } from "./jobs.e2e.mjs";
+import { paletteScenario } from "./e2e/palette.mjs";
 import { kratosStartupScenario } from "./kratosStartup.e2e.mjs";
 import { manualTutorials, fitCadTutorials } from "./tutorials/manual.mjs";
 import { captureAnimations } from "./tutorials/animations.mjs";
@@ -768,6 +769,7 @@ if (!meshOnly) {
   await sessionHomeWorkflow();
   await kratosStartupScenario(path.join(OUT, "chat-kratos-setup.png"));
   await jobsScenario(path.join(OUT, "kratos-jobs.png"));
+  await paletteScenario(path.join(OUT, "command-palette.png"));
   const studyShot = spawnSync(process.execPath, [path.join(root, "tools/e2e/study-panel.mjs")], {
     stdio: "inherit", env: { ...process.env, KKSS_STUDY_SHOT: path.join(OUT, "study-panel.png") },
   });

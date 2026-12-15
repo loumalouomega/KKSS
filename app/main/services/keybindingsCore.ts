@@ -34,6 +34,7 @@ export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
   { id: "view.zoomReset", label: "Reset Zoom", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+0" },
   { id: "view.fullScreen", label: "Full Screen", group: "View", defaultAccelerator: "F11" },
   { id: "view.toggleTerminal", label: "Toggle Terminal", group: "View", defaultAccelerator: "CmdOrCtrl+`" },
+  { id: "view.commandPalette", label: "Command Palette", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+P" },
   { id: "view.toggleChat", label: "Toggle AI Chat", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+L" },
   { id: "view.toggleStudy", label: "Toggle Study Panel", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+Y" },
   { id: "settings.open", label: "Open Settings…", group: "Settings", defaultAccelerator: "CmdOrCtrl+," },

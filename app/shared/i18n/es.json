@@ -1386,5 +1386,8 @@
   "Deleted {0} permanently (no trash available).": "Borrado permanente de {0} (sin papelera disponible).",
   "Delete {0} and its sidecars? They go to the trash where the system provides one.": "¿Borrar {0} y sus archivos auxiliares? Van a la papelera cuando el sistema la proporciona.",
   "No convergence record": "Sin registro de convergencia",
-  "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.": "Sin registro de convergencia: esta ejecución fue iniciada por el servidor de Kratos, cuya etapa de análisis no escribe la salida del monitor kkss-convergence, por lo que no hay evidencia de convergencia para ella. Una ejecución iniciada desde el propio script MainKratos del caso (cola guiada) sí la escribe."
+  "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.": "Sin registro de convergencia: esta ejecución fue iniciada por el servidor de Kratos, cuya etapa de análisis no escribe la salida del monitor kkss-convergence, por lo que no hay evidencia de convergencia para ella. Una ejecución iniciada desde el propio script MainKratos del caso (cola guiada) sí la escribe.",
+  "Command Palette…": "Paleta de comandos…",
+  "Command Palette": "Paleta de comandos",
+  "Type to search commands, settings, files, examples, manual pages…": "Escriba para buscar comandos, ajustes, archivos, ejemplos y páginas del manual…"
 }

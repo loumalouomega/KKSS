@@ -1,16 +1,20 @@
 import "../localization";
 import { translate } from "../../shared/i18n";
+import { fuzzyFilter } from "../../shared/fuzzyScore";
 /**
  * Modal picker renderer — the Electron replacement for VS Code's
  * showQuickPick (kind: "pick"; `multi` backs `canPickMany`) and showInputBox
- * (kind: "input").
+ * (kind: "input"). The command palette (roadmap item *App-wide command
+ * palette*) reuses this window with `filterable`: a filter field ranks rows
+ * as you type and disabled rows are shown but never selected.
  */
 interface PickItem {
   label: string;
   description?: string;
+  disabled?: boolean;
 }
 type PickerInit =
-  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean }
+  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
 declare global {
@@ -28,22 +32,63 @@ const inputEl = document.getElementById("picker-input") as HTMLInputElement;
 const listEl = document.getElementById("picker-list") as HTMLDivElement;
 const hintEl = document.getElementById("picker-hint") as HTMLDivElement;
 
+const MAX_ROWS = 40;
+
 let items: PickItem[] = [];
+/** Original item indexes in display order (identity unless filtering). */
+let view: number[] = [];
+/** Position within `view` of the keyboard cursor. */
 let selected = 0;
 let kind: PickerInit["kind"] = "pick";
 let multi = false;
+let filterable = false;
 const checked = new Set<number>();
+
+const enabledAt = (pos: number): boolean => {
+  const idx = view[pos];
+  return idx !== undefined && !items[idx].disabled;
+};
+
+function firstEnabled(): number {
+  const pos = view.findIndex((idx) => !items[idx].disabled);
+  return pos >= 0 ? pos : 0;
+}
+
+function moveSelection(dir: 1 | -1): void {
+  if (view.length === 0) return;
+  let pos = selected;
+  for (;;) {
+    const next = pos + dir;
+    if (next < 0 || next >= view.length) return;
+    pos = next;
+    if (enabledAt(pos)) { selected = pos; return; }
+  }
+}
+
+function applyFilter(): void {
+  const q = filterable ? inputEl.value : "";
+  const ranked = fuzzyFilter(
+    items.map((_, i) => i),
+    q,
+    (i) => `${items[i].label} ${items[i].description ?? ""}`
+  );
+  view = filterable ? ranked.slice(0, MAX_ROWS) : ranked;
+  selected = firstEnabled();
+  renderList();
+}
 
 function renderList(): void {
   listEl.innerHTML = "";
   listEl.setAttribute("aria-activedescendant", `picker-option-${selected}`);
-  items.forEach((item, i) => {
+  view.forEach((idx, pos) => {
+    const item = items[idx];
     const row = document.createElement("div");
-    row.id = `picker-option-${i}`;
+    row.id = `picker-option-${pos}`;
     row.setAttribute("role", "option");
-    const isChecked = multi && checked.has(i);
-    row.setAttribute("aria-selected", String(multi ? isChecked : i === selected));
-    row.className = "picker-item" + (i === selected ? " selected" : "") + (isChecked ? " checked" : "");
+    const isChecked = multi && checked.has(idx);
+    row.setAttribute("aria-selected", String(multi ? isChecked : pos === selected));
+    if (item.disabled) row.setAttribute("aria-disabled", "true");
+    row.className = "picker-item" + (pos === selected ? " selected" : "") + (isChecked ? " checked" : "") + (item.disabled ? " disabled" : "");
     if (multi) {
       const box = document.createElement("span");
       box.className = "check";
@@ -61,10 +106,11 @@ function renderList(): void {
       row.appendChild(desc);
     }
     row.addEventListener("click", () => {
+      if (item.disabled) return;
       // Single-pick resolves on the first click (unchanged); a multi-pick
       // click only toggles, Enter confirms the checked set.
-      if (multi) toggle(i);
-      else api.post({ type: "picked", index: i });
+      if (multi) toggle(idx);
+      else api.post({ type: "picked", index: idx });
     });
     listEl.appendChild(row);
   });
@@ -73,7 +119,7 @@ function renderList(): void {
 function toggle(index: number): void {
   if (checked.has(index)) checked.delete(index);
   else checked.add(index);
-  selected = index;
+  selected = view.indexOf(index);
   renderList();
 }
 
@@ -84,14 +130,20 @@ api.onInit((raw) => {
   if (init.kind === "pick") {
     items = init.items;
     multi = init.multi === true;
+    filterable = init.filterable === true;
     checked.clear();
-    selected = 0;
+    if (filterable) {
+      inputEl.hidden = false;
+      inputEl.value = "";
+      inputEl.placeholder = init.filterPlaceholder ?? "";
+      inputEl.addEventListener("input", applyFilter);
+    }
     if (multi) {
       listEl.setAttribute("aria-multiselectable", "true");
       hintEl.textContent = translate("Space to select · Enter to confirm · Esc to cancel");
     }
-    renderList();
-    listEl.focus();
+    applyFilter();
+    (filterable ? inputEl : listEl).focus();
   } else {
     inputEl.hidden = false;
     inputEl.value = init.value ?? "";
@@ -110,14 +162,18 @@ window.addEventListener("keydown", (e) => {
       api.post({ type: "input", value: inputEl.value });
     } else if (multi) {
       api.post({ type: "pickedMany", indexes: [...checked].sort((a, b) => a - b) });
-    } else {
-      api.post({ type: "picked", index: selected });
+    } else if (enabledAt(selected)) {
+      api.post({ type: "picked", index: view[selected] });
     }
   } else if (e.key === " " && kind === "pick" && multi) {
-    toggle(selected);
+    if (enabledAt(selected)) toggle(view[selected]);
     e.preventDefault();
   } else if (kind === "pick" && ["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) {
-    selected = e.key === "Home" ? 0 : e.key === "End" ? items.length - 1 : Math.min(items.length - 1, Math.max(0, selected + (e.key === "ArrowDown" ? 1 : -1)));
+    if (e.key === "Home") selected = firstEnabled();
+    else if (e.key === "End") {
+      // Last enabled row.
+      for (let pos = view.length - 1; pos >= 0; pos--) if (enabledAt(pos)) { selected = pos; break; }
+    } else moveSelection(e.key === "ArrowDown" ? 1 : -1);
     renderList();
     document.getElementById(`picker-option-${selected}`)?.scrollIntoView({ block: "nearest" });
     e.preventDefault();

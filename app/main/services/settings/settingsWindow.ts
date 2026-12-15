@@ -218,6 +218,11 @@ export function configureSettings(dir: string, d: SettingsDeps): void {
     if (msg.type === "settingsReady") {
       send({ type: "schema", categories: CATEGORIES, entries: registry() });
       sendRows();
+      if (pendingFocusEntry) {
+        const id = pendingFocusEntry;
+        pendingFocusEntry = undefined;
+        send({ type: "focusEntry", id });
+      }
       return;
     }
     if (msg.type === "help") {
@@ -251,12 +256,17 @@ export function refreshSettingsRows(): void {
   sendRows();
 }
 
-export function showSettings(): void {
+/** A palette jump waiting for the renderer's ready handshake. */
+let pendingFocusEntry: string | undefined;
+
+export function showSettings(focusEntryId?: string): void {
   if (win && !win.isDestroyed()) {
     if (win.isMinimized()) win.restore();
     win.focus();
+    if (focusEntryId) send({ type: "focusEntry", id: focusEntryId });
     return;
   }
+  pendingFocusEntry = focusEntryId;
   win = new BrowserWindow({
     width: 940,
     height: 680,

@@ -33,6 +33,7 @@ import { attachUpdateReadyHandler } from "./services/updates";
 import { conflictNotice, crashNotice, jobNotice, planNotice, unreadWarnings, updateReadyNotice } from "./services/osNotifyCore";
 import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
+import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
 import { showOpenDialog, hasActiveDialog } from "./services/dialogs";
 import { SessionJournal } from "./services/sessionJournal";
@@ -1974,6 +1975,37 @@ function toggleProject(): void {
   saveSessionSoon();
 }
 
+/** View ▸ Command Palette… / Ctrl+Shift+P / Ctrl+K outside a viewer
+ *  (roadmap item 12): one searchable list over the native menu, settings,
+ *  open tabs, recents, examples and manual pages. */
+function openPalette(): void {
+  if (!main) return;
+  const win = main;
+  void showPalette({
+    mainWindow: () => win.win,
+    settings: () => registry()
+      .map((e) => ({ id: e.id, label: translate(e.label), category: e.category })),
+    openSettingsAt: (id) => showSettings(id),
+    tabs: () => (["cad", "mesh"] as const).flatMap((mode) =>
+      win.tabs(mode).map((tab) => {
+        const file = (mode === "cad" ? cadHosts : meshHosts).get(tab.id)?.currentFile;
+        return {
+          mode,
+          tabId: tab.id,
+          label: file ? path.basename(file) : t("Untitled"),
+          active: win.activeTabId(mode) === tab.id,
+        };
+      })
+    ),
+    activateTab: (mode, tabId) => { setScreen(mode); win.setActiveTab(mode, tabId); },
+    recents: () => recentFiles.list().map((r) => ({ fsPath: r.path, label: path.basename(r.path) })),
+    openFile: (p) => void openFile(p),
+    examples: () => EXAMPLES.map((x) => ({ id: x.id, label: t(x.label) })),
+    openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
+    openManual: (p) => showManual(p),
+  });
+}
+
 function toggleJobs(): void {
   if (!main || !jobs) return;
   if (main.screen() === "home" && !main.jobsVisible()) setScreen(main.mode());
@@ -2104,6 +2136,18 @@ app.whenReady().then(() => {
     },
     onCycleTab: (dir) => cycleTab(dir),
     onGoToTab: (index) => goToTab(index),
+    onPaletteKey: (view) => {
+      const win = main;
+      if (!win) return false;
+      // A focused viewer tab keeps its own Ctrl+K command search.
+      const viewerFocused = (["cad", "mesh"] as const).some((mode) => {
+        const id = win.activeTabId(mode);
+        return !!id && win.tabs(mode).find((tab) => tab.id === id)?.view === view;
+      });
+      if (viewerFocused) return false;
+      openPalette();
+      return true;
+    },
     onPanelSizesChanged: () => saveSessionSoon(),
   }, (() => {
     // Window bounds restore (roadmap item 13): fitted to the displays that
@@ -2502,6 +2546,7 @@ app.whenReady().then(() => {
     newTab,
     closeTab,
     toggleTerminal,
+    openPalette,
     toggleChat,
     toggleJobs,
     toggleStudy,

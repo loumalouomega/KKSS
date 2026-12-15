@@ -61,6 +61,9 @@ export interface MenuDeps {
    *  Save / Don't Save / Cancel first (index.ts's confirmDiscardMeshTab). */
   closeTab(mode: Mode, tabId: string): Promise<void>;
   toggleTerminal(): void;
+  /** View ▸ Command Palette… (roadmap item 12): search menu/settings/tabs/
+   *  recents/examples/manual from main (services/palette.ts). */
+  openPalette(): void;
   toggleChat(): void;
   toggleJobs(): void;
   toggleStudy(): void;
@@ -781,6 +784,8 @@ export function installMenu(deps: MenuDeps): void {
           click: () => deps.toggleChat(),
         },
         { type: "separator" },
+        { label: t("Command Palette…"), id: "view.commandPalette",
+          accelerator: accel("view.commandPalette", "CmdOrCtrl+Shift+P"), click: () => deps.openPalette() },
         { label: t("Toggle Jobs"), click: () => deps.toggleJobs() },
         { label: t("Toggle Study Panel"), id: "view.toggleStudy",
           accelerator: accel("view.toggleStudy", "CmdOrCtrl+Shift+Y"), click: () => deps.toggleStudy() },

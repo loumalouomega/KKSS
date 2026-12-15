@@ -510,6 +510,22 @@ api.onMessage((raw) => {
       }
       break;
     }
+    case "focusEntry": {
+      // Command palette jump: reveal the row, flash it, focus its control.
+      const row = rows.get(msg.id);
+      if (row) {
+        setActiveNav(row.entry.category);
+        row.el.scrollIntoView({ block: "center" });
+        row.el.classList.add("palette-focus");
+        setTimeout(() => row.el.classList.remove("palette-focus"), 1600);
+        // Form control first: the row head's reset button precedes it in
+        // document order but is hidden until the row is modified.
+        const target = row.el.querySelector<HTMLElement>("input, select, textarea")
+          ?? [...row.el.querySelectorAll<HTMLButtonElement>("button")].find((b) => !b.hidden);
+        target?.focus();
+      }
+      break;
+    }
   }
 });
 

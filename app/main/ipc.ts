@@ -902,7 +902,9 @@ export interface SettingsRowState {
 export type SettingsToWebview =
   | { type: "schema"; categories: readonly SettingCategory[]; entries: SettingEntry[] }
   | { type: "rows"; rows: Record<string, SettingsRowState> }
-  | { type: "error"; id: string; message: string };
+  | { type: "error"; id: string; message: string }
+  /** Command palette jump: scroll this entry into view and focus it. */
+  | { type: "focusEntry"; id: string };
 
 export type SettingsToHost =
   | { type: "settingsReady" }

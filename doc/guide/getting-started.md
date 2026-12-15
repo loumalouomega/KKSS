@@ -452,6 +452,7 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | `Ctrl+1` / `Ctrl+2` | Switch to Pre-Processing / Post-Processing |
 | ``Ctrl+` `` | Toggle the bottom panel (Terminal, Messages, Progress, Log) |
 | `Ctrl+Shift+L` | Toggle the AI chat sidebar |
+| `Ctrl+Shift+P` (and `Ctrl+K` outside the viewers) | **Command Palette**: search every menu item, setting, open tab, recent file, example and manual page |
 | `Ctrl+,` | Open the Settings page |
 | `Ctrl +` / `Ctrl -` / `Ctrl+Shift+0` | Interface scale: step up, step down, reset to 100 % (**View ▸ Zoom In / Zoom Out / Reset Zoom**) |
 | `F11` (`Ctrl+Cmd+F` on macOS) | **View ▸ Full Screen** |
@@ -460,6 +461,10 @@ Opening a very large mesh can freeze a viewer for a while — that is normal, an
 | `Ctrl+Shift+I` | Toggle the developer tools of the current view (**View ▸ Toggle Developer Tools**) |
 
 On macOS use `Cmd` instead of `Ctrl`.
+
+**Command Palette** (**View ▸ Command Palette…**, `Ctrl+Shift+P`, or `Ctrl+K` anywhere except a focused viewer tab — the viewers keep `Ctrl+K` for their own command search) opens one searchable list over the whole app: every native menu item (with its menu path and accelerator; unavailable items are shown disabled, with the menu's reason in their label), every Settings row (choosing one opens Settings scrolled to and focused on that row), the open tabs of both modes, recent files, the Help examples, and the manual's pages by title. Type to filter — better matches rank first — then `Enter` (arrows/Home/End move; disabled rows are skipped) or click. It adds no commands of its own: everything it finds already exists in a menu, a panel or a page, so a renamed menu item can never leave the palette pointing at nothing.
+
+![The command palette filtering menu items](/screenshots/command-palette.png)
 
 Inside the mesh view, `1`–`6` snap the camera to ±X/±Y/±Z and `i` to an isometric view.
 

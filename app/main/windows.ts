@@ -79,6 +79,10 @@ export interface MainWindowHooks {
   onPanelSizesChanged?: (sizes: { terminalHeight: number; sidebarWidth: number }) => void;
   /** Ctrl/Cmd+1…9 in any view: activate the nth tab of the active mode. */
   onGoToTab?: (index: number) => void;
+  /** Ctrl+K in a view (roadmap item 12): return true when consumed (the
+   *  command palette opened) — a focused CAD/mesh viewer keeps its own
+   *  Ctrl+K command search, so the hook returns false there. */
+  onPaletteKey?: (view: WebContentsView) => boolean;
 }
 
 export interface MainWindow {
@@ -477,6 +481,12 @@ export function createMainWindow(
       if (input.type === "keyDown" && digitMod && !input.alt && /^[1-9]$/.test(input.key)) {
         event.preventDefault();
         hooks.onGoToTab?.(Number(input.key) - 1);
+        return;
+      }
+      // Ctrl+K opens the command palette except in a focused viewer tab,
+      // whose own command search owns the chord there (roadmap item 12).
+      if (input.type === "keyDown" && input.control && !input.alt && !input.meta && input.key.toLowerCase() === "k") {
+        if (hooks.onPaletteKey?.(view)) event.preventDefault();
       }
     });
     const report = (reason: string) => {
