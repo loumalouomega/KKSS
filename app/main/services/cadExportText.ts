@@ -66,7 +66,8 @@ import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCad
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, routeFile, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import { buildPreprocessZip, readPreprocessZip } from "../../../cad/src/preprocessArchive";
 import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
 import type { CompareSource } from "../../../cad/src/modelDiffHost";
 import type { CurvatureResult } from "../../../cad/src/curvature";
@@ -1593,6 +1594,257 @@ export async function runExportSheet(
     deps.postStatus(drawingSheetStatusText(result));
     return Buffer.from(result.content, "utf8");
   });
+}
+
+/** Effects of the model export, injected (cadHost owns picks + the view relay). */
+export interface ExportModelDeps {
+  pickTarget: () => Promise<{ format: CadFormat } | undefined>;
+  pickUnitFor: (format: CadFormat) => Promise<DisplayUnit>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string, getBytes: (savePath: string) => Promise<Uint8Array>,
+  ) => Promise<string | undefined>;
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  exportBRep: (
+    bytes: Uint8Array, srcFormat: string, targetFormat: Extract<CadFormat, "step" | "iges" | "brep">,
+    ops: EditOp[], unit: DisplayUnit,
+  ) => Promise<Uint8Array>;
+  requestMeshFromView: (format: CadFormat, unit: DisplayUnit) => Promise<{ data: string; binary: boolean }>;
+  postStatus: (text: string) => void;
+}
+
+/**
+ * File ▸ Export Model… (extracted from cadHost's handleExport): format pick
+ * (no targets = quiet no-op), unit pick only for unit-convertible targets,
+ * then B-rep targets go through the kernel while mesh targets are
+ * serialised in the webview and relayed back through the pending-export
+ * round trip.
+ */
+export async function runExportModel(
+  deps: ExportModelDeps,
+  args: { modelPath: string; route: FileRoute },
+): Promise<void> {
+  const picked = await deps.pickTarget();
+  if (!picked) return;
+  const targetFormat = picked.format;
+  const unit = await deps.pickUnitFor(targetFormat);
+  await deps.promptSaveAndWrite(EXPORT_EXTENSION[targetFormat], EXPORT_LABEL[targetFormat], async () => {
+    if (BREP_FORMATS.has(targetFormat)) {
+      const scadWarnings: string[] = [];
+      const src = await deps.readOcctSource(scadWarnings);
+      for (const w of scadWarnings) deps.postStatus(w);
+      return deps.exportBRep(
+        src.bytes, src.format,
+        targetFormat as Extract<CadFormat, "step" | "iges" | "brep">,
+        deps.tailOps(), unit,
+      );
+    }
+    // Mesh targets are serialized in the webview (it holds the Three.js
+    // model) and relayed back via exportResult/exportError.
+    const result = await deps.requestMeshFromView(targetFormat, unit);
+    return result.binary ? Buffer.from(result.data, "base64") : Buffer.from(result.data, "utf8");
+  });
+}
+
+export const blankModelFailedText = (message: string): string => `New blank model failed: ${message}`;
+export const savePreprocessDefaultPath = (modelPath: string): string =>
+  path.join(path.dirname(modelPath), `${path.basename(modelPath).replace(/\.[^.]+$/, "")}.preprocess.zip`);
+export const preprocessSavedText = (savePath: string): string => `Saved preprocess archive to ${savePath}`;
+export const savePreprocessFailedText = (message: string): string => `Save preprocess failed: ${message}`;
+export const loadPreprocessFailedText = (message: string): string => `Load preprocess failed: ${message}`;
+
+/** Reference identity can't survive the worker RPC — compare parts by value. */
+export function partsEqualByJson(a: unknown, b: unknown): boolean {
+  return JSON.stringify(a) === JSON.stringify(b);
+}
+
+/** Effects of the blank-model creation, injected. */
+export interface NewBlankModelDeps {
+  showSaveDialog: (defaultPath: string) => Promise<string | undefined>;
+  defaultPath: () => string;
+  exists: (file: string) => Promise<boolean>;
+  buildEmpty: () => Promise<Uint8Array>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  allowRootDir: (dir: string) => void;
+  onOpenRequest: (path: string) => void;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * File ▸ New Blank Model… (extracted from cadHost's dialog): creates an
+ * empty B-rep compound at a save-dialog path and opens it. The destination
+ * extension must route, and an existing file is refused by name — blanking
+ * a model would leave its edits replaying against an empty base.
+ */
+export async function runNewBlankModel(deps: NewBlankModelDeps): Promise<void> {
+  try {
+    const destPath = await deps.showSaveDialog(deps.defaultPath());
+    if (!destPath) return;
+    // The dialog's filter is advisory on some platforms, so verify the
+    // extension actually routes.
+    const routeRefusal = blankModelRouteRefusal(routeFile(destPath), destPath);
+    if (routeRefusal) {
+      deps.postError(routeRefusal);
+      return;
+    }
+    if (await deps.exists(destPath)) {
+      deps.postError(blankModelExistsMessage(destPath));
+      return;
+    }
+    // The same pipeline function decompose_to_primitives goes through; an
+    // empty op list is a supported input.
+    const bytes = await deps.buildEmpty();
+    await deps.writeFile(destPath, bytes);
+    deps.allowRootDir(path.dirname(destPath));
+    deps.postStatus(BLANK_MODEL_CREATED_MESSAGE);
+    deps.onOpenRequest(destPath);
+  } catch (err) {
+    deps.postError(blankModelFailedText((err as Error).message));
+  }
+}
+
+/** Effects of stored-selector healing, injected. */
+export interface HealPartSelectorsDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  resolveSelectors: (
+    bytes: Uint8Array, format: string, ops: EditOp[], parts: Part[],
+  ) => Promise<{ parts: Part[]; warnings: string[] }>;
+  currentParts: () => Part[];
+  applyHealedParts: (parts: Part[]) => Promise<void>;
+  isCurrent: () => boolean;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * Re-resolve stored Part selectors against the current model (extracted
+ * from cadHost's on-open heal): a query that still hits gets exact ids
+ * back; one whose producing op changed kind freezes on cached ids with a
+ * status line. Persisted only when the healed parts differ by value. The
+ * caller's catch shape (epoch-guarded prefixed error) stays here.
+ */
+export async function runHealPartSelectors(deps: HealPartSelectorsDeps): Promise<void> {
+  try {
+    const scadWarnings: string[] = [];
+    const src = await deps.readOcctSource(scadWarnings);
+    for (const w of scadWarnings) deps.postStatus(w);
+    const selected = await deps.resolveSelectors(src.bytes, src.format, deps.tailOps(), deps.currentParts());
+    if (!deps.isCurrent()) return; // document changed while resolving
+    if (!partsEqualByJson(selected.parts, deps.currentParts())) {
+      await deps.applyHealedParts(selected.parts);
+    }
+    for (const warning of selected.warnings) deps.postStatus(warning);
+  } catch (err) {
+    if (!deps.isCurrent()) return;
+    deps.postError(`Could not resolve stored selectors: ${(err as Error).message}`);
+  }
+}
+
+/** Effects of saving a preprocess archive, injected. */
+export interface SavePreprocessDeps {
+  showSaveDialog: (defaultPath: string) => Promise<string | undefined>;
+  readSource: () => Promise<Uint8Array>;
+  readOptionalSidecar: (key: "parts" | "layers" | "annotations" | "edits" | "meshOptions" | "scadOverrides") => Promise<string | undefined>;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  postStatus: (text: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * File ▸ Save Preprocess… (extracted from cadHost's handle*): bundles the
+ * source plus whichever sidecars exist into one `.zip`. Inclusion is
+ * purely file-existence-driven — a sidecar never created is omitted, never
+ * an error. Callers flush debounced sidecar writes first.
+ */
+export async function runSavePreprocess(
+  deps: SavePreprocessDeps,
+  args: { modelPath: string },
+): Promise<void> {
+  const sourceName = path.basename(args.modelPath);
+  const savePath = await deps.showSaveDialog(savePreprocessDefaultPath(args.modelPath));
+  if (!savePath) return;
+  try {
+    const [source, parts, layers, annotations, edits, meshOptions, scadOverrides] = await Promise.all([
+      deps.readSource(),
+      deps.readOptionalSidecar("parts"),
+      deps.readOptionalSidecar("layers"),
+      deps.readOptionalSidecar("annotations"),
+      deps.readOptionalSidecar("edits"),
+      deps.readOptionalSidecar("meshOptions"),
+      // cad 3.16.0: the Customizer's defines travel with the archive, so a
+      // restored `.scad` opens with the same geometry rather than reverting
+      // to the authored defaults.
+      deps.readOptionalSidecar("scadOverrides"),
+    ]);
+    const zipBytes = buildPreprocessZip({
+      sourceName, source, parts, layers, annotations, edits, meshOptions, scadOverrides,
+    });
+    await deps.writeFile(savePath, zipBytes);
+    deps.postStatus(preprocessSavedText(savePath));
+  } catch (err) {
+    deps.postError(savePreprocessFailedText((err as Error).message));
+  }
+}
+
+/** Effects of loading a preprocess archive, injected (cadHost owns sidecar IO). */
+export interface LoadPreprocessDeps {
+  pickArchive: () => Promise<string | undefined>;
+  readFile: (file: string) => Promise<Uint8Array>;
+  showSaveDialog: (args: { defaultPath: string; extension: string }) => Promise<string | undefined>;
+  writeSource: (destPath: string, bytes: Uint8Array) => Promise<void>;
+  allowRootDir: (dir: string) => void;
+  writePartsSidecar: (destPath: string, partsText: string) => Promise<void>;
+  writeLayersSidecar: (destPath: string, layersText: string) => Promise<void>;
+  writeAnnotationsSidecar: (destPath: string, annotationsText: string) => Promise<void>;
+  writeEditsSidecar: (destPath: string, editsText: string) => Promise<void>;
+  writeMeshOptionsSidecar: (destPath: string, meshOptionsText: string) => Promise<void>;
+  writeScadOverridesSidecar: (destPath: string, scadOverridesText: string) => Promise<void>;
+  onOpenRequest: (path: string) => void;
+  postError: (message: string) => void;
+}
+
+/**
+ * File ▸ Load Preprocess… (extracted from cadHost's dialog): restores a
+ * `.zip` next to a chosen destination and opens it. The destination
+ * extension is checked against the archive's own source format — the save
+ * dialog's filter is advisory on some platforms.
+ */
+export async function runLoadPreprocess(deps: LoadPreprocessDeps): Promise<void> {
+  const zipPath = await deps.pickArchive();
+  if (!zipPath) return;
+  try {
+    const contents = readPreprocessZip(await deps.readFile(zipPath));
+    const sourceName = contents.manifest.source;
+    const ext = sourceName.slice(sourceName.lastIndexOf(".") + 1);
+    const destPath = await deps.showSaveDialog({
+      defaultPath: path.join(path.dirname(zipPath), sourceName),
+      extension: ext,
+    });
+    if (!destPath) return;
+    const routeRefusal = preprocessRouteRefusal(sourceName, routeFile(sourceName), destPath, routeFile(destPath));
+    if (routeRefusal) {
+      deps.postError(routeRefusal);
+      return;
+    }
+    await deps.writeSource(destPath, contents.source);
+    deps.allowRootDir(path.dirname(destPath));
+    if (contents.parts !== undefined) await deps.writePartsSidecar(destPath, contents.parts);
+    if ((contents as { layers?: string }).layers !== undefined) {
+      await deps.writeLayersSidecar(destPath, (contents as { layers: string }).layers);
+    }
+    if (contents.annotations !== undefined) await deps.writeAnnotationsSidecar(destPath, contents.annotations);
+    if (contents.edits !== undefined) await deps.writeEditsSidecar(destPath, contents.edits);
+    if (contents.meshOptions !== undefined) await deps.writeMeshOptionsSidecar(destPath, contents.meshOptions);
+    // cad 3.16.0: rehydrate the Customizer defines, parsed through the
+    // sidecar's own validator so a hand-edited archive cannot inject a
+    // non-ScadValue or an unknown parameter name.
+    if (contents.scadOverrides !== undefined) await deps.writeScadOverridesSidecar(destPath, contents.scadOverrides);
+    deps.onOpenRequest(destPath);
+  } catch (err) {
+    deps.postError(loadPreprocessFailedText((err as Error).message));
+  }
 }
 
 /** Panel handlers live in cadPanels.ts (split at the module-size ceiling). */

@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3272,46 +3272,27 @@ export class CadHost {
 
   /** Port of provider.handleExport (quick-pick + save dialog + write). */
   private async handleExport(modelPath: string, route: FileRoute): Promise<void> {
-    const choices = exportTargetChoices(route);
-    if (choices.length === 0) return;
-
-    const picked = await showQuickPick(choices, { placeHolder: "Export model as…" });
-    if (!picked) return;
-
-    const targetFormat = picked.format;
-    // Every current export target can honestly represent a converted unit
-    // (STEP/IGES got verified header handling in cad 1.2.0), but the gate stays
-    // as the single source of truth in case a future format can't.
-    const unit = UNIT_CONVERTIBLE_FORMATS.has(targetFormat) ? await this.pickExportUnit() : "mm";
-
-    await this.promptSaveAndWrite(
-      modelPath,
-      EXPORT_EXTENSION[targetFormat],
-      EXPORT_LABEL[targetFormat],
-      async () => {
-        if (BREP_FORMATS.has(targetFormat)) {
-          const scadWarnings: string[] = [];
-          const src = await this.readOcctSource(modelPath, route.format, scadWarnings);
-          for (const w of scadWarnings) this.post({ type: "status", text: w });
-          const sourceBytes = src.bytes;
-          return cadCompute.exportBRep(
-            this.runtimePath,
-            sourceBytes,
-            src.format as OcctSourceFormat,
-            targetFormat as Extract<CadFormat, "step" | "iges" | "brep">,
-            replayTail(this.effectiveEdits(), this.currentBakedThrough),
-            unit
-          );
-        }
-        // Mesh targets are serialized in the webview (it holds the Three.js
-        // model) and relayed back via exportResult/exportError.
+    await runExportModel({
+      pickTarget: async () => {
+        const choices = exportTargetChoices(route);
+        if (choices.length === 0) return undefined;
+        return (await showQuickPick(choices, { placeHolder: "Export model as…" })) ?? undefined;
+      },
+      pickUnitFor: async (format) =>
+        UNIT_CONVERTIBLE_FORMATS.has(format) ? this.pickExportUnit() : "mm",
+      promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(modelPath, ext, filterLabel, getBytes),
+      readOcctSource: (warnings) => this.readOcctSource(modelPath, route.format, warnings),
+      tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+      exportBRep: (bytes, srcFormat, targetFormat, ops, unit) =>
+        cadCompute.exportBRep(this.runtimePath, bytes, srcFormat as OcctSourceFormat, targetFormat, ops, unit),
+      requestMeshFromView: async (format, unit) => {
         const requestId = this.pendingExports.nextId();
         const reply = this.pendingExports.await<{ data: string; binary: boolean }>(requestId, null, "");
-        this.post({ type: "exportMesh", requestId, format: targetFormat, unit });
-        const result = await reply;
-        return result.binary ? Buffer.from(result.data, "base64") : Buffer.from(result.data, "utf8");
-      }
-    );
+        this.post({ type: "exportMesh", requestId, format, unit });
+        return reply;
+      },
+      postStatus: (text) => this.post({ type: "status", text }),
+    }, { modelPath, route });
   }
 
   /**
@@ -3348,50 +3329,18 @@ export class CadHost {
    * way the Open dialog does.
    */
   private async newBlankModelDialog(): Promise<void> {
-    try {
-      // With no open document, fall back to the project root rather than a bare
-      // relative name — that would resolve against the process cwd, which is
-      // arbitrary in a packaged app.
-      const destPath = await showSaveDialog({
-        defaultPath: blankModelDefaultPath(this.doc ? path.dirname(this.doc.path) : undefined, projectRoot.effective()),
-        filters: [{ name: "CAD (B-rep)", extensions: ["brep"] }],
-      });
-      if (!destPath) return;
-
-      // The dialog's filter is advisory on some platforms, so verify the
-      // extension actually routes — the same cross-check, and the same
-      // reasoning, as loadPreprocessDialog's.
-      const routeRefusal = blankModelRouteRefusal(routeFile(destPath), destPath);
-      if (routeRefusal) {
-        this.post({ type: "error", message: routeRefusal });
-        return;
-      }
-
-      // Refuse to overwrite. Blanking an existing model would leave its own
-      // .edits.json replaying against an empty base — geometry that looks
-      // plausible and is silently wrong. A generic overwrite prompt reads as
-      // routine and is easy to click through, so this refuses and names the fix.
-      if (
-        await fs
-          .stat(destPath)
-          .then(() => true)
-          .catch(() => false)
-      ) {
-        this.post({ type: "error", message: blankModelExistsMessage(destPath) });
-        return;
-      }
-
-      // The same pipeline function decompose_to_primitives goes through; an
-      // empty op list is a supported input (see its doc comment).
-      const built = await cadCompute.buildPrimitivesFile(this.runtimePath, [], "brep", "mm");
-      await fs.writeFile(destPath, built.bytes);
-      allowRoot(path.dirname(destPath));
-
-      this.post({ type: "status", text: BLANK_MODEL_CREATED_MESSAGE });
-      this.hooks.onOpenRequest(destPath);
-    } catch (err) {
-      this.post({ type: "error", message: `New blank model failed: ${(err as Error).message}` });
-    }
+    await runNewBlankModel({
+      showSaveDialog: async (defaultPath) =>
+        (await showSaveDialog({ defaultPath, filters: [{ name: "CAD (B-rep)", extensions: ["brep"] }] })) ?? undefined,
+      defaultPath: () => blankModelDefaultPath(this.doc ? path.dirname(this.doc.path) : undefined, projectRoot.effective()),
+      exists: (file) => fs.stat(file).then(() => true).catch(() => false),
+      buildEmpty: async () => (await cadCompute.buildPrimitivesFile(this.runtimePath, [], "brep", "mm")).bytes,
+      writeFile: (file, bytes) => fs.writeFile(file, bytes),
+      allowRootDir: (dir) => allowRoot(dir),
+      onOpenRequest: (pathToOpen) => this.hooks.onOpenRequest(pathToOpen),
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    });
   }
 
   /**
@@ -3409,33 +3358,21 @@ export class CadHost {
     if (!doc?.route || doc.route.strategy !== "occt") return;
     if (!this.currentParts.some((p) => p.selector !== undefined)) return;
     const epoch = this.epoch;
-    try {
-      const scadWarnings: string[] = [];
-      const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
-      for (const w of scadWarnings) this.post({ type: "status", text: w });
-      const selected = await cadCompute.resolvePartSelectors(
-        this.runtimePath,
-        src.bytes,
-        src.format as OcctSourceFormat,
-        replayTail(this.effectiveEdits(), this.currentBakedThrough),
-        this.currentParts
-      );
-      if (epoch !== this.epoch) return; // document changed while resolving
-      // Reference identity can't survive the worker RPC — compare by value,
-      // same as rebindPartsOnChange.
-      if (JSON.stringify(selected.parts) !== JSON.stringify(this.currentParts)) {
-        this.currentParts = selected.parts;
-        await writeParts(doc.path, this.currentParts);
-        this.post({ type: "parts", parts: this.currentParts });
-      }
-      for (const warning of selected.warnings) this.post({ type: "status", text: warning });
-    } catch (err) {
-      if (epoch !== this.epoch) return;
-      this.post({
-        type: "error",
-        message: `Could not resolve stored selectors: ${(err as Error).message}`,
-      });
-    }
+    await runHealPartSelectors({
+      readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+      tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
+      resolveSelectors: (bytes, format, ops, parts) =>
+        cadCompute.resolvePartSelectors(this.runtimePath, bytes, format as OcctSourceFormat, ops, parts),
+      currentParts: () => this.currentParts,
+      applyHealedParts: async (parts) => {
+        this.currentParts = parts;
+        await writeParts(doc.path, parts);
+        this.post({ type: "parts", parts });
+      },
+      isCurrent: () => epoch === this.epoch,
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    });
   }
 
   /**
@@ -3445,51 +3382,15 @@ export class CadHost {
    * screen rather than a stale on-disk state.
    */
   private async handleSavePreprocess(modelPath: string): Promise<void> {
-    const sourceName = path.basename(modelPath);
-    const baseName = sourceName.replace(/\.[^.]+$/, "");
-    const savePath = await showSaveDialog({
-      defaultPath: path.join(path.dirname(modelPath), `${baseName}.preprocess.zip`),
-      filters: [{ name: "Preprocess Archive", extensions: ["zip"] }],
-    });
-    if (!savePath) return;
-
-    try {
-      // Inclusion is purely file-existence-driven: a sidecar that was never
-      // created is omitted, never an error.
-      const readOptional = async (suffix: string): Promise<string | undefined> => {
-        try {
-          return await fs.readFile(`${modelPath}${suffix}`, "utf8");
-        } catch {
-          return undefined;
-        }
-      };
-      const [source, parts, layers, annotations, edits, meshOptions, scadOverrides] = await Promise.all([
-        fs.readFile(modelPath),
-        readOptional(CAD_SIDECAR.parts),
-        readOptional(CAD_SIDECAR.layers),
-        readOptional(CAD_SIDECAR.annotations),
-        readOptional(CAD_SIDECAR.edits),
-        readOptional(CAD_SIDECAR.meshOptions),
-        // cad 3.16.0: the Customizer's defines travel with the archive, so a
-        // restored `.scad` opens with the same geometry rather than reverting to
-        // the authored defaults.
-        readOptional(CAD_SIDECAR.scadOverrides),
-      ]);
-      const zipBytes = buildPreprocessZip({
-        sourceName,
-        source,
-        parts,
-        layers,
-        annotations,
-        edits,
-        meshOptions,
-        scadOverrides,
-      });
-      await fs.writeFile(savePath, zipBytes);
-      this.post({ type: "status", text: `Saved preprocess archive to ${savePath}` });
-    } catch (err) {
-      this.post({ type: "error", message: `Save preprocess failed: ${(err as Error).message}` });
-    }
+    await runSavePreprocess({
+      showSaveDialog: async (defaultPath) =>
+        (await showSaveDialog({ defaultPath, filters: [{ name: "Preprocess Archive", extensions: ["zip"] }] })) ?? undefined,
+      readSource: () => fs.readFile(modelPath),
+      readOptionalSidecar: (key) => fs.readFile(`${modelPath}${CAD_SIDECAR[key]}`, "utf8").catch(() => undefined),
+      writeFile: (file, bytes) => fs.writeFile(file, bytes),
+      postStatus: (text) => this.post({ type: "status", text }),
+      postError: (message) => this.post({ type: "error", message }),
+    }, { modelPath });
   }
 
   /**
@@ -3502,61 +3403,41 @@ export class CadHost {
    * restoring a STEP archive to `restored.stl` used to succeed silently.
    */
   private async loadPreprocessDialog(): Promise<void> {
-    const picked = await showOpenDialog({
-      openLabel: "Load Preprocess Archive",
-      filters: [{ name: "Preprocess Archive", extensions: ["zip"] }],
-    });
-    if (!picked) return;
-    const zipPath = picked[0];
-
-    try {
-      const contents = readPreprocessZip(await fs.readFile(zipPath));
-      const sourceName = contents.manifest.source;
-      const ext = sourceName.slice(sourceName.lastIndexOf(".") + 1);
-      const destPath = await showSaveDialog({
-        defaultPath: path.join(path.dirname(zipPath), sourceName),
-        filters: [{ name: "CAD / Mesh", extensions: [ext] }],
-      });
-      if (!destPath) return;
-
-      const routeRefusal = preprocessRouteRefusal(sourceName, routeFile(sourceName), destPath, routeFile(destPath));
-      if (routeRefusal) {
-        this.post({ type: "error", message: routeRefusal });
-        return;
-      }
-
-      await fs.writeFile(destPath, contents.source);
-      allowRoot(path.dirname(destPath));
-      if (contents.parts !== undefined) await writeParts(destPath, parsePartsJson(contents.parts));
-      if ((contents as { layers?: string }).layers !== undefined) {
-        const parsedLayers = parseLayersFile((contents as { layers: string }).layers);
+    await runLoadPreprocess({
+      pickArchive: async () => {
+        const picked = await showOpenDialog({
+          openLabel: "Load Preprocess Archive",
+          filters: [{ name: "Preprocess Archive", extensions: ["zip"] }],
+        });
+        return picked?.[0];
+      },
+      readFile: (file) => fs.readFile(file),
+      showSaveDialog: async ({ defaultPath, extension }) =>
+        (await showSaveDialog({ defaultPath, filters: [{ name: "CAD / Mesh", extensions: [extension] }] })) ?? undefined,
+      writeSource: (destPath, bytes) => fs.writeFile(destPath, bytes),
+      allowRootDir: (dir) => allowRoot(dir),
+      writePartsSidecar: (destPath, text) => writeParts(destPath, parsePartsJson(text)),
+      writeLayersSidecar: async (destPath, text) => {
+        const parsedLayers = parseLayersFile(text);
         await writeLayers(destPath, parsedLayers.layers, parsedLayers.nextId);
-      }
-      if (contents.annotations !== undefined) {
-        await writeAnnotations(destPath, parseAnnotationsJson(contents.annotations));
-      }
-      if (contents.edits !== undefined) {
-        const parsed = parseEditsJson(contents.edits);
+      },
+      writeAnnotationsSidecar: (destPath, text) => writeAnnotations(destPath, parseAnnotationsJson(text)),
+      writeEditsSidecar: async (destPath, text) => {
+        const parsed = parseEditsJson(text);
         await writeEdits(destPath, parsed.ops, parsed.variables, parsed.bakedThrough, {
           configurations: parsed.configurations,
           activeConfiguration: parsed.activeConfiguration,
         }, parsed.sketchConstraints);
-      }
-      if (contents.meshOptions !== undefined) {
-        const options = parseMeshJson(contents.meshOptions);
+      },
+      writeMeshOptionsSidecar: async (destPath, text) => {
+        const options = parseMeshJson(text);
         await writeMeshOptions(destPath, options);
         await writeGeoScript(destPath, options);
-      }
-      // cad 3.16.0: rehydrate the Customizer defines, parsed through the
-      // sidecar's own validator so a hand-edited archive cannot inject a
-      // non-ScadValue or an unknown parameter name.
-      if (contents.scadOverrides !== undefined) {
-        await writeScadOverrides(destPath, parseScadOverridesJson(contents.scadOverrides));
-      }
-      this.hooks.onOpenRequest(destPath);
-    } catch (err) {
-      this.post({ type: "error", message: `Load preprocess failed: ${(err as Error).message}` });
-    }
+      },
+      writeScadOverridesSidecar: (destPath, text) => writeScadOverrides(destPath, parseScadOverridesJson(text)),
+      onOpenRequest: (pathToOpen) => this.hooks.onOpenRequest(pathToOpen),
+      postError: (message) => this.post({ type: "error", message }),
+    });
   }
 
   /**
