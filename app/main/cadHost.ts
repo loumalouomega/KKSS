@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1850,139 +1850,40 @@ export class CadHost {
     if (msg.type === "meshingExport") {
       try {
         await runOwnedJob({ ownerId: doc.path, requestId: msg.requestId, label: "Exporting FE mesh" }, async () => {
-        const assertJobActive = () => {
-          const state = jobStatus(doc.path, msg.requestId)?.state;
-          if (state === "cancelling" || state === "cancelled") throw new Error(`CAD job ${msg.requestId} was cancelled.`);
-        };
-        const unit = msg.unit ?? "mm";
-        const input = await this.resolveMeshInput(msg.stl, unit);
-        if (!input) throw new Error("No mesh geometry available: missing STL data.");
-        const { parts, options } = await this.resolveMeshPartsAndOptions(input, msg.options, unit);
-        let savedPath: string | undefined;
-        if (msg.target === "msh") {
-          const result = await cadCompute.generateMesh(this.runtimePath, input, options, parts);
-          savedPath = await this.promptSaveAndWrite(doc.path, "msh", "GMSH Mesh", async () => {
-            assertJobActive();
-            return Buffer.from(result.mshText, "utf8");
-          }, assertJobActive);
-        } else if (msg.target === "geoUnrolled") {
-          const geo = await cadCompute.exportGeoUnrolled(this.runtimePath, input, options, parts);
-          savedPath = await this.promptSaveAndWrite(doc.path, "geo_unrolled", "GMSH Unrolled Geometry", async (savePath) => {
-            assertJobActive();
-            if (!geo.xao) return Buffer.from(geo.text, "utf8");
-            // B-rep geometry can't be textually unrolled — write the XAO
-            // companion beside the chosen path and point the Merge stub at it
-            // (same fix-up as provider.ts).
-            return writeCompanionFixup({
-              saveDir: path.dirname(savePath),
-              companionName: xaoCompanionName(savePath),
-              companionBytes: geo.xao,
-              text: geo.text,
-              fixup: fixupGeoUnrolledXao,
-              writeFile: (p, b) => fs.writeFile(p, b),
-            });
-          }, assertJobActive);
-        } else if ((msg.target === "mdpaElements" || msg.target === "mdpaGeometries") && (options.mdpaRanks ?? 1) >= 2) {
-          // cad 3.31.0: one MDPA per MPI rank plus a manifest. The save dialog
-          // names the STEM; the files are `<stem>_<rank>.mdpa` beside it, so ask
-          // first and mesh only once the user has committed (provider.ts).
-          const format = meshExportFormat(msg.target)!;
-          const baseName = baseStemOf(doc.path);
-          const saveDialogPath = await showSaveDialog({
-            defaultPath: path.join(path.dirname(doc.path), `${baseName}.${format.extension}`),
-            filters: [{ name: `${format.filterLabel} — one file per rank`, extensions: [format.extension] }],
-          });
-          if (saveDialogPath) {
-            const stem = partitionStemOf(saveDialogPath);
-            const split = await cadCompute.exportMdpaPartitioned(
-              this.runtimePath,
-              input,
-              options,
-              parts,
-              msg.target === "mdpaElements" ? "elements" : "geometries",
-              stem
-            );
-            assertJobActive();
-            const dir = path.dirname(saveDialogPath);
-            const outputs = partitionOutputsOf(dir, stem, split.files, partitionManifestJson(split.report, { source: path.basename(doc.path), format: msg.target }));
-            // The dialog only confirmed ONE name; the siblings must not be replaced unasked.
-            const existing = outputs.filter((o) => fsSync.existsSync(o.file)).map((o) => path.basename(o.file));
-            let go = true;
-            if (existing.length > 0) {
+          await runMeshingExport({
+            resolveInput: (unit) => this.resolveMeshInput(msg.stl, unit),
+            resolvePartsAndOptions: (input) => this.resolveMeshPartsAndOptions(input, msg.options, msg.unit ?? "mm"),
+            generateMesh: (input, options, parts) => cadCompute.generateMesh(this.runtimePath, input, options, parts),
+            exportGeoUnrolled: (input, options, parts) => cadCompute.exportGeoUnrolled(this.runtimePath, input, options, parts),
+            exportMdpaPartitioned: (input, options, parts, kind, stem) =>
+              cadCompute.exportMdpaPartitioned(this.runtimePath, input, options, parts, kind, stem),
+            exportMdpa: (input, options, parts, kind) => cadCompute.exportMdpa(this.runtimePath, input, options, parts, kind),
+            exportViaMeshio: (mshText, target) => cadCompute.exportViaMeshio(mshText, target),
+            exportMeshFormat: (input, options, parts, target) => cadCompute.exportMeshFormat(this.runtimePath, input, options, parts, target),
+            promptSaveAndWrite: (ext, filterLabel, getBytes, beforeWrite) =>
+              this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes, beforeWrite),
+            showPartitionDialog: async ({ defaultPath, filterLabel, extension }) =>
+              (await showSaveDialog({ defaultPath, filters: [{ name: filterLabel, extensions: [extension] }] })) ?? undefined,
+            confirmOverwrite: async (message) => {
               const { response } = await dialog.showMessageBox({
                 type: "warning",
                 buttons: ["Overwrite", "Cancel"],
                 defaultId: 1,
                 cancelId: 1,
-                message: overwriteExistingMessage(existing),
+                message,
               });
-              go = response === 0;
-            }
-            if (go) {
-              for (const o of outputs) await fs.writeFile(o.file, o.bytes);
-              const r = split.report;
-              this.post({
-                type: "status",
-                text: partitionStatusText(r, stem),
-              });
-              for (const w of [...partitionWarnings(r), PARTITION_LAYOUT_NOTE]) this.post({ type: "status", text: w });
-              savedPath = saveDialogPath;
-            }
-          }
-        } else if (msg.target === "mdpaElements" || msg.target === "mdpaGeometries") {
-          const format = meshExportFormat(msg.target)!;
-          const text = await cadCompute.exportMdpa(
-            this.runtimePath,
-            input,
-            options,
-            parts,
-            msg.target === "mdpaElements" ? "elements" : "geometries"
-          );
-          savedPath = await this.promptSaveAndWrite(doc.path, format.extension, format.filterLabel, async () => {
-            assertJobActive();
-            return Buffer.from(text, "utf8");
-          }, assertJobActive);
-        } else if (msg.target === "med" || msg.target === "cgns" || msg.target === "xdmf") {
-          // meshio++ bridge — Gmsh's own writers can't produce these; re-encode
-          // generateMesh's MSH 4.1 text via exportViaMeshio.
-          const format = meshExportFormat(msg.target)!;
-          const meshed = await cadCompute.generateMesh(this.runtimePath, input, options, parts);
-          const { bytes, companion } = await cadCompute.exportViaMeshio(meshed.mshText, msg.target);
-          savedPath = await this.promptSaveAndWrite(doc.path, format.extension, format.filterLabel, async (savePath) => {
-            assertJobActive();
-            if (!companion) return Buffer.from(bytes);
-            // xdmf's HDF5 companion — same "write beside the chosen save path
-            // and rewrite the embedded reference" pattern as geoUnrolled's .xao.
-            return writeCompanionFixup({
-              saveDir: path.dirname(savePath),
-              companionName: h5CompanionName(savePath),
-              companionBytes: companion.bytes,
-              text: Buffer.from(bytes).toString("utf8"),
-              fixup: (text, name) => rewriteCompanionReference(text, companion.name, name),
-              writeFile: (p, b) => fs.writeFile(p, b),
-            });
-          }, assertJobActive);
-        } else {
-          const format = meshExportFormat(msg.target);
-          if (!format) throw new Error(`Unknown mesh export format: ${msg.target}`);
-          const text = await cadCompute.exportMeshFormat(this.runtimePath, input, options, parts, msg.target);
-          savedPath = await this.promptSaveAndWrite(doc.path, format.extension, format.filterLabel, async () => {
-            assertJobActive();
-            return Buffer.from(text, "utf8");
-          }, assertJobActive);
-        }
-        // A hanging-node octree's constraints exist only in MDPA: any other
-        // format is a non-conforming mesh — say so after the write, never drop
-        // them silently (provider.ts).
-        const lossFormat = meshExportFormat(msg.target);
-        const lossWarning = lossFormat && savedPath ? constraintExportWarning(options, lossFormat) : null;
-        if (lossWarning) {
-          this.post({ type: "status", text: lossWarning });
-          toast("warning", lossWarning);
-        }
-        // Pre → post sync: a written mesh may be openable in post mode. The
-        // router (in index.ts) decides whether this format actually is.
-        if (savedPath) this.hooks.onMeshExported(savedPath, doc.path);
+              return response === 0;
+            },
+            exists: (file) => fsSync.existsSync(file),
+            writeFile: (file, bytes) => fs.writeFile(file, bytes),
+            assertJobActive: () => {
+              const state = jobStatus(doc.path, msg.requestId)?.state;
+              if (state === "cancelling" || state === "cancelled") throw new Error(`CAD job ${msg.requestId} was cancelled.`);
+            },
+            post: (message: HostToWebview) => this.post(message),
+            toastWarning: (text: string) => toast("warning", text),
+            onMeshExported: (savedPath: string) => this.hooks.onMeshExported(savedPath, doc.path),
+          }, { target: msg.target, unit: msg.unit, docPath: doc.path, stl: msg.stl, options: msg.options });
         });
       } catch (err) {
         this.post({ type: "error", message: `Export failed: ${(err as Error).message}` });

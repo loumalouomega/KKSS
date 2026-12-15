@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingExport, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
@@ -730,6 +730,96 @@ describe("layer filter pick pieces", () => {
   it("keeps the refusal sentences stable", () => {
     expect(LAYER_FILTER_BREP_ONLY_MESSAGE).toContain("B-rep only");
     expect(LAYER_FILTER_EMPTY_MESSAGE).toContain("None of the picked layers matched");
+  });
+});
+
+describe("runMeshingExport", () => {
+  const meshResult = {
+    positions: new Float32Array(), indices: new Uint32Array(), edges: new Uint32Array(),
+    elementGroups: [], nodeCount: 1, elementCount: 1, mshText: "MSH", engineUsed: "gmsh", warnings: [], conformalApplied: false,
+  } as unknown as MeshResult;
+
+  function fakeDeps(over: Partial<MeshingExportDeps> = {}) {
+    const events: string[] = [];
+    const deps: MeshingExportDeps = {
+      resolveInput: async () => { events.push("input"); return { kind: "brep" } as never; },
+      resolvePartsAndOptions: async () => { events.push("parts"); return { parts: [], options: {} as never }; },
+      generateMesh: async () => { events.push("generate"); return meshResult; },
+      exportGeoUnrolled: async () => { events.push("geo"); return { text: "GEO", xao: null }; },
+      exportMdpaPartitioned: async (_i, _o, _p, kind, stem) => {
+        events.push(`partitioned:${kind}:${stem}`);
+        return {
+          files: [{ rank: 0, text: "MDPA0" }],
+          report: { ranks: 1, methodUsed: "sfc", balanceMaxOverMean: 1, interfaceNodes: 0, interfaceFraction: 0, emptyRanks: [], orphanSurfaceCells: 0 } as never,
+        };
+      },
+      exportMdpa: async () => { events.push("mdpa"); return "MDPA-TEXT"; },
+      exportViaMeshio: async () => { events.push("viaMeshio"); return { bytes: Buffer.from("XDMF") }; },
+      exportMeshFormat: async () => { events.push("format"); return "FMT-TEXT"; },
+      promptSaveAndWrite: async (ext, _label, getBytes, beforeWrite) => {
+        events.push(`prompt:${ext}`);
+        beforeWrite?.();
+        const bytes = await getBytes(`/out/saved.${ext}`);
+        events.push(`bytes:${Buffer.from(bytes).toString("utf8")}`);
+        return `/out/saved.${ext}`;
+      },
+      showPartitionDialog: async () => { events.push("partitionDialog"); return "/out/case.mdpa"; },
+      confirmOverwrite: async () => { events.push("confirmOverwrite"); return true; },
+      exists: () => false,
+      writeFile: async (p) => { events.push(`write:${p}`); },
+      assertJobActive: () => {},
+      post: (m) => events.push(`post:${m.type}`),
+      toastWarning: (t) => events.push(`toast:${t}`),
+      onMeshExported: (p) => events.push(`exported:${p}`),
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  const args = { docPath: "/models/case.stp", options: {} as never };
+
+  it("msh target: generates then writes through the prompt", async () => {
+    const { deps, events } = fakeDeps();
+    await runMeshingExport(deps, { ...args, target: "msh" });
+    expect(events).toEqual(["input", "parts", "generate", "prompt:msh", "bytes:MSH", "exported:/out/saved.msh"]);
+  });
+
+  it("single mdpa target uses the mdpa writer, partitioned only at ranks >= 2", async () => {
+    const single = fakeDeps();
+    await runMeshingExport(single.deps, { ...args, target: "mdpaElements" });
+    expect(single.events).toContain("mdpa");
+    expect(single.events).not.toContain("partitionDialog");
+
+    const part = fakeDeps({
+      resolvePartsAndOptions: async () => ({ parts: [], options: { mdpaRanks: 2 } as never }),
+      exportMdpaPartitioned: async (_i, _o, _p, kind, stem) => {
+        partEvents.push(`partitioned:${kind}:${stem}`);
+        return { files: [{ rank: 0, text: "MDPA0" }], report: { ranks: 1, methodUsed: "sfc", balanceMaxOverMean: 1, interfaceNodes: 0, interfaceFraction: 0, emptyRanks: [], orphanSurfaceCells: 0 } as never };
+      },
+    });
+    const partEvents = part.events;
+    await runMeshingExport(part.deps, { ...args, target: "mdpaGeometries" });
+    expect(partEvents).toContain("partitionDialog");
+    expect(partEvents).toContain("partitioned:geometries:case");
+    expect(partEvents).toContain("write:/out/case_0.mdpa");
+    expect(partEvents).toContain("exported:/out/case.mdpa");
+  });
+
+  it("meshio bridge target re-encodes the generated MSH text", async () => {
+    const { deps, events } = fakeDeps();
+    await runMeshingExport(deps, { ...args, target: "xdmf" });
+    expect(events).toEqual(["input", "parts", "generate", "viaMeshio", "prompt:xdmf", "bytes:XDMF", "exported:/out/saved.xdmf"]);
+  });
+
+  it("unknown target throws the format sentence after resolving input", async () => {
+    const { deps } = fakeDeps();
+    await expect(runMeshingExport(deps, { ...args, target: "nope" })).rejects.toThrow("Unknown mesh export format: nope");
+  });
+
+  it("missing input throws before any writer runs", async () => {
+    const { deps, events } = fakeDeps({ resolveInput: async () => undefined });
+    await expect(runMeshingExport(deps, { ...args, target: "msh" })).rejects.toThrow("No mesh geometry available: missing STL data.");
+    expect(events).toEqual([]);
   });
 });
 

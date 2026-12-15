@@ -7,7 +7,8 @@
  * (mdpaPartition.ts); only the KKSS-side assembly lives here.
  */
 import * as path from "node:path";
-import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
+import { partitionManifestJson, partitionManifestName, partitionWarnings, PARTITION_LAYOUT_NOTE, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
+import { meshExportFormat, constraintExportWarning } from "../../../cad/src/meshExportFormats";
 import { encodeBuffer, type HostToWebview, type Layer, type SketchOpEntities } from "../../../cad/src/protocol";
 import type { BRepResult } from "../../../cad/src/occtService";
 import type { OpOutcome } from "../../../cad/src/editOps";
@@ -31,6 +32,7 @@ import { BREP_FORMATS } from "./cadConfigState";
 
 type RemeshOutcome = Awaited<ReturnType<typeof remeshMesh>>;
 import type { MeshGenerationInput, MeshResult } from "../../../cad/src/gmshService";
+import type { cadCompute } from "../cadComputeClient";
 import type { MeshOptions } from "../../../cad/src/meshOptions";
 import type { Part } from "../../../cad/src/protocol";
 
@@ -930,6 +932,158 @@ export const LAYER_FILTER_BREP_ONLY_MESSAGE =
 
 export const LAYER_FILTER_EMPTY_MESSAGE =
   "None of the picked layers matched — the drawing would be empty.";
+
+/** Effects of one meshing-export run, injected (cadHost wires the real ones). */
+export interface MeshingExportDeps {
+  resolveInput: (unit: DisplayUnit) => Promise<MeshGenerationInput | undefined>;
+  resolvePartsAndOptions: (input: MeshGenerationInput) => Promise<{ parts: Part[]; options: MeshOptions }>;
+  generateMesh: (input: MeshGenerationInput, options: MeshOptions, parts: Part[]) => Promise<MeshResult>;
+  exportGeoUnrolled: (input: MeshGenerationInput, options: MeshOptions, parts: Part[]) => Promise<{ text: string; xao: Uint8Array | null }>;
+  exportMdpaPartitioned: (
+    input: MeshGenerationInput, options: MeshOptions, parts: Part[], kind: "elements" | "geometries", stem: string,
+  ) => Promise<{ files: Array<{ rank: number; text: string }>; report: PartitionReport }>;
+  exportMdpa: (input: MeshGenerationInput, options: MeshOptions, parts: Part[], kind: "elements" | "geometries") => Promise<string>;
+  exportViaMeshio: (mshText: string, target: Parameters<typeof cadCompute.exportViaMeshio>[1]) => Promise<{ bytes: Uint8Array; companion?: { name: string; bytes: Uint8Array } }>;
+  exportMeshFormat: (input: MeshGenerationInput, options: MeshOptions, parts: Part[], target: Parameters<typeof cadCompute.exportMeshFormat>[4]) => Promise<string>;
+  promptSaveAndWrite: (
+    ext: string, filterLabel: string,
+    getBytes: (savePath: string) => Promise<Uint8Array>, beforeWrite?: () => void,
+  ) => Promise<string | undefined>;
+  showPartitionDialog: (args: { defaultPath: string; filterLabel: string; extension: string }) => Promise<string | undefined>;
+  confirmOverwrite: (message: string) => Promise<boolean>;
+  exists: (file: string) => boolean;
+  writeFile: (file: string, bytes: Uint8Array) => Promise<void>;
+  assertJobActive: () => void;
+  post: (msg: HostToWebview) => void;
+  toastWarning: (text: string) => void;
+  onMeshExported: (savedPath: string) => void;
+}
+
+/**
+ * One FE-mesh export by target (extracted from cadHost's meshingExport
+ * branch): resolve input/parts, dispatch per target (MSH text, geoUnrolled
+ * with its .xao companion, partitioned MDPA behind a stem dialog +
+ * overwrite confirm, single MDPA, the meshio++ bridge for med/cgns/xdmf
+ * with its .h5 companion, or a kernel mesh format), then the hanging-node
+ * loss warning and the pre→post sync hook. The job wrapping and the
+ * error/settled posts stay with the caller.
+ */
+export async function runMeshingExport(
+  deps: MeshingExportDeps,
+  args: { target: string; unit?: DisplayUnit; docPath: string; stl?: string; options: MeshOptions },
+): Promise<void> {
+  const unit = args.unit ?? "mm";
+  const input = await deps.resolveInput(unit);
+  if (!input) throw new Error("No mesh geometry available: missing STL data.");
+  const { parts, options } = await deps.resolvePartsAndOptions(input);
+  const { assertJobActive } = deps;
+  let savedPath: string | undefined;
+  if (args.target === "msh") {
+    const result = await deps.generateMesh(input, options, parts);
+    savedPath = await deps.promptSaveAndWrite("msh", "GMSH Mesh", async () => {
+      assertJobActive();
+      return Buffer.from(result.mshText, "utf8");
+    }, assertJobActive);
+  } else if (args.target === "geoUnrolled") {
+    const geo = await deps.exportGeoUnrolled(input, options, parts);
+    savedPath = await deps.promptSaveAndWrite("geo_unrolled", "GMSH Unrolled Geometry", async (savePath) => {
+      assertJobActive();
+      if (!geo.xao) return Buffer.from(geo.text, "utf8");
+      // B-rep geometry can't be textually unrolled — write the XAO
+      // companion beside the chosen path and point the Merge stub at it
+      // (same fix-up as provider.ts).
+      return writeCompanionFixup({
+        saveDir: path.dirname(savePath),
+        companionName: xaoCompanionName(savePath),
+        companionBytes: geo.xao,
+        text: geo.text,
+        fixup: fixupGeoUnrolledXao,
+        writeFile: deps.writeFile,
+      });
+    }, assertJobActive);
+  } else if ((args.target === "mdpaElements" || args.target === "mdpaGeometries") && (options.mdpaRanks ?? 1) >= 2) {
+    // cad 3.31.0: one MDPA per MPI rank plus a manifest. The save dialog
+    // names the STEM; the files are `<stem>_<rank>.mdpa` beside it, so ask
+    // first and mesh only once the user has committed (provider.ts).
+    const format = meshExportFormat(args.target)!;
+    const saveDialogPath = await deps.showPartitionDialog({
+      defaultPath: path.join(path.dirname(args.docPath), `${baseStemOf(args.docPath)}.${format.extension}`),
+      filterLabel: `${format.filterLabel} — one file per rank`,
+      extension: format.extension,
+    });
+    if (saveDialogPath) {
+      const stem = partitionStemOf(saveDialogPath);
+      const split = await deps.exportMdpaPartitioned(
+        input, options, parts,
+        args.target === "mdpaElements" ? "elements" : "geometries",
+        stem,
+      );
+      assertJobActive();
+      const dir = path.dirname(saveDialogPath);
+      const outputs = partitionOutputsOf(dir, stem, split.files, partitionManifestJson(split.report, { source: path.basename(args.docPath), format: args.target }));
+      // The dialog only confirmed ONE name; the siblings must not be replaced unasked.
+      const existing = outputs.filter((o) => deps.exists(o.file)).map((o) => path.basename(o.file));
+      let go = true;
+      if (existing.length > 0) {
+        go = await deps.confirmOverwrite(overwriteExistingMessage(existing));
+      }
+      if (go) {
+        for (const o of outputs) await deps.writeFile(o.file, o.bytes);
+        const r = split.report;
+        deps.post({ type: "status", text: partitionStatusText(r, stem) });
+        for (const w of [...partitionWarnings(r), PARTITION_LAYOUT_NOTE]) deps.post({ type: "status", text: w });
+        savedPath = saveDialogPath;
+      }
+    }
+  } else if (args.target === "mdpaElements" || args.target === "mdpaGeometries") {
+    const format = meshExportFormat(args.target)!;
+    const text = await deps.exportMdpa(input, options, parts, args.target === "mdpaElements" ? "elements" : "geometries");
+    savedPath = await deps.promptSaveAndWrite(format.extension, format.filterLabel, async () => {
+      assertJobActive();
+      return Buffer.from(text, "utf8");
+    }, assertJobActive);
+  } else if (args.target === "med" || args.target === "cgns" || args.target === "xdmf") {
+    // meshio++ bridge — Gmsh's own writers can't produce these; re-encode
+    // generateMesh's MSH 4.1 text via exportViaMeshio.
+    const format = meshExportFormat(args.target)!;
+    const meshed = await deps.generateMesh(input, options, parts);
+    const { bytes, companion } = await deps.exportViaMeshio(meshed.mshText, args.target as Parameters<typeof cadCompute.exportViaMeshio>[1]);
+    savedPath = await deps.promptSaveAndWrite(format.extension, format.filterLabel, async (savePath) => {
+      assertJobActive();
+      if (!companion) return Buffer.from(bytes);
+      // xdmf's HDF5 companion — same "write beside the chosen save path
+      // and rewrite the embedded reference" pattern as geoUnrolled's .xao.
+      return writeCompanionFixup({
+        saveDir: path.dirname(savePath),
+        companionName: h5CompanionName(savePath),
+        companionBytes: companion.bytes,
+        text: Buffer.from(bytes).toString("utf8"),
+        fixup: (text, name) => rewriteCompanionReference(text, companion.name, name),
+        writeFile: deps.writeFile,
+      });
+    }, assertJobActive);
+  } else {
+    const format = meshExportFormat(args.target);
+    if (!format) throw new Error(`Unknown mesh export format: ${args.target}`);
+    const text = await deps.exportMeshFormat(input, options, parts, args.target as Parameters<typeof cadCompute.exportMeshFormat>[4]);
+    savedPath = await deps.promptSaveAndWrite(format.extension, format.filterLabel, async () => {
+      assertJobActive();
+      return Buffer.from(text, "utf8");
+    }, assertJobActive);
+  }
+  // A hanging-node octree's constraints exist only in MDPA: any other
+  // format is a non-conforming mesh — say so after the write, never drop
+  // them silently (provider.ts).
+  const lossFormat = meshExportFormat(args.target);
+  const lossWarning = lossFormat && savedPath ? constraintExportWarning(options, lossFormat) : null;
+  if (lossWarning) {
+    deps.post({ type: "status", text: lossWarning });
+    deps.toastWarning(lossWarning);
+  }
+  // Pre → post sync: a written mesh may be openable in post mode. The
+  // router (in index.ts) decides whether this format actually is.
+  if (savedPath) deps.onMeshExported(savedPath);
+}
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
