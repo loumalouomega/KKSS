@@ -53,8 +53,20 @@ export const ALLOWED_PERMISSIONS: Readonly<Record<string, string>> = {
   "clipboard-sanitized-write": "copy buttons in the viewers and chat",
   fullscreen: "View ▸ Full Screen and viewer full-screen buttons",
   pointerLock: "orbit controls that capture the pointer while dragging",
+  // Scoped by the select-hid-device handler below: only a 3dconnexion vendor
+  // device can ever be selected (roadmap item 30).
+  "hid-device": "3Dconnexion 3D mouse (vendor-scoped selection)",
 };
 
 export function permissionAllowed(permission: string): boolean {
   return Object.prototype.hasOwnProperty.call(ALLOWED_PERMISSIONS, permission);
+}
+
+/** 3dconnexion vendor id — the only HID vendor a page may ever select. */
+export const SPACEMOUSE_VENDOR_ID = 0x256f;
+
+/** The device the select-hid-device handler chooses: the first 3dconnexion
+ *  device on offer, or "" (cancels the request) when none is attached. */
+export function pickHidDevice(devices: readonly { deviceId: string; vendorId?: number }[]): string {
+  return devices.find((d) => d.vendorId === SPACEMOUSE_VENDOR_ID)?.deviceId ?? "";
 }

@@ -26,10 +26,13 @@ import { finishOpen } from "./services/performance";
  *                                    resolves to the caller's default
  *
  * Deliberately NOT ported from cad 1.12.0:
- *   - SpaceMouse (the provider's spaceMouseConnect/Disconnect commands and the
- *     `spacemouse` relay). It needs `node-hid`, a second native N-API module,
- *     and node-pty is KKSS's only one — see AGENTS.md. cad `require()`s it
- *     lazily and fails soft, so nothing else in the submodule is affected.
+ *   - The provider's `spaceMouseConnect`/`spaceMouseDisconnect` *commands*
+ *     (no KKSS analogue, like every `cad-preview.*` command). The device
+ *     itself IS supported since roadmap item 30: Electron's WebHID reads it
+ *     in the view preload (no `node-hid`, so node-pty stays the only native
+ *     module), reports parse through cad's pure `spaceMouseReports`, and
+ *     this host relays them as the same `spacemouse` message the provider
+ *     posts — toggled per tab from View ▸ 3D Mouse.
  *   - The Models activity-bar view (cad/src/modelsView.ts): a VS Code TreeView
  *     over the workspace folders, which KKSS has no analogue of and whose job
  *     the home screen and the Open dialog already do.
@@ -100,7 +103,7 @@ import { finishOpen } from "./services/performance";
  *     the badge that marks another writer's append works without a cad-style
  *     watcher inside this host (roadmap item 37g, closed).
  */
-import { app, dialog, ipcMain, shell, WebContentsView } from "electron";
+import { app, dialog, ipcMain, shell, WebContentsView, type IpcMainEvent } from "electron";
 import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
 import * as fs from "node:fs/promises";
 import * as fsSync from "node:fs";
@@ -391,6 +394,8 @@ export interface CadHostHooks {
   onDirtyChanged(): void;
   /** Modal "Save in place" / Cancel for a bake into the source file. */
   confirmSaveInPlace(message: string): Promise<boolean>;
+  /** A tab's 3D-mouse connection state flipped (View ▸ 3D Mouse checkbox). */
+  onSpaceMouseChanged?(): void;
   /** The viewer's WebGL context was lost (cad 4.0.0 `contextLost`): the page
    *  is alive but blank. `sessionId` is this host's tab id, because the hooks
    *  object is shared across tabs. */
@@ -555,6 +560,46 @@ export class CadHost {
       if ((msg as { type?: string })?.type === "kkss-focus") return;
       void this.onMessage(msg);
     });
+    ipcMain.on("cad:spacemouseMotion", this.onSpaceMouseMotion);
+    ipcMain.on("cad:spacemouseState", this.onSpaceMouseState);
+  }
+
+  private onSpaceMouseMotion = (event: IpcMainEvent, raw: unknown): void => {
+    if (event.sender !== this.view.webContents) return;
+    const motion = (raw as { motion?: Record<string, unknown> } | undefined)?.motion;
+    const buttons = (raw as { buttons?: unknown } | undefined)?.buttons;
+    const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
+    if (!motion) return;
+    this.post({
+      type: "spacemouse",
+      motion: { tx: num(motion.tx), ty: num(motion.ty), tz: num(motion.tz), rx: num(motion.rx), ry: num(motion.ry), rz: num(motion.rz) },
+      ...(typeof buttons === "number" ? { buttons } : {}),
+    });
+  };
+
+  private onSpaceMouseState = (event: IpcMainEvent, raw: unknown): void => {
+    if (event.sender !== this.view.webContents) return;
+    const connected = (raw as { connected?: unknown } | undefined)?.connected === true;
+    const error = (raw as { error?: unknown } | undefined)?.error;
+    if (connected === this.spaceMouseConnected && typeof error !== "string") return;
+    this.spaceMouseConnected = connected;
+    if (typeof error === "string") {
+      this.post({ type: "status", text: `3D mouse: ${error}` });
+    }
+    this.hooks.onSpaceMouseChanged?.();
+  };
+
+  private spaceMouseConnected = false;
+
+  /** Whether this tab's view currently holds the 3D mouse (View ▸ 3D Mouse). */
+  isSpaceMouseConnected(): boolean {
+    return this.spaceMouseConnected;
+  }
+
+  /** Connect/disconnect this tab's WebHID 3D mouse (device owned by the preload). */
+  toggleSpaceMouse(): void {
+    if (this.view.webContents.isDestroyed()) return;
+    this.view.webContents.send(this.spaceMouseConnected ? "cad:spacemouseDisconnect" : "cad:spacemouseConnect");
   }
 
   get currentFile(): string | undefined {
@@ -1068,6 +1113,12 @@ export class CadHost {
    *  the caller (windows.ts's closeTab). */
   dispose(): void {
     liveHosts.delete(this);
+    ipcMain.removeListener("cad:spacemouseMotion", this.onSpaceMouseMotion);
+    ipcMain.removeListener("cad:spacemouseState", this.onSpaceMouseState);
+    if (this.spaceMouseConnected && !this.view.webContents.isDestroyed()) {
+      this.view.webContents.send("cad:spacemouseDisconnect");
+      this.spaceMouseConnected = false;
+    }
     this.disposeSession();
   }
 

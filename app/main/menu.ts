@@ -67,6 +67,10 @@ export interface MenuDeps {
   /** View ▸ Reset Layout (roadmap item 13): window back to the default size
    *  centred on the primary display, unmaximised. */
   resetLayout(): void;
+  /** View ▸ 3D Mouse (roadmap item 30): connect/disconnect the focused CAD
+   *  tab's WebHID 3D mouse, and whether it is currently connected. */
+  spaceMouseConnected(): boolean;
+  toggleSpaceMouse(): void;
   /** Interface-scale controls (see index.ts) — step through the shell's zoom presets. */
   zoom: {
     stepIn(): void;
@@ -734,6 +738,13 @@ export function installMenu(deps: MenuDeps): void {
         {
           label: t("Reset Layout"),
           click: () => deps.resetLayout(),
+        },
+        {
+          label: t("3D Mouse"),
+          type: "checkbox",
+          checked: deps.spaceMouseConnected(),
+          enabled: !!deps.activeCadHost(),
+          click: () => deps.toggleSpaceMouse(),
         },
         // Escape leaves presentation, but only while it is on: a permanent Esc
         // accelerator would compete with every dialog and form for the key.

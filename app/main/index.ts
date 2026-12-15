@@ -1018,6 +1018,8 @@ const cadHostHooks = {
   // A CAD tab's unsaved state (an unbaked tail on a source that can take it
   // back) drives the same tab dot a dirty mesh tab shows.
   onDirtyChanged: () => syncTabs("cad"),
+  // The 3D Mouse checkbox mirrors the focused tab's connection state.
+  onSpaceMouseChanged: () => refreshMenu(),
   // The first bake of a session rewrites the user's file — ask, like the
   // provider's modal "Save in place" / "Cancel".
   confirmSaveInPlace: async (message: string) => {
@@ -2328,6 +2330,8 @@ app.whenReady().then(() => {
       reset: () => setUiZoom(DEFAULT_ZOOM),
     },
     resetLayout: () => resetLayout(),
+    spaceMouseConnected: () => activeCadHost()?.isSpaceMouseConnected() ?? false,
+    toggleSpaceMouse: () => activeCadHost()?.toggleSpaceMouse(),
     projectRoot: {
       current: () => projectRoot.explicit(),
       isSet: () => projectRoot.isSet(),

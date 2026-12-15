@@ -585,14 +585,17 @@ resubmitted automatically.
   a forked child that `kernelClient.ts` looks up as
   `<extensionPath>/dist/kernel-worker.js` — i.e. `out/cad-runtime/dist/`. Copy
   it or the chat sidebar's cad tools die on their first call.
-- **Two cad 1.12.0 features are deliberately NOT ported, and must stay that
-  way unless the trade-off is revisited.** *SpaceMouse* (the provider's
-  `spaceMouseConnect`/`Disconnect` commands and the `spacemouse` motion relay)
-  needs `node-hid`, a **second** native N-API module — see the node-pty
-  invariant below, which is what makes the release matrix simple. `spaceMouse.ts`
-  `require()`s it lazily inside `connect()` and reports a clear "HID layer not
-  installed" message, so leaving it out costs nothing else in the submodule; it
-  is also why `node-hid` appears in cad's `external` list but nowhere in KKSS's.
+- **One cad 1.12.0 feature is deliberately NOT ported, and must stay that
+  way unless the trade-off is revisited.** *SpaceMouse (the roadmap item 30
+  slice)*: the provider's `spaceMouseConnect`/`Disconnect` *commands* stay
+  unported (no KKSS analogue), but the device itself works since item 30 —
+  Electron WebHID in the view preload instead of `node-hid`, so node-pty
+  remains the only native module (the invariant the original decision
+  protected). Reports parse through cad's pure `spaceMouseReports` in the
+  preload; `CadHost` relays them as the provider's `spacemouse` message;
+  selection is vendor-scoped to 3dconnexion in `webGuard`'s
+  `select-hid-device` handler (the one reviewed permission exception).
+  Hardware sign conventions remain upstream-unverified (cad's own caveat).
   The *Models activity-bar view* (`cad/src/modelsView.ts`) is a VS Code TreeView
   over the workspace folders, which KKSS has no analogue of and whose job the
   home screen and the Open dialog already do; its one parent-side-useful export
@@ -1050,7 +1053,7 @@ resubmitted automatically.
   sent the log and terminal receipt to the wrong place and the run stayed `running` forever — fixed by resolving
   `d` to an absolute path first (`remoteRunScript`; regression in `remoteRunner.test.ts`). The system prompt now
   describes `solvesRunOn`. Verified against a real loopback sshd from a Linux client (`test/sshdLive.test.ts`, opt-in via `KKSS_SSHD_HOST`: open/write-back/conflict copy, `ssh -tt` shell, detached solve with checksum-verified downloads, group cancel); not done: Windows/macOS clients and a non-loopback host (the roadmap item *Verify remote guided workflows on a real sshd and on Windows/macOS clients*).
-- **`services/webGuard.ts` is the floor under every web contents** (navigation limited to the app's schemes, `window.open` only to the OS browser for web/mail links, deny-by-default permissions with a reviewed allow-list in `webGuardCore.ts`, refusals logged via `console.warn` into `eventLog`). It is installed from `web-contents-created`, so a new view or dialog needs nothing; a service wanting narrower rules sets its own handler afterwards (`manual.ts` checks `externalOpen()` before calling `shell.openExternal`). Every `WebContentsView` (`windows.ts`) and dialog window (`about`, `license`, `whatsNew`, `settingsWindow`, `manual`, `quickPick`, `plotPanel`, `staticReport`) runs with `sandbox: true`, `contextIsolation: true` and `nodeIntegration: false`, verified across all pages by `tools/e2e/web-guard.mjs`. Adding a permission is a reviewed change to `ALLOWED_PERMISSIONS` (the WebHID 3D-mouse item is the planned exception).
+- **`services/webGuard.ts` is the floor under every web contents** (navigation limited to the app's schemes, `window.open` only to the OS browser for web/mail links, deny-by-default permissions with a reviewed allow-list in `webGuardCore.ts`, refusals logged via `console.warn` into `eventLog`). It is installed from `web-contents-created`, so a new view or dialog needs nothing; a service wanting narrower rules sets its own handler afterwards (`manual.ts` checks `externalOpen()` before calling `shell.openExternal`). Every `WebContentsView` (`windows.ts`) and dialog window (`about`, `license`, `whatsNew`, `settingsWindow`, `manual`, `quickPick`, `plotPanel`, `staticReport`) runs with `sandbox: true`, `contextIsolation: true` and `nodeIntegration: false`, verified across all pages by `tools/e2e/web-guard.mjs`. Adding a permission is a reviewed change to `ALLOWED_PERMISSIONS` (the one exception so far: `hid-device` for the 3D mouse, scoped by the `select-hid-device` handler to the 3dconnexion vendor id — `pickHidDevice` in the core).
 - **Every `WebContentsView` is created with `sandbox: true` and wired through `wireView()`** (`windows.ts`),
   which owns both zoom re-assertion on `did-finish-load` and renderer-crash
   reporting — adding a view without it silently opts that view out of both.

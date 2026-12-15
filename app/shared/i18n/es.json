@@ -757,6 +757,7 @@
   "Close Others": "Cerrar las demás",
   "Quantity across runs": "Cantidad en todas las ejecuciones",
   "Reset Layout": "Restablecer disposición",
+  "3D Mouse": "Ratón 3D",
   "All runs": "Todas las ejecuciones",
   "Every run the app knows about: guided queue, mesh-tracked, and simulations started through the Kratos server. Runs continue when this panel closes.": "Todas las ejecuciones que conoce la aplicación: cola guiada, seguimiento de malla y simulaciones iniciadas mediante el servidor Kratos. Las ejecuciones continúan al cerrar este panel.",
   "Guided queue and mesh-tracked runs. Actions belong to the owner that started the run.": "Ejecuciones de la cola guiada y del seguimiento de malla. Las acciones pertenecen al propietario que inició la ejecución.",

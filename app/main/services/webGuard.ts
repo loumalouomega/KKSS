@@ -1,5 +1,5 @@
 import { app, session, shell } from "electron";
-import { allowNavigation, externalOpen, permissionAllowed } from "./webGuardCore";
+import { allowNavigation, externalOpen, permissionAllowed, pickHidDevice } from "./webGuardCore";
 
 let installed = false;
 
@@ -38,6 +38,14 @@ export function installWebGuard(): void {
     callback(ok);
   });
   ses.setPermissionCheckHandler((_wc, permission) => permissionAllowed(permission));
+  // WebHID (roadmap item 30): the chooser is replaced by policy — only a
+  // 3dconnexion device may be selected, anything else cancels the request.
+  // The permission itself is allow-listed above; this scoping is the gate.
+  ses.on("select-hid-device", (event, details, callback) => {
+    const deviceId = pickHidDevice(details.deviceList);
+    if (!deviceId) event.preventDefault();
+    callback(deviceId);
+  });
 }
 
 /** URLs can carry file paths or tokens; keep the scheme and host only. */
