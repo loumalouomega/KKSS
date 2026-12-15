@@ -1889,3 +1889,5 @@ export async function runMeshioOpsSaveFlow(
 
 /** Panel handlers live in cadPanels.ts (split at the module-size ceiling). */
 export * from "./cadPanels";
+/** Document-load pipelines live in cadLoaders.ts. */
+export * from "./cadLoaders";

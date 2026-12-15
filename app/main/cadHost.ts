@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2912,171 +2912,45 @@ export class CadHost {
     format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
     ops: EditOp[],
     autoFit = true
-  ): Promise<{ csgColors: CsgColorGroup[] | undefined; stepLayerFacts: XcafLayerFactsReport | null } | undefined> {
+  ): Promise<HandleBRepFacts | undefined> {
     const epoch = this.epoch;
-    try {
-      this.post({ type: "status", text: `Loading ${format.toUpperCase()} kernel…` });
-      // A `.scad` converts to `.csg` bytes first (user-installed openscad
-      // binary) — everything below only ever sees step/iges/brep/csg. A missing
-      // binary throws ScadUnavailableError, whose message the catch below posts
-      // verbatim: it IS the install hint.
-      const scadWarnings: string[] = [];
-      const src = await this.readOcctSource(modelPath, format, scadWarnings);
-      const bytes = src.bytes;
-      const effectiveFormat = src.format as OcctSourceFormat;
-      this.post({ type: "status", text: `Tessellating ${format.toUpperCase()}…` });
-      // Read the quality fresh on every load (cheap) rather than caching it at
-      // open time — a Settings change should take effect on the next edit,
-      // matching the provider's own "always re-read" convention.
-      const quality = normalizeTessellationQuality(
-        stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality, DEFAULT_TESSELLATION_QUALITY)
-      );
-      const { groups, edges, points, tree, opOutcomes, opBuckets, guideIds, sketchEntities: rawSketchEntities, queryWarnings, warnings, assemblyPending, csgColors } =
-        await cadCompute.loadBRepCachedInWorker(
+    return runHandleBRep({
+      readOcctSource: (warnings) => this.readOcctSource(modelPath, format, warnings),
+      loadBRep: (bytes, fmt, runOps) =>
+        cadCompute.loadBRepCachedInWorker(
           this.sessionId,
           this.runtimePath,
           bytes,
-          effectiveFormat,
-          ops,
-          tessellationParamsFor(quality),
-          // cad 3.14.0's deferred STEP assembly read crashes the kernel (SIGSEGV)
-          // on the reload after a second File > Save, so the read is synchronous
-          // until that is fixed upstream. The `assemblyPending` upgrade below
-          // stays wired and is dormant while this is false.
+          fmt as OcctSourceFormat,
+          runOps,
+          // Read the quality fresh on every load (cheap) rather than caching
+          // it at open time — a Settings change should take effect on the
+          // next edit, matching the provider's own "always re-read" rule.
+          tessellationParamsFor(normalizeTessellationQuality(
+            stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality, DEFAULT_TESSELLATION_QUALITY)
+          )),
+          // cad 3.14.0's deferred STEP assembly read crashes the kernel
+          // (SIGSEGV) on the reload after a second File > Save, so the read
+          // is synchronous until that is fixed upstream. The
+          // `assemblyPending` upgrade stays wired and dormant while false.
           { deferAssemblyTree: false }
-        );
-      if (epoch !== this.epoch) return; // document changed while tessellating
-      // A frozen operand query replays on its cached ids — the user has to know
-      // the query was not honored rather than staring at unchanged geometry.
-      // `.csg` parse/build skips (a dropped hull(), a faceted-cylinder
-      // approximation) ride the same channel and must never be silent.
-      for (const w of queryWarnings ?? []) this.post({ type: "status", text: w });
-      for (const w of warnings ?? []) this.post({ type: "status", text: w });
-      for (const w of scadWarnings) this.post({ type: "status", text: w });
-      // The kernel replayed only the unbaked tail, so its op indices are
-      // tail-relative — re-base them onto full-history rows (provider.handleBRep).
-      const rebased = rebaseOpOutcomes(
-        opOutcomes,
-        opBuckets,
-        this.currentBakedThrough,
-        this.currentEdits.slice(0, this.currentBakedThrough).map((o) => o.op)
-      );
-      this.lastOpOutcomes = rebased.opOutcomes;
-      // cad 3.44.0: the Browser gives each unconsumed sketch/2D op its own row,
-      // keyed by the final free face/edge ids that op produced. Like the op
-      // outcomes above, the kernel's indices are tail-relative; re-base them
-      // onto full-history rows so a sketch keeps its row after a save bakes
-      // the prefix. An empty list is omitted rather than posted as `[]` — the
-      // webview treats absent and empty alike, and the provider does the same.
-      const sketchEntities = rebaseSketchEntities(rawSketchEntities, this.currentBakedThrough);
-      this.post(geometryMessage({
-        autoFit,
-        opOutcomes: rebased.opOutcomes,
-        opBuckets: rebased.opBuckets,
-        guideIds,
-        groups,
-        edges,
-        points,
-        sketchEntities,
-      }));
-      // The file's own declared length unit, so the view-controls Units
-      // dropdown opens on it. Both detectors are plain text scans — they stay
-      // in the main process rather than costing a worker round trip.
-      const text =
-        effectiveFormat === "step" || effectiveFormat === "iges"
-          ? Buffer.from(bytes).toString("latin1")
-          : undefined;
-      const sourceUnit =
-        effectiveFormat === "step"
-          ? detectStepLengthUnit(text!)
-          : effectiveFormat === "iges"
-            ? detectIgesLengthUnit(text!)
-            : undefined;
-      this.post({ type: "tree", root: tree, sourceUnit });
-      // cad 3.14.0 "Post geometry before the XCAF assembly tree": the kernel
-      // deferred the STEP assembly read so the geometry above went out first.
-      // Upgrade the flat tree in a second message once it finishes. Non-fatal
-      // by design — any failure or supersede leaves the flat tree (exactly
-      // what a failed correlation shows today). Generation-guarded via epoch,
-      // the provider's genHolder.current equivalent.
-      if (assemblyPending) {
-        void cadCompute
-          .resolveAssemblyTreeForDocument(this.sessionId, this.runtimePath)
-          .then((nested) => {
-            if (nested && epoch === this.epoch) {
-              this.post({ type: "tree", root: nested, sourceUnit, upgrade: true });
-            }
-          })
-          .catch(() => {
-            /* flat tree stays */
-          });
-      }
-      // cad 3.47.0 STEP per-face colours, display-only (provider.handleBRep).
-      // Only for an UNEDITED STEP document: a topology-changing op renumbers
-      // `face-N`, so any replayed op posts an empty list to clear. Non-fatal,
-      // epoch-guarded; `cadPreview.showStepColors: false` opts out.
-      if (effectiveFormat === "step") {
-        const wanted = stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false;
-        // Never on the reload that follows a File ▸ Save bake (see
-        // stepFaceColoursAction in cadExportText.ts for the gate).
-        if (stepFaceColoursAction({ readEnabled: STEP_COLOUR_READ, wanted, opsLength: ops.length, bakedThisSession: this.bakedThisSession }) === "clear") {
-          this.post({ type: "faceColours", colours: [] });
-        } else {
-          // Awaited, not fire-and-forget: the read shares the one OCCT
-          // singleton with the next save/export/reload, and an overlapping
-          // STEP session crashed the app in CI (cad-save second save).
-          try {
-            const report = await cadCompute.readStepFaceColours(this.runtimePath, bytes);
-            if (epoch === this.epoch) this.post({ type: "faceColours", colours: report?.colours ?? [] });
-          } catch {
-            /* default colours stay */
-          }
-        }
-      }
-      // cad 4.0.0 (PMI increment): the file's PMI facts as a read-only list,
-      // display-only like the colours above. Only for an unedited STEP
-      // document (an empty report clears the list once ops replay), after
-      // geometry, non-fatal, never persisted.
-      if (effectiveFormat === "step") {
-        if (ops.length > 0) {
-          this.post(stepPmiMessage(null));
-        } else {
-          void cadCompute
-            .readStepPmiFacts(this.runtimePath, bytes)
-            .then((report) => {
-              if (epoch !== this.epoch) return;
-              this.post(stepPmiMessage(report));
-            })
-            .catch(() => { /* no PMI list this load */ });
-        }
-      }
-      // cad 4.0.0 (layers/materials increment): STEP layers/materials
-      // correlated onto the base shape's solid/face ids, handed to the caller
-      // which creates Parts from them. Only for an unedited STEP document
-      // whose parts sidecar is still empty (the caller re-checks both before
-      // persisting) — a reopen with Parts in place skips this second parse.
-      // Awaited (unlike the fire-and-forget PMI above) because the caller
-      // creates Parts from the returned facts; non-fatal on any failure.
-      let stepLayerFacts: XcafLayerFactsReport | null = null;
-      if (effectiveFormat === "step" && ops.length === 0) {
-        try {
-          if ((await readParts(modelPath)).length === 0) {
-            stepLayerFacts = await cadCompute.readStepLayerFacts(this.runtimePath, bytes).catch(() => null);
-          }
-        } catch { /* no Parts from layers/materials this load */ }
-        if (epoch !== this.epoch) return; // superseded while reading
-      }
-      // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
-      // other source): the caller decides whether they become Parts —
-      // provider.handleBRep's return value, which loadModel chains into
-      // autoCreateCsgColorParts (and, since cad 4.0.0, the layer facts into
-      // autoCreateStepLayerParts).
-      return { csgColors, stepLayerFacts };
-    } catch (err) {
-      if (epoch !== this.epoch) return undefined; // superseded — the catch posts nothing
-      this.post({ type: "error", message: `${format.toUpperCase()} error: ${(err as Error).message}` });
-      return undefined;
-    }
+        ),
+      bakedThrough: () => this.currentBakedThrough,
+      bakedPrefixKinds: () => this.currentEdits.slice(0, this.currentBakedThrough).map((o) => o.op),
+      rememberOpOutcomes: (outcomes) => { this.lastOpOutcomes = outcomes; },
+      resolveAssemblyTree: () => cadCompute.resolveAssemblyTreeForDocument(this.sessionId, this.runtimePath),
+      stepColourGate: () => ({
+        readEnabled: STEP_COLOUR_READ,
+        wanted: stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false,
+        bakedThisSession: this.bakedThisSession,
+      }),
+      readStepFaceColours: (bytes) => cadCompute.readStepFaceColours(this.runtimePath, bytes),
+      readStepPmiFacts: (bytes) => cadCompute.readStepPmiFacts(this.runtimePath, bytes),
+      partsSidecarEmpty: async () => (await readParts(modelPath)).length === 0,
+      readStepLayerFacts: (bytes) => cadCompute.readStepLayerFacts(this.runtimePath, bytes),
+      isCurrent: () => epoch === this.epoch,
+      post: (message) => this.post(message),
+    }, { format, ops, autoFit });
   }
 
   /**
@@ -3095,64 +2969,17 @@ export class CadHost {
    */
   private async handleMeshio(modelPath: string, format: CadFormat): Promise<Part[]> {
     const epoch = this.epoch;
-    try {
-      this.post({ type: "status", text: `Loading ${format.toUpperCase()}…` });
-      const bytes = await fs.readFile(modelPath);
-      const [boundary, metadata, provenance, existingParts] = await Promise.all([
-        cadCompute.convertToStlBoundaryWithRegions(bytes, format),
-        cadCompute.readMeshioMetadata(bytes, format),
-        // Provenance block, if the file carries one — never throws, so a
-        // file without one simply yields nothing here.
-        cadCompute.readMeshioProvenance(bytes, format),
-        readParts(modelPath),
-      ]);
-      if (epoch !== this.epoch) return [];
-      // cad 3.31.0: a Kratos deck with multi-point constraints (hanging nodes)
-      // opens with the constraint blocks stripped; read them back from the
-      // original bytes to draw the links, and take the coarse/fine interface
-      // out of the displayed boundary (provider.handleMeshio).
-      let stlBytes = boundary.stlBytes;
-      let regions = boundary.regions;
-      let constraintLinks: ReturnType<typeof parseMdpaConstraintLinks>;
-      let interfaceNote: string | undefined;
-      if (format === "mdpa") {
-        constraintLinks = parseMdpaConstraintLinks(new TextDecoder().decode(bytes));
-        if (constraintLinks && constraintLinks.interfaceQuads.length > 0) {
-          const dropped = dropInterfaceFacets(new TextDecoder().decode(stlBytes), constraintLinks.interfaceQuads);
-          const applied = applyInterfaceDrop(regions, dropped);
-          interfaceNote = applied.note;
-          if (applied.applied) {
-            stlBytes = new TextEncoder().encode(dropped.stl);
-            regions = applied.regions;
-          }
-        }
-      }
-      let parts = existingParts;
-      if (regions && existingParts.length === 0) {
-        const built = await cadCompute.buildPartsFromMeshioRegions(stlBytes, regions);
-        if (epoch !== this.epoch) return [];
-        const outcome = meshioPartsOutcome(existingParts, built);
-        parts = outcome.parts;
-        if (outcome.persist) {
-          try {
-            await writeParts(modelPath, parts);
-          } catch {
-            // Best-effort persist — the webview still gets these Parts for this
-            // session, and a later edit's own autosave retries.
-          }
-        }
-      }
-      this.post(loadMeshBytesMessage({ sourceFormat: format, stlBytes, metadata, regions, constraintLinks, interfaceNote }));
-      if (provenance) {
-        this.post({ type: "status", text: `Provenance: ${provenance.lines.join(" | ")}` });
-      }
-      this.post({ type: "parts", parts });
-      return parts;
-    } catch (err) {
-      if (epoch !== this.epoch) return [];
-      this.post({ type: "error", message: `${format.toUpperCase()} error: ${(err as Error).message}` });
-      return [];
-    }
+    return runHandleMeshio({
+      readSourceFile: () => fs.readFile(modelPath),
+      convertBoundary: (bytes, fmt) => cadCompute.convertToStlBoundaryWithRegions(bytes, fmt),
+      readMetadata: (bytes, fmt) => cadCompute.readMeshioMetadata(bytes, fmt),
+      readProvenance: (bytes, fmt) => cadCompute.readMeshioProvenance(bytes, fmt),
+      readExistingParts: () => readParts(modelPath),
+      buildParts: (stlBytes, regions) => cadCompute.buildPartsFromMeshioRegions(stlBytes, regions),
+      writeParts: (parts) => writeParts(modelPath, parts),
+      isCurrent: () => epoch === this.epoch,
+      post: (message) => this.post(message),
+    }, { format });
   }
 
   /**
