@@ -639,14 +639,19 @@ export function drawingSheetViews(): DrawingSheetView[] {
 }
 
 /**
- * Promote-to-B-rep source gate: comparable meshes only; display-only
- * three-format sources are refused by name, everything else generically.
+ * Comparable-mesh source gate shared by the triangle-dependent operations
+ * (promote, repair): comparable meshes pass; display-only three-format
+ * sources are refused by name (cad's displayOnlyMeshMessage with `what` =
+ * the operation), everything else with the caller's generic sentence.
  */
-export function promoteRefusal(route: FileRoute): string | null {
+export function comparableMeshRefusal(route: FileRoute, what: string, generic: string): string | null {
   if (COMPARABLE_MESH_FORMATS.has(route.format)) return null;
-  return route.strategy === "three"
-    ? displayOnlyMeshMessage(route.format, "Promote to B-rep")
-    : "Promote to B-rep requires an STL/OBJ/PLY/glTF source.";
+  return route.strategy === "three" ? displayOnlyMeshMessage(route.format, what) : generic;
+}
+
+/** Promote-to-B-rep source gate (see comparableMeshRefusal). */
+export function promoteRefusal(route: FileRoute): string | null {
+  return comparableMeshRefusal(route, "Promote to B-rep", "Promote to B-rep requires an STL/OBJ/PLY/glTF source.");
 }
 
 /** Promote-to-B-rep output-format quick-pick rows (the B-rep targets). */

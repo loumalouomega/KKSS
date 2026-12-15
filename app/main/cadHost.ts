@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -4543,24 +4543,15 @@ export class CadHost {
         const bytes = await fs.readFile(doc.path);
         // The options argument is only passed when merging, so a plain promote
         // is byte-identical to before (cad 3.24.0 provider.ts parity).
-        const result = mergeFacets
-          ? await cadCompute.promoteMeshToBrep(
-              this.runtimePath,
-              bytes,
-              meshFormat,
-              picked.format,
-              unit,
-              await this.gltfBuffers(meshFormat, bytes),
-              { mergeFacets: validateMergeFacets(true) }
-            )
-          : await cadCompute.promoteMeshToBrep(
-              this.runtimePath,
-              bytes,
-              meshFormat,
-              picked.format,
-              unit,
-              await this.gltfBuffers(meshFormat, bytes)
-            );
+        const result = await cadCompute.promoteMeshToBrep(
+          this.runtimePath,
+          bytes,
+          meshFormat,
+          picked.format,
+          unit,
+          await this.gltfBuffers(meshFormat, bytes),
+          ...(mergeFacets ? [{ mergeFacets: validateMergeFacets(true) }] : []),
+        );
         return result.bytes;
       }
     );
@@ -4576,14 +4567,9 @@ export class CadHost {
   private async handleRepairMesh(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
-    if (!COMPARABLE_MESH_FORMATS.has(doc.route.format)) {
-      this.post({
-        type: "error",
-        message:
-          doc.route.strategy === "three"
-            ? displayOnlyMeshMessage(doc.route.format, "Repair (robust)")
-            : "Repair (robust) requires an STL/OBJ/PLY/glTF source.",
-      });
+    const repairRefusal = comparableMeshRefusal(doc.route, "Repair (robust)", "Repair (robust) requires an STL/OBJ/PLY/glTF source.");
+    if (repairRefusal) {
+      this.post({ type: "error", message: repairRefusal });
       return;
     }
     const meshFormat = doc.route.format as MeshParseFormat;

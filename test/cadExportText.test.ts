@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
@@ -521,6 +521,17 @@ describe("drawingSheetViews / promote gate", () => {
     const choices = promoteFormatChoices();
     expect(choices.map((c) => c.format).sort()).toEqual(["brep", "iges", "step"]);
     for (const c of choices) expect(c.description).toBe(`.${EXPORT_EXTENSION[c.format]}`);
+  });
+});
+
+describe("comparableMeshRefusal", () => {
+  it("passes comparable meshes and refuses others by name (three) or generically", () => {
+    expect(comparableMeshRefusal(routeFile("a.stl")!, "Repair (robust)", "generic")).toBeNull();
+    expect(comparableMeshRefusal(routeFile("a.gltf")!, "Repair (robust)", "generic")).toBeNull();
+    expect(comparableMeshRefusal(routeFile("a.step")!, "Repair (robust)", "generic")).toBe("generic");
+    const byName = comparableMeshRefusal(routeFile("a.3mf")!, "Repair (robust)", "generic");
+    expect(byName).toMatch(/3MF|display/i);
+    expect(byName).not.toBe("generic");
   });
 });
 
