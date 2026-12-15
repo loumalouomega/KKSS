@@ -155,12 +155,15 @@ const runtimeFingerprint = (e: { python: string; installPath?: string; extraEnv?
   fingerprint({ python: e.python, installPath: e.installPath ?? '', extraEnv: e.extraEnv ?? {}, threads: e.threads ?? 0, ...(e.mpiRanks ? { mpiRanks: e.mpiRanks } : {}) });
 /** The predecessor a case state's `restart.from` names, when it points at a
  *  queue run's solve directory (the shape a continue plan writes). */
-const restartOrigin = (caseState: Json): { runId: string; label: number } | undefined => {
+const restartOrigin = (caseState: Json): { runId: string; label: number | "latest" } | undefined => {
   const restart = object(caseState) ? (caseState as Record<string, unknown>).restart : undefined;
   const from = object(restart) ? restart.from : undefined;
-  if (!object(from) || typeof from.runDirectory !== 'string' || typeof from.label !== 'number') return undefined;
+  if (!object(from) || typeof from.runDirectory !== 'string') return undefined;
+  if (typeof from.label !== 'number' && from.label !== undefined) return undefined;
   const match = /^\.\.\/\.\.\/([^/]+)\/solve$/.exec(from.runDirectory);
-  return match ? { runId: match[1], label: from.label } : undefined;
+  // No label: the generator resolves the predecessor's latest restart file at
+  // generation time (warm-start sweep rows chain exactly this way).
+  return match ? { runId: match[1], label: from.label ?? 'latest' } : undefined;
 };
 const guardSummary = (guards: unknown): string => {
   if (!guards || typeof guards !== 'object' || Array.isArray(guards)) return '';
@@ -1035,7 +1038,7 @@ export class WorkflowService {
     });
     this.deps.changed();
     return { quantity, runId: run.id, sourceRevision: resultRevision,
-      ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom }, note: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from restart label ${run.restartedFrom.label}; the value covers only the steps after that restart.` } : {}) };
+      ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom }, note: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}; the value covers only the steps after that restart.` } : {}) };
   }
   private async buildVariantComparison(studyId: string) {
     const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
@@ -1071,7 +1074,7 @@ export class WorkflowService {
     }
     return message ? { text: message } : {};
   }
-  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number }; holdNote?: string; guardNote?: string }> {
+  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number | "latest" }; holdNote?: string; guardNote?: string }> {
     if (geometry && reuseMesh) throw new Error('A geometry sweep always re-meshes; mesh reuse is not possible.');
     if (reuseMesh && !study.mesh) throw new Error('This study has no mesh to reuse.');
     if (reuseMesh && (await readiness(store.root, study)).mesh !== 'ready') throw new Error('The study mesh is stale or missing; regenerate it or repair the study before reuse.');
@@ -1086,10 +1089,10 @@ export class WorkflowService {
     // `.kkss/runs/<source>/solve`), and the label is frozen here so the plan
     // shows the exact restart it will load. Injected before every fingerprint
     // that involves the case state, so the study's settings and the tasks agree.
-    let restartedFrom: { runId: string; label: number } | undefined;
+    let restartedFrom: { runId: string; label: number | "latest" } | undefined;
     if (restart) {
-      restartedFrom = { runId: restart.sourceRunId, label: restart.label };
-      caseState = { ...object(caseState) ? caseState as Record<string, unknown> : {}, restart: { ...(object(caseState) && object((caseState as Record<string, unknown>).restart) ? (caseState as Record<string, unknown>).restart as Record<string, unknown> : {}), from: { runDirectory: `../../${restart.sourceRunId}/solve`, label: restart.label } } } as Json;
+      restartedFrom = { runId: restart.sourceRunId, label: restart.label ?? "latest" };
+      caseState = { ...object(caseState) ? caseState as Record<string, unknown> : {}, restart: { ...(object(caseState) && object((caseState as Record<string, unknown>).restart) ? (caseState as Record<string, unknown>).restart as Record<string, unknown> : {}), from: { runDirectory: `../../${restart.sourceRunId}/solve`, ...(restart.label !== undefined ? { label: restart.label } : {}) } } } as Json;
       study.caseSettings = caseState; // the generate task's caseSettingsRevision and the enqueued study must agree
     } else {
       // A continued study keeps `restart.from` in its settings, so every later
@@ -1466,11 +1469,18 @@ export class WorkflowService {
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
   }
-  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json; assignments?: Record<string, number> }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
+  private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json; assignments?: Record<string, number> }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards, warmStart?: boolean): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning variants.');
     if (!rows.length || rows.length > 50) throw new Error('A sweep must contain 1–50 explicit variant rows.');
     const source = this.study(project, studyId);
     const baseType = object(source.caseSettings) && typeof source.caseSettings.problemtypeId === 'string' ? source.caseSettings.problemtypeId : 'structural';
+    // Warm-start rows chain restart files from the previous row (roadmap
+    // item 8): only meaningful on the byte-identical reused mesh and a
+    // restart-capable problemtype — both refused here, before anything builds.
+    if (warmStart) {
+      if (!reuseMesh) throw new Error('Warm-start sweeps reuse the study mesh byte for byte; set reuseMesh to true.');
+      if (!supportsRestart(baseType)) throw new Error(`Warm-start sweeps need a restart-capable problemtype (structural, fluid, convectionDiffusion); "${baseType}" has none.`);
+    }
     const baseDecl = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === baseType)?.decl;
     if (!baseDecl) throw new Error(`Problemtype "${baseType}" has no declared variant schema.`);
     const baselineSettings: Json = source.caseSettings && object(source.caseSettings) ? source.caseSettings : JSON.parse(JSON.stringify(defaultCaseState(baseDecl))) as Json;
@@ -1485,7 +1495,7 @@ export class WorkflowService {
       }
     }
     const docs = await this.parameterDocs(store, source);
-    const built = await Promise.all(rows.map(async row => {
+    const buildRow = async (row: (typeof rows)[number], prevRunId: string | undefined) => {
       for (const changed of changedJsonPaths(baselineSettings, row.settings)) {
         const owner = boundBy.get(`caseSettings.${changed}`);
         if (owner && !(row.assignments && Object.prototype.hasOwnProperty.call(row.assignments, owner))) {
@@ -1505,10 +1515,48 @@ export class WorkflowService {
       if (Object.keys(rowVariables).length && reuseMesh) {
         throw new Error(`Variant row "${row.name}" moves a CAD-bound parameter; regenerate the mesh instead of reusing it.`);
       }
+      if (warmStart) {
+        if (Object.keys(rowVariables).length) {
+          throw new Error(`Variant row "${row.name}" moves a CAD-bound parameter; a warm-start row needs the previous row's mesh byte for byte.`);
+        }
+        // Every warm row saves restart files (keep only the latest); rows
+        // after the first load the previous row's latest at generation time
+        // (no label — resolveRestartSource picks it when the predecessor's
+        // solve has finished, which the dependency below guarantees).
+        const settingsObj = preview.settings as Record<string, unknown>;
+        const prevRestart = object(settingsObj.restart) ? settingsObj.restart as Record<string, unknown> : {};
+        settingsObj.restart = {
+          ...prevRestart,
+          save: { frequency: 1, controlType: 'step', keep: 1 },
+          ...(prevRunId ? { from: { runDirectory: `../../${prevRunId}/solve` } } : {}),
+        };
+      }
       const plan = await this.buildQueueTasks(store, study, rowReuse, preview.settings,
         Object.keys(rowVariables).length ? { variables: rowVariables } : undefined, undefined, onNotConverged, guards);
       return { study, rowVariables, ...plan };
-    }));
+    };
+    // Warm rows build sequentially: each names its predecessor's run directory.
+    const built = warmStart
+      ? await (async () => {
+          const out: Awaited<ReturnType<typeof buildRow>>[] = [];
+          let prevRunId: string | undefined;
+          for (const row of rows) {
+            const plan = await buildRow(row, prevRunId);
+            out.push(plan);
+            prevRunId = plan.runId;
+          }
+          return out;
+        })()
+      : await Promise.all(rows.map(row => buildRow(row, undefined)));
+    if (warmStart) {
+      // Chain the queue itself: a row's generate waits for the previous row's
+      // solve, so a failed predecessor blocks (never silently feeds) the next.
+      for (let i = 1; i < built.length; i++) {
+        const prevSolve = built[i - 1].tasks.find(t => t.kind === 'solve');
+        const gen = built[i].tasks.find(t => t.kind === 'generate');
+        if (prevSolve && gen && !gen.dependencies.includes(prevSolve.id)) gen.dependencies.push(prevSolve.id);
+      }
+    }
     const previewId = randomUUID(), tasks = built.flatMap(plan => plan.tasks);
     const effectiveReuse = built.some(plan => Object.keys(plan.rowVariables).length) ? false : reuseMesh;
     // One disk estimate across every row: each row's own frame plan against the
@@ -1540,6 +1588,7 @@ export class WorkflowService {
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${effectiveReuse ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
+      ...(warmStart ? ['Warm start: every row saves restart files and each row after the first loads the previous row\'s latest restart (resolved at generation time, same mesh byte for byte); a failed predecessor holds the chain.'] : []),
       ...(holdNote ? [holdNote] : []),
       ...(guardNote ? [guardNote] : []),
       ...estimateLines,
@@ -1606,6 +1655,7 @@ export class WorkflowService {
     sampled?: { parameters: SweepBoundParameter[]; sampling: SweepSampling; count: number; seed?: number },
     onNotConverged?: 'hold' | 'continue',
     guards?: RunGuards,
+    warmStart?: boolean,
   ): Promise<Record<string, unknown>> {
     const names = sampled ? sampled.parameters.map(p => p.name) : parameters.map(p => p.name);
     const project = await this.store().read();
@@ -1650,7 +1700,7 @@ export class WorkflowService {
       }
       return { name: row.label, settings: settings as Json, ...(Object.keys(assignments).length ? { assignments } : {}) };
     });
-    const preview = await this.previewVariantQueue(studyId, reuseMesh, rows, undefined, onNotConverged, guards);
+    const preview = await this.previewVariantQueue(studyId, reuseMesh, rows, undefined, onNotConverged, guards, warmStart);
     const resolved = [...resolutions.entries()].filter(([, kind]) => kind === 'parameter').map(([name]) => name);
     if (Array.isArray(preview.summary)) preview.summary = [`Sweep: ${expansion.summary} (cap 50, shown before anything is persisted)${resolved.length ? `; ${resolved.map(name => `"${name}" is a study parameter`).join(', ')}` : ''}`, ...preview.summary as string[]];
     return {
@@ -2338,8 +2388,8 @@ export class WorkflowService {
         const meshRevision = meshArtifact?.reference.revision ?? study.mesh?.revision ?? 'missing';
         study.runs.push({ id: task.runId, studyId: study.id, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision, meshRevision,
           settings: task.args.caseState ?? null, directory: `.kkss/runs/${task.runId}`, state: task.state, artifacts: receipt.artifacts,
-          ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number'
-            ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number } } : {}),
+          ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && (typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number' || (task.args.restartedFrom as Record<string, unknown>).label === 'latest')
+            ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number | "latest" } } : {}),
           receipt, ...(receipt.outputFindings ? { outputFindings: receipt.outputFindings } : {}), ...((): { resources?: NonNullable<Run['resources']> } => {
             const peak = this.peakRss.get(task.id);
             const merged = peak === undefined ? receipt.resources : mergePeakResources(receipt.resources, peak, task.args.threads) ?? receipt.resources;
@@ -3146,13 +3196,14 @@ export class WorkflowService {
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose whether to reuse the study mesh.');
           return this.previewQueuePlan(text(args, 'studyId'), args.reuseMesh, policy, guardSpec);
         }),
-      tool('queue_variants_preview', 'Preview a capped 1–50 row simulation sweep. Creates fresh variant identities only when enqueued; this preview does not write studies or launch tasks. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => {
+      tool('queue_variants_preview', 'Preview a capped 1–50 row simulation sweep. Creates fresh variant identities only when enqueued; this preview does not write studies or launch tasks. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires. With warmStart true (mesh reuse on a restart-capable problemtype only), every row saves restart files and each row after the first loads the previous row latest restart at generation time, chained through queue dependency edges; a failed predecessor holds the chain.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, warmStart: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => {
           if (typeof args.reuseMesh !== 'boolean' || !Array.isArray(args.rows) || args.rows.some(row => !object(row) || typeof row.name !== 'string' || !object(row.settings))) throw new Error('Choose mesh reuse and provide explicit variant rows.');
-          return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
+          if (args.warmStart !== undefined && typeof args.warmStart !== 'boolean') throw new Error('warmStart must be a boolean.');
+          return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), args.warmStart === true);
         }),
-      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths — or study parameter names, which apply to all of the parameter\'s targets — into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
-        { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
+      tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths — or study parameter names, which apply to all of the parameter\'s targets — into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires. With warmStart true (mesh reuse on a restart-capable problemtype only), every row saves restart files and each row after the first loads the previous row latest restart at generation time, chained through queue dependency edges; a failed predecessor holds the chain.',
+        { studyId: str, reuseMesh: { type: 'boolean' }, warmStart: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
           parameters: { type: 'array', minItems: 1, maxItems: 10, items: { type: 'object', properties: { path: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} }, min: { type: 'number' }, max: { type: 'number' } }, required: ['path'], additionalProperties: false } },
           mode: { enum: ['grid', 'paired'] },
           sampling: { enum: ['latinHypercube', 'sobol'] },
@@ -3161,6 +3212,8 @@ export class WorkflowService {
           if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose mesh reuse and provide parameter values.');
           const policy = onNotConvergedPolicy(args);
           const guardSpec = args.guards === undefined ? undefined : parseGuards(args.guards);
+          const warmStart = args.warmStart === true;
+          if (args.warmStart !== undefined && typeof args.warmStart !== 'boolean') throw new Error('warmStart must be a boolean.');
           const sampling = parseSweepSampling(args.sampling);
           if (sampling) {
             if (args.mode !== undefined) throw new Error('Give either mode or sampling, not both.');
@@ -3177,7 +3230,7 @@ export class WorkflowService {
             });
             return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, [], 'grid', {
               parameters: bounds, sampling, count: args.count, ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
-            }, policy, guardSpec);
+            }, policy, guardSpec, warmStart);
           }
           if (args.count !== undefined || args.seed !== undefined) throw new Error('count and seed are only used with sampling ("latinHypercube" or "sobol").');
           if (args.parameters !== undefined && (args.parameterPath !== undefined || args.values !== undefined)) throw new Error('Give either parameters or parameterPath + values, not both.');
@@ -3187,7 +3240,7 @@ export class WorkflowService {
                 return { name: entry.path, values: entry.values as Json[] };
               }) : (() => { throw new Error('parameters must be a list.'); })())
             : (typeof args.parameterPath === 'string' && Array.isArray(args.values) ? [{ name: args.parameterPath, values: args.values as Json[] }] : (() => { throw new Error('Provide parameters, or parameterPath and values.'); })());
-          return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode), undefined, policy, guardSpec);
+          return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode), undefined, policy, guardSpec, warmStart);
         }),
       tool('queue_geometry_sweep_preview', 'Preview a 1–50 row geometry sweep over CAD document variables the model already defines. Give either variable + values (one variable), or variables: [{name, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists). Each row copies the model into its own run directory, sets the variables on the copy, then meshes, generates and solves. Writes nothing and starts nothing; your own files are never edited. A row that loses a region the case references is stopped before its solve (matched by name only). With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
         { studyId: str, variable: str, values: { type: 'array', minItems: 1, maxItems: GEOMETRY_ROW_CAP, items: {} },

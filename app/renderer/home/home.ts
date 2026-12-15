@@ -340,20 +340,22 @@ planSweepButton.addEventListener("click", () => {
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
     ...meshFields(meshReady(study.id)),
     holdField(),
+    { name: "warmStart", label: t("Warm-start each row from the previous row's restart files:"), choices: [t("No"), t("Yes")], value: t("No") },
   ], inputs => {
     const sampling = sweepSampling(inputs);
     const policy = holdDependents(inputs) ? { onNotConverged: "hold" } : {};
+    const warmStart = inputs.warmStart === t("Yes") ? { warmStart: true } : {};
     if (sampling) {
       const count = Number(inputs.count);
       const seed = Number(inputs.seed);
       if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error(t("Enter an integer between 1 and 50 for sample count."));
       if (!Number.isInteger(seed)) throw new Error(t("Enter an integer for seed."));
       const parameters = parseSweepBounds(inputs.parameters);
-      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy });
+      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy, ...warmStart });
       return;
     }
     const parameters = parseSweepObject(inputs.parameters).map(entry => ({ path: entry.name, values: entry.values }));
-    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy });
+    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy, ...warmStart });
   });
 });
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {

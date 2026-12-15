@@ -797,6 +797,45 @@ describe('shared workflow tools', () => {
     expect(queued.planRevision).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('chains warm-start sweep rows through restart files when mesh reuse is on', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    type Preview = { previewId: string; runCount: number; summary: string[]; variants: { runId: string }[] };
+    const preview = await invoke('queue_parameter_sweep_preview', { studyId: study.id, reuseMesh: true, warmStart: true,
+      parameterPath: 'values.problem.timeStep', values: [0.05, 0.1] }) as Preview;
+    expect(preview.runCount).toBe(2);
+    expect(preview.summary.join('\n')).toMatch(/Warm start/);
+    const queued = await invoke('queue_enqueue', { previewId: preview.previewId }) as { tasks: Task[] };
+    const byRun = (kind: string, runId: string) => queued.tasks.find(t => t.kind === kind && t.runId === runId)!;
+    const [first, second] = preview.variants;
+    const firstGen = byRun('generate', first.runId), secondGen = byRun('generate', second.runId);
+    const firstSolve = byRun('solve', first.runId), secondSolve = byRun('solve', second.runId);
+    const firstState = firstGen.args.caseState as { restart?: { save?: unknown; from?: unknown } };
+    const secondState = secondGen.args.caseState as { restart?: { save?: unknown; from?: { runDirectory: string; label?: number } } };
+    expect(firstState.restart?.save).toEqual({ frequency: 1, controlType: 'step', keep: 1 });
+    expect(firstState.restart?.from).toBeUndefined();
+    expect(secondState.restart?.from).toEqual({ runDirectory: `../../${first.runId}/solve` });
+    expect(secondSolve.args.restartedFrom).toEqual({ runId: first.runId, label: 'latest' });
+    expect(secondGen.dependencies).toContain(firstSolve.id);
+    // Refusals name their reason before anything builds.
+    await expect(invoke('queue_parameter_sweep_preview', { studyId: study.id, reuseMesh: false, warmStart: true,
+      parameterPath: 'values.problem.timeStep', values: [0.05, 0.1] })).rejects.toThrow(/reuse the study mesh byte for byte/);
+  });
+
   it('expands multi-parameter case sweeps as a grid or paired lists, shows the expansion first, and persists nothing', async () => {
     const root = await temp(), geometry = path.join(root, 'beam.step');
     await fs.writeFile(geometry, 'geometry');

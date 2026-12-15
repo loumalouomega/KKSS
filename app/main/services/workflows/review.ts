@@ -138,7 +138,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
   if (run.restartedFrom) findings.push({
     severity: 'unavailable',
-    message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from restart label ${run.restartedFrom.label}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
+    message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
   });
   const quantities = savedQuantities.filter(quantity => quantity.runId === run.id && run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id && artifact.reference.kind === quantity.source.kind && artifact.reference.path === quantity.source.path && artifact.reference.revision === quantity.source.revision));
   if (!quantities.length) findings.push({ severity: 'unavailable', message: 'No current scalar quantity evaluation is saved for this run.', target: 'results' });
@@ -230,7 +230,7 @@ export function summarizeRunReview(review: Review): string {
     lines.push(`Mesh: ${m.nodes ?? 'unavailable'} nodes, ${m.elements ?? 'unavailable'} elements, ${m.conditions ?? 'unavailable'} conditions. [evidence.mesh]`);
   }
   if (review.restartedFrom) {
-    lines.push(`Restart: continued from run ${review.restartedFrom.runId} (label ${review.restartedFrom.label}); results cover only steps after restart. [restartedFrom]`);
+    lines.push(`Restart: continued from run ${review.restartedFrom.runId} (${review.restartedFrom.label === 'latest' ? 'latest restart file at generation time' : `label ${review.restartedFrom.label}`}); results cover only steps after restart. [restartedFrom]`);
   }
   if (review.resources?.peakRssBytes !== undefined) {
     lines.push(`Peak solver memory: ${formatRssBytes(review.resources.peakRssBytes)}. [resources.peakRssBytes]`);

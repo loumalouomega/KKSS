@@ -50,7 +50,7 @@ export interface Run {
   outputFindings?: string[];
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
-  restartedFrom?: { runId: string; label: number };
+  restartedFrom?: { runId: string; label: number | "latest" };
   id: string; studyId: string; sourceRevision: string; meshRevision: string;
   settings: Json; directory: string; state: TaskState; artifacts: Artifact[];
   receipt?: Receipt; evidence?: Evidence; startedAt?: number; finishedAt?: number;
