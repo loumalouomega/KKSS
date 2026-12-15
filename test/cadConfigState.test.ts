@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf } from "../app/main/services/cadConfigState";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat } from "../app/main/services/cadConfigState";
 import type { Configuration } from "../cad/src/configurations";
 import type { EditOp } from "../cad/src/editOps";
 import type { FileRoute } from "../cad/src/fileRouter";
@@ -68,6 +68,30 @@ describe("nextDocumentInfoSync", () => {
     const flipped = nextDocumentInfoSync(s1, info(false));
     expect(flipped).toMatchObject({ dirtyChanged: true, post: true });
     expect(flipped.state.dirty).toBe(false);
+  });
+});
+
+describe("route format guards", () => {
+  const route = (strategy: string, format: string): FileRoute => ({ strategy, format }) as unknown as FileRoute;
+
+  it("requireBRepFormat accepts OCCT routes and refuses others with the caller's sentence", () => {
+    expect(requireBRepFormat(route("occt", "step"), "needs B-rep")).toBe("step");
+    expect(() => requireBRepFormat(route("three", "stl"), "needs B-rep")).toThrow("needs B-rep");
+    expect(() => requireBRepFormat(undefined, "needs B-rep")).toThrow("needs B-rep");
+  });
+
+  it("requireMeshFormat accepts three routes and refuses B-rep ones", () => {
+    expect(requireMeshFormat(route("three", "stl"), "needs mesh")).toBe("stl");
+    expect(() => requireMeshFormat(route("occt", "step"), "needs mesh")).toThrow("needs mesh");
+    expect(() => requireMeshFormat(undefined, "needs mesh")).toThrow("needs mesh");
+  });
+
+  it("requireComparableMeshFormat refuses display-only formats by name, others by fallback", () => {
+    expect(requireComparableMeshFormat(route("three", "stl"), "meshing", "fallback")).toBe("stl");
+    expect(() => requireComparableMeshFormat(route("three", "3mf"), "meshing", "fallback")).toThrow(/3MF|display/i);
+    expect(() => requireComparableMeshFormat(route("three", "3mf"), "meshing", "fallback")).not.toThrow("fallback");
+    expect(() => requireComparableMeshFormat(route("occt", "step"), "meshing", "fallback")).toThrow("fallback");
+    expect(() => requireComparableMeshFormat(undefined, "meshing", "fallback")).toThrow("fallback");
   });
 });
 

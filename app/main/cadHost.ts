@@ -275,7 +275,7 @@ import { entryForVscode } from "./services/settings/registry";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf } from "./services/cadConfigState";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -325,7 +325,6 @@ const PARTS_SAVE_DEBOUNCE_MS = 500;
  *
  * Export *targets* stay `BREP_FORMATS`: both OpenSCAD formats are import-only.
  */
-type OcctSourceFormat = Extract<CadFormat, "step" | "iges" | "brep" | "csg">;
 const CAD_OPEN_FILTER = {
   name: "CAD / Mesh",
   // Mirrors provider.openFileDialog's own filter — the second and third rows
@@ -3673,16 +3672,12 @@ export class CadHost {
 
   /** The document's B-rep format, or a thrown explanation for a mesh source. */
   private requireBRep(why: string): OcctSourceFormat {
-    const route = this.doc?.route;
-    if (!route || route.strategy !== "occt") throw new Error(why);
-    return route.format as OcctSourceFormat;
+    return requireBRepFormat(this.doc?.route, why);
   }
 
   /** The document's mesh format, or a thrown explanation for a B-rep source. */
   private requireMesh(why: string): MeshParseFormat {
-    const route = this.doc?.route;
-    if (!route || route.strategy !== "three") throw new Error(why);
-    return route.format as MeshParseFormat;
+    return requireMeshFormat(this.doc?.route, why);
   }
 
   /**
@@ -3696,12 +3691,7 @@ export class CadHost {
    * phrasing; `fallback` is the message for every other non-three route.
    */
   private requireComparableMesh(what: string, fallback: string): MeshParseFormat {
-    const route = this.doc?.route;
-    if (!route || route.strategy !== "three") throw new Error(fallback);
-    if (!COMPARABLE_MESH_FORMATS.has(route.format)) {
-      throw new Error(displayOnlyMeshMessage(route.format, what));
-    }
-    return route.format as MeshParseFormat;
+    return requireComparableMeshFormat(this.doc?.route, what, fallback);
   }
 
   /**

@@ -10,7 +10,36 @@ import * as path from "node:path";
 import { applySuppression, findConfiguration, type Configuration, type ConfigurationState } from "../../../cad/src/configurations";
 import type { EditOp } from "../../../cad/src/editOps";
 import { MESH_SAVE_IN_PLACE_FORMATS } from "../../../cad/src/exportTargets";
-import type { CadFormat, FileRoute } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+
+/** What the OCCT pipeline accepts as a *source* (see cadHost's readOcctSource). */
+export type OcctSourceFormat = Extract<CadFormat, "step" | "iges" | "brep" | "csg">;
+
+/** The document's B-rep format, or a thrown explanation for a mesh source. */
+export function requireBRepFormat(route: FileRoute | undefined, why: string): OcctSourceFormat {
+  if (!route || route.strategy !== "occt") throw new Error(why);
+  return route.format as OcctSourceFormat;
+}
+
+/** The document's mesh format, or a thrown explanation for a B-rep source. */
+export function requireMeshFormat(route: FileRoute | undefined, why: string): MeshParseFormat {
+  if (!route || route.strategy !== "three") throw new Error(why);
+  return route.format as MeshParseFormat;
+}
+
+/**
+ * The mesh-source gate for an operation the kernel needs triangles for
+ * (cad 3.16.0): display-only formats (`.3mf`, `.dae`) are refused *by name*
+ * through cad's own `displayOnlyMeshMessage`; every other non-three route
+ * gets the caller's fallback sentence.
+ */
+export function requireComparableMeshFormat(route: FileRoute | undefined, what: string, fallback: string): MeshParseFormat {
+  if (!route || route.strategy !== "three") throw new Error(fallback);
+  if (!COMPARABLE_MESH_FORMATS.has(route.format)) {
+    throw new Error(displayOnlyMeshMessage(route.format, what));
+  }
+  return route.format as MeshParseFormat;
+}
 
 /** Export targets that are B-rep files (the OCCT pipeline's own formats). */
 export const BREP_FORMATS: ReadonlySet<CadFormat> = new Set(["step", "iges", "brep"]);
