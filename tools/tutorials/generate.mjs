@@ -343,6 +343,39 @@ try {
           { name: 'Load', lines: load },
           { name: 'Hole', lines: hole, meshSize: 0.5 },
         ];
+      } else if (c.cavity) {
+        // Square cavity face: classify the four edges by centre (hot left,
+        // cold right, adiabatic top/bottom walls).
+        const { widthMm, heightMm } = c.cavity;
+        const hot = [], cold = [], walls = [];
+        for (let n = 0; n < 4; n++) {
+          const id = `edge-${n}`;
+          const { center: [x, y] } = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          if (Math.abs(x) < 1e-6) hot.push(id);
+          else if (Math.abs(x - widthMm) < 1e-6) cold.push(id);
+          else if (Math.abs(y) < 1e-6 || Math.abs(y - heightMm) < 1e-6) walls.push(id);
+          else throw Error(`unclassified cavity edge ${id} at [${x}, ${y}, 0]`);
+        }
+        if (hot.length !== 1 || cold.length !== 1 || walls.length !== 2) throw Error('Unexpected cavity boundary topology');
+        // Pressure datum: the corner vertex pins the enclosed cavity's
+        // otherwise singular constant-pressure mode.
+        let datum = null;
+        for (let n = 0; n < 16 && !datum; n++) {
+          try {
+            const info = await mcp.call('cad__inspect', { path: geometry, entityId: `point-${n}` });
+            const [x, y, z] = info.center ?? [];
+            if (Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 && Math.abs(z) < 1e-6) datum = `point-${n}`;
+          } catch { /* out of range */ }
+        }
+        if (!datum) throw Error('Cavity corner vertex not found');
+        parts = [
+          { name: 'Domain', surfaces: ['face-0'] },
+          // Wall grading resolves the ~2 mm thermal boundary layers.
+          { name: 'Hot', lines: hot, meshGrading: { sizeAtWall: 0.5, sizeFar: 2.5, distNear: 6, distFar: 20 } },
+          { name: 'Cold', lines: cold, meshGrading: { sizeAtWall: 0.5, sizeFar: 2.5, distNear: 6, distFar: 20 } },
+          { name: 'Walls', lines: walls },
+          { name: 'Datum', points: [datum] },
+        ];
       } else if (c.planar) {
         if (c.planarGeometry === 'obstacle') {
           const edgeCount = 4 + c.obstacle.sides;

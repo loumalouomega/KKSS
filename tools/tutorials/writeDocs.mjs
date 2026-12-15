@@ -27,6 +27,7 @@ export const PAGES = {
   'plate-hole': 'tutorial-plate-hole.md',
   'adaptive-l': 'tutorial-adaptive-l.md',
   'shake-table': 'tutorial-shake-table.md',
+  'buoyancy-cavity': 'tutorial-buoyancy-cavity.md',
   'thermal-stress-clamped': 'tutorial-thermal-stress-clamped.md',
   'thermal-stress-free': 'tutorial-thermal-stress-free.md',
   'thermal-stress-bimetal': 'tutorial-thermal-stress-bimetal.md',

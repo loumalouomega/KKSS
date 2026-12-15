@@ -922,7 +922,70 @@ def _verify(case, directory):
         assert math.isfinite(value) and value >= limit, f'{name}: {value} < {limit}'
         checks[name] = {'measured': value, 'minimum': limit}
 
-    if case == 'structural':
+    if case == 'buoyancy-cavity':
+        # Square cavity, hot left wall (350 K) / cold right wall (293.15 K),
+        # adiabatic top/bottom, air. At Ra ~ 8e5 the plume is unsteady, so
+        # wall fluxes are time-averaged over the last 200 frames (50 s);
+        # the reference is the de Vahl Davis square-cavity benchmark
+        # (Nu = 8.82 at Ra = 1e6, Pr = 0.71), scaled to this Ra with the
+        # benchmark-range exponent 0.29. (The MacGregor-Emery correlation
+        # reads ~50% higher here and disagrees with the benchmark.)
+        mdpa_text = (directory / 'mesh.mdpa').read_text()
+        elems = {}
+        _in = False
+        for _line in mdpa_text.splitlines():
+            _s = _line.strip()
+            if _s.startswith('Begin Elements'): _in = True; continue
+            if _s.startswith('End Elements'): _in = False
+            if _in and _s:
+                _q = _s.split()
+                try: elems[int(_q[0])] = [int(v) for v in _q[2:]]
+                except ValueError: pass
+        tris = [c for c in elems.values() if len(c) == 3]
+        L = 0.05
+        k_cond = 0.024
+        def wall_flux(pts, temps, x_wall):
+            total, weight = 0.0, 0.0
+            for tri in tris:
+                tri0 = [i - 1 for i in tri]  # MDPA ids are 1-based
+                on_wall = [i for i in tri0 if abs(pts[i][0] - x_wall) < 1e-9]
+                if len(on_wall) != 2: continue
+                (x0, y0), (x1, y1), (x2, y2) = [(pts[i][0], pts[i][1]) for i in tri0]
+                (t0, t1, t2) = [temps[i] for i in tri0]
+                det = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
+                if abs(det) < 1e-18: continue
+                dtdx = ((t1 - t0) * (y2 - y0) - (t2 - t0) * (y1 - y0)) / det
+                edge_len = abs(y1 - y0)  # wall edges are vertical segments
+                total += dtdx * edge_len; weight += edge_len
+            return -k_cond * total / weight if weight else float('nan')
+        window = files[-200:]
+        q_hots, q_colds = [], []
+        for path in window:
+            fp, _cells, ff = vtk(path)
+            ft = [t[0] for t in ff['TEMPERATURE']]
+            q_hots.append(wall_flux(fp, ft, 0.0))
+            q_colds.append(wall_flux(fp, ft, L))
+        q_hot = sum(q_hots) / len(q_hots)
+        q_cold = sum(q_colds) / len(q_colds)
+        nu = q_hot * L / (k_cond * (350 - 293.15))
+        nu_fluid = 1.8e-5 / 1.225
+        alpha_fluid = k_cond / (1.225 * 1006)
+        rayleigh = 9.81 * (1 / 293.15) * (350 - 293.15) * L ** 3 / (nu_fluid * alpha_fluid)
+        nu_expected = 8.82 * (rayleigh / 1e6) ** 0.29
+        check('nusselt_relative_error', abs(nu - nu_expected) / nu_expected, 0.25)
+        check('wall_heat_balance_relative', abs(q_hot - abs(q_cold)) / abs(q_hot), 0.15)
+        temps = [t[0] for t in fields['TEMPERATURE']]
+        overshoot = max(293.15 - min(temps), max(temps) - 350)
+        check('temperature_overshoot_K', overshoot, 2.0)
+        vmax = max(abs(vv) for v in fields['VELOCITY'] for vv in v)
+        check_min('max_velocity_m_per_s', vmax, 0.01)
+        checks['nusselt_number'] = nu
+        checks['nusselt_expected'] = nu_expected
+        checks['rayleigh_number'] = rayleigh
+        checks['hot_wall_heat_flux_W_m2'] = q_hot
+        checks['cold_wall_heat_flux_W_m2'] = q_cold
+        checks['averaged_frames'] = len(window)
+    elif case == 'structural':
         uz = max(abs(v[2]) for v in fields['DISPLACEMENT']) * 1000
         reference = (0.1 * 4 * 18**4) / (8 * 210000 * (4 * 5**3 / 12))
         check('beam_displacement_relative_error', abs(uz - reference) / reference, 0.25)
@@ -1163,6 +1226,10 @@ LIMIT_REASONS = {
     'deflection_change_ratio': 'Successive cycle changes must shrink as the mesh converges: a growing change means the adaptation is not converging the quantity.',
     'peak_stress_growth_factor': 'The re-entrant corner is a stress singularity, so the recovered peak von Mises stress must not decrease under refinement; growth confirms the corner field is being captured rather than smoothed away.',
     'linear_temperature_error_K': 'Steady conduction between two fixed-temperature faces with constant conductivity is exactly linear; the solve must reproduce it to well under a millikelvin.',
+    'nusselt_relative_error': 'Referenced to the de Vahl Davis square-cavity benchmark (Nu = 8.82 at Ra = 1e6, Pr = 0.71) scaled to this Ra: the Boussinesq model is stretched at DeltaT/T ~ 0.19, the boundary layer is a few elements thick, and the plume is unsteady (hence the time average); 25% still separates developed convection from conduction-only (Nu ~ 1) or a wrong-side gravity. The MacGregor-Emery correlation reads ~50% higher at this Ra and is not used.',
+    'wall_heat_balance_relative': 'Time-averaged over the last 200 frames with adiabatic top/bottom walls, the heat in at the hot wall must leave at the cold wall; 15% bounds gradient recovery on a coarse boundary-layer mesh.',
+    'temperature_overshoot_K': 'A bounded natural-convection solve stays between the wall temperatures (2 K for contact/Galerkin wiggle); excursion far beyond that is the signature of the unstable coupling reported during development.',
+    'max_velocity_m_per_s': 'A developed cavity plume at Ra ~ 8e5 moves at cm/s scale; below 0.01 m/s the buoyancy force is effectively not acting (wrong gravity sign/magnitude or missing Boussinesq process).',
     'convective_end_temperature_error_K': 'Series conduction-plus-convection resistance is exact for this prismatic bar with insulated sides; half a kelvin separates the right coefficient from a missing or wrong condition.',
     'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',
     'generation_peak_temperature_error_K': 'Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one.',

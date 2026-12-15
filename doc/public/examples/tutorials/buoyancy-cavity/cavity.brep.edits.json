@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "source": "cavity.brep",
+  "ops": [
+    {
+      "op": "addRectangleProfile",
+      "width": 50,
+      "height": 50,
+      "center": [
+        25,
+        25,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ]
+    }
+  ]
+}

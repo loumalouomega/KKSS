@@ -1,0 +1,64 @@
+{
+  "case": "buoyancy-cavity",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1988,
+  "elements": 3802,
+  "fields": [
+    "VELOCITY",
+    "PRESSURE",
+    "TEMPERATURE"
+  ],
+  "result": "vtk_output/ThermalModelPart_0_600.vtk",
+  "frames": 600,
+  "end_time": 150,
+  "checks": {
+    "nusselt_relative_error": {
+      "measured": 0.09599486831183413,
+      "maximum": 0.25,
+      "reason": "Referenced to the de Vahl Davis square-cavity benchmark (Nu = 8.82 at Ra = 1e6, Pr = 0.71) scaled to this Ra: the Boussinesq model is stretched at DeltaT/T ~ 0.19, the boundary layer is a few elements thick, and the plume is unsteady (hence the time average); 25% still separates developed convection from conduction-only (Nu ~ 1) or a wrong-side gravity. The MacGregor-Emery correlation reads ~50% higher at this Ra and is not used."
+    },
+    "wall_heat_balance_relative": {
+      "measured": 0.01651956046408595,
+      "maximum": 0.15,
+      "reason": "Time-averaged over the last 200 frames with adiabatic top/bottom walls, the heat in at the hot wall must leave at the cold wall; 15% bounds gradient recovery on a coarse boundary-layer mesh."
+    },
+    "temperature_overshoot_K": {
+      "measured": 0.000009999999974752427,
+      "maximum": 2,
+      "reason": "A bounded natural-convection solve stays between the wall temperatures (2 K for contact/Galerkin wiggle); excursion far beyond that is the signature of the unstable coupling reported during development."
+    },
+    "max_velocity_m_per_s": {
+      "measured": 0.10436423,
+      "minimum": 0.01,
+      "reason": "A developed cavity plume at Ra ~ 8e5 moves at cm/s scale; below 0.01 m/s the buoyancy force is effectively not acting (wrong gravity sign/magnitude or missing Boussinesq process)."
+    },
+    "nusselt_number": 7.556578905140711,
+    "nusselt_expected": 8.359000010353185,
+    "rayleigh_number": 831009.5259899216,
+    "hot_wall_heat_flux_W_m2": 206.2039251634798,
+    "cold_wall_heat_flux_W_m2": 202.79752695380984,
+    "averaged_frames": 200
+  },
+  "files": {
+    "BuoyancyMaterials.json": "652398902a5a399a6311070b37961fdf41ecc6024f12de2916dcfd79ee8ce3e5",
+    "cavity.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
+    "cavity.brep.edits.json": "1911980f0ff86d498d2204914ef1f0ab8253555e3fa0403d84fc41ac23b1783a",
+    "cavity.brep.mesh.json": "cc25f8d355fe3674623e3d59a7933757545ee4336be312c90e4172d8a999a02c",
+    "cavity.brep.parts.json": "8d0f5d26c4ecc70916506a64feee7278aa8cac2c5a5bf1c952af03201d0c3c5f",
+    "FluidMaterials.json": "33daba5cfaebfa0cf56daabd6eaa2de8d54baf0adb5464769a514266a57a8395",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "3db46190d2c6b5e37ab0114dfe5ff4b8f4eb128b3f40a129f162ae141e659a64",
+    "mesh_case.mdpa": "2ae18bfcc60bc9922cb94e1870247f48bb1de5d814c9acec4c5bea14b9128b02",
+    "mesh.kratoscase.json": "1cf066f5533d75388783373e5f96602073603646c809f3d5482bf0fb83f6a425",
+    "mesh.mdpa": "2569edf7e13a911e60052e91e7201c3c7a35309c568ddf233d29959510f57f2d",
+    "ProjectParameters.json": "d107c071e9ded4b33468874f00a812c89aa5ec8a386770406206ee1e173f3a88",
+    "recipe.json": "f84ac7a113966259805704b7510f84659fdb7722785f0cf975ed95eea7a88871"
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "revisions": {
+    "cad": "af2ef3bc24d4dd930915a464a76a1d9fa58b4b68",
+    "mesh": "fc8bd0114d69ea02e1154e65bbb739d041f70721"
+  }
+}

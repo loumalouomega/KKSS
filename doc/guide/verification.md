@@ -12,6 +12,10 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | adaptive-l | `corner_refinement_factor` | 7.997179 | ≥ 2.5 | 10.4.3 | 6437 nodes / 30850 cells |
 | adaptive-l | `deflection_change_ratio` | 0.1425697 | ≤ 1 | 10.4.3 | 6437 nodes / 30850 cells |
 | adaptive-l | `peak_stress_growth_factor` | 2.427885 | ≥ 1 | 10.4.3 | 6437 nodes / 30850 cells |
+| buoyancy-cavity | `nusselt_relative_error` | 0.09599487 | ≤ 0.25 | 10.4.3 | 1988 nodes / 3802 cells |
+| buoyancy-cavity | `wall_heat_balance_relative` | 0.01651956 | ≤ 0.15 | 10.4.3 | 1988 nodes / 3802 cells |
+| buoyancy-cavity | `temperature_overshoot_K` | 0.00001 | ≤ 2 | 10.4.3 | 1988 nodes / 3802 cells |
+| buoyancy-cavity | `max_velocity_m_per_s` | 0.1043642 | ≥ 0.01 | 10.4.3 | 1988 nodes / 3802 cells |
 | cosim | `inlet_velocity_error_m_per_s` | 0 | ≤ 0.000001 | 10.4.3 | 561 nodes / 1436 cells |
 | cosim | `outlet_pressure_error_Pa` | 0 | ≤ 0.000001 | 10.4.3 | 561 nodes / 1436 cells |
 | cosim | `inlet_face_mean_m_per_s` | 0.01 | ≤ 0.02 | 10.4.3 | 561 nodes / 1436 cells |

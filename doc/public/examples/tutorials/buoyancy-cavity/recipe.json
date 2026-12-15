@@ -1,0 +1,369 @@
+{
+  "id": "buoyancy-cavity",
+  "title": "Natural convection in a cavity",
+  "problemtype": "buoyancy",
+  "cavity": {
+    "widthMm": 50,
+    "heightMm": 50
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "geometry": "cavity.brep",
+  "ops": [
+    {
+      "op": "addRectangleProfile",
+      "center": [
+        25,
+        25,
+        0
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ],
+      "up": [
+        1,
+        0,
+        0
+      ],
+      "width": 50,
+      "height": 50
+    }
+  ],
+  "options": {
+    "dimension": 2,
+    "sizeMin": 1,
+    "sizeMax": 2.5
+  },
+  "problem": {
+    "timeStep": 0.25,
+    "endTime": 150,
+    "echoLevel": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Domain",
+      "values": {}
+    },
+    {
+      "conditionId": "noSlip",
+      "smpPath": "Hot",
+      "values": {}
+    },
+    {
+      "conditionId": "noSlip",
+      "smpPath": "Cold",
+      "values": {}
+    },
+    {
+      "conditionId": "noSlip",
+      "smpPath": "Walls",
+      "values": {}
+    },
+    {
+      "conditionId": "t_temperature",
+      "smpPath": "Hot",
+      "values": {
+        "value": 350
+      }
+    },
+    {
+      "conditionId": "t_temperature",
+      "smpPath": "Cold",
+      "values": {
+        "value": 293.15
+      }
+    },
+    {
+      "conditionId": "t_initialTemperature",
+      "smpPath": "Domain",
+      "values": {
+        "value": 293.15
+      }
+    },
+    {
+      "conditionId": "pressureConstraints",
+      "smpPath": "Datum",
+      "values": {
+        "value": 0
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Domain",
+      "lawId": "newtonian_2d",
+      "values": {
+        "DENSITY": 1.225,
+        "DYNAMIC_VISCOSITY": 0.000018,
+        "CONDUCTIVITY": 0.024,
+        "SPECIFIC_HEAT": 1006
+      }
+    }
+  ],
+  "field": "TEMPERATURE",
+  "timeout": 1200000,
+  "parts": [
+    {
+      "name": "Domain",
+      "surfaces": [
+        "face-0"
+      ]
+    },
+    {
+      "name": "Hot",
+      "lines": [
+        "edge-3"
+      ],
+      "meshGrading": {
+        "sizeAtWall": 0.5,
+        "sizeFar": 2.5,
+        "distNear": 6,
+        "distFar": 20
+      }
+    },
+    {
+      "name": "Cold",
+      "lines": [
+        "edge-1"
+      ],
+      "meshGrading": {
+        "sizeAtWall": 0.5,
+        "sizeFar": 2.5,
+        "distNear": 6,
+        "distFar": 20
+      }
+    },
+    {
+      "name": "Walls",
+      "lines": [
+        "edge-0",
+        "edge-2"
+      ]
+    },
+    {
+      "name": "Datum",
+      "points": [
+        "point-0"
+      ]
+    }
+  ],
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "buoyancy",
+    "source": "generated/buoyancy-cavity/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": null,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "ConvectionDiffusionApplication",
+      "FluidDynamicsApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Domain",
+        "lawId": "newtonian_2d",
+        "law": "Newtonian2DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1.225
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.000018
+          },
+          {
+            "id": "CONDUCTIVITY",
+            "label": "Thermal conductivity [W/(m·K)]",
+            "unit": "W/(m·K)",
+            "required": false,
+            "status": "provided",
+            "value": 0.024
+          },
+          {
+            "id": "SPECIFIC_HEAT",
+            "label": "Specific heat [J/(kg·K)]",
+            "unit": "J/(kg·K)",
+            "required": false,
+            "status": "provided",
+            "value": 1006
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "buoyancy",
+      "values": {
+        "problem": {
+          "strategy": "monolithic",
+          "elementType": "qsvms",
+          "timeIntegrated": false,
+          "ficBeta": 0.8,
+          "soundVelocity": 1000000000000,
+          "nonNewtonian": false,
+          "powerLawK": 0.000001,
+          "powerLawN": 1,
+          "yieldStress": 0,
+          "regularization": 100,
+          "forceSteadyState": false,
+          "timeOrder": 2,
+          "useSlipConditions": true,
+          "considerPeriodic": false,
+          "timeScheme": "bossak",
+          "bossakAlpha": -0.3,
+          "oss": false,
+          "dynamicTau": 1,
+          "timeStepMode": "fixed",
+          "startTime": 0,
+          "timeStep": 0.25,
+          "courantTarget": 1,
+          "minDeltaTime": 0.0001,
+          "maxDeltaTime": 0.1,
+          "endTime": 150,
+          "maxIterations": 10,
+          "relVelTol": 0.001,
+          "absVelTol": 0.00001,
+          "relPresTol": 0.001,
+          "absPresTol": 0.00001,
+          "velocityTolerance": 0.001,
+          "maxVelocityIterations": 4,
+          "predictorCorrector": false,
+          "pressureTolerance": 0.001,
+          "maxPressureIterations": 4,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1,
+          "computeReactions": false,
+          "gravityVector": [
+            0,
+            -9.81,
+            0
+          ],
+          "ambientTemperature": 293.15
+        },
+        "thermal": {
+          "t_analysisType": "linear",
+          "t_convergenceCriterion": "residual_criterion",
+          "t_residualRelTol": 0.00001,
+          "t_residualAbsTol": 1e-7,
+          "t_temperatureRelTol": 0.00001,
+          "t_temperatureAbsTol": 1e-7,
+          "t_maxIteration": 10,
+          "t_lineSearch": false,
+          "t_linearSolver": "automatic",
+          "t_linearMaxIteration": 200,
+          "t_linearTolerance": 1e-7,
+          "t_preconditioner": "none",
+          "t_computeReactions": false,
+          "t_bodyHeat": 0
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Domain",
+          "values": {}
+        },
+        {
+          "conditionId": "noSlip",
+          "smpPath": "Hot",
+          "values": {}
+        },
+        {
+          "conditionId": "noSlip",
+          "smpPath": "Cold",
+          "values": {}
+        },
+        {
+          "conditionId": "noSlip",
+          "smpPath": "Walls",
+          "values": {}
+        },
+        {
+          "conditionId": "t_temperature",
+          "smpPath": "Hot",
+          "values": {
+            "value": 350
+          }
+        },
+        {
+          "conditionId": "t_temperature",
+          "smpPath": "Cold",
+          "values": {
+            "value": 293.15
+          }
+        },
+        {
+          "conditionId": "t_initialTemperature",
+          "smpPath": "Domain",
+          "values": {
+            "value": 293.15
+          }
+        },
+        {
+          "conditionId": "pressureConstraints",
+          "smpPath": "Datum",
+          "values": {
+            "value": 0
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Domain",
+          "lawId": "newtonian_2d",
+          "values": {
+            "DENSITY": 1.225,
+            "DYNAMIC_VISCOSITY": 0.000018,
+            "CONDUCTIVITY": 0.024,
+            "SPECIFIC_HEAT": 1006
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "VELOCITY",
+          "PRESSURE",
+          "TEMPERATURE"
+        ]
+      }
+    }
+  }
+}

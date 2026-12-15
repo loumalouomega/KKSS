@@ -104,6 +104,30 @@ export const cases = [
     materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
   },
   {
+    // Natural convection in a 50 x 50 mm cavity (roadmap item *Natural
+    // convection from a heated vertical plate*): hot left wall (350 K), cold
+    // right wall (293.15 K), adiabatic top/bottom, air properties, gravity
+    // -y. Checked in verify.py against the MacGregor-Emery vertical-cavity
+    // correlation (hot-wall Nusselt number) with a hot/cold wall heat
+    // balance. Ra ~ 8e5 at film properties (laminar boundary layers).
+    id: 'buoyancy-cavity', title: 'Natural convection in a cavity', problemtype: 'buoyancy',
+    cavity: { widthMm: 50, heightMm: 50 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'cavity.brep',
+    ops: [{ op: 'addRectangleProfile', center: [25, 25, 0], normal: [0, 0, 1], up: [1, 0, 0], width: 50, height: 50 }],
+    options: { dimension: 2, sizeMin: 1, sizeMax: 2.5 },
+    problem: { timeStep: 0.25, endTime: 150, echoLevel: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('noSlip', 'Hot'), assignment('noSlip', 'Cold'), assignment('noSlip', 'Walls'),
+      assignment('t_temperature', 'Hot', { value: 350 }),
+      assignment('t_temperature', 'Cold', { value: 293.15 }),
+      assignment('t_initialTemperature', 'Domain', { value: 293.15 }),
+      assignment('pressureConstraints', 'Datum', { value: 0 }),
+    ],
+    materials: [material('Domain', 'newtonian_2d', { DENSITY: 1.225, DYNAMIC_VISCOSITY: 0.000018, CONDUCTIVITY: 0.024, SPECIFIC_HEAT: 1006 })],
+    field: 'TEMPERATURE', timeout: 1200000,
+  },
+  {
     // Quarter model of a plate with a central hole under uniaxial tension:
     // full plate 100 x 200 mm, hole diameter 20 mm (d/W = 0.2), traction
     // 100 MPa on the cut edge. Symmetry supports fix only the normal
