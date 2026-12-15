@@ -1,0 +1,236 @@
+{
+  "id": "eigen-coarse",
+  "title": "Cantilever modes (coarse mesh)",
+  "problemtype": "structural",
+  "source": "cad/examples/STP/block.stp",
+  "geometry": "cantilever-coarse.stp",
+  "ops": [
+    {
+      "op": "scale",
+      "targets": [
+        "solid-0"
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "factors": [
+        6,
+        1,
+        1
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "name": "Solid",
+      "volumes": [
+        "solid-0"
+      ]
+    },
+    {
+      "name": "Support",
+      "surfaces": [
+        "face-3"
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 3,
+    "sizeMin": 2,
+    "sizeMax": 2
+  },
+  "problem": {
+    "solverType": "eigen_value",
+    "eigenCount": 3,
+    "eigenMaxIteration": 1000,
+    "eigenTolerance": 0.000001,
+    "eigenSolver": "eigen_eigensystem",
+    "timeStep": 1,
+    "endTime": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Solid",
+      "values": {}
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "Support",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": true
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Solid",
+      "lawId": "linear_elastic_3d",
+      "values": {
+        "DENSITY": 7850,
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0.3
+      }
+    }
+  ],
+  "field": "DISPLACEMENT",
+  "eigen": true,
+  "manual": "setup",
+  "timeout": 600000,
+  "timoshenkoTolerance": 0.3,
+  "eulerBernoulliTolerance": 0.3,
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "structural",
+    "source": "generated/eigen-coarse/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": 390,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "LinearSolversApplication",
+      "StructuralMechanicsApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "Linear solver: automatic (about 390 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic (about 390 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Solid",
+        "lawId": "linear_elastic_3d",
+        "law": "LinearElastic3DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 7850
+          },
+          {
+            "id": "YOUNG_MODULUS",
+            "label": "Young modulus [Pa]",
+            "unit": "Pa",
+            "required": false,
+            "status": "provided",
+            "value": 210000000000
+          },
+          {
+            "id": "POISSON_RATIO",
+            "label": "Poisson ratio",
+            "required": false,
+            "status": "provided",
+            "value": 0.3
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "structural",
+      "values": {
+        "problem": {
+          "solverType": "eigen_value",
+          "analysisType": "linear",
+          "elementBase": "SmallDisplacementElement",
+          "schemeType": "bossak",
+          "timeIntegration": "implicit",
+          "explicitScheme": "central_differences",
+          "harmonicType": "modal",
+          "harmonicDamping": false,
+          "harmonicAssembleDamping": false,
+          "startTime": 0,
+          "timeStep": 1,
+          "endTime": 1,
+          "timeStepTable": 0,
+          "convergenceCriterion": "residual_criterion",
+          "residualRelTol": 0.0001,
+          "residualAbsTol": 1e-9,
+          "displacementRelTol": 0.0001,
+          "displacementAbsTol": 1e-9,
+          "maxIteration": 10,
+          "lineSearch": false,
+          "useOldStiffness": false,
+          "rayleighAlpha": 0,
+          "rayleighBeta": 0,
+          "eigenCount": 3,
+          "eigenMaxIteration": 1000,
+          "eigenTolerance": 0.000001,
+          "eigenSolver": "eigen_eigensystem",
+          "eigenShift": 1000000,
+          "eigenModalDecomposition": false,
+          "eigenNormalizeEigenvectors": false,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Solid",
+          "values": {}
+        },
+        {
+          "conditionId": "displacement",
+          "smpPath": "Support",
+          "values": {
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "constrained": true
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Solid",
+          "lawId": "linear_elastic_3d",
+          "values": {
+            "DENSITY": 7850,
+            "YOUNG_MODULUS": 210000000000,
+            "POISSON_RATIO": 0.3
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "DISPLACEMENT",
+          "REACTION"
+        ]
+      }
+    }
+  }
+}

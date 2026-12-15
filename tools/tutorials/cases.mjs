@@ -289,6 +289,52 @@ export const cases = [
     problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
     assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
     materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.10,
+  },
+  {
+    // Item 43 (eigen half): the same cantilever at a coarse 2.0 mm sizing.
+    // With eigen-fine it brackets the published 0.8 mm case: the three
+    // levels' errors against the Timoshenko frequencies decrease with
+    // refinement (observed order is read off the published records).
+    id: 'eigen-coarse', title: 'Cantilever modes (coarse mesh)', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-coarse.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 2.0, sizeMax: 2.0 },
+    problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.30, eulerBernoulliTolerance: 0.30,
+  },
+  {
+    // Item 43 (eigen half): the same cantilever at a fine 0.4 mm sizing.
+    id: 'eigen-fine', title: 'Cantilever modes (fine mesh)', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-fine.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.4, sizeMax: 0.4 },
+    problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.05,
+  },
+  {
+    // Item 43 (eigen half): the same bar with NO support — free-free
+    // vibration. Six rigid-body modes sit at zero frequency; the pinned
+    // shift-invert eigensolver at sigma=0 meets a singular stiffness and
+    // returns garbage, so the case uses the Spectra shift solver with a
+    // small positive shift, which returns the elastic modes (the rigid
+    // modes are not among them — asserted as the documented behaviour).
+    // Checked against free-free Euler-Bernoulli/Timoshenko bending
+    // (beta*L = 4.7300) and the rod axial frequency.
+    id: 'eigen-free-free', title: 'Free-free bar modes', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'freefree-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'eigen_value', eigenCount: 10, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'spectra_sym_g_eigs_shift', eigenShift: 1000000, timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid')],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
     field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000,
   },
   {

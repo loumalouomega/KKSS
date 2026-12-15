@@ -1,0 +1,65 @@
+{
+  "case": "eigen",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 5721,
+  "elements": 26718,
+  "fields": [],
+  "result": "solver.log",
+  "frames": 0,
+  "checks": {
+    "eigenfrequency_1_Hz": 10235.073603872634,
+    "eigenfrequency_2_Hz": 12460.632734579276,
+    "eigenfrequency_3_Hz": 41686.626378579516,
+    "first_lateral_frequency_relative_error": {
+      "measured": 0.0076403041888263,
+      "maximum": 0.1,
+      "reason": "The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %)."
+    },
+    "first_lateral_frequency_Hz": 10235.073603872634,
+    "first_lateral_reference_Hz": 10313.87474428442,
+    "second_vertical_frequency_relative_error": {
+      "measured": 0.03348582033269207,
+      "maximum": 0.1,
+      "reason": "The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %)."
+    },
+    "second_vertical_frequency_Hz": 12460.632734579276,
+    "second_vertical_reference_Hz": 12892.343430355524,
+    "first_lateral_timoshenko_relative_error": {
+      "measured": 0.021507172532418642,
+      "maximum": 0.05,
+      "reason": "Timoshenko theory adds shear deformation and rotary inertia to Euler-Bernoulli; the tolerance is per mesh level (coarse 30 %, published 10 %, fine 5 %) and the three levels converge toward this reference."
+    },
+    "first_lateral_timoshenko_Hz": 10235.073603872634,
+    "first_lateral_timoshenko_reference_Hz": 10019.580751938198,
+    "second_vertical_timoshenko_relative_error": {
+      "measured": 0.010520562366943294,
+      "maximum": 0.05,
+      "reason": "Timoshenko theory adds shear deformation and rotary inertia to Euler-Bernoulli; the tolerance is per mesh level (coarse 30 %, published 10 %, fine 5 %) and the three levels converge toward this reference."
+    },
+    "second_vertical_timoshenko_Hz": 12460.632734579276,
+    "second_vertical_timoshenko_reference_Hz": 12330.904682822806,
+    "eigenvalue_count": 3
+  },
+  "files": {
+    "cantilever-fine.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "cantilever-fine.stp.edits.json": "c5d662f3a67c36655eb8f8faff39c3dff027f74311238ff32c49ac130e26e656",
+    "cantilever-fine.stp.mesh.json": "2546dc47311ec0ad2344921782ff14cf51531db73f1c3b2edb5c6375ac4fc287",
+    "cantilever-fine.stp.parts.json": "58cd8df3cd381ea62a47b5c4e5bb68682a9c5d6d33044ad68adfb5524d0233cc",
+    "kkss-convergence-v2.jsonl": "d6b916b57d73aa304008b848956de5e6f7ac7b468c8c0a1bddc5e47f750240da",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "614ca6a7c822a8e7003953799a154f7db3519ce49b082a2ae7d0929845bc69b9",
+    "mesh_case.mdpa": "115672ca46937ce1c45a16c02d60f7e31cb55fd30952ae76ce2b0e3f77e2fbfd",
+    "mesh.kratoscase.json": "e378fb695f55832ff0f9a202efffc7a39b6bb0414f448576a2d92385974afb93",
+    "mesh.mdpa": "071c6d297b1666aaadd4f39a39a668289f8aa6ef00167ea3f1910c2de19da602",
+    "ProjectParameters.json": "04d38fd57abfd8a3d0ac50a853f947eff42dcc918bf7e7577b8feb4f4723c1af",
+    "recipe.json": "7bf3c813faf1dafb1aade69c563dfa08b7455105c4e7eb911bc45f12afc3e788",
+    "StructuralMaterials.json": "cbc3beb1b9f1beafd4159c741c060a88a94f8e2eedb8f693c982c6f37968804f"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "bb90bd7fe66c9820ea9053d38189f6684c7b60a2"
+  }
+}

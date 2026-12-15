@@ -152,6 +152,12 @@ Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 1048 nodes and 38
 | `second_vertical_frequency_relative_error` | 0.004749856 | ≤ 0.1 |
 | `second_vertical_frequency_Hz` | 12831.11 |  |
 | `second_vertical_reference_Hz` | 12892.34 |  |
+| `first_lateral_timoshenko_relative_error` | 0.06784586 | ≤ 0.1 |
+| `first_lateral_timoshenko_Hz` | 10699.37 |  |
+| `first_lateral_timoshenko_reference_Hz` | 10019.58 |  |
+| `second_vertical_timoshenko_relative_error` | 0.0405649 | ≤ 0.1 |
+| `second_vertical_timoshenko_Hz` | 12831.11 |  |
+| `second_vertical_timoshenko_reference_Hz` | 12330.9 |  |
 | `eigenvalue_count` | 3 |  |
 
 These are tutorial checks with the tolerances shown, not formal solver certification.
@@ -164,6 +170,25 @@ These are tutorial checks with the tolerances shown, not formal solver certifica
 - **Open results finds nothing.** It looks only in `vtk_output/`, which an eigenvalue run never writes. Use the VTK copy from `eigenModes.py`, as above.
 - **The modes look like noise in the viewer.** This build's GiD binary reader misreads the vector records of `EigenResults/`. The frequencies in the log are correct; the figures use the VTK copy.
 - **The modes look the wrong size.** The amplitudes are arbitrary. Compare shapes, and use a deformation scale that makes the shape visible.
+
+## Mesh refinement: three levels against beam theory
+
+The checks above compare this 0.8 mm mesh with Euler–Bernoulli theory (errors 3.7 % lateral, 0.5 % vertical). But Euler–Bernoulli neglects shear deformation, which a stubby 6:1 bar feels: Timoshenko beam theory adds shear and rotary inertia and predicts lower frequencies. The same cantilever at three mesh sizes shows the discretisation error shrinking toward the Timoshenko values ([eigen-coarse](/examples/tutorials/eigen-coarse.zip) at 2.0 mm, this case at 0.8 mm, and the fine level at 0.4 mm):
+
+| Mesh | Nodes | First lateral frequency | Error vs Timoshenko |
+|---|---|---|---|
+| 2.0 mm | 130 | 12 836 Hz | +28.1 % |
+| 0.8 mm | 1048 | 10 699 Hz | +6.8 % |
+| 0.4 mm | 5721 | 10 235 Hz | +2.2 % |
+
+Against the Timoshenko reference of 10 020 Hz the error falls by roughly a factor of three to four per halving-class of element size — an observed order of about 1.6, consistent with first-order tetrahedra. The remaining gap at the fine level is beam-theory idealisation (a 3D solid is not a Timoshenko beam), not mesh error. Each level's published verification record checks both frequencies against both theories, with tolerances tightened per level (30 % coarse, 10 % published, 5 % fine against Timoshenko).
+
+## The free-free bar
+
+Remove the Support entirely and the bar has six rigid-body modes at exactly zero frequency, then elastic modes: first bending in each transverse plane (free-free Euler–Bernoulli root `βL = 4.7300`) and the first axial rod mode at `(1/2L)√(E/ρ) ≈ 143.7 kHz`. The downloadable [free-free case](/examples/tutorials/eigen-free-free.zip) solves exactly that with the shifted Spectra eigensolver. Two solver behaviours are worth knowing, both verified on the pinned Kratos 10.4.3:
+
+- The default shift-invert eigensolver meets the singular stiffness at `σ = 0` and returns garbage (one huge negative eigenvalue plus near-zero noise). The shifted solver with a small positive `σ` returns the elastic modes instead.
+- That shifted solver does **not** return the six rigid-body modes at all: the first returned frequency is the first bending mode (60 343 Hz, within 8.0 % of the Timoshenko free-free value 55 887 Hz; the strong-axis partner is within 6.9 %, and an axial mode sits within 0.4 % of the rod value). The verification record pins this documented behaviour — zero rigid modes reported — so a future solver change surfaces as a loud check failure rather than a silent meaning change.
 
 ## Variations to try
 

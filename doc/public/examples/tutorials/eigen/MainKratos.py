@@ -50,6 +50,206 @@ def StopRequested():
     except OSError:
         return False
 
+def KkssReadJsonFile(path):
+    import json as _json
+    try:
+        with open(path, "r") as handle:
+            value = _json.load(handle)
+    except (OSError, ValueError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def KkssWriteJsonFile(path, record):
+    import json as _json
+    import os as _os
+    tmp = "%s.%d.tmp" % (path, _os.getpid())
+    try:
+        with open(tmp, "w") as handle:
+            _json.dump(record, handle, indent=2)
+            handle.write("\n")
+        _os.replace(tmp, path)
+    except OSError:
+        try:
+            _os.remove(tmp)
+        except OSError:
+            pass
+
+
+def KkssPidStartTicks(pid):
+    try:
+        with open("/proc/%d/stat" % pid, "r") as handle:
+            text = handle.read()
+        after = text.rsplit(")", 1)[1].split()
+        ticks = int(after[19])
+    except (OSError, ValueError, IndexError):
+        return None
+    return ticks if ticks >= 0 else None
+
+
+def KkssPidAlive(pid):
+    import os as _os
+    try:
+        _os.kill(pid, 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def KkssStopFileFor(sidecar_path):
+    if sidecar_path.endswith(".kratosrun.json"):
+        return sidecar_path[: -len(".kratosrun.json")] + ".kratosstop"
+    return None
+
+
+def KkssScriptHonoursStop():
+    try:
+        with open(__file__, "r") as handle:
+            return "KRATOS_PREVIEW_STOP_FILE" in handle.read()
+    except OSError:
+        return False
+
+
+def KkssTrackClaim():
+    import glob as _glob
+    import os as _os
+    import uuid as _uuid
+    launch = _os.path.join(_os.getcwd(), ".kratoslaunch.json")
+    try:
+        with open(launch, "r") as handle:
+            import json as _json
+            claim = _json.load(handle)
+        try:
+            _os.remove(launch)
+        except OSError:
+            pass
+        if isinstance(claim, dict) and isinstance(claim.get("runId"), str) and claim["runId"]:
+            sidecar = claim.get("sidecar")
+            if isinstance(sidecar, str) and sidecar:
+                return {
+                    "sidecar": sidecar,
+                    "runId": claim["runId"],
+                    "stopFile": claim.get("stopFile") if isinstance(claim.get("stopFile"), str) else None,
+                    "stem": claim.get("stem") if isinstance(claim.get("stem"), str) else "",
+                    "argv": claim.get("argv") if isinstance(claim.get("argv"), list) else None,
+                    "launchedBy": "extension",
+                }
+    except (OSError, ValueError):
+        pass
+    try:
+        cands = sorted(_glob.glob(_os.path.join(_os.getcwd(), "*.kratosrun.json")))
+    except OSError:
+        return None
+    if len(cands) != 1:
+        return None
+    existing = KkssReadJsonFile(cands[0])
+    if not existing:
+        return None
+    # Hands off anything that might still belong to a live run: a record that
+    # reads live with a live pid — or no pid to check, the detached maybe —
+    # may still be owned, including a tracked terminal run whose driver has
+    # not started yet. A live record with a dead pid is a corpse to take over.
+    if existing.get("status") in ("running", "starting", "detached"):
+        pid = existing.get("pid")
+        if not isinstance(pid, int) or KkssPidAlive(pid):
+            return None
+    return {
+        "sidecar": cands[0],
+        "runId": "manual-%s" % _uuid.uuid4().hex[:12],
+        "stopFile": None,
+        "stem": existing.get("stem", ""),
+        "argv": None,
+        "launchedBy": "manual",
+    }
+
+
+def KkssTrackStart():
+    import os as _os
+    import time as _time
+    claim = KkssTrackClaim()
+    if claim is None:
+        return None
+    prev = KkssReadJsonFile(claim["sidecar"]) or {}
+    pid = _os.getpid()
+    stop = claim.get("stopFile")
+    if not stop and KkssScriptHonoursStop():
+        stop = KkssStopFileFor(claim["sidecar"])
+    record = dict(prev)
+    record.update({
+        "version": 1,
+        "runId": claim["runId"],
+        "stem": claim.get("stem") or prev.get("stem", ""),
+        "status": "running",
+        "launchMode": "terminal",
+        "argv": claim.get("argv") or prev.get("argv") or ["python", _os.path.basename(__file__)],
+        "startedAt": int(_time.time() * 1000),
+        "pid": pid,
+        "selfReported": True,
+        "launchedBy": claim.get("launchedBy", "manual"),
+    })
+    ticks = KkssPidStartTicks(pid)
+    if ticks is not None:
+        record["pidStartTicks"] = ticks
+    if stop:
+        record["stopSentinel"] = stop
+        # The solver loop's own check reads these from the environment; a
+        # terminal inherits nothing from the launcher, so the driver exports
+        # what the launch file (or the sidecar-derived default) named. A stop
+        # then finalizes at the step boundary instead of only at exit.
+        _os.environ["KRATOS_PREVIEW_STOP_FILE"] = stop
+        _os.environ["KRATOS_PREVIEW_RUN_ID"] = claim["runId"]
+    for key in ("endedAt", "exitCode", "signal", "stopRung", "stopRequested"):
+        record.pop(key, None)
+    record["message"] = "Running in a terminal — tracked by its own driver."
+    KkssWriteJsonFile(claim["sidecar"], record)
+    return {"sidecar": claim["sidecar"], "runId": claim["runId"]}
+
+
+def KkssTrackExit(ctx, outcome):
+    import os as _os
+    import time as _time
+    # outcome is None when killed from outside (KeyboardInterrupt/SystemExit):
+    # no terminal record, so the run reads orphaned rather than running.
+    if ctx is None or outcome is None:
+        return
+    status, message, exitCode = outcome
+    prev = KkssReadJsonFile(ctx["sidecar"])
+    if not prev or prev.get("runId") != ctx["runId"]:
+        return
+    cancelled = False
+    stop_file = prev.get("stopSentinel")
+    if isinstance(stop_file, str) and stop_file:
+        try:
+            with open(stop_file, "r") as handle:
+                wanted = handle.read().strip()
+        except OSError:
+            wanted = ""
+        if wanted == ctx["runId"]:
+            cancelled = True
+            try:
+                _os.remove(stop_file)
+            except OSError:
+                pass
+    record = dict(prev)
+    if cancelled:
+        record["status"] = "cancelled"
+        record["stopRung"] = "sentinel"
+        record["message"] = "Stop requested — finalized at the step boundary."
+        record.pop("exitCode", None)
+        record.pop("signal", None)
+    else:
+        record["status"] = status
+        record["exitCode"] = exitCode
+        if message is not None:
+            record["message"] = message
+        else:
+            record.pop("message", None)
+    record["endedAt"] = int(_time.time() * 1000)
+    KkssWriteJsonFile(ctx["sidecar"], record)
 def CreateAnalysisStageWithFlushInstance(cls, global_model, parameters):
     class AnalysisStageWithFlush(cls):
 
@@ -173,4 +373,16 @@ if __name__ == "__main__":
 
     global_model = KratosMultiphysics.Model()
     simulation = CreateAnalysisStageWithFlushInstance(analysis_stage_class, global_model, parameters)
-    simulation.Run()
+    _kkss_track = KkssTrackStart()
+    _kkss_outcome = None
+    try:
+        simulation.Run()
+    except (KeyboardInterrupt, SystemExit):
+        raise
+    except Exception as _kkss_error:
+        _kkss_outcome = ("failed", "%s: %s" % (type(_kkss_error).__name__, _kkss_error), 1)
+        raise
+    else:
+        _kkss_outcome = ("finished", None, 0)
+    finally:
+        KkssTrackExit(_kkss_track, _kkss_outcome)

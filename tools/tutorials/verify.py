@@ -488,10 +488,28 @@ def verify_eigen(directory):
         checks[name] = {'measured': err, 'maximum': tol}
         checks[name.replace('_relative_error', '_Hz')] = value
 
-    check_rel('first_lateral_frequency_relative_error', freqs[0], ref_lateral, 0.10)
+    eb_tol = recipe.get('eulerBernoulliTolerance', 0.10)
+    check_rel('first_lateral_frequency_relative_error', freqs[0], ref_lateral, eb_tol)
     checks['first_lateral_reference_Hz'] = ref_lateral
-    check_rel('second_vertical_frequency_relative_error', freqs[1], ref_vertical, 0.10)
+    check_rel('second_vertical_frequency_relative_error', freqs[1], ref_vertical, eb_tol)
     checks['second_vertical_reference_Hz'] = ref_vertical
+    # Timoshenko (first-order shear deformation) references: the 6:1 stubby
+    # bar sits measurably below Euler-Bernoulli, so mesh refinement converges
+    # toward these, not toward EB. The tolerance is per mesh level (recipe).
+    def timoshenko(beta, inertia):
+        rg2 = inertia / area
+        shear = 5 / 6
+        modulus_g = young / (2 * (1 + 0.3))
+        eb = beta ** 2 / (2 * math.pi * length ** 2) * math.sqrt(young * inertia / (density * area))
+        return eb / math.sqrt(1 + beta ** 2 * rg2 / length ** 2 * (1 + young / (shear * modulus_g)))
+
+    timo_tol = recipe.get('timoshenkoTolerance', 0.10)
+    ref_lateral_t = timoshenko(1.875, sec_z * sec_y ** 3 / 12)
+    ref_vertical_t = timoshenko(1.875, sec_y * sec_z ** 3 / 12)
+    check_rel('first_lateral_timoshenko_relative_error', freqs[0], ref_lateral_t, timo_tol)
+    checks['first_lateral_timoshenko_reference_Hz'] = ref_lateral_t
+    check_rel('second_vertical_timoshenko_relative_error', freqs[1], ref_vertical_t, timo_tol)
+    checks['second_vertical_timoshenko_reference_Hz'] = ref_vertical_t
     nodes = elements = 0
     section = None
     for line in (directory / 'mesh_case.mdpa').read_text().splitlines():
@@ -508,6 +526,87 @@ def verify_eigen(directory):
             elements += 1
     checks['eigenvalue_count'] = len(eigenvalues)
     return {'case': 'eigen', 'python': platform.python_version(), 'kratos': importlib.metadata.version('KratosMultiphysics'),
+            'threads': 2, 'nodes': nodes, 'elements': elements, 'fields': [],
+            'result': 'solver.log', 'frames': 0, 'checks': checks}
+
+
+def verify_eigen_freefree(directory):
+    """Free-free bar: rigid modes, then bending and axial elastic modes.
+
+    Probed on the pinned runtime (2026-12-15): the default Spectra
+    shift-invert eigensolver at sigma=0 meets the singular stiffness and
+    returns one huge negative eigenvalue plus near-zero noise, so the case
+    uses spectra_sym_g_eigs_shift with a small positive shift. That solver
+    returns elastic modes only — none of the six rigid-body modes appears —
+    which this check pins as the documented behaviour (a future Kratos
+    returning them should fail here loudly, not silently change meaning).
+    The first two returned modes must be the two first bending modes
+    (weak then strong axis, beta*L = 4.7300), checked against Timoshenko
+    references; an axial rod mode must be among the returned set.
+    """
+    directory = pathlib.Path(directory)
+    log = (directory / 'solver.log').read_text()
+    found = re.findall(r'Eigenvalues = \[(.*?)\]', log)
+    assert found, 'solver.log carries no eigenvalue list (Eigenvalues = [...])'
+    eigenvalues = sorted(float(x) for x in found[-1].replace(',', ' ').split())
+    recipe = json.loads((directory / 'recipe.json').read_text())
+    expected = recipe['problem'].get('eigenCount', 10)
+    assert len(eigenvalues) == expected, f'Expected {expected} eigenvalues, found {len(eigenvalues)}'
+    freqs = [math.sqrt(max(lam, 0.0)) / (2 * math.pi) for lam in eigenvalues]
+    length, sec_y, sec_z = 0.018, 0.004, 0.005
+    young, density, nu = 210e9, 7850.0, 0.3
+    area = sec_y * sec_z
+
+    def ref_bending(inertia):
+        rg2 = inertia / area
+        ks = 5 / 6
+        modulus_g = young / (2 * (1 + nu))
+        beta = 4.7300408
+        eb = beta ** 2 / (2 * math.pi * length ** 2) * math.sqrt(young * inertia / (density * area))
+        return eb / math.sqrt(1 + beta ** 2 * rg2 / length ** 2 * (1 + young / (ks * modulus_g)))
+
+    ref_weak = ref_bending(sec_z * sec_y ** 3 / 12)
+    ref_strong = ref_bending(sec_y * sec_z ** 3 / 12)
+    ref_axial = (1 / (2 * length)) * math.sqrt(young / density)
+    checks = {}
+    for i, f in enumerate(freqs):
+        checks[f'eigenfrequency_{i + 1}_Hz'] = f
+
+    def check_rel(name, value, ref, tol):
+        err = abs(value - ref) / ref
+        assert math.isfinite(err) and err <= tol, f'{name}: {value} vs {ref}'
+        checks[name] = {'measured': err, 'maximum': tol}
+        checks[name.replace('_relative_error', '_Hz')] = value
+
+    def check(name, value, limit):
+        assert math.isfinite(value) and value <= limit, f'{name}: {value} > {limit}'
+        checks[name] = {'measured': value, 'maximum': limit}
+
+    rigid_reported = sum(1 for f in freqs if f < 100)
+    check('rigid_modes_reported_count', rigid_reported, 0)
+    check_rel('freefree_first_bending_relative_error', freqs[0], ref_weak, 0.15)
+    checks['freefree_first_bending_reference_Hz'] = ref_weak
+    check_rel('freefree_second_bending_relative_error', freqs[1], ref_strong, 0.15)
+    checks['freefree_second_bending_reference_Hz'] = ref_strong
+    axial_err = min(abs(f - ref_axial) / ref_axial for f in freqs)
+    check('freefree_axial_relative_error', axial_err, 0.05)
+    checks['freefree_axial_reference_Hz'] = ref_axial
+    nodes = elements = 0
+    section = None
+    for line in (directory / 'mesh_case.mdpa').read_text().splitlines():
+        s = line.strip()
+        if s == 'Begin Nodes':
+            section = 'nodes'
+        elif s.startswith('Begin Elements'):
+            section = 'elements'
+        elif s.startswith('End '):
+            section = None
+        elif section == 'nodes' and s and s[0].isdigit():
+            nodes += 1
+        elif section == 'elements' and s and s[0].isdigit():
+            elements += 1
+    checks['eigenvalue_count'] = len(eigenvalues)
+    return {'case': 'eigen-free-free', 'python': platform.python_version(), 'kratos': importlib.metadata.version('KratosMultiphysics'),
             'threads': 2, 'nodes': nodes, 'elements': elements, 'fields': [],
             'result': 'solver.log', 'frames': 0, 'checks': checks}
 
@@ -725,8 +824,10 @@ def _verify(case, directory):
     # ProjectParameters/VTK read below.
     if case == 'rans':
         return verify_rans(directory)
-    if case == 'eigen':
+    if case in ('eigen', 'eigen-coarse', 'eigen-fine'):
         return verify_eigen(directory)
+    if case == 'eigen-free-free':
+        return verify_eigen_freefree(directory)
     if case == 'two-fluids':
         return verify_two_fluids(directory)
     if case == 'wind-tunnel':
@@ -913,8 +1014,14 @@ LIMIT_REASONS = {
     'wall_y_plus_ratio_minimum': 'Measured over planned wall y+: the secant reconstruction under-reads a logarithmic profile, so 0.4 is the floor of order-of-magnitude agreement.',
     'flux_imbalance_relative': 'Mass balance of the 3D tunnel: tetrahedral inlet and outlet faces earn a few percent, so 5 % catches a missing boundary, not discretisation error.',
     'drag_x_N': 'Drag opposes the flow, so its streamwise component is positive.',
-    'first_lateral_frequency_relative_error': 'The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; 10 % is the documented tolerance.',
-    'second_vertical_frequency_relative_error': 'The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; 10 % is the documented tolerance.',
+    'first_lateral_frequency_relative_error': 'The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %).',
+    'second_vertical_frequency_relative_error': 'The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %).',
+    'first_lateral_timoshenko_relative_error': 'Timoshenko theory adds shear deformation and rotary inertia to Euler-Bernoulli; the tolerance is per mesh level (coarse 30 %, published 10 %, fine 5 %) and the three levels converge toward this reference.',
+    'second_vertical_timoshenko_relative_error': 'Timoshenko theory adds shear deformation and rotary inertia to Euler-Bernoulli; the tolerance is per mesh level (coarse 30 %, published 10 %, fine 5 %) and the three levels converge toward this reference.',
+    'rigid_modes_reported_count': 'The pinned shift-invert eigensolver does not return the six rigid-body modes of a free-free body (at sigma=0 it returns garbage from the singular stiffness; shifted, elastic modes only) — zero reported is the documented, probed behaviour this pins.',
+    'freefree_first_bending_relative_error': 'Free-free first bending (beta*L = 4.7300) with the Timoshenko correction, large at this 6:1 aspect; 15 % separates the right mode identification from a wrong one.',
+    'freefree_second_bending_relative_error': 'Free-free strong-axis first bending (beta*L = 4.7300) with the Timoshenko correction; 15 % separates the right mode identification from a wrong one.',
+    'freefree_axial_relative_error': 'The first axial rod mode (1/(2L))sqrt(E/rho) must appear in the returned set; lateral-inertia (Rayleigh-Love) corrections at this aspect are a few percent, hence 5 %.',
 }
 
 
