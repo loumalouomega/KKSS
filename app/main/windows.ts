@@ -22,6 +22,9 @@ import { BaseWindow, ipcMain, WebContentsView } from "electron";
 import * as path from "path";
 import type { Mode, Screen } from "./ipc";
 import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects } from "./layoutMetrics";
+import {
+  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab,
+} from "./services/tabRegistry";
 
 export const SHELL_HEIGHT = 40;
 export const TAB_STRIP_HEIGHT = 34;
@@ -179,11 +182,9 @@ export function createMainWindow(
       },
     });
 
-  const tabs: Record<Mode, Tab[]> = { cad: [], mesh: [] };
-  const activeTab: Record<Mode, string | undefined> = { cad: undefined, mesh: undefined };
-  let nextTabId = 1;
+  const registry = createTabRegistryState<Tab, Mode>(["cad", "mesh"]);
 
-  const findTab = (mode: Mode, id: string): Tab | undefined => tabs[mode].find((t) => t.id === id);
+  const findTab = (mode: Mode, id: string): Tab | undefined => findTabIn(registry, mode, id);
 
   const home = new WebContentsView({
     webPreferences: {
@@ -344,8 +345,8 @@ export function createMainWindow(
     tabStrip.setVisible(tabsVisible());
     // Only the focused tab of each mode ever needs real bounds — every other
     // tab (same mode or the other one) is hidden via setVisible(false).
-    const activeCad = activeTab.cad ? findTab("cad", activeTab.cad) : undefined;
-    const activeMesh = activeTab.mesh ? findTab("mesh", activeTab.mesh) : undefined;
+    const activeCad = registry.active.cad ? findTab("cad", registry.active.cad) : undefined;
+    const activeMesh = registry.active.mesh ? findTab("mesh", registry.active.mesh) : undefined;
     activeCad?.view.setBounds(m.body);
     activeMesh?.view.setBounds(m.body);
     editor.setBounds(m.body);
@@ -430,7 +431,7 @@ export function createMainWindow(
   const origins = new Map<WebContentsView, WebContentsView>();
   const regions = (): WebContentsView[] => {
     if (currentScreen === "home") return [home];
-    const content = currentScreen === "editor" ? editor : tabs[currentMode].find(t => t.id === activeTab[currentMode])?.view;
+    const content = currentScreen === "editor" ? editor : registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
     if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
@@ -529,15 +530,14 @@ export function createMainWindow(
 
   const applyTabVisibility = () => {
     for (const mode of ["cad", "mesh"] as const) {
-      const active = activeTab[mode];
-      for (const t of tabs[mode]) t.view.setVisible(currentScreen === mode && t.id === active);
+      const active = registry.active[mode];
+      for (const t of registry.tabs[mode]) t.view.setVisible(isTabVisible(currentScreen, mode, t.id, active));
     }
   };
 
   const openTab = (mode: Mode): Tab => {
     const view = makeView(mode);
-    const tab: Tab = { id: `${mode}-${nextTabId++}`, view };
-    tabs[mode].push(tab);
+    const tab = mintTab(registry, mode, (id) => ({ id, view }));
     win.contentView.addChildView(view);
     // Keep the overlay tab strip above the mode views (child order is
     // back-to-front) and the home screen above everything.
@@ -550,23 +550,21 @@ export function createMainWindow(
   };
 
   const closeTab = (mode: Mode, tabId: string): void => {
-    const idx = tabs[mode].findIndex((t) => t.id === tabId);
-    if (idx < 0) return;
-    const [tab] = tabs[mode].splice(idx, 1);
+    const closed = closeTabFromRegistry(registry, mode, tabId);
+    if (!closed) return;
+    const { tab, wasActive } = closed;
     const hadFocus = tab.view.webContents.isFocused();
     closing.add(tab.view);
     win.contentView.removeChildView(tab.view);
     tab.view.webContents.close();
-    if (activeTab[mode] === tabId) {
-      activeTab[mode] = undefined;
+    if (wasActive) {
       applyTabVisibility();
     }
     if (hadFocus) focus(shell);
   };
 
   const setActiveTab = (mode: Mode, tabId: string): void => {
-    if (!findTab(mode, tabId)) return;
-    activeTab[mode] = tabId;
+    if (!activateTab(registry, mode, tabId)) return;
     applyTabVisibility();
     layout();
   };
@@ -586,7 +584,7 @@ export function createMainWindow(
     terminal?.setVisible(terminalShown && !on);
     // Right panels: layout() below hides/shows them from the stack state.
     layout();
-    focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
+    focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, registry.active[currentMode] ?? "")?.view ?? shell);
     return presentation;
   };
 
@@ -703,7 +701,7 @@ export function createMainWindow(
     // The overlay tab strip is only visible on cad/mesh screens (see
     // layout()), so switching to/from them must re-run it.
     layout();
-    if (changed || !focused()) focus(screen === "home" ? home : screen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
+    if (changed || !focused()) focus(screen === "home" ? home : screen === "editor" ? editor : findTab(currentMode, registry.active[currentMode] ?? "")?.view ?? shell);
   };
   setScreen("home");
 
@@ -726,8 +724,8 @@ export function createMainWindow(
       tabStrip,
       home,
       editor,
-      ...tabs.cad.map((t) => t.view),
-      ...tabs.mesh.map((t) => t.view),
+      ...registry.tabs.cad.map((t) => t.view),
+      ...registry.tabs.mesh.map((t) => t.view),
       terminal,
       chat,
       jobs,
@@ -761,8 +759,8 @@ export function createMainWindow(
     tabStrip,
     home,
     editor,
-    tabs: (mode) => tabs[mode],
-    activeTabId: (mode) => activeTab[mode],
+    tabs: (mode) => registry.tabs[mode],
+    activeTabId: (mode) => registry.active[mode],
     openTab,
     closeTab,
     setActiveTab,
