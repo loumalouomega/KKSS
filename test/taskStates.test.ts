@@ -13,6 +13,9 @@ const EXPECTED: Record<string, { focusedPage: string; panels: Record<string, str
   "terminal-open": { focusedPage: "renderer/terminal/index.html", panels: { terminal: "true", chat: "false", jobs: "false", study: "false", project: "false" } },
   "chat-open": { focusedPage: "renderer/chat/index.html", panels: { terminal: "false", chat: "true", jobs: "false", study: "false", project: "false" } },
   "jobs-open": { focusedPage: "renderer/jobs/index.html", panels: { terminal: "false", chat: "false", jobs: "true", study: "false", project: "false" } },
+  "editor-open": { focusedPage: "renderer/editor/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "settings-open": { focusedPage: "renderer/settings/index.html", panels: { terminal: "false", chat: "false", jobs: "false", study: "false", project: "false" } },
+  "chat-approval": { focusedPage: "renderer/chat/index.html", panels: { terminal: "false", chat: "true", jobs: "false", study: "false", project: "false" } },
 };
 
 describe("task-state records", () => {
