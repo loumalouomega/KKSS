@@ -624,6 +624,11 @@
       "enabled": true
     },
     {
+      "path": "View > 3D Mouse",
+      "label": "3D Mouse",
+      "enabled": true
+    },
+    {
       "path": "View > Toggle Terminal",
       "label": "Toggle Terminal",
       "enabled": true
@@ -654,13 +659,13 @@
       "enabled": true
     },
     {
-      "path": "View > 3D Renderer (Post-Processing only) > vtk.js (default)",
-      "label": "vtk.js (default)",
+      "path": "View > 3D Renderer (Post-Processing only) > VTK-wasm (default)",
+      "label": "VTK-wasm (default)",
       "enabled": true
     },
     {
-      "path": "View > 3D Renderer (Post-Processing only) > VTK-wasm (experimental)",
-      "label": "VTK-wasm (experimental)",
+      "path": "View > 3D Renderer (Post-Processing only) > vtk.js (legacy)",
+      "label": "vtk.js (legacy)",
       "enabled": true
     },
     {
