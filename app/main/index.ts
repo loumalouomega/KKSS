@@ -6,7 +6,7 @@ import { beginOpen, configurePerformance } from "./services/performance";
 import { app, clipboard, dialog, ipcMain, Menu, shell } from "electron";
 import * as fsSync from "node:fs";
 import * as path from "node:path";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir } from "node:os";
 import { managedConfig } from "./services/managedConfig";
 import { startHeadlessControl, prepareHeadlessShutdown } from "./services/headless";
 import { randomUUID } from "node:crypto";
@@ -72,6 +72,7 @@ import { kratosEnvDelta, kratosRemoteHost } from "./services/settings/kratosEnv"
 import { spawnSsh } from "./services/cloud/providers/ssh";
 import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
 import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
+import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
 import { getSecret, setSecret } from "./services/chat/secrets";
 import { MetaMcpServer, META_SERVER_KEYS, DEFAULT_META_SERVER_PORT } from "./services/metaServer/metaServer";
 import { META_ACCESS_MIGRATED_KEY, metaAccessMigration, normalizeAllowedWrites, readMetaAccess } from "./services/metaServer/accessPolicy";
@@ -966,6 +967,31 @@ function refreshHistoryMenuItems(): void {
 
 // cadHostHooks closes over no specific tab, so one object serves every cad tab.
 // meshHostHooks does (onReveal has to focus *this* tab), so it is a factory.
+/** Help ▸ Report an Issue… (roadmap item 37b): the CAD viewer's redacted
+ *  issue draft for KKSS itself — reviewed in a modal, opened in the browser
+ *  only on an explicit click, with no diagnostics bytes attached (the
+ *  diagnostics zip above is the attach-it-yourself path). */
+async function reportAppIssue(): Promise<void> {
+  if (!main || main.win.isDestroyed()) return;
+  const draft = buildIssueDraft({
+    env: {
+      extensionVersion: `KKSS ${app.getVersion()}`,
+      vscodeVersion: `Electron ${process.versions.electron}`,
+      platform: `${process.platform} ${process.arch}`,
+      kernels: {},
+    },
+    scrub: [homedir()],
+  });
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "question",
+    buttons: ["Open on GitHub", "Cancel"],
+    defaultId: 1,
+    cancelId: 1,
+    message: draft.title,
+    detail: `${draft.body.slice(0, 3000)}\n\nReview the draft. Nothing is sent until you open it on GitHub.`,
+  });
+  if (response === 0) await shell.openExternal(issueUrl("https://github.com/loumalouomega/KKSS", draft));
+}
 /** When a view was last restored after a lost WebGL context (ISO time) — told
  *  to the assistant through the context suffix, never the system prompt. */
 let lastViewRestoreAt: string | undefined;
@@ -2170,6 +2196,7 @@ app.whenReady().then(() => {
     // "unavailable" note and the viewer's actual fallback cannot disagree.
     meshRendererRuntime: () => rendererAssetsPresent(__dirname),
     exportDiagnostics: () => void exportDiagnostics({ statuses: () => mcpHub?.statuses?.(), runFiles: () => workflows?.runDiagnostics() ?? Promise.resolve([]) }),
+    reportIssue: () => void reportAppIssue(),
     exportProjectArchive: () => void exportProjectArchive(workflows),
     importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
     contextHelp: () => {

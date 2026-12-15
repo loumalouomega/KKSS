@@ -128,6 +128,9 @@ export interface MenuDeps {
   importProjectArchive(): void;
   /** Help ▸ Export Diagnostics… — writes a redacted zip the user chooses; nothing is sent. */
   exportDiagnostics(): void;
+  /** Help ▸ Report an Issue… — reviews a prefilled KKSS issue draft in a modal
+   *  and opens it in the browser only on an explicit click; attaches nothing. */
+  reportIssue(): void;
   /**
    * Whether the experimental VTK-wasm renderer runtime ships in this build.
    * Read from the same `rendererPage.ts` check the served mesh page uses, so
@@ -965,6 +968,7 @@ export function installMenu(deps: MenuDeps): void {
         { label: t("License…"), click: () => showLicense() },
         { label: t("What's New…"), click: () => showChangelog() },
         { label: t("Export Diagnostics…"), click: () => deps.exportDiagnostics() },
+        { label: t("Report an Issue…"), click: () => deps.reportIssue() },
         { label: t("About KKSS…"), click: () => showAbout() },
       ],
     },

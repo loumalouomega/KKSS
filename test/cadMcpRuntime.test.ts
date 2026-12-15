@@ -189,8 +189,24 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       expect(persisted.ops[0].end[0]).toBeCloseTo(5, 6);
       expect(persisted.ops[0].end[1]).toBeCloseTo(0, 6);
 
-      const mesh = path.join(dir, "model.mdpa");
-      fs.writeFileSync(mesh, "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 3 4\nEnd Elements\n");
+      // Drawing-sheet sections (roadmap item 37a): a named section view cut
+      // from the front view, hatched on the SECTION layer/group.
+      const sheetPath = path.join(dir, "block-sheet.svg");
+      const sheet = await client.callTool({
+        name: "export_drawing_sheet",
+        arguments: {
+          path: model,
+          outputPath: sheetPath,
+          format: "svg",
+          views: ["front", "top"],
+          sections: [{ id: "A", label: "Section A", view: "front", origin: [0, 0, 1.5], normal: [0, 0, 1] }],
+        },
+      });
+      expect(sheet.isError, JSON.stringify(sheet.content)).not.toBe(true);
+      expect(fs.existsSync(sheetPath)).toBe(true);
+      expect(fs.readFileSync(sheetPath, "utf8")).toContain("SECTION");
+
+      const mesh = path.join(dir, "model.mdpa");      fs.writeFileSync(mesh, "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 3 4\nEnd Elements\n");
       const loaded = await client.callTool({ name: "load_model", arguments: { path: mesh } });
       expect(loaded.isError, JSON.stringify(loaded.content)).not.toBe(true);
       const generated = await client.callTool({ name: "generate_mesh", arguments: { path: mesh, options: { sizeMax: 0.5 } } });

@@ -95,9 +95,10 @@ import { finishOpen } from "./services/performance";
  *     `autoCreateStepLayerParts` under the `color()` guards (unedited STEP,
  *     empty Parts sidecar), while the file's PMI facts post as a display-only
  *     `stepPmi` list. The crinkle-cut tet data rides `meshingResult`.
- * NOT ported from cad 3.16.0: `edits.externalFrom` (the badge marking an append
- * another writer made) — it is only ever set by the edits watcher, which KKSS
- * does not have, and the field is optional for exactly that reason.
+ *   - `edits.externalFrom` (cad 3.16.0) IS carried: the document watcher's
+ *     sidecar-change reload posts it through `reloadFromDisk`/`postEdits`, so
+ *     the badge that marks another writer's append works without a cad-style
+ *     watcher inside this host (roadmap item 37g, closed).
  */
 import { app, dialog, ipcMain, shell, WebContentsView } from "electron";
 import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
@@ -4797,10 +4798,61 @@ export class CadHost {
 
     const format = formatPick.format;
     const name = path.basename(modelPath);
+    // cad 4.0.0's named section views (roadmap item 37a): one section per
+    // export through native picks — parent view, cutting-plane axis and
+    // offset. Sections cannot combine with a layer filter (the kernel
+    // refuses), so choosing one skips the layer pick below.
+    let sheetSections: Array<{ id: string; label: string; view: string; origin: [number, number, number]; normal: [number, number, number]; flip?: boolean }> | undefined;
+    const sectionPick = await showQuickPick(
+      [
+        { label: "No section views", description: "draw the four views uncut", section: false },
+        { label: "Add a section view…", description: "cut one parent view along a plane", section: true },
+      ],
+      { placeHolder: "Section views…" }
+    );
+    if (!sectionPick) return;
+    if (sectionPick.section) {
+      const parentPick = await showQuickPick(
+        (["front", "top", "right", "iso-ftr"] as const).map((view) => ({ label: view, view })),
+        { placeHolder: "Section parent view…" }
+      );
+      if (!parentPick) return;
+      const axisPick = await showQuickPick(
+        [
+          { label: "X plane (normal +X)", normal: [1, 0, 0] as [number, number, number] },
+          { label: "Y plane (normal +Y)", normal: [0, 1, 0] as [number, number, number] },
+          { label: "Z plane (normal +Z)", normal: [0, 0, 1] as [number, number, number] },
+        ],
+        { placeHolder: "Section plane…" }
+      );
+      if (!axisPick) return;
+      const offsetText = await showInputBox({
+        prompt: "Offset of the cutting plane along its normal, in model units (mm for STEP)",
+        value: "0",
+      });
+      if (offsetText === undefined) return;
+      const offset = Number(offsetText);
+      if (!Number.isFinite(offset)) {
+        this.post({ type: "error", message: `Section offset "${offsetText}" is not a number — export cancelled.` });
+        return;
+      }
+      const labelText = await showInputBox({ prompt: "Section label", value: "A" });
+      if (labelText === undefined) return;
+      const label = labelText.trim() || "A";
+      const [nx, ny, nz] = axisPick.normal;
+      sheetSections = [{
+        id: label.replace(/\s+/g, "-"),
+        label,
+        view: parentPick.view,
+        origin: [nx * offset, ny * offset, nz * offset],
+        normal: axisPick.normal,
+      }];
+      this.post({ type: "status", text: "Section views cannot combine with a layer filter — drawing unfiltered." });
+    }
     // Drawing sheets resolve the layer filter from the sheet form's layer
     // checkboxes upstream; KKSS's sheet flow has no such form, so offer the
     // same All/Visible/Named pick as the silhouette path.
-    const sheetLayerFilter = await this.pickLayersFilter(route);
+    const sheetLayerFilter = sheetSections ? undefined : await this.pickLayersFilter(route);
     if (sheetLayerFilter === null) return;
     // cad 3.28.0's hole callouts need the B-rep's cylindrical faces, so the
     // quick-pick is B-rep only (mesh sources keep the plain sheet path).
@@ -4846,6 +4898,7 @@ export class CadHost {
           projection: "first",
           annotations: this.currentAnnotations,
           ...(sheetLayerFilter ? { layerFilter: sheetLayerFilter } : {}),
+          ...(sheetSections ? { sections: sheetSections } : {}),
           ...(holePick?.holeCallouts ? { holeCallouts: true } : {}),
           title: name,
           date: new Date().toISOString().slice(0, 10),

@@ -742,6 +742,7 @@
   "Toolbar reloaded after a crash.": "Se volvió a cargar la barra de herramientas después de un fallo.",
   "Graphics context lost in a CAD view — the model on disk is unchanged.": "Contexto gráfico perdido en una vista CAD: el modelo en disco no ha cambiado.",
   "Restore view": "Restaurar vista",
+  "Report an Issue…": "Informar de un problema…",
   "Reuse SSH Sign-In": "Reutilizar el inicio de sesión SSH",
   "Sign in once in a remote shell (View ▸ New Remote Shell…) and batch ssh calls reuse that session through a short-lived control socket, so hosts needing a password work without KKSS ever seeing it. Not supported on Windows.": "Inicie sesión una vez en una terminal remota (Ver ▸ Nueva terminal remota…) y las llamadas ssh por lotes reutilizan esa sesión mediante un socket de control temporal, de modo que los hosts que requieren contraseña funcionan sin que KKSS la vea nunca. No compatible con Windows.",
   "Shared SSH Sessions": "Sesiones SSH compartidas",

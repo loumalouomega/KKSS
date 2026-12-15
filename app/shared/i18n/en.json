@@ -742,6 +742,7 @@
   "Toolbar reloaded after a crash.": "Toolbar reloaded after a crash.",
   "Graphics context lost in a CAD view — the model on disk is unchanged.": "Graphics context lost in a CAD view — the model on disk is unchanged.",
   "Restore view": "Restore view",
+  "Report an Issue…": "Report an Issue…",
   "Reuse SSH Sign-In": "Reuse SSH Sign-In",
   "Sign in once in a remote shell (View ▸ New Remote Shell…) and batch ssh calls reuse that session through a short-lived control socket, so hosts needing a password work without KKSS ever seeing it. Not supported on Windows.": "Sign in once in a remote shell (View ▸ New Remote Shell…) and batch ssh calls reuse that session through a short-lived control socket, so hosts needing a password work without KKSS ever seeing it. Not supported on Windows.",
   "Shared SSH Sessions": "Shared SSH Sessions",
