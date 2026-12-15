@@ -52,6 +52,7 @@ import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
+import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -1297,34 +1298,33 @@ function newTab(mode: Mode): void {
  * whatever wanted to discard the tab.
  */
 async function confirmDiscardTab(host: CadHost | MeshHost): Promise<boolean> {
-  if (!main || !host.isDirty()) return true;
-  const name = host.currentFile ? path.basename(host.currentFile) : t("this document");
-  const { response } = await dialog.showMessageBox(main.win, {
-    type: "warning",
-    message: t("Save changes to {0}?", {0: name}),
-    detail: host instanceof CadHost
-      ? t("Your edits are kept beside the file either way. Save also writes them into {0} itself.", {0: name})
-      : undefined,
-    buttons: [t("Save"), t("Don't Save"), t("Cancel")],
-    defaultId: 0,
-    cancelId: 2,
-  });
-  if (response === 2) return false;
-  // "Your edits are kept beside the file either way" has to be true the moment
-  // the dialog is answered, not 500 ms later: disposing a CAD tab clears its
-  // autosave timers, so flush them before Don't Save lets the tab go.
-  if (response === 1 && host instanceof CadHost) await host.flushSidecars();
-  if (response === 0) {
-    try {
-      // CadHost resolves false when the user declined the in-place
-      // confirmation; MeshHost has no such second prompt and resolves void.
-      if ((await host.saveDocument()) === false) return false;
-    } catch (err) {
-      toast("error", err instanceof Error ? err.message : String(err));
-      return false; // the write failed — keep the tab open, still dirty
-    }
-  }
-  return true;
+  return runConfirmDiscardTab({
+    hasMain: () => !!main,
+    isDirty: (h) => h.isDirty(),
+    isCad: (h) => h instanceof CadHost,
+    texts: () => ({
+      saveChanges: t("Save changes to {0}?"),
+      detail: t("Your edits are kept beside the file either way. Save also writes them into {0} itself."),
+      save: t("Save"),
+      dontSave: t("Don't Save"),
+      cancel: t("Cancel"),
+      thisDocument: t("this document"),
+    }),
+    showDialog: async ({ message, detail, buttons }) => {
+      const { response } = await dialog.showMessageBox(main!.win, {
+        type: "warning",
+        message,
+        detail,
+        buttons,
+        defaultId: 0,
+        cancelId: 2,
+      });
+      return response;
+    },
+    flushSidecars: (h) => (h as CadHost).flushSidecars(),
+    saveDocument: (h) => h.saveDocument(),
+    toastError: (message) => toast("error", message),
+  }, host);
 }
 
 /** ✕ on a tab. A dirty tab — mesh since 3.18.0, CAD while it holds an unbaked
@@ -1714,39 +1714,37 @@ async function confirmLargeOpen(resolved: string, mode: Mode): Promise<boolean> 
 }
 
 async function openFile(fsPath: string, forcedMode?: Mode, external = false): Promise<boolean> {
-  if (!main) return false;
-  const resolved = path.resolve(fsPath);
-  const mode = forcedMode ?? modeForFile(resolved, main.mode());
-  if (!mode) {
-    reportUnsupported(resolved);
-    return false;
-  }
-  if (!(await confirmLargeOpen(resolved, mode))) return false;
-  const tabId = ensureActiveTab(mode);
-  const hosts = mode === "cad" ? cadHosts : meshHosts;
-  const host = hosts.get(tabId);
-  const previous = host?.currentFile;
-  if (!host) return Promise.resolve(false);
-  pendingOpenHosts.add(host);
-  return replaceDocument(
-    () => !!main && !main.win.isDestroyed() && hosts.get(tabId) === host && host.currentFile === previous && (external || main.activeTabId(mode) === tabId),
-    () => confirmDiscardTab(host),
-    () => {
-      beginOpen(resolved);
-      host.openPath(resolved);
-      cloud?.trackIfStaged(resolved);
-      if (previous && !openInAnyTab(previous)) cloud?.untrackPath(previous);
-      // The sole user-open recents choke point; cancellation never records a file.
-      recentFiles.record(resolved, mode);
-      logMessage("info", mode, t("Opened {0}", { 0: path.basename(resolved) }));
-      main?.setActiveTab(mode, tabId);
-      setScreen(mode);
-      maybeSyncSharedLayers(resolved);
+  return runOpenFile({
+    hasMain: () => !!main,
+    modeFor: (resolved) => modeForFile(resolved, main!.mode()),
+    reportUnsupported: (resolved) => reportUnsupported(resolved),
+    confirmLarge: (resolved, mode) => confirmLargeOpen(resolved, mode),
+    activeTab: (mode) => {
+      const tabId = ensureActiveTab(mode);
+      const hosts = mode === "cad" ? cadHosts : meshHosts;
+      const host = hosts.get(tabId);
+      return host ? { tabId, host } : undefined;
     },
-  ).catch(error => {
-    toast("error", error instanceof Error ? error.message : String(error));
-    return false;
-  }).finally(() => pendingOpenHosts.delete(host));
+    markPending: (host) => pendingOpenHosts.add(host),
+    unmarkPending: (host) => pendingOpenHosts.delete(host),
+    isWindowAlive: () => !main!.win.isDestroyed(),
+    hostStillCurrent: (mode, tabId, host) => (mode === "cad" ? cadHosts : meshHosts).get(tabId) === host,
+    hostFile: (host) => host.currentFile,
+    activeTabMatches: (mode, tabId) => main!.activeTabId(mode) === tabId,
+    replaceDocument,
+    confirmDiscard: (host) => confirmDiscardTab(host),
+    beginOpen: (resolved) => beginOpen(resolved),
+    openPath: (host, resolved) => host.openPath(resolved),
+    trackIfStaged: (resolved) => cloud?.trackIfStaged(resolved),
+    untrackPath: (previous) => cloud?.untrackPath(previous),
+    isOpenAnywhere: (file) => openInAnyTab(file),
+    recordRecent: (resolved, mode) => recentFiles.record(resolved, mode),
+    logOpened: (mode, name) => logMessage("info", mode, t("Opened {0}", { 0: name })),
+    focusTab: (mode, tabId) => main?.setActiveTab(mode, tabId),
+    setScreen: (mode) => setScreen(mode),
+    syncSharedLayers: (resolved) => maybeSyncSharedLayers(resolved),
+    toastError: (message) => toast("error", message),
+  }, { fsPath, forcedMode, external });
 }
 
 /** Switches screens and keeps the shell's active-screen highlight in sync.
