@@ -55,6 +55,7 @@ import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCyc
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runCreateTab, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runRestoreSession } from "./services/sessionRestore";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -1783,90 +1784,49 @@ function setScreen(screen: Screen): void {
  * before configureNotifications().
  */
 function restoreSession(hasLaunchFile: boolean): boolean {
-  if (!main || !restoreEnabled()) return false;
-  // Missing files are dropped BEFORE anything opens. Both hosts' openPath() is
-  // synchronous and never stats the file — it titles the tab and reloads the
-  // view — so a vanished path would otherwise become a ghost tab whose error
-  // only ever appears as an in-pane banner, never a toast.
-  const loaded = loadSession();
-  if (!loaded) return false;
-  const { missing } = loaded;
-  const state = loaded;
-  const fills: PendingCloudTab<CloudRef>[] = [];
-
-  restoring = true;
-  try {
-    for (const mode of ["cad", "mesh"] as Mode[]) {
-      const { slots, activeFile } = state[mode];
-      if (slots.length === 0) continue;
-      // The blank starter tab this mode was seeded with; without closing it,
-      // every launch would leave a leading empty tab behind.
-      const starter = main.activeTabId(mode);
-      const hosts = mode === "cad" ? cadHosts : meshHosts;
-      let focusId: string | undefined;
-      for (const { path: file, ref: saved } of slots) {
-        const tab = createTab(mode);
-        if (saved && cloud) {
-          // An evicted cloud document: keep its slot now, fill it once the
-          // download lands (restoreCloudTabs). Restore itself stays synchronous.
-          const ref: CloudRef = { ...saved, provider: saved.provider as ProviderId };
-          pendingCloudTabs.set(tab.id, { mode, path: file, ref });
-          fills.push({ tabId: tab.id, path: file, ref });
-        } else if (saved) {
-          // No cloud layer to fetch it with: same outcome as before — dropped.
-          void closeTab(mode, tab.id);
-          continue;
-        } else {
-          // openPath, not openFile: the mode is already known (re-routing a
-          // restored .stl through modeForFile could flip it), tabs must be
-          // appended rather than replaced, and a restore is not a user open, so
-          // it must not touch the recents list.
-          hosts.get(tab.id)?.openPath(file);
-          // Restore bypasses stage()/stagedPath(), the only other places a staging
-          // directory starts being watched — without this a restored cloud tab
-          // would show the ☁ mark and silently never upload an edit again.
-          cloud?.trackIfStaged(file);
-        }
-        if (file === activeFile) focusId = tab.id;
-      }
-      if (starter) void closeTab(mode, starter);
-      if (focusId) main.setActiveTab(mode, focusId);
-      syncTabs(mode);
-    }
-
-    // A launch-time file wins and takes the screen (see the deferred open).
-    if (!hasLaunchFile) setScreen(state.screen);
-
-    // These are toggles with no setVisible(bool), hence the guards.
-    if (state.terminal && !main.terminalVisible()) toggleTerminal();
-    if (state.chat && !main.chatVisible()) toggleChat();
-    if (state.jobs && !main.jobsVisible()) toggleJobs();
-    if (state.study && !main.studyVisible()) toggleStudy();
-    if (state.project && !main.projectVisible()) toggleProject();
-    // Both panels focus themselves when shown, so the document the user was
-    // last working in gets the focus back.
-    if (!hasLaunchFile && (state.screen === "cad" || state.screen === "mesh")) {
-      const activeId = main.activeTabId(state.screen);
-      const tab = activeId ? main.tabs(state.screen).find((t) => t.id === activeId) : undefined;
+  return runRestoreSession<CloudRef>({
+    hasMain: () => !!main,
+    restoreEnabled: () => restoreEnabled(),
+    loadPlan: () => loadSession(),
+    setRestoring: (value) => { restoring = value; },
+    starterTabId: (mode) => main!.activeTabId(mode),
+    createTab: (mode) => createTab(mode),
+    hasCloudLayer: () => !!cloud,
+    rememberPendingCloud: (tabId, entry) => pendingCloudTabs.set(tabId, entry),
+    closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
+    openPathFor: (mode, tabId, file) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(file),
+    trackIfStaged: (file) => cloud?.trackIfStaged(file),
+    setActiveTab: (mode, tabId) => main!.setActiveTab(mode, tabId),
+    syncTabs: (mode) => syncTabs(mode),
+    setScreen: (screen) => setScreen(screen as never),
+    panelVisible: (kind) =>
+      kind === "terminal" ? main!.terminalVisible()
+      : kind === "chat" ? main!.chatVisible()
+      : kind === "jobs" ? main!.jobsVisible()
+      : kind === "study" ? main!.studyVisible()
+      : main!.projectVisible(),
+    togglePanel: (kind) => {
+      if (kind === "terminal") toggleTerminal();
+      else if (kind === "chat") toggleChat();
+      else if (kind === "jobs") toggleJobs();
+      else if (kind === "study") toggleStudy();
+      else toggleProject();
+    },
+    focusActiveTabView: (screen) => {
+      const activeId = main!.activeTabId(screen);
+      const tab = activeId ? main!.tabs(screen).find((t) => t.id === activeId) : undefined;
       tab?.view.webContents.focus();
-    }
-  } finally {
-    restoring = false;
-  }
-
-  if (missing > 0) {
-    // The shell page may still be mid-first-load at this point in the launch,
-    // and toast() silently drops anything sent before it is up.
-    shellToast(
+    },
+    toastMissing: (count) => shellToast(
       "warning",
-      missing === 1
+      count === 1
         ? t("Restored your last session — 1 file could not be found.")
-        : t("Restored your last session — {0} files could not be found.", {0: String(missing)})
-    );
-  }
-  if (fills.length) whenShellUp(() => void restoreCloudTabs(fills));
-  saveSessionSoon();
-  return true;
+        : t("Restored your last session — {0} files could not be found.", { 0: String(count) })
+    ),
+    whenShellUp: (run) => whenShellUp(run),
+    scheduleCloudFills: (fills) => { void restoreCloudTabs(fills); },
+    saveSessionSoon: () => saveSessionSoon(),
+  }, { hasLaunchFile });
 }
 
 /** Runs `run` once the shell page can show toasts: now, or on its next shellReady. */
