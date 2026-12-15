@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { documentReplacementQueue } from "../app/main/services/documentReplacement";
-import { runConfirmDiscardTab, runOpenFile, runReportUnsupported, type ReportUnsupportedDeps, type RunOpenFileDeps } from "../app/main/services/openPipeline";
+import { runConfirmDiscardTab, runExampleRequest, runLaunchFile, runOpenFile, runReportUnsupported, type ExampleRequestDeps, type LaunchFileDeps, type ReportUnsupportedDeps, type RunOpenFileDeps } from "../app/main/services/openPipeline";
 
 interface FakeHost {
   currentFile?: string;
@@ -175,6 +175,62 @@ describe("runConfirmDiscardTab", () => {
     const { base, events } = fakeDiscardDeps();
     await runConfirmDiscardTab(base as never, {});
     expect(events[0]).toContain("Save changes to this document?");
+  });
+});
+
+describe("runLaunchFile + runExampleRequest", () => {
+  function fakeLaunchDeps(over: Partial<LaunchFileDeps> = {}) {
+    const events: string[] = [];
+    const deps: LaunchFileDeps = {
+      modeFor: (f) => (f.endsWith(".xyz") ? undefined : "mesh"),
+      hostBusy: () => false,
+      createTab: (m) => { events.push(`tab:${m}`); },
+      openExternal: (f, m) => { events.push(`open:${m}:${f}`); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("busy focused tab gets a fresh tab first; idle host opens in place; unroutable dropped", () => {
+    const busy = fakeLaunchDeps({ hostBusy: () => true });
+    runLaunchFile(busy.deps, "/m/a.vtk");
+    expect(busy.events).toEqual(["tab:mesh", "open:mesh:/m/a.vtk"]);
+
+    const idle = fakeLaunchDeps();
+    runLaunchFile(idle.deps, "/m/a.vtk");
+    expect(idle.events).toEqual(["open:mesh:/m/a.vtk"]);
+
+    const unroutable = fakeLaunchDeps();
+    runLaunchFile(unroutable.deps, "/m/a.xyz");
+    expect(unroutable.events).toEqual([]);
+  });
+
+  function fakeExampleDeps(over: Partial<ExampleRequestDeps> = {}) {
+    const events: string[] = [];
+    const deps: ExampleRequestDeps = {
+      isExampleId: (id) => id.startsWith("known"),
+      knownIdsText: () => "known-a, known-b",
+      logUnknown: (id, known) => { events.push(`log:${id}:${known}`); },
+      toastUnknown: (id, known) => { events.push(`toast:${id}:${known}`); },
+      freshRoot: (id) => `/docs/fresh/${id}`,
+      openExample: (id, into) => { events.push(`open:${id}:${into ?? "-"}`); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("unknown ids refuse by name with the known list, nothing opens", () => {
+    const { deps, events } = fakeExampleDeps();
+    runExampleRequest(deps, { id: "bogus", source: "cli" });
+    expect(events).toEqual(["log:bogus:known-a, known-b", "toast:bogus:known-a, known-b"]);
+  });
+
+  it("link launches leave into undefined (the picker decides); cli launches get a fresh root", () => {
+    const { deps, events } = fakeExampleDeps();
+    runExampleRequest(deps, { id: "known-a", source: "link" });
+    runExampleRequest(deps, { id: "known-b", source: "cli" });
+    runExampleRequest(deps, { id: "known-a", source: "cli", into: "/chosen" });
+    expect(events).toEqual(["open:known-a:-", "open:known-b:/docs/fresh/known-b", "open:known-a:/chosen"]);
   });
 });
 

@@ -8,6 +8,7 @@
  */
 import * as path from "node:path";
 import { unsupportedSuffix } from "../router";
+import type { ExampleRequest } from "../exampleLaunch";
 
 export type OpenMode = "cad" | "mesh";
 
@@ -181,4 +182,53 @@ export function runReportUnsupported(deps: ReportUnsupportedDeps, files: readonl
   let text = suffix ? texts.withSuffix(name, suffix) : texts.noExtension(name);
   if (named.length > 1) text += " " + texts.alsoSkipped(named.length - 1);
   deps.toastWarning(text, texts.supportedFormats, () => deps.openFormatsGuide());
+}
+
+/** Effects of one external launch file, injected. */
+export interface LaunchFileDeps {
+  modeFor: (file: string) => OpenMode | undefined;
+  hostBusy: (mode: OpenMode) => boolean;
+  createTab: (mode: OpenMode) => void;
+  openExternal: (file: string, mode: OpenMode) => void;
+}
+
+/**
+ * One external launch file (extracted from index.ts's launchQueue wiring):
+ * unroutable files are dropped silently here (startupUnsupported already
+ * reported them); a busy focused tab (holding a document or awaiting an
+ * open) gets a fresh tab first so restored/active work is preserved;
+ * the file then opens through the external reserve-a-tab path.
+ */
+export function runLaunchFile(deps: LaunchFileDeps, file: string): void {
+  const mode = deps.modeFor(file);
+  if (!mode) return;
+  if (deps.hostBusy(mode)) deps.createTab(mode);
+  deps.openExternal(file, mode);
+}
+
+/** Effects of one example launch request, injected. */
+export interface ExampleRequestDeps {
+  isExampleId: (id: string) => boolean;
+  knownIdsText: () => string;
+  logUnknown: (id: string, known: string) => void;
+  toastUnknown: (id: string, known: string) => void;
+  freshRoot: (id: string) => string;
+  openExample: (id: string, into: string | undefined) => void;
+}
+
+/**
+ * One example launch request (extracted from index.ts's exampleQueue
+ * wiring): unknown ids refuse by name with the known list; a link always
+ * asks for the folder (into stays undefined, the picker decides), a
+ * command-line launch without --into gets a fresh folder.
+ */
+export function runExampleRequest(deps: ExampleRequestDeps, request: ExampleRequest): void {
+  if (!deps.isExampleId(request.id)) {
+    const known = deps.knownIdsText();
+    deps.logUnknown(request.id, known);
+    deps.toastUnknown(request.id, known);
+    return;
+  }
+  const into = request.into ?? (request.source === "cli" ? deps.freshRoot(request.id) : undefined);
+  deps.openExample(request.id, into);
 }

@@ -53,7 +53,7 @@ import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
-import { runConfirmDiscardTab, runOpenFile, runReportUnsupported } from "./services/openPipeline";
+import { runConfirmDiscardTab, runExampleRequest, runLaunchFile, runOpenFile, runReportUnsupported } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
@@ -2813,22 +2813,28 @@ app.whenReady().then(() => {
     if (recoveryListed.size > 0) toast("warning", t("Unsaved work from an interrupted session was found."), { label: t("Review"), run: () => setScreen("home") });
   }).catch(error => console.error("Recovery scan failed", error));
   exampleQueue.ready(request => {
-    if (!isExampleId(request.id)) {
-      const known = EXAMPLES.map(e => e.id).join(", ");
-      console.error(`Unknown example "${request.id}". Known examples: ${known}.`);
-      toast("error", t("Unknown example {0}. Known examples: {1}.", { 0: request.id, 1: known }));
-      return;
-    }
-    const into = request.into ?? (request.source === "cli" ? freshExampleRoot(app.getPath("documents"), request.id) : undefined);
-    void openExample(request.id, __dirname, p => openFile(p), into);
+    runExampleRequest({
+      isExampleId: (id) => isExampleId(id),
+      knownIdsText: () => EXAMPLES.map(e => e.id).join(", "),
+      logUnknown: (id, known) => console.error(`Unknown example "${id}". Known examples: ${known}.`),
+      toastUnknown: (id, known) => toast("error", t("Unknown example {0}. Known examples: {1}.", { 0: id, 1: known })),
+      freshRoot: (id) => freshExampleRoot(app.getPath("documents"), id),
+      openExample: (id, into) => { void openExample(id, __dirname, p => openFile(p), into); },
+    }, request);
   });
+
   launchQueue.ready(file => {
-    const mode = modeForFile(file, main!.mode());
-    if (!mode) return;
-    const host = mode === "cad" ? activeCadHost() : activeMeshHost();
-    if (host && (host.currentFile || pendingOpenHosts.has(host))) createTab(mode);
-    void openFile(file, mode, true);
+    runLaunchFile({
+      modeFor: (f) => modeForFile(f, main!.mode()),
+      hostBusy: (mode) => {
+        const host = mode === "cad" ? activeCadHost() : activeMeshHost();
+        return !!host && (!!host.currentFile || pendingOpenHosts.has(host));
+      },
+      createTab: (mode) => { createTab(mode); },
+      openExternal: (f, mode) => { void openFile(f, mode, true); },
+    }, file);
   });
+
 });
 
 let headlessStopping = false;
