@@ -1407,6 +1407,12 @@ def _halve_velocity(points, cells, fields):
             row[i] *= 0.5
 
 
+def _sixteenth_velocity(points, cells, fields):
+    for row in fields['VELOCITY']:
+        for i in range(3):
+            row[i] /= 16.0
+
+
 def _lift_outlet_pressure(points, cells, fields):
     xmax = max(xyz[0] for xyz in points)
     for xyz, row in zip(points, fields['PRESSURE']):
@@ -1417,8 +1423,7 @@ def _lift_outlet_pressure(points, cells, fields):
 # case -> (what is wrong with the data, the check that must catch it, perturbation). Post-processing controls: each one
 # proves the named check fails on wrong data. Solver-side controls (coarse mesh, dropped condition, one iteration) need a re-solve
 # and are not run here; eigen cases read only the solver log (no field data to perturb), the coupled two-domain
-# cases (fsi/cosim/mok) and two-fluids have none yet, and wind-tunnel is registered only once verify_selftest.py
-# grows a synthetic fixture satisfying its clean checks (sphere stations plus flux cells).
+# cases (fsi/cosim/mok) and two-fluids have none yet.
 NEGATIVE_CONTROLS = {
     'structural': ('displacement three times too large', 'beam_displacement_relative_error', _scale_displacement),
     'thermal': ('one node 10 mK off the linear profile', 'linear_temperature_error_K', _warm_one_node),
@@ -1429,6 +1434,7 @@ NEGATIVE_CONTROLS = {
     'conjugate-channel': ('fluid temperatures cooled 20 K (interface heat lost)', 'fluid_temperature_undershoot_K', _cool_fluid),
     'shake-table': ('displacement amplified threefold at every frequency', 'amplification_ratio_error', _scale_displacement),
     'rans': ('velocity halved everywhere (inlet condition effectively dropped)', 'inlet_velocity_error_m_per_s', _halve_velocity),
+    'wind-tunnel': ('velocity scaled to 1/16 everywhere (wall gradient lost)', 'wall_y_plus_ratio_minimum', _sixteenth_velocity),
 }
 
 

@@ -211,8 +211,57 @@ def rans(root):
     return d
 
 
+def wind_tunnel(root):
+    d = case_dir(root, 'wind-tunnel')
+    radius, speed, density, viscosity = 0.4, 10.0, 1.204, 1.825e-05
+    nu = viscosity / density
+    planned_yplus = 110.14209063383704
+    (d / 'recipe.json').write_text(json.dumps({
+        'plan': {'body': {'size': [0.8, 0.8, 0.8], 'frontalArea': 0.50209},
+                 'flow': {'speed': speed, 'density': density, 'viscosity': viscosity}},
+        'report': {'firstLayer': {'yPlus': planned_yplus}}}))
+    # Fibonacci sphere (wall stations) plus a 1.02x shell (the nearest
+    # interior row the y+ reconstruction reads), then a coarse box grid for
+    # the far field; inlet/outlet planes are triangulated box faces, which
+    # is all _face_flux reads from the cells.
+    dirs = []
+    for k in range(800):
+        z = 1 - 2 * (k + 0.5) / 800
+        r = math.sqrt(max(0.0, 1 - z * z))
+        th = k * 2.399963
+        dirs.append((r * math.cos(th), r * math.sin(th), z))
+    pts = [[radius * a, radius * b, radius * c] for a, b, c in dirs]
+    pts += [[1.02 * radius * a, 1.02 * radius * b, 1.02 * radius * c] for a, b, c in dirs]
+    shell_h = 0.02 * radius
+    shell_speed = planned_yplus ** 2 * nu / shell_h
+    velocity = [[0.0, 0.0, 0.0] for _ in dirs] + [[shell_speed, 0.0, 0.0] for _ in dirs]
+    xs = [-2.0 + 0.5 * i for i in range(9)]
+    ys = [-1.0 + 0.5 * i for i in range(5)]
+    box_index = {}
+    for x in xs:
+        for y in ys:
+            for z in ys:
+                box_index[(x, y, z)] = len(pts)
+                pts.append([x, y, z])
+                velocity.append([speed, 0.0, 0.0])
+    cells = []
+    for x in (xs[0], xs[-1]):
+        for i in range(len(ys) - 1):
+            for j in range(len(ys) - 1):
+                a = box_index[(x, ys[i], ys[j])]
+                b = box_index[(x, ys[i + 1], ys[j])]
+                c = box_index[(x, ys[i + 1], ys[j + 1])]
+                e = box_index[(x, ys[i], ys[j + 1])]
+                cells += [[a, b, c], [a, c, e]]
+    fields = {'VELOCITY': velocity, 'PRESSURE': [[0.0] for _ in pts],
+              'TURBULENT_KINETIC_ENERGY': [[0.01] for _ in pts], 'TURBULENT_VISCOSITY': [[0.001] for _ in pts]}
+    write_vtk(d / 'vtk_output' / 'W_0_1.vtk', pts, cells, fields)
+    (d / 'FluidModelPart_drag.dat').write_text(''.join(f'{0.1 * (i + 1)} 30.0 0.0 0.0\n' for i in range(10)))
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
