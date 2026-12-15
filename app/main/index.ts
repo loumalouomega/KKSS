@@ -50,6 +50,8 @@ import { cadViewerRows } from "./services/viewerShortcuts";
 import { runQuitTeardown, shouldHoldQuit } from "./services/quitTeardown";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
 import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
+import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
+import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -609,12 +611,7 @@ function stepUiZoom(dir: number): void {
   if (!main) return;
   const presets = ZOOM_PRESETS as readonly number[];
   // Nearest current preset, so stepping is stable even after a clamp.
-  let i = 0;
-  for (let k = 1; k < presets.length; k++) {
-    if (Math.abs(presets[k] - main.zoom()) < Math.abs(presets[i] - main.zoom())) i = k;
-  }
-  const next = Math.min(presets.length - 1, Math.max(0, i + dir));
-  setUiZoom(presets[next]);
+  setUiZoom(presets[steppedPresetIndex(presets, main.zoom(), dir)]);
 }
 
 /** The CadHost/MeshHost backing whichever tab is currently focused for `mode`. */
@@ -748,10 +745,6 @@ function reportUnsupported(...files: (string | undefined)[]): void {
   });
 }
 
-function viewKey(ref: ViewRef): string {
-  return ref.kind === "tab" ? `tab:${ref.mode}:${ref.tabId}` : ref.kind;
-}
-
 /** A **Show** button for a view-related toast: focuses the tab (or screen) the toast is about.
  *  Undefined when there is nothing to focus (the tab is gone, or the view has no screen of its own). */
 function showViewAction(ref: ViewRef): ToastAction | undefined {
@@ -777,10 +770,6 @@ function showViewAction(ref: ViewRef): ToastAction | undefined {
   return undefined;
 }
 
-function viewLabel(ref: ViewRef): string {
-  return ref.kind === "tab" ? (ref.mode === "cad" ? "CAD viewer" : "Mesh viewer") : `${ref.kind} view`;
-}
-
 /**
  * A view that stays unresponsive gets a Wait / Reload prompt — never an
  * automatic reload (see `unresponsiveGuard.ts` and the `windows.ts` note: a
@@ -796,7 +785,7 @@ const unresponsiveGuard = new UnresponsiveGuard<ViewRef>({
   },
   clearTimer: (handle) => clearTimeout(handle as NodeJS.Timeout),
   prompt: promptUnresponsive,
-  reload: (ref) => recoverView({ ...ref, reason: "unresponsive" }, viewLabel(ref), true),
+  reload: (ref) => recoverView({ ...ref, reason: "unresponsive" }, crashViewLabel(ref), true),
 });
 
 async function promptUnresponsive(ref: ViewRef, info: { attempt: number; signal: AbortSignal }): Promise<UnresponsiveAnswer> {
@@ -819,21 +808,21 @@ async function promptUnresponsive(ref: ViewRef, info: { attempt: number; signal:
   }
   const { response } = await dialog.showMessageBox(main.win, {
     type: "warning",
-    message: t("The {0} is not responding.", {0: viewLabel(ref)}),
+    message: t("The {0} is not responding.", {0: crashViewLabel(ref)}),
     detail: [t("It may only be busy with a large file. Wait gives it more time; Reload restarts this view."), detail].filter(Boolean).join("\n\n"),
     buttons: [t("Wait"), t("Reload")],
     defaultId: 0,
     cancelId: 0,
     signal: info.signal,
   });
-  eventLog.event("unresponsive-answer", viewKey(ref), response === 1 ? "reload" : "wait");
+  eventLog.event("unresponsive-answer", viewKeyOf(ref), response === 1 ? "reload" : "wait");
   return response === 1 ? "reload" : "wait";
 }
 
 function onViewCrash(crash: ViewCrash): void {
-  eventLog.event("crash", viewKey(crash), crash.reason);
+  eventLog.event("crash", viewKeyOf(crash), crash.reason);
   if (quitting || !main) return;
-  const key = viewKey(crash);
+  const key = viewKeyOf(crash);
   const now = Date.now();
   const count = nextRecoveryCount(recoveries.get(key), now);
   recoveries.set(key, { count, last: now });
@@ -854,16 +843,17 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
     const { mode, tabId } = crash;
     if (!mode || !tabId) return;
     const host = mode === "cad" ? cadHosts.get(tabId) : meshHosts.get(tabId);
-    if (!host) return; // the tab was closed on the way here
-    const file = host.currentFile;
-    if (file) {
+    const file = host?.currentFile;
+    const action = crashRecoveryAction(crash, host !== undefined, file !== undefined);
+    if (action === "none") return; // the tab was closed on the way here
+    if (action === "replay-file") {
       // openPath() reloads the view itself, and its disposeSession() is what
       // rejects the pending promises a crash would otherwise leak forever —
       // so never also call reloadView here, or the two reloads race.
-      host.openPath(file);
+      host!.openPath(file!);
       toast("warning", userInitiated
-        ? t("{0} reloaded — {1}.", {0: label, 1: path.basename(file)})
-        : t("{0} crashed — reloaded {1}.", {0: label, 1: path.basename(file)}), showViewAction(crash));
+        ? t("{0} reloaded — {1}.", {0: label, 1: path.basename(file!)})
+        : t("{0} crashed — reloaded {1}.", {0: label, 1: path.basename(file!)}), showViewAction(crash));
     } else {
       main.reloadView(crash);
       toast("warning", userInitiated ? t("{0} reloaded.", {0: label}) : t("{0} crashed — reloaded.", {0: label}), showViewAction(crash));
@@ -1120,7 +1110,7 @@ const cadHostHooks = {
       label: t("Restore view"),
       run: () => {
         lastViewRestoreAt = new Date().toISOString();
-        recoverView({ ...ref, reason: "webgl-context-lost" }, viewLabel(ref), true);
+        recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true);
       },
     });
   },
@@ -1187,7 +1177,7 @@ const meshHostHooks = (tabId: string) => ({
       label: t("Restore view"),
       run: () => {
         lastViewRestoreAt = new Date().toISOString();
-        recoverView({ ...ref, reason: "webgl-context-lost" }, viewLabel(ref), true);
+        recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true);
       },
     });
   },
@@ -1351,7 +1341,7 @@ async function closeTab(mode: Mode, tabId: string): Promise<void> {
   pendingCloudTabs.delete(tabId);
   docWatcherTabs.delete(tabId);
   docWatcher.unwatchTab(tabId);
-  unresponsiveGuard.responsive(viewKey({ kind: "tab", mode, tabId })); // a closed tab has nothing to ask about
+  unresponsiveGuard.responsive(viewKeyOf({ kind: "tab", mode, tabId })); // a closed tab has nothing to ask about
   main.closeTab(mode, tabId);
   // Stop watching the staging directory once no tab holds the document any
   // more. A pending upload still finishes — closing a tab must not discard a
@@ -1372,10 +1362,10 @@ function cycleTab(dir: 1 | -1): void {
   const mode = main.mode();
   if (main.screen() !== mode) return;
   const tabs = main.tabs(mode);
-  if (tabs.length < 2) return;
   const active = main.activeTabId(mode);
   const index = tabs.findIndex((t) => t.id === active);
-  const next = tabs[(index + dir + tabs.length) % tabs.length];
+  const nextIndex = cycleTabIndex(index, dir, tabs.length);
+  const next = nextIndex !== undefined ? tabs[nextIndex] : undefined;
   if (next) selectTab(mode, next.id);
 }
 
@@ -1384,7 +1374,9 @@ function goToTab(index: number): void {
   if (!main) return;
   const mode = main.mode();
   if (main.screen() !== mode) return;
-  const tab = main.tabs(mode)[index];
+  const tabs = main.tabs(mode);
+  const at = tabIndexAt(index, tabs.length);
+  const tab = at !== undefined ? tabs[at] : undefined;
   if (tab) selectTab(mode, tab.id);
 }
 
@@ -2192,8 +2184,8 @@ app.whenReady().then(() => {
   recovery = new RecoveryService(path.join(app.getPath("userData"), "recovery"));
   main = createMainWindow(__dirname, stateStore.get<number>(UI_ZOOM_KEY, DEFAULT_ZOOM) ?? DEFAULT_ZOOM, {
     onViewCrash,
-    onViewUnresponsive: (ref) => { eventLog.event("unresponsive", viewKey(ref)); if (!quitting) unresponsiveGuard.unresponsive(viewKey(ref), ref); },
-    onViewResponsive: (ref) => { eventLog.event("responsive", viewKey(ref)); unresponsiveGuard.responsive(viewKey(ref)); },
+    onViewUnresponsive: (ref) => { eventLog.event("unresponsive", viewKeyOf(ref)); if (!quitting) unresponsiveGuard.unresponsive(viewKeyOf(ref), ref); },
+    onViewResponsive: (ref) => { eventLog.event("responsive", viewKeyOf(ref)); unresponsiveGuard.responsive(viewKeyOf(ref)); },
     // The Edit menu's Undo/Redo describe the focused surface (labels, disabled
     // states), and the Electron menu is static once built — every focus move
     // re-resolves the state and rebuilds only when it differs.
