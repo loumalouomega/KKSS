@@ -627,11 +627,12 @@ export function sheetSectionOf(args: {
 }): SheetSectionSpec[] {
   const label = sectionLabelOf(args.labelText);
   const [nx, ny, nz] = args.normal;
+  const at = (n: number): number => (n * args.offset === 0 ? 0 : n * args.offset);
   return [{
     id: label.replace(/\s+/g, "-"),
     label,
     view: args.view,
-    origin: [nx * args.offset, ny * args.offset, nz * args.offset],
+    origin: [at(nx), at(ny), at(nz)],
     normal: args.normal,
   }];
 }
@@ -852,6 +853,53 @@ export function drawingSheetOptionsOf(args: {
 /** The drawing-sheet completion status line. */
 export function drawingSheetStatusText(result: { views: readonly unknown[]; scaleLabel: string }): string {
   return `Drawing sheet: ${result.views.length} views at ${result.scaleLabel}`;
+}
+
+/** Silhouette source gate: OCCT and comparable meshes pass; others refuse. */
+export function silhouetteRefusal(route: FileRoute, format: "svg" | "dxf"): string | null {
+  if (route.strategy === "occt" || COMPARABLE_MESH_FORMATS.has(route.format)) return null;
+  return route.strategy === "three"
+    ? displayOnlyMeshMessage(route.format, `a ${format.toUpperCase()} silhouette export`)
+    : `Silhouette ${format.toUpperCase()} export requires a STEP/IGES/BREP/CSG/SCAD or STL/OBJ/PLY/glTF source.`;
+}
+
+export interface SilhouetteViewChoice {
+  label: string;
+  description?: string;
+  direction: [number, number, number];
+  up?: [number, number, number];
+}
+
+/**
+ * Silhouette view quick-pick rows: the current camera first (when the
+ * document has view state), then cad's named views capitalised with their
+ * direction as the description.
+ */
+export function silhouetteViewChoices(
+  currentViewState: { viewDirection: [number, number, number]; cameraUp: [number, number, number] } | undefined,
+): SilhouetteViewChoice[] {
+  const choices: SilhouetteViewChoice[] = [];
+  if (currentViewState) {
+    choices.push({
+      label: "Current view",
+      description: "as shown in the 3D view",
+      direction: currentViewState.viewDirection,
+      up: currentViewState.cameraUp,
+    });
+  }
+  for (const [name, view] of Object.entries(SVG_VIEWS)) {
+    choices.push({
+      label: name.charAt(0) + name.slice(1).toLowerCase(),
+      description: `[${view.direction.join(", ")}]`,
+      ...view,
+    });
+  }
+  return choices;
+}
+
+/** The silhouette payload for the chosen format (DXF falls back to SVG). */
+export function silhouetteContentOf(result: { svg: string; dxf?: string }, format: "svg" | "dxf"): string {
+  return format === "dxf" ? (result.dxf ?? result.svg) : result.svg;
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

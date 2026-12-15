@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { FIT_TO_CAD_LEVELS } from "../cad/src/fitToCadLevels";
@@ -674,6 +674,31 @@ describe("drawingSheetOptionsOf / status", () => {
 
   it("renders the completion status from the result", () => {
     expect(drawingSheetStatusText({ views: [{}, {}, {}, {}], scaleLabel: "1:2" })).toBe("Drawing sheet: 4 views at 1:2");
+  });
+});
+
+describe("silhouette gate, choices and content", () => {
+  it("refuses display-only by name and other non-OCCT/comparable generically, per format", () => {
+    expect(silhouetteRefusal(routeFile("a.step")!, "svg")).toBeNull();
+    expect(silhouetteRefusal(routeFile("a.stl")!, "dxf")).toBeNull();
+    expect(silhouetteRefusal(routeFile("a.3mf")!, "svg")).toMatch(/SVG silhouette|3MF|display/i);
+    expect(silhouetteRefusal(routeFile("a.vtk")!, "dxf")).toContain("Silhouette DXF export requires");
+  });
+
+  it("leads with the current view when view state exists, then cad's named views", () => {
+    const withState = silhouetteViewChoices({ viewDirection: [0, 0, -1], cameraUp: [0, 1, 0] });
+    expect(withState[0]).toEqual({ label: "Current view", description: "as shown in the 3D view", direction: [0, 0, -1], up: [0, 1, 0] });
+    expect(withState.slice(1).map((c) => c.label)).toEqual(Object.keys(SVG_VIEWS).map((n) => n.charAt(0) + n.slice(1).toLowerCase()));
+    for (const c of withState.slice(1)) expect(c.description).toMatch(/^\[.*\]$/);
+    const without = silhouetteViewChoices(undefined);
+    expect(without[0].label).toBe("Front");
+    expect(without).toHaveLength(Object.keys(SVG_VIEWS).length);
+  });
+
+  it("picks dxf content with svg fallback, svg always for svg", () => {
+    expect(silhouetteContentOf({ svg: "S", dxf: "D" }, "dxf")).toBe("D");
+    expect(silhouetteContentOf({ svg: "S" }, "dxf")).toBe("S");
+    expect(silhouetteContentOf({ svg: "S", dxf: "D" }, "svg")).toBe("S");
   });
 });
 
