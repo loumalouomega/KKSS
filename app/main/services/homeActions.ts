@@ -5,8 +5,10 @@
  * effect injected; index.ts wires dialogs, services and sends.
  */
 import * as path from "node:path";
-import type { HomeToWebview } from "../ipc";
+import type { HomeToWebview, RecoveryInfo } from "../ipc";
 import { toolResultText } from "./ipcDispatch";
+import { classifyRestore, type ListedRecovery, type SourceStat } from "./recoveryCore";
+import { abbreviateHome, rootLabel } from "./projectRootCore";
 
 /** Effects of the New Simulation wizard, injected. */
 export interface WizardStartDeps {
@@ -157,4 +159,125 @@ export function homeRecentEntries(
     label: entry.cloud ? entry.cloud.name : deps.labelOf(entry),
     description: deps.descriptionOf(entry),
   }));
+}
+
+/** The opaque Home-facing key for one listed recovery entry (re-validated on every action). */
+export function recoveryKeyOf(item: ListedRecovery): string {
+  return `${path.basename(item.directory)}/${item.entry.id}`;
+}
+
+/** One listed entry as Home renders it, verdict classified against the live source stat. */
+export function recoveryInfoOf(item: ListedRecovery, stat: SourceStat | null): RecoveryInfo {
+  const { entry } = item;
+  return {
+    key: recoveryKeyOf(item),
+    kind: entry.kind,
+    name: entry.originalPath ? path.basename(entry.originalPath) : "",
+    path: entry.originalPath,
+    savedAt: entry.savedAt,
+    ...(entry.task ? { task: entry.task } : {}),
+    verdict: classifyRestore(entry, stat),
+  };
+}
+
+/** Effects of pushing/discarding recovery listings, injected. */
+export interface PushRecoveryDeps {
+  hasRecovery: () => boolean;
+  hasMain: () => boolean;
+  list: () => Promise<ListedRecovery[]>;
+  clearListed: () => void;
+  rememberListed: (key: string, item: ListedRecovery) => void;
+  statOf: (path: string) => Promise<SourceStat | null>;
+  sendHome: (message: HomeToWebview) => void;
+}
+
+/**
+ * Offer interrupted-session entries on Home (extracted from index.ts's
+ * pushRecovery): nothing is applied — an entry stays until the user
+ * restores or discards it, so declining today does not cost the work
+ * tomorrow. Keys are opaque and re-validated on every action.
+ */
+export async function runPushRecovery(deps: PushRecoveryDeps): Promise<void> {
+  if (!deps.hasRecovery() || !deps.hasMain()) return;
+  const listed = await deps.list();
+  deps.clearListed();
+  const entries: RecoveryInfo[] = [];
+  for (const item of listed) {
+    deps.rememberListed(recoveryKeyOf(item), item);
+    const stat = item.entry.originalPath ? await deps.statOf(item.entry.originalPath) : null;
+    entries.push(recoveryInfoOf(item, stat));
+  }
+  deps.sendHome({ type: "recovery", entries });
+}
+
+/** Effects of restoring one recovery entry, injected. */
+export interface RestoreRecoveryDeps {
+  listed: (key: string) => ListedRecovery | undefined;
+  hasRecovery: () => boolean;
+  hasMain: () => boolean;
+  statOf: (path: string) => Promise<SourceStat | null>;
+  toastChanged: (name: string) => void;
+  recipeFileOf: (item: ListedRecovery) => string | undefined;
+  recipeExists: (path: string) => boolean;
+  toastMissingRecipe: () => void;
+  openRecoveredMesh: (path: string, recipe: string, done: () => void) => void;
+  focusMeshScreen: () => void;
+  editorAvailable: () => boolean;
+  editorDirty: () => boolean;
+  toastEditorBusy: () => void;
+  openRecoveredEditor: (path: string | null, content: string) => void;
+  checkpointEditor: () => Promise<boolean>;
+  discardAndRepush: (item: ListedRecovery) => void;
+}
+
+/**
+ * Restore into new work, then discard the entry only once an equivalent
+ * live checkpoint exists (extracted from index.ts's restoreRecovery):
+ * a source that changed since the checkpoint refuses with its name;
+ * a mesh without its saved operations refuses; a dirty editor refuses.
+ */
+export async function runRestoreRecovery(deps: RestoreRecoveryDeps, key: string): Promise<void> {
+  const item = deps.listed(key);
+  if (!item || !deps.hasRecovery() || !deps.hasMain()) return;
+  const { entry } = item;
+  const stat = entry.originalPath ? await deps.statOf(entry.originalPath) : null;
+  if (classifyRestore(entry, stat) !== "restorable") {
+    deps.toastChanged(entry.originalPath ? path.basename(entry.originalPath) : "");
+    return;
+  }
+  const done = (): void => { deps.discardAndRepush(item); };
+  if (entry.kind === "mesh") {
+    const recipe = deps.recipeFileOf(item);
+    if (!recipe || !deps.recipeExists(recipe)) { deps.toastMissingRecipe(); return; }
+    deps.openRecoveredMesh(entry.originalPath as string, recipe, done);
+    deps.focusMeshScreen();
+    return;
+  }
+  if (!deps.editorAvailable()) return;
+  if (deps.editorDirty()) { deps.toastEditorBusy(); return; }
+  deps.openRecoveredEditor(entry.originalPath, entry.content);
+  void deps.checkpointEditor().then((ok) => { if (ok) done(); });
+}
+
+/** The project-root payload both the shell chip and Home show (explicit root only, ever). */
+export interface ProjectRootPayload {
+  type: "projectRoot";
+  path: string | null;
+  label: string | null;
+  display: string | null;
+}
+
+/**
+ * The explicit-root payload (extracted from index.ts's pushProjectRoot):
+ * only an explicit root is ever shown — an inferred one would change as
+ * the user switched tabs and would bake a developer's absolute path
+ * into the committed docs screenshots.
+ */
+export function projectRootPayloadOf(root: string | undefined, homeDir: string): ProjectRootPayload {
+  return {
+    type: "projectRoot",
+    path: root ?? null,
+    label: root ? rootLabel(root) : null,
+    display: root ? abbreviateHome(root, homeDir) : null,
+  };
 }

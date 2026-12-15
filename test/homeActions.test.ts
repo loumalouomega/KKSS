@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
-  homeRecentEntries, runCheckSimulationEnvironment, runInstallKratosSolver, runWizardStart,
-  type CheckEnvironmentDeps, type InstallKratosSolverDeps, type WizardStartDeps,
+  homeRecentEntries, projectRootPayloadOf, recoveryInfoOf, recoveryKeyOf, runCheckSimulationEnvironment, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart,
+  type CheckEnvironmentDeps, type InstallKratosSolverDeps, type PushRecoveryDeps, type RestoreRecoveryDeps, type WizardStartDeps,
 } from "../app/main/services/homeActions";
+import type { ListedRecovery } from "../app/main/services/recoveryCore";
 import type { HomeToWebview } from "../app/main/ipc";
 
 function fakeWizardDeps(over: Partial<WizardStartDeps> = {}) {
@@ -163,6 +164,119 @@ describe("runInstallKratosSolver", () => {
     });
     await runInstallKratosSolver(cancel.deps);
     expect(cancel.events).toContain("fail:true:");
+  });
+});
+
+describe("recovery listing + restore + project root", () => {
+  const listed = (over: Partial<ListedRecovery> = {}): ListedRecovery => ({
+    directory: "/ud/recovery/4242-1700000000",
+    files: ["mesh.recipe.json"],
+    entry: {
+      id: "e1", kind: "mesh", originalPath: "/m/case.mdpa", savedAt: 123,
+      sourceMtimeMs: 100, sourceSize: 50, ...({} as object),
+    } as never,
+    ...over,
+  });
+
+  it("keys and infos: opaque key, verdict from the live stat", () => {
+    const item = listed();
+    expect(recoveryKeyOf(item)).toBe("4242-1700000000/e1");
+    expect(recoveryInfoOf(item, { mtimeMs: 100, size: 50 })).toMatchObject({
+      key: "4242-1700000000/e1", name: "case.mdpa", path: "/m/case.mdpa", verdict: "restorable",
+    });
+    expect(recoveryInfoOf(item, null).verdict).toBe("sourceMissing");
+    expect(recoveryInfoOf(item, { mtimeMs: 999, size: 50 }).verdict).toBe("sourceChanged");
+  });
+
+  function fakePushDeps(over: Partial<PushRecoveryDeps> = {}) {
+    const events: string[] = [];
+    const remembered = new Map<string, ListedRecovery>();
+    const deps: PushRecoveryDeps = {
+      hasRecovery: () => true,
+      hasMain: () => true,
+      list: async () => [listed()],
+      clearListed: () => { remembered.clear(); events.push("clear"); },
+      rememberListed: (k, item) => { remembered.set(k, item); events.push(`remember:${k}`); },
+      statOf: async () => ({ mtimeMs: 100, size: 50 }),
+      sendHome: (m) => { events.push(`home:${m.type}:${JSON.stringify(m).length}`); },
+      ...over,
+    };
+    return { deps, events, remembered };
+  }
+
+  it("pushRecovery lists, remembers and sends; guards refuse silently", async () => {
+    const { deps, events, remembered } = fakePushDeps();
+    await runPushRecovery(deps);
+    expect(events).toEqual(["clear", "remember:4242-1700000000/e1", expect.stringMatching(/^home:recovery:/)]);
+    expect(remembered.has("4242-1700000000/e1")).toBe(true);
+
+    const noMain = fakePushDeps({ hasMain: () => false });
+    await runPushRecovery(noMain.deps);
+    expect(noMain.events).toEqual([]);
+  });
+
+  function fakeRestoreDeps(over: Partial<RestoreRecoveryDeps> = {}) {
+    const events: string[] = [];
+    const item = listed();
+    const deps: RestoreRecoveryDeps = {
+      listed: (k) => (k === "4242-1700000000/e1" ? item : undefined),
+      hasRecovery: () => true,
+      hasMain: () => true,
+      statOf: async () => ({ mtimeMs: 100, size: 50 }),
+      toastChanged: (n) => { events.push(`changed:${n}`); },
+      recipeFileOf: () => "/ud/recovery/4242-1700000000/mesh.recipe.json",
+      recipeExists: () => true,
+      toastMissingRecipe: () => { events.push("noRecipe"); },
+      openRecoveredMesh: (_e, recipe, done) => { events.push(`openMesh:${recipe}`); done(); },
+      focusMeshScreen: () => { events.push("focusMesh"); },
+      editorAvailable: () => true,
+      editorDirty: () => false,
+      toastEditorBusy: () => { events.push("editorBusy"); },
+      openRecoveredEditor: (p) => { events.push(`openEditor:${p}`); },
+      checkpointEditor: async () => { events.push("checkpoint"); return true; },
+      discardAndRepush: () => { events.push("discard"); },
+      ...over,
+    };
+    return { deps, events };
+  }
+
+  it("mesh restore: opens recovered, focuses, discards via done()", async () => {
+    const { deps, events } = fakeRestoreDeps();
+    await runRestoreRecovery(deps, "4242-1700000000/e1");
+    expect(events).toEqual(["openMesh:/ud/recovery/4242-1700000000/mesh.recipe.json", "discard", "focusMesh"]);
+  });
+
+  it("changed source and missing recipe refuse with named toasts; unknown keys are silent", async () => {
+    const changed = fakeRestoreDeps({ statOf: async () => ({ mtimeMs: 999, size: 50 }) });
+    await runRestoreRecovery(changed.deps, "4242-1700000000/e1");
+    expect(changed.events).toEqual(["changed:case.mdpa"]);
+
+    const noRecipe = fakeRestoreDeps({ recipeFileOf: () => undefined });
+    await runRestoreRecovery(noRecipe.deps, "4242-1700000000/e1");
+    expect(noRecipe.events).toEqual(["noRecipe"]);
+
+    const unknown = fakeRestoreDeps();
+    await runRestoreRecovery(unknown.deps, "nope");
+    expect(unknown.events).toEqual([]);
+  });
+
+  it("editor restore: busy editor refuses; clean editor opens and checkpoints before discard", async () => {
+    const editorItem = listed({
+      entry: { id: "e2", kind: "editor", originalPath: "/m/notes.md", savedAt: 5, sourceMtimeMs: null, sourceSize: null, content: "draft" } as never,
+    });
+    const busy = fakeRestoreDeps({ listed: () => editorItem, editorDirty: () => true });
+    await runRestoreRecovery(busy.deps, "4242-1700000000/e2");
+    expect(busy.events).toEqual(["editorBusy"]);
+
+    const clean = fakeRestoreDeps({ listed: () => editorItem });
+    await runRestoreRecovery(clean.deps, "4242-1700000000/e2");
+    await new Promise((r) => setTimeout(r, 0));
+    expect(clean.events).toEqual(["openEditor:/m/notes.md", "checkpoint", "discard"]);
+  });
+
+  it("projectRootPayloadOf shows only an explicit root", () => {
+    expect(projectRootPayloadOf(undefined, "/home/u")).toEqual({ type: "projectRoot", path: null, label: null, display: null });
+    expect(projectRootPayloadOf("/home/u/proj", "/home/u")).toMatchObject({ path: "/home/u/proj", label: "proj" });
   });
 });
 

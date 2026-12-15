@@ -55,7 +55,8 @@ import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCyc
 import { runConfirmDiscardTab, runOpenFile } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
 import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
-import { homeRecentEntries, runCheckSimulationEnvironment, runInstallKratosSolver, runWizardStart } from "./services/homeActions";
+import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
+import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
 import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
@@ -506,68 +507,55 @@ function recoveryTask(): string | undefined {
  * cost the work tomorrow. The keys are opaque and re-validated on every action.
  */
 async function pushRecovery(): Promise<void> {
-  if (!recovery || !main) return;
-  const listed = await recovery.list();
-  recoveryListed.clear();
-  const entries: RecoveryInfo[] = [];
-  for (const item of listed) {
-    const { entry } = item;
-    const key = `${path.basename(item.directory)}/${entry.id}`;
-    recoveryListed.set(key, item);
-    const stat = entry.originalPath ? await fsSync.promises.stat(entry.originalPath).then(s => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null) : null;
-    entries.push({
-      key,
-      kind: entry.kind,
-      name: entry.originalPath ? path.basename(entry.originalPath) : "",
-      path: entry.originalPath,
-      savedAt: entry.savedAt,
-      ...(entry.task ? { task: entry.task } : {}),
-      verdict: classifyRestore(entry, stat),
-    });
-  }
-  sendHome({ type: "recovery", entries });
+  await runPushRecovery({
+    hasRecovery: () => !!recovery,
+    hasMain: () => !!main,
+    list: () => recovery!.list(),
+    clearListed: () => recoveryListed.clear(),
+    rememberListed: (key, item) => recoveryListed.set(key, item),
+    statOf: (p) => fsSync.promises.stat(p).then((s) => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null),
+    sendHome: (message) => sendHome(message),
+  });
 }
+
 
 /** Restore into new work, then discard the entry only once an equivalent live checkpoint exists. */
 async function restoreRecovery(key: string): Promise<void> {
-  const item = recoveryListed.get(key);
-  if (!item || !recovery || !main) return;
-  const { entry } = item;
-  const stat = entry.originalPath ? await fsSync.promises.stat(entry.originalPath).then(s => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null) : null;
-  if (classifyRestore(entry, stat) !== "restorable") {
-    toast("warning", t("{0} changed since this was saved, so it was not restored. Use Show file or Discard.", { 0: entry.originalPath ? path.basename(entry.originalPath) : "" }));
-    return;
-  }
-  const done = () => { void recovery?.discard(item).then(pushRecovery); };
-  if (entry.kind === "mesh") {
-    const recipe = recovery.recipeFileOf(item);
-    if (!recipe || !fsSync.existsSync(recipe)) { toast("warning", t("The saved operations for this mesh are missing.")); return; }
-    const tab = createTab("mesh");
-    meshHosts.get(tab.id)?.openRecovered(entry.originalPath, recipe, done);
-    setScreen("mesh");
-    return;
-  }
-  if (!editor) return;
-  if (editor.isDirty()) { toast("warning", t("Save or close the text editor's current changes before restoring another buffer.")); return; }
-  editor.openRecovered(entry.originalPath, entry.content);
-  void editor.checkpointCurrent().then(ok => { if (ok) done(); });
+  await runRestoreRecovery({
+    listed: (k) => recoveryListed.get(k),
+    hasRecovery: () => !!recovery,
+    hasMain: () => !!main,
+    statOf: (p) => fsSync.promises.stat(p).then((s) => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null),
+    toastChanged: (name) =>
+      toast("warning", t("{0} changed since this was saved, so it was not restored. Use Show file or Discard.", { 0: name })),
+    recipeFileOf: (item) => recovery!.recipeFileOf(item) ?? undefined,
+    recipeExists: (p) => fsSync.existsSync(p),
+    toastMissingRecipe: () => toast("warning", t("The saved operations for this mesh are missing.")),
+    openRecoveredMesh: (pathToOpen, recipe, done) => {
+      const tab = createTab("mesh");
+      meshHosts.get(tab.id)?.openRecovered(pathToOpen, recipe, done);
+    },
+    focusMeshScreen: () => setScreen("mesh"),
+    editorAvailable: () => !!editor,
+    editorDirty: () => editor?.isDirty() ?? false,
+    toastEditorBusy: () => toast("warning", t("Save or close the text editor's current changes before restoring another buffer.")),
+    openRecoveredEditor: (p, content) => editor!.openRecovered(p, content),
+    checkpointEditor: () => editor!.checkpointCurrent(),
+    discardAndRepush: (item) => { void recovery?.discard(item).then(pushRecovery); },
+  }, key);
 }
+
 
 /** Pushes the project root to the shell chip and the home screen. Only an
  *  *explicit* root is ever shown — an inferred one would change as the user
  *  switched tabs (and would put a developer's absolute path into the committed
  *  docs screenshots, which run the real app). */
 function pushProjectRoot(): void {
-  const root = projectRoot.explicit();
-  const payload = {
-    type: "projectRoot" as const,
-    path: root ?? null,
-    label: root ? rootLabel(root) : null,
-    display: root ? abbreviateHome(root, app.getPath("home")) : null,
-  };
+  const payload = projectRootPayloadOf(projectRoot.explicit(), app.getPath("home"));
   sendShell(payload);
   sendHome(payload);
 }
+
 
 /** File ▸ Open Folder… / the toolbar chip / the home screen's Change. */
 async function chooseProjectRoot(): Promise<void> {
@@ -628,64 +616,38 @@ function focusedSelection(): { selection: import("./services/selectionSummary").
  *  Only a mode view is ever captured — never chat, the terminal or Settings —
  *  downscaled to 1024 px wide so the image stays a bounded tool result. */
 async function captureFocusedView(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }> {
-  if (stateStore.get<boolean>("llmViewSnapshot", true) === false) {
-    throw new Error("View snapshots are turned off in Settings ▸ LLM Assistant (View Snapshot).");
-  }
-  const mode = main?.mode();
-  const host = mode === "cad" ? activeCadHost() : activeMeshHost();
-  const contents = host?.viewWebContents();
-  if (!mode || !contents || contents.isDestroyed()) {
-    throw new Error("No focused CAD or mesh view is available to capture.");
-  }
-  const image = await contents.capturePage();
-  const width = image.getSize().width;
-  const sized = width > 1024 ? image.resize({ width: 1024 }) : image;
-  return { data: sized.toPNG().toString("base64"), mimeType: "image/png", mode, file: host?.currentFile };
+  return runCaptureFocusedView({
+    snapshotEnabled: () => stateStore.get<boolean>("llmViewSnapshot", true) !== false,
+    focusedMode: () => main?.mode(),
+    hostContents: (mode) => (mode === "cad" ? activeCadHost() : activeMeshHost())?.viewWebContents(),
+    hostFile: (mode) => (mode === "cad" ? activeCadHost() : activeMeshHost())?.currentFile,
+  });
 }
+
 
 /** The focused viewer's raw embedder catalogue for `app__view_commands`
  *  (roadmap item 33): mesh builds it from the submodule's pure spec, cad
  *  answers a round-trip. CAD gains the host-direct `zoomToSelection`
  *  pseudo-command whenever a selection exists to frame. */
 async function focusedViewCatalogue(): Promise<{ mode: "cad" | "mesh"; entries: import("./services/viewCommands").ViewCommandEntry[] }> {
-  const mode = main?.mode();
-  if (mode === "cad") {
-    const host = activeCadHost();
-    if (!host) throw new Error("No CAD document is open in the focused tab.");
-    const entries = await host.requestCommandCatalogue();
-    if (host.selectionSummary()) {
-      entries.push({ id: "zoomToSelection", title: "Frame the current selection", category: "View", available: true });
-    }
-    return { mode, entries };
-  }
-  if (mode === "mesh") {
-    const host = activeMeshHost();
-    if (!host) throw new Error("No mesh document is open in the focused tab.");
-    return { mode, entries: host.viewCommandCatalogue() };
-  }
-  throw new Error("No focused CAD or mesh view is available.");
+  return runFocusedViewCatalogue({
+    focusedMode: () => main?.mode(),
+    cadHost: () => activeCadHost(),
+    meshHost: () => activeMeshHost(),
+  });
 }
+
 
 /** Invoke one (already presentation-filtered) view command on the focused
  *  view. Mesh re-checks its own filter before sending; cad answers. */
 async function invokeFocusedViewCommand(id: string, args?: Record<string, unknown>): Promise<{ ok?: boolean; reason?: string; sent?: boolean }> {
-  const mode = main?.mode();
-  if (mode === "cad") {
-    const host = activeCadHost();
-    if (!host) throw new Error("No CAD document is open in the focused tab.");
-    if (id === "zoomToSelection") {
-      host.zoomToSelection();
-      return { sent: true };
-    }
-    return host.runViewCommand(id);
-  }
-  if (mode === "mesh") {
-    const host = activeMeshHost();
-    if (!host) throw new Error("No mesh document is open in the focused tab.");
-    return host.invokeViewCommand(id, args);
-  }
-  throw new Error("No focused CAD or mesh view is available.");
+  return runInvokeFocusedViewCommand({
+    focusedMode: () => main?.mode(),
+    cadHost: () => activeCadHost(),
+    meshHost: () => activeMeshHost(),
+  }, id, args);
 }
+
 
 /**
  * Renderer-crash recovery. windows.ts reports a dead view; the policy lives
