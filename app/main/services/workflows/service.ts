@@ -97,6 +97,8 @@ import {
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 import { sanitizeStudyLimits } from './verdicts';
 import { filterPresentationCommands } from '../viewCommands';
+import { buildProjectTree, PROJECT_TREE_SKIP_DIRS, PROJECT_TREE_MAX_FILES } from '../projectTreeCore';
+import { modeForFile } from '../../router';
 import { modelFormChoices, valueAtPath } from './modelForm';
 export interface WorkflowDeps {
   root(): string | undefined;
@@ -3007,6 +3009,38 @@ export class WorkflowService {
     return { studyId: updated.id, limits };
   }
 
+  /** The explicit project folder's filtered tree (roadmap item 21): routable
+   *  documents with sidecars folded under them, nested by folder, and the
+   *  study store's runs grouped under their study. Exists only for an
+   *  explicit root — the same safety rule problemtype discovery follows —
+   *  and reads directory entries only: nothing it finds is executed. */
+  private async projectTree(): Promise<Record<string, unknown>> {
+    const root = this.deps.root();
+    if (!root) throw new Error('No explicit project folder is set (File ▸ Open Folder…); the project tree exists only for one.');
+    const files: Array<{ path: string; isDirectory: boolean }> = [];
+    const walk = async (rel: string, depth: number): Promise<void> => {
+      if (files.length > PROJECT_TREE_MAX_FILES * 2 || depth > 8) return;
+      let entries: Array<{ name: string; isDirectory(): boolean }>;
+      try { entries = await fs.readdir(path.join(root, rel), { withFileTypes: true }) as unknown as Array<{ name: string; isDirectory(): boolean }>; }
+      catch { return; }
+      entries.sort((a, b) => a.name.localeCompare(b.name));
+      for (const entry of entries) {
+        const childRel = rel ? `${rel}/${entry.name}` : entry.name;
+        const isDir = entry.isDirectory();
+        files.push({ path: childRel, isDirectory: isDir });
+        if (isDir && !PROJECT_TREE_SKIP_DIRS.has(entry.name)) await walk(childRel, depth + 1);
+      }
+    };
+    await walk('', 0);
+    const project = await this.store().read().catch(() => null);
+    const studies = (project?.studies ?? []).map(s => ({
+      id: s.id, name: s.name,
+      runs: s.runs.map(r => ({ id: r.id, state: r.state })),
+    }));
+    const tree = buildProjectTree(files, studies, p => modeForFile(path.join(root, p), 'cad'));
+    return { projectRoot: root, entries: tree.root, truncated: tree.truncated, fileCount: tree.fileCount };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -3041,6 +3075,7 @@ export class WorkflowService {
         const result = await this.deps.invokeViewCommand(id, callArgs);
         return { mode, id, ...result };
       }),
+      tool('project_tree', 'List the explicit project folder\'s tree: files KKSS can open (with the mode that owns each), their sidecars folded underneath, nested by folder, plus the project\'s studies with their runs grouped beneath. Only for an explicit project folder (File ▸ Open Folder…); capped and truncated-flagged rather than exhaustive. Use it to discover paths instead of guessing them.', {}, [], () => this.projectTree()),
       tool('study_list', 'List the current project studies and geometry-to-results readiness.', {}, [], () => this.snapshot()),
       tool('study_import_handoff', 'Import a version-1 CAD MDPA handoff after verifying current source and mesh hashes. Converts references to portable project-relative paths where possible.', { name: str, manifestPath: str }, ['name', 'manifestPath'], args => this.importHandoff(args)),
       tool('study_create', 'Create an opt-in study in the selected project, referencing existing geometry without changing it.', { name: str, source: str }, ['name', 'source'], async args => {
