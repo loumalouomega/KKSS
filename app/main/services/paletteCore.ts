@@ -214,6 +214,8 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Plate with a Hole", path: "guide/tutorial-plate-hole.html" },
   { title: "Adaptive Refinement (L-Bracket)", path: "guide/tutorial-adaptive-l.html" },
   { title: "Shake-Table Sweep", path: "guide/tutorial-shake-table.html" },
+  { title: "Natural Convection (Cavity)", path: "guide/tutorial-buoyancy-cavity.html" },
+  { title: "Conjugate Heat Transfer (Channel)", path: "guide/tutorial-conjugate-channel.html" },
   { title: "Thermal Stress: Clamped Bar", path: "guide/tutorial-thermal-stress-clamped.html" },
   { title: "Thermal Stress: Free Expansion", path: "guide/tutorial-thermal-stress-free.html" },
   { title: "Bimetal Strip", path: "guide/tutorial-thermal-stress-bimetal.html" },
