@@ -416,6 +416,18 @@ export function stepFaceColoursAction(args: {
   return args.readEnabled && args.wanted && args.opsLength === 0 && !args.bakedThisSession ? "read" : "clear";
 }
 
+/**
+ * handleMeshio's parts round-trip decision: regions correlated onto the
+ * boundary auto-create one Part each ONLY into a still-empty sidecar, and
+ * the built list is persisted (best-effort, caller-side) only when it
+ * produced something — an existing authored grouping always wins.
+ */
+export function meshioPartsOutcome<T>(existingParts: T[], builtParts: T[]): { parts: T[]; persist: boolean } {
+  return builtParts.length > 0
+    ? { parts: builtParts, persist: true }
+    : { parts: existingParts, persist: false };
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;

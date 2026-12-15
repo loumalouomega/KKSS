@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat } from "../app/main/services/cadConfigState";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat } from "../app/main/services/cadConfigState";
 import type { Configuration } from "../cad/src/configurations";
 import type { EditOp } from "../cad/src/editOps";
 import type { FileRoute } from "../cad/src/fileRouter";
@@ -10,6 +10,18 @@ const configs: Configuration[] = [
   { name: "Base", overrides: {} },
   { name: "Alt", overrides: {}, suppressed: [1] },
 ];
+
+describe("loadRouteKind", () => {
+  const route = (strategy: string): FileRoute => ({ strategy }) as unknown as FileRoute;
+
+  it("dispatches three/meshio explicitly and everything else to the B-rep pipeline", () => {
+    expect(loadRouteKind(route("three"))).toBe("three");
+    expect(loadRouteKind(route("meshio"))).toBe("meshio");
+    expect(loadRouteKind(route("occt"))).toBe("brep");
+    expect(loadRouteKind(route("future-strategy"))).toBe("brep");
+    expect(loadRouteKind(undefined)).toBeUndefined();
+  });
+});
 
 describe("configStateOf / effectiveEditsOf", () => {
   it("passes the pair through, and no active configuration means no overlay", () => {

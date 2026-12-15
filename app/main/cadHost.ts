@@ -276,8 +276,8 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, xaoCompanionName } from "./services/cadExportText";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -1193,9 +1193,10 @@ export class CadHost {
    */
   private loadModel(autoFit = true): void {
     if (!this.doc?.route) return;
-    if (this.doc.route.strategy === "three") {
+    const kind = loadRouteKind(this.doc.route);
+    if (kind === "three") {
       this.post({ type: "loadUrl", url: toKkssUrl(this.doc.path), format: this.doc.route.format });
-    } else if (this.doc.route.strategy === "meshio") {
+    } else if (kind === "meshio") {
       // handleMeshio owns the parts round trip for this route (it may
       // auto-create Parts from region data) — keep currentParts in sync so an
       // immediate Save doesn't flush a stale [] over what was just written.
@@ -3849,8 +3850,9 @@ export class CadHost {
       if (regions && existingParts.length === 0) {
         const built = await cadCompute.buildPartsFromMeshioRegions(stlBytes, regions);
         if (epoch !== this.epoch) return [];
-        if (built.length > 0) {
-          parts = built;
+        const outcome = meshioPartsOutcome(existingParts, built);
+        parts = outcome.parts;
+        if (outcome.persist) {
           try {
             await writeParts(modelPath, parts);
           } catch {

@@ -44,6 +44,18 @@ export function requireComparableMeshFormat(route: FileRoute | undefined, what: 
 /** Export targets that are B-rep files (the OCCT pipeline's own formats). */
 export const BREP_FORMATS: ReadonlySet<CadFormat> = new Set(["step", "iges", "brep"]);
 
+/** Which load handler a route dispatches to (loadModel): three.js display,
+ *  meshio++ boundary conversion, or the OCCT B-rep pipeline (the fallback
+ *  for every other strategy, as in the original dispatch chain). */
+export type LoadRouteKind = "three" | "meshio" | "brep";
+
+export function loadRouteKind(route: FileRoute | undefined): LoadRouteKind | undefined {
+  if (!route) return undefined;
+  if (route.strategy === "three") return "three";
+  if (route.strategy === "meshio") return "meshio";
+  return "brep";
+}
+
 export function configStateOf(configurations: Configuration[], activeConfiguration: string | null): ConfigurationState {
   return { configurations, activeConfiguration };
 }
