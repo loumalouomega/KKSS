@@ -49,6 +49,7 @@ import { configureShortcutsWindow } from "./services/shortcutsWindow";
 import { cadViewerRows } from "./services/viewerShortcuts";
 import { runQuitTeardown, shouldHoldQuit } from "./services/quitTeardown";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
+import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
 import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
@@ -712,8 +713,6 @@ async function invokeFocusedViewCommand(id: string, args?: Record<string, unknow
  * Bounded: a view that keeps dying must not become a reload loop. The counter
  * ages out, so an isolated crash months later still gets its retries.
  */
-const MAX_VIEW_RECOVERIES = 2;
-const RECOVERY_WINDOW_MS = 5 * 60_000;
 const recoveries = new Map<string, { count: number; last: number }>();
 /** Set once the app is on its way out — a teardown crash is not worth reviving. */
 let quitting = false;
@@ -836,12 +835,11 @@ function onViewCrash(crash: ViewCrash): void {
   if (quitting || !main) return;
   const key = viewKey(crash);
   const now = Date.now();
-  const prev = recoveries.get(key);
-  const count = prev && now - prev.last < RECOVERY_WINDOW_MS ? prev.count + 1 : 1;
+  const count = nextRecoveryCount(recoveries.get(key), now);
   recoveries.set(key, { count, last: now });
 
   const label = crash.kind === "tab" ? (crash.mode === "cad" ? "CAD viewer" : "Mesh viewer") : `${crash.kind} view`;
-  if (count > MAX_VIEW_RECOVERIES) {
+  if (recoveryExhausted(count)) {
     const action = showViewAction(crash);
     toast("error", t("The {0} keeps crashing ({1}). Your files on disk are untouched.", {0: label, 1: crash.reason}), action);
     osNotify({ ...crashNotice(label, crash.reason), show: action?.run }, osNotifyDeps);
