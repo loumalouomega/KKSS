@@ -1,24 +1,24 @@
 {
-  "schema": 1,
-  "measuredAt": "2026-09-24T16:57:16.352Z",
-  "method": "five fresh processes/profiles; no WASM warmup; filesystem cache uncontrolled",
+  "schema": 2,
+  "measuredAt": "2026-12-15T10:19:56.924Z",
+  "method": "five fresh processes/profiles per kind; no WASM warmup; filesystem cache uncontrolled; memory sampled at each timing marker via app.getAppMetrics (KiB working set: main, largest tab, utility summed)",
   "revisions": {
-    "app": "732bc80b0e6f5a6fbe87196729905e1f0b70f214",
-    "cad": "96b74cc9941076a77bfef8b281a50348547a7781",
-    "mesh": "f35e5d171de63637cfa4b2ac9c8354f8d11aefe7",
+    "app": "6c3ee7788ad03b709f8e527efc87c4cbe3356a2f",
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "3aa715e38e533933928fb1ad85ff399a7c296af0",
     "dirty": true
   },
   "runtime": {
-    "node": "v26.10.0",
-    "electron": "44.4.3"
+    "node": "v26.15.0",
+    "electron": "45.2.0"
   },
   "machine": {
     "platform": "linux",
-    "release": "7.2.6-1-cachyos",
+    "release": "7.3.8-1-cachyos",
     "arch": "x64",
     "cpu": "AMD Ryzen 7 255 w/ Radeon 780M Graphics",
     "cores": 16,
-    "memory": 24430292992,
+    "memory": 24428670976,
     "rendering": [
       "--use-gl=angle",
       "--use-angle=swiftshader",
@@ -31,37 +31,149 @@
       "file": "cad/examples/STP/bull.stp",
       "sha256": "c41e1910de882ddbac51c648098411d4a7c680bf369b988bca9877f0f11c4ce4"
     },
+    "assembly": {
+      "file": "cad/examples/STP/as1_pe.stp",
+      "sha256": "34139ba9867e56cfeef1d128231ddda076218f5e0f1c09830b7dd66a6e0dd35e"
+    },
     "model": {
       "file": "mesh/src/test/fixtures/regions/UUea.inp",
       "sha256": "0263bf32e6bd93bbdaf9fe0ff531aaad9ac9af8722100ef8f92813f8c2ccdb3b"
+    },
+    "series": {
+      "file": "/home/vicente/src/KKSS/test-results/perf-fixture/series.pvd",
+      "sha256": "be80780cb06a5bde8b7970297c0de80c4d94fe1ae37166277fd7e8f4eb60709d"
     }
   },
   "samples": {
     "launch": [
-      797.248046875,
-      753.419677734375,
-      753.268310546875,
-      723.09423828125,
-      736.300537109375
+      665.297119140625,
+      672.3876953125,
+      673.312744140625,
+      686.61279296875,
+      672.345703125
     ],
     "geometry": [
-      2318.43359375,
-      2126.0556640625,
-      2233.56591796875,
-      2197.764404296875,
-      2235.501220703125
+      2024.478515625,
+      2023.387939453125,
+      2034.9169921875,
+      2027.912841796875,
+      2052.08251953125
+    ],
+    "assembly": [
+      2086.513427734375,
+      2099.63330078125,
+      2094.492919921875,
+      2081.411865234375,
+      2070.015869140625
     ],
     "model": [
-      518.42626953125,
-      517.50244140625,
-      516.881591796875,
-      511.64208984375,
-      530.033203125
+      635.333740234375,
+      637.134033203125,
+      650.475341796875,
+      633.9794921875,
+      647.756103515625
+    ],
+    "series": [
+      693.43603515625,
+      683.797119140625,
+      681.8388671875,
+      685.66357421875,
+      666.9052734375
     ]
   },
   "medians": {
-    "launch": 753.268310546875,
-    "geometry": 2233.56591796875,
-    "model": 517.50244140625
+    "launch": 672.3876953125,
+    "geometry": 2027.912841796875,
+    "assembly": 2086.513427734375,
+    "model": 637.134033203125,
+    "series": 683.797119140625
+  },
+  "memorySamples": {
+    "main": [
+      340656,
+      330016,
+      332728,
+      334076,
+      330080,
+      725000,
+      725596,
+      727412,
+      727788,
+      724848,
+      723528,
+      727144,
+      725708,
+      725144,
+      729492,
+      521864,
+      522564,
+      434448,
+      525108,
+      534560,
+      425372,
+      423612,
+      422420,
+      425728,
+      422000
+    ],
+    "tab": [
+      137804,
+      136628,
+      128776,
+      130928,
+      133824,
+      195084,
+      184604,
+      194556,
+      193332,
+      190748,
+      210600,
+      210664,
+      203372,
+      210664,
+      210948,
+      175696,
+      176072,
+      184804,
+      176852,
+      173304,
+      209668,
+      210792,
+      194764,
+      213520,
+      231608
+    ],
+    "utility": [
+      84956,
+      82776,
+      82788,
+      82656,
+      84012,
+      88272,
+      87076,
+      87196,
+      87212,
+      87076,
+      88080,
+      87780,
+      87944,
+      87792,
+      88316,
+      87736,
+      87140,
+      87696,
+      86916,
+      87596,
+      87420,
+      86808,
+      83048,
+      87868,
+      87256
+    ]
+  },
+  "memoryMedians": {
+    "main": 522564,
+    "tab": 193332,
+    "utility": 87212
   }
 }

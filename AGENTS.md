@@ -2637,7 +2637,14 @@ Electron processes and profiles; it does not flush the OS filesystem cache. The
 opt-in `KKSS_PERF_TRACE` instrumentation is ignored in packaged apps and records
 Home's interactive acknowledgement plus file-open completion correlated by
 absolute path. `UUea.inp` arrives through the mesh `vtkFrame` protocol; it is the
-model completion point for the meshio++ scenario. The report and baseline keep
+model completion point for the meshio++ scenario. Since roadmap item 35 the
+fixtures also cover the `as1_pe.stp` assembly and a generated 10-frame
+100×100×10-hex series (`test-results/perf-fixture/`, regenerated each run), and
+every marker also samples `app.getAppMetrics()` working sets (main / largest
+tab / utility summed, `tools/perf/core.mjs` `aggregateMemory`) with medians and
+the same 3× regression gate. `.github/workflows/perf.yml` runs it weekly and
+on demand on a fixed runner size — never in ordinary CI — uploading the report
+and summarising deltas against the baseline. The report and baseline keep
 raw samples, medians, fixture SHA-256, gitlink revisions, runtime, host and
 rendering metadata. Warn above 3×; `PERF_STRICT=1` turns that warning into a
 failure. `--update-baseline` is explicit and must follow review of a deliberate

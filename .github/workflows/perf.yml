@@ -1,0 +1,62 @@
+name: Perf
+
+# Roadmap item 35: performance budgets run weekly and on demand on a fixed
+# runner size — deliberately NOT part of ordinary CI. Timings are warnings
+# (PERF_STRICT unset); the report is uploaded either way.
+
+on:
+  schedule:
+    - cron: '17 6 * * 1'
+  workflow_dispatch:
+
+jobs:
+  perf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cad/package-lock.json
+            mesh/package-lock.json
+
+      - run: npm ci
+      - run: node node_modules/electron/install.js && test -x node_modules/electron/dist/electron
+      - run: npm run submodules:install
+      - run: npm run build
+
+      - name: Measure (five fresh processes per fixture)
+        run: xvfb-run -a env -u ELECTRON_RUN_AS_NODE npm run perf
+
+      - name: Delta summary vs the committed baseline
+        if: always()
+        run: |
+          node - <<'JS'
+          const fs = require('fs');
+          const cur = JSON.parse(fs.readFileSync('test-results/perf.json', 'utf8'));
+          const base = JSON.parse(fs.readFileSync('tools/perf/baseline.json', 'utf8'));
+          const lines = ['## Perf delta vs baseline', '', `Runner: ${cur.machine.cpu} (${cur.machine.cores} cores), ${cur.machine.platform}/${cur.machine.arch}`, ''];
+          const row = (label, now, then) => {
+            if (typeof now !== 'number') { lines.push(`| ${label} | — | — | — |`); return; }
+            const ratio = then > 0 ? (now / then).toFixed(2) + '×' : '—';
+            lines.push(`| ${label} | ${Math.round(now).toLocaleString()} | ${typeof then === 'number' ? Math.round(then).toLocaleString() : '—'} | ${ratio} |`);
+          };
+          lines.push('| Metric | Current | Baseline | Ratio |', '| --- | --- | --- | --- |');
+          for (const k of Object.keys(cur.medians)) row(k, cur.medians[k], base.medians?.[k]);
+          for (const k of Object.keys(cur.memoryMedians ?? {})) row(`memory:${k} KiB`, cur.memoryMedians[k], base.memoryMedians?.[k]);
+          fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
+          JS
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: perf-report
+          path: test-results/perf.json
+          if-no-files-found: ignore
