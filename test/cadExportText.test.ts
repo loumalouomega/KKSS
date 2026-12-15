@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "../app/main/services/cadExportText";
+import type { BRepResult } from "../cad/src/occtService";
 import { DISPLAY_UNITS, UNIT_LABELS } from "../cad/src/lengthUnits";
 import { SWEEP_NOTE, type MeshSweepRun } from "../cad/src/meshSweep";
 import type { PartitionReport } from "../cad/src/mdpaPartition";
@@ -150,6 +151,57 @@ describe("remesh targets and messages", () => {
     expect(msg.report).toEqual({ cells: 3 });
     expect(msg.adapt).toBeUndefined();
     expect(remeshCancelledMessage("req-10")).toEqual({ type: "remeshResult", requestId: "req-10", cancelled: true, warnings: [] });
+  });
+});
+
+describe("geometryMessage / rebaseSketchEntities", () => {
+  const decode = (b64: string): number[] => [...Buffer.from(b64, "base64")];
+  const floatBytes = (vals: number[]) => [...Buffer.from(new Float32Array(vals).buffer)];
+  const uintBytes = (vals: number[]) => [...Buffer.from(new Uint32Array(vals).buffer)];
+
+  it("rebases sketch rows by the watermark only when one is set", () => {
+    const rows = [{ op: 0, faceIds: ["face-1"], edgeIds: [] }, { op: 2, faceIds: [], edgeIds: ["edge-3"] }];
+    expect(rebaseSketchEntities(rows, 0)).toBe(rows);
+    expect(rebaseSketchEntities(rows, 5)?.map((r) => r.op)).toEqual([5, 7]);
+    expect(rows[0].op).toBe(0);
+    expect(rebaseSketchEntities(undefined, 5)).toBeUndefined();
+  });
+
+  it("encodes groups/edges/points and omits an empty sketch list", () => {
+    const groups = [{
+      id: "solid-0", label: "S", faceCount: 1,
+      faces: [{ faceId: "face-1", buffers: { positions: new Float32Array([1, 2, 3]), indices: new Uint32Array([0, 1, 2]) } }],
+    }] as unknown as BRepResult["groups"];
+    const msg = geometryMessage({
+      autoFit: false,
+      opOutcomes: [{ index: 0, kind: "extrude", applied: true }] as never,
+      opBuckets: [],
+      guideIds: ["face-9"],
+      groups,
+      edges: [{ edgeId: "edge-1", positions: new Float32Array([4, 5, 6]), smooth: true }],
+      points: [{ pointId: "point-1", position: [7, 8, 9] }],
+      sketchEntities: [],
+    });
+    expect(msg.type).toBe("geometry");
+    expect(msg.autoFit).toBe(false);
+    expect(msg.guideIds).toEqual(["face-9"]);
+    expect(msg).not.toHaveProperty("sketchEntities");
+    expect(msg.meshes).toHaveLength(1);
+    expect(msg.meshes[0]).toMatchObject({ groupId: "solid-0", faceId: "face-1" });
+    expect(decode(msg.meshes[0]!.positions)).toEqual(floatBytes([1, 2, 3]));
+    expect(decode(msg.meshes[0]!.indices)).toEqual(uintBytes([0, 1, 2]));
+    expect(msg.edges).toEqual([{ positions: expect.any(String), edgeId: "edge-1", smooth: true }]);
+    expect(decode(msg.points[0].position)).toEqual(floatBytes([7, 8, 9]));
+    expect(msg.points[0].pointId).toBe("point-1");
+  });
+
+  it("includes sketch entities when the kernel reported any", () => {
+    const msg = geometryMessage({
+      autoFit: true, opOutcomes: [], opBuckets: [], guideIds: [],
+      groups: [], edges: [], points: [],
+      sketchEntities: [{ op: 4, faceIds: ["face-2"], edgeIds: [] }],
+    });
+    expect(msg.sketchEntities).toEqual([{ op: 4, faceIds: ["face-2"], edgeIds: [] }]);
   });
 });
 

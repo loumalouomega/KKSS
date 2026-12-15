@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
+import { baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, deviationMaxOf, exportDefaultPathOf, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionStatusText, partitionStemOf, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -3686,36 +3686,17 @@ export class CadHost {
       // onto full-history rows so a sketch keeps its row after a save bakes
       // the prefix. An empty list is omitted rather than posted as `[]` — the
       // webview treats absent and empty alike, and the provider does the same.
-      const sketchEntities =
-        this.currentBakedThrough > 0 && rawSketchEntities
-          ? rawSketchEntities.map((s) => ({ ...s, op: s.op + this.currentBakedThrough }))
-          : rawSketchEntities;
-      this.post({
-        type: "geometry",
+      const sketchEntities = rebaseSketchEntities(rawSketchEntities, this.currentBakedThrough);
+      this.post(geometryMessage({
         autoFit,
         opOutcomes: rebased.opOutcomes,
-        guideIds,
         opBuckets: rebased.opBuckets,
-        ...(sketchEntities && sketchEntities.length > 0 ? { sketchEntities } : {}),
-        meshes: groups.flatMap((g) =>
-          g.faces.map((f) => ({
-            positions: encodeBuffer(f.buffers.positions),
-            indices: encodeBuffer(f.buffers.indices),
-            groupId: g.id,
-            faceId: f.faceId,
-          }))
-        ),
-        edges: edges.map((e) => ({
-          positions: encodeBuffer(e.positions),
-          edgeId: e.edgeId,
-          // cad 1.2.6 classifies patch-seam edges so the viewer can hide them.
-          smooth: e.smooth,
-        })),
-        points: points.map((p) => ({
-          position: encodeBuffer(new Float32Array(p.position)),
-          pointId: p.pointId,
-        })),
-      });
+        guideIds,
+        groups,
+        edges,
+        points,
+        sketchEntities,
+      }));
       // The file's own declared length unit, so the view-controls Units
       // dropdown opens on it. Both detectors are plain text scans — they stay
       // in the main process rather than costing a worker round trip.

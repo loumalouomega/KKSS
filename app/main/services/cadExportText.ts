@@ -8,7 +8,10 @@
  */
 import * as path from "node:path";
 import { partitionManifestName, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
-import { encodeBuffer, type HostToWebview } from "../../../cad/src/protocol";
+import { encodeBuffer, type HostToWebview, type SketchOpEntities } from "../../../cad/src/protocol";
+import type { BRepResult } from "../../../cad/src/occtService";
+import type { OpOutcome } from "../../../cad/src/editOps";
+import type { OpBucket } from "../../../cad/src/opBuckets";
 import { SWEEP_NOTE, type MeshSweepOutcome } from "../../../cad/src/meshSweep";
 import { DISPLAY_UNITS, UNIT_LABELS, type DisplayUnit } from "../../../cad/src/lengthUnits";
 import type { remeshMesh } from "../../../cad/src/meshioService";
@@ -217,6 +220,66 @@ export function remeshResultMessage(
 /** The dialog-dismissed remesh post (cancelled, nothing written). */
 export function remeshCancelledMessage(requestId: string): Extract<HostToWebview, { type: "remeshResult" }> {
   return { type: "remeshResult", requestId, cancelled: true, warnings: [] };
+}
+
+/**
+ * Re-base the kernel's sketch-entity rows onto full-history indices: the
+ * kernel replays only the unbaked tail, so its `op` indices are
+ * tail-relative — like the op outcomes, they shift by `bakedThrough`.
+ * Absent stays absent; the caller omits an empty list from the post.
+ */
+export function rebaseSketchEntities(
+  entities: SketchOpEntities[] | undefined,
+  bakedThrough: number,
+): SketchOpEntities[] | undefined {
+  return bakedThrough > 0 && entities
+    ? entities.map((s) => ({ ...s, op: s.op + bakedThrough }))
+    : entities;
+}
+
+/**
+ * The `geometry` post after a B-rep load: tessellation buffers encoded,
+ * patch-seam edge classification forwarded, per-op outcomes/buckets and
+ * guide ids rebased by the caller. `sketchEntities` is omitted (not posted
+ * empty) when the kernel reported none — the webview treats absent and
+ * empty alike, and the provider does the same.
+ */
+export function geometryMessage(args: {
+  autoFit: boolean;
+  opOutcomes: OpOutcome[];
+  opBuckets: OpBucket[];
+  guideIds: string[];
+  groups: BRepResult["groups"];
+  edges: BRepResult["edges"];
+  points: BRepResult["points"];
+  sketchEntities?: SketchOpEntities[];
+}): Extract<HostToWebview, { type: "geometry" }> {
+  return {
+    type: "geometry",
+    autoFit: args.autoFit,
+    opOutcomes: args.opOutcomes,
+    guideIds: args.guideIds,
+    opBuckets: args.opBuckets,
+    ...(args.sketchEntities && args.sketchEntities.length > 0 ? { sketchEntities: args.sketchEntities } : {}),
+    meshes: args.groups.flatMap((g) =>
+      g.faces.map((f) => ({
+        positions: encodeBuffer(f.buffers.positions),
+        indices: encodeBuffer(f.buffers.indices),
+        groupId: g.id,
+        faceId: f.faceId,
+      })),
+    ),
+    edges: args.edges.map((e) => ({
+      positions: encodeBuffer(e.positions),
+      edgeId: e.edgeId,
+      // cad 1.2.6 classifies patch-seam edges so the viewer can hide them.
+      smooth: e.smooth,
+    })),
+    points: args.points.map((p) => ({
+      position: encodeBuffer(new Float32Array(p.position)),
+      pointId: p.pointId,
+    })),
+  };
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
