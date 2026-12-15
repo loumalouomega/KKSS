@@ -25,6 +25,19 @@ ipcRenderer.on(`${mode}:toWebview`, (_event, message: unknown) => {
   window.postMessage(message, "*");
 });
 
+// WebGL context-loss probe for the mesh viewer (roadmap item 34): the mesh
+// bundle has no contextLost report upstream (cad's viewer posts its own,
+// handled in cadHost), so the preload watches for the event itself and
+// reports it on the mode channel; MeshHost turns it into the same
+// Restore-view offer the CAD path uses. Capture phase: the event targets
+// the canvas and bubbles, but catching it at the window is robust to which
+// canvas/context the viewer created.
+if (mode === "mesh") {
+  window.addEventListener("webglcontextlost", () => {
+    ipcRenderer.send("mesh:toHost", { type: "kkss-contextlost" });
+  }, true);
+}
+
 // 3D mouse over WebHID (roadmap item 30): the preload owns the device; main
 // asks per cad tab and forwards parsed motion to that tab's host, which posts
 // cad's own `spacemouse` message to the viewer. Report parsing is cad's pure

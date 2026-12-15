@@ -1194,6 +1194,22 @@ const meshHostHooks = (tabId: string) => ({
   // focused tab's host, so a history change only rebuilds when it moves the
   // fingerprint — a background tab's op costs nothing.
   onHistoryChanged: () => refreshHistoryMenuItems(),
+  // The mesh viewer's WebGL context was lost (preload probe — the viewer
+  // has no upstream report): same offer as the CAD path, replayed from the
+  // user's click through the crash-recovery path.
+  onContextLost: () => {
+    const host = meshHosts.get(tabId);
+    if (!host) return;
+    const ref = { kind: "tab" as const, mode: "mesh" as const, tabId };
+    eventLog.event("context-lost", "Mesh viewer", host.currentFile ?? undefined);
+    toast("warning", t("Graphics context lost in a mesh view — the model on disk is unchanged."), {
+      label: t("Restore view"),
+      run: () => {
+        lastViewRestoreAt = new Date().toISOString();
+        recoverView({ ...ref, reason: "webgl-context-lost" }, viewLabel(ref), true);
+      },
+    });
+  },
 });
 
 /** Creates a new (focused) tab for `mode`: its WebContentsView + Host. */

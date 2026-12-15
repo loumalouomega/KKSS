@@ -738,6 +738,7 @@
   "The sign-in service returned {0}.": "El servicio de inicio de sesión devolvió {0}.",
   "Toolbar reloaded after a crash.": "Se volvió a cargar la barra de herramientas después de un fallo.",
   "Graphics context lost in a CAD view — the model on disk is unchanged.": "Contexto gráfico perdido en una vista CAD: el modelo en disco no ha cambiado.",
+  "Graphics context lost in a mesh view — the model on disk is unchanged.": "Contexto gráfico perdido en una vista de malla: el modelo en disco no ha cambiado.",
   "Restore view": "Restaurar vista",
   "Report an Issue…": "Informar de un problema…",
   "Reuse SSH Sign-In": "Reutilizar el inicio de sesión SSH",

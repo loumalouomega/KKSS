@@ -265,6 +265,9 @@ export interface MeshHostHooks {
    * the Edit menu's Undo/Redo from `historyState()` when this tab is focused.
    */
   onHistoryChanged(): void;
+  /** The viewer's WebGL context was lost (preload probe; the mesh viewer
+   *  has no upstream report): the page is alive but blank. */
+  onContextLost(): void;
 }
 
 /** Crash-recovery wiring (services/recovery.ts); absent in tests/headless tools. */
@@ -560,6 +563,12 @@ export class MeshHost {
         this.pageFocusEditable = editable;
         this.hooks.onHistoryChanged();
       }
+      return;
+    }
+    // The preload's context-loss probe (viewPreload.ts): not a provider
+    // message — consumed here, never delivered.
+    if (msg?.type === "kkss-contextlost") {
+      this.hooks.onContextLost();
       return;
     }
     if (msg?.type === "ready" && this.pendingOpen) {

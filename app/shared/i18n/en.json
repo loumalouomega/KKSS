@@ -738,6 +738,7 @@
   "The sign-in service returned {0}.": "The sign-in service returned {0}.",
   "Toolbar reloaded after a crash.": "Toolbar reloaded after a crash.",
   "Graphics context lost in a CAD view — the model on disk is unchanged.": "Graphics context lost in a CAD view — the model on disk is unchanged.",
+  "Graphics context lost in a mesh view — the model on disk is unchanged.": "Graphics context lost in a mesh view — the model on disk is unchanged.",
   "Restore view": "Restore view",
   "Report an Issue…": "Report an Issue…",
   "Reuse SSH Sign-In": "Reuse SSH Sign-In",

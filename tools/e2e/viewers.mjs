@@ -16,6 +16,19 @@ await scenario('viewers-export', async c => {
   fs.writeFileSync(meshFile, fs.readFileSync(meshFile, 'utf8').replace('End Nodes', '999999 0 0 0\nEnd Nodes'));
   await menu(app, 'Reload from Disk');
   await until(async () => nodeCount(await mesh.locator('#sb-count-model').textContent()) === beforeReload + 1, 'shim reload updates rendered node count');
+  // WebGL context loss (item 34): the preload probe reports it and the
+  // Restore-view toast replays the document through the recovery path.
+  await mesh.evaluate(() => {
+    const canvas = document.querySelector('#viewport canvas') ?? document.querySelector('canvas');
+    const gl = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
+    const ext = gl?.getExtension('WEBGL_lose_context');
+    if (!ext) throw new Error('mesh canvas exposes no WEBGL_lose_context');
+    ext.loseContext();
+  });
+  await shell.getByRole('button', { name: 'Restore view' }).waitFor({ timeout: 30_000 });
+  await shell.getByRole('button', { name: 'Restore view' }).click();
+  await until(async () => await mesh.locator('#doc-chip-name').getByText('double_arch.mdpa', { exact: true }).count() === 1, 'mesh view restored after context loss', 60_000);
+  await mesh.locator('#sb-count-model').waitFor();
   await shell.locator('#mode-cad').click(); await selectFile(app, cadFile); await shell.locator('#open-btn').click();
   const cad = await c.page(app, 'cad');
   for (const id of ['app', 'toolbar', 'side', 'tree-panel']) await cad.locator(`#${id}`).waitFor();
