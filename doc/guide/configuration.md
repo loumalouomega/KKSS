@@ -452,6 +452,11 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Run Kratos tools on | `remote.kratosHost` | string | empty | nextStart | `remote.kratosHost` |
 | Reuse SSH Sign-In | `remote.sshShareAuth` | boolean | `true` | live | `remote.sshShareAuth` |
 | Shared SSH Sessions | `remote.sshSessions` | action | — | — | — |
+| Batch Scheduler | `remote.scheduler` | one of `off`, `slurm`, `pbs` | `off` | live | `remote.scheduler` |
+| Scheduler Partition / Queue | `remote.schedulerPartition` | string | empty | live | `remote.schedulerPartition` |
+| Scheduler Account | `remote.schedulerAccount` | string | empty | live | `remote.schedulerAccount` |
+| Scheduler Wall Time | `remote.schedulerWalltime` | string | empty | live | `remote.schedulerWalltime` |
+| Extra Scheduler Directives | `remote.schedulerDirectives` | string | empty | live | `remote.schedulerDirectives` |
 
 #### Advanced
 

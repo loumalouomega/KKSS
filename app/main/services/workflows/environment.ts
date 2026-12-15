@@ -24,6 +24,8 @@ export interface EnvironmentReport {
   suggestedThreads?: number; manual: RuntimeReport; tools: RuntimeReport;
   /** Set when the probe ran on an ssh host; every other field then describes that host. */
   host?: string;
+  /** Batch scheduler found on the ssh host, when the remote probe ran. */
+  scheduler?: 'slurm' | 'pbs';
 }
 export function manualLaunchAvailability(report: EnvironmentReport): { allowed: boolean; reason?: string } {
   const reasons = [
@@ -130,11 +132,14 @@ export async function checkRemoteEnvironment(options: {
     if (result.code !== 0) throw new Error(`python3 on ${host} failed: ${result.stderr.trim() || `exit ${result.code}`}`);
     return result.stdout;
   };
-  const [manual, cpus, made] = await Promise.all([
+  const [manual, cpus, made, sched] = await Promise.all([
     probePython('python3', [], options.applications, {}, run),
     ssh(host, cpuCountCommand()).catch(() => undefined),
     ssh(host, mkdirCommand(remoteDir)).catch(() => undefined),
+    ssh(host, 'command -v sbatch >/dev/null 2>&1 && echo slurm || command -v qsub >/dev/null 2>&1 && echo pbs || true').catch(() => undefined),
   ]);
+  const schedulerName = sched?.code === 0 ? sched.stdout.trim() : '';
+  const scheduler = schedulerName === 'slurm' || schedulerName === 'pbs' ? schedulerName : undefined;
   const parsed = Number(cpus?.stdout.trim());
   const cpuCount = Number.isSafeInteger(parsed) && parsed > 0 ? parsed : 0;
   const writable = made?.code === 0;
@@ -143,6 +148,7 @@ export async function checkRemoteEnvironment(options: {
     directory: `${host}:${remoteDir}`, writable, ...(writable ? {} : { directoryReason: `Could not create ${remoteDir} on ${host}.` }),
     cpuCount, memoryBytes: 0, manual: cpuCount ? manual : { ...manual, available: false, modes: [], reason: `Could not determine the CPU count of ${host}. ${manual.reason ?? ''}`.trim() },
     tools: { applications: [], available: false, capabilities: unavailableCapabilities(), modes: [], reason: unavailable },
+    ...(scheduler ? { scheduler } : {}),
     ...(cpuCount && manual.available && manual.capabilities.threads ? { suggestedThreads: Math.max(1, cpuCount - 1) } : {}) };
 }
 

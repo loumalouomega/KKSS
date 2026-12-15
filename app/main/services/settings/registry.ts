@@ -1418,6 +1418,63 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("Which hosts hold a shared sign-in from this session, and the socket each uses. A master expires ten minutes after its last use and is closed when the app quits."),
     },
 
+    {
+      // Roadmap item *Scheduler submission on the ssh host*. KKSS-own rows
+      // (no vscode mapping): services/workflows/schedulerRunner.ts reads them.
+      id: "remote.scheduler",
+      label: t("Batch Scheduler"),
+      category: "Remote",
+      type: "enum",
+      storeKey: "remote.scheduler",
+      default: "off",
+      enum: ["off", "slurm", "pbs"],
+      enumLabels: [t("Off"), "Slurm", "PBS"],
+      applies: "live",
+      description: t("Submit remote solves as batch jobs (sbatch/qsub) on the ssh host instead of launching them directly on its login node. Requires remote.kratosHost and the scheduler on that host; MPI-ranked solves keep their launcher path."),
+    },
+    {
+      id: "remote.schedulerPartition",
+      label: t("Scheduler Partition / Queue"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerPartition",
+      default: "",
+      applies: "live",
+      description: t("Slurm partition (--partition) or PBS queue (-q) for submitted solves. Empty leaves the scheduler default."),
+    },
+    {
+      id: "remote.schedulerAccount",
+      label: t("Scheduler Account"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerAccount",
+      default: "",
+      applies: "live",
+      description: t("Slurm account (--account) or PBS account (-A) for submitted solves. Empty leaves the scheduler default."),
+    },
+    {
+      id: "remote.schedulerWalltime",
+      label: t("Scheduler Wall Time"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerWalltime",
+      default: "",
+      placeholder: "02:00:00",
+      applies: "live",
+      description: t("Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit."),
+    },
+    {
+      id: "remote.schedulerDirectives",
+      label: t("Extra Scheduler Directives"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerDirectives",
+      default: "",
+      placeholder: "--mem=8G --cpus-per-task=4",
+      applies: "live",
+      description: t("Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record."),
+    },
+
     // ---- Advanced -------------------------------------------------------------
     {
       id: "kratos.flowgraph.assetPathOverride",

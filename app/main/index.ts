@@ -76,7 +76,7 @@ import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
-import { kratosEnvDelta, kratosRemoteHost } from "./services/settings/kratosEnv";
+import { kratosEnvDelta, kratosRemoteHost, schedulerConfig } from "./services/settings/kratosEnv";
 import { spawnSsh } from "./services/cloud/providers/ssh";
 import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
 import { meshRunsOf, queueRunsOf } from "./services/jobsMergeCore";
@@ -2323,6 +2323,7 @@ app.whenReady().then(() => {
     templatesDir: () => path.join(app.getPath("userData"), "templates"),
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
     remote: () => { const host = kratosRemoteHost(); return host ? { host, ssh: spawnSsh } : undefined; },
+    scheduler: () => schedulerConfig(),
     toolReady: (key) => mcpHub?.statuses().some(status => status.key === key && status.state === "ready") ?? false,
     mergedRuns: async () => { await jobs?.refreshRuns(); return jobs?.mergedRuns() ?? []; },
     prepareQueue: async () => {

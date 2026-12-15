@@ -34,8 +34,10 @@ Because the Kratos server runs on the other machine, **paths passed to `kratos__
 
 The local Kratos install path and extra environment variables (**Settings ▸ Kratos**) describe *this* machine and are not sent; the remote server runs with the remote login environment.
 
-## Not included yet
+## Submit solves as batch jobs (Slurm/PBS)
 
-- The guided-workflow **queue and runner** (preparing, solving and reviewing runs from Home) still operate on local paths.
+Most clusters forbid long-running work on the login node. Set **Settings ▸ Remote ▸ Batch Scheduler** to Slurm or PBS (with optional partition/queue, account, wall time and extra directives), and guided solves with a remote Kratos host are submitted as batch jobs instead of being launched directly: the same uploaded run script is submitted with `sbatch`/`qsub`, the job id is recorded on the run, state is polled with `squeue`/`sacct` (or `qstat`), cancellation goes through `scancel`/`qdel`, and outputs return over ssh with the same checksum verification. A scheduler state word KKSS does not recognize — or a submit whose reply cannot be read — reads **uncertain** and is never retried automatically. MPI-ranked solves keep their launcher path. The extra-directives row is whitespace-separated arguments passed verbatim (each token shell-quoted); the Home environment check reports which scheduler the host offers.
+
+## Not included yet
 - Port-forwarding a remote KKSS UI, and running the WebAssembly kernels (OCCT, Gmsh, MMG, meshio++) remotely — those always run locally, on the staged bytes.
 - Windows and macOS are untested for this feature (the commands run on the remote side, which must be a POSIX system with `ls`, `stat`, `cat`, `cp` and `mv`).

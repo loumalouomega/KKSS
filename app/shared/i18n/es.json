@@ -1390,5 +1390,15 @@
   "Command Palette…": "Paleta de comandos…",
   "Command Palette": "Paleta de comandos",
   "Type to search commands, settings, files, examples, manual pages…": "Escriba para buscar comandos, ajustes, archivos, ejemplos y páginas del manual…",
-  "Enter to run · F1 for help · Esc to cancel": "Intro para ejecutar · F1 para ayuda · Esc para cancelar"
+  "Enter to run · F1 for help · Esc to cancel": "Intro para ejecutar · F1 para ayuda · Esc para cancelar",
+  "Batch Scheduler": "Planificador por lotes",
+  "Submit remote solves as batch jobs (sbatch/qsub) on the ssh host instead of launching them directly on its login node. Requires remote.kratosHost and the scheduler on that host; MPI-ranked solves keep their launcher path.": "Enviar las soluciones remotas como trabajos por lotes (sbatch/qsub) en el host ssh en lugar de lanzarlas directamente en su nodo de acceso. Requiere remote.kratosHost y el planificador en ese host; las soluciones MPI conservan su ruta de lanzador.",
+  "Scheduler Partition / Queue": "Partición / cola del planificador",
+  "Slurm partition (--partition) or PBS queue (-q) for submitted solves. Empty leaves the scheduler default.": "Partición de Slurm (--partition) o cola de PBS (-q) para las soluciones enviadas. Vacío usa el valor predeterminado del planificador.",
+  "Scheduler Account": "Cuenta del planificador",
+  "Slurm account (--account) or PBS account (-A) for submitted solves. Empty leaves the scheduler default.": "Cuenta de Slurm (--account) o de PBS (-A) para las soluciones enviadas. Vacío usa el valor predeterminado del planificador.",
+  "Scheduler Wall Time": "Tiempo límite del planificador",
+  "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.": "Límite de tiempo de pared para las soluciones enviadas (Slurm --time / PBS -l walltime=). Vacío no establece límite.",
+  "Extra Scheduler Directives": "Directivas adicionales del planificador",
+  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Argumentos adicionales de sbatch/qsub para las soluciones enviadas, separados por espacios y pasados tal cual (cada token va entrecomillado para el shell). El comando de envío generado queda registrado en la ejecución."
 }

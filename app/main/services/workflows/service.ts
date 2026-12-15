@@ -20,6 +20,7 @@ import type { KratosRuntime } from '../chat/kratosRuntime';
 import { ExecutionQueue, planRevision } from './queue';
 import type { Runner } from './queue';
 import { RemoteRunner, type RemoteSolveSpec } from './remoteRunner';
+import { SchedulerRunner, type SchedulerConfig } from './schedulerRunner';
 import { MpiRunner, runLocalSh, type MpiSolveSpec } from './mpiRunner';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
@@ -128,6 +129,10 @@ export interface WorkflowDeps {
   mergedRuns?(): Promise<import('../jobsMergeCore').MergedRun[]>;
   /** Set while `remote.kratosHost` is configured: solves then run on that host over ssh. */
   remote?(): { host: string; ssh: SshRunner } | undefined;
+  /** Scheduler submission settings (Settings ▸ Remote): when a kind is chosen
+   *  and the host probes it, remote solves go through sbatch/qsub instead of
+   *  a direct nohup launch (roadmap item *Scheduler submission on the ssh host*). */
+  scheduler?(): SchedulerConfig | undefined;
 }
 interface QueuePreview { projectRevision: number; studyRevision: string; studyId: string; tasks: Task[]; summary: string[]; studies?: Study[] }
 const text = (args: Record<string, unknown>, key: string): string => {
@@ -241,20 +246,30 @@ export class WorkflowService {
    * uploaded `<run>/input` in `kkss-runs/<study>-<run>` under the login dir;
    * outputs are downloaded into the run directory with checksums once the remote receipt is terminal.
    */
+  private remoteSpec(task: Task, store: ProjectStore): RemoteSolveSpec {
+    const threads = typeof task.args.threads === 'number' ? String(task.args.threads) : undefined;
+    return {
+      inputDir: path.dirname(resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.mesh, 'Mesh path'), revision: '' })),
+      localDir: resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.runDirectory, 'Run directory'), revision: '' }),
+      root: store.root,
+      remoteDir: `kkss-runs/${task.studyId}-${task.runId}`,
+      argv: ['python3', 'MainKratos.py'],
+      env: { ...(this.deps.environment().extraEnv ?? {}), ...(threads ? { OMP_NUM_THREADS: threads } : {}) },
+    };
+  }
   private remoteSolver(task: Task, store: ProjectStore): RemoteRunner | undefined {
     const remote = task.kind === 'solve' && typeof task.args.mpiRanks !== 'number' ? this.deps.remote?.() : undefined;
     if (!remote) return undefined;
-    return new RemoteRunner(remote.host, remote.ssh, (t, s): RemoteSolveSpec => {
-      const threads = typeof t.args.threads === 'number' ? String(t.args.threads) : undefined;
-      return {
-        inputDir: path.dirname(resolveReference(s.root, { kind: 'project', path: relativeOutput(t.args.mesh, 'Mesh path'), revision: '' })),
-        localDir: resolveReference(s.root, { kind: 'project', path: relativeOutput(t.args.runDirectory, 'Run directory'), revision: '' }),
-        root: s.root,
-        remoteDir: `kkss-runs/${t.studyId}-${t.runId}`,
-        argv: ['python3', 'MainKratos.py'],
-        env: { ...(this.deps.environment().extraEnv ?? {}), ...(threads ? { OMP_NUM_THREADS: threads } : {}) },
-      };
-    });
+    return new RemoteRunner(remote.host, remote.ssh, (t, s) => this.remoteSpec(t, s));
+  }
+  /** A solve on a scheduler host: same upload/receipt flow as the direct
+   *  remote runner, launched and polled through sbatch/qsub instead. */
+  private schedulerSolver(task: Task, store: ProjectStore): SchedulerRunner | undefined {
+    if (task.kind !== 'solve' || typeof task.args.mpiRanks === 'number') return undefined;
+    const remote = this.deps.remote?.();
+    const scheduler = this.deps.scheduler?.();
+    if (!remote || !scheduler) return undefined;
+    return new SchedulerRunner(remote.host, remote.ssh, scheduler, (t, s) => this.remoteSpec(t, s));
   }
   /** A solve frozen with an MPI rank count runs as one launcher, here or on the ssh host; undefined otherwise. */
   private mpiSolver(task: Task, store: ProjectStore): MpiRunner | undefined {
@@ -275,7 +290,7 @@ export class WorkflowService {
     });
   }
   private solveRunner(task: Task, store: ProjectStore): Pick<Runner, 'dispatch' | 'lookup' | 'cancel'> | undefined {
-    return this.mpiSolver(task, store) ?? this.remoteSolver(task, store);
+    return this.mpiSolver(task, store) ?? this.schedulerSolver(task, store) ?? this.remoteSolver(task, store);
   }
   /**
    * The queue's hold check: a `succeeded` solve dependency carrying
@@ -302,7 +317,7 @@ export class WorkflowService {
   private async solveMonitorText(task: Task, store: ProjectStore): Promise<string | undefined> {
     const names = ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl'];
     const remote = this.deps.remote?.();
-    const runsRemote = !!remote && (!!this.remoteSolver(task, store) || typeof task.args.mpiRanks === 'number');
+    const runsRemote = !!remote && (!!this.schedulerSolver(task, store) || !!this.remoteSolver(task, store) || typeof task.args.mpiRanks === 'number');
     if (runsRemote && remote) {
       // The solver runs remotely, so the monitor is read over ssh, whole and
       // bounded: a file bigger than the cap cannot be judged in full, which
@@ -2330,12 +2345,14 @@ export class WorkflowService {
       errors.push(...(issues.length ? issues : ['Case validation returned no successful status: ' + JSON.stringify(validation)]));
     }
     const remoteSolve = this.remoteSolver(task, store);
+    const schedulerSolve = this.schedulerSolver(task, store);
     const mpiSolve = this.mpiSolver(task, store);
     if (mpiSolve) {
       errors.push(...await mpiSolve.validate(task, store));
       if (runtimeFingerprint(runtime) !== task.args.runtimeRevision) errors.push('Solver runtime settings changed after preview; approve a new plan.');
       if (task.resources?.threads !== Number(task.args.mpiRanks) * Number(task.args.mpiThreadsPerRank)) errors.push('Solver resource reservation does not match its approved MPI allocation.');
-    } else if (remoteSolve) errors.push(...await remoteSolve.validate(task, store));
+    } else if (schedulerSolve) errors.push(...await schedulerSolve.validate(task, store));
+    else if (remoteSolve) errors.push(...await remoteSolve.validate(task, store));
     else if (task.kind === 'solve') {
       const report = await this.environmentFor(problemtype, store.root);
       if (task.resources?.verified && task.resources.threads !== task.args.threads) errors.push('Solver resource reservation does not match its approved thread count.');

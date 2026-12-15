@@ -1390,5 +1390,15 @@
   "Command Palette…": "Command Palette…",
   "Command Palette": "Command Palette",
   "Type to search commands, settings, files, examples, manual pages…": "Type to search commands, settings, files, examples, manual pages…",
-  "Enter to run · F1 for help · Esc to cancel": "Enter to run · F1 for help · Esc to cancel"
+  "Enter to run · F1 for help · Esc to cancel": "Enter to run · F1 for help · Esc to cancel",
+  "Batch Scheduler": "Batch Scheduler",
+  "Submit remote solves as batch jobs (sbatch/qsub) on the ssh host instead of launching them directly on its login node. Requires remote.kratosHost and the scheduler on that host; MPI-ranked solves keep their launcher path.": "Submit remote solves as batch jobs (sbatch/qsub) on the ssh host instead of launching them directly on its login node. Requires remote.kratosHost and the scheduler on that host; MPI-ranked solves keep their launcher path.",
+  "Scheduler Partition / Queue": "Scheduler Partition / Queue",
+  "Slurm partition (--partition) or PBS queue (-q) for submitted solves. Empty leaves the scheduler default.": "Slurm partition (--partition) or PBS queue (-q) for submitted solves. Empty leaves the scheduler default.",
+  "Scheduler Account": "Scheduler Account",
+  "Slurm account (--account) or PBS account (-A) for submitted solves. Empty leaves the scheduler default.": "Slurm account (--account) or PBS account (-A) for submitted solves. Empty leaves the scheduler default.",
+  "Scheduler Wall Time": "Scheduler Wall Time",
+  "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.": "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.",
+  "Extra Scheduler Directives": "Extra Scheduler Directives",
+  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record."
 }
