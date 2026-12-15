@@ -73,6 +73,7 @@ import type { SymmetryResult } from "../../../cad/src/massProperties";
 import type { CheckPrintabilityOptions, PrintabilityResult } from "../../../cad/src/printabilityHost";
 import type { Axis, BuildPlate } from "../../../cad/src/printability";
 import { resolvePlate, resolveProcess, type ProcessLimitsLibrary } from "../../../cad/src/processLimits";
+import type { SketchSolveResult } from "../../../cad/src/sketchSolver";
 import { SVG_VIEWS } from "../../../cad/src/svgSilhouette";
 import type { DrawingSheetOptions, DrawingSheetView } from "../../../cad/src/svgSilhouetteHost";
 import type { DimensionSource } from "../../../cad/src/svgSilhouette";
@@ -3046,6 +3047,56 @@ export async function runPrintability(
   if (!deps.isCurrent()) return;
   for (const warning of scadWarnings) deps.post({ type: "status", text: warning });
   deps.post(printabilityMessage(args.requestId, result, args.up));
+}
+
+/** A clean solve: supported, converged (status 0/1) and conflict-free. */
+export function sketchSolveClean(result: SketchSolveResult): boolean {
+  return result.supported && (result.report.status === 0 || result.report.status === 1) && result.report.conflicts.length === 0;
+}
+
+/** The clean-solve status line. */
+export function sketchSolvedText(fullyConstrained: boolean): string {
+  return fullyConstrained
+    ? "Sketch solved — fully constrained; numbers written back."
+    : "Sketch solved — numbers written back (under-constrained).";
+}
+
+/** The conflicted-solve status line (numbers unchanged). */
+export function sketchConflictText(conflicts: readonly number[], describe: (index: number) => string): string {
+  return `Sketch NOT solved — conflicting constraint(s): ${conflicts.map((i) => `${i} (${describe(i)})`).join(", ")}. Numbers unchanged.`;
+}
+
+/** Effects of a sketch solve, injected (cadHost owns ops, sidecar and replay). */
+export interface SketchSolveDeps {
+  solveSketch: () => Promise<SketchSolveResult>;
+  rememberReport: (result: SketchSolveResult) => void;
+  persistCleanSolve: (result: SketchSolveResult) => Promise<void>;
+  describeConstraint: (index: number) => string;
+  isCurrent: () => boolean;
+  postSketchState: (message?: string) => void;
+  post: (msg: HostToWebview) => void;
+}
+
+/**
+ * One sketch solve (extracted from cadHost's branch): PlaneGCS in the
+ * compute worker; a clean solve writes the solved numbers back (ops +
+ * edits sidecar, replay), anything else leaves numbers untouched and says
+ * why via sketchState. The epoch re-checks after the solve; the failure
+ * post stays with the caller's catch.
+ */
+export async function runSketchSolve(deps: SketchSolveDeps): Promise<void> {
+  const result = await deps.solveSketch();
+  if (!deps.isCurrent()) return;
+  deps.rememberReport(result);
+  if (sketchSolveClean(result)) {
+    await deps.persistCleanSolve(result);
+    deps.post({ type: "status", text: sketchSolvedText(result.report.fullyConstrained) });
+  } else {
+    deps.postSketchState(result.supported ? undefined : result.reason);
+    if (result.report.conflicts.length > 0) {
+      deps.post({ type: "status", text: sketchConflictText(result.report.conflicts, deps.describeConstraint) });
+    }
+  }
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
