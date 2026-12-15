@@ -159,6 +159,33 @@ try {
           { name: 'Walls', lines: walls }, { name: 'Slip', lines: slip }, { name: 'Fixed', lines: fixed },
           { name: 'Interface', lines: iface, meshGrading: { sizeAtWall: 2, sizeFar: 30, distNear: 12, distFar: 150 } },
         ];
+      } else if (c.plateHole) {
+        // Quarter plate with a corner hole: classify every outline edge by its
+        // centre. Symmetry edges (x=0 above the hole, y=0 right of it), the
+        // loaded edge (x = W/2), the free top edge and the hole arc.
+        const { widthMm: W, heightMm: H, radiusMm: R } = c.plateHole;
+        const edgeCount = c.ops[0].points.length;
+        const at = (v, target) => Math.abs(v - target) < 1e-6;
+        const symLeft = [], symBottom = [], load = [], hole = [];
+        for (let n = 0; n < edgeCount; n++) {
+          const id = `edge-${n}`;
+          const { center: [x, y] } = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          if (at(x, 0) && y > R) symLeft.push(id);
+          else if (at(y, 0) && x > R) symBottom.push(id);
+          else if (at(x, W)) load.push(id);
+          else if (at(y, H)) { /* free top edge: no part */ }
+          else if (Math.abs(Math.hypot(x, y) - R) < 1.0) hole.push(id);
+          else throw Error(`unclassified plate-hole edge ${id} at [${x}, ${y}, 0]`);
+        }
+        if (symLeft.length !== 1 || symBottom.length !== 1 || load.length !== 1 || hole.length !== c.plateHole.arcSegments)
+          throw Error(`Unexpected plate-hole topology (${[symLeft, symBottom, load, hole].map(a => a.length)})`);
+        parts = [
+          { name: 'Domain', surfaces: ['face-0'] },
+          { name: 'SymLeft', lines: symLeft },
+          { name: 'SymBottom', lines: symBottom },
+          { name: 'Load', lines: load },
+          { name: 'Hole', lines: hole, meshSize: 0.5 },
+        ];
       } else if (c.planar) {
         if (c.planarGeometry === 'obstacle') {
           const edgeCount = 4 + c.obstacle.sides;

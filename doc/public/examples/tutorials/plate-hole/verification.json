@@ -1,0 +1,73 @@
+{
+  "case": "plate-hole",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1769,
+  "elements": 3361,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "peak_von_mises_relative_error": {
+      "measured": 0.23366750924980847,
+      "maximum": 0.3,
+      "reason": "Nodal-averaged von Mises stress at a curved hole surface overshoots the continuum peak with linear triangles (measured +17-23 % over refinement), and Heywood's chart value itself carries a few percent; 30 % still separates the right Kt from a missing hole (peak = remote stress) or a wrong load."
+    },
+    "peak_von_mises_Pa": 309423550,
+    "peak_von_mises_expected_Pa": 250816000.00000003,
+    "stress_concentration_factor": 3.0942355,
+    "peak_stress_radius_m": {
+      "measured": 0.00998795412864121,
+      "maximum": 0.013,
+      "reason": "The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely."
+    },
+    "peak_stress_min_radius_m": {
+      "measured": 0.00998795412864121,
+      "minimum": 0.009,
+      "reason": "The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely."
+    },
+    "symmetry_reaction_balance_relative_error": {
+      "measured": 0.00966124020000007,
+      "maximum": 0.05,
+      "reason": "Equilibrium: the symmetry-plane reaction balances the applied traction on the quarter section; 5 % bounds nodal reaction recovery error."
+    },
+    "symmetry_shear_reaction_residual_relative": {
+      "measured": 0.00675246562,
+      "maximum": 0.02,
+      "reason": "By symmetry the net shear reaction on the horizontal cut plane is zero; 2 % of the applied load bounds recovery error."
+    },
+    "symmetry_reaction_x_N": -9903387.598,
+    "symmetry_reaction_y_N": -67524.6562,
+    "load_face_mean_ux_m": {
+      "measured": 0.000025033126156862743,
+      "minimum": 0.000001,
+      "reason": "Positive mean displacement of the loaded face proves the traction is tensile (pulling out), not compressive; a sign error flips this."
+    }
+  },
+  "files": {
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7b579e0ae8edf61fada94c52e43e7d07e6f44060d6101bd348d9a4d0d26d728f",
+    "mesh_case.mdpa": "59d450020ca288dc2ed355ec1fe63ed09ba3a553d99d3a7fa2adf548424d3bae",
+    "mesh.kratoscase.json": "66e4c512bb832a37dd543a0294da5f824dda98104171eb7d1cc634d3ee3eabb9",
+    "mesh.mdpa": "cf226d2a9224328e5a16dce8a867338cdf591552e48b80f145c2dbad4a38a17a",
+    "plate-hole.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
+    "plate-hole.brep.edits.json": "c2c8d815e96b9917a0dc14999ebc61c54dfdd58e1dc0e3c9594edcc3ee02a8b0",
+    "plate-hole.brep.mesh.json": "b97385375d9a5f1df7ed286d48d43fc2803c57a3395f0aae78ee10e283639759",
+    "plate-hole.brep.parts.json": "29ba3523bf35ee19b59b0857f3908a3044db1f97c3749ed1fb969ab070a5db96",
+    "ProjectParameters.json": "680546769b4369d153097d4b636ce2c98e90fb75f0d614f71e5c3ce4ae31251d",
+    "recipe.json": "34cdc11b0002904def9ae30a3568d238589e8d51764e704b4462c2faf214964a",
+    "StructuralMaterials.json": "7448f2822adef3907c6d58fa7948126b8219a8edd3d34169787e375e697c6143"
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+  }
+}

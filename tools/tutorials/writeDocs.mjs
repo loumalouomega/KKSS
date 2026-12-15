@@ -24,6 +24,7 @@ export const PAGES = {
   thermal: 'tutorial-thermal.md',
   'thermal-convective': 'tutorial-thermal-convective.md',
   'thermal-generation': 'tutorial-thermal-generation.md',
+  'plate-hole': 'tutorial-plate-hole.md',
   'potential-flow': 'tutorial-potential-flow.md',
   'shallow-water': 'tutorial-shallow-water.md',
   fsi: 'tutorial-fsi.md',

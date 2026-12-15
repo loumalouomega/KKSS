@@ -23,6 +23,19 @@ const mokRamp = [
 const mokFluid = [[0, 0], [500, 0], [500, 250], [505, 250], ...mokRamp, [1750, 300], [1750, 500], [0, 500]];
 const mokPoints = mokFluid.map(([x, y]) => [x, y, 0]);
 
+// Quarter plate with a corner hole (item 44): outline from (R, 0) along the
+// bottom symmetry edge to (W/2, 0), up the loaded edge, across the free top,
+// down the left symmetry edge to (0, R), then the quarter arc back to (R, 0).
+const plateHolePoints = (() => {
+  const R = 10, W = 50, H = 100, arcSegments = 16;
+  const pts = [[R, 0, 0], [W, 0, 0], [W, H, 0], [0, H, 0], [0, R, 0]];
+  for (let i = 1; i < arcSegments; i++) {
+    const a = Math.PI / 2 - (i / arcSegments) * Math.PI / 2;
+    pts.push([R * Math.cos(a), R * Math.sin(a), 0]);
+  }
+  return pts;
+})();
+
 export const cases = [
   {
     id: 'structural', title: 'Structural cantilever', problemtype: 'structural',
@@ -89,6 +102,29 @@ export const cases = [
       assignment('heatFlux', 'Domain', { value: 800000 }),
     ],
     materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
+    // Quarter model of a plate with a central hole under uniaxial tension:
+    // full plate 100 x 200 mm, hole diameter 20 mm (d/W = 0.2), traction
+    // 100 MPa on the cut edge. Symmetry supports fix only the normal
+    // component on each cut plane. Checked against Kirsch/Heywood.
+    id: 'plate-hole', title: 'Plate with a hole (stress concentration)', problemtype: 'structural',
+    plateHole: { widthMm: 50, heightMm: 100, radiusMm: 10, arcSegments: 16 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'plate-hole.brep',
+    ops: [
+      { op: 'addPolyline', points: plateHolePoints, closed: true },
+      { op: 'addSurfaceFromLines', edges: plateHolePoints.map((_, n) => `edge-${n}`) },
+    ],
+    options: { dimension: 2, sizeMin: 0.5, sizeMax: 2.0 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'SymLeft', { value: [0, 0, 0], constrained: [true, false, false] }),
+      assignment('displacement', 'SymBottom', { value: [0, 0, 0], constrained: [false, true, false] }),
+      assignment('surfacePressure', 'Load', { value: 100000000 }),
+    ],
+    materials: [material('Domain', 'linear_elastic_plane_stress', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
   },
   {
     id: 'potential-flow', title: 'Uniform potential flow', problemtype: 'potentialFlow', planar: true,

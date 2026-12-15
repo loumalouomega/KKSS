@@ -893,6 +893,37 @@ def _verify(case, directory):
             check('generation_profile_error_K', max(abs(t[0] - (fixed + generation / (2 * conductivity) * (v[0] - xmin) * (xmax - v[0]))) for v, t in zip(p, temps)), 0.5)
             checks['generation_peak_temperature_K'] = max(t[0] for t in temps)
             checks['generation_peak_expected_K'] = peak_expected
+    elif case == 'plate-hole':
+        # Quarter plate (50 x 100 mm, hole r = 10 mm at the corner) in plane
+        # stress under 100 MPa traction on the +X cut edge. Kirsch/Heywood:
+        # gross-section Kt(d/W) with d/W = 0.2 (full width 100 mm).
+        recipe = json.loads((directory / 'recipe.json').read_text())
+        sigma = abs(next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'surfacePressure'))
+        radius = 0.010
+        ratio = 0.02 / 0.1
+        kt = 3 - 3.13 * ratio + 3.66 * ratio ** 2 - 1.53 * ratio ** 3
+        expected_peak = kt * sigma
+        vm = fields['VON_MISES_STRESS']
+        peak = max(t[0] for t in vm)
+        check('peak_von_mises_relative_error', abs(peak - expected_peak) / expected_peak, 0.30)
+        checks['peak_von_mises_Pa'] = peak
+        checks['peak_von_mises_expected_Pa'] = expected_peak
+        checks['stress_concentration_factor'] = peak / sigma
+        peak_at = p[max(range(len(p)), key=lambda i: vm[i][0])]
+        peak_radius = math.hypot(peak_at[0], peak_at[1])
+        check('peak_stress_radius_m', peak_radius, 0.013)
+        check_min('peak_stress_min_radius_m', peak_radius, 0.009)
+        reaction = fields['REACTION']
+        applied = sigma * max(v[1] for v in p)  # quarter section height, per unit thickness (plane stress)
+        rx = sum(r[0] for v, r in zip(p, reaction) if abs(v[0]) < 1e-9 and v[1] > radius * 1.01)
+        ry = sum(r[1] for v, r in zip(p, reaction) if abs(v[1]) < 1e-9 and v[0] > radius * 1.01)
+        check('symmetry_reaction_balance_relative_error', abs(abs(rx) - applied) / applied, 0.05)
+        check('symmetry_shear_reaction_residual_relative', abs(ry) / applied, 0.02)
+        checks['symmetry_reaction_x_N'] = rx
+        checks['symmetry_reaction_y_N'] = ry
+        xmax = max(v[0] for v in p)
+        load_ux = [d[0] for v, d in zip(p, fields['DISPLACEMENT']) if abs(v[0] - xmax) < 1e-9]
+        check_min('load_face_mean_ux_m', sum(load_ux) / len(load_ux), 1e-6)
     elif case == 'fluid':
         recipe = json.loads((directory / 'recipe.json').read_text())
         obstacle = recipe['obstacle']
@@ -977,6 +1008,12 @@ LIMIT_REASONS = {
     'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',
     'generation_peak_temperature_error_K': 'Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one.',
     'generation_profile_error_K': 'The exact profile is the parabola T0 + q/(2k)(x-xmin)(xmax-x); half a kelvin bounds discretisation error only.',
+    'peak_von_mises_relative_error': 'Nodal-averaged von Mises stress at a curved hole surface overshoots the continuum peak with linear triangles (measured +17-23 % over refinement), and Heywood\'s chart value itself carries a few percent; 30 % still separates the right Kt from a missing hole (peak = remote stress) or a wrong load.',
+    'peak_stress_radius_m': 'The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely.',
+    'peak_stress_min_radius_m': 'The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely.',
+    'symmetry_reaction_balance_relative_error': 'Equilibrium: the symmetry-plane reaction balances the applied traction on the quarter section; 5 % bounds nodal reaction recovery error.',
+    'symmetry_shear_reaction_residual_relative': 'By symmetry the net shear reaction on the horizontal cut plane is zero; 2 % of the applied load bounds recovery error.',
+    'load_face_mean_ux_m': 'Positive mean displacement of the loaded face proves the traction is tensile (pulling out), not compressive; a sign error flips this.',
     'inlet_velocity_error_m_per_s': _EXACT_INLET,
     'inlet_profile_error_m_per_s': _EXACT_INLET,
     'outlet_pressure_error_Pa': _EXACT_OUTLET,

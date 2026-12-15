@@ -83,6 +83,7 @@ export default defineConfig({
               { text: 'Conduction', link: '/guide/tutorial-thermal' },
               { text: 'Convective End', link: '/guide/tutorial-thermal-convective' },
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
+              { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Potential Flow', link: '/guide/tutorial-potential-flow' },
               { text: 'Shallow Water', link: '/guide/tutorial-shallow-water' },
               { text: 'FSI Coupling', link: '/guide/tutorial-fsi' },

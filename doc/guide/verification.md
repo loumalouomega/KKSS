@@ -42,6 +42,12 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | fsi | `tip_ux_peak_m_minimum` | 0.0779333 | ≥ 0.03 | 10.4.3 | 5632 nodes / 10569 cells |
 | fsi | `tip_ux_peak_vs_published_error_m` | 0.005066696 | ≤ 0.02 | 10.4.3 | 5632 nodes / 10569 cells |
 | fsi | `tip_ux_final_vs_published_error_m` | 0.003946894 | ≤ 0.015 | 10.4.3 | 5632 nodes / 10569 cells |
+| plate-hole | `peak_von_mises_relative_error` | 0.2336675 | ≤ 0.3 | 10.4.3 | 1769 nodes / 3361 cells |
+| plate-hole | `peak_stress_radius_m` | 0.009987954 | ≤ 0.013 | 10.4.3 | 1769 nodes / 3361 cells |
+| plate-hole | `peak_stress_min_radius_m` | 0.009987954 | ≥ 0.009 | 10.4.3 | 1769 nodes / 3361 cells |
+| plate-hole | `symmetry_reaction_balance_relative_error` | 0.00966124 | ≤ 0.05 | 10.4.3 | 1769 nodes / 3361 cells |
+| plate-hole | `symmetry_shear_reaction_residual_relative` | 0.006752466 | ≤ 0.02 | 10.4.3 | 1769 nodes / 3361 cells |
+| plate-hole | `load_face_mean_ux_m` | 0.00002503313 | ≥ 0.000001 | 10.4.3 | 1769 nodes / 3361 cells |
 | potential-flow | `potential_gradient_error_m_per_s` | 0.00003276014 | ≤ 0.001 | 10.4.3 | 150 nodes / 248 cells |
 | rans | `inlet_velocity_error_m_per_s` | 0 | ≤ 0.000001 | 10.4.3 | 654 nodes / 1202 cells |
 | rans | `outlet_pressure_error_Pa` | 0 | ≤ 0.000001 | 10.4.3 | 654 nodes / 1202 cells |
