@@ -232,7 +232,7 @@ describe("the table itself", () => {
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(368);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(380);
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
     expect(TOOL_ACCESS.app__messages_tail).toBe("read");
@@ -240,7 +240,7 @@ describe("the table itself", () => {
     const mesh = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mesh__"));
     const meta = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mcp__"));
     const app = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("app__"));
-    expect(cad).toHaveLength(114)
+    expect(cad).toHaveLength(123)
     expect(TOOL_ACCESS.cad__select_entities).toBe("read");
     expect(TOOL_ACCESS.cad__move_edit_op).toBe("write");
     expect(TOOL_ACCESS.cad__mesh_cad_surface).toBe("write");
@@ -248,7 +248,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(70);
+    expect(mesh).toHaveLength(73);
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
@@ -269,6 +269,27 @@ describe("the table itself", () => {
     expect(TOOL_ACCESS.mesh__mesh_contact_pairs).toBe("write");
     // mesh 5.44.0 headless rendering: always writes its PNG, never scoped.
     expect(TOOL_ACCESS.mesh__view_render).toBe("write");
+    // cad 4.0.0: the sketch solve persists solved coordinates into the edits
+    // sidecar, the NACA section/wing append ops, the wake region writes the
+    // mesh options + .geo, and both file tools target a NEW path.
+    for (const n of ["cad__check_curvature", "cad__find_symmetry", "cad__inspect_step_pmi"]) {
+      expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
+    }
+    for (const n of [
+      "cad__solve_sketch",
+      "cad__naca_section",
+      "cad__wing_from_sections",
+      "cad__create_wake_region",
+      "cad__extract_flow_volume",
+      "cad__unfold_sheet_metal",
+    ]) {
+      expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
+    }
+    // mesh 5.46.0/6.0.0: the modes and frequency-response tables write a .csv
+    // only at outputPath; the adaptive remesh always writes its mesh.
+    for (const n of ["mesh__case_modes", "mesh__mesh_frequency_response", "mesh__mesh_adapt"]) {
+      expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
+    }
     expect(meta).toHaveLength(4);
     expect(app).toHaveLength(58);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
@@ -474,6 +495,7 @@ describe("the table itself", () => {
       "cad__compare_mesh_refinement",
       "cad__constrain_primitives",
       "cad__convert_scad",
+      "cad__create_wake_region",
       "cad__decompose_to_primitives",
       "cad__download_standard_part",
       "cad__export_brep",
@@ -482,6 +504,7 @@ describe("the table itself", () => {
       "cad__export_svg_silhouette",
       "cad__export_technical_drawing",
       "cad__export_tessellated_stl",
+      "cad__extract_flow_volume",
       "cad__fit_cad_iterate",
       "cad__fit_mesh_curves",
       "cad__fit_mesh_region",
@@ -500,6 +523,7 @@ describe("the table itself", () => {
       "cad__mesh_sections",
       "cad__mesh_silhouette",
       "cad__move_edit_op",
+      "cad__naca_section",
       "cad__offset_mesh_surface",
       "cad__pin_annotation",
       "cad__profile_to_solid",
@@ -525,12 +549,16 @@ describe("the table itself", () => {
       "cad__set_part",
       "cad__set_plane",
       "cad__set_variables",
+      "cad__solve_sketch",
       "cad__transform_mesh",
+      "cad__unfold_sheet_metal",
+      "cad__wing_from_sections",
       "cad__write_step_elements",
       "mesh__case_convergence",
       "mesh__case_export_results",
       "mesh__case_generate",
       "mesh__case_material_assign",
+      "mesh__case_modes",
       "mesh__case_monitors",
       "mesh__case_optimization",
       "mesh__case_optimization_cad",
@@ -539,6 +567,7 @@ describe("the table itself", () => {
       "mesh__case_stop",
       "mesh__case_write_state",
       "mesh__material_preset_import",
+      "mesh__mesh_adapt",
       "mesh__mesh_ale_quality",
       "mesh__mesh_batch_transform",
       "mesh__mesh_combine",
@@ -553,6 +582,7 @@ describe("the table itself", () => {
       "mesh__mesh_fit_cad_iterate",
       "mesh__mesh_fit_primitives",
       "mesh__mesh_flow_balance",
+      "mesh__mesh_frequency_response",
       "mesh__mesh_graph",
       "mesh__mesh_linearize_stress",
       "mesh__mesh_pack_series",

@@ -182,6 +182,53 @@ it.skipIf(!fs.existsSync(server))('bundled mesh MCP preserves selection, edits a
     expect((await call('mesh_select', { path: edited, seed: { kind: 'part', path: 'Kept' } })).elementIds).toEqual([1]);
     assertProbe(await call('mesh_probe', { path: edited, ...probeArgs }));
     expect(fs.readFileSync(source, 'utf8')).toBe(fixture);
+    // mesh 5.46.0–6.0.0 through the staged server: adaptive remeshing to the
+    // fixture's T field (MMG worker tree), the modal-mass report over a
+    // one-tet 3D result (unnormalised shape → reason, no invented mass), and
+    // the harmonic peak table over a REAL/IMAG pair.
+    const adaptedPath = path.join(dir, 'adapted.mdpa');
+    const adapted = await call('mesh_adapt', { path: source, outputPath: adaptedPath, variable: 'T', hMin: 0.05, hMax: 0.5 });
+    expect(fs.existsSync(adaptedPath)).toBe(true);
+    expect(adapted.elementCounts.after).toBeGreaterThan(adapted.elementCounts.before);
+    const modesPath = path.join(dir, 'modes.mdpa');
+    fs.writeFileSync(modesPath, `Begin Properties 1
+DENSITY 1000
+End Properties
+Begin Nodes
+1 0 0 0
+2 1 0 0
+3 0 1 0
+4 0 0 1
+End Nodes
+Begin Elements Element3D4N
+1 1 1 2 3 4
+End Elements
+Begin NodalData DISPLACEMENT_REAL
+1 0 (1,0,0)
+2 0 (1,0,0)
+3 0 (1,0,0)
+4 0 (1,0,0)
+End NodalData
+Begin NodalData DISPLACEMENT_IMAG
+1 0 (0,1,0)
+2 0 (0,1,0)
+3 0 (0,1,0)
+4 0 (0,1,0)
+End NodalData
+`);
+    const modesCsv = path.join(dir, 'modes.csv');
+    const modes = await call('case_modes', { path: modesPath, variable: 'DISPLACEMENT_REAL', outputPath: modesCsv });
+    expect(modes.modes).toHaveLength(1);
+    expect(modes.totalMass).toBeCloseTo(1000 / 6, 3);
+    expect(modes.modes[0].normalised).toBe(false);
+    expect(modes.modes[0].reason).toMatch(/not 1/);
+    expect(fs.existsSync(modesCsv)).toBe(true);
+    const freqCsv = path.join(dir, 'peaks.csv');
+    const peaks = await call('mesh_frequency_response', { path: modesPath, outputPath: freqCsv });
+    expect(peaks.tables).toHaveLength(1);
+    expect(peaks.tables[0].rows).toHaveLength(1);
+    expect(peaks.tables[0].rows[0].displacementPeak).toBeGreaterThan(0);
+    expect(fs.existsSync(freqCsv)).toBe(true);
   } finally {
     await client.close();
     fs.rmSync(dir, { recursive: true, force: true });

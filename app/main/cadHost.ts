@@ -80,6 +80,21 @@ import { finishOpen } from "./services/performance";
  *   - cad 3.28.0's Draft panel (`draftRequest` → `draftResult` / `draftError`
  *     over `draftAnalysisHost.checkDraft`), including the per-corner draft
  *     overlay and the same display-only refusal as printability.
+ *   - cad 4.0.0's B-rep panels and STEP facts, message for message:
+ *     `contextLost` (log only), `sketchSolveRequest` (PlaneGCS in the compute
+ *     worker; a clean solve writes solved numbers back into the ops + edits
+ *     sidecar and replays), `curvatureRequest`, `sheetRequest`,
+ *     `symmetryRequest`, `flowVolumeExtract` (a NEW STEP + role-set Parts
+ *     sidecar beside the source; the source is never written) and
+ *     `recordTurntable` (the webview's encoded orbit bytes to a picked path).
+ *     Sketch constraints ride the edits sidecar (`currentSketchConstraints`,
+ *     hydrated with the ops everywhere they are and threaded through the
+ *     local `writeEdits` — omitted means "keep what is on disk", the
+ *     configurations rule), and every `postEdits` also posts `sketchState`.
+ *     `handleBRep` also returns the STEP layer/material facts, chained into
+ *     `autoCreateStepLayerParts` under the `color()` guards (unedited STEP,
+ *     empty Parts sidecar), while the file's PMI facts post as a display-only
+ *     `stepPmi` list. The crinkle-cut tet data rides `meshingResult`.
  * NOT ported from cad 3.16.0: `edits.externalFrom` (the badge marking an append
  * another writer made) — it is only ever set by the edits watcher, which KKSS
  * does not have, and the field is optional for exactly that reason.
@@ -111,6 +126,17 @@ import {
   csgColorPartsNote,
   type CsgColorGroup,
 } from "../../cad/src/csgColorParts";
+// cad 4.0.0: STEP layers/materials → Parts (the colour()>Parts twin) and the
+// read-only PMI list, plus the sketch panel's constraint descriptions.
+import {
+  buildPartsFromXcafFacts,
+  xcafLayerPartsNote,
+  type XcafLayerFactsReport,
+} from "../../cad/src/xcafLayerParts";
+import { formatPmiDimension } from "../../cad/src/xcafPmi";
+import { PALETTE } from "../../cad/src/webview/partsModel";
+import { describeSketchConstraint, type SketchConstraint } from "../../cad/src/sketchConstraints";
+import type { SketchSolveReport } from "../../cad/src/sketchSolver";
 import { DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage } from "../../cad/src/fileRouter";
 import { SVG_VIEWS } from "../../cad/src/svgSilhouette";
 import type { CompareSource } from "../../cad/src/modelDiffHost";
@@ -397,21 +423,26 @@ const readEdits = async (modelPath: string): Promise<ParsedEdits> => {
  * cad 3.35.0 stores Configurations (design table) in the same sidecar. Omitted
  * `configState` keeps whatever is already on disk — the extension's own
  * `editsStore.writeEdits` rule — so a caller that predates them never drops them.
+ * cad 4.0.0's sketch constraints ride the same rule (and the same sidecar).
  */
 const writeEdits = async (
   modelPath: string,
   ops: EditOp[],
   variables: ParamVariable[],
   bakedThrough = 0,
-  configState?: Partial<ConfigurationState>
+  configState?: Partial<ConfigurationState>,
+  sketchConstraints?: readonly SketchConstraint[]
 ): Promise<void> => {
-  if (configState === undefined) {
+  if (configState === undefined || sketchConstraints === undefined) {
     const existing = await readEdits(modelPath);
-    configState = { configurations: existing.configurations, activeConfiguration: existing.activeConfiguration };
+    if (configState === undefined) {
+      configState = { configurations: existing.configurations, activeConfiguration: existing.activeConfiguration };
+    }
+    if (sketchConstraints === undefined) sketchConstraints = existing.sketchConstraints;
   }
   await writeFileAtomic(
     `${modelPath}${CAD_SIDECAR.edits}`,
-    serializeEditsJson(path.basename(modelPath), ops, variables, bakedThrough, configState)
+    serializeEditsJson(path.basename(modelPath), ops, variables, bakedThrough, configState, sketchConstraints)
   );
 };
 
@@ -621,6 +652,13 @@ export class CadHost {
    *  happens in the webview; the host only carries and persists them. */
   private currentConfigurations: Configuration[] = [];
   private currentActiveConfiguration: string | null = null;
+  /** Sketch constraints (cad 4.0.0, roadmap 6.4 Phase 1): adopted from the edits
+   *  sidecar wherever the ops are; the panel lists them and Solve runs them
+   *  host-side. `lastSketchReport`/`lastSketchSkipped` are the last solve's
+   *  facts (cleared when the ops change underneath them). */
+  private currentSketchConstraints: SketchConstraint[] = [];
+  private lastSketchReport: SketchSolveReport | null = null;
+  private lastSketchSkipped: Array<{ index: number; reason: string }> = [];
   private configState(): ConfigurationState {
     return { configurations: this.currentConfigurations, activeConfiguration: this.currentActiveConfiguration };
   }
@@ -912,6 +950,19 @@ export class CadHost {
     return this.isDocumentDirty();
   }
 
+  /** cad 4.0.0's sketch panel state (provider.postSketchState): the constraint
+   *  list described by name, the last solve report and any skipped constraints.
+   *  Posted with every edits post and after a solve; an empty list hides the panel. */
+  private postSketchState(message?: string): void {
+    this.post({
+      type: "sketchState",
+      constraints: this.currentSketchConstraints.map((c, index) => ({ index, description: describeSketchConstraint(c) })),
+      report: this.lastSketchReport,
+      skipped: this.lastSketchSkipped,
+      ...(message !== undefined ? { message } : {}),
+    });
+  }
+
   /** Every place the host tells the webview about the op list also settles the
    *  watermark, so post + chip resync are one call. */
   private postEdits(externalFrom?: number): void {
@@ -924,6 +975,7 @@ export class CadHost {
       bakedThrough: this.currentBakedThrough,
       ...(externalFrom !== undefined ? { externalFrom } : {}),
     });
+    this.postSketchState();
     this.syncDocumentInfo();
   }
 
@@ -991,7 +1043,7 @@ export class CadHost {
         writeParts(this.doc.path, this.currentParts),
         writeLayers(this.doc.path, this.currentLayers, this.currentLayersNextId),
         writePlanes(this.doc.path, this.currentPlanes),
-        writeEdits(this.doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState()),
+        writeEdits(this.doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints),
         writeAnnotations(this.doc.path, this.currentAnnotations),
         ...(this.currentViewState ? [writeViewState(this.doc.path, this.currentViewState)] : []),
         ...(this.currentMeshOptions
@@ -1054,6 +1106,7 @@ export class CadHost {
         const settled = await readEdits(doc.path);
         this.currentEdits = resolvePlaneRefs(settled.ops, this.currentPlanes).ops;
         this.currentVariables = settled.variables;
+        this.currentSketchConstraints = settled.sketchConstraints ?? [];
         this.currentConfigurations = settled.configurations ?? [];
         this.currentActiveConfiguration = settled.activeConfiguration ?? null;
         this.currentBakedThrough = settled.bakedThrough;
@@ -1166,7 +1219,7 @@ export class CadHost {
     const before = this.currentBakedThrough;
     this.currentBakedThrough = next;
     try {
-      await writeEdits(doc.path, this.currentEdits, this.currentVariables, next, this.configState());
+      await writeEdits(doc.path, this.currentEdits, this.currentVariables, next, this.configState(), this.currentSketchConstraints);
     } catch (err) {
       this.currentBakedThrough = before;
       throw err;
@@ -1246,6 +1299,9 @@ export class CadHost {
     this.pending.clear();
     this.currentEdits = [];
     this.currentVariables = [];
+    this.currentSketchConstraints = [];
+    this.lastSketchReport = null;
+    this.lastSketchSkipped = [];
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
@@ -1298,7 +1354,10 @@ export class CadHost {
         // before every replay, or the kernel skips it (provider.loadModel).
         resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
         autoFit
-      ).then((csgColors) => this.autoCreateCsgColorParts(csgColors));
+      ).then(async (outcome) => {
+        await this.autoCreateCsgColorParts(outcome?.csgColors);
+        await this.autoCreateStepLayerParts(outcome?.stepLayerFacts);
+      });
     }
   }
 
@@ -1329,6 +1388,34 @@ export class CadHost {
       this.post({ type: "status", text: csgColorPartsNote(parts.length) });
     } catch (err) {
       this.post({ type: "status", text: `Could not create Parts from color(): ${(err as Error).message}` });
+    }
+  }
+
+  /**
+   * cad 4.0.0's STEP layers/materials → Parts (provider.autoCreateStepLayerParts),
+   * the `color()` twin: same guards, because the facts name base solids/faces
+   * that a replayed op could renumber —
+   *
+   * - Only with an edit-free replay tail, and only into a still-empty Parts
+   *   sidecar (checked on disk, so a parts hydration still in flight cannot
+   *   race a second creation over the user's own Parts).
+   * - Builder warnings (density disagreements) ride the status line.
+   */
+  private async autoCreateStepLayerParts(report: XcafLayerFactsReport | null | undefined): Promise<void> {
+    const doc = this.doc;
+    if (!report || (report.solids.length === 0 && report.faces.length === 0) || !doc) return;
+    try {
+      if (replayTail(this.effectiveEdits(), this.currentBakedThrough).length > 0) return;
+      if (this.currentParts.length > 0 || (await readParts(doc.path)).length > 0) return;
+      const { parts, warnings } = buildPartsFromXcafFacts(report, PALETTE);
+      if (parts.length === 0) return;
+      this.currentParts = parts;
+      await writeParts(doc.path, parts);
+      this.post({ type: "parts", parts });
+      for (const w of warnings) this.post({ type: "status", text: w });
+      this.post({ type: "status", text: xcafLayerPartsNote(parts.length, report.unmatchedShapes) });
+    } catch (err) {
+      this.post({ type: "status", text: `Could not create Parts from STEP layers/materials: ${(err as Error).message}` });
     }
   }
 
@@ -1420,6 +1507,12 @@ export class CadHost {
 
   // Port of provider.ts onDidReceiveMessage, branch for branch.
   private async onMessage(msg: WebviewToHost): Promise<void> {
+    if (msg.type === "contextLost") {
+      // WebGL context loss (cad 4.0.0, roadmap 5.7): the viewer recovers in
+      // place; log it so an embedder/operator can correlate driver resets.
+      console.error("[cad-preview] WebGL context lost in a viewer; awaiting browser restore");
+      return;
+    }
     if (msg.type === "ready") {
       // First, before any early return: the status bar shows readiness even for
       // a blank tab (provider.ts posts it ahead of the `!route` check too).
@@ -1456,6 +1549,7 @@ export class CadHost {
       ]);
       this.currentEdits = resolvePlaneRefs(parsed.ops, planesInitial).ops;
       this.currentVariables = parsed.variables;
+      this.currentSketchConstraints = parsed.sketchConstraints ?? [];
       this.currentConfigurations = parsed.configurations ?? [];
       this.currentActiveConfiguration = parsed.activeConfiguration ?? null;
       this.currentBakedThrough = parsed.bakedThrough;
@@ -1606,6 +1700,9 @@ export class CadHost {
       const previousOps = this.currentEdits;
       this.currentEdits = msg.ops;
       this.currentVariables = msg.variables;
+      // The ops moved: a prior solve report no longer describes them.
+      this.lastSketchReport = null;
+      this.lastSketchSkipped = [];
       if (msg.configurations !== undefined) {
         const cfg = validateConfigurationState(msg.configurations, msg.activeConfiguration);
         this.currentConfigurations = cfg.configurations;
@@ -1621,7 +1718,8 @@ export class CadHost {
           this.currentEdits,
           this.currentVariables,
           this.currentBakedThrough,
-          this.configState()
+          this.configState(),
+          this.currentSketchConstraints
         ).then(undefined, (err) =>
           this.post({ type: "error", message: `Could not save edits: ${(err as Error).message}` })
         );
@@ -1757,6 +1855,10 @@ export class CadHost {
           // generates only) — the FE Mesh panel appends them to the Part's
           // Layer row and highlights a shortfall.
           ...(result.boundaryLayers ? { boundaryLayers: result.boundaryLayers } : {}),
+          // cad 4.0.0: crinkle-cut tet data for the "look inside a volume
+          // mesh" view (linear 3-D tetmesh within the host-side cap).
+          ...(result.tetIndices ? { tetIndices: encodeBuffer(result.tetIndices) } : {}),
+          ...(result.tetQualities ? { tetQualities: encodeBuffer(result.tetQualities) } : {}),
           // cad 3.30.0: the octree engines report their own facts. The panel
           // renders whichever block is present; forwarding both keeps the
           // "Octree mesh" and "Octree" readouts from silently disappearing.
@@ -1781,6 +1883,47 @@ export class CadHost {
         this.post({ type: "meshingError", requestId: msg.requestId, message: (err as Error).message });
       } finally {
         this.post({ type: "meshingJobSettled", requestId: msg.requestId });
+      }
+      return;
+    }
+
+    /**
+     * Extract flow volume (cad 4.0.0, roadmap "Flow volume extraction"): writes
+     * the fluid region as a NEW STEP beside the source (save dialog), with a
+     * role-set parts sidecar. The source document is never written. B-rep
+     * only — the panel hides the row for mesh sources, and this re-checks.
+     */
+    if (msg.type === "flowVolumeExtract") {
+      try {
+        if (!doc.route || doc.route.strategy !== "occt") throw new Error("Flow volume extraction needs a B-rep source.");
+        const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+        const savePath = await showSaveDialog({
+          defaultPath: path.join(path.dirname(doc.path), `${baseName}-flow-volume.step`),
+          filters: [{ name: "STEP files", extensions: ["step"] }],
+        });
+        if (!savePath) return;
+        if (savePath === doc.path) {
+          throw new Error("Choose a different name — the flow volume is written as a new file, never over the source.");
+        }
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        const tailOps = resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops;
+        const result = await cadCompute.extractFlowVolumeModel(
+          this.runtimePath,
+          src.bytes,
+          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
+          tailOps,
+          { mode: msg.mode, upstream: msg.upstream, downstream: msg.downstream, lateral: msg.lateral }
+        );
+        await fs.writeFile(savePath, result.bytes);
+        await writeParts(savePath, result.parts);
+        for (const w of [...scadWarnings, ...result.warnings]) this.post({ type: "status", text: w });
+        this.post({
+          type: "status",
+          text: `Flow volume (${result.facts.mode}) written to ${savePath} — ${result.parts.length} role-set Part(s), volume ${Number(result.facts.volume.toPrecision(4))} mm³.`,
+        });
+      } catch (err) {
+        this.post({ type: "error", message: `Flow volume extraction failed: ${(err as Error).message}` });
       }
       return;
     }
@@ -2082,6 +2225,34 @@ export class CadHost {
 
     if (msg.type === "screenshotButtonClicked") {
       void this.handleScreenshot(doc.path);
+      return;
+    }
+
+    if (msg.type === "recordTurntable") {
+      // Turntable recording (cad 4.0.0, roadmap 5.11): the webview encoded the
+      // orbit; the host only picks the path and writes the bytes.
+      void (async () => {
+        try {
+          const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+          const ext = msg.mime.includes("mp4") ? "mp4" : "webm";
+          const savePath = await showSaveDialog({
+            defaultPath: path.join(path.dirname(doc.path), `${baseName}-turntable.${ext}`),
+            filters: [{ name: "Movies", extensions: [ext] }],
+          });
+          if (!savePath) {
+            this.post({ type: "status", text: "Turntable recording discarded (no save path chosen)." });
+            return;
+          }
+          if (savePath === doc.path) {
+            this.post({ type: "status", text: "Choose a different name — the recording is a new file, never over the source." });
+            return;
+          }
+          await fs.writeFile(savePath, Buffer.from(msg.dataB64, "base64"));
+          this.post({ type: "status", text: `Turntable saved to ${savePath}` });
+        } catch (err) {
+          this.post({ type: "status", text: `Turntable save failed: ${(err as Error).message}` });
+        }
+      })();
       return;
     }
 
@@ -3272,6 +3443,151 @@ export class CadHost {
       return;
     }
 
+    // cad 4.0.0's sketch/curvature/sheet/symmetry panels, ported from
+    // provider.ts branch for branch (compute worker RPCs instead of the
+    // forked kernel child).
+    if (msg.type === "sketchSolveRequest") {
+      const epoch = this.epoch;
+      try {
+        const result = await cadCompute.solveSketch({ ops: this.currentEdits, constraints: this.currentSketchConstraints });
+        if (epoch !== this.epoch) return;
+        this.lastSketchReport = result.report;
+        this.lastSketchSkipped = result.skipped;
+        const clean = result.supported && (result.report.status === 0 || result.report.status === 1) && result.report.conflicts.length === 0;
+        if (clean) {
+          this.currentEdits = result.ops;
+          await writeEdits(doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints);
+          this.postEdits();
+          if (doc.route?.strategy === "occt") this.loadModel();
+          this.post({ type: "status", text: result.report.fullyConstrained ? "Sketch solved — fully constrained; numbers written back." : "Sketch solved — numbers written back (under-constrained)." });
+        } else {
+          this.postSketchState(result.supported ? undefined : result.reason);
+          if (result.report.conflicts.length > 0) {
+            this.post({ type: "status", text: `Sketch NOT solved — conflicting constraint(s): ${result.report.conflicts.map((i) => `${i} (${describeSketchConstraint(this.currentSketchConstraints[i])})`).join(", ")}. Numbers unchanged.` });
+          }
+        }
+      } catch (err) {
+        if (epoch === this.epoch) this.postSketchState(`Solve failed: ${(err as Error).message}`);
+      }
+      return;
+    }
+
+    if (msg.type === "curvatureRequest") {
+      const epoch = this.epoch;
+      try {
+        if (!doc.route) throw new Error("Unsupported file type.");
+        if (doc.route.strategy !== "occt") throw new Error("Curvature is B-rep only — mesh sources have no analytic surfaces to evaluate.");
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const result = await cadCompute.computeCurvature(
+          this.runtimePath,
+          src.bytes,
+          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
+          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          { overlay: true, iso: true }
+        );
+        if (epoch !== this.epoch) return;
+        for (const w of result.warnings) this.post({ type: "status", text: w });
+        this.post({
+          type: "curvatureResult",
+          requestId: msg.requestId,
+          faces: result.faces,
+          positions: result.overlay ? encodeBuffer(result.overlay.positions) : undefined,
+          gaussian: result.overlay ? encodeBuffer(result.overlay.gaussian) : undefined,
+          mean: result.overlay ? encodeBuffer(result.overlay.mean) : undefined,
+          max: result.overlay ? encodeBuffer(result.overlay.max) : undefined,
+          min: result.overlay ? encodeBuffer(result.overlay.min) : undefined,
+          isoLines: result.isoLines ? encodeBuffer(result.isoLines) : undefined,
+        });
+      } catch (err) {
+        if (epoch === this.epoch) {
+          this.post({ type: "curvatureError", requestId: msg.requestId, message: (err as Error).message });
+        }
+      }
+      return;
+    }
+
+    if (msg.type === "sheetRequest") {
+      const epoch = this.epoch;
+      try {
+        if (!doc.route) throw new Error("Unsupported file type.");
+        if (doc.route.strategy !== "occt") throw new Error("Sheet-metal unfolding is B-rep only — mesh sources have no analytic bends to develop.");
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const result = await cadCompute.unfoldSheetMetal(
+          this.runtimePath,
+          src.bytes,
+          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
+          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          { kFactor: msg.kFactor }
+        );
+        if (epoch !== this.epoch) return;
+        for (const w of result.warnings) this.post({ type: "status", text: w });
+        if (!result.supported) {
+          this.post({ type: "sheetResult", requestId: msg.requestId, supported: false, reason: result.reason, kFactor: msg.kFactor });
+        } else {
+          this.post({
+            type: "sheetResult",
+            requestId: msg.requestId,
+            supported: true,
+            kFactor: msg.kFactor,
+            facts: {
+              thicknessMm: result.facts.thicknessMm,
+              bends: result.facts.bends.map((b) => ({ innerRadiusMm: b.innerRadiusMm, outerRadiusMm: b.outerRadiusMm, angleDeg: b.angleDeg })),
+              flangeCount: result.facts.flangeCount,
+              flatLengthMm: result.facts.flatLengthMm,
+              flatWidthMm: result.facts.flatWidthMm,
+            },
+            outline: result.outline,
+            bendLines: result.bendLines,
+          });
+        }
+      } catch (err) {
+        if (epoch === this.epoch) {
+          this.post({ type: "sheetError", requestId: msg.requestId, message: (err as Error).message });
+        }
+      }
+      return;
+    }
+
+    if (msg.type === "symmetryRequest") {
+      const epoch = this.epoch;
+      try {
+        if (!doc.route) throw new Error("Unsupported file type.");
+        if (doc.route.strategy !== "occt") throw new Error("Symmetry detection is B-rep only — for meshes use find_symmetry_plane.");
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const result = await cadCompute.computeSymmetry(
+          this.runtimePath,
+          src.bytes,
+          src.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">,
+          resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops
+        );
+        if (epoch !== this.epoch) return;
+        for (const w of result.warnings) this.post({ type: "status", text: w });
+        if (!result.supported) {
+          this.post({ type: "symmetryResult", requestId: msg.requestId, supported: false, reason: result.reason });
+        } else {
+          this.post({
+            type: "symmetryResult",
+            requestId: msg.requestId,
+            supported: true,
+            volumeMm3: result.volumeMm3,
+            centreOfMass: result.centreOfMass,
+            planes: result.planes.map((p) => ({ normal: p.normal, point: p.point, commonRatio: p.commonRatio })),
+          });
+        }
+      } catch (err) {
+        if (epoch === this.epoch) {
+          this.post({ type: "symmetryError", requestId: msg.requestId, message: (err as Error).message });
+        }
+      }
+      return;
+    }
+
     if (msg.type === "printabilityRequest") {
       // cad 3.18.0's Printability panel, ported message-for-message from
       // provider.ts: a facts-only report over the welded triangles any source
@@ -3541,7 +3857,7 @@ export class CadHost {
     format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
     ops: EditOp[],
     autoFit = true
-  ): Promise<CsgColorGroup[] | undefined> {
+  ): Promise<{ csgColors: CsgColorGroup[] | undefined; stepLayerFacts: XcafLayerFactsReport | null } | undefined> {
     const epoch = this.epoch;
     try {
       this.post({ type: "status", text: `Loading ${format.toUpperCase()} kernel…` });
@@ -3683,11 +3999,51 @@ export class CadHost {
           }
         }
       }
+      // cad 4.0.0 (PMI increment): the file's PMI facts as a read-only list,
+      // display-only like the colours above. Only for an unedited STEP
+      // document (an empty report clears the list once ops replay), after
+      // geometry, non-fatal, never persisted.
+      if (effectiveFormat === "step") {
+        if (ops.length > 0) {
+          this.post({ type: "stepPmi", dimensions: [], datums: [], datumCount: 0, geometricToleranceCount: 0 });
+        } else {
+          void cadCompute
+            .readStepPmiFacts(this.runtimePath, bytes)
+            .then((report) => {
+              if (epoch !== this.epoch) return;
+              this.post({
+                type: "stepPmi",
+                dimensions: (report?.dimensions ?? []).map((d) => ({ text: formatPmiDimension(d) })),
+                datums: report?.datums ?? [],
+                datumCount: report?.datumCount ?? 0,
+                geometricToleranceCount: report?.geometricToleranceCount ?? 0,
+              });
+            })
+            .catch(() => { /* no PMI list this load */ });
+        }
+      }
+      // cad 4.0.0 (layers/materials increment): STEP layers/materials
+      // correlated onto the base shape's solid/face ids, handed to the caller
+      // which creates Parts from them. Only for an unedited STEP document
+      // whose parts sidecar is still empty (the caller re-checks both before
+      // persisting) — a reopen with Parts in place skips this second parse.
+      // Awaited (unlike the fire-and-forget PMI above) because the caller
+      // creates Parts from the returned facts; non-fatal on any failure.
+      let stepLayerFacts: XcafLayerFactsReport | null = null;
+      if (effectiveFormat === "step" && ops.length === 0) {
+        try {
+          if ((await readParts(modelPath)).length === 0) {
+            stepLayerFacts = await cadCompute.readStepLayerFacts(this.runtimePath, bytes).catch(() => null);
+          }
+        } catch { /* no Parts from layers/materials this load */ }
+        if (epoch !== this.epoch) return; // superseded while reading
+      }
       // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
       // other source): the caller decides whether they become Parts —
       // provider.handleBRep's return value, which loadModel chains into
-      // autoCreateCsgColorParts.
-      return csgColors;
+      // autoCreateCsgColorParts (and, since cad 4.0.0, the layer facts into
+      // autoCreateStepLayerParts).
+      return { csgColors, stepLayerFacts };
     } catch (err) {
       if (epoch !== this.epoch) return undefined; // superseded — the catch posts nothing
       this.post({ type: "error", message: `${format.toUpperCase()} error: ${(err as Error).message}` });
@@ -4222,7 +4578,7 @@ export class CadHost {
         await writeEdits(destPath, parsed.ops, parsed.variables, parsed.bakedThrough, {
           configurations: parsed.configurations,
           activeConfiguration: parsed.activeConfiguration,
-        });
+        }, parsed.sketchConstraints);
       }
       if (contents.meshOptions !== undefined) {
         const options = parseMeshJson(contents.meshOptions);

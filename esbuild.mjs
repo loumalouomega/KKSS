@@ -71,6 +71,16 @@ const required = [
   // TypeScript when absent, but KKSS always stages it (like out/mdpa-core/).
   ["cad/dist/cad-core/cad_core.js", "npm run build --prefix cad"],
   ["cad/dist/cad-core/cad_core_bg.wasm", "npm run build --prefix cad"],
+  // cad 4.0.0's constrained-sketch solver (sketchSolver.ts, FreeCAD's PlaneGCS
+  // via @salusoft89/planegcs, LGPL-2.0-or-later). cad stages the package into
+  // dist/planegcs/ itself (scripts/runtimeAssets.mjs) and resolves it through
+  // runtimePackage.ts: `<bundle dir>/planegcs` then two levels up. One landing
+  // place serves both workers — out/planegcs/ is `<bundle dir>/planegcs` for
+  // the compute worker (__dirname = out/) and the two-levels-up candidate for
+  // the MCP kernel worker at out/cad-runtime/dist/. Absent, every sketch solve
+  // reports "was not found" while tools/list still succeeds.
+  ["cad/dist/planegcs/dist/index.js", "npm run build --prefix cad"],
+  ["cad/dist/planegcs/dist/planegcs_dist/planegcs.wasm", "npm run build --prefix cad"],
   // cad 3.11.0's MMG remeshing kernel (mmgService.ts getMmg joins
   // extensionPath/dist/mmg-core.wasm) — built by cad's own esbuild copy.
   ["cad/dist/mmg-core.wasm", "npm run build --prefix cad"],
@@ -535,6 +545,16 @@ async function copyArtifacts() {
   fs.cpSync(path.join(__dirname, "cad/node_modules/@loumalouomega/mmg-wasm/dist"), out("mmg/dist"), {
     recursive: true,
   });
+  // cad 4.0.0's constrained-sketch solver (@salusoft89/planegcs,
+  // LGPL-2.0-or-later): the package's own staged tree plus its licence text.
+  // One landing place serves the compute worker (out/planegcs/ beside
+  // out/cadCompute.worker.js) and the MCP kernel worker (the two-levels-up
+  // candidate from out/cad-runtime/dist/), exactly like MMG above.
+  fs.cpSync(path.join(__dirname, "cad/dist/planegcs"), out("planegcs"), { recursive: true });
+  fs.copyFileSync(
+    path.join(__dirname, "cad/node_modules/@salusoft89/planegcs/LICENSE"),
+    out("planegcs/LICENSE")
+  );
   // cad 3.26.0's OpenSCAD WASM port — same staged-tree pattern as MMG above.
   // The binary ships ONCE at out/cad-runtime/dist/openscad-core.wasm (copied
   // below; scadWasmService passes it explicitly as `wasmBinary`), so the

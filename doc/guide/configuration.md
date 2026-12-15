@@ -317,6 +317,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
 | OpenSCAD Library Folders | `cadPreview.openscadLibraryPaths` | stringList | empty | nextOpen | `cadOpenscadLibraryPaths` |
 | Kernel Job Timeout (minutes) | `cadPreview.kernelTimeoutMinutes` | number | `5` | nextOpen | `cadKernelTimeoutMinutes` |
+| Kernel Memory Ceiling (% of RAM) | `cadPreview.kernelMemoryLimitPercent` | number | `0` | nextOpen | `cadKernelMemoryLimitPercent` |
 
 #### Mesh Viewer
 
@@ -337,6 +338,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Solver Threads | `kratos.threads` | number | `0` | nextRun | `kratos.threads` |
 | MPI Ranks | `kratos.mpiRanks` | number | `0` | nextRun | `kratos.mpiRanks` |
 | Python Interpreter | `kratos.pythonPath` | path | empty | nextRun | `kratos.pythonPath` |
+| Meshio Companion Python | `kratos.pythonCompanionPath` | path | empty | nextRun | `meshPythonCompanionPath` |
 | Kratos Install | `kratos.installPath` | path | empty | nextRun | `kratos.installPath` |
 | Extra Environment | `kratos.extraEnv` | stringMap | empty | nextRun | `kratos.extraEnv` |
 | Problemtype Folders | `kratos.problemtypes.extraPaths` | stringList | `[".kratos/problemtypes"]` | nextOpen | `kratos.problemtypes.extraPaths` |
@@ -465,10 +467,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 58 | 26 | 32 | 0 |
-| `cad` | 114 | 51 | 63 | 59 |
+| `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 70 | 25 | 45 | 35 |
+| `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (58)</summary>
@@ -536,7 +538,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (114)</summary>
+<details><summary><code>cad</code> (123)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -549,6 +551,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__auto_align_scan` | write | paths: `path`, `outputPath` |
 | `cad__batch_export` | write | — |
 | `cad__check_brep_health` | read | — |
+| `cad__check_curvature` | read | — |
 | `cad__check_draft` | read | — |
 | `cad__check_handoff_manifest` | read | — |
 | `cad__check_interference` | read | — |
@@ -564,6 +567,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__compare_models` | read | — |
 | `cad__constrain_primitives` | write | paths: `path`, `outputPath` |
 | `cad__convert_scad` | write | paths: `path`, `outputPath`, `libraryPaths` |
+| `cad__create_wake_region` | write | paths: `path` |
 | `cad__decompose_to_primitives` | write | paths: `path`, `outputPath`, `saveScript.libraryPath` |
 | `cad__describe_capabilities` | read | — |
 | `cad__diagnostics_report` | read | — |
@@ -575,7 +579,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__export_svg_silhouette` | write | paths: `path`, `outputPath` |
 | `cad__export_technical_drawing` | write | paths: `path`, `outputPath` |
 | `cad__export_tessellated_stl` | write | paths: `path`, `outputPath`, `libraryPath` |
+| `cad__extract_flow_volume` | write | paths: `path`, `outputPath` |
 | `cad__find_mesh_intersections` | read | — |
+| `cad__find_symmetry` | read | — |
 | `cad__find_symmetry_plane` | read | — |
 | `cad__fit_cad_iterate` | write | paths: `path`, `outputPath` |
 | `cad__fit_mesh_curves` | write | paths: `path`, `outputPath` |
@@ -596,6 +602,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
 | `cad__inspect` | read | — |
 | `cad__inspect_meshio_fields` | read | — |
+| `cad__inspect_step_pmi` | read | — |
 | `cad__job_cancel` | write | — |
 | `cad__job_status` | read | — |
 | `cad__list_layers` | read | — |
@@ -617,6 +624,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__mesh_sections` | write | paths: `path`, `outputPath` |
 | `cad__mesh_silhouette` | write | paths: `path`, `outputPath` |
 | `cad__move_edit_op` | write | paths: `path` |
+| `cad__naca_section` | write | paths: `path` |
 | `cad__offset_mesh_surface` | write | paths: `path`, `outputPath` |
 | `cad__pin_annotation` | write | paths: `path` |
 | `cad__profile_to_solid` | write | paths: `path`, `outputPath` |
@@ -651,8 +659,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__set_part` | write | paths: `path` |
 | `cad__set_plane` | write | paths: `path` |
 | `cad__set_variables` | write | paths: `path` |
+| `cad__solve_sketch` | write | paths: `path` |
 | `cad__synthesize_selector` | read | — |
 | `cad__transform_mesh` | write | paths: `path`, `outputPath` |
+| `cad__unfold_sheet_metal` | write | paths: `path`, `outputPath` |
+| `cad__wing_from_sections` | write | paths: `path` |
 | `cad__write_step_elements` | write | paths: `path`, `outputPath` |
 
 </details>
@@ -785,7 +796,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (70)</summary>
+<details><summary><code>mesh</code> (73)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -796,6 +807,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__case_export_results` | write | paths: `meshPath`, `folder` |
 | `mesh__case_generate` | write | paths: `meshPath`, `casePath` |
 | `mesh__case_material_assign` | write | paths: `meshPath`, `smpPath`, `casePath` |
+| `mesh__case_modes` | write | paths: `path`, `outputPath` |
 | `mesh__case_monitors` | write | paths: `meshPath`, `outputPath`, `resultPath`, `run.recordPath` |
 | `mesh__case_optimization` | write | paths: `meshPath`, `outputPath` |
 | `mesh__case_optimization_cad` | write | paths: `meshPath`, `outputPath` |
@@ -808,6 +820,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__case_write_state` | write | paths: `meshPath` |
 | `mesh__material_preset_import` | write | paths: `path` |
 | `mesh__material_preset_list` | read | — |
+| `mesh__mesh_adapt` | write | paths: `path`, `outputPath`, `sizeMapPath` |
 | `mesh__mesh_ale_quality` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_batch_transform` | write | paths: `paths`, `recipePath`, `outputDir` |
 | `mesh__mesh_capabilities` | read | — |
@@ -827,6 +840,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_fit_cad_iterate` | write | — |
 | `mesh__mesh_fit_primitives` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_flow_balance` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_frequency_response` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_graph` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_info` | read | — |
 | `mesh__mesh_intersections` | read | — |

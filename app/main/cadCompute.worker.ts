@@ -59,6 +59,16 @@ import * as brepCache from "./cadBRepCache";
 // spread (the RPC name is the DocumentPipeline key, the kernel entry point is
 // `readStepFaceColoursForBytes`).
 import { readStepFaceColoursForBytes } from "../../cad/src/xcafColours";
+// cad 4.0.0's B-rep panels (curvature, sheet metal, symmetry, flow volume,
+// sketch solve) run kernel-side like the panels above; the two STEP fact
+// reads are bound by hand for the same reason as the colours — their
+// modules also export the oc-level functions of the same name.
+import * as curvature from "../../cad/src/curvature";
+import * as flowVolume from "../../cad/src/flowVolume";
+import * as sheetMetal from "../../cad/src/sheetMetal";
+import * as sketchSolver from "../../cad/src/sketchSolver";
+import { readStepLayerFactsForBytes } from "../../cad/src/xcafLayerRead";
+import { readStepPmiFactsForBytes } from "../../cad/src/xcafPmiRead";
 
 interface RpcRequest {
   id: number;
@@ -96,6 +106,10 @@ const modules: Array<[string, object]> = [
   ["prismLayers", prismLayers],
   ["gltfDecode", gltfDecode],
   ["scadWasm", scadWasm],
+  ["curvature", curvature],
+  ["flowVolume", flowVolume],
+  ["sheetMetal", sheetMetal],
+  ["sketchSolver", sketchSolver],
   ["cadBRepCache", brepCache],
 ];
 
@@ -118,6 +132,10 @@ for (const [name, mod] of modules) {
 
 if (api.readStepFaceColours) throw new Error('cadCompute.worker: "readStepFaceColours" is bound by hand but a module also exports it');
 api.readStepFaceColours = readStepFaceColoursForBytes as unknown as (...args: never[]) => unknown;
+if (api.readStepLayerFacts) throw new Error('cadCompute.worker: "readStepLayerFacts" is bound by hand but a module also exports it');
+api.readStepLayerFacts = readStepLayerFactsForBytes as unknown as (...args: never[]) => unknown;
+if (api.readStepPmiFacts) throw new Error('cadCompute.worker: "readStepPmiFacts" is bound by hand but a module also exports it');
+api.readStepPmiFacts = readStepPmiFactsForBytes as unknown as (...args: never[]) => unknown;
 
 const port = parentPort;
 if (!port) throw new Error("cadCompute.worker must run as a worker thread");

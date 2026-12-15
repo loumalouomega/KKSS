@@ -442,6 +442,24 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       vscode: { section: "cadPreview", key: "kernelTimeoutMinutes" },
       description: t("Maximum time for a single CAD kernel job before its worker is restarted. Applies to newly opened models."),
     },
+    {
+      // cad 4.0.0. The interactive viewer reads this itself; the value here is
+      // also the one the assistant's cad MCP child gets as its env twin,
+      // CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB (mcpManager's resolveEnv).
+      id: "cadPreview.kernelMemoryLimitPercent",
+      label: t("Kernel Memory Ceiling (% of RAM)"),
+      category: "CAD Viewer",
+      type: "number",
+      storeKey: "cadKernelMemoryLimitPercent",
+      default: 0,
+      min: 0,
+      max: 90,
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "kernelMemoryLimitPercent" },
+      description: t(
+        "Memory ceiling for the CAD kernel worker as a percentage of total system memory; 0 is off. A job whose worker exceeds it is killed with a kernel-memory error. The WASM kernels idle near 1.3 GB, so very small values kill ordinary jobs. Linux only; applies to newly opened models."
+      ),
+    },
 
     // ---- Mesh Viewer (kratos.preview / flowgraph) -----------------------------
     {
@@ -560,6 +578,23 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "nextRun",
       vscode: { section: "kratos", key: "pythonPath" },
       description: t("Python used to run `python MainKratos.py` for a problemtype case. Empty uses python3 (python on Windows)."),
+    },
+    {
+      // mesh 6.0.0. Probed, never driven: mesh_capabilities reports what this
+      // interpreter can import (classic meshio, meshioplusplus, zarr) and what
+      // only it writes. Nothing is installed; the assistant's mesh MCP child
+      // receives it as MDPA_PYTHON_COMPANION (mcpManager's resolveEnv).
+      id: "kratos.pythonCompanionPath",
+      label: t("Meshio Companion Python"),
+      category: "Kratos",
+      type: "path",
+      pathKind: "file",
+      storeKey: "meshPythonCompanionPath",
+      default: "",
+      placeholder: platform === "win32" ? t("python") : t("python3"),
+      applies: "nextRun",
+      vscode: { section: "kratos", key: "pythonCompanionPath" },
+      description: t("Optional Python interpreter probed for meshio-companion imports (classic meshio, meshioplusplus, zarr). Empty uses the interpreter above, else the platform default. Capability discovery only: nothing is installed or run through it."),
     },
     {
       id: "kratos.installPath",

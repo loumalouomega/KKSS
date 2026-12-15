@@ -30,6 +30,10 @@ export const ALLOWED_SPDX = new Set([
   "LGPL-3.0",
   "LGPL-3.0-only",
   "LGPL-3.0-or-later",
+  // cad 4.0.0's constrained-sketch solver (@salusoft89/planegcs) is
+  // LGPL-2.0-or-later: a strict subset of the LGPL-3 grant already carried by
+  // the CAD engine, so the combined distribution stays AGPL-3.0-or-later.
+  "LGPL-2.0-or-later",
   "GPL-2.0-or-later",
   "GPL-3.0",
   "GPL-3.0-only",
@@ -179,7 +183,7 @@ export function checkAllLicenses(options = {}) {
     errors.push("Missing required notice file: LICENSE");
   }
   if (options.checkStaged && fs.existsSync(path.join(root, "out"))) {
-    for (const staged of ["out/LICENSE", "out/openscad/LICENSE", "out/openscad/NOTICE", "out/renderer/mesh/plotly/LICENSE"]) {
+    for (const staged of ["out/LICENSE", "out/openscad/LICENSE", "out/openscad/NOTICE", "out/planegcs/LICENSE", "out/renderer/mesh/plotly/LICENSE"]) {
       if (!fs.existsSync(path.join(root, staged))) {
         errors.push(`Missing staged notice file: ${staged}`);
       }

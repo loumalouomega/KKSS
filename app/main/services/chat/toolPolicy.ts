@@ -81,6 +81,14 @@
  * - `mesh__case_compare` (mesh 5.16.0) — **read**: compares two saved
  *   isolated run directories (or their `.kkss-execution.json`) by receipt +
  *   preparation manifest. `left`/`right` only, never writes.
+ * - `cad__solve_sketch` (cad 4.0.0) — **write**, and not because of an output
+ *   path: on a clean solve it writes the solved coordinates back into the op
+ *   stack and persists them to `<model>.edits.json`. `cad__check_curvature`,
+ *   `cad__find_symmetry` and `cad__inspect_step_pmi` are the facts-only
+ *   siblings and stay `read`.
+ * - `cad__naca_section`, `cad__wing_from_sections` (cad 4.0.0) — **write**:
+ *   append ops to the edits sidecar (the wing also names Parts); the wake
+ *   region writes the mesh options and the `.geo` script.
  *
  * - `kratos__results_time_history`, `kratos__results_compare`,
  *   `kratos__study_results` — **write**: each takes an optional `csv_file`.
@@ -195,7 +203,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__queue_resume: "write",
   app__queue_resume_row: "write",
   app__queue_cancel: "write",
-  // ---- cad-preview (86) ---------------------------------------------------
+  // ---- cad-preview (123) --------------------------------------------------
   cad__describe_capabilities: "read",
   cad__load_model: "read",
   cad__get_mass_properties: "read",
@@ -348,8 +356,25 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__apply_mesh_preset: "write",
   cad__compare_mesh_refinement: "write",
   cad__load_preprocess: "write",
+  // cad 4.0.0: constrained sketches (the solve writes solved coordinates back
+  // into the ops and the edits sidecar), NACA sections and wings (op stack +
+  // Parts sidecar), and the wake region (mesh options + .geo). The three fact
+  // tools take a path and return numbers only.
+  cad__check_curvature: "read",
+  cad__find_symmetry: "read",
+  cad__inspect_step_pmi: "read",
+  cad__solve_sketch: "write",
+  cad__naca_section: "write",
+  cad__wing_from_sections: "write",
+  cad__create_wake_region: "write",
+  // Both write a NEW file at outputPath (never the source): the flow volume a
+  // STEP plus its Parts sidecar, the sheet-metal flat pattern a DXF. The
+  // unfold is read-shaped until it is given outputPath; the name-keyed table
+  // cannot see arguments, so the conservative class wins.
+  cad__extract_flow_volume: "write",
+  cad__unfold_sheet_metal: "write",
 
-  // ---- kratos-mdpa (55) ---------------------------------------------------
+  // ---- kratos-mdpa (73) ---------------------------------------------------
   mesh__mesh_resample: "write",
   mesh__mesh_periodic: "write",
   mesh__mesh_info: "read",
@@ -461,6 +486,15 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // in toolPaths.ts: viewPath/workspaceDirs are arbitrary paths a project
   // grant could not account for, the mesh_combine precedent.
   mesh__view_render: "write",
+
+  // ---- mesh 5.46.0–6.0.0 ---------------------------------------------------
+  // case_modes and mesh_frequency_response are read-only until an optional
+  // .csv outputPath is given — the conservative outputPath rule used by every
+  // mesh__* row above. mesh_adapt always writes the adapted mesh (outputPath is
+  // required) and optionally a CAD size map.
+  mesh__case_modes: "write",
+  mesh__mesh_frequency_response: "write",
+  mesh__mesh_adapt: "write",
 
   // ---- the aggregation layer's own synthetic tools (4) --------------------
   // Served in-process by McpManager.callMetaTool; they only ever list or read.

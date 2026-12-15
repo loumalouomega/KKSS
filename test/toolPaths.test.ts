@@ -26,6 +26,14 @@ describe("scopedCallPaths", () => {
     // mesh 5.40.0: the pairing writes .json/.csv only at outputPath.
     expect(scopedCallPaths("mesh__mesh_contact_pairs", args({ path: "/p/a.mdpa", slavePart: "Slave", masterPart: "Master", outputPath: "/p/pairs.csv" }))).toEqual(["/p/a.mdpa", "/p/pairs.csv"]);
     expect(scopedCallPaths("cad__save_mesh_preset", args({ libraryPath: "/p/presets.json", description: "fine mesh", name: "fine" }))).toEqual(["/p/presets.json"]);
+    // cad 4.0.0: the sketch solve and the section builders touch the model's
+    // own sidecars; the two file writers name their target explicitly.
+    expect(scopedCallPaths("cad__solve_sketch", args({ path: "/p/m.step", constraints: [{ kind: "horizontal", a: { op: 0 } }] }))).toEqual(["/p/m.step"]);
+    expect(scopedCallPaths("cad__unfold_sheet_metal", args({ path: "/p/m.step", outputPath: "/p/flat.dxf", kFactor: 0.5 }))).toEqual(["/p/m.step", "/p/flat.dxf"]);
+    expect(scopedCallPaths("cad__extract_flow_volume", args({ path: "/p/m.step", outputPath: "/p/fluid.step", mode: "box" }))).toEqual(["/p/m.step", "/p/fluid.step"]);
+    // mesh 5.46.0/6.0.0: the adaptive remesh's CAD size map is a third path.
+    expect(scopedCallPaths("mesh__mesh_adapt", args({ path: "/p/a.mdpa", outputPath: "/p/adapted.vtk", sizeMapPath: "/p/size.json", variable: "V", hMin: 1, hMax: 5 }))).toEqual(["/p/a.mdpa", "/p/adapted.vtk", "/p/size.json"]);
+    expect(scopedCallPaths("mesh__case_modes", args({ path: "/p/a.mdpa", outputPath: "/p/modes.csv", variable: "DISPLACEMENT" }))).toEqual(["/p/a.mdpa", "/p/modes.csv"]);
   });
 
   it("fails closed", () => {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import * as os from "node:os";
 import {
   buildServerSpecs,
   extractImages,
@@ -126,5 +127,29 @@ describe("buildServerSpecs", () => {
     // kratos inherits the parent env untouched (uvx spawns Python, not Node).
     expect(specs[2].env.ELECTRON_RUN_AS_NODE).toBe(process.env.ELECTRON_RUN_AS_NODE);
     expect(specs[3].env.ELECTRON_RUN_AS_NODE).toBe(process.env.ELECTRON_RUN_AS_NODE);
+  });
+
+  it("resolves the cad/mesh settings env twins at connect time (cad 4.0.0 / mesh 6.0.0)", () => {
+    // No reader (the pure-spec test above): both deltas empty = each server's default.
+    expect(specs[0].resolveEnv?.()).toEqual({});
+    expect(specs[1].resolveEnv?.()).toEqual({});
+    const configured = buildServerSpecs("/app/out", () => ({
+      kernelMemoryLimitPercent: 50,
+      pythonCompanionPath: " /opt/py/bin/python3 ",
+    }));
+    // 50% of total RAM, in MB — the same arithmetic cad's provider does.
+    expect(configured[0].resolveEnv?.()).toEqual({
+      CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB: String(Math.round(0.5 * os.totalmem() / (1024 * 1024))),
+    });
+    expect(configured[1].resolveEnv?.()).toEqual({ MDPA_PYTHON_COMPANION: "/opt/py/bin/python3" });
+    // Off/empty settings stay out of the child env entirely.
+    const off = buildServerSpecs("/app/out", () => ({ kernelMemoryLimitPercent: 0, pythonCompanionPath: "" }));
+    expect(off[0].resolveEnv?.()).toEqual({});
+    expect(off[1].resolveEnv?.()).toEqual({});
+    // The upstream ceiling: anything above 90% is clamped to 90%.
+    const clamped = buildServerSpecs("/app/out", () => ({ kernelMemoryLimitPercent: 95 }));
+    expect(clamped[0].resolveEnv?.()).toEqual({
+      CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB: String(Math.round(0.9 * os.totalmem() / (1024 * 1024))),
+    });
   });
 });

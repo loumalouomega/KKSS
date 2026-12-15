@@ -31,6 +31,7 @@ import { classifyStartupFailure, type KratosRuntime } from "./kratosRuntime";
 import type { ToolDef } from "./providers/types";
 import { PROVIDER_TOOL_NAME_RE } from "./userServers";
 import { externalProcessEnv } from "../childEnv";
+import { cadKernelMemoryEnv, meshCompanionEnv } from "./toolServerEnv";
 
 /** `cad`/`mesh`/`kratos`/`pdf`, or the id of a user- or project-configured server. */
 export type ServerKey = string;
@@ -187,8 +188,20 @@ export function extractImages(content: unknown): ChatImage[] {
 }
 
 /** The server specs, resolved relative to out/ (== __dirname of main.js). */
-export function buildServerSpecs(outDir: string): ServerSpec[] {
+/**
+ * `readToolSettings` supplies the two values the cad and mesh children take
+ * from their environment (see chat/toolServerEnv.ts). Optional so the pure
+ * `buildServerSpecs("/app/out")` test can build the specs without a store;
+ * with no reader both deltas are empty, i.e. each server's own default.
+ */
+export interface ToolServerSettings {
+  kernelMemoryLimitPercent?: unknown;
+  pythonCompanionPath?: unknown;
+}
+
+export function buildServerSpecs(outDir: string, readToolSettings?: () => ToolServerSettings): ServerSpec[] {
   const nodeEnv = { ...process.env, ELECTRON_RUN_AS_NODE: "1" } as Record<string, string>;
+  const toolSettings = (): ToolServerSettings => readToolSettings?.() ?? {};
   return [
     {
       key: "cad",
@@ -197,6 +210,7 @@ export function buildServerSpecs(outDir: string): ServerSpec[] {
       // Beside the OCCT/Gmsh WASM: extensionPath resolves to out/cad-runtime.
       args: [path.join(outDir, "cad-runtime", "dist", "mcp-server.js")],
       env: { ...nodeEnv, CAD_PREVIEW_ROOT: path.join(outDir, "cad-runtime") },
+      resolveEnv: () => cadKernelMemoryEnv(toolSettings().kernelMemoryLimitPercent),
     },
     {
       key: "mesh",
@@ -205,6 +219,7 @@ export function buildServerSpecs(outDir: string): ServerSpec[] {
       command: process.execPath,
       args: [path.join(outDir, "mcpServer.js")],
       env: nodeEnv,
+      resolveEnv: () => meshCompanionEnv(toolSettings().pythonCompanionPath),
     },
     {
       key: "kratos",

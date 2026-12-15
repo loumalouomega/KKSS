@@ -39,6 +39,15 @@ import type * as meshProjectCad from "../../cad/src/meshProjectCad";
 import type * as prismLayers from "../../cad/src/prismLayers";
 import type * as gltfDecode from "../../cad/src/gltfDecode";
 import type * as scadWasm from "../../cad/src/scadWasmService";
+// cad 4.0.0: the B-rep panel kernels (provider ports in cadHost.ts). The two
+// STEP fact reads bind their *ForBytes entry points under the
+// DocumentPipeline keys, mirroring kernelWorker.ts.
+import type * as curvature from "../../cad/src/curvature";
+import type * as flowVolume from "../../cad/src/flowVolume";
+import type * as sheetMetal from "../../cad/src/sheetMetal";
+import type * as sketchSolver from "../../cad/src/sketchSolver";
+import type * as xcafLayerRead from "../../cad/src/xcafLayerRead";
+import type * as xcafPmiRead from "../../cad/src/xcafPmiRead";
 import type * as brepCache from "./cadBRepCache";
 import { createKernelTracker } from "./cadKernelStatus";
 
@@ -251,6 +260,19 @@ export const cadCompute = {
   // cad 3.47.0 STEP per-face colours (XCAF second pass, display-only). The
   // worker binds the kernel entry point under the DocumentPipeline key.
   readStepFaceColours: rpc<typeof xcafColours.readStepFaceColoursForBytes>("readStepFaceColours"),
+  // cad 4.0.0: STEP layers/materials facts (Parts auto-creation) and PMI
+  // facts (display-only list) — same hand-bound *ForBytes shape.
+  readStepLayerFacts: rpc<typeof xcafLayerRead.readStepLayerFactsForBytes>("readStepLayerFacts"),
+  readStepPmiFacts: rpc<typeof xcafPmiRead.readStepPmiFactsForBytes>("readStepPmiFacts"),
+  // cad 4.0.0's B-rep panels. computeSymmetry lives in massProperties
+  // (already spread by the worker); the rest are their own modules, spread
+  // likewise. kernelActivity.ts keys all of them to OCCT except solveSketch
+  // (planegcs, kernel-free), so cadKernelStatus needs no alias.
+  computeCurvature: rpc<typeof curvature.computeCurvature>("computeCurvature"),
+  computeSymmetry: rpc<typeof massProps.computeSymmetry>("computeSymmetry"),
+  unfoldSheetMetal: rpc<typeof sheetMetal.unfoldSheetMetal>("unfoldSheetMetal"),
+  extractFlowVolumeModel: rpc<typeof flowVolume.extractFlowVolumeModel>("extractFlowVolumeModel"),
+  solveSketch: rpc<typeof sketchSolver.solveSketch>("solveSketch"),
   // cad 3.14.0 compressed glTF: Draco/meshopt expansion in the worker.
   decodeGltfGeometry: rpc<typeof gltfDecode.decodeGltfGeometry>("decodeGltfGeometry"),
 
