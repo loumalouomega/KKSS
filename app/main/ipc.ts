@@ -784,9 +784,27 @@ export interface KratosJob {
   elapsed_seconds?: number;
   progress?: { current_step?: number; current_time?: number };
 }
+/** One row of the merged Runs surface (jobsMergeCore.MergedRun on the wire). */
+export interface MergedRunInfo {
+  source: "queue" | "mesh";
+  id: string;
+  label: string;
+  state: string;
+  active: boolean;
+  detail?: string;
+  startedAt?: number;
+  studyId?: string;
+  runId?: string;
+  taskId?: string;
+  meshRunId?: string;
+  actions: Array<"cancel" | "stop" | "review">;
+}
+
 export interface JobsSnapshot {
   type: "state";
   jobs: KratosJob[];
+  /** Queue + mesh-runner runs (the Kratos MCP server's jobs stay in `jobs`). */
+  runs?: MergedRunInfo[];
   loading: boolean;
   stale: boolean;
   error?: string;
@@ -831,7 +849,8 @@ export type StudyToHost =
 
 export type JobsToHost =
   | { type: "jobsReady" | "refresh" | "hide" | "retryKratos" | "installKratosRuntime" }
-  | { type: "select" | "cancel"; jobId: string };
+  | { type: "select" | "cancel"; jobId: string }
+  | { type: "runAction"; source: "queue" | "mesh"; action: "cancel" | "stop" | "review"; studyId?: string; runId?: string; taskId?: string; meshRunId?: string };
 
 // ---- Settings page (services/settings/settingsWindow.ts) ---------------------
 

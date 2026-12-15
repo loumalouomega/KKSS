@@ -107,6 +107,8 @@ export interface WorkflowDeps {
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
   toolReady?(key: 'cad' | 'mesh'): boolean;
   prepareQueue?(): Promise<void>;
+  /** The merged Runs surface rows (queue + mesh owners), for app__runs_list. */
+  mergedRuns?(): Promise<import('../jobsMergeCore').MergedRun[]>;
   /** Set while `remote.kratosHost` is configured: solves then run on that host over ssh. */
   remote?(): { host: string; ssh: SshRunner } | undefined;
 }
@@ -3141,6 +3143,7 @@ export class WorkflowService {
       }),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
       tool('run_quantity_table', 'Evaluate one of a study\'s saved monitors once per run (mesh case_run_quantity) and return one Markdown row per run: state, last-frame time, the monitor values, the case settings that differ between runs as columns, and the reason where a run could not be evaluated (missing stays missing, never zero). Read-only: no file is written. monitorId is required only when the study has several saved monitors.', { studyId: str, monitorId: str }, ['studyId'], args => this.runQuantityTable(text(args, 'studyId'), typeof args.monitorId === 'string' && args.monitorId.trim() ? args.monitorId.trim() : undefined)),
+      tool('runs_list', 'List every run the app knows about in one place: guided-queue runs (with their study) and mesh-tracked runs (RunManager), newest active first, deduped by execution-receipt request id when both owners know the same run. Read-only; cancelling or reviewing a row stays with its owner\'s tools and panels.', {}, [], async () => ({ runs: (await this.deps.mergedRuns?.()) ?? [] })),
       tool('run_quantity_evaluate', 'Evaluate one explicitly selected result field and save its definition, unit, value and exact source artifact revision into the owning run evidence.', {
         studyId: str, runId: str, resultPath: str,
         field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] },

@@ -1,10 +1,11 @@
 /** App-wide observer of server-owned jobs. It never owns solver processes. */
 import * as path from "node:path";
 import { ipcMain, type WebContents, type IpcMainEvent } from "electron";
-import { progress } from "./outputBus";
+import { progress, logMessage } from "./outputBus";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { ChatServerStatus, JobsSnapshot, KratosJob } from "../ipc";
+import type { ChatServerStatus, JobsSnapshot, KratosJob, MergedRunInfo } from "../ipc";
 import type { McpHub } from "./chat/mcpHub";
+import { countActiveRuns, mergeRuns, type MergedRun } from "./jobsMergeCore";
 
 const ACTIVE = new Set(["queued", "running"]);
 export const activeJob = (job: KratosJob): boolean => ACTIVE.has(job.state);
@@ -66,6 +67,7 @@ export class JobsService {
   private loading = false;
   private cancelling = new Set<string>();
   private cancelErrors: Record<string, string> = Object.create(null);
+  private runs: MergedRun[] = [];
   private revisions = new Map<string, number>();
   private servers: ChatServerStatus[] = [];
   private onStatus = (servers: ChatServerStatus[]) => {
@@ -89,6 +91,7 @@ export class JobsService {
       case "refresh": void this.refresh(); break;
       case "select": if (typeof raw.jobId === "string") this.select(raw.jobId); break;
       case "cancel": if (typeof raw.jobId === "string") void this.cancel(raw.jobId); break;
+      case "runAction": void this.runAction(raw); break;
       case "hide": this.deps.hide(); break;
       case "retryKratos":
       case "installKratosRuntime":
@@ -104,6 +107,13 @@ export class JobsService {
     hide: () => void;
     changed: (active: number, visible: boolean, stale: boolean) => void;
     notify: (job: KratosJob) => void;
+    /** The merged Runs surface's other two owners (roadmap item 23): rows are
+     *  fetched on the poll cycle and on refreshRuns(); actions call the owner. */
+    queueRuns?: () => Promise<MergedRun[]>;
+    meshRuns?: () => MergedRun[];
+    cancelQueueTask?: (taskId: string) => Promise<void>;
+    stopMeshRun?: (id: string) => Promise<void>;
+    reviewRun?: (studyId: string, runId: string) => void;
   }) {
     ipcMain.on("jobs:toHost", this.onIpc);
     deps.hub.onStatus(this.onStatus);
@@ -118,6 +128,11 @@ export class JobsService {
     return {
       type: "state", jobs: [...this.jobs.values()].sort((a, b) =>
         Number(activeJob(b)) - Number(activeJob(a)) || b.created_at - a.created_at || a.job_id.localeCompare(b.job_id)),
+      runs: this.runs.map((r): MergedRunInfo => ({
+        source: r.source, id: r.id, label: r.label, state: r.state, active: r.active,
+        detail: r.detail, startedAt: r.startedAt, studyId: r.studyId, runId: r.runId,
+        taskId: r.taskId, meshRunId: r.meshRunId, actions: r.actions,
+      })),
       loading: this.loading, stale: this.stale, error: this.error, servers: this.servers,
       selected: this.selected, log: this.log, logError: this.logError,
       cancelling: [...this.cancelling], cancelErrors: { ...this.cancelErrors },
@@ -126,7 +141,44 @@ export class JobsService {
   publish(): void {
     if (this.disposed) return;
     if (this.target && !this.target.isDestroyed()) this.target.send("jobs:toWebview", this.snapshot());
-    this.deps.changed([...this.jobs.values()].filter(activeJob).length, this.visible, this.stale);
+    this.deps.changed(countActiveRuns(this.runs, [...this.jobs.values()].filter(activeJob).length), this.visible, this.stale);
+  }
+  /** The current merged queue+mesh rows (app__runs_list reads through here). */
+  mergedRuns(): MergedRun[] {
+    return this.runs;
+  }
+  /** Refetch the queue + mesh rows and republish when they changed. Independent
+   *  of the Kratos server's state: those rows show even while it is starting. */
+  async refreshRuns(): Promise<void> {
+    if (this.disposed || !this.deps.queueRuns) return;
+    const generation = this.generation;
+    try {
+      const queue = await this.deps.queueRuns();
+      if (this.disposed || generation !== this.generation) return;
+      const merged = mergeRuns(queue, this.deps.meshRuns?.() ?? []);
+      if (JSON.stringify(merged) !== JSON.stringify(this.runs)) {
+        this.runs = merged;
+        this.publish();
+      }
+    } catch (e) {
+      console.warn("Jobs: merged runs refresh failed", message(e));
+    }
+  }
+  /** A merged row's action, dispatched to its owner — never signals a process here. */
+  private async runAction(raw: Record<string, unknown>): Promise<void> {
+    try {
+      if (raw.action === "review" && typeof raw.studyId === "string" && typeof raw.runId === "string") {
+        this.deps.reviewRun?.(raw.studyId, raw.runId);
+      } else if (raw.action === "cancel" && raw.source === "queue" && typeof raw.taskId === "string") {
+        await this.deps.cancelQueueTask?.(raw.taskId);
+      } else if (raw.action === "stop" && raw.source === "mesh" && typeof raw.meshRunId === "string") {
+        await this.deps.stopMeshRun?.(raw.meshRunId);
+      }
+    } catch (e) {
+      logMessage("error", "app", message(e));
+    } finally {
+      void this.refreshRuns();
+    }
   }
   private async call(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
     const mgr = this.deps.hub.manager();
@@ -168,6 +220,7 @@ export class JobsService {
       this.pending = undefined;
       this.loading = this.servers.find((s) => s.key === "kratos")?.state === "starting";
       this.publish();
+      void this.refreshRuns();
       if (this.disposed) return;
       if (this.rerun) { this.rerun = false; void this.refresh(); }
       else if (this.servers.find((s) => s.key === "kratos")?.state === "ready") {

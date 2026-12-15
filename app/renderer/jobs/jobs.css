@@ -43,9 +43,39 @@ main {
   margin: var(--ui-s-4) 0;
 }
 
-#jobs {
+#jobs,
+#runs {
   display: grid;
   gap: var(--ui-s-3);
+}
+
+#runs-section h2 {
+  margin: var(--ui-s-4) 0 var(--ui-s-2);
+}
+
+.run-row {
+  display: block;
+  width: 100%;
+  padding: var(--ui-s-3) 10px;
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--ui-r-md);
+  overflow-wrap: anywhere;
+}
+.run-row .run-label {
+  font-weight: 600;
+}
+.run-row .run-meta {
+  display: block;
+  margin-top: var(--ui-s-1);
+  font-size: var(--ui-fs-md);
+  color: var(--vscode-descriptionForeground);
+}
+.run-row .run-actions {
+  display: flex;
+  gap: var(--ui-s-2);
+  margin-top: var(--ui-s-2);
 }
 
 /* One job = one pressable card; the selected one keeps the focus-coloured border. */

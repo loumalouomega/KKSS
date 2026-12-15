@@ -2849,6 +2849,18 @@ calling the server. Chat's prompt recommends immediate background handoff.
 The existing approval policy is unchanged; the UI's automatic reads are an
 explicit allowlist independent of model-initiated calls.
 
+**One Runs surface (roadmap item 23).** The panel's **All runs** section merges
+the other two owners' rows (`services/jobsMergeCore.ts`, pure): guided-queue
+runs from the workflow snapshot (recorded runs plus active solve tasks not yet
+reconciled; Cancel through `app__queue_cancel`, Review selects the study/run on
+Home) and mesh RunManager runs (Stop through `RunManager.stop`). Rows dedupe
+by execution-receipt request id — a guided solve the mesh runner also knows
+appears once, as its queue row. Ownership and stores stay put: the panel only
+observes and dispatches each owner's own action (`runAction` in
+`jobs:toHost`), `pushWorkflows` and the poll cycle both refresh the merge, and
+the shell badge counts active rows from all three sources. `app__runs_list`
+(read) returns the same merged rows to the assistant and the meta server.
+
 Tests: `test/jobs.test.ts`, `test/kratosStartup.test.ts`; real Electron/MCP
 fixture scenario `tools/jobs.e2e.mjs` also supplies `kratos-jobs.png` to
 `tools/screenshots.mjs`. No real solver or LLM key is required for that scenario.

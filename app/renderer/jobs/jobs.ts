@@ -21,10 +21,60 @@ el("jobs-icon").innerHTML = glyph("listChecks");
 el("refresh").innerHTML = glyph("refresh");
 el("hide").innerHTML = glyph("x");
 const rows = new Map<string, HTMLButtonElement>();
+const runRows = new Map<string, HTMLDivElement>();
+function renderRuns(state: JobsSnapshot): void {
+  const section = el("runs-section");
+  const runs = state.runs ?? [];
+  section.hidden = runs.length === 0;
+  const list = el("runs");
+  const ids = new Set(runs.map((r) => `${r.source}:${r.id}`));
+  for (const [key, row] of runRows) if (!ids.has(key)) { row.remove(); runRows.delete(key); }
+  runs.forEach((run, index) => {
+    const key = `${run.source}:${run.id}`;
+    let row = runRows.get(key);
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "run-row";
+      const label = document.createElement("span");
+      label.className = "run-label";
+      const meta = document.createElement("span");
+      meta.className = "run-meta";
+      const actions = document.createElement("span");
+      actions.className = "run-actions";
+      row.append(label, meta, actions);
+      runRows.set(key, row);
+    }
+    const labelEl = row.children[0] as HTMLElement;
+    const metaEl = row.children[1] as HTMLElement;
+    const actionsEl = row.children[2] as HTMLElement;
+    labelEl.textContent = run.label;
+    metaEl.textContent = `${run.source === "queue" ? t("Queue") : t("Mesh")} · ${translate(run.state)}${run.detail ? ` · ${run.detail}` : ""}`;
+    metaEl.className = `run-meta${run.active ? " active" : ""}`;
+    const wanted = run.actions.map((a) => `${run.source}:${a}`);
+    const have = [...actionsEl.children].map((b) => (b as HTMLElement).dataset.action ?? "");
+    if (have.join("|") !== wanted.join("|")) {
+      actionsEl.replaceChildren();
+      for (const action of run.actions) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "btn btn-secondary btn-sm";
+        b.dataset.action = `${run.source}:${action}`;
+        b.textContent = action === "cancel" ? t("Cancel") : action === "stop" ? t("Stop") : t("Review");
+        b.addEventListener("click", () => api.post({
+          type: "runAction", source: run.source, action,
+          studyId: run.studyId, runId: run.runId, taskId: run.taskId, meshRunId: run.meshRunId,
+        }));
+        actionsEl.appendChild(b);
+      }
+    }
+    if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
+  });
+}
+
 function render(state: JobsSnapshot) {
   snapshot = state;
   const setup = kratosStatusView(state.servers);
-  const count = state.jobs.filter(active).length;
+  const count = state.jobs.filter(active).length + (state.runs ?? []).filter((r) => r.active).length;
   const notice = state.error || setup?.text || (state.loading && state.jobs.length === 0 ? t("Loading jobs…") : t("{0} active simulations", {0: count}));
   const status = state.stale ? t("Status unavailable — showing last known state. {0}", {0: notice}) : notice;
   if (el("status").textContent !== status) el("status").textContent = status;
@@ -60,6 +110,7 @@ function render(state: JobsSnapshot) {
     if (list.children[index] !== row) list.insertBefore(row, list.children[index] ?? null);
   }
   const selected = state.jobs.find((j) => j.job_id === state.selected);
+  renderRuns(state);
   el("details").hidden = !selected;
   el("selected-id").textContent = selected?.job_id ?? "";
   el("log").textContent = state.log ?? t("Loading log…");

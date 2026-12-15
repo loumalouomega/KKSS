@@ -74,6 +74,7 @@ import { KratosRuntime } from "./services/chat/kratosRuntime";
 import { kratosEnvDelta, kratosRemoteHost } from "./services/settings/kratosEnv";
 import { spawnSsh } from "./services/cloud/providers/ssh";
 import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
+import { meshRunsOf, queueRunsOf } from "./services/jobsMergeCore";
 import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
 import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
 import { getSecret, setSecret } from "./services/chat/secrets";
@@ -356,7 +357,7 @@ function mirrorQueueProgress(snapshot: unknown): void {
 
 async function pushWorkflows(): Promise<void> {
   let snapshot: unknown;
-  try { snapshot = await workflows?.snapshot(); sendHome({ type: "workflowState", value: snapshot }); mirrorQueueProgress(snapshot); }
+  try { snapshot = await workflows?.snapshot(); sendHome({ type: "workflowState", value: snapshot }); mirrorQueueProgress(snapshot); void jobs?.refreshRuns(); }
   catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
   let checklist: Awaited<ReturnType<NonNullable<typeof workflows>["activeNextStep"]>> = null;
   try {
@@ -2127,6 +2128,7 @@ app.whenReady().then(() => {
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
     remote: () => { const host = kratosRemoteHost(); return host ? { host, ssh: spawnSsh } : undefined; },
     toolReady: (key) => mcpHub?.statuses().some(status => status.key === key && status.state === "ready") ?? false,
+    mergedRuns: async () => { await jobs?.refreshRuns(); return jobs?.mergedRuns() ?? []; },
     prepareQueue: async () => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
@@ -2199,6 +2201,14 @@ app.whenReady().then(() => {
       shellToast(job.state === "failed" ? "error" : "info", `Kratos: ${path.basename(job.case_dir)} ${job.state}.`);
       const notice = jobNotice(job, path.basename(job.case_dir));
       if (notice) osNotify(notice, osNotifyDeps);
+    },
+    queueRuns: async () => queueRunsOf(((await workflows?.snapshot()) as { project?: unknown } | undefined)?.project),
+    meshRuns: () => meshRunsOf(runs?.list() ?? []),
+    cancelQueueTask: async (taskId) => { await callAppTool("app__queue_cancel", { taskId }); },
+    stopMeshRun: async (id) => { await runs?.stop(id); },
+    reviewRun: (studyId, runId) => {
+      setScreen("home");
+      void callAppTool("app__study_select", { studyId, runId }).then(() => pushWorkflows());
     },
   });
 

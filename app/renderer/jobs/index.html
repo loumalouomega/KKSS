@@ -16,8 +16,13 @@
     <button id="hide" class="icon-btn" title="Close Jobs (Esc)" data-i18n-title="Close Jobs (Esc)" aria-label="Close Jobs" data-i18n-aria-label="Close Jobs"></button>
   </header>
   <main>
-    <p class="hint" data-i18n="Simulations started through the Kratos server. Runs continue when this panel closes.">Simulations started through the Kratos server. Runs continue when this panel closes.</p>
+    <p class="hint" data-i18n="Every run the app knows about: guided queue, mesh-tracked, and simulations started through the Kratos server. Runs continue when this panel closes.">Every run the app knows about: guided queue, mesh-tracked, and simulations started through the Kratos server. Runs continue when this panel closes.</p>
     <div id="status" role="status" aria-live="polite"></div>
+    <section id="runs-section" hidden aria-label="All runs" data-i18n-aria-label="All runs">
+      <h2 class="eyebrow" data-i18n="All runs">All runs</h2>
+      <p class="hint" data-i18n="Guided queue and mesh-tracked runs. Actions belong to the owner that started the run.">Guided queue and mesh-tracked runs. Actions belong to the owner that started the run.</p>
+      <div id="runs"></div>
+    </section>
     <button id="recovery" class="btn btn-primary" hidden data-i18n="Retry">Retry</button>
     <p id="empty" hidden data-i18n="No simulation jobs yet. Ask the assistant to run a Kratos simulation.">No simulation jobs yet. Ask the assistant to run a Kratos simulation.</p>
     <div id="jobs" role="region" aria-label="Simulation jobs" data-i18n-aria-label="Simulation jobs"></div>
