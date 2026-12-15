@@ -469,14 +469,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 65 | 31 | 34 | 0 |
+| `app` | 66 | 32 | 34 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (65)</summary>
+<details><summary><code>app</code> (66)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -485,6 +485,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__goal_seek_next` | read | — |
 | `app__messages_tail` | read | — |
 | `app__project_pack` | write | — |
+| `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
 | `app__queue_cancel` | write | — |
 | `app__queue_enqueue` | write | — |
