@@ -663,6 +663,79 @@ export function promoteFormatChoices(): Array<{ label: string; description: stri
   }));
 }
 
+/** Surface Tools need a STEP/IGES source (exact NURBS faces); refusal sentence or null. */
+export function surfaceToolRefusal(route: FileRoute): string | null {
+  return route.format !== "step" && route.format !== "iges"
+    ? "Surface tools need a STEP or IGES source (they read its exact NURBS faces)."
+    : null;
+}
+
+/** Surface-tool overwrite refusal: neither input is ever written over. */
+export function surfaceToolOverwriteRefusal(savePath: string, protectedPaths: readonly string[]): string | null {
+  return protectedPaths.includes(savePath) ? "Choose a new file — neither input is overwritten." : null;
+}
+
+/** Prism-layer overwrite refusal: the CAD source is never written. */
+export function prismLayerOverwriteRefusal(savePath: string, modelPath: string): string | null {
+  return savePath === modelPath ? "Choose a new file — the CAD source is never overwritten." : null;
+}
+
+/** Default surface-tool save path: `<stem>-<suffix>` beside the model. */
+export function surfaceToolDefaultPath(modelPath: string, suffix: string): string {
+  return path.join(path.dirname(modelPath), `${baseStemOf(modelPath)}-${suffix}`);
+}
+
+/** Compact number rendering for report rows (4 significant digits, n/a when not finite). */
+export function sigNumber(n: number): string {
+  return Number.isFinite(n) ? Number(n.toPrecision(4)).toString() : "n/a";
+}
+
+export interface ProjectToCadReportLike {
+  numProjected: number;
+  numOnEdges: number;
+  numOnCurves: number;
+  numCorners: number;
+  numTooFar: number;
+  numFailed: number;
+  numOutsideTrim: number;
+  maxMove: number;
+  warnings: string[];
+}
+
+/** projectToCad result rows (label/value pairs for the result panel). */
+export function projectToCadRows(r: ProjectToCadReportLike): Array<[string, string]> {
+  return [
+    ["Projected", String(r.numProjected)],
+    ["On edges", `${r.numOnEdges} (${r.numOnCurves} on curves, ${r.numCorners} corners)`],
+    ["Too far / failed", `${r.numTooFar} / ${r.numFailed}`],
+    ["Outside trim", String(r.numOutsideTrim)],
+    ["Max move", `${sigNumber(r.maxMove)} mm`],
+  ];
+}
+
+export interface PrismLayerReportLike {
+  numWedges: number;
+  numShrunk: number;
+  numCollapsed: number;
+  minThickness: number;
+  maxThickness: number;
+  plannedThickness: number;
+  minScaledJacobian: number;
+  capClosed: boolean;
+  warnings: string[];
+}
+
+/** growPrismLayers result rows. */
+export function prismLayerRows(r: PrismLayerReportLike, numSurfaceTriangles: number): Array<[string, string]> {
+  return [
+    ["Wedges", `${r.numWedges} over ${numSurfaceTriangles} surface triangles`],
+    ["Shrunk / collapsed", `${r.numShrunk} / ${r.numCollapsed}`],
+    ["Thickness", `${sigNumber(r.minThickness)}–${sigNumber(r.maxThickness)} mm of ${sigNumber(r.plannedThickness)} planned`],
+    ["Min scaled Jacobian", sigNumber(r.minScaledJacobian)],
+    ["Cap closed", r.capClosed ? "yes" : "no"],
+  ];
+}
+
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */
 export function overwriteExistingMessage(names: string[]): string {
   return `${names.length} existing file${names.length === 1 ? "" : "s"} would be replaced: ${names.join(", ")}`;

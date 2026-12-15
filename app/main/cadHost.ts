@@ -276,7 +276,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -1735,7 +1735,7 @@ export class CadHost {
     if (msg.type === "flowVolumeExtract") {
       try {
         if (!doc.route || doc.route.strategy !== "occt") throw new Error("Flow volume extraction needs a B-rep source.");
-        const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+        const baseName = baseStemOf(doc.path);
         const savePath = await showSaveDialog({
           defaultPath: path.join(path.dirname(doc.path), `${baseName}-flow-volume.step`),
           filters: [{ name: "STEP files", extensions: ["step"] }],
@@ -2055,7 +2055,7 @@ export class CadHost {
       // orbit; the host only picks the path and writes the bytes.
       void (async () => {
         try {
-          const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+          const baseName = baseStemOf(doc.path);
           const ext = msg.mime.includes("mp4") ? "mp4" : "webm";
           const savePath = await showSaveDialog({
             defaultPath: path.join(path.dirname(doc.path), `${baseName}-turntable.${ext}`),
@@ -4605,14 +4605,13 @@ export class CadHost {
       if (epoch !== this.epoch) return;
       this.post({ type: "surfaceToolError", requestId: msg.requestId, tool: msg.tool, message, cancelled });
     };
-    if (route.format !== "step" && route.format !== "iges") {
-      fail("Surface tools need a STEP or IGES source (they read its exact NURBS faces).");
+    const refusal = surfaceToolRefusal(route);
+    if (refusal) {
+      fail(refusal);
       return;
     }
-    const baseName = path.basename(modelPath).replace(/\.[^.]+$/, "");
     try {
       const cadBytes = await fs.readFile(modelPath);
-      const sig = (n: number): string => (Number.isFinite(n) ? Number(n.toPrecision(4)).toString() : "n/a");
       if (msg.tool === "projectToCad") {
         const picked = await showOpenDialog({
           openLabel: "Project this mesh",
@@ -4625,11 +4624,12 @@ export class CadHost {
         const meshRoute = routeFile(meshPath);
         if (!meshRoute || meshRoute.strategy !== "meshio") return fail("That file is not a meshio++-readable surface mesh.");
         const savePath = await showSaveDialog({
-          defaultPath: path.join(path.dirname(modelPath), `${baseName}-projected.vtu`),
+          defaultPath: surfaceToolDefaultPath(modelPath, "projected.vtu"),
           filters: [{ name: "Surface mesh", extensions: ["vtu", "vtk", "msh"] }],
         });
         if (!savePath) return fail("Cancelled.", true);
-        if (savePath === modelPath || savePath === meshPath) return fail("Choose a new file — neither input is overwritten.");
+        const overwrite = surfaceToolOverwriteRefusal(savePath, [modelPath, meshPath]);
+        if (overwrite) return fail(overwrite);
         const ext = path.extname(savePath).toLowerCase();
         const meshBytes = await fs.readFile(meshPath);
         const options = msg.maxDistance > 0 ? { maxDistance: msg.maxDistance } : {};
@@ -4642,23 +4642,18 @@ export class CadHost {
           requestId: msg.requestId,
           tool: "projectToCad",
           written: savePath,
-          rows: [
-            ["Projected", String(r.numProjected)],
-            ["On edges", `${r.numOnEdges} (${r.numOnCurves} on curves, ${r.numCorners} corners)`],
-            ["Too far / failed", `${r.numTooFar} / ${r.numFailed}`],
-            ["Outside trim", String(r.numOutsideTrim)],
-            ["Max move", `${sig(r.maxMove)} mm`],
-          ],
+          rows: projectToCadRows(r),
           warnings: r.warnings,
         });
         return;
       }
       const savePath = await showSaveDialog({
-        defaultPath: path.join(path.dirname(modelPath), `${baseName}-layers.vtu`),
+        defaultPath: surfaceToolDefaultPath(modelPath, "layers.vtu"),
         filters: [{ name: "Layered mesh", extensions: ["vtu", "vtk", "msh"] }],
       });
       if (!savePath) return fail("Cancelled.", true);
-      if (savePath === modelPath) return fail("Choose a new file — the CAD source is never overwritten.");
+      const overwrite = prismLayerOverwriteRefusal(savePath, modelPath);
+      if (overwrite) return fail(overwrite);
       const ext = path.extname(savePath).toLowerCase();
       const result = await cadCompute.growPrismLayersModel(
         { kind: "cad", bytes: cadBytes, meshioFormat: route.format, targetSize: msg.targetSize },
@@ -4673,13 +4668,7 @@ export class CadHost {
         requestId: msg.requestId,
         tool: "prismLayers",
         written: savePath,
-        rows: [
-          ["Wedges", `${r.numWedges} over ${result.numSurfaceTriangles} surface triangles`],
-          ["Shrunk / collapsed", `${r.numShrunk} / ${r.numCollapsed}`],
-          ["Thickness", `${sig(r.minThickness)}–${sig(r.maxThickness)} mm of ${sig(r.plannedThickness)} planned`],
-          ["Min scaled Jacobian", sig(r.minScaledJacobian)],
-          ["Cap closed", r.capClosed ? "yes" : "no"],
-        ],
+        rows: prismLayerRows(r, result.numSurfaceTriangles),
         warnings: r.warnings,
       });
     } catch (err) {

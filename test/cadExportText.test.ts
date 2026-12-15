@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, stepFaceColoursAction, stepPmiMessage, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetRefusal, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, loadMeshBytesMessage, meshioPartsOutcome, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, runMeshingGenerate, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import { EXPORT_EXTENSION, EXPORT_LABEL } from "../cad/src/exportTargets";
@@ -532,6 +532,62 @@ describe("comparableMeshRefusal", () => {
     const byName = comparableMeshRefusal(routeFile("a.3mf")!, "Repair (robust)", "generic");
     expect(byName).toMatch(/3MF|display/i);
     expect(byName).not.toBe("generic");
+  });
+});
+
+describe("surface tool gate, rows and paths", () => {
+  it("refuses non-STEP/IGES sources with the NURBS sentence", () => {
+    expect(surfaceToolRefusal(routeFile("a.step")!)).toBeNull();
+    expect(surfaceToolRefusal(routeFile("a.iges")!)).toBeNull();
+    expect(surfaceToolRefusal(routeFile("a.stl")!)).toContain("STEP or IGES");
+    expect(surfaceToolRefusal(routeFile("a.brep")!)).toContain("STEP or IGES");
+  });
+
+  it("refuses overwriting either input (project) or the source (prism)", () => {
+    expect(surfaceToolOverwriteRefusal("/m.stp", ["/m.stp", "/mesh.vtu"])).toContain("neither input");
+    expect(surfaceToolOverwriteRefusal("/mesh.vtu", ["/m.stp", "/mesh.vtu"])).toContain("neither input");
+    expect(surfaceToolOverwriteRefusal("/out.vtu", ["/m.stp", "/mesh.vtu"])).toBeNull();
+    expect(prismLayerOverwriteRefusal("/m.stp", "/m.stp")).toContain("never overwritten");
+    expect(prismLayerOverwriteRefusal("/out.vtu", "/m.stp")).toBeNull();
+  });
+
+  it("derives default paths beside the model with the tool suffix", () => {
+    expect(surfaceToolDefaultPath(join("d", "case.post.stp"), "projected.vtu")).toBe(join("d", "case.post-projected.vtu"));
+    expect(surfaceToolDefaultPath(join("d", "case.stp"), "layers.vtu")).toBe(join("d", "case-layers.vtu"));
+  });
+
+  it("formats significant numbers and n/a", () => {
+    expect(sigNumber(1.23456)).toBe("1.235");
+    expect(sigNumber(0)).toBe("0");
+    expect(sigNumber(Number.NaN)).toBe("n/a");
+    expect(sigNumber(Number.POSITIVE_INFINITY)).toBe("n/a");
+  });
+
+  it("renders projectToCad rows", () => {
+    expect(projectToCadRows({
+      numProjected: 10, numOnEdges: 2, numOnCurves: 1, numCorners: 4,
+      numTooFar: 3, numFailed: 1, numOutsideTrim: 5, maxMove: 0.123456, warnings: [],
+    })).toEqual([
+      ["Projected", "10"],
+      ["On edges", "2 (1 on curves, 4 corners)"],
+      ["Too far / failed", "3 / 1"],
+      ["Outside trim", "5"],
+      ["Max move", "0.1235 mm"],
+    ]);
+  });
+
+  it("renders prism-layer rows", () => {
+    expect(prismLayerRows({
+      numWedges: 42, numShrunk: 1, numCollapsed: 2,
+      minThickness: 0.1, maxThickness: 0.9, plannedThickness: 1,
+      minScaledJacobian: 0.25, capClosed: true, warnings: [],
+    }, 100)).toEqual([
+      ["Wedges", "42 over 100 surface triangles"],
+      ["Shrunk / collapsed", "1 / 2"],
+      ["Thickness", "0.1–0.9 mm of 1 planned"],
+      ["Min scaled Jacobian", "0.25"],
+      ["Cap closed", "yes"],
+    ]);
   });
 });
 
