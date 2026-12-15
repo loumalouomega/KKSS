@@ -1415,6 +1415,19 @@ def _sixteenth_velocity(points, cells, fields):
             row[i] /= 16.0
 
 
+def _shift_distance(points, cells, fields):
+    if 'DISTANCE' in fields:
+        for row in fields['DISTANCE']:
+            row[0] += 0.05
+
+
+def _scale_eigenvalues(text, path):
+    def repl(m):
+        vals = [float(x) * 1.44 for x in m.group(1).replace(',', ' ').split()]
+        return 'Eigenvalues = [' + ', '.join(repr(v) for v in vals) + ']'
+    return re.sub(r'Eigenvalues = \[(.*?)\]', repl, text)
+
+
 def _lift_outlet_pressure(points, cells, fields):
     xmax = max(xyz[0] for xyz in points)
     for xyz, row in zip(points, fields['PRESSURE']):
@@ -1424,8 +1437,8 @@ def _lift_outlet_pressure(points, cells, fields):
 
 # case -> (what is wrong with the data, the check that must catch it, perturbation). Post-processing controls: each one
 # proves the named check fails on wrong data. Solver-side controls (coarse mesh, dropped condition, one iteration) need a re-solve
-# and are not run here; eigen cases read only the solver log (no field data to perturb), the coupled two-domain
-# cases (mok) and two-fluids have none yet.
+# and are not run here; the eigen-free-free case reads the log too and has none yet (its rigid-mode checks
+# need a dedicated perturbation).
 NEGATIVE_CONTROLS = {
     'structural': ('displacement three times too large', 'beam_displacement_relative_error', _scale_displacement),
     'thermal': ('one node 10 mK off the linear profile', 'linear_temperature_error_K', _warm_one_node),
@@ -1439,15 +1452,38 @@ NEGATIVE_CONTROLS = {
     'wind-tunnel': ('velocity scaled to 1/16 everywhere (wall gradient lost)', 'wall_y_plus_ratio_minimum', _sixteenth_velocity),
     'fsi': ('fluid velocity halved everywhere (inlet condition effectively dropped)', 'inlet_velocity_error_m_per_s', _halve_velocity),
     'cosim': ('fluid velocity halved everywhere (inlet condition effectively dropped)', 'inlet_velocity_error_m_per_s', _halve_velocity),
+    'fsi-mok': ('fluid velocity halved everywhere (inlet profile effectively dropped)', 'inlet_profile_error_m_per_s', _halve_velocity),
+    'eigen': ('eigenvalues scaled by 1.44 in the solver log (frequencies 1.2x)', 'first_lateral_frequency_relative_error', None, _scale_eigenvalues),
+    'two-fluids': ('level set shifted +0.05 m (column shrunk)', 'column_area_error_at_start', _shift_distance),
 }
 
 
 def negative_controls(case, directory):
-    """Each control must make exactly its named check fail; anything else (passing, or failing elsewhere) is an error."""
+    """Each control must make exactly its named check fail; anything else (passing, or failing elsewhere) is an error.
+
+    A control spec is (what, expected check, field mutation[, log mutation]).
+    The fsi case dispatches on recipe['mok'], so its mok control registers
+    under 'fsi-mok' and is resolved here. A log mutation rewrites solver.log
+    reads for the duration of the run (the eigen verifier reads only the log).
+    """
     global _MUTATE
-    assert case in NEGATIVE_CONTROLS, f'no negative control for case {case}'
-    what, expected, mutate = NEGATIVE_CONTROLS[case]
+    entry_case = case
+    if case == 'fsi':
+        recipe_path = pathlib.Path(directory) / 'recipe.json'
+        if recipe_path.exists() and json.loads(recipe_path.read_text()).get('mok'):
+            entry_case = 'fsi-mok'
+    assert entry_case in NEGATIVE_CONTROLS, f'no negative control for case {case}'
+    spec = NEGATIVE_CONTROLS[entry_case]
+    what, expected = spec[0], spec[1]
+    mutate = spec[2] if len(spec) > 2 else None
+    mutate_log = spec[3] if len(spec) > 3 else None
     _MUTATE = mutate
+    orig_read = pathlib.Path.read_text
+    if mutate_log is not None:
+        def patched(self, *args, **kwargs):
+            text = orig_read(self, *args, **kwargs)
+            return mutate_log(text, self) if self.name == 'solver.log' else text
+        pathlib.Path.read_text = patched
     try:
         verify(case, directory)
     except AssertionError as err:
@@ -1456,6 +1492,7 @@ def negative_controls(case, directory):
         return {'case': case, 'control': what, 'expected': expected, 'detected': True, 'message': message}
     finally:
         _MUTATE = None
+        pathlib.Path.read_text = orig_read
     raise AssertionError(f'control "{what}" was NOT detected: {expected} still passed')
 
 

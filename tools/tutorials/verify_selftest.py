@@ -314,19 +314,73 @@ def cosim(root):
     return coupled(root, 'cosim')
 
 
+def mok(root):
+    d = case_dir(root, 'fsi-mok', end_time=25.0)
+    (d / 'recipe.json').write_text(json.dumps({'mok': True}))
+    (d / 'ProjectParameters.json').write_text(json.dumps(
+        {'problem_data': {'end_time': 25.0},
+         'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    (d / 'mesh.kratoscase.json').write_text(json.dumps({'output': {'interval': 10}}))
+    pts, tris = grid(35, 10, 1.75, 0.5)
+    vel = [[0.2428 * p[1] * (1 - p[1]), 0.0, 0.0] for p in pts]
+    fields = {'VELOCITY': vel, 'PRESSURE': [[0.0] for _ in pts],
+              'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
+    spts, stris = grid(10, 5, 0.5, 0.25)
+    for f, tip in ((1, 0.083), (2, 0.062)):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris, fields)
+        write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': [[tip, 0.0, 0.0] for _ in spts]})
+    (d / 'kkss-convergence-v2.jsonl').write_text('{"event": "step", "nonlinearIteration": 2}\n' * 2)
+    return d
+
+
+def eigen(root):
+    d = case_dir(root, 'eigen')
+    freqs = [10699.367870276254, 12831.106651663093, 44923.74872062199]
+    eig = [(2 * math.pi * f) ** 2 for f in freqs]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    (d / 'recipe.json').write_text(json.dumps({'problem': {'eigenCount': 3}}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin Nodes\n1 0 0 0\n2 1 0 0\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 1 2\nEnd Elements\n')
+    return d
+
+
+def two_fluids(root):
+    d = case_dir(root, 'two-fluids', end_time=0.5)
+    (d / 'recipe.json').write_text(json.dumps({'materials': [
+        {'smpPath': 'Domain', 'lawId': 'phase_1_2d'}, {'smpPath': 'Domain', 'lawId': 'phase_2_2d'}]}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin SubModelPart Domain\nEnd SubModelPart\nBegin SubModelPart Walls\nEnd SubModelPart\n'
+        'Begin SubModelPart Outlet\nEnd SubModelPart\nBegin Elements Element2D3N\n1 0 1 2 3\nEnd Elements\n')
+    pts, tris = grid(20, 10, 2.0, 1.0)
+
+    def sdf(x, y, a, b):
+        qx, qy = abs(x - a / 2) - a / 2, abs(y - b / 2) - b / 2
+        return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0)
+
+    frames = [
+        ([[sdf(p[0], p[1], 1.0, 0.8)] for p in pts], [[0.0, 0.0, 0.0] for _ in pts]),
+        ([[sdf(p[0], p[1], 1.8, 0.8 / 1.8)] for p in pts], [[1.0, 0.0, 0.0] for _ in pts]),
+    ]
+    for f, (dist, vel) in enumerate(frames, start=1):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris,
+                  {'DISTANCE': dist, 'PRESSURE': [[0.0] for _ in pts], 'VELOCITY': vel})
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         for case, build in built.items():
             d = build(root)
-            report = verify.verify(case, d)                      # the clean data passes, every limit carries a reason
+            verify_case = 'fsi' if case == 'fsi-mok' else case    # mok dispatches on recipe, like the pipeline
+            report = verify.verify(verify_case, d)               # the clean data passes, every limit carries a reason
             bounded = [r for r in report['checks'].values() if isinstance(r, dict) and ('maximum' in r or 'minimum' in r)]
             assert bounded and all(r.get('reason') for r in bounded), f'{case}: a limit has no reason'
-            control = verify.negative_controls(case, d)          # the perturbed data fails exactly the named check
+            control = verify.negative_controls(verify_case, d)    # the perturbed data fails exactly the named check
             assert control['detected'], case
-            verify.verify(case, d)                               # and the hook is gone afterwards
+            verify.verify(verify_case, d)                         # and the hook is gone afterwards
             print(f'ok {case}: {control["expected"]}')
         # A limit with no stated reason must be refused.
         saved = verify.LIMIT_REASONS.pop('depth_error_m')
