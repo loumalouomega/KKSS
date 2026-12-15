@@ -340,11 +340,6 @@ const CAD_OPEN_FILTER = {
   ],
 };
 
-interface PendingExport {
-  resolve: (result: { data: string; binary: boolean }) => void;
-  reject: (err: Error) => void;
-}
-
 /**
  * cad 1.5.0's linked cameras relay. In the extension one provider owns every
  * panel, so both the flag and the session registry are instance state; here a
@@ -424,7 +419,9 @@ const STEP_COLOUR_READ = false;
 
 export class CadHost {
   private doc: { path: string; route: FileRoute | undefined } | undefined;
-  private readonly pending = new Map<string, PendingExport>();
+  /** Webview round-trips with no timeout of their own (mesh export,
+   *  screenshot): settled by id, rejected wholesale on dispose. */
+  private readonly pendingExports = new ViewRequestCorrelator("kkss-export");
   private partsSaveTimer: ReturnType<typeof setTimeout> | undefined;
   private layersSaveTimer: ReturnType<typeof setTimeout> | undefined;
   private editsSaveTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1152,8 +1149,7 @@ export class CadHost {
     this.partsSaveTimer = this.editsSaveTimer = this.meshSaveTimer = undefined;
     this.layersSaveTimer = undefined;
     this.annotationsSaveTimer = this.viewSaveTimer = this.planesSaveTimer = undefined;
-    for (const p of this.pending.values()) p.reject(new Error("Document closed"));
-    this.pending.clear();
+    this.pendingExports.rejectAll(new Error("Document closed"));
     this.currentEdits = [];
     this.currentVariables = [];
     this.currentSketchConstraints = [];
@@ -2041,11 +2037,8 @@ export class CadHost {
     }
 
     if (msg.type === "exportResult" || msg.type === "exportError") {
-      const p = this.pending.get(msg.requestId);
-      if (!p) return;
-      this.pending.delete(msg.requestId);
-      if (msg.type === "exportResult") p.resolve(msg);
-      else p.reject(new Error(msg.message));
+      if (msg.type === "exportResult") this.pendingExports.settle(msg.requestId, msg);
+      else this.pendingExports.reject(msg.requestId, new Error(msg.message));
       return;
     }
 
@@ -2083,11 +2076,8 @@ export class CadHost {
     }
 
     if (msg.type === "screenshotResult" || msg.type === "screenshotError") {
-      const p = this.pending.get(msg.requestId);
-      if (!p) return;
-      this.pending.delete(msg.requestId);
-      if (msg.type === "screenshotResult") p.resolve({ data: msg.data, binary: true });
-      else p.reject(new Error(msg.message));
+      if (msg.type === "screenshotResult") this.pendingExports.settle(msg.requestId, { data: msg.data, binary: true });
+      else this.pendingExports.reject(msg.requestId, new Error(msg.message));
       return;
     }
 
@@ -4122,11 +4112,10 @@ export class CadHost {
         }
         // Mesh targets are serialized in the webview (it holds the Three.js
         // model) and relayed back via exportResult/exportError.
-        const requestId = `${Date.now()}-${Math.random()}`;
-        const result = await new Promise<{ data: string; binary: boolean }>((resolve, reject) => {
-          this.pending.set(requestId, { resolve, reject });
-          this.post({ type: "exportMesh", requestId, format: targetFormat, unit });
-        });
+        const requestId = this.pendingExports.nextId();
+        const reply = this.pendingExports.await<{ data: string; binary: boolean }>(requestId, null, "");
+        this.post({ type: "exportMesh", requestId, format: targetFormat, unit });
+        const result = await reply;
         return result.binary ? Buffer.from(result.data, "base64") : Buffer.from(result.data, "utf8");
       }
     );
@@ -4391,11 +4380,10 @@ export class CadHost {
    */
   private async handleScreenshot(modelPath: string): Promise<void> {
     await this.promptSaveAndWrite(modelPath, "png", "PNG Image", async () => {
-      const requestId = `${Date.now()}-${Math.random()}`;
-      const result = await new Promise<{ data: string; binary: boolean }>((resolve, reject) => {
-        this.pending.set(requestId, { resolve, reject });
-        this.post({ type: "screenshotRequest", requestId });
-      });
+      const requestId = this.pendingExports.nextId();
+      const reply = this.pendingExports.await<{ data: string; binary: boolean }>(requestId, null, "");
+      this.post({ type: "screenshotRequest", requestId });
+      const result = await reply;
       return Buffer.from(result.data, "base64");
     });
   }

@@ -18,17 +18,29 @@ export class ViewRequestCorrelator {
     return `${this.prefix}-${++this.seq}`;
   }
 
-  await<T>(requestId: string, timeoutMs: number, timeoutMessage: string): Promise<T> {
+  await<T>(requestId: string, timeoutMs: number | null, timeoutMessage: string): Promise<T> {
     return new Promise<T>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        this.pending.delete(requestId);
-        reject(new Error(timeoutMessage));
-      }, timeoutMs);
+      const timer = timeoutMs === null
+        ? undefined
+        : setTimeout(() => {
+            this.pending.delete(requestId);
+            reject(new Error(timeoutMessage));
+          }, timeoutMs);
       this.pending.set(requestId, {
-        resolve: (v: never) => { clearTimeout(timer); resolve(v as T); },
-        reject: (e: Error) => { clearTimeout(timer); reject(e); },
+        resolve: (v: never) => { if (timer !== undefined) clearTimeout(timer); resolve(v as T); },
+        reject: (e: Error) => { if (timer !== undefined) clearTimeout(timer); reject(e); },
       });
     });
+  }
+
+  /** Reject one pending request; false when the id is unknown/expired. */
+  reject(requestId: string | undefined, error: Error): boolean {
+    if (!requestId) return false;
+    const pending = this.pending.get(requestId);
+    if (!pending) return false;
+    this.pending.delete(requestId);
+    pending.reject(error);
+    return true;
   }
 
   /** Settle one pending request; false when the id is unknown/expired. */

@@ -36,6 +36,23 @@ describe("ViewRequestCorrelator", () => {
     expect(c.settle(id, 1)).toBe(false);
   });
 
+  it("supports no-timeout waits settled or rejected by id (pending exports)", async () => {
+    const c = new ViewRequestCorrelator("kkss-export");
+    const id = c.nextId();
+    expect(id).toBe("kkss-export-1");
+    const reply = c.await<{ data: string }>(id, null, "");
+    expect(c.settle(id, { data: "x" })).toBe(true);
+    await expect(reply).resolves.toEqual({ data: "x" });
+
+    const id2 = c.nextId();
+    const failing = c.await(id2, null, "");
+    const rejected = expect(failing).rejects.toThrow("viewer said no");
+    expect(c.reject(id2, new Error("viewer said no"))).toBe(true);
+    expect(c.reject(id2, new Error("again"))).toBe(false);
+    await rejected;
+    expect(c.pendingCount).toBe(0);
+  });
+
   it("rejectAll rejects every pending request and clears timers", async () => {
     const c = new ViewRequestCorrelator("kkss-view");
     const a = c.await(c.nextId(), 60_000, "timed out");
