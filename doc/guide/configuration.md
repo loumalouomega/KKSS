@@ -469,14 +469,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 66 | 32 | 34 | 0 |
+| `app` | 68 | 32 | 36 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (66)</summary>
+<details><summary><code>app</code> (68)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -487,6 +487,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__project_pack` | write | — |
 | `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
+| `app__queue_adaptive_preview` | write | — |
 | `app__queue_cancel` | write | — |
 | `app__queue_enqueue` | write | — |
 | `app__queue_geometry_sweep_preview` | read | — |
@@ -530,6 +531,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_relink_reference` | write | — |
 | `app__study_relink_source` | write | — |
 | `app__study_replay_preview` | read | — |
+| `app__study_report_definition_set` | write | — |
 | `app__study_select` | write | — |
 | `app__study_set_settings` | write | — |
 | `app__study_snapshot` | write | — |

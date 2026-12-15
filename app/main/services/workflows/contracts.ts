@@ -82,13 +82,23 @@ export interface Evidence {
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
-export interface Receipt { resources?: Resources; outputFindings?: string[]; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
+export interface Receipt { resources?: Resources; outputFindings?: string[]; /** Structured producer facts that do not belong in artifacts (an adapt task's element counts and source-result hash). */ detail?: Json; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
+/** How a run's mesh was produced: adaptation of the predecessor run's result. */
+export interface AdaptationProvenance {
+  studyId: string; runId: string; taskId: string;
+  variable: string; mode: 'error' | 'hessian'; hMin: number; hMax: number;
+  targetElements?: number; maxElements?: number;
+  sourceResultHash?: string;
+  elementCounts?: { before: number; after: number; target?: number };
+}
 export interface Run {
   resources?: Resources;
   outputFindings?: string[];
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
   restartedFrom?: { runId: string; label: number | "latest" };
+  /** Set when this run's mesh came from an adaptive-refinement cycle. */
+  adaptedFrom?: AdaptationProvenance;
   id: string; studyId: string; sourceRevision: string; meshRevision: string;
   settings: Json; directory: string; state: TaskState; artifacts: Artifact[];
   receipt?: Receipt; evidence?: Evidence; startedAt?: number; finishedAt?: number;
@@ -118,7 +128,7 @@ export interface Study {
 }
 export interface Task {
   resources?: { threads: number; verified: boolean };
-  id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'generate' | 'solve';
+  id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'adapt' | 'generate' | 'solve';
   dependencies: string[]; args: { [key: string]: Json }; inputRevision: string;
   requiredArtifacts: string[]; state: TaskState; receipt?: Receipt; error?: string;
 }

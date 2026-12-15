@@ -201,6 +201,9 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__variants_compare: "read",
   app__variants_sensitivity: "read",
   app__queue_plan_preview: "read",
+  // Adaptive preview builds a concrete multi-cycle plan (fresh solver work on
+  // approval); roadmap item: adaptive-refinement study classifies it write.
+  app__queue_adaptive_preview: "write",
   app__queue_variants_preview: "read",
   app__queue_parameter_sweep_preview: "read",
   app__queue_geometry_sweep_preview: "read",

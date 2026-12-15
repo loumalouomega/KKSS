@@ -15,7 +15,7 @@ import { buildArchive, collectProjectReferences, packagedProject, planUnpack, re
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
 import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants } from './project';
-import type { Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
+import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
 import type { KratosRuntime } from '../chat/kratosRuntime';
 import { ExecutionQueue, planRevision } from './queue';
 import type { Runner } from './queue';
@@ -975,6 +975,15 @@ export class WorkflowService {
     });
     if (!resultArtifacts.length) review.evidence.findings.push({ severity: 'unavailable', message: 'No result artifact is attached to this run.' });
     if (staleResults) review.evidence.findings.push({ severity: 'unavailable', message: `${staleResults} result artifact(s) are missing or differ from their recorded content revision.` });
+    const ownSolve = project.queue.tasks.find(t => t.runId === run.id && t.kind === 'solve');
+    const nextAdapt = ownSolve ? project.queue.tasks.find(t => t.kind === 'adapt' && t.args.solveTaskId === ownSolve.id) : undefined;
+    if (nextAdapt && ['failed', 'cancelled', 'blocked', 'uncertain'].includes(nextAdapt.state)) {
+      review.evidence.findings.push({
+        severity: nextAdapt.state === 'failed' ? 'warning' : 'unavailable',
+        message: `Adaptive loop stopped after this run: ${nextAdapt.error ?? nextAdapt.receipt?.message ?? nextAdapt.state}`,
+        target: 'results',
+      });
+    }
     return { store, study, run, review };
   }
   private async evaluateRunQuantity(args: Record<string, unknown>) {
@@ -1101,14 +1110,15 @@ export class WorkflowService {
     }
     return message ? { text: message } : {};
   }
-  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number | "latest" }; holdNote?: string; guardNote?: string }> {
+  private async buildQueueTasks(store: ProjectStore, study: Study, reuseMesh: boolean, caseState: Json, geometry?: { variables: Record<string, string> }, restart?: { sourceRunId: string; label?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards, adaptedMesh?: { runId: string; path: string; taskId: string }): Promise<{ runId: string; tasks: Task[]; problemtypeId: string; runtime: string; caseState: Json; restartedFrom?: { runId: string; label: number | "latest" }; holdNote?: string; guardNote?: string }> {
     if (geometry && reuseMesh) throw new Error('A geometry sweep always re-meshes; mesh reuse is not possible.');
+    if (adaptedMesh && (geometry || reuseMesh || restart)) throw new Error('An adapted mesh cannot also reuse a mesh, copy geometry or continue a restart.');
     if (reuseMesh && !study.mesh) throw new Error('This study has no mesh to reuse.');
     if (reuseMesh && (await readiness(store.root, study)).mesh !== 'ready') throw new Error('The study mesh is stale or missing; regenerate it or repair the study before reuse.');
     const problemtypeId = object(caseState) && typeof caseState.problemtypeId === 'string' ? caseState.problemtypeId : 'structural';
     const problemtype = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId);
     if (!problemtype) throw new Error(`Problemtype "${problemtypeId}" has no declared environment requirements or supported queue adapter.`);
-    const runId = randomUUID();
+    const runId = adaptedMesh?.runId ?? randomUUID();
     const runRoot = `.kkss/runs/${runId}`;
     // A continue plan's case starts from the source run's restart files. The
     // mesh generator resolves the source against the NEW case directory, so the
@@ -1147,8 +1157,9 @@ export class WorkflowService {
         requiredArtifacts: [destination], state: 'waiting' };
     }
     const meshName = reuseMesh ? path.basename(study.mesh!.path) : path.basename(study.source.path).replace(/\.[^.]+$/, '.mdpa');
-    const meshPath = `${runRoot}/input/${meshName}`;
-    const meshTaskId = reuseMesh ? undefined : randomUUID();
+    const meshPath = adaptedMesh?.path ?? `${runRoot}/input/${meshName}`;
+    if (adaptedMesh && (path.posix.dirname(meshPath) !== `${runRoot}/input` || !meshPath.toLowerCase().endsWith('.mdpa'))) throw new Error('An adapted mesh must be an MDPA inside its run input directory.');
+    const meshTaskId = reuseMesh || adaptedMesh ? undefined : randomUUID();
     const generateTaskId = randomUUID(), solveTaskId = randomUUID();
     const caseStem = meshStem(meshPath);
     const casePath = `${path.posix.dirname(meshPath)}/${caseStem}.kratoscase.json`;
@@ -1174,16 +1185,18 @@ export class WorkflowService {
     if (meshTaskId) tasks.push({ id: meshTaskId, studyId: study.id, runId, kind: 'mesh', resources: { threads: 1, verified: true }, dependencies: geometryTaskId ? [geometryTaskId] : [],
       args: { source: study.source as unknown as Json, output: `${runRoot}/input/${caseStem}.mdpa`, handoff: `${runRoot}/handoff.json`, options: meshOptions, sourceRevision },
       inputRevision: fingerprint({ sourceRevision, meshing: meshOptions, ...(geometry ? { geometry } : {}) }), requiredArtifacts: [`${runRoot}/input/${caseStem}.mdpa`, `${runRoot}/handoff.json`], state: 'waiting' });
-    const generationRevision = fingerprint({ mesh: reuseMesh ? study.mesh!.revision : meshTaskId, caseState });
-    tasks.push({ id: generateTaskId, studyId: study.id, runId, kind: 'generate', resources: { threads: 1, verified: meshPath.toLowerCase().endsWith('.mdpa') }, dependencies: meshTaskId ? [meshTaskId] : [],
+    const generationRevision = fingerprint({ mesh: adaptedMesh ? adaptedMesh.taskId : reuseMesh ? study.mesh!.revision : meshTaskId, caseState });
+    tasks.push({ id: generateTaskId, studyId: study.id, runId, kind: 'generate', resources: { threads: 1, verified: meshPath.toLowerCase().endsWith('.mdpa') }, dependencies: adaptedMesh ? [adaptedMesh.taskId] : meshTaskId ? [meshTaskId] : [],
       args: { mesh: meshPath, casePath, caseState, problemtype: problemtypeId,
         caseSettingsRevision: fingerprint(study.caseSettings), sourceRevision: study.source.revision,
+        ...(adaptedMesh ? { meshProducedBy: 'adapt', adaptTaskId: adaptedMesh.taskId } : {}),
         ...(reuseMesh ? { meshSource: study.mesh as unknown as Json, meshRevision: study.mesh!.revision } : {}) },
       inputRevision: generationRevision, requiredArtifacts: [casePath, `${runRoot}/input/ProjectParameters.json`, `${runRoot}/input/MainKratos.py`], state: 'waiting' });
     tasks.push({ id: solveTaskId, studyId: study.id, runId, kind: 'solve', resources: solveResources, dependencies: [generateTaskId],
       args: { mesh: meshPath, casePath, caseState, problemtype: problemtypeId, runDirectory: `${runRoot}/solve`, runtimeRevision, threads, ...mpiArgs,
         caseSettingsRevision: fingerprint(study.caseSettings), sourceRevision: study.source.revision,
         ...(restartedFrom ? { restartedFrom } : {}),
+        ...(adaptedMesh ? { meshProducedBy: 'adapt', adaptTaskId: adaptedMesh.taskId } : {}),
         ...(onNotConverged === 'hold' ? { onNotConverged: 'hold' } : {}),
         ...(guards ? { guards: guards as Json } : {}),
         ...(reuseMesh ? { meshSource: study.mesh as unknown as Json, meshRevision: study.mesh!.revision } : {}) },
@@ -1495,6 +1508,109 @@ export class WorkflowService {
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks: built.tasks, summary, studies: [continued] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
+  }
+  /**
+   * Adaptive-refinement loop (roadmap item: adaptive-refinement study): the
+   * first cycle is the source study's ordinary plan; every later cycle is a
+   * fresh study whose mesh is produced by an `adapt` preparation task reading
+   * the predecessor solve's result artifact. The chain is ordinary queue
+   * dependencies (adapt depends on the predecessor solve; generate depends on
+   * adapt), so a failed or uncertain cycle blocks the rest instead of feeding
+   * forward. Nothing is persisted until the preview is enqueued.
+   */
+  private async previewAdaptiveQueue(studyId: string, reuseMesh: boolean, cycles: number, adapt: { variable: string; mode?: 'error' | 'hessian'; hMin: number; hMax: number; targetElements?: number; maxElements?: number }, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning an adaptive loop.');
+    if (!Number.isInteger(cycles) || cycles < 1 || cycles > 10) throw new Error('cycles must be an integer from 1 to 10 (the maximum number of solves).');
+    if (!adapt.variable?.trim()) throw new Error('adapt.variable must name the Nodal result field to adapt to.');
+    if (adapt.mode !== undefined && adapt.mode !== 'error' && adapt.mode !== 'hessian') throw new Error('adapt.mode must be "error" or "hessian".');
+    if (!Number.isFinite(adapt.hMin) || adapt.hMin <= 0) throw new Error('adapt.hMin must be a finite positive number.');
+    if (!Number.isFinite(adapt.hMax) || adapt.hMax < adapt.hMin) throw new Error('adapt.hMax must be finite and at least hMin.');
+    if (adapt.targetElements !== undefined && (!Number.isInteger(adapt.targetElements) || adapt.targetElements < 1)) throw new Error('adapt.targetElements must be a positive integer.');
+    if (adapt.maxElements !== undefined && (!Number.isInteger(adapt.maxElements) || adapt.maxElements < 1)) throw new Error('adapt.maxElements must be a positive integer.');
+    if (adapt.targetElements !== undefined && adapt.maxElements !== undefined && adapt.targetElements > adapt.maxElements) throw new Error('adapt.targetElements cannot exceed adapt.maxElements.');
+    const source = this.study(project, studyId);
+    if (studyBindsCadVariables(source.parameters)) {
+      throw new Error('This study binds CAD document variables through study parameters; an adaptive loop needs the adapted mesh, so remove the bindings or plan the geometry sweep separately.');
+    }
+    const problemtypeId = object(source.caseSettings) && typeof source.caseSettings.problemtypeId === 'string' ? source.caseSettings.problemtypeId : 'structural';
+    const decl = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === problemtypeId)?.decl;
+    if (!decl) throw new Error(`Problemtype "${problemtypeId}" has no declared case schema.`);
+    const baseCaseState: Json = source.caseSettings && object(source.caseSettings) ? JSON.parse(JSON.stringify(source.caseSettings)) as Json : JSON.parse(JSON.stringify(defaultCaseState(decl))) as Json;
+    const first = await this.buildPlanWithParameters(store, source, reuseMesh, baseCaseState, onNotConverged, guards);
+    const tasks: Task[] = [...first.built.tasks];
+    const studies: Study[] = [];
+    const chain: { study: Study; runId: string; solveTaskId: string }[] = [];
+    const firstSolve = first.built.tasks.find(t => t.kind === 'solve')!;
+    chain.push({ study: source, runId: first.built.runId, solveTaskId: firstSolve.id });
+    const stem = meshStem(String(firstSolve.args.mesh));
+    const frozenAdapt = {
+      variable: adapt.variable.trim(),
+      mode: adapt.mode ?? 'error',
+      hMin: adapt.hMin,
+      hMax: adapt.hMax,
+      ...(adapt.targetElements !== undefined ? { targetElements: adapt.targetElements } : {}),
+      ...(adapt.maxElements !== undefined ? { maxElements: adapt.maxElements } : {}),
+    };
+    for (let cycle = 2; cycle <= cycles; cycle++) {
+      const prev = chain[chain.length - 1];
+      const nextStudy = duplicateStudy(prev.study, `${source.name} adaptive ${cycle}`, false, first.built.caseState);
+      const nextRunId = randomUUID(), adaptTaskId = randomUUID();
+      const output = `.kkss/runs/${nextRunId}/input/${stem}.mdpa`;
+      const adaptTask: Task = {
+        id: adaptTaskId, studyId: nextStudy.id, runId: nextRunId, kind: 'adapt',
+        resources: { threads: 1, verified: true }, dependencies: [prev.solveTaskId],
+        args: {
+          output,
+          sourceRevision: source.source.revision,
+          sourceStudyId: prev.study.id, sourceRunId: prev.runId, solveTaskId: prev.solveTaskId,
+          caseSettingsRevision: fingerprint(nextStudy.caseSettings),
+          ...frozenAdapt,
+        } as unknown as Task['args'],
+        inputRevision: fingerprint({ solveTaskId: prev.solveTaskId, output, ...frozenAdapt }),
+        requiredArtifacts: [output], state: 'waiting',
+      };
+      const built = await this.buildQueueTasks(store, nextStudy, false, first.built.caseState, undefined, undefined, onNotConverged, guards, { runId: nextRunId, path: output, taskId: adaptTaskId });
+      const solve = built.tasks.find(t => t.kind === 'solve')!;
+      tasks.push(adaptTask, ...built.tasks);
+      studies.push(nextStudy);
+      chain.push({ study: nextStudy, runId: nextRunId, solveTaskId: solve.id });
+    }
+    // One combined disk estimate: the per-cycle frame plan times the maximum
+    // number of solves, refused before anything is persisted when it cannot fit.
+    const single = await this.outputEstimateFor(store, source, first.built.caseState);
+    const combined: DiskEstimate = !single.available
+      ? single
+      : {
+          ...single,
+          frames: single.frames * cycles,
+          totalBytes: Math.ceil(single.bytesPerFrame * single.frames * cycles),
+          fraction: single.freeBytes > 0 ? Math.ceil(single.bytesPerFrame * single.frames * cycles) / single.freeBytes : Number.POSITIVE_INFINITY,
+          notes: [`summed over ${cycles} adaptive cycle(s)`, ...single.notes],
+        };
+    const estimateLines = this.applyBudget(combined, `The ${cycles}-cycle adaptive loop's combined output:`);
+    const previewId = randomUUID();
+    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
+    const holdNote = first.built.holdNote;
+    const guardNote = first.built.guardNote;
+    const summary = [
+      `Adaptive refinement: up to ${cycles} solve cycle(s). Cycle 1: ${first.built.tasks.map(t => t.kind).join(' → ')}.`,
+      ...(cycles > 1 ? [`Later cycles: solve → adapt (${frozenAdapt.mode} on "${frozenAdapt.variable}", size [${frozenAdapt.hMin}, ${frozenAdapt.hMax}]${frozenAdapt.targetElements ? `, target ${frozenAdapt.targetElements} elements` : ''}) → generate → solve, each on a fresh study with its adapted mesh.`] : []),
+      ...(adapt.maxElements ? [`Element budget: an adaptation producing more than ${adapt.maxElements} elements fails that cycle and stops the loop before the next solve.`] : []),
+      'A cycle that fails or is uncertain blocks the next one; an adapted mesh that lost a region the case references (matched by name only) is refused before its solve.',
+      ...(first.parameterNote ? [first.parameterNote] : []),
+      ...(holdNote ? [holdNote] : []),
+      ...(guardNote ? [guardNote] : []),
+      ...estimateLines,
+      ...chain.map((row, i) => `Cycle ${i + 1}: ${row.study.name} → .kkss/runs/${row.runId}`),
+    ];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks, summary, ...(studies.length ? { studies } : {}) });
+    while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
+    return {
+      previewId, studyId: source.id, runCount: cycles, cycles, reuseMesh: first.reuseMesh,
+      adapt: frozenAdapt, tasks, summary, outputEstimate: combined,
+      steps: chain.map((row, i) => ({ index: i + 1, studyId: row.study.id, name: row.study.name, runId: row.runId, destination: `.kkss/runs/${row.runId}` })),
+    };
   }
   private async previewVariantQueue(studyId: string, reuseMesh: boolean, rows: { name: string; settings: Json; assignments?: Record<string, number> }[], groupParentId?: string, onNotConverged?: 'hold' | 'continue', guards?: RunGuards, warmStart?: boolean): Promise<Record<string, unknown>> {    const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning variants.');
@@ -2113,6 +2229,32 @@ export class WorkflowService {
       } catch { errors.push('Geometry source is missing; relink it before dispatch.'); }
       return errors;
     }
+    if (task.kind === 'adapt') {
+      if (this.deps.toolReady && !this.deps.toolReady('mesh')) errors.push('Mesh MCP server is unavailable.');
+      // The predecessor solve reached by the dependency edge is the only
+      // result this adaptation may read; its receipt artifact must still be
+      // the bytes it recorded. The output must not already exist: a file
+      // there before dispatch is ambiguous work, never silently overwritten.
+      const solveId = typeof task.args.solveTaskId === 'string' ? task.args.solveTaskId : task.dependencies[0];
+      const solve = project.queue.tasks.find(t => t.id === solveId);
+      if (!solve || solve.kind !== 'solve') errors.push('The predecessor solve task is missing; approve a new plan.');
+      else if (solve.state !== 'succeeded') errors.push(`The predecessor solve is ${solve.state}; adaptation needs a succeeded run.`);
+      else {
+        const result = solve.receipt?.artifacts.find(a => a.role === 'result' && a.ownerId === solve.runId);
+        if (!result) errors.push('The predecessor solve attached no result artifact to adapt from.');
+        else {
+          try {
+            const resultFile = resolveReference(store.root, result.reference);
+            if (await fileRevision(resultFile) !== result.reference.revision) errors.push('The predecessor result changed after its solve; approve a new plan.');
+          } catch { errors.push('The predecessor result is missing; approve a new plan.'); }
+        }
+      }
+      try {
+        const output = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.output, 'Adapted mesh path'), revision: '' });
+        if (await fs.access(output).then(() => true, () => false)) errors.push('The adapted mesh already exists before dispatch; reconcile it or approve a new plan.');
+      } catch { errors.push('Adapted mesh path is invalid.'); }
+      return errors;
+    }
     if (this.deps.toolReady && !this.deps.toolReady('mesh')) errors.push('Mesh MCP server is unavailable.');
     const mesh = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.mesh, 'Mesh path'), revision: '' });
     let validationMesh = mesh;
@@ -2129,13 +2271,19 @@ export class WorkflowService {
     const state = task.args.caseState;
     const problemtype = typeof task.args.problemtype === 'string' ? task.args.problemtype : undefined;
     if (!object(state) || !problemtype) return [...errors, 'Case state or problemtype is incomplete.'];
-    if (study.geometry && task.kind === 'generate') {
-      // A changed geometry may have lost a region the case still points at. Names are all we can compare.
+    if ((study.geometry || task.args.meshProducedBy === 'adapt') && task.kind === 'generate') {
+      // A changed geometry (or an adapted mesh) may have lost a region the
+      // case still points at. Names are all we can compare.
       const listing = await this.meshRegions(validationMesh);
       if (listing.regions) {
         const lost = carryOverReport(collectReferences(state as unknown as Json), listing.regions).regions.filter(row => row.status === 'lost');
-        if (lost.length) errors.push(`With ${Object.entries(study.geometry.variables).map(([name, expression]) => `${name} = ${expression}`).join(', ')} the mesh no longer has ${lost.map(row => row.path).join(', ')}, which the case still references (matched by name only); the solve was not started.`);
-      } else errors.push(`Regions could not be compared for this geometry row (${listing.reason ?? 'unknown reason'}); the solve was not started.`);
+        if (lost.length) {
+          const why = study.geometry
+            ? `With ${Object.entries(study.geometry.variables).map(([name, expression]) => `${name} = ${expression}`).join(', ')} the mesh`
+            : 'The adapted mesh';
+          errors.push(`${why} no longer has ${lost.map(row => row.path).join(', ')}, which the case still references (matched by name only); the solve was not started.`);
+        }
+      } else errors.push(`Regions could not be compared for this ${task.args.meshProducedBy === 'adapt' ? 'adapted' : 'geometry'} row (${listing.reason ?? 'unknown reason'}); the solve was not started.`);
     }
     const validation = await this.queuedTool(task, 'mesh__case_validate', { meshPath: validationMesh, problemtype, state }).catch(error => {
       errors.push(error instanceof Error ? error.message : String(error)); return undefined;
@@ -2166,10 +2314,10 @@ export class WorkflowService {
   }
   private async dispatchQueuedTask(task: Task, store: ProjectStore): Promise<Receipt> {
     const root = store.root, ownerId = task.studyId;
-    const outputReceipt = async (state: TaskState, files: { role: string; path: string; revision?: string }[], jobId?: string, message?: string): Promise<Receipt> => ({
+    const outputReceipt = async (state: TaskState, files: { role: string; path: string; revision?: string }[], jobId?: string, message?: string, detail?: Json): Promise<Receipt> => ({
       version: 1, requestId: task.id, ownerId, ...(jobId ? { jobId } : {}), state,
       artifacts: await Promise.all(files.map(async file => ({ role: file.role, ownerId: task.runId,
-        reference: reference(root, file.path, file.revision ?? await fileRevision(file.path)) }))), ...(message ? { message } : {}),
+        reference: reference(root, file.path, file.revision ?? await fileRevision(file.path)) }))), ...(message ? { message } : {}), ...(detail !== undefined ? { detail } : {}),
     });
     const abs = (rel: unknown, what: string) => resolveReference(root, { kind: 'project', path: relativeOutput(rel, what), revision: '' });
     try {
@@ -2230,6 +2378,87 @@ export class WorkflowService {
           throw new WorkflowToolError('CAD export did not produce the requested version-1 mesh handoff for this source revision.', false);
         }
         return this.receiptFromCad(result.execution, root, task);
+      }
+      if (task.kind === 'adapt') {
+        // Adapt the predecessor solve's result artifact (never a path from
+        // the model, never the predecessor's input mesh) into this run's
+        // input directory. The recipe's source hash must name the exact
+        // result bytes the receipt recorded, and a referenced region that
+        // the adapted mesh lost fails the cycle before any solve starts.
+        const outputPath = abs(task.args.output, 'Adapted mesh destination');
+        const project = await store.read();
+        const solveId = typeof task.args.solveTaskId === 'string' ? task.args.solveTaskId : task.dependencies[0];
+        const solve = project?.queue.tasks.find(t => t.id === solveId);
+        if (!solve || solve.kind !== 'solve' || solve.state !== 'succeeded' || !solve.receipt) {
+          throw new WorkflowToolError('The predecessor solve has no succeeded receipt to adapt from.', false);
+        }
+        const resultArtifact = solve.receipt.artifacts.find(a => a.role === 'result' && a.ownerId === solve.runId);
+        if (!resultArtifact) throw new WorkflowToolError('The predecessor solve attached no result artifact to adapt from.', false);
+        const resultPath = resolveReference(root, resultArtifact.reference);
+        if (await fileRevision(resultPath) !== resultArtifact.reference.revision) {
+          throw new WorkflowToolError('The predecessor result changed after its solve; approve a new plan.', false);
+        }
+        if (await fs.access(outputPath).then(() => true, () => false)) {
+          throw new WorkflowToolError('The adapted mesh already exists; its origin is uncertain, so it was not overwritten.', true);
+        }
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        const targetElements = typeof task.args.targetElements === 'number' ? task.args.targetElements : undefined;
+        const maxElements = typeof task.args.maxElements === 'number' ? task.args.maxElements : undefined;
+        const result = await this.queuedTool(task, 'mesh__mesh_adapt', {
+          path: resultPath, outputPath,
+          variable: String(task.args.variable), mode: String(task.args.mode ?? 'error'),
+          hMin: Number(task.args.hMin), hMax: Number(task.args.hMax),
+          ...(targetElements !== undefined ? { targetElements } : {}),
+        });
+        if (typeof result.outputPath !== 'string' || path.resolve(result.outputPath) !== outputPath) {
+          throw new WorkflowToolError('The adaptation runner did not write the requested adapted mesh; status is uncertain.', true);
+        }
+        if (result.sourceResultHash !== resultArtifact.reference.revision) {
+          throw new WorkflowToolError('The adaptation runner reported a different source result than the predecessor receipt; status is uncertain.', true);
+        }
+        const counts = object(result.elementCounts) ? result.elementCounts : undefined;
+        const before = Number(counts?.before), after = Number(counts?.after);
+        if (!Number.isSafeInteger(before) || before < 1 || !Number.isSafeInteger(after) || after < 1) {
+          throw new WorkflowToolError('The adaptation runner returned no usable element counts; status is uncertain.', true);
+        }
+        if (maxElements !== undefined && after > maxElements) {
+          throw new WorkflowToolError(`Element budget reached: adaptation produced ${after} elements, above the approved maximum of ${maxElements}; the loop stops before the next solve.`, false);
+        }
+        const nextStudy = project?.studies.find(s => s.id === task.studyId);
+        const referenced = [...new Set(collectReferences(nextStudy?.caseSettings).map(r => r.path))];
+        const emptyRules = (Array.isArray(result.emptyRules) ? result.emptyRules : [])
+          .filter((e): e is { path: string } => object(e) && typeof e.path === 'string')
+          .map(e => e.path);
+        let lost: string[] = referenced.filter(p => emptyRules.includes(p));
+        if (outputPath.toLowerCase().endsWith('.mdpa')) {
+          const listing = await this.meshRegions(outputPath);
+          if (!listing.regions) throw new WorkflowToolError(`Adapted regions could not be verified (${listing.reason ?? 'unknown reason'}); status is uncertain.`, true);
+          lost = [...new Set([...lost, ...carryOverReport(collectReferences(nextStudy?.caseSettings), listing.regions).regions.filter(r => r.status === 'lost').map(r => r.path)])];
+        } else {
+          const parts = new Map<string, { nodes: number; elements: number; conditions: number }>();
+          if (Array.isArray(result.subModelParts)) for (const entry of result.subModelParts) {
+            if (object(entry) && typeof entry.path === 'string') parts.set(entry.path, { nodes: Number(entry.nodes) || 0, elements: Number(entry.elements) || 0, conditions: Number(entry.conditions) || 0 });
+          }
+          lost = [...new Set([...lost, ...referenced.filter(p => { const part = parts.get(p); return !part || part.nodes + part.elements + part.conditions === 0; })])];
+        }
+        if (lost.length) {
+          throw new WorkflowToolError(`The adapted mesh no longer has ${lost.join(', ')}, which the case still references (matched by name only); the loop stops before the next solve.`, false);
+        }
+        const detail: Json = {
+          variable: String(task.args.variable), mode: String(task.args.mode ?? 'error'),
+          hMin: Number(task.args.hMin), hMax: Number(task.args.hMax),
+          ...(targetElements !== undefined ? { targetElements } : {}),
+          ...(maxElements !== undefined ? { maxElements } : {}),
+          sourceResultHash: resultArtifact.reference.revision,
+          elementCounts: { before, after, ...(Number.isSafeInteger(Number(counts?.target)) ? { target: Number(counts!.target) } : {}) },
+          ...(object(result.metricBounds) ? { metricBounds: result.metricBounds as Json } : {}),
+          regionsChecked: referenced,
+          emptyRules,
+        };
+        const summary = typeof result.summary === 'string' && result.summary.trim()
+          ? result.summary
+          : `Adapted mesh from ${before} to ${after} element(s) (${String(task.args.mode ?? 'error')} on "${String(task.args.variable)}").`;
+        return outputReceipt('succeeded', [{ role: 'mesh', path: outputPath }], undefined, summary, detail);
       }
       const meshPath = abs(task.args.mesh, 'Mesh path'), casePath = abs(task.args.casePath, 'Case state path');
       const state = task.args.caseState as Record<string, unknown>, problemtype = String(task.args.problemtype);
@@ -2310,6 +2539,12 @@ export class WorkflowService {
       const response = await this.queuedTool(task, 'cad__job_status', { receiptPath, ownerId: task.studyId, requestId: task.id }).catch(() => undefined);
       if (response && response.version === 1 && response.ownerId === task.studyId && response.requestId === task.id) return this.receiptFromCad(response, root, task);
     }
+    if (task.kind === 'adapt') {
+      // No owner-scoped status endpoint exists for mesh_adapt, and a written
+      // output file alone does not prove which result or parameters made it:
+      // an interrupted adaptation stays uncertain, never reconciled by guess.
+      return undefined;
+    }
     if (task.kind === 'geometry') {
       // A synchronous task: the copy plus the swept expression in its sidecar is the only proof of completion.
       const destination = resolveReference(root, { kind: 'project', path: relativeOutput(task.args.destination, 'Geometry destination'), revision: '' });
@@ -2354,6 +2589,7 @@ export class WorkflowService {
     const project = await store.read();
     if (!project) return;
     const meshes = project.queue.tasks.filter(t => t.kind === 'mesh' && t.state === 'succeeded' && t.receipt);
+    const adapted = project.queue.tasks.filter(t => t.kind === 'adapt' && t.state === 'succeeded' && t.receipt);
     const generations = project.queue.tasks.filter(t => t.kind === 'generate' && t.state === 'succeeded' && (() => {
       const study = project.studies.find(s => s.id === t.studyId);
       return !!study && typeof t.args.caseSettingsRevision === 'string' && fingerprint(study.caseSettings) === t.args.caseSettingsRevision &&
@@ -2393,12 +2629,31 @@ export class WorkflowService {
             artifacts, groups: raw.groups as Handoff['groups'], boundaryCoverage: raw.boundaryCoverage as Handoff['boundaryCoverage'], findings: raw.findings as Handoff['findings'] } });
       } catch { /* Preserve the mesh export, but attach only verified evidence. */ }
     }
-    if (!terminal.length && !attachments.length && !generations.length) return;
+    const adaptedAttachments: { studyId: string; mesh: NonNullable<Study['mesh']>; sourceRevision: string; meshingRevision: string }[] = [];
+    for (const task of adapted) {
+      try {
+        const artifact = task.receipt!.artifacts.find(a => a.role === 'mesh' && a.ownerId === task.runId);
+        if (!artifact) continue;
+        const meshFile = resolveReference(store.root, artifact.reference);
+        if (await fileRevision(meshFile) !== artifact.reference.revision) continue;
+        const study = project.studies.find(s => s.id === task.studyId); if (!study) continue;
+        if (study.mesh?.revision === artifact.reference.revision && study.meshSourceRevision === task.args.sourceRevision) continue;
+        adaptedAttachments.push({ studyId: task.studyId, mesh: structuredClone(artifact.reference),
+          sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision,
+          meshingRevision: fingerprint(study.meshing) });
+      } catch { /* Attach only verified adapted meshes. */ }
+    }
+    if (!terminal.length && !attachments.length && !adaptedAttachments.length && !generations.length) return;
     await store.update(p => {
       for (const attached of attachments) {
         const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
         study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
         study.meshOptionsRevision = attached.meshingRevision; study.handoff = attached.handoff;
+      }
+      for (const attached of adaptedAttachments) {
+        const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
+        study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
+        study.meshOptionsRevision = attached.meshingRevision; delete study.caseMeshRevision;
       }
       for (const task of generations) {
         const study = p.studies.find(s => s.id === task.studyId); if (!study) continue;
@@ -2413,10 +2668,31 @@ export class WorkflowService {
         const receipt = task.receipt ?? { version: 1 as const, requestId: task.id, ownerId: task.studyId, state: task.state, artifacts: [], message: task.error ?? 'A dependency did not complete.' };
         const meshArtifact = receipt.artifacts.find(a => a.role === 'mesh') ?? meshTask?.receipt?.artifacts.find(a => a.role === 'mesh');
         const meshRevision = meshArtifact?.reference.revision ?? study.mesh?.revision ?? 'missing';
+        const adaptedFrom = ((): AdaptationProvenance | undefined => {
+          const adaptTaskId = typeof task.args.adaptTaskId === 'string' ? task.args.adaptTaskId : undefined;
+          const adaptTask = adaptTaskId ? p.queue.tasks.find(t => t.id === adaptTaskId && t.kind === 'adapt') : undefined;
+          if (!adaptTask) return undefined;
+          const detail = adaptTask.receipt?.detail;
+          const counts = object(detail) && object(detail.elementCounts) ? detail.elementCounts : undefined;
+          const before = Number(counts?.before), after = Number(counts?.after);
+          return {
+            studyId: typeof adaptTask.args.sourceStudyId === 'string' ? adaptTask.args.sourceStudyId : task.studyId,
+            runId: typeof adaptTask.args.sourceRunId === 'string' ? adaptTask.args.sourceRunId : '',
+            taskId: adaptTask.id,
+            variable: String(adaptTask.args.variable),
+            mode: adaptTask.args.mode === 'hessian' ? 'hessian' : 'error',
+            hMin: Number(adaptTask.args.hMin), hMax: Number(adaptTask.args.hMax),
+            ...(typeof adaptTask.args.targetElements === 'number' ? { targetElements: adaptTask.args.targetElements } : {}),
+            ...(typeof adaptTask.args.maxElements === 'number' ? { maxElements: adaptTask.args.maxElements } : {}),
+            ...(object(detail) && typeof detail.sourceResultHash === 'string' ? { sourceResultHash: detail.sourceResultHash } : {}),
+            ...(Number.isSafeInteger(before) && Number.isSafeInteger(after) ? { elementCounts: { before, after, ...(Number.isSafeInteger(Number(counts?.target)) ? { target: Number(counts!.target) } : {}) } } : {}),
+          };
+        })();
         study.runs.push({ id: task.runId, studyId: study.id, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision, meshRevision,
           settings: task.args.caseState ?? null, directory: `.kkss/runs/${task.runId}`, state: task.state, artifacts: receipt.artifacts,
           ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && (typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number' || (task.args.restartedFrom as Record<string, unknown>).label === 'latest')
             ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number | "latest" } } : {}),
+          ...(adaptedFrom ? { adaptedFrom } : {}),
           receipt, ...(receipt.outputFindings ? { outputFindings: receipt.outputFindings } : {}), ...((): { resources?: NonNullable<Run['resources']> } => {
             const peak = this.peakRss.get(task.id);
             const merged = peak === undefined ? receipt.resources : mergePeakResources(receipt.resources, peak, task.args.threads) ?? receipt.resources;
@@ -3537,6 +3813,18 @@ export class WorkflowService {
           const retryNumber = project.studies.filter(study => study.parentId === parentId && study.name.startsWith(`${source.name} retry`)).length + 1;
           return this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
         }),
+      tool('queue_adaptive_preview', 'Preview an adaptive-refinement loop of 1–10 solve cycles without writing or launching anything. Cycle 1 is the study\'s ordinary plan (reuseMesh chooses); each later cycle is a fresh study whose MDPA mesh is produced by an adapt task running mesh_adapt (mode "error" or "hessian") on the predecessor solve\'s result artifact with variable, hMin, hMax and optional targetElements/maxElements. The chain uses queue dependencies, so a failed or uncertain cycle blocks the next; an adaptation over maxElements or one that lost a case-referenced region (matched by name only) stops the loop before the next solve. Enqueue with queue_enqueue as usual. Quantity-tolerance stopping is not part of this preview.', { studyId: str, reuseMesh: { type: 'boolean' }, cycles: { type: 'integer', minimum: 1, maximum: 10 }, variable: str, mode: { enum: ['error', 'hessian'] }, hMin: { type: 'number' }, hMax: { type: 'number' }, targetElements: { type: 'integer', minimum: 1 }, maxElements: { type: 'integer', minimum: 1 }, onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId', 'reuseMesh', 'cycles', 'variable', 'hMin', 'hMax'], args => {
+        if (typeof args.reuseMesh !== 'boolean') throw new Error('Choose whether cycle 1 reuses the study mesh.');
+        if (typeof args.variable !== 'string') throw new Error('variable must name the Nodal result field.');
+        if (typeof args.hMin !== 'number' || typeof args.hMax !== 'number') throw new Error('hMin and hMax must be numbers.');
+        return this.previewAdaptiveQueue(text(args, 'studyId'), args.reuseMesh, Number(args.cycles), {
+          variable: args.variable,
+          ...(args.mode !== undefined ? { mode: args.mode as 'error' | 'hessian' } : {}),
+          hMin: args.hMin, hMax: args.hMax,
+          ...(args.targetElements !== undefined ? { targetElements: Number(args.targetElements) } : {}),
+          ...(args.maxElements !== undefined ? { maxElements: Number(args.maxElements) } : {}),
+        }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
+      }),
       tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
         { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),
       tool('queue_inspect', 'Read the persistent queue and its task receipts. Set tail=true to also include a bounded display-only stdout tail, latest versioned convergence record and live solver CPU/memory for a solve task.',

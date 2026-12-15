@@ -142,6 +142,10 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     severity: 'unavailable',
     message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
   });
+  if (run.adaptedFrom) findings.push({
+    severity: 'unavailable',
+    message: `This run's mesh was adapted from run ${run.adaptedFrom.runId.slice(0, 8)} (${run.adaptedFrom.mode} on "${run.adaptedFrom.variable}", size [${run.adaptedFrom.hMin}, ${run.adaptedFrom.hMax}]${run.adaptedFrom.elementCounts ? `, ${run.adaptedFrom.elementCounts.before} → ${run.adaptedFrom.elementCounts.after} elements` : ''}); the predecessor's result is its source, not this run's result.`, target: 'mesh',
+  });
   const quantities = savedQuantities.filter(quantity => quantity.runId === run.id && run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id && artifact.reference.kind === quantity.source.kind && artifact.reference.path === quantity.source.path && artifact.reference.revision === quantity.source.revision));
   if (!quantities.length) findings.push({ severity: 'unavailable', message: 'No current scalar quantity evaluation is saved for this run.', target: 'results' });
   if (staleQuantityCount) findings.push({ severity: 'unavailable', message: `${staleQuantityCount} saved quantity evaluation(s) refer to an older result revision and are omitted.`, target: 'results' });
@@ -162,6 +166,8 @@ export interface Review {
   refinement?: Run['refinement'];
   /** The predecessor when this run continued from another run's restart files. */
   restartedFrom?: Run['restartedFrom'];
+  /** The adaptation that produced this run's mesh, when it was an adaptive cycle. */
+  adaptedFrom?: Run['adaptedFrom'];
   version: 1; projectRevision: number; studyId: string; studyName: string;
   sourceRevision: string; meshRevision: string; settings: Run['settings'];
   run: { id: string; state: Run['state']; startedAt?: number; finishedAt?: number };
@@ -188,6 +194,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
     settings: structuredClone(run.settings),
     ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom } } : {}),
+    ...(run.adaptedFrom ? { adaptedFrom: { ...run.adaptedFrom } } : {}),
     run: { id: run.id, state: run.state, ...(run.startedAt !== undefined ? { startedAt: run.startedAt } : {}), ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}) },
     evidence, artifacts: structuredClone(run.artifacts),
     ...((run.resources ?? run.receipt?.resources) ? { resources: run.resources ?? run.receipt?.resources } : {}), ...(run.refinement ? { refinement: run.refinement } : {}),
@@ -203,7 +210,7 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
-    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
+    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
     + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]))
@@ -240,6 +247,9 @@ export function summarizeRunReview(review: Review): string {
   }
   if (review.restartedFrom) {
     lines.push(`Restart: continued from run ${review.restartedFrom.runId} (${review.restartedFrom.label === 'latest' ? 'latest restart file at generation time' : `label ${review.restartedFrom.label}`}); results cover only steps after restart. [restartedFrom]`);
+  }
+  if (review.adaptedFrom) {
+    lines.push(`Adaptation: mesh adapted from run ${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''}). [adaptedFrom]`);
   }
   if (review.resources?.peakRssBytes !== undefined) {
     lines.push(`Peak solver memory: ${formatRssBytes(review.resources.peakRssBytes)}. [resources.peakRssBytes]`);

@@ -836,6 +836,156 @@ describe('shared workflow tools', () => {
       parameterPath: 'values.problem.timeStep', values: [0.05, 0.1] })).rejects.toThrow(/reuse the study mesh byte for byte/);
   });
 
+  it('previews an adaptive loop as chained solve → adapt → generate → solve cycles across fresh studies', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    type Preview = { previewId: string; runCount: number; cycles: number; summary: string[]; steps: { index: number; studyId: string; runId: string }[]; adapt: Record<string, unknown> };
+    const preview = await invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 3,
+      variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000 }) as Preview;
+    expect(preview.runCount).toBe(3);
+    expect(preview.steps.map(s => s.index)).toEqual([1, 2, 3]);
+    expect(preview.adapt).toMatchObject({ variable: 'DISPLACEMENT', mode: 'error', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000 });
+    expect(preview.summary.join('\n')).toMatch(/up to 3 solve cycle/);
+    expect(preview.summary.join('\n')).toMatch(/Element budget/);
+    expect((await service.store().read())!.studies).toHaveLength(1); // preview persists nothing
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 0, variable: 'V', hMin: 1, hMax: 2 })).rejects.toThrow(/1 to 10/);
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2, variable: 'V', hMin: 2, hMax: 1 })).rejects.toThrow(/at least hMin/);
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2, variable: 'V', hMin: 1, hMax: 2, targetElements: 9, maxElements: 5 })).rejects.toThrow(/cannot exceed/);
+
+    const queued = await invoke('queue_enqueue', { previewId: preview.previewId }) as { tasks: Task[] };
+    const project = (await service.store().read())!;
+    expect(project.studies).toHaveLength(3);
+    expect(queued.tasks.map(t => t.kind)).toEqual(['generate', 'solve', 'adapt', 'generate', 'solve', 'adapt', 'generate', 'solve']);
+    const [gen1, solve1, adapt2, gen2, solve2, adapt3, gen3] = queued.tasks;
+    expect(adapt2.dependencies).toEqual([solve1.id]);
+    expect(adapt2.args).toMatchObject({ variable: 'DISPLACEMENT', mode: 'error', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000, sourceRunId: solve1.runId, solveTaskId: solve1.id });
+    expect(adapt2.args.output).toBe(`.kkss/runs/${gen2.runId}/input/beam.mdpa`);
+    expect(gen2.dependencies).toEqual([adapt2.id]);
+    expect(gen2.args).toMatchObject({ mesh: adapt2.args.output, meshProducedBy: 'adapt', adaptTaskId: adapt2.id });
+    expect(solve2.args).toMatchObject({ adaptTaskId: adapt2.id });
+    expect(adapt3.dependencies).toEqual([solve2.id]);
+    expect(gen3.dependencies).toEqual([adapt3.id]);
+    const cycle2 = project.studies.find(s => s.id === adapt2.studyId)!;
+    expect(cycle2.parentId).toBe(study.id);
+    expect(cycle2.name).toBe('Beam adaptive 2');
+    expect(gen1.args.meshProducedBy).toBeUndefined();
+  });
+
+  it('dispatches an adapt task on the predecessor result, stops on budget or a lost region, and stamps provenance', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    let adaptedCount = 20;
+    let adaptedRegion = 'Inlet';
+    const adaptCalls: Record<string, unknown>[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name: string, args: Record<string, unknown>) => {
+        if (name === 'mesh__case_validate') return { structuredContent: { ok: true } };
+        if (name !== 'mesh__mesh_adapt') throw new Error(`unexpected ${name}`);
+        adaptCalls.push(args);
+        const outputPath = String(args.outputPath);
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        await fs.writeFile(outputPath, `Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart ${adaptedRegion}\nEnd SubModelPart\n`);
+        return { structuredContent: {
+          outputPath,
+          sourceResultHash: await fileRevision(String(args.path)),
+          elementCounts: { before: 10, after: adaptedCount, target: 20 },
+          metricBounds: { hMin: 0.001, hMax: 0.01, actualMin: 0.002, actualMax: 0.009 },
+          subModelParts: [{ path: adaptedRegion, nodes: 1, elements: adaptedCount, conditions: 0 }],
+          emptyRules: [], summary: `Adapted mesh from 10 to ${adaptedCount} element(s).`,
+        } };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const initialMeshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, initialMeshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(study.meshing);
+    });
+    // The case references Inlet; the adapted mesh must keep it (name-only).
+    await invoke('study_set_settings', { studyId: study.id, caseSettings: { problemtypeId: 'structural', assignments: [{ conditionId: 'c', smpPath: 'Inlet', values: {} }] } });
+    const preview = await invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2,
+      variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01, maxElements: 25 }) as { previewId: string; steps: { runId: string }[] };
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const project = (await service.store().read())!;
+    const adapt = project.queue.tasks.find(t => t.kind === 'adapt')!;
+    const solve1 = project.queue.tasks.find(t => t.id === adapt.dependencies[0])!;
+    const gen2 = project.queue.tasks.find(t => t.kind === 'generate' && t.runId === adapt.runId)!;
+    const solve2 = project.queue.tasks.find(t => t.kind === 'solve' && t.runId === adapt.runId)!;
+    const outputPath = path.join(root, adapt.args.output as string);
+    // The predecessor solve succeeded and attached its result with a revision.
+    const resultPath = path.join(root, solve1.args.runDirectory as string, 'result.vtk');
+    await fs.mkdir(path.dirname(resultPath), { recursive: true });
+    await fs.writeFile(resultPath, 'result-bytes');
+    const resultRef = reference(root, resultPath, await fileRevision(resultPath));
+    await service.store().update(p => {
+      const row = p.queue.tasks.find(t => t.id === solve1.id)!;
+      row.state = 'succeeded';
+      row.receipt = { version: 1, requestId: solve1.id, ownerId: solve1.studyId, state: 'succeeded',
+        artifacts: [{ role: 'result', ownerId: solve1.runId, reference: resultRef }] };
+    });
+    const dispatch = (task: Task) => (service as unknown as { dispatchQueuedTask(t: Task, s: unknown): Promise<Receipt> }).dispatchQueuedTask(task, service.store());
+    const validate = (task: Task) => (service as unknown as { validateQueuedTask(t: Task, s: unknown): Promise<string[]> }).validateQueuedTask(task, service.store());
+
+    // Element budget: 30 > 25 fails the cycle before any solve is started.
+    adaptedCount = 30;
+    expect(await dispatch(adapt)).toMatchObject({ state: 'failed', message: expect.stringMatching(/Element budget reached/) });
+    await fs.rm(outputPath, { force: true });
+    // Region loss at dispatch: the recipe's mesh dropped Inlet.
+    adaptedCount = 20; adaptedRegion = 'Outlet';
+    expect(await dispatch(adapt)).toMatchObject({ state: 'failed', message: expect.stringMatching(/no longer has Inlet/) });
+    // Region loss is also refused at the next generate, before its solve.
+    expect((await validate(gen2)).join('\n')).toMatch(/adapted mesh no longer has Inlet.*matched by name only/);
+    await fs.rm(outputPath, { force: true });
+    // Success: the recipe ran on the receipt result, never on an input mesh.
+    adaptedRegion = 'Inlet';
+    const receipt = await dispatch(adapt);
+    expect(receipt).toMatchObject({ state: 'succeeded', artifacts: [{ role: 'mesh' }] });
+    expect(receipt.detail).toMatchObject({ variable: 'DISPLACEMENT', maxElements: 25, elementCounts: { before: 10, after: 20 }, regionsChecked: ['Inlet'] });
+    const call = adaptCalls[adaptCalls.length - 1];
+    expect(call.path).toBe(resultPath);
+    expect(call.outputPath).toBe(outputPath);
+    expect(call).not.toHaveProperty('maxElements');
+    expect((await validate(gen2)).join('\n')).not.toMatch(/no longer has/);
+
+    // Persisting attaches the adapted mesh to cycle 2's study and stamps the
+    // cycle-2 run with its adaptation provenance.
+    await service.store().update(p => { const row = p.queue.tasks.find(t => t.id === adapt.id)!; row.state = 'succeeded'; row.receipt = receipt; });
+    const persist = (service as unknown as { persistTerminalQueueRuns(s: unknown): Promise<void> }).persistTerminalQueueRuns.bind(service);
+    await persist(service.store());
+    const attached = (await service.store().read())!.studies.find(s => s.id === adapt.studyId)!;
+    expect(attached.mesh?.revision).toBe(await fileRevision(outputPath));
+    const adaptedRef = attached.mesh!;
+    await service.store().update(p => {
+      const row = p.queue.tasks.find(t => t.id === solve2.id)!;
+      row.state = 'succeeded';
+      row.receipt = { version: 1, requestId: solve2.id, ownerId: solve2.studyId, state: 'succeeded',
+        artifacts: [{ role: 'mesh', ownerId: solve2.runId, reference: adaptedRef }] };
+    });
+    await persist(service.store());
+    const run2 = (await service.store().read())!.studies.find(s => s.id === adapt.studyId)!.runs.find(r => r.id === adapt.runId)!;
+    expect(run2.adaptedFrom).toMatchObject({ runId: solve1.runId, taskId: adapt.id, variable: 'DISPLACEMENT', elementCounts: { before: 10, after: 20 } });
+  });
+
   it('expands multi-parameter case sweeps as a grid or paired lists, shows the expansion first, and persists nothing', async () => {
     const root = await temp(), geometry = path.join(root, 'beam.step');
     await fs.writeFile(geometry, 'geometry');
