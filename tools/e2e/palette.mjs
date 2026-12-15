@@ -182,6 +182,23 @@ export async function paletteScenario(screenshot) {
         document.activeElement?.closest?.("[data-id]")?.getAttribute("data-id") ?? "");
       return id === "general.language";
     }, "settings row focused after palette jump");
+
+    // F1 from the palette opens the highlighted item's manual page and
+    // leaves the palette itself open.
+    const picker3 = await openPaletteMenuItem(app);
+    await picker3.locator("#picker-input").fill("language");
+    await until(
+      async () => (await picker3.locator(".picker-item.selected").textContent())?.includes("Language"),
+      "Language ranked first for F1"
+    );
+    await picker3.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "F1", bubbles: true })));
+    const manual = await appWindow(app, "/guide/configuration", Date.now() + 30_000);
+    assert.ok(manual.url().includes("configuration"), `manual window should be the configuration page: ${manual.url()}`);
+    assert.ok(
+      await picker3.locator("#picker-input").isVisible().catch(() => false),
+      "palette stays open after F1 help"
+    );
+    await picker3.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
   } finally {
     await closeApp(app);
     fs.rmSync(temporary, { recursive: true, force: true });

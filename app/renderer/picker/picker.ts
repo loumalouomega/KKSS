@@ -133,6 +133,7 @@ api.onInit((raw) => {
     filterable = init.filterable === true;
     checked.clear();
     if (filterable) {
+      hintEl.textContent = translate("Enter to run · F1 for help · Esc to cancel");
       inputEl.hidden = false;
       inputEl.value = "";
       inputEl.placeholder = init.filterPlaceholder ?? "";
@@ -155,7 +156,12 @@ api.onInit((raw) => {
 });
 
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape") {
+  if (e.key === "F1" && kind === "pick") {
+    // Help for the highlighted row; the picker stays open (main decides
+    // whether the caller supplied a help handler at all).
+    if (view[selected] !== undefined) api.post({ type: "help", index: view[selected] });
+    e.preventDefault();
+  } else if (e.key === "Escape") {
     api.post({ type: "cancel" });
   } else if (e.key === "Enter") {
     if (kind === "input") {

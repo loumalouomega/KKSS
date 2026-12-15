@@ -1389,5 +1389,6 @@
   "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.": "No convergence record: this run was driven by the Kratos server, whose analysis stage does not write the kkss-convergence monitor output — so there is no convergence evidence for it. A run started from the case's own MainKratos script (guided queue) does write one.",
   "Command Palette…": "Command Palette…",
   "Command Palette": "Command Palette",
-  "Type to search commands, settings, files, examples, manual pages…": "Type to search commands, settings, files, examples, manual pages…"
+  "Type to search commands, settings, files, examples, manual pages…": "Type to search commands, settings, files, examples, manual pages…",
+  "Enter to run · F1 for help · Esc to cancel": "Enter to run · F1 for help · Esc to cancel"
 }

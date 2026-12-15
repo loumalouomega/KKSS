@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { fuzzyScore, fuzzyFilter } from "../app/shared/fuzzyScore";
-import { buildPaletteItems, walkMenu, MANUAL_PAGES, type PaletteMenuNode } from "../app/main/services/paletteCore";
+import { buildPaletteItems, walkMenu, MANUAL_PAGES, paletteHelpTarget, type PaletteMenuNode } from "../app/main/services/paletteCore";
 
 describe("fuzzyScore", () => {
   it("requires a subsequence and rewards prefix/boundary/consecutive hits", () => {
@@ -88,6 +88,30 @@ describe("buildPaletteItems", () => {
     expect(items[8].action).toEqual({ kind: "manual", path: "guide/file-formats.html" });
     // Ids are unique and stable by construction order.
     expect(new Set(items.map((i) => i.id)).size).toBe(items.length);
+  });
+});
+
+describe("paletteHelpTarget (F1 from the palette)", () => {
+  const env = {
+    settingsCategory: (id: string) => (id === "general.language" ? "General" : undefined),
+    recentMode: (p: string) => (p.endsWith(".mdpa") ? "mesh" as const : undefined),
+    viewerMode: "cad" as const,
+    screenHelp: "guide/getting-started.html#the-home-screen",
+  };
+  it("maps each action kind to its manual page", () => {
+    expect(paletteHelpTarget({ kind: "manual", path: "guide/file-formats.html" }, env)).toBe("guide/file-formats.html");
+    expect(paletteHelpTarget({ kind: "settings", entryId: "general.language" }, env)).toBe("guide/configuration.html#general");
+    expect(paletteHelpTarget({ kind: "settings", entryId: "unknown.entry" }, env)).toBe(env.screenHelp);
+    expect(paletteHelpTarget({ kind: "viewer", commandId: "reset" }, env)).toBe("guide/cad-mode.html#reading-the-window-at-a-glance");
+    expect(paletteHelpTarget({ kind: "tab", mode: "mesh", tabId: "t1" }, env)).toBe("guide/mesh-mode.html#reading-the-window-at-a-glance");
+    expect(paletteHelpTarget({ kind: "recent", fsPath: "/tmp/a.mdpa" }, env)).toBe("guide/mesh-mode.html#reading-the-window-at-a-glance");
+    expect(paletteHelpTarget({ kind: "recent", fsPath: "/tmp/a.step" }, env)).toBe(env.screenHelp);
+    expect(paletteHelpTarget({ kind: "example", id: "eigen" }, env)).toBe("guide/tutorial-eigen.html");
+    expect(paletteHelpTarget({ kind: "example", id: "no-such-example" }, env)).toBe(env.screenHelp);
+    expect(paletteHelpTarget({ kind: "menu", path: ["View", "Toggle Jobs"] }, env)).toBe(env.screenHelp);
+  });
+  it("viewer without a mode falls back to the screen help", () => {
+    expect(paletteHelpTarget({ kind: "viewer", commandId: "reset" }, { ...env, viewerMode: undefined })).toBe(env.screenHelp);
   });
 });
 

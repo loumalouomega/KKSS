@@ -22,9 +22,14 @@ type PickerReply =
   | { type: "picked"; index: number }
   | { type: "pickedMany"; indexes: number[] }
   | { type: "input"; value: string }
+  | { type: "help"; index: number }
   | { type: "cancel" };
 
-function openPicker(init: PickerInit, outDir: string): Promise<PickerReply | undefined> {
+function openPicker(
+  init: PickerInit,
+  outDir: string,
+  onHelp?: (index: number) => void
+): Promise<PickerReply | undefined> {
   return new Promise((resolve) => {
     const height = init.kind === "input" ? 150 : Math.min(420, 110 + init.items.length * 30);
     const win = new BrowserWindow({
@@ -53,6 +58,12 @@ function openPicker(init: PickerInit, outDir: string): Promise<PickerReply | und
 
     const onMessage = (event: Electron.IpcMainEvent, reply: PickerReply) => {
       if (event.sender !== win.webContents) return;
+      // F1 help keeps the picker open: the caller explains the highlighted
+      // row and the user keeps browsing (command palette).
+      if (reply.type === "help" && onHelp) {
+        onHelp(reply.index);
+        return;
+      }
       finish(reply);
     };
     ipcMain.on("picker:toHost", onMessage);
@@ -79,7 +90,7 @@ export function configurePicker(outDir: string): void {
  */
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: false; filterable?: boolean; filterPlaceholder?: string }
+  options?: { placeHolder?: string; title?: string; canPickMany?: false; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
 ): Promise<T | undefined>;
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
@@ -87,15 +98,18 @@ export function showQuickPick<T extends QuickPickItem>(
 ): Promise<T[] | undefined>;
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string }
+  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
 ): Promise<T | T[] | undefined>;
 export async function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string }
+  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
 ): Promise<T | T[] | undefined> {
   const reply = await openPicker(
     { kind: "pick", title: options?.title ?? options?.placeHolder ?? t("Select"), items, multi: options?.canPickMany, filterable: options?.filterable, filterPlaceholder: options?.filterPlaceholder },
-    pickerOutDir
+    pickerOutDir,
+    options?.onHelp
+      ? (index) => { const item = items[index]; const onHelp = options.onHelp; if (item && onHelp) onHelp(item); }
+      : undefined
   );
   if (!reply) return undefined;
   if (reply.type === "picked" && items[reply.index]) return items[reply.index];

@@ -20,6 +20,8 @@ function fakeDeps(): PaletteDeps & Record<string, ReturnType<typeof vi.fn>> {
     examples: vi.fn(() => []),
     openExample: vi.fn(),
     openManual: vi.fn(),
+    helpForScreen: vi.fn(() => "guide/getting-started.html#the-home-screen"),
+    openHelp: vi.fn(),
   } as PaletteDeps & Record<string, ReturnType<typeof vi.fn>>;
 }
 
@@ -72,6 +74,24 @@ describe("dispatchPaletteAction", () => {
     expect(edges?.disabled).toBe(true);
     expect(edges?.description).toContain("unavailable: no mesh loaded");
     expect(invokeViewer).toHaveBeenCalledWith("reset");
+  });
+  it("F1 help resolves through showQuickPick's onHelp without closing the pick", async () => {
+    const deps = fakeDeps();
+    (deps.settings as ReturnType<typeof vi.fn>).mockReturnValue([
+      { id: "general.language", label: "Language", category: "General" },
+    ]);
+    const pickMock = vi.mocked(showQuickPick);
+    pickMock.mockImplementationOnce(async (items: unknown, options?: { onHelp?: (item: never) => void }) => {
+      const list = items as { label: string; action: { kind: string; entryId?: string; path?: string } }[];
+      const settingsItem = list.find((i) => i.action.entryId === "general.language");
+      const manualItem = list.find((i) => i.action.path === "guide/file-formats.html");
+      options?.onHelp?.(settingsItem as never);
+      options?.onHelp?.(manualItem as never);
+      return undefined; // then Esc/cancel: help must not have closed anything earlier
+    });
+    await showPalette(deps);
+    expect(deps.openHelp).toHaveBeenCalledWith("guide/configuration.html#general");
+    expect(deps.openHelp).toHaveBeenCalledWith("guide/file-formats.html");
   });
   it("showPalette without a viewer catalogue (or a throwing one) still opens", async () => {
     const pickMock = vi.mocked(showQuickPick);

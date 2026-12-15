@@ -1978,6 +1978,13 @@ function toggleProject(): void {
 /** View ▸ Command Palette… / Ctrl+Shift+P / Ctrl+K outside a viewer
  *  (roadmap item 12): one searchable list over the native menu, settings,
  *  open tabs, recents, examples and manual pages. */
+function screenHelpPath(): string {
+  const screen = main!.screen();
+  const ctx: HelpContext = screen === "cad" || screen === "mesh" || screen === "home" || screen === "editor" ? screen
+    : main!.chatVisible() ? "chat" : "home";
+  return helpPath(ctx);
+}
+
 function openPalette(): void {
   if (!main) return;
   const win = main;
@@ -1998,7 +2005,9 @@ function openPalette(): void {
       })
     ),
     activateTab: (mode, tabId) => { setScreen(mode); win.setActiveTab(mode, tabId); },
-    recents: () => recentFiles.list().map((r) => ({ fsPath: r.path, label: path.basename(r.path) })),
+    recents: () => recentFiles.list().map((r) => ({ fsPath: r.path, label: path.basename(r.path), mode: r.mode })),
+    helpForScreen: () => screenHelpPath(),
+    openHelp: (p) => showManual(p),
     openFile: (p) => void openFile(p),
     examples: () => EXAMPLES.map((x) => ({ id: x.id, label: t(x.label) })),
     openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
@@ -2618,9 +2627,7 @@ app.whenReady().then(() => {
           return;
         }
       }
-      const ctx: HelpContext = screen === "cad" || screen === "mesh" || screen === "home" || screen === "editor" ? screen
-        : main!.chatVisible() ? "chat" : "home";
-      showManual(helpPath(ctx));
+      showManual(screenHelpPath());
     },
     openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
     metaServer: {

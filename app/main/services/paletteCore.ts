@@ -7,6 +7,8 @@
  * itself lives in app/shared/fuzzyScore.ts (shared with the picker renderer).
  */
 import type { Mode } from "../ipc";
+import { helpPath, settingsHelpPath, SETTINGS_CATEGORY_HELP } from "./helpMap";
+import type { SettingCategory } from "./settings/registry";
 
 export type PaletteAction =
   | { kind: "menu"; path: string[] }
@@ -129,6 +131,59 @@ export function buildPaletteItems(sources: PaletteSources): PaletteItem[] {
     push({ label: m.title, detail: "Manual", action: { kind: "manual", path: m.path } });
   }
   return items;
+}
+
+/** Example id → its tutorial page (examples without one fall back to the
+ *  screen help). Paths are docs-site-relative, as showManual takes. */
+export const EXAMPLE_HELP: Readonly<Record<string, string>> = {
+  structural: "guide/tutorial-structural.html",
+  eigen: "guide/tutorial-eigen.html",
+  fluid: "guide/tutorial-fluid.html",
+  rans: "guide/tutorial-rans.html",
+  thermal: "guide/tutorial-thermal.html",
+  "potential-flow": "guide/tutorial-potential-flow.html",
+  "shallow-water": "guide/tutorial-shallow-water.html",
+  fsi: "guide/tutorial-fsi.html",
+  cosim: "guide/tutorial-cosimulation.html",
+  "two-fluids": "guide/tutorial-two-fluids.html",
+  "wind-tunnel": "guide/tutorial-wind-tunnel.html",
+};
+
+export interface PaletteHelpEnv {
+  /** Settings category by entry id (the palette's own deps list). */
+  settingsCategory?: (entryId: string) => string | undefined;
+  /** Mode a recent file belongs to, by path. */
+  recentMode?: (fsPath: string) => Mode | undefined;
+  /** Mode of the catalogue the viewer rows came from, when listed. */
+  viewerMode?: Mode;
+  /** Manual path for the screen behind the palette (menu fallback). */
+  screenHelp: string;
+}
+
+/**
+ * F1-from-palette (roadmap item 12 remainder): the manual page explaining
+ * one palette item. Manual items open themselves; settings jump to their
+ * configuration section; viewer/tab/recent items land on their mode's page;
+ * menu items and unmapped examples fall back to the focused screen's help.
+ */
+export function paletteHelpTarget(action: PaletteAction, env: PaletteHelpEnv): string {
+  switch (action.kind) {
+    case "manual": return action.path;
+    case "settings": {
+      const category = env.settingsCategory?.(action.entryId);
+      return category && category in SETTINGS_CATEGORY_HELP
+        ? settingsHelpPath(category as SettingCategory)
+        : env.screenHelp;
+    }
+    case "viewer": return env.viewerMode ? helpPath(env.viewerMode) : env.screenHelp;
+    case "tab": return helpPath(action.mode);
+    case "recent": {
+      const mode = env.recentMode?.(action.fsPath);
+      return mode ? helpPath(mode) : env.screenHelp;
+    }
+    case "example": return EXAMPLE_HELP[action.id] ?? env.screenHelp;
+    case "menu": return env.screenHelp;
+  }
 }
 
 /** Manual pages by title — mirrors the VitePress sidebar in

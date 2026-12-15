@@ -16,6 +16,7 @@ import type { Mode } from "../ipc";
 import { showQuickPick } from "./quickPick";
 import {
   buildPaletteItems,
+  paletteHelpTarget,
   walkMenu,
   type PaletteAction,
 } from "./paletteCore";
@@ -28,7 +29,7 @@ export interface PaletteDeps {
   openSettingsAt: (entryId: string) => void;
   tabs: () => readonly { mode: Mode; tabId: string; label: string; active: boolean }[];
   activateTab: (mode: Mode, tabId: string) => void;
-  recents: () => readonly { fsPath: string; label: string }[];
+  recents: () => readonly { fsPath: string; label: string; mode: Mode }[];
   openFile: (fsPath: string) => void;
   examples: () => readonly { id: string; label: string }[];
   openExample: (id: string) => void;
@@ -36,6 +37,10 @@ export interface PaletteDeps {
   /** Focused viewer's embedder catalogue (the same source app__view_commands
    *  lists); absent/throwing = no viewer section. */
   viewerCatalogue?: () => Promise<{ mode: ViewCommandMode; entries: ViewCommandEntry[] }>;
+  /** Manual path for the screen behind the palette (F1 fallback). */
+  helpForScreen: () => string;
+  /** Opens one manual path (F1 from the palette). */
+  openHelp: (path: string) => void;
   /** Runs one already-filtered presentation command on the focused viewer. */
   invokeViewerCommand?: (commandId: string) => Promise<unknown>;
 }
@@ -112,6 +117,7 @@ export async function showPalette(deps: PaletteDeps): Promise<void> {
   // round-trip, so race it: a slow or absent viewer must not keep the
   // palette itself waiting — it simply opens without the viewer section.
   let viewer: { id: string; label: string; detail?: string; disabled?: boolean }[] = [];
+  let viewerMode: Mode | undefined;
   if (deps.viewerCatalogue) {
     try {
       const catalogue = await Promise.race([
@@ -119,6 +125,7 @@ export async function showPalette(deps: PaletteDeps): Promise<void> {
         new Promise<null>((resolve) => setTimeout(() => resolve(null), VIEWER_CATALOGUE_TIMEOUT_MS)),
       ]);
       if (catalogue) {
+        viewerMode = catalogue.mode;
         const modeLabel = catalogue.mode === "cad" ? "Pre-Processing" : "Post-Processing";
         viewer = filterPresentationCommands(catalogue.mode, catalogue.entries).map((e) => ({
           id: e.id,
@@ -129,14 +136,18 @@ export async function showPalette(deps: PaletteDeps): Promise<void> {
       }
     } catch { /* no focused viewer: the section is simply absent */ }
   }
+  const settings = deps.settings();
+  const recents = deps.recents();
   const items = buildPaletteItems({
     menu: menu ? walkMenu(menu.items) : [],
-    settings: deps.settings(),
+    settings,
     tabs: deps.tabs(),
-    recents: deps.recents(),
+    recents,
     examples: deps.examples(),
     viewer,
   });
+  const settingsCategory = new Map(settings.map((s) => [s.id, s.category]));
+  const recentMode = new Map(recents.map((r) => [r.fsPath, r.mode]));
   const picked = await showQuickPick(
     items.map((item) => ({
       label: item.label,
@@ -148,6 +159,12 @@ export async function showPalette(deps: PaletteDeps): Promise<void> {
       title: t("Command Palette"),
       filterable: true,
       filterPlaceholder: t("Type to search commands, settings, files, examples, manual pages…"),
+      onHelp: (item) => deps.openHelp(paletteHelpTarget(item.action, {
+        settingsCategory: (id) => settingsCategory.get(id),
+        recentMode: (p) => recentMode.get(p),
+        viewerMode,
+        screenHelp: deps.helpForScreen(),
+      })),
     }
   );
   if (!picked || Array.isArray(picked)) return;
