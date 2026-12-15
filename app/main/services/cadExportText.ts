@@ -15,10 +15,10 @@ import { validateEditOp, type EditOp, type OpOutcome } from "../../../cad/src/ed
 import { resolvePlaneRefs } from "../../../cad/src/planeRefs";
 import type { ConstructionPlane } from "../../../cad/src/protocol";
 import { mergeScriptLibraries } from "../../../cad/src/starterMacros";
-import { mergeScriptOverrides, type ScriptLibrary } from "../../../cad/src/scriptLibrary";
+import { mergeScriptOverrides, type ScriptLibrary, type ScriptLibraryEntry } from "../../../cad/src/scriptLibrary";
 import { compileParametricScript } from "../../../cad/src/parametricScript";
 import { evaluateVariables, type ParamVariable } from "../../../cad/src/editVariables";
-import { effectivePresetOptions, mergePresetLibraries, type MeshPresetLibrary } from "../../../cad/src/meshPresets";
+import { effectivePresetOptions, mergePresetLibraries, type MeshPreset, type MeshPresetLibrary } from "../../../cad/src/meshPresets";
 import type { DeviationReference, MeshDeviationResult } from "../../../cad/src/meshDeviationHost";
 import type { FlowVolumeOptions, FlowVolumeResult } from "../../../cad/src/flowVolume";
 import type {
@@ -2540,6 +2540,163 @@ export async function runMeshPresetApply(
   await deps.writePreset(options);
   deps.post({ type: "meshingOptions", options });
   deps.post({ type: "status", text: meshPresetApplyStatusText(args.name, warnings) });
+}
+
+/** The preset entry built from the current options (stored mm-native, like the panel). */
+export function meshPresetEntryOf(name: string, options: MeshOptions): MeshPreset {
+  return {
+    name,
+    description: "Saved from current options",
+    unit: "mm",
+    engine: options.engine,
+    options,
+  };
+}
+
+/** The preset-saved status line (a replacement is said, not hidden). */
+export function meshPresetSaveStatusText(name: string, existed: boolean): string {
+  return `Saved mesh preset "${name}"${existed ? " (replaced existing)." : "."}`;
+}
+
+/**
+ * The named-library delete backstop (the panel hides Delete on bundled
+ * starters, so reaching here is either that refusal or a never-saved name).
+ */
+export function namedLibraryDeleteRefusal(
+  library: Record<string, unknown>,
+  bundled: Record<string, unknown>,
+  name: string,
+  noun: "mesh preset" | "macro",
+): string | null {
+  if (Object.prototype.hasOwnProperty.call(library, name)) return null;
+  if (Object.prototype.hasOwnProperty.call(bundled, name)) {
+    return `"${name}" is a bundled starter ${noun} and cannot be deleted — save your own ${noun} under a different name to override it.`;
+  }
+  return `No saved ${noun} named "${name}".`;
+}
+
+/** The macro-save gate: an empty op stack has nothing to record. */
+export function macroSaveCurrentRefusal(editCount: number): string | null {
+  return editCount === 0 ? "Nothing to save — apply some edits first." : null;
+}
+
+/**
+ * The recorded macro entry: the op list IS the recording — a selection over
+ * edits already applied, with the current variables' expressions retained.
+ */
+export function macroRecordedEntry(
+  name: string,
+  edits: readonly EditOp[],
+  variables: readonly ParamVariable[],
+): ScriptLibraryEntry {
+  return {
+    name,
+    description: `Recorded from ${edits.length} op(s)`,
+    script: {
+      variables: variables.map((v) => ({ name: v.name, expr: v.expr })),
+      steps: edits.map((op) => ({ op })),
+    },
+  };
+}
+
+/** Effects of saving the current options as a preset, injected. */
+export interface MeshPresetSaveCurrentDeps {
+  promptName: () => Promise<string | undefined>;
+  currentOptions: () => Promise<MeshOptions>;
+  readLibrary: () => Promise<MeshPresetLibrary>;
+  writeLibrary: (library: MeshPresetLibrary) => Promise<void>;
+  refresh: () => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One save-current-preset (extracted from cadHost's branch): a dismissed name prompt is a quiet no-op. */
+export async function runMeshPresetSaveCurrent(deps: MeshPresetSaveCurrentDeps): Promise<void> {
+  const name = await deps.promptName();
+  if (name === undefined || name.trim() === "") return;
+  const trimmed = name.trim();
+  // Current options are mm-native, so the preset is stored at `unit: "mm"`
+  // — conversion on a later apply is then a no-op, and the stored numbers
+  // always match what the panel showed.
+  const options = await deps.currentOptions();
+  const library = await deps.readLibrary();
+  const existed = Object.prototype.hasOwnProperty.call(library, trimmed);
+  library[trimmed] = meshPresetEntryOf(trimmed, options);
+  await deps.writeLibrary(library);
+  await deps.refresh();
+  deps.post({ type: "status", text: meshPresetSaveStatusText(trimmed, existed) });
+}
+
+/** Effects of deleting a saved preset, injected. */
+export interface MeshPresetDeleteDeps {
+  readLibrary: () => Promise<MeshPresetLibrary>;
+  readBundled: () => Promise<MeshPresetLibrary>;
+  writeLibrary: (library: MeshPresetLibrary) => Promise<void>;
+  refresh: () => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One preset delete (extracted from cadHost's branch). */
+export async function runMeshPresetDelete(
+  deps: MeshPresetDeleteDeps,
+  args: { name: string },
+): Promise<void> {
+  const library = await deps.readLibrary();
+  if (!Object.prototype.hasOwnProperty.call(library, args.name)) {
+    throw new Error(namedLibraryDeleteRefusal(library, await deps.readBundled(), args.name, "mesh preset")!);
+  }
+  delete library[args.name];
+  await deps.writeLibrary(library);
+  await deps.refresh();
+  deps.post({ type: "status", text: `Deleted mesh preset "${args.name}".` });
+}
+
+/** Effects of saving the current edits as a macro, injected. */
+export interface MacroSaveCurrentDeps {
+  edits: () => EditOp[];
+  variables: () => ParamVariable[];
+  promptName: (editCount: number) => Promise<string | undefined>;
+  readLibrary: () => Promise<ScriptLibrary>;
+  writeLibrary: (library: ScriptLibrary) => Promise<void>;
+  refresh: () => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One save-current-macro (extracted from cadHost's branch). */
+export async function runMacroSaveCurrent(deps: MacroSaveCurrentDeps): Promise<void> {
+  const edits = deps.edits();
+  const refusal = macroSaveCurrentRefusal(edits.length);
+  if (refusal) throw new Error(refusal);
+  const name = await deps.promptName(edits.length);
+  if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
+  const library = await deps.readLibrary();
+  library[name.trim()] = macroRecordedEntry(name.trim(), edits, deps.variables());
+  await deps.writeLibrary(library);
+  await deps.refresh();
+  deps.post({ type: "status", text: `Saved macro "${name.trim()}".` });
+}
+
+/** Effects of deleting a saved macro, injected. */
+export interface MacroDeleteDeps {
+  readLibrary: () => Promise<ScriptLibrary>;
+  readBundled: () => Promise<ScriptLibrary>;
+  writeLibrary: (library: ScriptLibrary) => Promise<void>;
+  refresh: () => Promise<void>;
+  post: (msg: HostToWebview) => void;
+}
+
+/** One macro delete (extracted from cadHost's branch). */
+export async function runMacroDelete(
+  deps: MacroDeleteDeps,
+  args: { name: string },
+): Promise<void> {
+  const library = await deps.readLibrary();
+  if (!Object.prototype.hasOwnProperty.call(library, args.name)) {
+    throw new Error(namedLibraryDeleteRefusal(library, await deps.readBundled(), args.name, "macro")!);
+  }
+  delete library[args.name];
+  await deps.writeLibrary(library);
+  await deps.refresh();
+  deps.post({ type: "status", text: `Deleted macro "${args.name}".` });
 }
 
 /** The partitioned-export overwrite prompt (the dialog named only the stem). */

@@ -267,7 +267,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMeshPresetApply, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -2517,31 +2517,17 @@ export class CadHost {
 
     if (msg.type === "meshPresetSaveCurrent") {
       try {
-        const name = await showInputBox({
-          title: "Save meshing preset",
-          prompt: "Name for this preset (current FE Mesh options, stored in mm)",
-          placeHolder: "my-coarse",
-        });
-        if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
-        const trimmed = name.trim();
-        // Current options are mm-native, so the preset is stored at `unit: "mm"`
-        // — conversion on a later apply is then a no-op, and the stored numbers
-        // always match what the panel showed.
-        const options = this.currentMeshOptions ?? (await readMeshOptions(doc.path));
-        const library = await readMeshPresets(doc.path);
-        const existed = Object.prototype.hasOwnProperty.call(library, trimmed);
-        library[trimmed] = {
-          name: trimmed,
-          description: "Saved from current options",
-          unit: "mm",
-          engine: options.engine,
-          options,
-        };
-        await writeMeshPresets(doc.path, library);
-        await this.sendMeshPresets();
-        this.post({
-          type: "status",
-          text: `Saved mesh preset "${trimmed}"${existed ? " (replaced existing)." : "."}`,
+        await runMeshPresetSaveCurrent({
+          promptName: () => showInputBox({
+            title: "Save meshing preset",
+            prompt: "Name for this preset (current FE Mesh options, stored in mm)",
+            placeHolder: "my-coarse",
+          }),
+          currentOptions: async () => this.currentMeshOptions ?? (await readMeshOptions(doc.path)),
+          readLibrary: () => readMeshPresets(doc.path),
+          writeLibrary: (library) => writeMeshPresets(doc.path, library),
+          refresh: () => this.sendMeshPresets(),
+          post: (message) => this.post(message),
         });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
@@ -2551,23 +2537,13 @@ export class CadHost {
 
     if (msg.type === "meshPresetDelete") {
       try {
-        const library = await readMeshPresets(doc.path);
-        if (!Object.prototype.hasOwnProperty.call(library, msg.name)) {
-          // Either a bundled starter (read-only — the panel hides its Delete
-          // button, so this is a backstop, not a normal path) or a name that
-          // was never saved here at all.
-          const bundled = await readBundledMeshPresets(this.runtimePath);
-          if (Object.prototype.hasOwnProperty.call(bundled, msg.name)) {
-            throw new Error(
-              `"${msg.name}" is a bundled starter preset and cannot be deleted — save your own preset under a different name to override it.`
-            );
-          }
-          throw new Error(`No saved mesh preset named "${msg.name}".`);
-        }
-        delete library[msg.name];
-        await writeMeshPresets(doc.path, library);
-        await this.sendMeshPresets();
-        this.post({ type: "status", text: `Deleted mesh preset "${msg.name}".` });
+        await runMeshPresetDelete({
+          readLibrary: () => readMeshPresets(doc.path),
+          readBundled: () => readBundledMeshPresets(this.runtimePath),
+          writeLibrary: (library) => writeMeshPresets(doc.path, library),
+          refresh: () => this.sendMeshPresets(),
+          post: (message) => this.post(message),
+        }, { name: msg.name });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
       }
@@ -2576,29 +2552,19 @@ export class CadHost {
 
     if (msg.type === "macroSaveCurrent") {
       try {
-        if (this.currentEdits.length === 0) {
-          throw new Error("Nothing to save — apply some edits first.");
-        }
-        const name = await showInputBox({
-          title: "Save macro",
-          prompt: `Name for this macro (${this.currentEdits.length} op(s))`,
-          placeHolder: "bolt-circle",
+        await runMacroSaveCurrent({
+          edits: () => this.currentEdits,
+          variables: () => this.currentVariables,
+          promptName: (editCount) => showInputBox({
+            title: "Save macro",
+            prompt: `Name for this macro (${editCount} op(s))`,
+            placeHolder: "bolt-circle",
+          }),
+          readLibrary: () => readMacros(doc.path),
+          writeLibrary: (library) => writeMacros(doc.path, library),
+          refresh: () => this.sendMacros(),
+          post: (message) => this.post(message),
         });
-        if (name === undefined || name.trim() === "") return; // dismissed — a quiet no-op
-        const library = await readMacros(doc.path);
-        // The op list IS the recording: "record" is a selection over edits
-        // already applied, not a live capture session.
-        library[name.trim()] = {
-          name: name.trim(),
-          description: `Recorded from ${this.currentEdits.length} op(s)`,
-          script: {
-            variables: this.currentVariables.map((v) => ({ name: v.name, expr: v.expr })),
-            steps: this.currentEdits.map((op) => ({ op })),
-          },
-        };
-        await writeMacros(doc.path, library);
-        await this.sendMacros();
-        this.post({ type: "status", text: `Saved macro "${name.trim()}".` });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
       }
@@ -2607,23 +2573,13 @@ export class CadHost {
 
     if (msg.type === "macroDelete") {
       try {
-        const library = await readMacros(doc.path);
-        if (!Object.prototype.hasOwnProperty.call(library, msg.name)) {
-          // Either a bundled starter (read-only — the panel hides its Delete
-          // button, so this is a backstop, not a normal path) or a name that
-          // was never saved here at all.
-          const bundled = await readBundledMacros(this.runtimePath);
-          if (Object.prototype.hasOwnProperty.call(bundled, msg.name)) {
-            throw new Error(
-              `"${msg.name}" is a bundled starter macro and cannot be deleted — save your own macro under a different name to override it.`
-            );
-          }
-          throw new Error(`No saved macro named "${msg.name}".`);
-        }
-        delete library[msg.name];
-        await writeMacros(doc.path, library);
-        await this.sendMacros();
-        this.post({ type: "status", text: `Deleted macro "${msg.name}".` });
+        await runMacroDelete({
+          readLibrary: () => readMacros(doc.path),
+          readBundled: () => readBundledMacros(this.runtimePath),
+          writeLibrary: (library) => writeMacros(doc.path, library),
+          refresh: () => this.sendMacros(),
+          post: (message) => this.post(message),
+        }, { name: msg.name });
       } catch (err) {
         this.post({ type: "error", message: (err as Error).message });
       }
