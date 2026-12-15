@@ -1389,6 +1389,18 @@ def _raise_depth(points, cells, fields):
         row[0] += 0.01
 
 
+def _warm_everything(points, cells, fields):
+    for row in fields['TEMPERATURE']:
+        row[0] += 5.0
+
+
+def _cool_fluid(points, cells, fields):
+    # Only the fluid series carries VELOCITY; the solid's TEMPERATURE is untouched.
+    if 'VELOCITY' in fields:
+        for row in fields['TEMPERATURE']:
+            row[0] -= 20.0
+
+
 def _lift_outlet_pressure(points, cells, fields):
     xmax = max(xyz[0] for xyz in points)
     for xyz, row in zip(points, fields['PRESSURE']):
@@ -1398,13 +1410,18 @@ def _lift_outlet_pressure(points, cells, fields):
 
 # case -> (what is wrong with the data, the check that must catch it, perturbation). Post-processing controls: each one
 # proves the named check fails on wrong data. Solver-side controls (coarse mesh, dropped condition, one iteration) need a re-solve
-# and are not run here; coupled, RANS, eigen, two-fluid and wind-tunnel cases have none yet.
+# and are not run here; eigen cases read only the solver log (no field data to perturb), the coupled two-domain
+# cases (fsi/cosim/mok) and two-fluids have none yet, and rans/wind-tunnel are registered only once verify_selftest.py
+# grows synthetic fixtures that satisfy their clean checks.
 NEGATIVE_CONTROLS = {
     'structural': ('displacement three times too large', 'beam_displacement_relative_error', _scale_displacement),
     'thermal': ('one node 10 mK off the linear profile', 'linear_temperature_error_K', _warm_one_node),
     'potential-flow': ('potential tilted by 0.5 m/s', 'potential_gradient_error_m_per_s', _tilt_potential),
     'shallow-water': ('basin 1 cm too deep', 'depth_error_m', _raise_depth),
     'fluid': ('outlet pressure lifted by 1 Pa (condition dropped)', 'outlet_pressure_error_Pa', _lift_outlet_pressure),
+    'buoyancy-cavity': ('every temperature shifted +5 K', 'temperature_overshoot_K', _warm_everything),
+    'conjugate-channel': ('fluid temperatures cooled 20 K (interface heat lost)', 'fluid_temperature_undershoot_K', _cool_fluid),
+    'shake-table': ('displacement amplified threefold at every frequency', 'amplification_ratio_error', _scale_displacement),
 }
 
 

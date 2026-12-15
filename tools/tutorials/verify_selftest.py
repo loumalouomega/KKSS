@@ -93,8 +93,80 @@ def fluid(root):
     return d
 
 
+def buoyancy(root):
+    d = case_dir(root, 'buoyancy-cavity', end_time=150.0)
+    pts, tris = grid(50, 10, 0.05, 0.05)
+    # Boundary-layer profile with wall gradient ~= Nu * dT/dx target of the
+    # Davis-scaled expectation (mirrored exponentials, rate chosen for it).
+    def prof(u):
+        import math as _m
+        k = 16.7
+        h = lambda t: 0.5 * (1 - _m.exp(-k * t)) / (1 - _m.exp(-k * 0.5))
+        return h(u) if u <= 0.5 else 1 - h(1 - u)
+    temps = [[350 - 56.85 * prof(p[0] / 0.05)] for p in pts]
+    vel = [[0.05, 0.0, 0.0] for _ in pts]
+    for f in range(1, 201):
+        write_vtk(d / 'vtk_output' / f'ThermalModelPart_0_{f}.vtk', pts, tris, {'TEMPERATURE': temps, 'VELOCITY': vel})
+    # The verifier's wall-flux recovery reads the wall edge as the triangle's
+    # first edge (the generated meshes order them so); rotate synthetic
+    # wall triangles to match.
+    def wall_first(tri):
+        on = [n for n in tri if abs(pts[n][0]) < 1e-12 or abs(pts[n][0] - 0.05) < 1e-12]
+        if len(on) != 2:
+            return tri
+        rest = [n for n in tri if n not in on]
+        return [on[0], on[1], rest[0]]
+    mdpa = ['Begin Elements Element2D3N']
+    mdpa += [f'{i + 1} 0 {a + 1} {b + 1} {c + 1}' for i, (a, b, c) in enumerate(map(wall_first, tris))]
+    mdpa.append('End Elements')
+    (d / 'mesh.mdpa').write_text('\n'.join(mdpa) + '\n')
+    return d
+
+
+def conjugate(root):
+    d = case_dir(root, 'conjugate-channel', end_time=60.0)
+    fpts, ftris = grid(20, 6, 1.0, 0.3)
+    ftemps = [[300 + 25 * math.exp(-p[1] / 0.03)] for p in fpts]
+    fvel = [[0.1, 0.0, 0.0] for _ in fpts]
+    fpres = [[0.0] for _ in fpts]
+    spts, stris = grid(20, 2, 1.0, 0.1)
+    spts = [[x, y - 0.1, z] for x, y, z in spts]
+    stemps = [[335 + 150 * p[1]] for p in spts]
+    for f in range(1, 4):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', fpts, ftris, {'TEMPERATURE': ftemps, 'VELOCITY': fvel, 'PRESSURE': fpres})
+        write_vtk(d / 'vtk_output' / f'ThermalModelPart_0_{f}.vtk', spts, stris, {'TEMPERATURE': stemps})
+    (d / 'solver.log').write_text('Converged in 2 iterations.\n' * 3)
+    return d
+
+
+def shake(root):
+    d = case_dir(root, 'shake-table')
+    spec = {'frequencyMinHz': 1070, 'frequencyMaxHz': 16049, 'frequencyPoints': 30,
+            'fVerticalHz': 12831.106651663093, 'lengthMm': 18, 'widthMm': 4, 'heightMm': 5, 'amplitudeG': 1}
+    beta = 4.961e-07
+    (d / 'recipe.json').write_text(json.dumps({'shakeTable': spec, 'problem': {'rayleighBeta': beta}}))
+    eig = [(2 * math.pi * f) ** 2 for f in (10000.0, spec['fVerticalHz'], 20000.0)]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    length, width, height = spec['lengthMm'] / 1000, spec['widthMm'] / 1000, spec['heightMm'] / 1000
+    young, density, accel = 210000000000.0, 7850.0, spec['amplitudeG'] * 9.80665
+    uniform_load = density * (width * height) * accel
+    inertia = width * height ** 3 / 12
+    static = uniform_load * length ** 4 / (8 * young * inertia)
+    omega2 = 2 * math.pi * spec['fVerticalHz']
+    expected_amp = 1 / (beta * omega2)
+    step_hz = (spec['frequencyMaxHz'] - spec['frequencyMinHz']) / (spec['frequencyPoints'] - 1)
+    pts, tris = grid(2, 1, 0.018, 0.004)
+    for i in range(spec['frequencyPoints']):
+        hz = spec['frequencyMinHz'] + (i + 1) * step_hz
+        amp = static * (1 + (expected_amp - 1) * math.exp(-((hz - spec['fVerticalHz']) / 900) ** 2))
+        disp = [[0.0, 0.0, 0.0] for _ in pts]
+        disp[0][2] = amp
+        write_vtk(d / 'vtk_output_harmonic' / f'H_0_{i + 1}.vtk', pts, tris, {'DISPLACEMENT': disp})
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
