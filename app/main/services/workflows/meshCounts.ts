@@ -1,3 +1,5 @@
+import { readFile, stat } from 'node:fs/promises';
+import { listMdpaRegions } from './regionReferences';
 import { isMdpaWasmAvailable, isWasmFault, retireMdpaWasm, scanMdpaFileWasm } from '../../../../mesh/src/parser/mdpaWasm';
 import type { MdpaScanResult } from '../../../../mesh/src/parser/mdpaParser';
 
@@ -9,25 +11,40 @@ export function countsFromScan(scan: MdpaScanResult): MdpaCountTriple {
   return { nodes: scan.nodeCount, elements: sum('Elements'), conditions: sum('Conditions') };
 }
 
-/**
- * Streams an `.mdpa` through mesh's Rust summary scanner (`mdpa-core`) instead of
- * reading the whole file into a JS string and running two regexes per line on
- * the main process (`mdpaCounts`, kept as the oracle and the fallback).
- *
- * Returns `undefined` — never a guess — whenever the Rust path cannot answer the
- * same question: no module, a WASM fault (which retires the module for the
- * process, mesh's own rule), a read error, or any parser diagnostic (a file the
- * scanner had to interpret is not one to count conservatively). The caller then
- * takes the text path.
- */
-export async function mdpaCountsStreaming(file: string): Promise<MdpaCountTriple | undefined> {
+// A diagnostic means the parser had to interpret the input. Defer to the
+// existing text readers in that case, or if the optional core cannot run.
+async function scanSummary(file: string): Promise<MdpaScanResult | undefined> {
   if (!isMdpaWasmAvailable()) return undefined;
   try {
     const { result } = await scanMdpaFileWasm(file);
     if (result.diagnostics.length > 0) return undefined;
-    return countsFromScan(result);
+    return result;
   } catch (error) {
     if (isWasmFault(error)) retireMdpaWasm(error);
     return undefined;
   }
+}
+
+export async function mdpaCountsStreaming(file: string): Promise<MdpaCountTriple | undefined> {
+  const scan = await scanSummary(file);
+  return scan && countsFromScan(scan);
+}
+
+/** Preserve declaration order, duplicate names and nested paths, including empty parts. */
+export async function mdpaRegionsStreaming(file: string): Promise<string[] | undefined> {
+  const scan = await scanSummary(file);
+  // A nameless Begin SubModelPart can produce an empty path without a diagnostic.
+  if (scan && scan.parts.every(part => part.path && !part.path.endsWith('/'))) {
+    return scan.parts.map(part => part.path);
+  }
+  return undefined;
+}
+
+export async function readMdpaRegions(file: string): Promise<string[]> {
+  // Avoid cold Wasm startup for files smaller than one scanner chunk.
+  if ((await stat(file)).size >= 256 * 1024) {
+    const regions = await mdpaRegionsStreaming(file);
+    if (regions) return regions;
+  }
+  return listMdpaRegions(await readFile(file, 'utf8'));
 }

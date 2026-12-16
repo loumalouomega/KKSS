@@ -4,13 +4,14 @@
  * (`mdpaCounts`), which stays the oracle and the fallback: a mesh review must
  * never report different totals depending on which path answered.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { mdpaCounts } from '../app/main/services/workflows/review';
-import { mdpaCountsStreaming } from '../app/main/services/workflows/meshCounts';
-import { isMdpaWasmAvailable } from '../mesh/src/parser/mdpaWasm';
+import { mdpaCountsStreaming, mdpaRegionsStreaming, readMdpaRegions } from '../app/main/services/workflows/meshCounts';
+import { listMdpaRegions } from '../app/main/services/workflows/regionReferences';
+import * as core from '../mesh/src/parser/mdpaWasm';
 
 const FIXTURES = path.resolve(__dirname, '../mesh/src/test/fixtures');
 function mdpaFiles(dir: string): string[] {
@@ -21,7 +22,7 @@ function mdpaFiles(dir: string): string[] {
 }
 
 describe('mdpaCountsStreaming', () => {
-  const wasm = isMdpaWasmAvailable();
+  const wasm = core.isMdpaWasmAvailable();
   it.skipIf(!wasm)('agrees with the text counter on every committed mesh fixture, or declines', async () => {
     let compared = 0;
     for (const file of mdpaFiles(FIXTURES)) {
@@ -46,5 +47,63 @@ describe('mdpaCountsStreaming', () => {
 
   it('declines (undefined) for a file that cannot be read', async () => {
     expect(await mdpaCountsStreaming(path.join(os.tmpdir(), 'kkss-no-such-file.mdpa'))).toBeUndefined();
+  });
+});
+
+describe('MDPA region listing', () => {
+  const wasm = core.isMdpaWasmAvailable();
+  const part = 'Begin SubModelPart A\r\nBegin SubModelPart B// child\r\nEnd SubModelPart\r\nEnd SubModelPart';
+  function fixture(text: string) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kkss-regions-'));
+    const file = path.join(dir, 'mesh.mdpa');
+    fs.writeFileSync(file, text);
+    return { file, cleanup: () => fs.rmSync(dir, { recursive: true, force: true }) };
+  }
+
+  it('matches the text listing on every committed fixture including declined scans', async () => {
+    for (const file of mdpaFiles(FIXTURES)) {
+      const expected = listMdpaRegions(fs.readFileSync(file, 'utf8'));
+      const streamed = await mdpaRegionsStreaming(file);
+      if (streamed) expect(streamed, file).toEqual(expected);
+      expect(await readMdpaRegions(file), file).toEqual(expected);
+    }
+  });
+
+  it.skipIf(!wasm)('streams nested and duplicate paths across chunk boundaries', async ({ onTestFinished }) => {
+    const { file, cleanup } = fixture('//' + 'x'.repeat(262134) + '\n' + part + '\n' + part);
+    onTestFinished(cleanup);
+    const scan = vi.spyOn(core, 'scanMdpaFileWasm');
+    onTestFinished(() => { scan.mockRestore(); });
+    expect(await readMdpaRegions(file)).toEqual(['A', 'A/B', 'A', 'A/B']);
+    expect(scan).toHaveBeenCalledOnce();
+    fs.writeFileSync(file, part);
+    expect(await readMdpaRegions(file)).toEqual(['A', 'A/B']);
+    expect(scan).toHaveBeenCalledOnce();
+  });
+
+  it.skipIf(!wasm)('distinguishes an empty listing from a declined scan', async ({ onTestFinished }) => {
+    const { file, cleanup } = fixture('');
+    onTestFinished(cleanup);
+    expect(await mdpaRegionsStreaming(file)).toEqual([]);
+    for (const text of ['Begin SubModelPart Unclosed', 'Begin SubModelPart\nEnd SubModelPart']) {
+      fs.writeFileSync(file, text);
+      expect(await mdpaRegionsStreaming(file)).toBeUndefined();
+      expect(await readMdpaRegions(file)).toEqual(listMdpaRegions(text));
+    }
+  });
+
+  it('uses the text fallback when Wasm is missing or traps, retiring only a faulty core', async ({ onTestFinished }) => {
+    const { file, cleanup } = fixture('//' + 'x'.repeat(262144) + '\n' + part);
+    onTestFinished(cleanup);
+    onTestFinished(() => { vi.restoreAllMocks(); });
+    const retire = vi.spyOn(core, 'retireMdpaWasm').mockImplementation(() => {});
+    const available = vi.spyOn(core, 'isMdpaWasmAvailable').mockReturnValue(false);
+    expect(await readMdpaRegions(file)).toEqual(['A', 'A/B']);
+    expect(retire).not.toHaveBeenCalled();
+    available.mockReturnValue(true);
+    const fault = new WebAssembly.RuntimeError('trap');
+    vi.spyOn(core, 'scanMdpaFileWasm').mockRejectedValue(fault);
+    expect(await readMdpaRegions(file)).toEqual(['A', 'A/B']);
+    expect(retire).toHaveBeenCalledWith(fault);
   });
 });

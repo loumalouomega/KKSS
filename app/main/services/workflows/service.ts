@@ -53,7 +53,7 @@ import { compareRuns } from '../../../../mesh/src/problemtype/runCompare';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import { renderRunComparisonMarkdown } from '../../../../mesh/src/problemtype/runComparisonReport';
 import { makeReview, monitorVerdict, parseStructuralConvergence, reviewHtml, summarizeRunReview } from './review';
-import { mdpaCountsStreaming } from './meshCounts';
+import { mdpaCountsStreaming, readMdpaRegions } from './meshCounts';
 import { divergenceFired, parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
 import { compareVariants, comparisonHtml } from './comparison';
 import { GEOMETRY_ROW_CAP, geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from './geometrySweep';
@@ -61,7 +61,7 @@ import { parameterTables } from './parameterTable';
 import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
-import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, type CarryOverReport } from './regionReferences';
+import { applyRenames, carryOverReport, collectReferences, parseRenames, type CarryOverReport } from './regionReferences';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
 import { buildStudyJournal, expectedPlanKinds, parseStudyJournal, type JournalStep, type JournalStepReport, type StudyJournal } from './studyJournal';
 import { CAD_SIDECAR, CAD_SIDECAR_SUFFIXES } from '../sidecarSuffixes';
@@ -624,7 +624,7 @@ export class WorkflowService {
   /** Region paths of a mesh. Only MDPA has a cheap text listing; any other format reports why it cannot (never guesses). */
   private async meshRegions(file: string): Promise<{ regions?: string[]; reason?: string }> {
     if (path.extname(file).toLowerCase() !== '.mdpa') return { reason: 'Region listing is only available for MDPA meshes; other formats are not compared.' };
-    try { return { regions: listMdpaRegions(await fs.readFile(file, 'utf8')) }; }
+    try { return { regions: await readMdpaRegions(file) }; }
     catch (error) { return { reason: `Cannot read the mesh: ${error instanceof Error ? error.message : String(error)}` }; }
   }
   private async regionReferences(args: Record<string, unknown>): Promise<unknown> {
@@ -3150,7 +3150,7 @@ export class WorkflowService {
         try {
           const meshPath = resolveReference(store.root, study.mesh);
           if (meshPath.toLowerCase().endsWith('.mdpa')) {
-            availableRegions = listMdpaRegions(await fs.readFile(meshPath, 'utf8'));
+            availableRegions = (await this.meshRegions(meshPath)).regions;
           }
         } catch { /* optional prefill */ }
       }

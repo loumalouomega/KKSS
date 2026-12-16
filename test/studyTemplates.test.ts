@@ -2,6 +2,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { readMdpaRegions } from "../app/main/services/workflows/meshCounts";
 import type { Study } from "../app/main/services/workflows/contracts";
 import {
   applyStudyTemplate,
@@ -97,11 +98,14 @@ describe("study templates", () => {
     expect(loaded).toHaveLength(1);
     expect(loaded[0]?.template.id).toBe("beam-template");
 
-    // Apply with explicit map + name-matched prefill
+    // Apply with explicit map + name-matched prefill from a streamed MDPA.
+    const mesh = path.join(dir, "template.mdpa");
+    fs.writeFileSync(mesh, "// mesh\n".repeat(32768) + ["ClampFace", "EndEdge", "Body"]
+      .map(name => `Begin SubModelPart ${name}\nEnd SubModelPart\n`).join(""));
     const applied = applyStudyTemplate(
       template,
       { "the fixed face": "ClampFace", "{{region:2}}": "EndEdge" },
-      ["ClampFace", "EndEdge", "Body"]
+      await readMdpaRegions(mesh)
     );
     expect(applied.missingPlaceholders).toEqual([]);
     expect(applied.caseSettings).toMatchObject({
