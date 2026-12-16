@@ -55,13 +55,22 @@ await scenario('workspace', async c => {
   }
   // An unroutable drop is answered with the suffix and a way to the supported-formats page.
   const unsupported = path.join(c.dir, 'notes.txt'); fs.writeFileSync(unsupported, 'not a model\n');
-  const view = await c.page(app, 'mesh');
-  await view.evaluate(() => { const input = document.createElement('input'); input.type = 'file'; input.id = 'e2e-unsupported-drop'; input.hidden = true; document.body.append(input); });
-  await view.locator('#e2e-unsupported-drop').setInputFiles(unsupported);
-  await view.evaluate(() => {
-    const dataTransfer = new DataTransfer(); dataTransfer.items.add(document.getElementById('e2e-unsupported-drop').files[0]);
-    window.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-  });
+  // The mesh view may still be (re)loading after the tab churn above, which destroys its execution
+  // context mid-evaluate; the whole inject-and-drop sequence is retried against a fresh page handle.
+  let dropped = false;
+  await until(async () => {
+    try {
+      const view = await c.page(app, 'mesh');
+      await view.evaluate(() => { document.getElementById('e2e-unsupported-drop')?.remove(); const input = document.createElement('input'); input.type = 'file'; input.id = 'e2e-unsupported-drop'; input.hidden = true; document.body.append(input); });
+      await view.locator('#e2e-unsupported-drop').setInputFiles(unsupported);
+      await view.evaluate(() => {
+        const dataTransfer = new DataTransfer(); dataTransfer.items.add(document.getElementById('e2e-unsupported-drop').files[0]);
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+      });
+      dropped = true;
+    } catch { /* navigation in flight: try again */ }
+    return dropped;
+  }, 'unsupported file dropped');
   const note = shell.locator('.toast.warning').filter({ hasText: '.txt' });
   await note.waitFor();
   assert.match(await note.textContent(), /notes\.txt/);
