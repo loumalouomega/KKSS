@@ -190,7 +190,9 @@ export async function runHandleBRep(
         deps.post(stepPmiMessage(null));
       } else {
         try {
+          console.log('[cad] step read: pmi start');
           const report = await deps.readStepPmiFacts(bytes);
+          console.log('[cad] step read: pmi done');
           if (deps.isCurrent()) deps.post(stepPmiMessage(report as Parameters<typeof stepPmiMessage>[0]));
         } catch { /* no PMI list this load */ }
       }
@@ -206,7 +208,9 @@ export async function runHandleBRep(
     if (effectiveFormat === "step" && args.ops.length === 0 && !deps.stepColourGate().bakedThisSession) {
       try {
         if (await deps.partsSidecarEmpty()) {
+          console.log('[cad] step read: layers start');
           stepLayerFacts = await deps.readStepLayerFacts(bytes).catch(() => null);
+          console.log('[cad] step read: layers done');
         }
       } catch { /* no Parts from layers/materials this load */ }
       if (!deps.isCurrent()) return undefined; // superseded while reading

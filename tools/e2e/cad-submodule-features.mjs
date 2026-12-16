@@ -27,9 +27,11 @@ await scenario('cad-submodule-features', async c => {
     }, 'block.stp opened in the CAD view', 60_000);
   } catch (error) {
     // Put the state in the failure itself: CI artifacts are not always retrievable.
+    const proc = app.process();
+    const exit = `exitCode=${proc.exitCode} signal=${proc.signalCode}`;
     const seen = await Promise.all(app.windows().map(async w => `${w.url()} chip=${JSON.stringify(await w.locator('#doc-chip-name').textContent({ timeout: 1_000 }).catch(() => null))}`));
     const tabs = await (await c.page(app, 'tabs')).locator('.tab').allTextContents().catch(() => []);
-    throw new Error(`${error.message}\nwindows: ${seen.join(' | ')}\ntabs: ${JSON.stringify(tabs)}`);
+    throw new Error(`${error.message}\n${exit}\nwindows: ${seen.join(' | ')}\ntabs: ${JSON.stringify(tabs)}`);
   }
   await cad.locator('#meshing-toggle').click();
   await cad.locator('#meshing-sweep .meshing-section-header').click();
