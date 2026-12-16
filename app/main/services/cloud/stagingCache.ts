@@ -73,6 +73,11 @@ export class StagingCache {
     void this.store.update(MANIFEST_KEY, rest);
   }
 
+  /** Resolves once every queued manifest write has settled. */
+  flush(): Promise<void> {
+    return this.store.flush();
+  }
+
   /** `will-quit` cannot await; this is the manifest's last synchronous write. */
   flushSync(): void {
     this.store.flushSync();

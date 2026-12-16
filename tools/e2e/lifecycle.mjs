@@ -10,11 +10,20 @@ await scenario('session', async c => {
   const fixture = kratosFixture(c.dir);
   let app = await c.launch(cad, { env: fixture.env }); let shell = await c.page(app, 'shell'); let tabs = await c.page(app, 'tabs');
   await until(async () => (await tabs.locator('.tab.active').textContent()).includes('block.stp'));
+  await (await c.page(app, 'cad')).locator('#doc-chip-name').getByText('block.stp', { exact: true }).waitFor();
   await tabs.locator('.tab-new').click(); await selectFile(app, second); await shell.locator('#open-btn').click();
   await until(async () => (await tabs.locator('.tab.active').textContent()).includes('second.stp'));
+  await until(async () => {
+    for (const p of app.windows()) {
+      if (p.url().includes('/renderer/cad/') && (await p.locator('#doc-chip-name').textContent().catch(() => ''))?.trim() === 'second.stp') return true;
+    }
+    return false;
+  }, 'second.stp loaded in CAD');
   await shell.locator('#mode-mesh').click(); await selectFile(app, mesh); await shell.locator('#open-btn').click();
   await until(async () => (await tabs.locator('.tab.active').textContent()).includes('double_arch.mdpa'));
+  await (await c.page(app, 'mesh')).locator('#doc-chip-name').getByText('double_arch.mdpa', { exact: true }).waitFor();
   await shell.locator('#terminal-btn').click(); await shell.locator('#chat-btn').click();
+  await c.page(app, 'terminal'); await c.page(app, 'chat');
   await quitApp(app);
   const statePath = path.join(c.profile, 'state.json'); const saved = JSON.parse(fs.readFileSync(statePath));
   assert.deepEqual(saved.session.cad.files, [cad, second]); assert.equal(saved.session.mesh.activeFile, mesh);

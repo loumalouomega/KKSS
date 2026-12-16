@@ -63,9 +63,10 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
+afterEach(async () => {
   sync.dispose();
-  // Land (and neuter any in-flight) manifest write before its directory goes away.
+  // Drain any in-flight manifest write before its directory goes away.
+  await cache.flush().catch(() => {});
   cache.flushSync();
   fs.rmSync(remote, { recursive: true, force: true });
   fs.rmSync(cacheRoot, { recursive: true, force: true });
