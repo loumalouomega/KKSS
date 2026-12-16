@@ -1,3 +1,7 @@
+import { createHash } from 'node:crypto';
+import { createReadStream } from 'node:fs';
+import { StringDecoder } from 'node:string_decoder';
+import { wasmEnvelope } from './kkssCore';
 import { table, jsonTwin } from './reportHtml';
 import { formatRssBytes } from './runOutputCore';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
@@ -21,12 +25,12 @@ export function mdpaCounts(text: string): { nodes: number; elements: number; con
   return counts;
 }
 const CONVERGENCE_ADAPTER = 'kkss.structural-convergence';
-interface StructuralMonitor { samples: Evidence['convergence']['samples']; invalid: number; version?: number; completed: boolean }
-export function parseStructuralConvergence(text: string, adapter = CONVERGENCE_ADAPTER): StructuralMonitor {
-  const samples: Evidence['convergence']['samples'] = [];
-  let invalid = 0;
-  let version: number | undefined, completed = false;
-  for (const line of text.split(/\r?\n/)) {
+export interface StructuralMonitor { samples: Evidence['convergence']['samples']; invalid: number; version?: number; completed: boolean }
+
+function parseLines(lines: string[], adapter: string, monitor: StructuralMonitor): void {
+  const { samples } = monitor;
+  let { invalid, version, completed } = monitor;
+  for (const line of lines) {
     if (!line.trim()) continue;
     try {
       const row: unknown = JSON.parse(line);
@@ -62,9 +66,45 @@ export function parseStructuralConvergence(text: string, adapter = CONVERGENCE_A
       samples.push(sample);
     } catch { invalid++; }
   }
-  return { samples, invalid, version, completed: version === 1 || completed };
+  Object.assign(monitor, { invalid, version, completed });
 }
+
+export function parseStructuralConvergence(text: string, adapter = CONVERGENCE_ADAPTER): StructuralMonitor {
+  const monitor: StructuralMonitor = { samples: [], invalid: 0, completed: false };
+  parseLines(text.split(/\r?\n/), adapter, monitor);
+  if (monitor.version === 1) monitor.completed = true;
+  return monitor;
+}
+
+function runProblemtype(run: Pick<Run, 'settings'>): string {
+  return run.settings && typeof run.settings === 'object' && !Array.isArray(run.settings)
+    ? String(run.settings.problemtypeId ?? 'structural') : 'structural';
+}
+
+/** Hash the same bytes we parse. Only publish evidence for the recorded revision. */
+export async function readRunMonitor(file: string, revision: string, run: Pick<Run, 'settings'>): Promise<StructuralMonitor | undefined> {
+  const adapter = CONVERGENCE_ADAPTERS[runProblemtype(run)];
+  if (!adapter) return undefined;
+  const hash = createHash('sha256');
+  const decoder = new StringDecoder('utf8');
+  const monitor: StructuralMonitor = { samples: [], invalid: 0, completed: false };
+  let pending = '';
+  for await (const chunk of createReadStream(file, { highWaterMark: 256 * 1024 })) {
+    hash.update(chunk);
+    const lines = decoder.write(chunk).split('\n');
+    if (lines.length === 1) { pending += lines[0]; continue; }
+    lines[0] = pending + lines[0];
+    pending = lines.pop()!;
+    parseLines(lines, adapter, monitor);
+  }
+  if (hash.digest('hex') !== revision) return undefined;
+  parseLines([pending + decoder.end()], adapter, monitor);
+  if (monitor.version === 1) monitor.completed = true;
+  return monitor;
+}
+
 export interface ReviewEvidenceExtras {
+  monitor?: StructuralMonitor;
   meshCounts?: { nodes: number; elements: number; conditions: number };
   meshStatisticsUnavailableReason?: string;
   meshQuality?: Json;
@@ -92,8 +132,11 @@ export interface MonitorVerdict {
  */
 export function monitorVerdict(convergenceText: string | undefined, problemtype: string, runSucceeded: boolean): MonitorVerdict {
   const adapter = CONVERGENCE_ADAPTERS[problemtype];
+  return verdictFromMonitor(adapter, adapter && convergenceText !== undefined ? parseStructuralConvergence(convergenceText, adapter) : undefined, runSucceeded);
+}
+
+function verdictFromMonitor(adapter: string | undefined, monitor: StructuralMonitor | undefined, runSucceeded: boolean): MonitorVerdict {
   if (!adapter) return { state: 'unavailable', adapter: 'none', samples: 0 };
-  const monitor = convergenceText === undefined ? undefined : parseStructuralConvergence(convergenceText, adapter);
   if (!monitor || monitor.invalid || monitor.samples.length === 0)
     return { state: 'unavailable', adapter: `${adapter}/v${monitor?.version ?? 'unknown'}`, samples: monitor?.samples.length ?? 0 };
   const diverged = monitor.samples.find(sample => sample.converged === false);
@@ -122,10 +165,10 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   for (const message of run.outputFindings ?? run.receipt?.outputFindings ?? []) findings.push({ severity: 'unavailable', message, target: 'case' });
   if (run.receipt?.message && !run.receipt.guard) findings.push({ severity: 'unavailable', message: run.receipt.message, target: 'case' });
   if (run.receipt?.guard) findings.push({ severity: 'warning', message: `Stopped by guard (${run.receipt.guard.kind}): ${run.receipt.guard.detail}`, target: 'results' });
-  const problemtype = run.settings && typeof run.settings === 'object' && !Array.isArray(run.settings) ? String(run.settings.problemtypeId ?? 'structural') : 'structural';
+  const problemtype = runProblemtype(run);
   const adapter = CONVERGENCE_ADAPTERS[problemtype];
-  const monitor = convergenceText === undefined || !adapter ? undefined : parseStructuralConvergence(convergenceText, adapter);
-  const verdict = monitorVerdict(convergenceText, problemtype, run.state === 'succeeded');
+  const monitor = extras.monitor ?? (convergenceText === undefined || !adapter ? undefined : parseStructuralConvergence(convergenceText, adapter));
+  const verdict = verdictFromMonitor(adapter, monitor, run.state === 'succeeded');
   let convergence: Evidence['convergence'] = { adapter: verdict.adapter, state: verdict.state, samples: monitor?.samples ?? [] };
   if (!adapter) {
     findings.push({ severity: 'unavailable', message: `Convergence diagnostics are unsupported for problemtype "${problemtype}".` });
@@ -208,7 +251,7 @@ export function escapeHtml(value: string): string {
 }
 export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]): string {
   const samples = review.evidence.convergence.samples;
-  const plot = convergencePlots(samples);
+  const plot = convergencePlots(samples, wasmEnvelope);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
     + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])

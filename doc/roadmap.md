@@ -348,6 +348,7 @@ Read the Open Mechanical Simulation Workbench again at `d725c4d` (2026-11-23), t
 
 56. **Rust compute core shared with the extensions** (app integration shipped).
     - KKSS preflights and stages both upstream Rust/Wasm cores. The pinned submodules supply generated bindings and binaries. No native addon or local Rust build is required.
+    - KKSS also ships its own convergence core for incremental divergence checks and downsampling exported plots. Full review evidence streams through the TypeScript parser once.
     - Run reviews and large MDPA region listings reuse the mesh summary scanner. Fixture comparisons cover counts and nested paths. See the [benchmark instructions](guide/development.md#rust-and-wasm-compute-cores) for speed and memory comparisons.
     - *Chat parity: none* (no tool surface changes).
 57. **Tauri host feasibility probe** (**M** probe, **L+** if admitted; gated on item 73 reporting).
