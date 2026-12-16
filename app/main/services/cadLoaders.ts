@@ -37,6 +37,11 @@ import {
 } from "./cadExportText";
 
 /** What the B-rep load hands back: base-shape colour groups + STEP layer facts. */
+/** Set once the session's single STEP layer/material read has been attempted. */
+let layerReadDone = false;
+/** Test hook: forget that the layer read has run. */
+export function resetLayerReadForTests(): void { layerReadDone = false; }
+
 export interface HandleBRepFacts {
   csgColors: CsgColorGroup[] | undefined;
   stepLayerFacts: XcafLayerFactsReport | null;
@@ -190,9 +195,7 @@ export async function runHandleBRep(
         deps.post(stepPmiMessage(null));
       } else {
         try {
-          console.log('[cad] step read: pmi start');
           const report = await deps.readStepPmiFacts(bytes);
-          console.log('[cad] step read: pmi done');
           if (deps.isCurrent()) deps.post(stepPmiMessage(report as Parameters<typeof stepPmiMessage>[0]));
         } catch { /* no PMI list this load */ }
       }
@@ -205,12 +208,15 @@ export async function runHandleBRep(
     // Awaited (unlike the fire-and-forget PMI above) because the caller
     // creates Parts from the returned facts; non-fatal on any failure.
     let stepLayerFacts: XcafLayerFactsReport | null = null;
-    if (effectiveFormat === "step" && args.ops.length === 0 && !deps.stepColourGate().bakedThisSession) {
+    // One layer read per app session: a second STEPCAF layer parse in the same OCCT
+    // instance killed the process in CI (cad-submodule-features, the second STEP opened),
+    // the same crash class as the colour read. Later documents simply get no auto-Parts
+    // from layers/materials; PMI and everything else are unaffected.
+    if (effectiveFormat === "step" && args.ops.length === 0 && !deps.stepColourGate().bakedThisSession && !layerReadDone) {
       try {
         if (await deps.partsSidecarEmpty()) {
-          console.log('[cad] step read: layers start');
+          layerReadDone = true;
           stepLayerFacts = await deps.readStepLayerFacts(bytes).catch(() => null);
-          console.log('[cad] step read: layers done');
         }
       } catch { /* no Parts from layers/materials this load */ }
       if (!deps.isCurrent()) return undefined; // superseded while reading
