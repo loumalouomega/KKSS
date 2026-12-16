@@ -79,3 +79,8 @@ await scenario('splitters', async (c) => {
   await quitApp(app2);
   mark('second app quit');
 });
+
+// In CI this scenario's process lingered for the runner's whole 10-minute deadline after PASS
+// (a handle left by the relaunched app's quit), which the runner counts as a failure. The
+// scenario helper has already closed every app and rethrown any failure by this point.
+process.exit(0);
