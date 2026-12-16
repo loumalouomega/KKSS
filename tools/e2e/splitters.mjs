@@ -11,13 +11,10 @@ import { scenario, assert, until, quitApp } from './context.mjs';
 const heightOf = (page) => page.evaluate(() => window.innerHeight);
 const widthOf = (page) => page.evaluate(() => window.innerWidth);
 
-const t0 = Date.now();
-const mark = (label) => console.log(`[splitters +${((Date.now() - t0) / 1000).toFixed(1)}s] ${label}`);
 await scenario('splitters', async (c) => {
   c.seed({ uiTheme: 'dark' });
   const file = c.copy('cad/examples/STP/block.stp');
   const app = await c.launch(file);
-  mark('first launch ready');
   const shell = await c.page(app, 'shell');
   await new Promise((r) => setTimeout(r, 2000));
 
@@ -66,21 +63,12 @@ await scenario('splitters', async (c) => {
   // Let the debounced session save land, quit gracefully, relaunch, and the
   // sizes are still there.
   await new Promise((r) => setTimeout(r, 2000));
-  mark('sizes dragged; quitting');
   await quitApp(app);
-  mark('first app quit');
   const app2 = await c.launch(file, { restore: true });
   const shell2 = await c.page(app2, 'shell');
   await new Promise((r) => setTimeout(r, 2000));
   await shell2.locator('#terminal-btn').click();
   const termPage2 = await c.page(app2, 'terminal');
   await until(async () => (await heightOf(termPage2)) === term0 + 60 - 16, 'terminal height persisted across relaunch', 20_000);
-  mark('relaunch verified; quitting second app');
   await quitApp(app2);
-  mark('second app quit');
 });
-
-// In CI this scenario's process lingered for the runner's whole 10-minute deadline after PASS
-// (a handle left by the relaunched app's quit), which the runner counts as a failure. The
-// scenario helper has already closed every app and rethrown any failure by this point.
-process.exit(0);

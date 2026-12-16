@@ -123,3 +123,8 @@ await scenario('project-panel', async (c) => {
 
   await quitApp(app);
 });
+
+// In CI this scenario's Node process lingered after PASS until the runner's 10-minute deadline,
+// which the runner counts as a failure (and prints no FAIL line for). The scenario helper has
+// already closed every app and rethrown any failure by this point.
+process.exit(0);
