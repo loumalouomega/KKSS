@@ -17,6 +17,13 @@ export interface WizardStartDeps {
   createStudy: (source: string, name: string) => Promise<{ isError?: boolean; content: Array<{ type: string; text?: string }> }>;
   sendHome: (message: HomeToWebview) => void;
   pushWorkflows: () => Promise<void>;
+  /** CAD-intent family proposal for an own-geometry pick (Part roles →
+   *  structural/fluid with its basis). Absent: no suggestion round-trip. */
+  suggestFamily?: (source: string) => Promise<{ family: string; basis: { part: string; role: string }[] } | undefined>;
+  /** Hold a picked own-geometry path across the suggestion confirm under an
+   *  opaque token, instead of echoing the path through the renderer. */
+  rememberOwnPick?: (source: string) => string;
+  takeOwnPick?: (token: string) => string | undefined;
 }
 
 /**
@@ -28,15 +35,27 @@ export interface WizardStartDeps {
  */
 export async function runWizardStart(
   deps: WizardStartDeps,
-  args: { kind: "example" | "own"; id: string | undefined },
+  args: { kind: "example" | "own" | "ownConfirm"; id: string | undefined; token?: string },
 ): Promise<void> {
   try {
     let source: string | undefined;
     if (args.kind === "example") {
       if (typeof args.id !== "string") return void deps.sendHome({ type: "wizardDone" });
       source = await deps.extractExample(args.id);
+    } else if (args.kind === "ownConfirm") {
+      // Second phase of the own-geometry suggestion: the path held under the
+      // token minted at pick time (single-use; a reload loses it and the
+      // wizard simply answers wizardDone, leaving the user to start again).
+      source = args.token ? deps.takeOwnPick?.(args.token) : undefined;
     } else {
       source = await deps.pickOwnGeometry();
+      if (source && deps.suggestFamily && deps.rememberOwnPick) {
+        const suggestion = await deps.suggestFamily(source).catch(() => undefined);
+        if (suggestion) {
+          deps.sendHome({ type: "wizardSuggestion", token: deps.rememberOwnPick(source), family: suggestion.family, basis: suggestion.basis });
+          return;
+        }
+      }
     }
     if (!source) return void deps.sendHome({ type: "wizardDone" });
     const result = await deps.createStudy(source, path.basename(source, path.extname(source)));

@@ -26,7 +26,7 @@ export interface ProjectTreeEntry {
   referencedBy?: string[];
   path: string;
   name: string;
-  kind: "document" | "sidecar" | "folder" | "study" | "run";
+  kind: "document" | "sidecar" | "folder" | "study" | "run" | "material";
   mode?: ProjectMode;
   /** Owning document (project-relative) for a folded sidecar. */
   document?: string;
@@ -70,6 +70,14 @@ function looksLikeSidecar(name: string, routable: (path: string) => ProjectMode 
     }
   }
   return MESH_STEM_SIDECAR_SUFFIXES.some(s => name.endsWith(s) && name.length > s.length);
+}
+
+/** The project material library folder (mesh's default extraPath): preset
+ *  files there are listed as material rows so the panel can import/export
+ *  them, even though they are not openable documents. */
+export const MATERIAL_LIBRARY_PREFIX = ".kratos/materials/";
+export function isMaterialPresetPath(path: string): boolean {
+  return path.startsWith(MATERIAL_LIBRARY_PREFIX) && path.endsWith(".json") && path.length > MATERIAL_LIBRARY_PREFIX.length + ".json".length;
 }
 
 const baseName = (p: string): string => p.split("/").pop() ?? p;
@@ -151,6 +159,12 @@ export function buildProjectTree(
   };
   for (const doc of documents.values()) place(doc);
   for (const orphan of orphans) place(orphan);
+  // Material presets: not documents (nothing opens them as geometry), but
+  // first-class project files the panel imports/exports.
+  for (const file of usable) {
+    if (file.isDirectory || !isMaterialPresetPath(file.path)) continue;
+    place({ path: file.path, name: baseName(file.path), kind: "material" });
+  }
 
   // Studies and their runs, synthesized from the store (the walk lists no
   // .kkss contents): one folder holding one entry per study, runs beneath.

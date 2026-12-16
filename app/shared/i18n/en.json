@@ -1405,5 +1405,16 @@
   "Scheduler Wall Time": "Scheduler Wall Time",
   "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.": "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.",
   "Extra Scheduler Directives": "Extra Scheduler Directives",
-  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record."
+  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.",
+  "Suggested from your model's Parts ({0}): {1}. You can choose a different family.": "Suggested from your model's Parts ({0}): {1}. You can choose a different family.",
+  "CAD intent": "CAD intent",
+  "Apply suggestions": "Apply suggestions",
+  "Import a material preset into the project library": "Import a material preset into the project library",
+  "Documents KKSS can open in this folder, with their sidecars, studies, runs and material presets.": "Documents KKSS can open in this folder, with their sidecars, studies, runs and material presets.",
+  "Export": "Export",
+  "Export material preset {0}": "Export material preset {0}",
+  "Import a material preset": "Import a material preset",
+  "Material preset imported into the project library: {0}.": "Material preset imported into the project library: {0}.",
+  "Choose where to export the material preset": "Choose where to export the material preset",
+  "Material preset exported to {0}.": "Material preset exported to {0}."
 }

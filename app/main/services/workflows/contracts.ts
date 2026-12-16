@@ -20,6 +20,23 @@ export interface Handoff {
   };
   findings: Finding[];
 }
+/** One CAD Part's simulation intent as carried by the handoff manifest:
+ *  a picked material (name + density snapshot, g/cm³), a boundary role and
+ *  an optional local-axes name. Suggestions only — applying one is a user
+ *  action in the mesh sidebar or an approved case-setting tool. */
+export interface IntentPart {
+  name: string;
+  material?: { name: string; density?: number };
+  role?: string;
+  axes?: string;
+}
+/** The intent block stored with a study, revision-bound like the mesh it
+ *  came from: `manifest` is the handoff file the parts were read from, so a
+ *  later CAD export that changes a Part's role/material stales the case. */
+export interface SimulationIntent {
+  manifest?: Reference;
+  parts: IntentPart[];
+}
 export interface Quantity {
   field: string; kind: 'Nodal' | 'Elemental' | 'Conditional'; component: string;
   region: string; time: number; reduction: string; unit: string;
@@ -107,6 +124,11 @@ export interface Study {
   id: string; name: string; source: Reference; meshing: Json; mesh?: Reference;
   meshSourceRevision?: string; meshOptionsRevision?: string; caseSettings: Json;
   caseMeshRevision?: string; runs: Run[]; parentId?: string; handoff?: Handoff;
+  /** CAD simulation intent (Part materials/roles) from the handoff manifest
+   *  of the attached mesh. Fingerprinted like the mesh/source revisions:
+   *  changing it stales previews, and a drift against the on-disk manifest
+   *  stales the case with the Part named. */
+  intent?: SimulationIntent;
   /** Named study parameters bound to CAD variables and case-setting paths. */
   parameters?: StudyParameter[];
   /** Scalar case-setting paths bound to another study's saved quantity. */

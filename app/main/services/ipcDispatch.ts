@@ -80,7 +80,7 @@ export interface HomeMessageDeps<Item> {
   pushWorkflows: () => Promise<void>;
   queueTaskOutput: (taskId: string, offset?: number) => Promise<unknown>;
   sendQueueTaskOutput: (value: unknown) => void;
-  wizardStart: (kind: "example" | "own", id: string | undefined) => void;
+  wizardStart: (kind: "example" | "own" | "ownConfirm", id: string | undefined, token?: string) => void;
   installKratosSolver: () => void;
   retrySimulationTools: (install: boolean) => Promise<void>;
   openRecentEntry: (path: string, mode: OpenMode) => void;
@@ -137,7 +137,9 @@ export function runHomeMessage<Item>(deps: HomeMessageDeps<Item>, hasMain: boole
     return;
   }
   if (msg.type === "wizardStart") {
-    if (msg.kind === "example" || msg.kind === "own") deps.wizardStart(msg.kind, msg.id);
+    if (msg.kind === "example" || msg.kind === "own" || msg.kind === "ownConfirm") {
+      deps.wizardStart(msg.kind, msg.id, typeof msg.token === "string" ? msg.token : undefined);
+    }
     return;
   }
   if (msg.type === "installKratosSolver") { deps.installKratosSolver(); return; }

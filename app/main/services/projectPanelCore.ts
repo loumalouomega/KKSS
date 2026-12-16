@@ -8,7 +8,7 @@
  * panel message can never point the open/reveal actions outside the folder.
  */
 import type { ProjectToHost } from "../ipc";
-import type { ProjectTreeEntry } from "./projectTreeCore";
+import { isMaterialPresetPath, type ProjectTreeEntry } from "./projectTreeCore";
 
 const MAX_PATH_CHARS = 500;
 
@@ -37,6 +37,9 @@ export function parseProjectMessage(raw: unknown): ProjectToHost | undefined {
     case "projectReady": case "hide": case "refresh": return { type: m.type };
     case "open": case "reveal": case "attach": case "delete":
       return isProjectRelativePath(m.path) ? { type: m.type, path: m.path } : undefined;
+    case "materialImport": return { type: "materialImport" };
+    case "materialExport":
+      return isProjectRelativePath(m.path) && isMaterialPresetPath(m.path) ? { type: "materialExport", path: m.path } : undefined;
     case "rename":
       return isProjectRelativePath(m.path) && isPlainFileName(m.name) ? { type: "rename", path: m.path, name: (m.name as string).trim() } : undefined;
     default: return undefined;

@@ -14,7 +14,8 @@ import { nextIterate, type SeekSpec, type Iterate } from './goalSeek';
 import { buildArchive, collectProjectReferences, packagedProject, planUnpack, readZip, unresolvedExternal, safeRelative, referencesForRole } from './projectArchive';
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
-import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants } from './project';
+import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants, studyInputFingerprint, checklistForStudy, intentFromManifest, readAdjacentIntent } from './project';
+import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
 import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
 import type { KratosRuntime } from '../chat/kratosRuntime';
 import { ExecutionQueue, planRevision } from './queue';
@@ -126,6 +127,10 @@ export interface WorkflowDeps {
   callMcpTool?(name: string, args: Record<string, unknown>): Promise<{ isError?: boolean; structuredContent?: unknown; content?: { type?: string; text?: string }[] }>;
   toolReady?(key: 'cad' | 'mesh'): boolean;
   prepareQueue?(): Promise<void>;
+  /** Material library folders (`kratos.materials.extraPaths`, effective
+   *  value incl. the registry default) for `app__materials_list` and archive
+   *  carriage. Absent (headless/tests) the mesh default folder is used. */
+  materialLibraryPaths?(): string[];
   /** The merged Runs surface rows (queue + mesh owners), for app__runs_list. */
   mergedRuns?(): Promise<import('../jobsMergeCore').MergedRun[]>;
   /** Set while `remote.kratosHost` is configured: solves then run on that host over ssh. */
@@ -562,8 +567,12 @@ export class WorkflowService {
       ...(Object.keys(monitors).length ? { monitors } : {}),
       ...(activeChoices.length ? { modelFormChoices: activeChoices } : {}), environment: this.report?.value };
   }
+  private async checklistFor(store: ProjectStore, study: Study, state: Record<string, string>) {
+    return checklistForStudy(store.root, study, state);
+  }
+
   /** The active study's checklist (the `study_next_step` shape), or null with no project/study. Read-only. */
-  async activeNextStep(): Promise<{ studyId: string; name: string; readiness: Record<string, string>; steps: ChecklistStep[]; next?: ChecklistStep } | null> {
+  async activeNextStep(): Promise<{ studyId: string; name: string; readiness: Record<string, string>; steps: ChecklistStep[]; next?: ChecklistStep; intent?: { pending: number; parts: string[] } } | null> {
     if (!this.deps.root()) return null;
     const store = this.store(), project = await store.read();
     const study = project?.studies.find(s => s.id === project.activeStudyId);
@@ -581,7 +590,7 @@ export class WorkflowService {
       studyId: study.id,
       name: study.name,
       readiness: state,
-      ...buildChecklist(state),
+      ...(await this.checklistFor(store, study, state)),
       ...(bindings.length > 0 ? { bindings } : {}),
       ...(bStale.stale ? { bindingStaleReasons: bStale.reasons } : {}),
     };
@@ -660,11 +669,15 @@ export class WorkflowService {
       const parsed = parseCaseJson(await fs.readFile(caseFilePath(file), 'utf8'));
       if (parsed.state) caseState = JSON.parse(JSON.stringify(parsed.state)) as Json;
     } catch { /* The mesh can be attached before case setup. */ }
+    // CAD intent rides the manifest beside the mesh; absence clears any
+    // previous intent — this attach's mesh is the truth.
+    const intent = await readAdjacentIntent(this.store().root, file);
     return this.change((p, store) => {
       const study = this.study(p, text(args, 'studyId'));
       study.mesh = reference(store.root, file, revision);
       study.meshSourceRevision = study.source.revision;
       study.meshOptionsRevision = fingerprint(study.meshing);
+      if (intent) study.intent = intent; else delete study.intent;
       const previousSettings = study.caseSettings;
       study.caseSettings = caseState ?? null;
       study.caseMeshRevision = caseState ? revision : undefined;
@@ -734,8 +747,9 @@ export class WorkflowService {
       findings: raw.findings.filter((finding: unknown) => object(finding) && ['error', 'warning', 'unavailable'].includes(String(finding.severity)) && typeof finding.message === 'string') as Handoff['findings'],
     };
     const meshing = JSON.parse(JSON.stringify(raw.options)) as Json;
+    const intent = await intentFromManifest(store.root, path.resolve(text(args, 'manifestPath')), raw);
     const study: Study = { id: randomUUID(), name: text(args, 'name'), source, mesh, meshing, meshSourceRevision: source.revision,
-      meshOptionsRevision: fingerprint(meshing), caseSettings: null, runs: [], handoff };
+      meshOptionsRevision: fingerprint(meshing), caseSettings: null, runs: [], handoff, ...(intent ? { intent } : {}) };
     return this.change(p => { p.studies.push(study); p.activeStudyId = study.id; delete p.activeRunId; return study; });
   }
   private setStudySettings(project: Project, studyId: string, args: Record<string, unknown>): unknown {
@@ -1460,7 +1474,7 @@ export class WorkflowService {
     const estimate = await this.outputEstimateFor(store, study, built.caseState);
     const estimateLines = this.applyBudget(estimate);
     const previewId = randomUUID();
-    const studyRevision = fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null, ...(study.quantityBindings?.length ? { quantityBindings: study.quantityBindings } : {}) });
+    const studyRevision = studyInputFingerprint(study);
     const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
@@ -1512,7 +1526,7 @@ export class WorkflowService {
     // The preview record anchors on the SOURCE study (which exists) so the
     // enqueue-time revision check validates it; the new study rides `studies`
     // and is persisted only when the preview is enqueued (the sweep precedent).
-    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
+    const studyRevision = studyInputFingerprint(source);
     const summary = [
       `Continues run ${run.id.slice(0, 8)} from restart label ${label} into a new study "${continued.name}".`,
       `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`,
@@ -1632,7 +1646,7 @@ export class WorkflowService {
         };
     const estimateLines = this.applyBudget(combined, `The ${cycles}-cycle adaptive loop's combined output:`);
     const previewId = randomUUID();
-    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
+    const studyRevision = studyInputFingerprint(source);
     const holdNote = first.built.holdNote;
     const guardNote = first.built.guardNote;
     const summary = [
@@ -1770,7 +1784,7 @@ export class WorkflowService {
           notes: [`summed over ${rows.length} variant row(s)`, ...rowEstimates.find(e => e.available)!.notes],
         };
     const estimateLines = this.applyBudget(combined, `The ${rows.length}-row sweep's combined output:`);
-    const studyRevision = fingerprint({ source: source.source, mesh: source.mesh, meshing: source.meshing, caseSettings: source.caseSettings, parameters: source.parameters ?? null });
+    const studyRevision = studyInputFingerprint(source);
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${effectiveReuse ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
@@ -1820,7 +1834,7 @@ export class WorkflowService {
           notes: [`summed over ${built.length} geometry row(s)`, ...baseEstimate.notes],
         };
     const estimateLines = this.applyBudget(rowsCombined, `The ${built.length}-row geometry sweep's combined output:`);
-    const studyRevision = fingerprint({ source: base.source, mesh: base.mesh, meshing: base.meshing, caseSettings: base.caseSettings, parameters: base.parameters ?? null });
+    const studyRevision = studyInputFingerprint(base);
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
     const summary = [`Sweep: ${expansion.summary} (cap ${GEOMETRY_ROW_CAP}, shown before anything is persisted)`, `${tasks.length} tasks for ${built.length} geometry rows`, 'Each row: copy the model into its run directory → set the variable there → mesh → generate → solve. Your model is never edited.',
@@ -1901,7 +1915,7 @@ export class WorkflowService {
     if (!preview) throw new Error('That queue preview expired. Preview the concrete plan again.');
     const store = this.store(), project = await store.read();
     const study = project?.studies.find(s => s.id === preview.studyId);
-    if (!project || !study || fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null }) !== preview.studyRevision) {
+    if (!project || !study || studyInputFingerprint(study) !== preview.studyRevision) {
       throw new Error('Study inputs changed after preview. Build and approve a new concrete plan.');
     }
     this.previews.delete(previewId);
@@ -2689,7 +2703,7 @@ export class WorkflowService {
         (fingerprint(study.caseSettings) !== fingerprint(t.args.caseState) || study.caseMeshRevision !== study.mesh?.revision);
     })());
     const terminal = project.queue.tasks.filter(t => t.kind === 'solve' && ['succeeded', 'failed', 'cancelled', 'blocked'].includes(t.state) && !project.studies.find(s => s.id === t.studyId)?.runs.some(r => r.id === t.runId));
-    const attachments: { studyId: string; source: Study['source']; mesh: Study['mesh']; handoff: Handoff; sourceRevision: string; meshingRevision: string }[] = [];
+    const attachments: { studyId: string; source: Study['source']; mesh: Study['mesh']; handoff: Handoff; intent?: Study['intent']; sourceRevision: string; meshingRevision: string }[] = [];
     for (const task of meshes) {
       try {
         const manifestPath = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.handoff, 'Handoff'), revision: '' });
@@ -2715,7 +2729,10 @@ export class WorkflowService {
           try { return [{ role: entry.role, ownerId: entry.ownerId, reference: reference(store.root, resolveReference(store.root, entry.reference as unknown as Study['source']), entry.reference.revision) }]; }
           catch { return []; }
         });
-        attachments.push({ studyId: task.studyId, source, mesh, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : sourceRevision,
+        const intent = await intentFromManifest(store.root, manifestPath, raw);
+        attachments.push({ studyId: task.studyId, source, mesh,
+          ...(intent ? { intent } : {}),
+          sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : sourceRevision,
           meshingRevision: fingerprint(task.args.options), handoff: { version: 1, exportId: String(raw.exportId ?? task.id), source,
             replayRevision: String(raw.replayRevision ?? ''), units: { length: typeof raw.units.length === 'string' ? raw.units.length : null, scale: raw.units.scale },
             options: JSON.parse(JSON.stringify(raw.options)) as Json, engine: raw.engine, engineVersion: raw.engineVersion, engineVersionSource: raw.engineVersionSource,
@@ -2742,11 +2759,15 @@ export class WorkflowService {
         const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
         study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
         study.meshOptionsRevision = attached.meshingRevision; study.handoff = attached.handoff;
+        if (attached.intent) study.intent = attached.intent; else delete study.intent;
       }
       for (const attached of adaptedAttachments) {
         const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
         study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
         study.meshOptionsRevision = attached.meshingRevision; delete study.caseMeshRevision;
+        // An adapted mesh has no CAD manifest: the predecessor's intent no
+        // longer describes it, so it is dropped rather than drifted.
+        delete study.intent;
       }
       for (const task of generations) {
         const study = p.studies.find(s => s.id === task.studyId); if (!study) continue;
@@ -2795,6 +2816,19 @@ export class WorkflowService {
       }
     });
   }
+  /** The effective material library folders: the injected setting when the
+   *  host wired one, else mesh's own default — the same folders the mesh
+   *  sidebar scans through the shim. */
+  private materialLibraryPaths(): string[] {
+    return this.deps.materialLibraryPaths?.() ?? [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+  }
+
+  /** `app__materials_list`: built-in presets plus the project library under
+   *  the explicit project root, each row with its source (materialsList.ts). */
+  materialsList(): unknown {
+    return listMaterials(this.deps.root(), this.materialLibraryPaths());
+  }
+
   /** Pack `.kkss/project.json` and every project-contained file it references into one archive. */
   async projectPack(args: Record<string, unknown>): Promise<unknown> {
     const store = this.store(), project = await store.read();
@@ -2813,6 +2847,15 @@ export class WorkflowService {
       const rel = safeRelative(ref.path);
       if (!rel) throw new Error(`Unsafe reference path: ${ref.path}`);
       try { await add(rel); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') missing.push(rel); else throw e; }
+    }
+    // The project material library travels with the archive: preset files
+    // are referenced by no study role, so nothing above would carry them.
+    {
+      const packed = new Set(files.map(f => f.path));
+      for (const rel of presetArchiveFiles(store.root, this.materialLibraryPaths())) {
+        if (packed.has(rel)) continue;
+        try { await add(rel); packed.add(rel); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') missing.push(rel); else throw e; }
+      }
     }
     if (includeRuns) for (const study of project.studies) for (const run of study.runs) {
       const walk = async (dir: string): Promise<void> => {
@@ -3582,6 +3625,7 @@ export class WorkflowService {
       tool('project_tree', 'List the explicit project folder\'s tree: files KKSS can open (with the mode that owns each), their sidecars folded underneath, nested by folder, plus the project\'s studies with their runs grouped beneath. Only for an explicit project folder (File ▸ Open Folder…); capped and truncated-flagged rather than exhaustive. Use it to discover paths instead of guessing them.', {}, [], () => this.projectTree()),
       tool('study_list', 'List the current project studies and geometry-to-results readiness.', {}, [], () => this.snapshot()),
       tool('study_import_handoff', 'Import a version-1 CAD MDPA handoff after verifying current source and mesh hashes. Converts references to portable project-relative paths where possible.', { name: str, manifestPath: str }, ['name', 'manifestPath'], args => this.importHandoff(args)),
+      tool('materials_list', 'Read-only: list material presets — the built-ins plus the project library (the kratos.materials.extraPaths folders, default .kratos/materials, under the explicit project root) — each row with its source and origin. This is the same catalog the mesh sidebar shows; to apply one to a case use mesh__case_material_assign with workspaceDirs set to the project root.', {}, [], async () => this.materialsList()),
       tool('study_create', 'Create an opt-in study in the selected project, referencing existing geometry without changing it.', { name: str, source: str }, ['name', 'source'], async args => {
         const source = path.resolve(text(args, 'source')), revision = await fileRevision(source);
         return this.change((p, store) => {
@@ -4071,11 +4115,12 @@ export class WorkflowService {
           }
           return { start: await valueAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
-      tool('study_next_step', 'Read-only: the geometry → mesh → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
+      tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
-        return { studyId: study.id, name: study.name, readiness: await readiness(store.root, study), ...buildChecklist(await readiness(store.root, study)) };
+        const state = await readiness(store.root, study);
+        return { studyId: study.id, name: study.name, readiness: state, ...(await this.checklistFor(store, study, state)) };
       }),
     ];
   }

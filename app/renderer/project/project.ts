@@ -11,6 +11,8 @@ const api = window.projectApi;
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 el("project-icon").innerHTML = glyph("folder");
+el("material-import").innerHTML = glyph("download");
+el("material-import").onclick = () => api.post({ type: "materialImport" });
 el("refresh").innerHTML = glyph("refresh");
 el("refresh").onclick = () => api.post({ type: "refresh" });
 el("hide").innerHTML = glyph("x");
@@ -108,6 +110,9 @@ function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState["activeStu
     li.append(actionButton(t("Delete"), t("Delete {0}", { 0: row.path }), () => { deletingPath = row.path; renamingPath = undefined; if (lastState) render(lastState); }));
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
   } else if (row.kind === "sidecar") {
+    li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
+  } else if (row.kind === "material") {
+    li.append(actionButton(t("Export"), t("Export material preset {0}", { 0: row.path }), () => api.post({ type: "materialExport", path: row.path })));
     li.append(actionButton(t("Reveal"), t("Reveal {0} in the file manager", { 0: row.path }), () => api.post({ type: "reveal", path: row.path })));
   }
   return li;

@@ -35,10 +35,14 @@ import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
 import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
-import { showOpenDialog, hasActiveDialog } from "./services/dialogs";
+import { showOpenDialog, showSaveDialog, hasActiveDialog } from "./services/dialogs";
+import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh/src/problemtype/materialLibrary";
+import { parsePresetFile } from "../../mesh/src/problemtype/materialCatalog";
 import { SessionJournal } from "./services/sessionJournal";
 import { openExample, extractExample, freshExampleRoot } from "./services/examples";
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
+import { suggestIntentFamily } from "./services/workflows/simulationIntent";
+import { readParts } from "./cadSidecars";
 import { exportDiagnostics } from "./services/diagnostics";
 import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
 import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
@@ -408,7 +412,12 @@ async function pushWorkflows(): Promise<void> {
  * the same `app__study_create` Home's New study uses (project-relative reference
  * rules live in the service), and report back. Opens nothing and records no recents.
  */
-async function wizardStart(kind: "example" | "own", id: string | undefined): Promise<void> {
+/** The own-geometry pick held across the wizard's family-suggestion
+ *  round-trip, under an opaque single-use token (a renderer reload loses
+ *  it; starting the wizard again re-picks). */
+let pendingOwnPick: { token: string; source: string } | undefined;
+
+async function wizardStart(kind: "example" | "own" | "ownConfirm", id: string | undefined, token?: string): Promise<void> {
   await runWizardStart({
     extractExample: (exampleId) => extractExample(exampleId, __dirname),
     pickOwnGeometry: async () =>
@@ -416,7 +425,19 @@ async function wizardStart(kind: "example" | "own", id: string | undefined): Pro
     createStudy: (source, name) => callAppTool("app__study_create", { source, name }),
     sendHome: (message) => sendHome(message),
     pushWorkflows: () => pushWorkflows(),
-  }, { kind, id });
+    suggestFamily: async (source) => suggestIntentFamily(await readParts(source)),
+    rememberOwnPick: (source) => {
+      const held = randomUUID();
+      pendingOwnPick = { token: held, source };
+      return held;
+    },
+    takeOwnPick: (held) => {
+      if (pendingOwnPick?.token !== held) return undefined;
+      const { source } = pendingOwnPick;
+      pendingOwnPick = undefined;
+      return source;
+    },
+  }, { kind, id, token });
 }
 
 
@@ -2253,6 +2274,11 @@ app.whenReady().then(() => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
     },
+    materialLibraryPaths: () => {
+      const entry = entryById("kratos.materials.extraPaths");
+      const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [".kratos/materials"];
+    },
   });
   // User- and project-configured MCP servers (the sidebar's manager). The
   // project half is keyed on the *explicit* root only — see folderTrustCore.ts.
@@ -2266,7 +2292,7 @@ app.whenReady().then(() => {
     env: () => process.env,
     now: () => Date.now(),
   });
-  mcpHub = new McpHub(__dirname, userServers);
+  mcpHub = new McpHub(__dirname, userServers, undefined, () => projectRoot.explicit());
   // Text-only definitions: the user's `<userData>/assistant` plus, once the
   // project folder is trusted, its `.kkss/assistant`. `app__skill_load` joins the
   // workflow tools in the one app-tool registry.
@@ -2385,6 +2411,38 @@ app.whenReady().then(() => {
         : t("Deleted {0} permanently (no trash available).", { 0: files[0] }));
       void projectPanel?.refresh();
     },
+    importMaterial: async () => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const picked = await showOpenDialog({
+        title: t("Import a material preset"),
+        openLabel: t("Import a material preset"),
+        filters: [{ name: "Material presets", extensions: ["json"] }],
+      });
+      const source = picked?.[0];
+      if (!source) return;
+      const entry = entryById("kratos.materials.extraPaths");
+      const stored = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+      const extraPaths = Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+      const result = importPresetFile(source, [root], extraPaths);
+      toast("info", t("Material preset imported into the project library: {0}.", { 0: path.basename(result.written) }));
+      void projectPanel?.refresh();
+    },
+    exportMaterial: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const source = path.join(root, rel);
+      const parsed = parsePresetFile(await fsSync.promises.readFile(source, "utf8"), source);
+      if (!parsed.presets.length) throw new Error(`No usable preset in ${rel}. ${parsed.warnings.join(" ")}`.trim());
+      const dest = await showSaveDialog({
+        title: t("Choose where to export the material preset"),
+        defaultPath: path.basename(rel),
+        filters: [{ name: "Material presets", extensions: ["json"] }],
+      });
+      if (!dest) return;
+      await fsSync.promises.writeFile(dest, await fsSync.promises.readFile(source));
+      toast("info", t("Material preset exported to {0}.", { 0: dest }));
+    },
     fail: (message) => toast("error", message),
   });
   projectWatch = new ProjectWatchService({ onChange: () => void projectPanel?.refresh() });
@@ -2453,6 +2511,7 @@ app.whenReady().then(() => {
     currentFiles: () => ({
       workflowContext: workflows?.context(),
       nextStep: activeNextStep,
+      intent: activeNextStep?.intent?.pending ? { studyId: activeNextStep.studyId, pending: activeNextStep.intent.pending, parts: activeNextStep.intent.parts } : undefined,
       cad: [...cadHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       mesh: [...meshHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       activeCad: activeCadHost()?.currentFile,
@@ -2723,7 +2782,7 @@ app.whenReady().then(() => {
       pushWorkflows: () => pushWorkflows(),
       queueTaskOutput: (taskId, offset) => workflows?.queueTaskOutput(taskId, { offset }) ?? Promise.resolve(undefined),
       sendQueueTaskOutput: (value) => sendHome({ type: "queueTaskOutput", value }),
-      wizardStart: (kind, id) => { void wizardStart(kind, id); },
+      wizardStart: (kind, id, token) => { void wizardStart(kind, id, token); },
       installKratosSolver: () => { void installKratosSolver(); },
       retrySimulationTools: (install) => mcpHub?.retryKratos(install) ?? Promise.resolve(),
       openRecentEntry: (p, mode) => openRecentEntry(p, mode),

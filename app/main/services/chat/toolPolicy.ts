@@ -144,6 +144,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__check_simulation_environment: "read",
   app__skill_load: "read",
   // The Output panel's Messages/Log/Progress tabs, read-only (outputTools.ts).
+  app__materials_list: "read",
   app__messages_tail: "read",
   app__session_journal: "read",
   app__study_list: "read",

@@ -47,7 +47,7 @@ export function familyOf(exampleId: string): WizardFamilyId | undefined {
 
 import { parseFixTarget, type FixTarget } from "../../main/services/workflows/checklist";
 
-export type StepId = "geometry" | "mesh" | "case" | "run" | "review";
+export type StepId = "geometry" | "mesh" | "intent" | "case" | "run" | "review";
 export type StepState = "done" | "todo" | "redo" | "blocked";
 export interface NextStepStep { id: string; state: string; action?: string; tool?: string; why?: string; fix?: unknown }
 /** The `app__study_next_step` result (extra fields ignored). */
@@ -79,8 +79,8 @@ export interface ChecklistRow {
   isNext: boolean;
 }
 
-const ORDER: readonly StepId[] = ["geometry", "mesh", "case", "run", "review"];
-const LABEL: Record<StepId, string> = { geometry: "Geometry", mesh: "Mesh", case: "Case setup", run: "Run", review: "Review" };
+const ORDER: readonly StepId[] = ["geometry", "mesh", "intent", "case", "run", "review"];
+const LABEL: Record<StepId, string> = { geometry: "Geometry", mesh: "Mesh", intent: "CAD intent", case: "Case setup", run: "Run", review: "Review" };
 const STATE_LABEL: Record<StepState, string> = { done: "done", todo: "to do", redo: "redo", blocked: "blocked" };
 
 function routeFor(id: StepId, state: StepState): { screen: StepScreen; command: StepCommand; button: string } {
@@ -95,6 +95,10 @@ function routeFor(id: StepId, state: StepState): { screen: StepScreen; command: 
       return state === "done"
         ? { screen: "mesh", command: "open-mesh", button: "Open mesh" }
         : { screen: "home", command: "attach-mesh", button: "Attach mesh" };
+    case "intent":
+      // Applying a CAD suggestion happens in the mesh viewer's Problemtype
+      // card, like the case setup it feeds into.
+      return { screen: "mesh", command: "open-case", button: "Apply suggestions" };
     case "case":
       return { screen: "mesh", command: "open-case", button: "Open case" };
     case "run":

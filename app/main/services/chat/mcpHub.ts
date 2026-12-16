@@ -26,7 +26,7 @@ export class McpHub {
    * `only` restricts the built-in servers that start (the headless study runner needs cad and mesh,
    * not the uv-launched Kratos and PDF servers, which would reach for the network).
    */
-  constructor(private readonly outDir: string, private readonly userServers?: UserServerStore, private readonly only?: readonly string[]) {
+  constructor(private readonly outDir: string, private readonly userServers?: UserServerStore, private readonly only?: readonly string[], private readonly projectRoot?: () => string | undefined) {
     // Edits, enable/disable, trust and project-root changes all land here; before
     // the first use there is nothing to reconcile (ensureStarted reads the store).
     userServers?.onChange(() => void this.mgr?.setUserServers(userServers.specs()));
@@ -44,7 +44,7 @@ export class McpHub {
     this.mgr = new McpManager([...buildServerSpecs(this.outDir, toolServerSettings).filter((s) => !this.only || this.only.includes(s.key)), ...(this.userServers?.specs() ?? [])], (statuses) => {
       this.lastStatuses = statuses;
       for (const listener of this.listeners) listener(statuses);
-    }, new KratosRuntime(app.getPath("userData")), kratosEnvDelta, kratosRemoteHost, sshControlPath);
+    }, new KratosRuntime(app.getPath("userData")), kratosEnvDelta, kratosRemoteHost, sshControlPath, this.projectRoot);
     void this.mgr.start();
     return this.mgr;
   }

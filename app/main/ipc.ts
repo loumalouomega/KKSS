@@ -681,7 +681,7 @@ export type HomeToHost =
   | { type: "installKratosSolver" }
   | { type: "workflow"; tool: string; args: Record<string, unknown> }
   | { type: "queueTaskOutput"; taskId: string; offset?: number }
-  | { type: "wizardStart"; kind: "example" | "own"; id?: string }
+  | { type: "wizardStart"; kind: "example" | "own" | "ownConfirm"; id?: string; token?: string }
   | { type: "action"; action: HomeAction }
   | { type: "openRecent"; path: string; mode: Mode }
   | { type: "clearRecents" }
@@ -709,6 +709,10 @@ export type HomeToWebview = { type: "recents"; entries: RecentEntry[] } | Projec
   | { type: "workflowBusy"; busy: boolean }
   /** New Simulation wizard finished (studyId absent = cancelled); the form closes. */
   | { type: "wizardDone"; studyId?: string }
+  /** Own-geometry pick carried CAD Part roles: main proposes a physics family
+   *  (with its basis) and holds the picked path under `token` until the
+   *  renderer's `ownConfirm` arrives. The wizard never chooses silently. */
+  | { type: "wizardSuggestion"; token: string; family: string; basis: { part: string; role: string }[] }
   /** The active study's `study_next_step` result (null = none), pushed with every workflow state. */
   | { type: "nextStep"; value: unknown }
   | { type: "workflowError"; message: string };
@@ -870,6 +874,8 @@ export interface ProjectPanelState {
 export type ProjectToHost =
   | { type: "projectReady" | "hide" | "refresh" }
   | { type: "open" | "reveal" | "attach" | "delete"; path: string }
+  | { type: "materialImport" }
+  | { type: "materialExport"; path: string }
   | { type: "rename"; path: string; name: string };
 
 export type JobsToHost =

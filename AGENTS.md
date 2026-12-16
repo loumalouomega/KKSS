@@ -144,6 +144,38 @@ ever an explicit, previewed, `expectedSettingsRevision`-bound edit of the study'
 recorded case settings; never infer or auto-apply one. Non-MDPA meshes report
 `available: false` instead of a guessed listing.
 
+**CAD simulation intent rides the handoff manifest into the study**
+(`workflows/simulationIntent.ts`, pure): Parts' material (name + density
+snapshot), role and axes are captured at attach (neighboring
+`<mesh>.handoff.json`, pure or augmented shape), at queue-mesh persistence
+(the run's augmented manifest) and at `app__study_import_handoff`, stored
+revision-bound on `Study.intent` (fingerprinted like the mesh/source
+revisions; adapted meshes drop it — no manifest describes them). Readiness
+re-reads the stored manifest: a drifted role/material stales the case with
+the Part named (`intentDrift` reasons ride the checklist's intent step and
+the case step's `why`). Pending = an intent material/role with no matching
+material/boundary assignment in the case settings; the step sequences before
+case setup but does not gate it (an intentional override must not deadlock).
+Nothing is auto-applied: the mesh sidebar applies suggestions, or an approved
+case-setting write does. Run review flags a case material that disagrees with
+the CAD pick (different preset, or density off by >1% — intent g/cm³ ×1000 vs
+the preset snapshot's resolved kg/m³). The wizard's own-geometry pick reads
+the Parts sidecar roles and proposes a family (unanimous flow/structural
+votes only, basis stated, never silent; held under a single-use token across
+the confirm round-trip). Chat parity: pending count + Part sample in the
+context suffix (never the system prompt), one prompt sentence. **The project
+material library** is mesh's own discovery (`<explicitRoot>/.kratos/materials`
+via the shim's workspaceFolders) shared three ways: `app__materials_list`
+(read) lists builtins + library with sources through that same discovery;
+`McpManager` injects the explicit root as `workspaceDirs` for
+`mesh__material_preset_list`/`_import`/`mesh__case_material_assign` when the
+caller omits it (caller dirs win); project archives carry the preset files;
+the Project panel lists them as material rows with panel import/export
+(validated through mesh's `importPresetFile`). The CAD Parts picker still
+lists only CAD's bundled density table — feeding it the project presets
+needs an upstream cad protocol field (cad roadmap *Project material presets
+in the Parts picker*), tracked as the KKSS roadmap's remaining materials item.
+
 Geometry sweeps never edit the user's model: a row is a `geometry` task that
 copies the source and its sidecars into the row's run directory and overrides
 one CAD document variable there (`workflows/geometrySweep.ts`). The copy keeps
@@ -1377,7 +1409,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 393-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 394-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is
@@ -1827,7 +1859,7 @@ workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
-pdf, plus the app-owned tools; 393 policy rows).
+pdf, plus the app-owned tools; 394 policy rows).
 
 **The mesh 6.0.0 → 6.1.0 follow-up (cad stays 4.0.0) needed only the renderer-default flip.** mesh 6.1.0 (8525676) makes VTK-wasm the default renderer (VTK-wasm 9.7.20261206 re-pin; `vtkwasm:fetch` + `vtkwasm:prepare` + `npm run package --prefix mesh` refresh the staged tree, which the parent build then mirrors as before) and fixes quadratic mid-edge NaN parity between the TS oracle and the WASM kernel. No webview-markup, shim, host or MCP-tool change (33 files, renderer + docs only). KKSS side: the `kratos.preview.renderer` registry row follows upstream (default `vtkwasm`, enum order and labels, description), `test/rendererPage.test.ts`'s unset-setting expectation follows `DEFAULT_RENDERER`, and the smoke/renderer-probe menu-default assertions read "VTK-wasm (default)". Verified: typecheck, settings-registry + rendererPage + mesh-MCP-runtime tests, app build, smoke.
 
