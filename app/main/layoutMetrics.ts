@@ -55,6 +55,16 @@ export function sidebarCanStack(heightDip: number, chromeH: number, zoom: number
   return heightDip - chromeH >= Math.round(PANEL_STACK_MIN_HEIGHT * zoom);
 }
 
+/** Split the body rect for the side-by-side tab view: left and right halves
+ *  (the odd pixel goes left, mirroring stackedPanelRects' rounding). */
+export function splitBodyRects(body: Rect): [Rect, Rect] {
+  const leftW = Math.floor(body.width / 2);
+  return [
+    { x: body.x, y: body.y, width: leftW, height: body.height },
+    { x: body.x + leftW, y: body.y, width: body.width - leftW, height: body.height },
+  ];
+}
+
 /** Split a sidebar rect for `count` displayed panels: one panel fills it;
  *  two stack top-first with the top taking PANEL_STACK_TOP_SHARE. */
 export function stackedPanelRects(rect: Rect, count: number): Rect[] {

@@ -8,7 +8,7 @@
  * panel message can never point the open/reveal actions outside the folder.
  */
 import type { ProjectToHost } from "../ipc";
-import { isMaterialPresetPath, type ProjectTreeEntry } from "./projectTreeCore";
+import type { ProjectTreeEntry } from "./projectTreeCore";
 
 const MAX_PATH_CHARS = 500;
 
@@ -27,6 +27,15 @@ export function isProjectRelativePath(path: unknown): path is string {
   if (typeof path !== "string" || path.length === 0 || path.length > MAX_PATH_CHARS) return false;
   if (path.startsWith("/") || path.includes("\\") || path.includes("\0")) return false;
   return path.split("/").every(seg => seg.length > 0 && seg !== "." && seg !== "..");
+}
+
+/** The project material library folder (mesh's default extraPath): preset
+ *  files there are listed as material rows so the panel can import/export
+ *  them. Defined here (pure) because the renderer imports this module and
+ *  must never pull in the cloud layer the tree core sits beside. */
+export const MATERIAL_LIBRARY_PREFIX = ".kratos/materials/";
+export function isMaterialPresetPath(path: string): boolean {
+  return path.startsWith(MATERIAL_LIBRARY_PREFIX) && path.endsWith(".json") && path.length > MATERIAL_LIBRARY_PREFIX.length + ".json".length;
 }
 
 /** Validates an untrusted panel message; anything malformed is dropped, never guessed. */

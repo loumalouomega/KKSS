@@ -321,6 +321,8 @@ export interface TabsMessageDeps {
   newTab: (mode: OpenMode) => void;
   closeTab: (mode: OpenMode, tabId: string) => void;
   selectTab: (mode: OpenMode, tabId: string) => void;
+  reorderTab: (mode: OpenMode, tabId: string, toIndex: number) => void;
+  toggleSplit: (mode: OpenMode, tabId: string) => void;
   showTabContextMenu: (mode: OpenMode, tabId: string) => void;
   recordTabsWidth: (width: number) => void;
 }
@@ -351,6 +353,14 @@ export function runTabsMessage(deps: TabsMessageDeps, fromTabStrip: boolean, raw
       break;
     case "tabContextMenu":
       deps.showTabContextMenu(msg.mode, msg.tabId);
+      break;
+    case "reorderTab":
+      if (typeof msg.tabId === "string" && typeof msg.toIndex === "number" && Number.isFinite(msg.toIndex)) {
+        deps.reorderTab(msg.mode, msg.tabId, msg.toIndex);
+      }
+      break;
+    case "toggleSplit":
+      if (typeof msg.tabId === "string") deps.toggleSplit(msg.mode, msg.tabId);
       break;
     case "tabsWidth":
       deps.recordTabsWidth(msg.width);

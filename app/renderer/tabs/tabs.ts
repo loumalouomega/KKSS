@@ -25,10 +25,65 @@ const tabStrip = byId<HTMLDivElement>("tab-strip");
 let screen: Screen = "home";
 
 /** Per-mode tab-strip state, resynced wholesale on every "tabs" message. */
-const tabState: Record<Mode, { tabs: ShellTabInfo[]; activeTabId: string | undefined }> = {
-  cad: { tabs: [], activeTabId: undefined },
-  mesh: { tabs: [], activeTabId: undefined },
+const tabState: Record<Mode, { tabs: ShellTabInfo[]; activeTabId: string | undefined; splitTabIds: string[] }> = {
+  cad: { tabs: [], activeTabId: undefined, splitTabIds: [] },
+  mesh: { tabs: [], activeTabId: undefined, splitTabIds: [] },
 };
+
+/** Set when a pointer drag just ended, so the trailing click does not also
+ *  activate the dropped tab. */
+let justDragged = false;
+
+/** Pointer-drag reorder: past a few px the row follows the pointer and a
+ *  drop indicator tracks the insertion index among the other tabs; release
+ *  posts the final index (in the array as it stands after removal). */
+function attachTabDrag(row: HTMLElement, mode: Mode, tabId: string, tabs: ShellTabInfo[]): void {
+  row.addEventListener("pointerdown", (down) => {
+    if ((down.target as HTMLElement).closest(".tab-close")) return;
+    const fromIndex = tabs.findIndex(t => t.id === tabId);
+    if (fromIndex < 0) return;
+    const startX = down.clientX;
+    let dragging = false;
+    const clearMarks = (): void => {
+      tabStrip.querySelectorAll(".drop-before, .drop-after").forEach(el => el.classList.remove("drop-before", "drop-after"));
+    };
+    const insertIndexAt = (x: number): number => {
+      const others = [...tabStrip.querySelectorAll<HTMLElement>(".tab")].filter(el => el !== row);
+      for (let i = 0; i < others.length; i++) {
+        const r = others[i].getBoundingClientRect();
+        if (x < r.left + r.width / 2) return i;
+      }
+      return others.length;
+    };
+    const onMove = (move: PointerEvent): void => {
+      if (!dragging && Math.abs(move.clientX - startX) < 5) return;
+      dragging = true;
+      row.classList.add("dragging");
+      row.style.transform = `translateX(${move.clientX - startX}px)`;
+      const at = insertIndexAt(move.clientX);
+      clearMarks();
+      const others = [...tabStrip.querySelectorAll<HTMLElement>(".tab")].filter(el => el !== row);
+      const target = others[at] ?? others[others.length - 1];
+      if (target) target.classList.add(at < others.length ? "drop-before" : "drop-after");
+    };
+    const onUp = (up: PointerEvent): void => {
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+      window.removeEventListener("pointercancel", onUp);
+      if (!dragging) return;
+      justDragged = true;
+      setTimeout(() => { justDragged = false; }, 0);
+      row.classList.remove("dragging");
+      row.style.transform = "";
+      clearMarks();
+      const toIndex = insertIndexAt(up.clientX);
+      if (toIndex !== fromIndex) api.post({ type: "reorderTab", mode, tabId, toIndex });
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
+  });
+}
 
 /** The unsaved-changes marker (same .ui-dot the shell's file title uses). */
 function dirtyDot(): HTMLSpanElement {
@@ -55,11 +110,19 @@ function renderTabStrip(): void {
   for (const tab of tabs) {
     const row = document.createElement("div");
     row.className = tab.id === activeTabId ? "tab active" : "tab";
+    if (tab.split) row.classList.add("split");
     row.setAttribute("role", "presentation");
     row.dataset.tabId = tab.id;
+    attachTabDrag(row, mode, tab.id, tabs);
     row.addEventListener("keydown", event => {
       if (!(event.target as HTMLElement).classList.contains("tab-label")) return;
       const index = tabs.indexOf(tab);
+      if (event.altKey && (event.key === "ArrowLeft" || event.key === "ArrowRight")) {
+        event.preventDefault();
+        const toIndex = Math.max(0, Math.min(tabs.length - 1, index + (event.key === "ArrowLeft" ? -1 : 1)));
+        if (toIndex !== index) api.post({ type: "reorderTab", mode, tabId: tab.id, toIndex });
+        return;
+      }
       const target = event.key === "Home" ? tabs[0] : event.key === "End" ? tabs[tabs.length - 1]
         : event.key === "ArrowRight" ? tabs[(index + 1) % tabs.length] : event.key === "ArrowLeft" ? tabs[(index + tabs.length - 1) % tabs.length] : undefined;
       if (target) {
@@ -74,7 +137,7 @@ function renderTabStrip(): void {
     row.title = tab.cloud
       ? `${tab.cloud.provider} · ${tab.cloud.name}`
       : (tab.fileName ?? t("Untitled"));
-    row.addEventListener("click", () => api.post({ type: "selectTab", mode, tabId: tab.id }));
+    row.addEventListener("click", () => { if (!justDragged) api.post({ type: "selectTab", mode, tabId: tab.id }); });
     row.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       api.post({ type: "tabContextMenu", mode, tabId: tab.id });
@@ -137,7 +200,7 @@ api.onMessage((raw) => {
       renderTabStrip();
       break;
     case "tabs":
-      tabState[msg.mode] = { tabs: msg.tabs, activeTabId: msg.activeTabId };
+      tabState[msg.mode] = { tabs: msg.tabs, activeTabId: msg.activeTabId, splitTabIds: msg.splitTabIds ?? [] };
       if (screen === msg.mode) renderTabStrip();
       break;
   }

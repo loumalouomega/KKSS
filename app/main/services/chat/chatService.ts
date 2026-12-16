@@ -573,6 +573,8 @@ export interface OpenFilesInfo {
   /** CAD simulation-intent suggestions still pending on the active study
    *  (Part names, capped sample), from the checklist extras. Suffix only. */
   intent?: { studyId: string; pending: number; parts: string[] };
+  /** The side-by-side split pair on the focused mode screen, when split. */
+  splitView?: string;
   cad: string[];
   mesh: string[];
   activeCad?: string | null;
@@ -1538,6 +1540,7 @@ export class ChatService {
       files.selection
         ? formatSelectionLine(files.selection, files.selectionMode ?? "mesh")
         : undefined,
+      files.splitView ? `Split view: ${files.splitView}` : undefined,
     ].filter((p): p is string => !!p);
     if (files.cloud && Object.keys(files.cloud).length > 0) {
       parts.push(

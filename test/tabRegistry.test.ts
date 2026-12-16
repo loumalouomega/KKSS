@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab,
+  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab, moveTabInRegistry,
   type TabRegistryState,
 } from "../app/main/services/tabRegistry";
 
@@ -82,5 +82,25 @@ describe("tab registry", () => {
     expect(isTabVisible("home", "cad", "cad-1", "cad-1")).toBe(false);
     expect(isTabVisible("editor", "mesh", "mesh-1", "mesh-1")).toBe(false);
     expect(isTabVisible("cad", "cad", "cad-1", undefined)).toBe(false);
+  });
+});
+
+describe("moveTabInRegistry (drag-to-reorder)", () => {
+  it("moves a tab to its final index, clamps, and ignores unknowns", () => {
+    const state = fresh();
+    const a = mintTab(state, "cad", (id) => ({ id }));
+    const b = mintTab(state, "cad", (id) => ({ id }));
+    const c = mintTab(state, "cad", (id) => ({ id }));
+    expect(moveTabInRegistry(state, "cad", a.id, 2)).toBe(true);
+    expect(state.tabs.cad.map((t) => t.id)).toEqual([b.id, c.id, a.id]);
+    expect(moveTabInRegistry(state, "cad", a.id, 99)).toBe(true);
+    expect(state.tabs.cad.map((t) => t.id)).toEqual([b.id, c.id, a.id]);
+    expect(moveTabInRegistry(state, "cad", c.id, -5)).toBe(true);
+    expect(state.tabs.cad.map((t) => t.id)).toEqual([c.id, b.id, a.id]);
+    expect(moveTabInRegistry(state, "cad", "cad-404", 0)).toBe(false);
+    expect(moveTabInRegistry(state, "cad", b.id, Number.NaN)).toBe(false);
+    activateTab(state, "cad", b.id);
+    moveTabInRegistry(state, "cad", b.id, 0);
+    expect(state.active.cad).toBe(b.id);
   });
 });

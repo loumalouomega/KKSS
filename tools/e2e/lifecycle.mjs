@@ -63,3 +63,53 @@ await scenario('single-instance', async c => {
   await closeApp(app);
   const next = await c.launch(undefined, { singleInstance: true }); await c.page(next, 'home'); await closeApp(next);
 });
+
+await scenario('tab-split', async c => {
+  const cad = c.copy('cad/examples/STP/block.stp');
+  const second = c.copy('cad/examples/STP/block.stp', 'second.stp');
+  let app = await c.launch(cad); let shell = await c.page(app, 'shell'); let tabs = await c.page(app, 'tabs');
+  await until(async () => (await tabs.locator('.tab.active').textContent()).includes('block.stp'));
+  await tabs.locator('.tab-new').click(); await selectFile(app, second); await shell.locator('#open-btn').click();
+  await until(async () => (await tabs.locator('.tab.active').textContent()).includes('second.stp'));
+  assert.deepEqual(await tabs.locator('.tab-label').allTextContents(), ['block.stp', 'second.stp']);
+
+  // Drag-to-reorder: drag the first tab past the second.
+  const rows = tabs.locator('.tab');
+  const [firstBox, secondBox] = [await rows.nth(0).boundingBox(), await rows.nth(1).boundingBox()];
+  assert.ok(firstBox && secondBox);
+  const cy = firstBox.y + firstBox.height / 2;
+  await tabs.mouse.move(firstBox.x + firstBox.width / 2, cy);
+  await tabs.mouse.down();
+  await tabs.mouse.move(secondBox.x + secondBox.width - 2, cy, { steps: 12 });
+  await tabs.mouse.up();
+  await until(async () => (await tabs.locator('.tab-label').allTextContents()).join() === 'second.stp,block.stp', 'reordered tabs');
+
+  // Split the pair (posted on the strip's own channel, as its toggle does).
+  const firstId = await rows.nth(0).getAttribute('data-tab-id');
+  await tabs.evaluate((id) => window.tabsApi.post({ type: 'toggleSplit', mode: 'cad', tabId: id }), firstId);
+  await until(async () => await tabs.locator('.tab.split').count() === 2, 'split pair marked');
+  const halves = () => app.evaluate(({ BaseWindow }) => {
+    const win = BaseWindow.getAllWindows()[0];
+    return win.contentView.children
+      .map(v => ({ bounds: v.getBounds(), visible: v.getVisible() }))
+      .filter(v => v.visible && v.bounds.width >= 200 && v.bounds.height >= 200)
+      .sort((a, b) => a.bounds.x - b.bounds.x)
+      .map(v => v.bounds);
+  });
+  await until(async () => (await halves()).length >= 2, 'two visible cad panes');
+  let panes = await halves();
+  assert.equal(panes[0].x, 0);
+  assert.ok(Math.abs(panes[1].x - panes[0].width) <= 2, `halves adjoin: ${JSON.stringify(panes)}`);
+  await quitApp(app);
+  const saved = JSON.parse(fs.readFileSync(path.join(c.profile, 'state.json')));
+  assert.deepEqual(saved.session.cad.split, [second, cad]);
+
+  // Relaunch: the pair restores split, then unsplit collapses to one pane.
+  app = await c.launch(undefined, { restore: true }); shell = await c.page(app, 'shell'); tabs = await c.page(app, 'tabs');
+  await until(async () => await tabs.locator('.tab.split').count() === 2, 'split restored');
+  const restoredFirstId = await tabs.locator('.tab').nth(0).getAttribute('data-tab-id');
+  await tabs.evaluate((id) => window.tabsApi.post({ type: 'toggleSplit', mode: 'cad', tabId: id }), restoredFirstId);
+  await until(async () => await tabs.locator('.tab.split').count() === 0, 'split closed');
+  await until(async () => (await halves()).length === 1, 'one full pane again');
+  await quitApp(app);
+});

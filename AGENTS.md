@@ -577,8 +577,10 @@ resubmitted automatically.
   the `:focus-visible` ring. The boundary is enforced by `test/styleTokens.test.ts`: outside `theme/`, a literal font size, radius, colour or transition in a page stylesheet fails the suite (custom-property definitions such as Kraty's `--kraty-*` artwork constants, the `50%` circle and `font-size: inherit` are the named exceptions; heading sizes are `--ui-fs-title-sm/title/display`, spinner periods `--ui-spin`/`--ui-spin-tool`). A page's own CSS holds layout only — a
   hand-rolled button/spinner/uppercase-header recipe means the shared one was
   missed. Icons come from `app/renderer/glyphs.ts` (`glyph(id)`, cad's
-  `uiGlyphs.ts` re-exported + KKSS extras); the generated TikZ `shellIcons.ts`
-  stays for the mode/home/toolbar icons. `SHELL_HEIGHT`/`TAB_STRIP_HEIGHT`/
+  `uiGlyphs.ts` re-exported + KKSS extras, incl. `SHELL_GLYPHS` for the shell
+  toolbar and Home buttons — one stroke weight across the whole chrome since
+  the TikZ set was retired from the toolbar (the generated `shellIcons.ts`
+  remains only as the icon-sheet pipeline's output). `SHELL_HEIGHT`/`TAB_STRIP_HEIGHT`/
   `CHAT_WIDTH` are constants in `windows.ts` (zoom-multiplied), so the shell's
   40px/34px stay fixed in CSS. `check-theme-vars.mjs` scans these stylesheets
   too. A page with a strict CSP (`style-src kkss:`) must not gain an inline
@@ -707,8 +709,15 @@ resubmitted automatically.
   `Record<Mode, activeTabId>`) via the exact terminal/chat lazy-create +
   `setVisible()` precedent, just N-of-a-kind instead of one singleton per
   mode — only the focused tab of the active mode screen is ever visible or
-  bounded; a hidden tab keeps its camera/edit-history/scroll state untouched
-  and never reloads on a tab switch. The tab strip is its own overlay
+  bounded, plus its side-by-side split partner while split (`windows.ts`
+  `splitPair`, an ordered `[left, right]` per mode that must contain the
+  active tab: activating a tab outside the pair or closing a member clears
+  it; `layoutMetrics.splitBodyRects` halves the body; both panes join the F6
+  order; the pair persists in the session by document path and restores after
+  the tabs reopen). Tabs reorder by strip drag or Alt+Arrow
+  (`moveTabInRegistry`, order only); a hidden tab keeps its
+  camera/edit-history/scroll state untouched and never reloads on a tab
+  switch. The tab strip is its own overlay
   `WebContentsView` (`app/renderer/tabs/`, `tabs:toHost`/`tabs:toWebview`)
   floating over the mode view's menu-bar row — same level as the File bar —
   sized to its measured content width (reported by ResizeObserver; main clamps
@@ -2859,7 +2868,9 @@ step 5 because the impulsive start would flatten a fixed colour scale. The GIF l
 `build-toolbar-icons.mjs` (copied verbatim from mesh) → **generated, committed**
 `app/renderer/shell/shellIcons.ts` (currentColor, theme-adaptive; `open.tex`
 and `edit.tex` are copied verbatim from mesh so the family stays visually
-consistent; the home-screen menu buttons consume the same generated icons).
+consistent). The shell toolbar and Home buttons no longer consume it — they
+use the line glyphs (`glyphs.ts` `SHELL_GLYPHS`); the generated file remains
+as the icon sheet's reference output.
 No pdflatex? tectonic + poppler via micromamba is a verified drop-in for the
 `.tex → .svg` steps (see icons/README.md). The
 **app icon** is `icons/tikz-app/kkss.tex` (the colored "split cube": blue CAD

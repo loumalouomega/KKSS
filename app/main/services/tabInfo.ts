@@ -16,9 +16,11 @@ export function tabInfoOf(
   file: string | undefined,
   dirty: boolean | undefined,
   cloud?: { providerLabel: string; name: string },
+  split?: boolean,
 ): ShellTabInfo {
   return {
     id,
+    ...(split ? { split: true } : {}),
     // A staged file keeps its own name — the sanitized local name and the
     // remote one are the same except where the OS forced a substitution.
     fileName: file ? path.basename(file) : null,

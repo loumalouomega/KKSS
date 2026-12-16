@@ -1416,5 +1416,7 @@
   "Import a material preset": "Import a material preset",
   "Material preset imported into the project library: {0}.": "Material preset imported into the project library: {0}.",
   "Choose where to export the material preset": "Choose where to export the material preset",
-  "Material preset exported to {0}.": "Material preset exported to {0}."
+  "Material preset exported to {0}.": "Material preset exported to {0}.",
+  "Split Right": "Split Right",
+  "Close Split View": "Close Split View"
 }

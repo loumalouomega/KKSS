@@ -17,7 +17,7 @@ import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type
 import { convergencePlots } from "../../shared/convergencePlots";
 import { sensitivityBarSvg, type SensitivityResult } from "../../main/services/workflows/sensitivity";
 import { responseSurfaceSvg, type ResponseSurfaceResult } from "../../main/services/workflows/responseSurface";
-import { TOOLBAR_ICONS } from "../shell/shellIcons";
+import { SHELL_GLYPHS } from "../glyphs";
 import type { HomeToWebview, ProjectRootInfo, RecentEntry, RecoveryInfo } from "../../main/ipc";
 
 declare global {
@@ -39,7 +39,7 @@ for (const { action, icon, label, description } of HOME_BUTTONS) {
 
   const glyph = document.createElement("span");
   glyph.className = "menu-btn-icon toolbar-icon";
-  glyph.innerHTML = TOOLBAR_ICONS[icon];
+  glyph.innerHTML = SHELL_GLYPHS[icon];
   const text = document.createElement("span");
   text.className = "menu-btn-text";
   const title = document.createElement("span");
@@ -73,7 +73,7 @@ function renderRecents(entries: RecentEntry[]): void {
 
     const glyph = document.createElement("span");
     glyph.className = "recent-btn-icon toolbar-icon";
-    glyph.innerHTML = TOOLBAR_ICONS[entry.mode === "cad" ? "preMode" : "postMode"];
+    glyph.innerHTML = SHELL_GLYPHS[entry.mode === "cad" ? "preMode" : "postMode"];
     const label = document.createElement("span");
     label.className = "recent-btn-label";
     label.textContent = entry.label;

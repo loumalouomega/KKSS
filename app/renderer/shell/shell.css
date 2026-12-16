@@ -36,8 +36,8 @@ body {
   color: var(--vscode-textLink-foreground);
 }
 
-/* TikZ-generated inline SVG icons (shellIcons.ts) — sized to match the line
-   glyphs beside them, tinted by the surrounding element's color. */
+/* Shell toolbar icons (line glyphs via glyphs.ts SHELL_GLYPHS) — sized to
+   match the panel glyphs beside them, tinted by the element's color. */
 .toolbar-icon {
   display: inline-flex;
 }

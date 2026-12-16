@@ -74,11 +74,10 @@ function looksLikeSidecar(name: string, routable: (path: string) => ProjectMode 
 
 /** The project material library folder (mesh's default extraPath): preset
  *  files there are listed as material rows so the panel can import/export
- *  them, even though they are not openable documents. */
-export const MATERIAL_LIBRARY_PREFIX = ".kratos/materials/";
-export function isMaterialPresetPath(path: string): boolean {
-  return path.startsWith(MATERIAL_LIBRARY_PREFIX) && path.endsWith(".json") && path.length > MATERIAL_LIBRARY_PREFIX.length + ".json".length;
-}
+ *  them, even though they are not openable documents. The predicate itself
+ *  lives in projectPanelCore (renderer-pure); re-exported here with the tree. */
+export { MATERIAL_LIBRARY_PREFIX, isMaterialPresetPath } from "./projectPanelCore";
+import { isMaterialPresetPath } from "./projectPanelCore";
 
 const baseName = (p: string): string => p.split("/").pop() ?? p;
 const dirName = (p: string): string => {

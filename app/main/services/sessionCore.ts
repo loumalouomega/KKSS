@@ -43,6 +43,8 @@ export interface ModeSession {
    *  are none) so an older stored session still parses and `SESSION_VERSION`
    *  stays 1. */
   cloud?: Record<string, SessionCloudRef>;
+  /** The side-by-side pair as document paths `[left, right]`. */
+  split?: [string, string];
 }
 
 /** The screens worth restoring. "editor" is deliberately not among them. */
@@ -102,6 +104,8 @@ export interface ModeSnapshot {
   activeFile: string | undefined;
   /** The cloud origin of any open document that is a staged copy, by path. */
   cloud?: Record<string, SessionCloudRef>;
+  /** The split pair's documents (left, right), when split. */
+  splitFiles?: readonly [string | undefined, string | undefined];
 }
 
 /** Everything modeSnapshotOf needs from the live window, injected. */
@@ -114,6 +118,8 @@ export interface ModeSnapshotSources {
    *  user puts another document into the tab). */
   pendingOf: (tabId: string) => { path: string; ref: SessionCloudRef } | undefined;
   cloudRefFor: (file: string) => SessionCloudRef | undefined;
+  /** The live split pair's tab ids, when split. */
+  splitTabIds?: readonly [string, string] | undefined;
 }
 
 /**
@@ -133,14 +139,19 @@ export function modeSnapshotOf(sources: ModeSnapshotSources): ModeSnapshot {
     const ref = file ? (pendingOf(tabId)?.ref ?? cloudRefFor(file)) : undefined;
     if (file && ref) refs[file] = { provider: ref.provider, accountId: ref.accountId, itemId: ref.itemId, name: ref.name, ...(ref.parentId ? { parentId: ref.parentId } : {}) };
   });
-  return { files, activeFile: activeTabId ? fileOf(activeTabId) : undefined, cloud: refs };
+  const splitFiles = sources.splitTabIds
+    ? [fileOf(sources.splitTabIds[0]), fileOf(sources.splitTabIds[1])] as const
+    : undefined;
+  return { files, activeFile: activeTabId ? fileOf(activeTabId) : undefined, cloud: refs, ...(splitFiles ? { splitFiles } : {}) };
 }
 
-function captureMode({ files, activeFile, cloud }: ModeSnapshot): ModeSession {
+function captureMode({ files, activeFile, cloud, splitFiles }: ModeSnapshot): ModeSession {
   // Blank tabs carry no state worth restoring, and reopening them would just
   // accumulate empty tabs across launches.
   const open = files.filter((f): f is string => !!f).slice(0, SESSION_TAB_CAP);
   const mode: ModeSession = { files: open, activeFile: activeFile && open.includes(activeFile) ? activeFile : null };
+  if (splitFiles?.[0] && splitFiles?.[1] && splitFiles[0] !== splitFiles[1]
+    && open.includes(splitFiles[0]) && open.includes(splitFiles[1])) mode.split = [splitFiles[0], splitFiles[1]];
   // Only refs for documents that are actually kept, and only when there are any.
   const refs = Object.fromEntries(open.flatMap((f) => (cloud?.[f] ? [[f, cloud[f]] as const] : [])));
   if (Object.keys(refs).length) mode.cloud = refs;
@@ -240,6 +251,10 @@ const parseMode = (raw: unknown): ModeSession => {
     : [];
   const active = value.activeFile;
   const mode: ModeSession = { files, activeFile: typeof active === "string" && files.includes(active) ? active : null };
+  const split = value.split;
+  if (Array.isArray(split) && split.length === 2 && split.every((f): f is string => typeof f === "string" && files.includes(f)) && split[0] !== split[1]) {
+    mode.split = [split[0], split[1]];
+  }
   const rawRefs = value.cloud && typeof value.cloud === "object" && !Array.isArray(value.cloud) ? (value.cloud as Record<string, unknown>) : {};
   const refs = Object.fromEntries(files.flatMap((f) => { const ref = parseCloudRef(rawRefs[f]); return ref ? [[f, ref] as const] : []; }));
   if (Object.keys(refs).length) mode.cloud = refs;
@@ -307,6 +322,8 @@ export interface RestoreSlot {
 export interface ModePlan {
   slots: RestoreSlot[];
   activeFile: string | null;
+  /** The saved side-by-side pair, kept only when both documents restored. */
+  split?: [string, string];
 }
 
 export interface RestorePlan {
@@ -341,7 +358,9 @@ export function planRestore(state: SessionState, exists: (fsPath: string) => boo
       else missing += 1;
     }
     const active = mode.activeFile;
-    return { slots, activeFile: active && slots.some((s) => s.path === active) ? active : null };
+    const restored = new Set(slots.map((s) => s.path));
+    return { slots, activeFile: active && restored.has(active) ? active : null,
+      ...(mode.split && restored.has(mode.split[0]) && restored.has(mode.split[1]) ? { split: mode.split } : {}) };
   };
   const cad = plan(state.cad);
   const mesh = plan(state.mesh);

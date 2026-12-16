@@ -748,6 +748,10 @@ export type TabsToHost =
   | { type: "selectTab"; mode: Mode; tabId: string }
   /** Right-clicking a tab — main shows the native tab menu at the cursor. */
   | { type: "tabContextMenu"; mode: Mode; tabId: string }
+  /** Dragging a tab to a new strip position (or Alt+Arrow): move it there. */
+  | { type: "reorderTab"; mode: Mode; tabId: string; toIndex: number }
+  /** The strip's split toggle for a tab: pair it right, or unsplit. */
+  | { type: "toggleSplit"; mode: Mode; tabId: string }
   /** The strip's measured content width (CSS px), so main can size the
    *  overlay view and clear the same width in the webview's menubar. */
   | { type: "tabsWidth"; width: number };
@@ -761,6 +765,8 @@ export interface ShellTabInfo {
    *  marks it, so a path under the cache directory is not mistaken for a file
    *  the user can find in their own folders. */
   cloud?: { provider: string; name: string };
+  /** This tab is one half of the side-by-side split pair. */
+  split?: boolean;
 }
 
 /** Messages sent to the shell toolbar renderer. */
@@ -781,7 +787,7 @@ export type ShellToWebview =
 export type TabsToWebview =
   | { type: "screen"; screen: Screen }
   /** Full resync of one mode's tab strip — sent on open/close/focus/rename. */
-  | { type: "tabs"; mode: Mode; tabs: ShellTabInfo[]; activeTabId: string | undefined };
+  | { type: "tabs"; mode: Mode; tabs: ShellTabInfo[]; activeTabId: string | undefined; splitTabIds?: string[] };
 
 /** Server-owned simulation records; all timestamps are Unix seconds. */
 export interface KratosJob {

@@ -1416,5 +1416,7 @@
   "Import a material preset": "Importar un material predefinido",
   "Material preset imported into the project library: {0}.": "Material predefinido importado a la biblioteca del proyecto: {0}.",
   "Choose where to export the material preset": "Elige dónde exportar el material predefinido",
-  "Material preset exported to {0}.": "Material predefinido exportado a {0}."
+  "Material preset exported to {0}.": "Material predefinido exportado a {0}.",
+  "Split Right": "Dividir a la derecha",
+  "Close Split View": "Cerrar la vista dividida"
 }

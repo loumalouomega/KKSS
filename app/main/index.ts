@@ -889,6 +889,7 @@ function currentSession() {
       return pending ? { path: pending.path, ref: pending.ref } : undefined;
     },
     cloudRefFor: (file) => cloud?.refFor(file),
+    splitTabIds: (mode) => main?.splitPair(mode),
     screen: () => main!.screen(),
     terminalVisible: () => main!.terminalVisible(),
     chatVisible: () => main!.chatVisible(),
@@ -946,7 +947,8 @@ function syncTabs(mode: Mode): void {
     rememberWatcherPath: (tabId, resolved) => docWatcherTabs.set(tabId, resolved),
     watchTab: (tabId, m, resolved) => docWatcher.watchTab(tabId, m, resolved),
     describeOrigin: (file) => cloud?.describe(file),
-    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId }),
+    splitTabIds: (m) => main?.splitPair(m),
+    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId, ...(state.splitTabIds ? { splitTabIds: state.splitTabIds } : {}) }),
     saveSessionSoon: () => saveSessionSoon(),
   }, mode);
 }
@@ -1348,6 +1350,10 @@ function showTabContextMenu(mode: Mode, tabId: string): void {
     },
     { type: "separator" },
     {
+      label: main.splitPair(mode)?.includes(tabId) ? t("Close Split View") : t("Split Right"),
+      click: () => toggleSplitTab(mode, tabId),
+    },
+    {
       label: t("Copy Path"),
       enabled: !!host?.currentFile,
       click: () => { if (host?.currentFile) clipboard.writeText(host.currentFile); },
@@ -1378,6 +1384,23 @@ function selectTab(mode: Mode, tabId: string): void {
     syncSharedLayersFor: (m, id) =>
       maybeSyncSharedLayers(m === "cad" ? cadHosts.get(id)?.currentFile : meshHosts.get(id)?.currentFile),
   }, { mode, tabId });
+}
+
+/** Split toggle from the tab strip/context menu: pair this tab with the
+ *  next one (or a fresh blank tab) on its right, or close the split when it
+ *  already holds this tab. The right pane takes focus. */
+function toggleSplitTab(mode: Mode, tabId: string): void {
+  if (!main || main.win.isDestroyed()) return;
+  if (main.splitPair(mode)?.includes(tabId)) {
+    main.clearSplitTab(mode);
+  } else {
+    const sibling = main.tabs(mode).find(t => t.id !== tabId);
+    const rightId = sibling?.id ?? createTab(mode).id;
+    main.setSplitTab(mode, tabId, rightId);
+    main.setActiveTab(mode, rightId);
+  }
+  syncTabs(mode);
+  saveSessionSoon();
 }
 
 /**
@@ -1734,6 +1757,12 @@ function restoreSession(hasLaunchFile: boolean): boolean {
     rememberPendingCloud: (tabId, entry) => pendingCloudTabs.set(tabId, entry),
     closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
     openPathFor: (mode, tabId, file) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(file),
+    applySplit: (mode, leftPath, rightPath) => {
+      const hosts = mode === "cad" ? cadHosts : meshHosts;
+      const byFile = (file: string) => main!.tabs(mode).find(t => hosts.get(t.id)?.currentFile === file)?.id;
+      const left = byFile(leftPath), right = byFile(rightPath);
+      if (left && right) main!.setSplitTab(mode, left, right);
+    },
     trackIfStaged: (file) => cloud?.trackIfStaged(file),
     setActiveTab: (mode, tabId) => main!.setActiveTab(mode, tabId),
     syncTabs: (mode) => syncTabs(mode),
@@ -2512,6 +2541,13 @@ app.whenReady().then(() => {
       workflowContext: workflows?.context(),
       nextStep: activeNextStep,
       intent: activeNextStep?.intent?.pending ? { studyId: activeNextStep.studyId, pending: activeNextStep.intent.pending, parts: activeNextStep.intent.parts } : undefined,
+      splitView: (() => {
+        const pair = main?.splitPair(main.mode());
+        if (!pair) return undefined;
+        const hosts = main!.mode() === "cad" ? cadHosts : meshHosts;
+        const [l, r] = pair.map(id => hosts.get(id)?.currentFile);
+        return l && r ? `${main!.mode() === "cad" ? "Pre-Processing" : "Post-Processing"}: ${path.basename(l)} beside ${path.basename(r)}` : undefined;
+      })(),
       cad: [...cadHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       mesh: [...meshHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       activeCad: activeCadHost()?.currentFile,
@@ -2852,6 +2888,8 @@ app.whenReady().then(() => {
       newTab: (mode) => newTab(mode),
       closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
       selectTab: (mode, tabId) => selectTab(mode, tabId),
+      reorderTab: (mode, tabId, toIndex) => { main?.reorderTab(mode, tabId, toIndex); syncTabs(mode); },
+      toggleSplit: (mode, tabId) => toggleSplitTab(mode, tabId),
       showTabContextMenu: (mode, tabId) => showTabContextMenu(mode, tabId),
       recordTabsWidth: (width) => {
         lastTabsWidthCss = width;
