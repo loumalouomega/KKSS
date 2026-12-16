@@ -126,7 +126,7 @@ await scenario('home-workflows', async c => {
   await form.locator('[type=submit]').click();
   await form.waitFor({ state: 'hidden' });
   await home.locator('#study-region-refs:enabled').click();
-  await until(async () => /Inlet/.test(await home.locator('#run-review').textContent()), 'region report shown');
+  await until(async () => /Region references/.test(await home.locator('#run-review').textContent()), 'region report shown');
   assert.match(await home.locator('#run-review').textContent(), /✗ Inlet.*not referenced: Inflow/s);
   await home.locator('#study-region-rename:enabled').click();
   await home.locator('#workflow-input-from').fill('Inlet');

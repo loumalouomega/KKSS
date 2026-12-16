@@ -92,7 +92,7 @@ await scenario('chat-hooks', async c => {
 
     // A hook can send a read tool to the user — and only the user can let it run.
     await chat.locator('#input').fill('list-studies'); await chat.locator('#input').press('Enter');
-    await chat.getByText('One of your hooks asked for confirmation before this call. Run it?').waitFor();
+    await chat.locator('.approval-msg', { hasText: 'One of your hooks asked for confirmation before this call. Run it?' }).waitFor();
     await chat.getByText(/Your hook “confirm-studies” asked for confirmation: studies hold client data/).waitFor();
     if (promptShot) await chat.screenshot({ path: promptShot });
     await chat.getByRole('button', { name: 'Allow', exact: true }).click();
