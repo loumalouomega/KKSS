@@ -57,6 +57,11 @@ await scenario('task-states', async (c) => {
 
   const capture = async (name, app, pageName, page) => {
     const shell = await c.page(app, 'shell');
+    // With no window manager (Xvfb in CI) the OS-focused view at launch is an arbitrary race between the
+    // shell, tabs, splitter and content views. Focus the page being captured so the record states the
+    // view the task is about, and the read below still checks that Electron really moved focus there.
+    await app.evaluate(({ webContents }, name) => { webContents.getAllWebContents().find(w => w.getURL().includes(`/renderer/${name}/`))?.focus(); }, pageName);
+    await until(async () => (await app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL() ?? '')).includes(`/renderer/${pageName}/`), `${pageName} focused`, 15_000).catch(() => {});
     const focusedUrl = await app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL() ?? '').catch(() => '');
     const record = {
       name,
