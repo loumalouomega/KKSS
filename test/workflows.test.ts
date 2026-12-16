@@ -900,7 +900,8 @@ describe('shared workflow tools', () => {
         adaptCalls.push(args);
         const outputPath = String(args.outputPath);
         await fs.mkdir(path.dirname(outputPath), { recursive: true });
-        await fs.writeFile(outputPath, `Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart ${adaptedRegion}\nEnd SubModelPart\n`);
+        // Exercise the streaming region check across a full scanner chunk.
+        await fs.writeFile(outputPath, '// mesh\n'.repeat(32768) + `Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart ${adaptedRegion}\nEnd SubModelPart\n`);
         return { structuredContent: {
           outputPath,
           sourceResultHash: await fileRevision(String(args.path)),

@@ -70,9 +70,11 @@ export function listMdpaRegions(text: string): string[] {
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim();
     if (!line.startsWith('Begin') && !line.startsWith('End')) continue;
-    const begin = /^Begin\s+SubModelPart\s+(\S+)/.exec(line);
+    // Match mdpa-core even when a // comment touches the part name.
+    const header = line.split('//', 1)[0];
+    const begin = /^Begin\s+SubModelPart\s+(\S+)/.exec(header);
     if (begin) { stack.push(begin[1]); out.push(stack.join('/')); continue; }
-    if (/^End\s+SubModelPart\b/.test(line)) stack.pop();
+    if (/^End\s+SubModelPart\b/.test(header)) stack.pop();
   }
   return out;
 }

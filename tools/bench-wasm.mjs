@@ -1,0 +1,46 @@
+// Run each workload in a fresh process so maxRSS and cold Wasm loads are independent.
+import { buildSync } from 'esbuild';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
+try {
+  const bundle = join(dir, 'bench.cjs');
+  cpSync('mesh/src/parser/wasm/mdpa-core', join(dir, 'mdpa-core'), { recursive: true });
+  buildSync({
+    entryPoints: ['tools/bench-wasm-worker.ts'], bundle: true, platform: 'node', outfile: bundle,
+  });
+  const rows = [];
+  for (const nodes of [1_000, 100_000, 1_000_000]) {
+    const mesh = join(dir, 'mesh.mdpa');
+    writeFileSync(mesh, 'Begin Nodes\n');
+    for (let start = 1; start <= nodes; start += 10_000) {
+      const count = Math.min(10_000, nodes - start + 1);
+      appendFileSync(mesh, Array.from({ length: count }, (_, i) => `${start+i} ${start+i} 0 0\n`).join(''));
+    }
+    appendFileSync(mesh, 'End Nodes\nBegin SubModelPart A\nBegin SubModelPart B\nEnd SubModelPart\nEnd SubModelPart\n');
+    for (const task of ['regions', 'counts']) {
+      let expected;
+      for (const backend of ['text', 'wasm']) {
+        const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, mesh, task, backend], { encoding: 'utf8' }));
+        if (backend === 'text') expected = result;
+        else assert.deepEqual(result, expected);
+        rows.push({ nodes, task, backend, ...metrics });
+      }
+    }
+  }
+  const log = join(dir, 'convergence.jsonl');
+  const step = { adapter: 'kkss.structural-convergence', version: 2, event: 'step', converged: true, residual: 0.001 };
+  writeFileSync(log, Array.from({ length: 10_000 }, (_, i) => JSON.stringify({ ...step, iteration: i, time: i })).join('\n'));
+  for (const task of ['parse', 'parse+plots']) {
+    const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, 'text'], { encoding: 'utf8' }));
+    assert.equal(result, 10_000);
+    rows.push({ steps: result, task, backend: 'text', ...metrics });
+  }
+  console.table(rows);
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}

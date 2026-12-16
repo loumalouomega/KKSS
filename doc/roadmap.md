@@ -346,15 +346,9 @@ Read the Open Mechanical Simulation Workbench again at `d725c4d` (2026-11-23), t
 
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review).*
 
-56. **Rust compute core shared with the extensions** (**M** for the app half; *needs upstream submodule work*: CAD *Rust core crates compiled to WASM*, mesh item 87).
-    - The upstream crates come first. They are pure Rust compiled to `wasm32-unknown-unknown` with `wasm-bindgen`. The first targets are the MDPA parse and write and the STL/OBJ/PLY readers that both extensions duplicate today. The crates load in the workers that already exist.
-    - The app half:
-      - Stage each crate's output tree beside `out/main.js`, or under `out/cad-runtime/dist/`, following the MMG/meshio++ contract.
-      - Add each crate as a `required` preflight entry in `esbuild.mjs`.
-      - Extend `test/cadMcpRuntime.test.ts` and `test/meshMcpRuntime.test.ts` to run the staged crate.
-      - Record the toolchain pin in `doc/guide/development.md`.
-    - A WASM crate is not a native module, so the node-pty invariant stands. A `napi-rs` addon would breach it and is out of scope.
-    - Closes when the first crate replaces its TypeScript twin in both hosts with byte-identical output on the existing fixtures.
+56. **Rust compute core shared with the extensions** (app integration shipped).
+    - KKSS preflights and stages both upstream Rust/Wasm cores. The pinned submodules supply generated bindings and binaries. No native addon or local Rust build is required.
+    - Run reviews and large MDPA region listings reuse the mesh summary scanner. Fixture comparisons cover counts and nested paths. See the [benchmark instructions](guide/development.md#rust-and-wasm-compute-cores) for speed and memory comparisons.
     - *Chat parity: none* (no tool surface changes).
 57. **Tauri host feasibility probe** (**M** probe, **L+** if admitted; gated on item 73 reporting).
     - Build a throwaway Tauri v2 shell with a Node sidecar that runs the existing shim, `MeshHost`, `CadHost` and `McpHub`. Measure it against this file's invariants:
