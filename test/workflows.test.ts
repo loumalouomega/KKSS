@@ -157,6 +157,27 @@ describe('portable project metadata', () => {
   });
 });
 
+describe('study model assumptions', () => {
+  it('records user assumptions on the study, survives the store, and clears on empty', async () => {
+    const root = await temp();
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Bracket', source: path.join(root, 'beam.step') }) as Study;
+    const result = await invoke('study_assumptions_set', { studyId: study.id, assumptions: ['Contact neglected', '  radiation ignored  '] }) as { userAssumptions: string[] };
+    expect(result.userAssumptions).toEqual(['Contact neglected', 'radiation ignored']);
+    const project = await service.store().read();
+    expect(project!.studies.find(s => s.id === study.id)!.assumptions).toEqual(['Contact neglected', 'radiation ignored']);
+    await expect(invoke('study_assumptions_set', { studyId: study.id, assumptions: [42] })).rejects.toThrow(/array of strings/);
+    const cleared = await invoke('study_assumptions_set', { studyId: study.id, assumptions: [] }) as { userAssumptions: string[] };
+    expect(cleared.userAssumptions).toEqual([]);
+    const after = await service.store().read();
+    expect(after!.studies.find(s => s.id === study.id)!.assumptions).toBeUndefined();
+  });
+});
+
 describe('continue a stopped run from its restart files', () => {
   /** A study with a mesh on disk, a terminal run beside it, and restart files in the run's solve directory. */
   async function continueProject(root: string, options: { labels: number[]; meshMismatch?: boolean; runState?: Run['state'] } = { labels: [1, 2] }) {
@@ -776,6 +797,293 @@ describe('shared workflow tools', () => {
     expect(queued.planRevision).toMatch(/^[a-f0-9]{64}$/);
   });
 
+  it('chains warm-start sweep rows through restart files when mesh reuse is on', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    type Preview = { previewId: string; runCount: number; summary: string[]; variants: { runId: string }[] };
+    const preview = await invoke('queue_parameter_sweep_preview', { studyId: study.id, reuseMesh: true, warmStart: true,
+      parameterPath: 'values.problem.timeStep', values: [0.05, 0.1] }) as Preview;
+    expect(preview.runCount).toBe(2);
+    expect(preview.summary.join('\n')).toMatch(/Warm start/);
+    const queued = await invoke('queue_enqueue', { previewId: preview.previewId }) as { tasks: Task[] };
+    const byRun = (kind: string, runId: string) => queued.tasks.find(t => t.kind === kind && t.runId === runId)!;
+    const [first, second] = preview.variants;
+    const firstGen = byRun('generate', first.runId), secondGen = byRun('generate', second.runId);
+    const firstSolve = byRun('solve', first.runId), secondSolve = byRun('solve', second.runId);
+    const firstState = firstGen.args.caseState as { restart?: { save?: unknown; from?: unknown } };
+    const secondState = secondGen.args.caseState as { restart?: { save?: unknown; from?: { runDirectory: string; label?: number } } };
+    expect(firstState.restart?.save).toEqual({ frequency: 1, controlType: 'step', keep: 1 });
+    expect(firstState.restart?.from).toBeUndefined();
+    expect(secondState.restart?.from).toEqual({ runDirectory: `../../${first.runId}/solve` });
+    expect(secondSolve.args.restartedFrom).toEqual({ runId: first.runId, label: 'latest' });
+    expect(secondGen.dependencies).toContain(firstSolve.id);
+    // Refusals name their reason before anything builds.
+    await expect(invoke('queue_parameter_sweep_preview', { studyId: study.id, reuseMesh: false, warmStart: true,
+      parameterPath: 'values.problem.timeStep', values: [0.05, 0.1] })).rejects.toThrow(/reuse the study mesh byte for byte/);
+  });
+
+  it('previews an adaptive loop as chained solve → adapt → generate → solve cycles across fresh studies', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    type Preview = { previewId: string; runCount: number; cycles: number; summary: string[]; steps: { index: number; studyId: string; runId: string }[]; adapt: Record<string, unknown> };
+    const preview = await invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 3,
+      variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000 }) as Preview;
+    expect(preview.runCount).toBe(3);
+    expect(preview.steps.map(s => s.index)).toEqual([1, 2, 3]);
+    expect(preview.adapt).toMatchObject({ variable: 'DISPLACEMENT', mode: 'error', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000 });
+    expect(preview.summary.join('\n')).toMatch(/up to 3 solve cycle/);
+    expect(preview.summary.join('\n')).toMatch(/Element budget/);
+    expect((await service.store().read())!.studies).toHaveLength(1); // preview persists nothing
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 0, variable: 'V', hMin: 1, hMax: 2 })).rejects.toThrow(/1 to 10/);
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2, variable: 'V', hMin: 2, hMax: 1 })).rejects.toThrow(/at least hMin/);
+    await expect(invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2, variable: 'V', hMin: 1, hMax: 2, targetElements: 9, maxElements: 5 })).rejects.toThrow(/cannot exceed/);
+
+    const queued = await invoke('queue_enqueue', { previewId: preview.previewId }) as { tasks: Task[] };
+    const project = (await service.store().read())!;
+    expect(project.studies).toHaveLength(3);
+    expect(queued.tasks.map(t => t.kind)).toEqual(['generate', 'solve', 'adapt', 'generate', 'solve', 'adapt', 'generate', 'solve']);
+    const [gen1, solve1, adapt2, gen2, solve2, adapt3, gen3] = queued.tasks;
+    expect(adapt2.dependencies).toEqual([solve1.id]);
+    expect(adapt2.args).toMatchObject({ variable: 'DISPLACEMENT', mode: 'error', hMin: 0.001, hMax: 0.01, targetElements: 2000, maxElements: 5000, sourceRunId: solve1.runId, solveTaskId: solve1.id });
+    expect(adapt2.args.output).toBe(`.kkss/runs/${gen2.runId}/input/beam.mdpa`);
+    expect(gen2.dependencies).toEqual([adapt2.id]);
+    expect(gen2.args).toMatchObject({ mesh: adapt2.args.output, meshProducedBy: 'adapt', adaptTaskId: adapt2.id });
+    expect(solve2.args).toMatchObject({ adaptTaskId: adapt2.id });
+    expect(adapt3.dependencies).toEqual([solve2.id]);
+    expect(gen3.dependencies).toEqual([adapt3.id]);
+    const cycle2 = project.studies.find(s => s.id === adapt2.studyId)!;
+    expect(cycle2.parentId).toBe(study.id);
+    expect(cycle2.name).toBe('Beam adaptive 2');
+    expect(gen1.args.meshProducedBy).toBeUndefined();
+  });
+
+  it('dispatches an adapt task on the predecessor result, stops on budget or a lost region, and stamps provenance', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    let adaptedCount = 20;
+    let adaptedRegion = 'Inlet';
+    const adaptCalls: Record<string, unknown>[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name: string, args: Record<string, unknown>) => {
+        if (name === 'mesh__case_validate') return { structuredContent: { ok: true } };
+        if (name !== 'mesh__mesh_adapt') throw new Error(`unexpected ${name}`);
+        adaptCalls.push(args);
+        const outputPath = String(args.outputPath);
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        await fs.writeFile(outputPath, `Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart ${adaptedRegion}\nEnd SubModelPart\n`);
+        return { structuredContent: {
+          outputPath,
+          sourceResultHash: await fileRevision(String(args.path)),
+          elementCounts: { before: 10, after: adaptedCount, target: 20 },
+          metricBounds: { hMin: 0.001, hMax: 0.01, actualMin: 0.002, actualMax: 0.009 },
+          subModelParts: [{ path: adaptedRegion, nodes: 1, elements: adaptedCount, conditions: 0 }],
+          emptyRules: [], summary: `Adapted mesh from 10 to ${adaptedCount} element(s).`,
+        } };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const initialMeshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, initialMeshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(study.meshing);
+    });
+    // The case references Inlet; the adapted mesh must keep it (name-only).
+    await invoke('study_set_settings', { studyId: study.id, caseSettings: { problemtypeId: 'structural', assignments: [{ conditionId: 'c', smpPath: 'Inlet', values: {} }] } });
+    const preview = await invoke('queue_adaptive_preview', { studyId: study.id, reuseMesh: true, cycles: 2,
+      variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01, maxElements: 25 }) as { previewId: string; steps: { runId: string }[] };
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const project = (await service.store().read())!;
+    const adapt = project.queue.tasks.find(t => t.kind === 'adapt')!;
+    const solve1 = project.queue.tasks.find(t => t.id === adapt.dependencies[0])!;
+    const gen2 = project.queue.tasks.find(t => t.kind === 'generate' && t.runId === adapt.runId)!;
+    const solve2 = project.queue.tasks.find(t => t.kind === 'solve' && t.runId === adapt.runId)!;
+    const outputPath = path.join(root, adapt.args.output as string);
+    // The predecessor solve succeeded and attached its result with a revision.
+    const resultPath = path.join(root, solve1.args.runDirectory as string, 'result.vtk');
+    await fs.mkdir(path.dirname(resultPath), { recursive: true });
+    await fs.writeFile(resultPath, 'result-bytes');
+    const resultRef = reference(root, resultPath, await fileRevision(resultPath));
+    await service.store().update(p => {
+      const row = p.queue.tasks.find(t => t.id === solve1.id)!;
+      row.state = 'succeeded';
+      row.receipt = { version: 1, requestId: solve1.id, ownerId: solve1.studyId, state: 'succeeded',
+        artifacts: [{ role: 'result', ownerId: solve1.runId, reference: resultRef }] };
+    });
+    const dispatch = (task: Task) => (service as unknown as { dispatchQueuedTask(t: Task, s: unknown): Promise<Receipt> }).dispatchQueuedTask(task, service.store());
+    const validate = (task: Task) => (service as unknown as { validateQueuedTask(t: Task, s: unknown): Promise<string[]> }).validateQueuedTask(task, service.store());
+
+    // Element budget: 30 > 25 fails the cycle before any solve is started.
+    adaptedCount = 30;
+    expect(await dispatch(adapt)).toMatchObject({ state: 'failed', message: expect.stringMatching(/Element budget reached/) });
+    await fs.rm(outputPath, { force: true });
+    // Region loss at dispatch: the recipe's mesh dropped Inlet.
+    adaptedCount = 20; adaptedRegion = 'Outlet';
+    expect(await dispatch(adapt)).toMatchObject({ state: 'failed', message: expect.stringMatching(/no longer has Inlet/) });
+    // Region loss is also refused at the next generate, before its solve.
+    expect((await validate(gen2)).join('\n')).toMatch(/adapted mesh no longer has Inlet.*matched by name only/);
+    await fs.rm(outputPath, { force: true });
+    // Success: the recipe ran on the receipt result, never on an input mesh.
+    adaptedRegion = 'Inlet';
+    const receipt = await dispatch(adapt);
+    expect(receipt).toMatchObject({ state: 'succeeded', artifacts: [{ role: 'mesh' }] });
+    expect(receipt.detail).toMatchObject({ variable: 'DISPLACEMENT', maxElements: 25, elementCounts: { before: 10, after: 20 }, regionsChecked: ['Inlet'] });
+    const call = adaptCalls[adaptCalls.length - 1];
+    expect(call.path).toBe(resultPath);
+    expect(call.outputPath).toBe(outputPath);
+    expect(call).not.toHaveProperty('maxElements');
+    expect((await validate(gen2)).join('\n')).not.toMatch(/no longer has/);
+
+    // Persisting attaches the adapted mesh to cycle 2's study and stamps the
+    // cycle-2 run with its adaptation provenance.
+    await service.store().update(p => { const row = p.queue.tasks.find(t => t.id === adapt.id)!; row.state = 'succeeded'; row.receipt = receipt; });
+    const persist = (service as unknown as { persistTerminalQueueRuns(s: unknown): Promise<void> }).persistTerminalQueueRuns.bind(service);
+    await persist(service.store());
+    const attached = (await service.store().read())!.studies.find(s => s.id === adapt.studyId)!;
+    expect(attached.mesh?.revision).toBe(await fileRevision(outputPath));
+    const adaptedRef = attached.mesh!;
+    await service.store().update(p => {
+      const row = p.queue.tasks.find(t => t.id === solve2.id)!;
+      row.state = 'succeeded';
+      row.receipt = { version: 1, requestId: solve2.id, ownerId: solve2.studyId, state: 'succeeded',
+        artifacts: [{ role: 'mesh', ownerId: solve2.runId, reference: adaptedRef }] };
+    });
+    await persist(service.store());
+    const run2 = (await service.store().read())!.studies.find(s => s.id === adapt.studyId)!.runs.find(r => r.id === adapt.runId)!;
+    expect(run2.adaptedFrom).toMatchObject({ runId: solve1.runId, taskId: adapt.id, variable: 'DISPLACEMENT', elementCounts: { before: 10, after: 20 } });
+  });
+
+  it('stops an adaptive loop when the stop quantity stops changing within tolerance', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const quantityValues = new Map<string, number>();
+    let adaptCalls = 0, evaluateCalls = 0;
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name: string, args: Record<string, unknown>) => {
+        if (name === 'mesh__case_evaluate_quantity') {
+          evaluateCalls++;
+          const runId = String(args.runId);
+          return { structuredContent: {
+            version: 1, runId,
+            source: { path: String(args.path), revision: await fileRevision(String(args.path)) },
+            evaluation: { time: 0 },
+            quantity: { runId, field: args.field, kind: args.kind, component: args.component,
+              region: args.region ?? 'global', reduction: args.reduction, unit: args.unit,
+              value: quantityValues.get(runId) ?? null, time: 0 },
+          } };
+        }
+        if (name !== 'mesh__mesh_adapt') throw new Error(`unexpected ${name}`);
+        adaptCalls++;
+        const outputPath = String(args.outputPath);
+        await fs.mkdir(path.dirname(outputPath), { recursive: true });
+        await fs.writeFile(outputPath, 'Begin Nodes\n1 0 0 0\nEnd Nodes\n');
+        return { structuredContent: {
+          outputPath,
+          sourceResultHash: await fileRevision(String(args.path)),
+          elementCounts: { before: 10, after: 20 },
+          metricBounds: { hMin: 0.001, hMax: 0.01, actualMin: 0.002, actualMax: 0.009 },
+          subModelParts: [], emptyRules: [], summary: 'Adapted mesh from 10 to 20 element(s).',
+        } };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Beam', source: geometry }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const meshRevision = await fileRevision(meshPath);
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.mesh = reference(root, meshPath, meshRevision);
+      stored.meshSourceRevision = stored.source.revision;
+      stored.meshOptionsRevision = fingerprint(stored.meshing);
+    });
+    const base = { studyId: study.id, reuseMesh: true, cycles: 3, variable: 'DISPLACEMENT', hMin: 0.001, hMax: 0.01 };
+    const stopQuantity = { field: 'DISPLACEMENT', kind: 'Nodal', component: 'magnitude', reduction: 'max', unit: 'mm' };
+    // Refusals name their reason before anything builds.
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity: { ...stopQuantity, unit: undefined }, relativeTolerance: 0.01 })).rejects.toThrow(/unit/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity, tolerance: 1, relativeTolerance: 0.01 })).rejects.toThrow(/exactly one/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity })).rejects.toThrow(/exactly one/);
+    await expect(invoke('queue_adaptive_preview', { ...base, stopQuantity: { ...stopQuantity, reduction: 'bogus' }, tolerance: 1 })).rejects.toThrow(/reduction must be one of/);
+    const preview = await invoke('queue_adaptive_preview', { ...base, stopQuantity, relativeTolerance: 0.01 }) as { previewId: string; stopQuantity: Record<string, unknown>; summary: string[] };
+    expect(preview.stopQuantity).toMatchObject({ field: 'DISPLACEMENT', region: 'global', relativeTolerance: 0.01 });
+    expect(preview.summary.join('\n')).toMatch(/Quantity stop/);
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const dispatched = (task: Task) => (service as unknown as { dispatchQueuedTask(t: Task, s: unknown): Promise<Receipt> }).dispatchQueuedTask(task, service.store());
+    const succeedSolve = async (solve: Task, value: number) => {
+      const resultPath = path.join(root, solve.args.runDirectory as string, 'result.vtk');
+      await fs.mkdir(path.dirname(resultPath), { recursive: true });
+      await fs.writeFile(resultPath, `result-${value}`);
+      quantityValues.set(solve.runId, value);
+      const ref = reference(root, resultPath, await fileRevision(resultPath));
+      await service.store().update(p => {
+        const row = p.queue.tasks.find(t => t.id === solve.id)!;
+        row.state = 'succeeded';
+        row.receipt = { version: 1, requestId: solve.id, ownerId: solve.studyId, state: 'succeeded',
+          artifacts: [{ role: 'result', ownerId: solve.runId, reference: ref }] };
+      });
+    };
+    let project = (await service.store().read())!;
+    const [adapt2, adapt3] = project.queue.tasks.filter(t => t.kind === 'adapt');
+    const solve1 = project.queue.tasks.find(t => t.id === adapt2.dependencies[0])!;
+    expect(adapt2.args.stopQuantity).toMatchObject({ field: 'DISPLACEMENT', relativeTolerance: 0.01 });
+    await succeedSolve(solve1, 10);
+    // First adapt: no predecessor value to compare with — it records its own.
+    const receipt2 = await dispatched(adapt2);
+    expect(receipt2.state).toBe('succeeded');
+    expect(receipt2.detail).toMatchObject({ stopQuantity: { value: 10 } });
+    expect((receipt2.detail as { stopQuantity: Record<string, unknown> }).stopQuantity).not.toHaveProperty('previousValue');
+    expect(evaluateCalls).toBe(1);
+    expect(adaptCalls).toBe(1);
+    await service.store().update(p => { const row = p.queue.tasks.find(t => t.id === adapt2.id)!; row.state = 'succeeded'; row.receipt = receipt2; });
+    // Second adapt: 10 -> 10.05 is within 1% — the loop stops, no adaptation runs.
+    project = (await service.store().read())!;
+    const solve2 = project.queue.tasks.find(t => t.id === adapt3.dependencies[0])!;
+    await succeedSolve(solve2, 10.05);
+    expect(await dispatched(adapt3)).toMatchObject({ state: 'failed', message: expect.stringMatching(/Quantity tolerance reached.*changed from 10 to 10\.05/) });
+    expect(evaluateCalls).toBe(2);
+    expect(adaptCalls).toBe(1); // mesh_adapt was not called for the stopped cycle
+    // A larger change proceeds, with both values recorded in the receipt detail.
+    await succeedSolve(solve2, 12);
+    const receipt3 = await dispatched(adapt3);
+    expect(receipt3.state).toBe('succeeded');
+    expect(receipt3.detail).toMatchObject({ stopQuantity: { value: 12, previousValue: 10 } });
+    expect(adaptCalls).toBe(2);
+  });
+
   it('expands multi-parameter case sweeps as a grid or paired lists, shows the expansion first, and persists nothing', async () => {
     const root = await temp(), geometry = path.join(root, 'beam.step');
     await fs.writeFile(geometry, 'geometry');
@@ -1140,8 +1448,52 @@ describe('shared workflow tools', () => {
     expect(stale.evidence.quantities).toEqual([]);
     expect(stale.evidence.findings.some(finding => finding.message.includes('older result revision'))).toBe(true);
   });
-  it('replays saved quantity definitions on a later run and reports per-definition failures', async () => {
-    const root = await temp(), geometry = path.join(root, 'beam.step'); await fs.writeFile(geometry, 'geometry');
+  it('tabulates one saved monitor across a study\'s runs, with reasons instead of invented values', async () => {
+    const root = await temp(), geometry = path.join(root, 'beam.step');
+    await fs.writeFile(geometry, 'geometry');
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    await fs.writeFile(path.join(root, 'beam.kratosmonitors.json'), JSON.stringify({ monitors: [
+      { id: 'tip', name: 'Tip displacement', source: { type: 'history', variable: 'DISPLACEMENT' } },
+      { id: 'reaction', source: { type: 'history', variable: 'REACTION' } },
+    ] }));
+    const calls: Record<string, unknown>[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name, args) => {
+        expect(name).toBe('mesh__case_run_quantity'); calls.push(args);
+        return { structuredContent: {
+          monitor: 'tip', columns: ['max |u| [m]'], parameterColumns: ['values.load'],
+          rows: [
+            { runDirectory: path.join(root, '.kkss/runs/run-a'), runId: 'run-a', state: 'succeeded', values: [0.004], time: 1, frames: 3, parameters: { 'values.load': 100 } },
+            { runDirectory: path.join(root, '.kkss/runs/run-b'), runId: 'run-b', state: 'running', values: null, frames: 0, parameters: { 'values.load': 200 }, reason: 'The run is running, not finished.' },
+          ],
+          note: 'last frame',
+        } };
+      } });
+    const study: Study = { ...makeStudy(), source: reference(root, geometry, await fileRevision(geometry)),
+      mesh: reference(root, meshPath, await fileRevision(meshPath)), runs: [
+        { id: 'run-a', studyId: 'study-1', sourceRevision: 'x', meshRevision: 'y', settings: null, directory: '.kkss/runs/run-a', state: 'succeeded', artifacts: [] },
+        { id: 'run-b', studyId: 'study-1', sourceRevision: 'x', meshRevision: 'y', settings: null, directory: '.kkss/runs/run-b', state: 'running', artifacts: [] },
+      ] };
+    await service.store().update(p => { p.studies.push(study); p.activeStudyId = study.id; });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(tool => tool.name === `app__${name}`)!.invoke(args);
+    const snapshot = await service.snapshot() as { monitors?: Record<string, { id: string; name: string }[]> };
+    expect(snapshot.monitors?.[study.id]).toEqual([{ id: 'tip', name: 'Tip displacement' }, { id: 'reaction', name: 'reaction' }]);
+    const table = await invoke('run_quantity_table', { studyId: study.id, monitorId: 'tip' }) as string;
+    expect(calls).toHaveLength(1);
+    expect((calls[0].monitor as { id: string }).id).toBe('tip');
+    expect(Array.isArray(calls[0].runs)).toBe(true);
+    expect(table).toContain('# Quantity across runs — monitor "tip"');
+    expect(table).toContain('| values.load |');
+    expect(table).toContain('| 0.004 | 100 | — |');
+    expect(table).toContain('The run is running, not finished.');
+    await expect(invoke('run_quantity_table', { studyId: study.id })).rejects.toThrow(/Pick a saved monitor: tip, reaction/);
+    await expect(invoke('run_quantity_table', { studyId: study.id, monitorId: 'nope' })).rejects.toThrow(/Pick a saved monitor/);
+  });
+
+  it('replays saved quantity definitions on a later run and reports per-definition failures', async () => {    const root = await temp(), geometry = path.join(root, 'beam.step'); await fs.writeFile(geometry, 'geometry');
     const files: Record<string, string> = {};
     for (const id of ['run-a', 'run-b']) { files[id] = path.join(root, '.kkss', 'runs', id, 'result.vtu'); await fs.mkdir(path.dirname(files[id]), { recursive: true }); await fs.writeFile(files[id], `<VTKFile>${id}</VTKFile>`); }
     const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
@@ -1249,5 +1601,127 @@ describe('goal-seek iterates', () => {
     expect(sens.sensitivity[0].effects[0].effect).toBeCloseTo(30, 8);
     expect(sens.responseSurfaces[0].available).toBe(true);
     expect(sens.responseSurfaces[0].rSquared).toBeCloseTo(1, 8);
+  });
+});
+
+describe('report PDF export', () => {
+  /** A project with one study and one terminal run (no artifacts needed:
+   *  the review builds from the run record either way). */
+  async function exportProject(root: string, withPrinter: boolean) {
+    const printed: string[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      ...(withPrinter ? { printHtmlToPdf: async (html: string) => { printed.push(html); return new TextEncoder().encode('%PDF-1.4 fake'); } } : {}) });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Cantilever', source: path.join(root, 'beam.step') }) as Study;
+    const runId = '22222222-3333-4444-5555-666666666666';
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.runs.push({ id: runId, studyId: study.id, sourceRevision: study.source.revision,
+        meshRevision: 'mesh-rev', settings: study.caseSettings, directory: `.kkss/runs/${runId}`, state: 'succeeded', artifacts: [] });
+      return stored;
+    });
+    return { service, invoke, study, runId, printed };
+  }
+
+  it('writes JSON and HTML by default, and a PDF from the same HTML on request', async () => {
+    const root = await temp();
+    const { invoke, study, runId, printed } = await exportProject(root, true);
+    const htmlOnly = await invoke('run_review_export', { studyId: study.id, runId }) as { jsonFile: string; htmlFile: string; pdfFile?: string };
+    expect(htmlOnly.pdfFile).toBeUndefined();
+    expect(await fs.readFile(htmlOnly.htmlFile, 'utf8')).toContain('Run review');
+    const both = await invoke('run_review_export', { studyId: study.id, runId, format: 'pdf' }) as { pdfFile?: string };
+    expect(both.pdfFile).toBe(path.join(root, '.kkss', 'reviews', `${runId}.pdf`));
+    expect(await fs.readFile(both.pdfFile!, 'utf8')).toBe('%PDF-1.4 fake');
+    // The PDF was rendered from the exact HTML on disk.
+    expect(printed).toHaveLength(1);
+    expect(printed[0]).toBe(await fs.readFile(path.join(root, '.kkss', 'reviews', `${runId}.html`), 'utf8'));
+    await expect(invoke('run_review_export', { studyId: study.id, runId, format: 'doc' })).rejects.toThrow(/format must be/);
+  });
+
+  it('refuses a PDF request with no printer, writing nothing', async () => {
+    const root = await temp();
+    const { invoke, study, runId } = await exportProject(root, false);
+    await expect(invoke('run_review_export', { studyId: study.id, runId, format: 'pdf' })).rejects.toThrow(/headless/);
+    await expect(fs.stat(path.join(root, '.kkss', 'reviews', `${runId}.json`))).rejects.toThrow();
+  });
+});
+
+describe('report figures export', () => {
+  /** A project with one study, one terminal run owning a result file, and a
+   *  fake mesh/cad MCP: view_render writes a tiny PNG, render_snapshot
+   *  returns an image block. */
+  async function figuresProject(root: string, supported: boolean) {
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name, args) => {
+        if (name === 'mesh__view_render') {
+          if (!supported) return { structuredContent: { supported: false, reason: 'no Chromium on this host' } };
+          await fs.writeFile(args.outputPath as string, png);
+          return { structuredContent: { supported: true, series: { frame: 2, steps: 3, label: 't=2' }, view: { source: 'sidecar' } } };
+        }
+        if (name === 'cad__render_snapshot') {
+          return { content: [{ type: 'image', data: png.toString('base64'), mimeType: 'image/png' }] } as never;
+        }
+        return { isError: true, content: [{ type: 'text', text: `unexpected ${name}` }] };
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    await fs.writeFile(path.join(root, 'out.vtu'), 'mesh-bytes');
+    const study = await invoke('study_create', { name: 'Cantilever', source: path.join(root, 'beam.step') }) as Study;
+    const runId = '33333333-4444-5555-6666-777777777777';
+    const revision = await fileRevision(path.join(root, 'out.vtu'));
+    await service.store().update(p => {
+      const stored = p.studies.find(s => s.id === study.id)!;
+      stored.runs.push({ id: runId, studyId: study.id, sourceRevision: study.source.revision,
+        meshRevision: revision, settings: study.caseSettings, directory: `.kkss/runs/${runId}`, state: 'succeeded',
+        artifacts: [{ role: 'result', ownerId: runId, reference: { kind: 'project', path: 'out.vtu', revision } }] });
+      return stored;
+    });
+    return { service, invoke, study, runId, revision };
+  }
+
+  it('renders definition figures into the export with revision captions', async () => {
+    const root = await temp();
+    const { invoke, study, runId, revision } = await figuresProject(root, true);
+    const set = await invoke('study_report_definition_set', {
+      studyId: study.id,
+      definition: { figures: [
+        { source: 'mesh', label: 'Stress', field: 'STRESS', component: 'vonMises', frame: 2 },
+        { source: 'cad', label: 'Geom', view: 'iso' },
+      ] },
+    }) as { definition: { figures: unknown[] } };
+    expect(set.definition.figures).toHaveLength(2);
+    const exported = await invoke('run_review_export', { studyId: study.id, runId, figures: true }) as {
+      htmlFile: string; figures: Array<{ label: string; status: string }>;
+    };
+    expect(exported.figures).toEqual([
+      { label: 'Stress', status: 'rendered' },
+      { label: 'Geom', status: 'rendered' },
+    ]);
+    const html = await fs.readFile(exported.htmlFile, 'utf8');
+    expect(html).toContain('data:image/png;base64,');
+    expect(html).toContain('frame 2 of 3');
+    expect(html).toContain(`revision ${revision.slice(0, 12)}`);
+    expect(html).toContain('STRESS/vonMises');
+    // Without figures:true the export is exactly as before (no section).
+    const plain = await invoke('run_review_export', { studyId: study.id, runId }) as { htmlFile: string };
+    expect(await fs.readFile(plain.htmlFile, 'utf8')).not.toContain('<h2>Figures</h2>');
+  });
+
+  it('names the gap when the renderer is unavailable, and still exports', async () => {
+    const root = await temp();
+    const { invoke, study, runId } = await figuresProject(root, false);
+    await invoke('study_report_definition_set', { studyId: study.id, definition: { figures: [{ source: 'mesh', label: 'Stress' }] } });
+    const exported = await invoke('run_review_export', { studyId: study.id, runId, figures: true }) as {
+      htmlFile: string; figures: Array<{ label: string; status: string; reason?: string }>;
+    };
+    expect(exported.figures).toEqual([{ label: 'Stress', status: 'unavailable', reason: 'no Chromium on this host' }]);
+    const html = await fs.readFile(exported.htmlFile, 'utf8');
+    expect(html).toContain('unavailable: no Chromium on this host');
   });
 });

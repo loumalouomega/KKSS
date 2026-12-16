@@ -5,6 +5,7 @@
  *  - mesh: the message table in mesh/CLAUDE.md ("Message protocol")
  */
 import type { SettingCategory, SettingEntry, SettingValue } from "./services/settings/registry";
+import type { ProjectTreeEntry } from "./services/projectTreeCore";
 
 export type Mode = "cad" | "mesh";
 
@@ -117,7 +118,9 @@ export type OutToWebview =
   | { type: "memory"; memory: MemoryWire | null }
   | { type: "cleared"; which: "messages" | "log" }
   /** Switch the panel to this tab (an error arrived, or an action asked to show it). */
-  | { type: "tab"; tab: OutputTab };
+  | { type: "tab"; tab: OutputTab }
+  /** Switch to Messages with the warnings+errors filter on (the shell bell). */
+  | { type: "showWarnings" };
 
 export interface OutputEntryWire {
   id: number;
@@ -560,6 +563,17 @@ export type ChatToWebview =
   | { type: "conversations"; conversations: ChatConversationInfo[]; activeId: string };
 
 /** Static facts sent to the About window once its page has loaded. */
+export interface ShortcutsInit {
+  /** Every accelerator in the built application menu, grouped by top-level menu. */
+  rows: { group: string; label: string; accelerator: string }[];
+  problems: { code: string; id?: string; value?: string; otherId?: string; detail?: string }[];
+  keybindingsPath: string;
+}
+
+export type ShortcutsToHost =
+  | { type: "openKeybindings" }
+  | { type: "close" };
+
 export interface AboutInit {
   version: string;
   author: string;
@@ -606,6 +620,11 @@ export type AboutToWebview = {
   message?: string;
   /** Whether in-app download+install is possible on this install type. */
   canAutoUpdate?: boolean;
+  /** Whether a matching deb/rpm package can be downloaded from About
+   *  instead (state: available; roadmap item 53a). */
+  canDownloadPackage?: boolean;
+  /** What was downloaded and verified (state: downloaded, package path). */
+  packageFile?: string;
 };
 
 /** One CHANGELOG.md release entry, parsed by services/whatsNew.ts. */
@@ -703,6 +722,9 @@ export type ShellToHost =
   | { type: "toggleChat" }
   | { type: "toggleJobs" }
   | { type: "toggleStudy" }
+  | { type: "toggleProject" }
+  /** The shell bell: mark warnings seen and open the Messages tab filtered. */
+  | { type: "bellOpened" }
   | { type: "editCurrentFile" }
   | { type: "openFile" }
   | { type: "setZoom"; factor: number }
@@ -720,6 +742,8 @@ export type TabsToHost =
   | { type: "closeTab"; mode: Mode; tabId: string }
   /** Clicking a tab — focuses it. */
   | { type: "selectTab"; mode: Mode; tabId: string }
+  /** Right-clicking a tab — main shows the native tab menu at the cursor. */
+  | { type: "tabContextMenu"; mode: Mode; tabId: string }
   /** The strip's measured content width (CSS px), so main can size the
    *  overlay view and clear the same width in the webview's menubar. */
   | { type: "tabsWidth"; width: number };
@@ -740,7 +764,7 @@ export type ShellToWebview =
   | { type: "jobs"; active: number; visible: boolean; stale: boolean }
   /** Which toggleable side/bottom panels are showing — the toolbar buttons'
    *  pressed state. Jobs has its own message above because it also carries a count. */
-  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean }
+  | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; project: boolean; bellUnread?: number }
   | { type: "screen"; screen: Screen }
   /** Editor-only — cad/mesh report their per-tab titles via `tabs` instead. */
   | { type: "title"; view: "editor"; fileName: string | null; dirty?: boolean }
@@ -766,10 +790,32 @@ export interface KratosJob {
   finished_at?: number;
   elapsed_seconds?: number;
   progress?: { current_step?: number; current_time?: number };
+  /** Terminal jobs only: whether the case dir holds a kkss-convergence monitor
+   *  record (v1/v2). Server-driven runs never write one — the panel says so
+   *  instead of showing nothing (roadmap item 6). Undefined = not checked. */
+  convergenceRecord?: boolean;
 }
+/** One row of the merged Runs surface (jobsMergeCore.MergedRun on the wire). */
+export interface MergedRunInfo {
+  source: "queue" | "mesh";
+  id: string;
+  label: string;
+  state: string;
+  active: boolean;
+  detail?: string;
+  startedAt?: number;
+  studyId?: string;
+  runId?: string;
+  taskId?: string;
+  meshRunId?: string;
+  actions: Array<"cancel" | "stop" | "review">;
+}
+
 export interface JobsSnapshot {
   type: "state";
   jobs: KratosJob[];
+  /** Queue + mesh-runner runs (the Kratos MCP server's jobs stay in `jobs`). */
+  runs?: MergedRunInfo[];
   loading: boolean;
   stale: boolean;
   error?: string;
@@ -812,9 +858,24 @@ export type StudyToHost =
   | { type: "select"; studyId: string; runId?: string }
   | { type: "open"; studyId: string; stage: "geometry" | "mesh" | "case" | "results"; runId?: string };
 
+/** The Project panel's state: the filtered project tree (services/projectTreeCore). */
+export interface ProjectPanelState {
+  type: "state";
+  hasProject: boolean;
+  truncated?: boolean;
+  entries: ProjectTreeEntry[];
+  /** The selected study documents may be attached to, when one is selected. */
+  activeStudy?: { id: string; name: string };
+}
+export type ProjectToHost =
+  | { type: "projectReady" | "hide" | "refresh" }
+  | { type: "open" | "reveal" | "attach" | "delete"; path: string }
+  | { type: "rename"; path: string; name: string };
+
 export type JobsToHost =
   | { type: "jobsReady" | "refresh" | "hide" | "retryKratos" | "installKratosRuntime" }
-  | { type: "select" | "cancel"; jobId: string };
+  | { type: "select" | "cancel"; jobId: string }
+  | { type: "runAction"; source: "queue" | "mesh"; action: "cancel" | "stop" | "review"; studyId?: string; runId?: string; taskId?: string; meshRunId?: string };
 
 // ---- Settings page (services/settings/settingsWindow.ts) ---------------------
 
@@ -841,7 +902,9 @@ export interface SettingsRowState {
 export type SettingsToWebview =
   | { type: "schema"; categories: readonly SettingCategory[]; entries: SettingEntry[] }
   | { type: "rows"; rows: Record<string, SettingsRowState> }
-  | { type: "error"; id: string; message: string };
+  | { type: "error"; id: string; message: string }
+  /** Command palette jump: scroll this entry into view and focus it. */
+  | { type: "focusEntry"; id: string };
 
 export type SettingsToHost =
   | { type: "settingsReady" }

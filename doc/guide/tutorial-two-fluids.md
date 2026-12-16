@@ -11,6 +11,7 @@ A column of water 1 m wide and 0.8 m tall stands against the left wall of a 4 m 
 | Run | 20 frames, end time 0.5 |
 | Kratos packages | `KratosFluidDynamicsApplication==10.4.3` |
 | Download | [two-fluids case with its verification record](/examples/tutorials/two-fluids.zip) |
+| Open in KKSS | [Open the two-fluids example in KKSS](kkss://open?example=two-fluids) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

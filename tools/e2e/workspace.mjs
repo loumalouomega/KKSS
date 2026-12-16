@@ -32,12 +32,18 @@ await scenario('workspace', async c => {
     // F6 moves shell → tab strip (new region order), then Tab walks its own
     // controls. F6 must be real Electron input: CDP keyboard events bypass
     // main's before-input-event handler (see accessibility.mjs).
-    await app.evaluate(({ webContents }) => {
-      const shellWc = webContents.getAllWebContents().find(w => w.getURL().includes('/renderer/shell/'));
-      shellWc.sendInputEvent({ type: 'keyDown', keyCode: 'F6', modifiers: [] });
-      shellWc.sendInputEvent({ type: 'keyUp', keyCode: 'F6', modifiers: [] });
-    });
-    await until(async () => (await app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()))?.includes('/renderer/tabs/'), 'F6 reaches the tab strip');
+    // Each attempt starts from the shell (headless focus at this point is arbitrary) and presses
+    // F6 once, so a missed or overshooting press is simply repeated from the same starting region.
+    await until(async () => {
+      await app.evaluate(({ webContents }) => {
+        const shellWc = webContents.getAllWebContents().find(w => w.getURL().includes('/renderer/shell/'));
+        shellWc.focus();
+        shellWc.sendInputEvent({ type: 'keyDown', keyCode: 'F6', modifiers: [] });
+        shellWc.sendInputEvent({ type: 'keyUp', keyCode: 'F6', modifiers: [] });
+      });
+      await new Promise(r => setTimeout(r, 600));
+      return (await app.evaluate(({ webContents }) => webContents.getFocusedWebContents()?.getURL()))?.includes('/renderer/tabs/');
+    }, 'F6 reaches the tab strip', 30_000);
     for (let i = 0; i < 10 && !await tabs.evaluate(() => document.activeElement?.matches('.tab-new')); i++) await tabs.keyboard.press('Tab');
     assert.equal(await tabs.evaluate(() => document.activeElement?.matches('.tab-new')), true, 'new-tab control is in the keyboard order');
     await tabs.keyboard.press('Enter'); await until(async () => await tabs.locator('.tab').count() === 2, 'new tab');
@@ -55,13 +61,22 @@ await scenario('workspace', async c => {
   }
   // An unroutable drop is answered with the suffix and a way to the supported-formats page.
   const unsupported = path.join(c.dir, 'notes.txt'); fs.writeFileSync(unsupported, 'not a model\n');
-  const view = await c.page(app, 'mesh');
-  await view.evaluate(() => { const input = document.createElement('input'); input.type = 'file'; input.id = 'e2e-unsupported-drop'; input.hidden = true; document.body.append(input); });
-  await view.locator('#e2e-unsupported-drop').setInputFiles(unsupported);
-  await view.evaluate(() => {
-    const dataTransfer = new DataTransfer(); dataTransfer.items.add(document.getElementById('e2e-unsupported-drop').files[0]);
-    window.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
-  });
+  // The mesh view may still be (re)loading after the tab churn above, which destroys its execution
+  // context mid-evaluate; the whole inject-and-drop sequence is retried against a fresh page handle.
+  let dropped = false;
+  await until(async () => {
+    try {
+      const view = await c.page(app, 'mesh');
+      await view.evaluate(() => { document.getElementById('e2e-unsupported-drop')?.remove(); const input = document.createElement('input'); input.type = 'file'; input.id = 'e2e-unsupported-drop'; input.hidden = true; document.body.append(input); });
+      await view.locator('#e2e-unsupported-drop').setInputFiles(unsupported);
+      await view.evaluate(() => {
+        const dataTransfer = new DataTransfer(); dataTransfer.items.add(document.getElementById('e2e-unsupported-drop').files[0]);
+        window.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }));
+      });
+      dropped = true;
+    } catch { /* navigation in flight: try again */ }
+    return dropped;
+  }, 'unsupported file dropped');
   const note = shell.locator('.toast.warning').filter({ hasText: '.txt' });
   await note.waitFor();
   assert.match(await note.textContent(), /notes\.txt/);

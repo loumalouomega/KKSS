@@ -71,6 +71,16 @@ const required = [
   // TypeScript when absent, but KKSS always stages it (like out/mdpa-core/).
   ["cad/dist/cad-core/cad_core.js", "npm run build --prefix cad"],
   ["cad/dist/cad-core/cad_core_bg.wasm", "npm run build --prefix cad"],
+  // cad 4.0.0's constrained-sketch solver (sketchSolver.ts, FreeCAD's PlaneGCS
+  // via @salusoft89/planegcs, LGPL-2.0-or-later). cad stages the package into
+  // dist/planegcs/ itself (scripts/runtimeAssets.mjs) and resolves it through
+  // runtimePackage.ts: `<bundle dir>/planegcs` then two levels up. One landing
+  // place serves both workers — out/planegcs/ is `<bundle dir>/planegcs` for
+  // the compute worker (__dirname = out/) and the two-levels-up candidate for
+  // the MCP kernel worker at out/cad-runtime/dist/. Absent, every sketch solve
+  // reports "was not found" while tools/list still succeeds.
+  ["cad/dist/planegcs/dist/index.js", "npm run build --prefix cad"],
+  ["cad/dist/planegcs/dist/planegcs_dist/planegcs.wasm", "npm run build --prefix cad"],
   // cad 3.11.0's MMG remeshing kernel (mmgService.ts getMmg joins
   // extensionPath/dist/mmg-core.wasm) — built by cad's own esbuild copy.
   ["cad/dist/mmg-core.wasm", "npm run build --prefix cad"],
@@ -120,6 +130,14 @@ const required = [
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
   ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
   ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
+  // mesh's Python problemtype runtime (pyRuntime.ts resolves
+  // `<__dirname>/pyodide/pyodide.js`, ~13 MB, plus the authoring API module
+  // at `<__dirname>/problemtypes/kratos_problemtype.py`). __dirname is out/
+  // for both main.js and mcpServer.js, so one staged pair serves the
+  // interactive problemtype discovery and the MCP catalog scan. Absent,
+  // every .py problemtype fails to load while .js ones still work.
+  ["mesh/dist/pyodide/pyodide.js", "npm run package --prefix mesh"],
+  ["mesh/dist/problemtypes/kratos_problemtype.py", "npm run package --prefix mesh"],
   // mesh 5.45.0 also runs that core in the webview: the --target web .wasm is
   // fetched from `data-mdpa-core-base` (rendererPage.ts). The glue is bundled
   // into webview.js, so only the binary is staged.
@@ -270,6 +288,7 @@ const preloadConfig = {
     "app/preload/pickerPreload.ts",
     "app/preload/homePreload.ts",
     "app/preload/aboutPreload.ts",
+    "app/preload/shortcutsPreload.ts",
     "app/preload/whatsNewPreload.ts",
     "app/preload/licensePreload.ts",
     "app/preload/terminalPreload.ts",
@@ -277,6 +296,8 @@ const preloadConfig = {
     "app/preload/chatPreload.ts",
     "app/preload/jobsPreload.ts",
     "app/preload/studyPreload.ts",
+    "app/preload/projectPreload.ts",
+    "app/preload/splitterPreload.ts",
     "app/preload/settingsPreload.ts",
   ],
   bundle: true,
@@ -297,6 +318,7 @@ const shellRendererConfig = {
     "app/renderer/picker/picker.ts",
     "app/renderer/home/home.ts",
     "app/renderer/about/about.ts",
+    "app/renderer/shortcuts/shortcuts.ts",
     "app/renderer/whatsnew/whatsnew.ts",
     "app/renderer/license/license.ts",
     "app/renderer/terminal/terminal.ts",
@@ -304,6 +326,8 @@ const shellRendererConfig = {
     "app/renderer/chat/chat.ts",
     "app/renderer/jobs/jobs.ts",
     "app/renderer/study/study.ts",
+    "app/renderer/project/project.ts",
+    "app/renderer/splitter/splitter.ts",
     "app/renderer/settings/settings.ts",
   ],
   bundle: true,
@@ -466,6 +490,8 @@ async function copyArtifacts() {
     ["app/renderer/home/home.css", out("renderer/home/home.css")],
     ["app/renderer/about/about.html", out("renderer/about/about.html")],
     ["app/renderer/about/about.css", out("renderer/about/about.css")],
+    ["app/renderer/shortcuts/shortcuts.html", out("renderer/shortcuts/shortcuts.html")],
+    ["app/renderer/shortcuts/shortcuts.css", out("renderer/shortcuts/shortcuts.css")],
     ["app/renderer/whatsnew/whatsnew.html", out("renderer/whatsnew/whatsnew.html")],
     ["app/renderer/whatsnew/whatsnew.css", out("renderer/whatsnew/whatsnew.css")],
     ["app/renderer/license/license.html", out("renderer/license/license.html")],
@@ -484,6 +510,10 @@ async function copyArtifacts() {
     ["app/renderer/jobs/jobs.css", out("renderer/jobs/jobs.css")],
     ["app/renderer/study/index.html", out("renderer/study/index.html")],
     ["app/renderer/study/study.css", out("renderer/study/study.css")],
+    ["app/renderer/project/index.html", out("renderer/project/index.html")],
+    ["app/renderer/project/project.css", out("renderer/project/project.css")],
+    ["app/renderer/splitter/index.html", out("renderer/splitter/index.html")],
+    ["app/renderer/splitter/splitter.css", out("renderer/splitter/splitter.css")],
     ["app/renderer/chat/index.html", out("renderer/chat/index.html")],
     ["app/renderer/settings/index.html", out("renderer/settings/index.html")],
     ["app/renderer/settings/settings.css", out("renderer/settings/settings.css")],
@@ -521,6 +551,14 @@ async function copyArtifacts() {
   // upstream (TypeScript stays the fallback), but KKSS always stages it and
   // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
   fs.cpSync(path.join(__dirname, "mesh/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
+  // mesh's Pyodide runtime + problemtype authoring API (pyRuntime.ts): another
+  // verbatim tree beside out/main.js and out/mcpServer.js (both bundles share
+  // __dirname = out/). The pyodide package ships no LICENSE file (its
+  // package.json license field is MPL-2.0), so the standard MPL-2.0 text is
+  // staged beside it from mesh's own tree.
+  fs.cpSync(path.join(__dirname, "mesh/dist/pyodide"), out("pyodide"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh/dist/problemtypes"), out("problemtypes"), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "mesh/node_modules/mediabunny/LICENSE"), out("pyodide/LICENSE"));
   // float-tetwild-wasm, cad's fourth WASM kernel. Since cad 3.6.0 the
   // submodule's own build stages it into dist/ftetwild (scripts/runtimeAssets.mjs
   // is also what its .vsix checker verifies), so KKSS copies cad's staged tree
@@ -535,6 +573,16 @@ async function copyArtifacts() {
   fs.cpSync(path.join(__dirname, "cad/node_modules/@loumalouomega/mmg-wasm/dist"), out("mmg/dist"), {
     recursive: true,
   });
+  // cad 4.0.0's constrained-sketch solver (@salusoft89/planegcs,
+  // LGPL-2.0-or-later): the package's own staged tree plus its licence text.
+  // One landing place serves the compute worker (out/planegcs/ beside
+  // out/cadCompute.worker.js) and the MCP kernel worker (the two-levels-up
+  // candidate from out/cad-runtime/dist/), exactly like MMG above.
+  fs.cpSync(path.join(__dirname, "cad/dist/planegcs"), out("planegcs"), { recursive: true });
+  fs.copyFileSync(
+    path.join(__dirname, "cad/node_modules/@salusoft89/planegcs/LICENSE"),
+    out("planegcs/LICENSE")
+  );
   // cad 3.26.0's OpenSCAD WASM port — same staged-tree pattern as MMG above.
   // The binary ships ONCE at out/cad-runtime/dist/openscad-core.wasm (copied
   // below; scadWasmService passes it explicitly as `wasmBinary`), so the

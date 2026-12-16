@@ -49,6 +49,19 @@ export function kratosInstallProblem(): string | undefined {
  * server, or undefined to run it here. An invalid value is ignored rather than
  * passed to ssh, where a leading `-` would be read as an option.
  */
+export function schedulerConfig(): import("../workflows/schedulerRunner").SchedulerConfig | undefined {
+  const kind = read<string>("remote.scheduler");
+  if (kind !== "slurm" && kind !== "pbs") return undefined;
+  const clean = (v: string): string | undefined => { const t = v.trim(); return t || undefined; };
+  return {
+    kind,
+    partition: clean(read<string>("remote.schedulerPartition")),
+    account: clean(read<string>("remote.schedulerAccount")),
+    walltime: clean(read<string>("remote.schedulerWalltime")),
+    extraDirectives: clean(read<string>("remote.schedulerDirectives")),
+  };
+}
+
 export function kratosRemoteHost(): string | undefined {
   const host = read<string>("remote.kratosHost").trim();
   return host && isValidHost(host) ? host : undefined;

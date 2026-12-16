@@ -1,0 +1,27 @@
+/* Panel splitters (roadmap item 13): a 6px hit strip on a panel seam.
+ * The visible line is the panel's own border colour; hover/focus fills the
+ * strip with the list hover colour so the grab target is discoverable. */
+* { box-sizing: border-box; }
+
+html, body { height: 100%; margin: 0; overflow: hidden; background: transparent; }
+
+#splitter {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  outline: none;
+}
+
+#splitter.horizontal {
+  cursor: ns-resize;
+  border-top: 1px solid var(--vscode-panel-border);
+}
+
+#splitter.vertical {
+  cursor: ew-resize;
+  border-left: 1px solid var(--vscode-panel-border);
+}
+
+#splitter:hover, #splitter:focus-visible {
+  background: var(--vscode-list-hoverBackground);
+}

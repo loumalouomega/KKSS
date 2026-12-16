@@ -27,6 +27,7 @@
   --ui-r-md: 8px;   /* cards: menus, toasts, panels */
   --ui-r-lg: 12px;
   --ui-r-pill: 999px;
+  --ui-r-base: 6px;   /* between sm and md (licence/about cards) */
 
   --ui-s-0: 2px;
   --ui-s-1: 4px;
@@ -48,6 +49,11 @@
   --ui-fs-md: 12px;
   --ui-fs-lg: 13px;
   --ui-fs-xl: 14px;
+  --ui-fs-title-sm: 16px;   /* page titles: What's New */
+  --ui-fs-title: 18px;      /* page titles: About, Licence */
+  --ui-fs-display: 28px;    /* Home's wordmark */
+  --ui-spin: 0.9s;          /* shared spinner period */
+  --ui-spin-tool: 1.2s;     /* chat tool-status period (slower, calmer) */
   --ui-lh: 1.45;
   --ui-track-caps: 0.06em;
 
@@ -284,6 +290,16 @@ textarea {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* Title-row variant (jobs/study/project panels): the header is a fixed title
+   row, not a flex participant, and its h1 sits at the header's own size. */
+.section-header.title-row {
+  flex: none;
+  flex-wrap: wrap;
+}
+.section-header.title-row h1 {
+  margin: 0;
+  font-size: inherit;
+}
 /* The 22px tile behind a header glyph. */
 .panel-icon {
   display: inline-flex;
@@ -387,6 +403,12 @@ textarea {
 .toast.error {
   border-color: var(--vscode-errorForeground);
 }
+/* Buttons inside a toast are compact (the toast is a one-line chip). */
+.toast .btn {
+  height: 20px;
+  padding: 0 var(--ui-s-2);
+  font-size: var(--ui-fs-sm);
+}
 
 /* The one animation the chrome has. */
 .spinner {
@@ -397,7 +419,7 @@ textarea {
   border: 2px solid var(--vscode-progressBar-background);
   border-top-color: transparent;
   border-radius: 50%;
-  animation: kkss-spin 0.9s linear infinite;
+  animation: kkss-spin var(--ui-spin) linear infinite;
 }
 @keyframes kkss-spin {
   to {

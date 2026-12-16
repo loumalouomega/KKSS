@@ -58,6 +58,140 @@ try {
         console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
         continue; // the wizard wrote its own mesh and case; the shared path below does not apply.
       }
+      if (c.adaptiveBracket) {
+        // Adaptive-refinement study: coarse solve, then two mesh_adapt cycles.
+        // Each adaptation reads the cycle's CASE mesh enriched with the result
+        // displacement (nearest-node copy): adapting the bare result file
+        // would drop every SubModelPart the next case generation needs.
+        inventory = await mcp.call('cad__load_model', { path: geometry });
+        const solids = inventory.solids ?? [];
+        if (solids.length !== 1) throw Error(`Adaptive bracket needs one solid, found ${solids.length}`);
+        const support = [], loadFace = [];
+        for (const fid of solids[0].faceIds ?? []) {
+          const info = await mcp.call('cad__inspect', { path: geometry, entityId: fid });
+          const [x, y] = info.center ?? [];
+          if (Math.abs(y) < 1e-6) support.push(fid);
+          else if (Math.abs(x - 90) < 1e-6) loadFace.push(fid);
+        }
+        if (support.length !== 1 || loadFace.length !== 1) throw Error(`Unexpected bracket faces (support ${support}, load ${loadFace})`);
+        const bracketParts = [
+          { name: 'Solid', volumes: [solids[0].id] },
+          { name: 'Support', surfaces: support },
+          { name: 'Load', surfaces: loadFace },
+        ];
+        for (const part of bracketParts) await mcp.call('cad__set_part', { path: geometry, ...part });
+        await mcp.call('cad__set_mesh_options', { path: geometry, options: c.options });
+        const readVtk = async (file) => {
+          const lines = (await fs.readFile(file, 'utf8')).split('\n');
+          const pi = lines.findIndex(l => l.startsWith('POINTS'));
+          const n = Number(lines[pi].split(/\s+/)[1]);
+          const floatsFrom = (start, count) => {
+            const out = [];
+            for (let i = start; i < lines.length && out.length < count; i++) for (const t of lines[i].split(/\s+/)) { if (!t) continue; const v = Number(t); if (Number.isFinite(v)) out.push(v); }
+            return out;
+          };
+          const pvals = floatsFrom(pi + 1, 3 * n);
+          const points = Array.from({ length: n }, (_, i) => pvals.slice(3 * i, 3 * i + 3));
+          const field = (name) => {
+            const fi = lines.findIndex(l => l.split(/\s+/)[0] === name);
+            if (fi < 0) return [];
+            const comps = Number(lines[fi].split(/\s+/)[1]);
+            const vals = floatsFrom(fi + 1, comps * n);
+            return Array.from({ length: n }, (_, i) => vals.slice(comps * i, comps * i + comps));
+          };
+          return { points, displacement: field('DISPLACEMENT'), vonMises: field('VON_MISES_STRESS') };
+        };
+        const cornerElementSizeMm = async (mdpaFile) => {
+          const text = await fs.readFile(mdpaFile, 'utf8');
+          const nodes = new Map();
+          let inNodes = false;
+          for (const line of text.split('\n')) {
+            const s = line.trim();
+            if (s.startsWith('Begin Nodes')) { inNodes = true; continue; }
+            if (s.startsWith('End Nodes')) { inNodes = false; continue; }
+            if (inNodes && s) { const q = s.split(/\s+/); if (q.length >= 4) nodes.set(Number(q[0]), [Number(q[1]), Number(q[2]), Number(q[3])]); }
+          }
+          const corner = c.cornerMm.map(v => v / 1000);
+          let best = Infinity;
+          for (const m of text.matchAll(/Begin Elements \S+\n([\s\S]*?)\nEnd Elements/g)) {
+            for (const line of m[1].split('\n')) {
+              const q = line.trim().split(/\s+/);
+              if (q.length < 6) continue;
+              const conn = q.slice(2, 6).map(Number);
+              const pts = conn.map(id => nodes.get(id));
+              if (pts.some(p => !p)) continue;
+              if (!pts.some(p => Math.hypot(p[0] - corner[0], p[1] - corner[1], p[2] - corner[2]) < 0.012)) continue;
+              for (let a = 0; a < 4; a++) for (let b = a + 1; b < 4; b++) best = Math.min(best, Math.hypot(pts[a][0] - pts[b][0], pts[a][1] - pts[b][1], pts[a][2] - pts[b][2]));
+            }
+          }
+          return best * 1000;
+        };
+        const described = await mcp.call('mesh__problemtype_describe', { problemtype: c.problemtype });
+        const state = described.defaultState;
+        Object.assign(state.values.problem, c.problem);
+        state.assignments = c.assignments;
+        state.materials = c.materials;
+        let meshRel = 'mesh.mdpa';
+        await mcp.call('cad__export_mesh', { path: geometry, outputPath: path.join(dir, meshRel), format: 'mdpaElements', unit: 'm', options: c.options });
+        const cycles = [];
+        for (let i = 0; i < 3; i++) {
+          const meshPath = path.join(dir, meshRel);
+          await mcp.call('mesh__case_write_state', { meshPath, state });
+          await mcp.call('mesh__case_generate', { meshPath });
+          const preflight = await mcp.call('mesh__case_validate', { meshPath }).catch(e => ({ ok: false, issues: [String(e.message ?? e)] }));
+          if (!preflight.ok) throw Error(`cycle ${i} preflight refused: ${(preflight.issues ?? []).join('; ')}`);
+          const { stdout, stderr } = await exec(python, ['MainKratos.py'], { cwd: dir, env: { ...process.env, OMP_NUM_THREADS: '2' }, timeout: c.timeout ?? 180000, maxBuffer: 16 * 1024 * 1024 });
+          await fs.writeFile(path.join(dir, `solver-cycle${i}.log`), stdout + stderr);
+          const vtkFiles = (await fs.readdir(path.join(dir, 'vtk_output'))).filter(f => f.endsWith('.vtk')).sort();
+          const vtk = await readVtk(path.join(dir, 'vtk_output', vtkFiles[vtkFiles.length - 1]));
+          await fs.rm(path.join(dir, `vtk_output_cycle${i}`), { recursive: true, force: true });
+          await fs.rename(path.join(dir, 'vtk_output'), path.join(dir, `vtk_output_cycle${i}`));
+          let tipMm = 0;
+          vtk.points.forEach((p, k) => { if (p[0] > 0.085) tipMm = Math.max(tipMm, Math.abs(vtk.displacement[k]?.[1] ?? 0) * 1000); });
+          const metrics = {
+            cycle: i, mesh: meshRel,
+            tipDeflectionMm: tipMm,
+            maxVonMisesPa: Math.max(0, ...vtk.vonMises.map(v => v[0] ?? 0)),
+            cornerElementSizeMm: await cornerElementSizeMm(meshPath),
+          };
+          cycles.push(metrics);
+          console.log(`${c.id}: cycle ${i} tip ${tipMm.toFixed(4)} mm, corner h ${metrics.cornerElementSizeMm.toFixed(2)} mm`);
+          if (i === 2) break;
+          // Enrich the cycle's mesh with the result displacement, then adapt it.
+          // (The input mesh itself: generation writes a _case copy only when
+          // discrete emission needs one, and either copy carries the parts.)
+          const caseText = await fs.readFile(meshPath, 'utf8');
+          let block = '\nBegin NodalData DISPLACEMENT\n';
+          for (const row of caseText.match(/^(\d+) ([-\d.e+]+) ([-\d.e+]+) ([-\d.e+]+)$/gm) ?? []) {
+            const [, id, x, y, z] = row.match(/^(\d+) ([-\d.e+]+) ([-\d.e+]+) ([-\d.e+]+)$/);
+            let best = -1, bd = Infinity;
+            vtk.points.forEach((p, k) => { const d = (p[0] - Number(x)) ** 2 + (p[1] - Number(y)) ** 2 + (p[2] - Number(z)) ** 2; if (d < bd) { bd = d; best = k; } });
+            if (best < 0 || bd > 1e-8) throw Error(`no result node matches case node ${id}`);
+            block += `${id} 0 (${vtk.displacement[best][0]},${vtk.displacement[best][1]},${vtk.displacement[best][2]})\n`;
+          }
+          block += 'End NodalData\n';
+          const enrichedPath = path.join(dir, `mesh_enriched${i}.mdpa`);
+          await fs.writeFile(enrichedPath, caseText + block);
+          const nextRel = `mesh_adapted${i + 1}.mdpa`;
+          const adapted = await mcp.call('mesh__mesh_adapt', {
+            path: enrichedPath, outputPath: path.join(dir, nextRel), variable: 'DISPLACEMENT', mode: 'error',
+            hMin: c.adapt.hMin, hMax: c.adapt.hMax, targetElements: c.adapt.targets[i],
+          });
+          metrics.adaptedTo = { mesh: nextRel, elementCounts: adapted.elementCounts, summary: adapted.summary };
+          meshRel = nextRel;
+        }
+        // The final cycle's results are the case results verify.py reads.
+        await fs.cp(path.join(dir, 'vtk_output_cycle2'), path.join(dir, 'vtk_output'), { recursive: true });
+        await fs.writeFile(path.join(dir, 'recipe.json'), JSON.stringify({ ...c, parts: bracketParts, cycles, exportUnit: 'm', inventory }, null, 2));
+        console.log(`${c.id}: generated; verifying`);
+        const verification = await exec(python, [path.join(root, 'tools/tutorials/verify.py'), c.id, dir], { maxBuffer: 1024 * 1024 });
+        const report = JSON.parse(verification.stdout);
+        const inputs = {};
+        for (const name of await fs.readdir(dir)) if (/\.(mdpa|json|py|stp|brep|svg)$/.test(name) && !name.includes('preparation') && name !== 'recipe.json') inputs[name] = createHash('sha256').update(await fs.readFile(path.join(dir, name))).digest('hex');
+        await fs.writeFile(path.join(dir, 'verification.json'), JSON.stringify({ ...report, inputs }, null, 2) + '\n');
+        console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
+        continue;
+      }
       if (c.coupled3d) {
         // Two touching boxes sharing the y = 0 face: the fluid channel above,
         // the structure slab below. Faces are classified by outward normal and
@@ -159,6 +293,130 @@ try {
           { name: 'Walls', lines: walls }, { name: 'Slip', lines: slip }, { name: 'Fixed', lines: fixed },
           { name: 'Interface', lines: iface, meshGrading: { sizeAtWall: 2, sizeFar: 30, distNear: 12, distFar: 150 } },
         ];
+      } else if (c.bimetal) {
+        // Two stacked boxes: classify solids by centre height (lower = steel,
+        // upper = aluminium) and collect the x=0 faces of both as the clamp.
+        const layerMm = c.bimetalDims.layerMm;
+        const solids = inventory.solids ?? [];
+        if (solids.length !== 2) throw Error(`Bimetal strip needs two solids, found ${solids.length}`);
+        const at = (v, target) => Math.abs(v - target) < 1e-6;
+        let steel = null, alu = null;
+        const fixed = [];
+        for (const s of solids) {
+          for (const id of s.faceIds ?? []) {
+            const info = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+            if (at(info.center[0], 0)) fixed.push(id);
+            if (at(info.center[1], -layerMm / 2)) steel = s.id;
+            if (at(info.center[1], layerMm / 2)) alu = s.id;
+          }
+        }
+        if (!steel || !alu || fixed.length !== 2) throw Error(`Unexpected bimetal topology (steel=${steel}, alu=${alu}, fixed=${fixed.length})`);
+        parts = [
+          { name: 'Steel', volumes: [steel] },
+          { name: 'Alu', volumes: [alu] },
+          { name: 'Fixed', surfaces: fixed },
+        ];
+      } else if (c.plateHole) {
+        // Quarter plate with a corner hole: classify every outline edge by its
+        // centre. Symmetry edges (x=0 above the hole, y=0 right of it), the
+        // loaded edge (x = W/2), the free top edge and the hole arc.
+        const { widthMm: W, heightMm: H, radiusMm: R } = c.plateHole;
+        const edgeCount = c.ops[0].points.length;
+        const at = (v, target) => Math.abs(v - target) < 1e-6;
+        const symLeft = [], symBottom = [], load = [], hole = [];
+        for (let n = 0; n < edgeCount; n++) {
+          const id = `edge-${n}`;
+          const { center: [x, y] } = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          if (at(x, 0) && y > R) symLeft.push(id);
+          else if (at(y, 0) && x > R) symBottom.push(id);
+          else if (at(x, W)) load.push(id);
+          else if (at(y, H)) { /* free top edge: no part */ }
+          else if (Math.abs(Math.hypot(x, y) - R) < 1.0) hole.push(id);
+          else throw Error(`unclassified plate-hole edge ${id} at [${x}, ${y}, 0]`);
+        }
+        if (symLeft.length !== 1 || symBottom.length !== 1 || load.length !== 1 || hole.length !== c.plateHole.arcSegments)
+          throw Error(`Unexpected plate-hole topology (${[symLeft, symBottom, load, hole].map(a => a.length)})`);
+        parts = [
+          { name: 'Domain', surfaces: ['face-0'] },
+          { name: 'SymLeft', lines: symLeft },
+          { name: 'SymBottom', lines: symBottom },
+          { name: 'Load', lines: load },
+          { name: 'Hole', lines: hole, meshSize: 0.5 },
+        ];
+      } else if (c.cht) {
+        // Two stacked boxes: air channel over a heated solid slab. Classify
+        // faces by centre (fluid inlet/outlet/interface/walls, solid
+        // interface/base); the two interface faces share one Part name and
+        // the generator splits it per domain.
+        const { widthMm: W, fluidHeightMm: Hf, solidHeightMm: Hs } = c.cht;
+        const chtSolids = inventory.solids ?? [];
+        if (chtSolids.length !== 2) throw Error(`CHT needs two solids, found ${chtSolids.length}`);
+        const at = (v, t) => Math.abs(v - t) < 1e-6;
+        const faces = [];
+        for (const s of chtSolids) for (const id of s.faceIds ?? []) {
+          const info = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          faces.push({ id, solid: s.id, center: info.center });
+        }
+        const fluidSolid = chtSolids.find(s => faces.some(f => f.solid === s.id && at(f.center[1], Hf)))?.id;
+        const solidSolid = chtSolids.find(s => s.id !== fluidSolid)?.id;
+        const inlet = [], outlet = [], walls = [], base = [];
+        let fluidInterface = null, solidInterface = null;
+        for (const f of faces) {
+          const [x, y] = f.center;
+          if (f.solid === fluidSolid) {
+            if (at(x, 0)) inlet.push(f.id);
+            else if (at(x, W)) outlet.push(f.id);
+            else if (at(y, 0)) fluidInterface = f.id;
+            else walls.push(f.id);
+          } else {
+            if (at(y, 0)) solidInterface = f.id;
+            else if (at(y, -Hs)) base.push(f.id);
+          }
+        }
+        if (!fluidSolid || !solidSolid || !fluidInterface || !solidInterface || inlet.length !== 1 || outlet.length !== 1 || base.length !== 1)
+          throw Error('Unexpected CHT boundary topology');
+        parts = [
+          { name: 'Fluid', volumes: [fluidSolid] },
+          { name: 'Solid', volumes: [solidSolid] },
+          { name: 'Inlet', surfaces: inlet },
+          { name: 'Outlet', surfaces: outlet },
+          { name: 'Walls', surfaces: walls },
+          { name: 'Interface', surfaces: [fluidInterface, solidInterface] },
+          { name: 'Base', surfaces: base },
+        ];
+      } else if (c.cavity) {
+        // Square cavity face: classify the four edges by centre (hot left,
+        // cold right, adiabatic top/bottom walls).
+        const { widthMm, heightMm } = c.cavity;
+        const hot = [], cold = [], walls = [];
+        for (let n = 0; n < 4; n++) {
+          const id = `edge-${n}`;
+          const { center: [x, y] } = await mcp.call('cad__inspect', { path: geometry, entityId: id });
+          if (Math.abs(x) < 1e-6) hot.push(id);
+          else if (Math.abs(x - widthMm) < 1e-6) cold.push(id);
+          else if (Math.abs(y) < 1e-6 || Math.abs(y - heightMm) < 1e-6) walls.push(id);
+          else throw Error(`unclassified cavity edge ${id} at [${x}, ${y}, 0]`);
+        }
+        if (hot.length !== 1 || cold.length !== 1 || walls.length !== 2) throw Error('Unexpected cavity boundary topology');
+        // Pressure datum: the corner vertex pins the enclosed cavity's
+        // otherwise singular constant-pressure mode.
+        let datum = null;
+        for (let n = 0; n < 16 && !datum; n++) {
+          try {
+            const info = await mcp.call('cad__inspect', { path: geometry, entityId: `point-${n}` });
+            const [x, y, z] = info.center ?? [];
+            if (Math.abs(x) < 1e-6 && Math.abs(y) < 1e-6 && Math.abs(z) < 1e-6) datum = `point-${n}`;
+          } catch { /* out of range */ }
+        }
+        if (!datum) throw Error('Cavity corner vertex not found');
+        parts = [
+          { name: 'Domain', surfaces: ['face-0'] },
+          // Wall grading resolves the ~2 mm thermal boundary layers.
+          { name: 'Hot', lines: hot, meshGrading: { sizeAtWall: 0.5, sizeFar: 2.5, distNear: 6, distFar: 20 } },
+          { name: 'Cold', lines: cold, meshGrading: { sizeAtWall: 0.5, sizeFar: 2.5, distNear: 6, distFar: 20 } },
+          { name: 'Walls', lines: walls },
+          { name: 'Datum', points: [datum] },
+        ];
       } else if (c.planar) {
         if (c.planarGeometry === 'obstacle') {
           const edgeCount = 4 + c.obstacle.sides;
@@ -253,7 +511,7 @@ try {
       // Opt-in (the scheduled verification workflow sets it): prove each single-physics check fails on deliberately wrong data.
       // A control that is not detected, or trips a different check, fails the case.
       let controls;
-      if (process.env.KKSS_VERIFY_CONTROLS === '1' && ['structural', 'thermal', 'potential-flow', 'shallow-water', 'fluid'].includes(c.id)) {
+      if (process.env.KKSS_VERIFY_CONTROLS === '1' && ['structural', 'thermal', 'potential-flow', 'shallow-water', 'fluid', 'buoyancy-cavity', 'conjugate-channel', 'shake-table', 'rans', 'wind-tunnel', 'fsi', 'cosim', 'eigen', 'two-fluids', 'eigen-free-free'].includes(c.id)) {
         controls = [JSON.parse((await exec(python, [path.join(root, 'tools/tutorials/verify.py'), '--controls', c.id, dir], { maxBuffer: 1024 * 1024 })).stdout)];
       }
       const inputs = {};

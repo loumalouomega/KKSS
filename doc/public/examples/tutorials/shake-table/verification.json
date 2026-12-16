@@ -1,0 +1,65 @@
+{
+  "case": "shake-table",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output_harmonic/Structure_0_29.vtk",
+  "frames": 29,
+  "checks": {
+    "eigenfrequency_2_relative_error": {
+      "measured": 0,
+      "maximum": 0.05,
+      "reason": "The pre-stage eigenvalue must reproduce the eigen tutorial’s vertical-bending frequency on this mesh (same geometry and mesh settings); 5 % bounds eigensolver tolerance."
+    },
+    "eigenfrequency_2_Hz": 12831.106651663093,
+    "peak_frequency_relative_error": {
+      "measured": 0.009257962176290399,
+      "maximum": 0.05,
+      "reason": "The sweep steps are about 517 Hz (4 % of the mode), so the sampled peak can sit at most about one step from the eigenfrequency; 5 % still separates the right mode from its neighbour 20 % away."
+    },
+    "amplification_ratio_error": {
+      "measured": 0.09133218180750746,
+      "maximum": 0.35,
+      "reason": "The sampled peak misses the exact resonance by up to half a sweep step and the modal basis truncates at 20 modes, together worth tens of percent against 1/(2*zeta); 35 % still separates the set damping from none (peak limited only by step offset, ~2x too high) or double."
+    },
+    "low_frequency_static_ratio_error": {
+      "measured": 0.0039728584564897584,
+      "maximum": 0.35,
+      "reason": "At 0.1x the mode frequency the dynamic amplification is 1/(1-r^2) = 1.01 with the other modes contributing their quasi-static share; 35 % bounds modal truncation of the residual flexibility."
+    },
+    "peak_frequency_Hz": 12949.896551724138,
+    "peak_amplitude_m": 5.2457096087542485e-8,
+    "static_deflection_m": 2.3089381970399986e-9,
+    "amplification_over_static": 22.719142571590343,
+    "expected_amplification": 25.002693081816076,
+    "damping_ratio_at_mode_2": 0.01999784576660821
+  },
+  "files": {
+    "cantilever-shake.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "cantilever-shake.stp.edits.json": "456c0a885680cdf2a40da0317bc4210b7c0b149c976ef2ad6189e8d0c3919ecf",
+    "cantilever-shake.stp.mesh.json": "aa2aedd7df254ab62f6011696bc83dd10ae05f355857520bd578feb805322ec6",
+    "cantilever-shake.stp.parts.json": "517a55f49e24a8b9202ab15a5d47a8d955d808149252c817ba552c59d1abcaa1",
+    "kkss_multistage_stages.py": "c051ad71b24034d00a28d82a766e4bcf193eea95650c3d4e91470c235150ce53",
+    "kkss-convergence-v2.jsonl": "9350813cf57aea50eeccb115ff157ed95fe35856aa85fae60b58491945f4acc7",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "1b5047d3b43ff93e7af64e739c6c602ba7a5ff3f034324d50b723d1773b6d3cd",
+    "mesh_case.mdpa": "deb8bb4751776a0bc0bb22c306591be93822a38a8f824fa21e08de98231a2afc",
+    "mesh.kratoscase.json": "0bb1c05da8eba553e4df92f477714282c5d59e07a908d979ec2ceb59f9797d60",
+    "mesh.mdpa": "1eb3ccb1d428a05eeef03dc157070fe51e925a2b8e079eaec846697987ed4bd7",
+    "ProjectParameters.json": "50edcb1da57aa47cba029835a29add1718ed0cffba0567f4f608319c44f2db0d",
+    "recipe.json": "3a4d78031dc63a6147763ee4df613d01e130363afa5e452d11fe770a69b52b35",
+    "StructuralMaterials.json": "c494aa3e00b41d09e96631b8a312131638f8616b692e7d651d2d741e449adedf"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "10315a698ccd4ce9098254d0e1287bccd3f6b784"
+  }
+}

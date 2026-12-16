@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "source": "cavity.brep",
+  "parts": [
+    {
+      "id": "677cc720-1846-49b4-b9ec-1688f54a2203",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [],
+      "surfaces": [
+        "face-0"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "fd2c57a2-10b6-4ae3-881c-0d9ad9a32016",
+      "name": "Hot",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-3"
+      ],
+      "points": [],
+      "meshGrading": {
+        "sizeAtWall": 0.5,
+        "sizeFar": 2.5,
+        "distNear": 6,
+        "distFar": 20
+      }
+    },
+    {
+      "id": "4766ed29-c94b-4b38-87b4-28811e89d8af",
+      "name": "Cold",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-1"
+      ],
+      "points": [],
+      "meshGrading": {
+        "sizeAtWall": 0.5,
+        "sizeFar": 2.5,
+        "distNear": 6,
+        "distFar": 20
+      }
+    },
+    {
+      "id": "9d8e32e6-14b4-41bf-9dd0-3e496920081c",
+      "name": "Walls",
+      "color": "#f58231",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-0",
+        "edge-2"
+      ],
+      "points": []
+    },
+    {
+      "id": "1f39000c-325e-471d-8c86-e7bf14aa024d",
+      "name": "Datum",
+      "color": "#911eb4",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [],
+      "points": [
+        "point-0"
+      ]
+    }
+  ]
+}

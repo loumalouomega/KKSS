@@ -1,0 +1,16 @@
+{
+    "properties": [
+        {
+            "model_part_name": "ThermalModelPart.Solid",
+            "properties_id": 1,
+            "Material": {
+                "Variables": {
+                    "DENSITY": 2700.0,
+                    "CONDUCTIVITY": 180.0,
+                    "SPECIFIC_HEAT": 900.0
+                },
+                "Tables": {}
+            }
+        }
+    ]
+}

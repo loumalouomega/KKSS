@@ -5,6 +5,30 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.0.0] - 2026-12-15
+
+- chore: update **mesh to 6.1.0** — **VTK-wasm is now the default renderer** (9.7.20261206 re-pin, vtk.js retained as the legacy fallback; KKSS's registry row, menu radio and page rewrite follow upstream) — and **CAD-Preview to 4.1.0**, aligning cad's meshio++ pin to 21.1.0 so both submodules share the one staged tree. The mesh gitlink also carries KKSS's downstream fixes on `kkss.dev`: MDPA nodal vectors emitted per-component (Kratos 10.4.x segfaults on the tuple form), modal-harmonic eigen pre-stage composition, the buoyancy/CHT thermal model-part clone fixes, and wake conditions emitting no process.
+- feat: **adaptive-refinement studies** — `app__queue_adaptive_preview` chains 1–10 adapt cycles as ordinary queue tasks over fresh studies (element-budget and lost-region refusals, quantity-tolerance stopping), with a Home **Plan adaptive refinement** form and a solver-verified L-bracket tutorial (tip deflection converging over three cycles); **warm-start sweep rows** chain through restart files.
+- feat: guided solves can submit to a **batch scheduler** on the ssh host (`remote.scheduler`: slurm/pbs with partition/account/walltime/directives), captured onto the receipt and polled only when the on-host receipt is missing.
+- feat: run review gains **model assumptions** (from recorded case settings + user notes) and **engineering verdicts** against user-entered limits (pass/marginal/fail, never worded as a safety claim); review/comparison exports render to **PDF** and can embed **report figures** from a saved report definition.
+- feat: **Project panel** over the filtered project tree (`app__project_tree`): attach documents to the active study, inline rename/delete with sidecar and dependency handling, watcher-driven refresh. Layout grows up: **stacked right panels** on tall windows, **draggable persisted splitters**, persisted bounds/visibility and View ▸ Reset Layout.
+- feat: the **command palette** (View ▸ Command Palette…, `Ctrl+K` outside viewers) searches the menu, settings (jumping to the row), tabs, recents, examples and the manual, lists and runs the focused viewer's presentation commands, and routes **F1** to the highlighted item's manual page; a **Keyboard Shortcuts** window lists menu accelerators and the CAD viewer's single-key commands, with validated `keybindings.json` overrides.
+- feat: Jobs gains **one Runs surface** (MCP jobs, guided-queue runs and mesh RunManager runs merged with per-owner actions) and labels background MCP runs that carry no convergence record; the shell gains an **Alerts bell** and OS notices (settled plans, job outcomes, sync conflicts, updates, repeated view crashes).
+- feat: viewer/host hardening — **3Dconnexion 3D mouse** over WebHID (node-pty remains the only native module), large-file guards (byte-size ask in CAD, header-count estimate in mesh), a renderer heap ceiling recorded in diagnostics, **WebGL context-loss** detection with a Restore-view offer, panel-aware **F1 help**, one **Navigation Preset** driving both viewers, and Pyodide staged so Python problemtypes load through the shipped servers.
+- feat: the assistant sees more — focused-view **snapshots** and selection summaries in its context, presentation-only **view commands** (`app__view_commands`/`app__view_command`), and quantity-across-runs over saved definitions.
+- feat: seven new **solver-verified tutorials** — thermal-stress trio (clamped/free/bimetal), plate-with-hole, eigen refinement levels + free-free bar, natural-convection cavity, conjugate heat-transfer channel, shake-table modal harmonic sweep, adaptive-L — with post-processing negative controls for all 16 cases, solver-side wrong-variant controls, and mesh-convergence evidence (observed orders + GCI) on the verification page.
+- feat(web): the session gateway **serves workspace files itself** (`/files/`: list, download, CSRF-protected uploads); the File Browser companion is gone. About ▸ updates can now download and verify the deb/rpm package.
+- refactor: the item-36 seam marathon — `cadHost.ts` 5,317 → 3,601 lines and `index.ts` 3,222 → 2,973, with every handler/flow/decision core extracted into pure, unit-tested modules (`cadExportText`, `cadPanels`, `cadLibraries`, `cadLoaders`, `tabRegistry`/`tabOrchestration`, `openPipeline`, `ipcDispatch`, `sessionRestore`, `settingsEffects`, `homeActions`, `focusedView`, `metaServerControl`, `tabCycle`, `recoveryPlan`) behind the existing interfaces — no behaviour change. A 2,000-line module ceiling (with the big three allow-listed) now keeps them from growing back; the task-state e2e corpus grew to 11 states and perf gained a tab-switch first-frame measure.
+
+## [2.45.0] - 2026-12-15
+
+- chore: update **CAD-Preview to 4.0.0** and **mesh to 6.0.0** (meshio++ stays 21.1.0 on the mesh side; CAD declares `^21.0.1` and resolves the same staged tree — the runtime parity tests remain the gate). 123 CAD + 73 mesh tools (380 policy rows).
+- feat: CAD gains the **constrained-sketch** workflow (PlaneGCS via the newly staged `out/planegcs` tree, LGPL-2.0-or-later): `cad__solve_sketch` writes solved coordinates back into the edits sidecar, and the viewer grows Sketch/Curvature/Sheet Metal/Symmetry/Flow Volume panels plus a turntable export. New tools `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi` (read), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`, `cad__extract_flow_volume`, `cad__unfold_sheet_metal` (write).
+- feat: unedited STEP files now show their **PMI facts** read-only in the CAD viewer and auto-create Parts from **STEP layers/materials** when the Parts sidecar is still empty.
+- feat: **kernel memory ceiling** setting (`cadPreview.kernelMemoryLimitPercent`, 0 off) also reaches the assistant's CAD tools as `CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB`.
+- feat: mesh adds `mesh__mesh_adapt` (adaptive remeshing to a nodal field, optional CAD size map), `mesh__case_modes` (effective modal mass) and `mesh__mesh_frequency_response` (harmonic-sweep peaks), plus the `kratos.pythonCompanionPath` setting probed through `mesh_capabilities` (also wired to the assistant's mesh server as `MDPA_PYTHON_COMPANION`).
+- docs: assistant prompt, CAD/mesh guides, format tables and `AGENTS.md` updated.
+
 ## [2.44.0] - 2026-12-13
 
 - chore: update **CAD-Preview to 3.47.0** and **mesh to 5.45.0** (meshio++ 21.0.1 → 21.1.0), both on their `kkss.dev` branches.
@@ -490,6 +514,8 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[3.0.0]: https://github.com/loumalouomega/KKSS/compare/v2.45.0...v3.0.0
+[2.45.0]: https://github.com/loumalouomega/KKSS/compare/v2.44.0...v2.45.0
 [2.44.0]: https://github.com/loumalouomega/KKSS/compare/v2.43.0...v2.44.0
 [2.43.0]: https://github.com/loumalouomega/KKSS/compare/v2.42.0...v2.43.0
 [2.42.0]: https://github.com/loumalouomega/KKSS/compare/v2.41.0...v2.42.0

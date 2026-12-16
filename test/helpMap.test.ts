@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CATEGORIES } from "../app/main/services/settings/registry";
-import { HELP_TARGETS, MODE_PANEL_HELP, SETTINGS_CATEGORY_HELP, headingSlug, helpPath, panelHelpPath, settingsHelpPath } from "../app/main/services/helpMap";
+import { HELP_TARGETS, MODE_PANEL_HELP, SETTINGS_CATEGORY_HELP, headingSlug, helpPath, modePanelFor, panelHelpPath, settingsHelpPath } from "../app/main/services/helpMap";
 
 const guide = path.resolve(__dirname, "../doc/guide");
 
@@ -38,5 +38,18 @@ describe("help map", () => {
       expect(slugsOf(t.page), `${panel}: no heading for #${t.anchor}`).toContain(t.anchor);
       expect(panelHelpPath(panel as keyof typeof MODE_PANEL_HELP)).toBe(`guide/${t.page}.html#${t.anchor}`);
     }
+  });
+
+  it("maps reported viewer panels to mode panels (panelFocused contracts)", () => {
+    // cad posts its collapsible sections' DOM ids; mesh posts dock action names.
+    expect(modePanelFor("cad", "edits-panel")).toBe("cad.save");
+    expect(modePanelFor("cad", "meshing-panel")).toBe("cad.overview");
+    expect(modePanelFor("cad", "sketch-panel")).toBe("cad.overview");
+    expect(modePanelFor("mesh", "field")).toBe("mesh.import");
+    expect(modePanelFor("mesh", "modeAnimation")).toBe("mesh.timeline");
+    expect(modePanelFor("mesh", "windTunnel")).toBe("mesh.problemtypes");
+    expect(modePanelFor("mesh", "quality")).toBe("mesh.overview");
+    expect(modePanelFor("cad", undefined)).toBeUndefined();
+    expect(modePanelFor("mesh", "")).toBeUndefined();
   });
 });

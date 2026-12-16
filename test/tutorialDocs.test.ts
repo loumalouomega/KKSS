@@ -26,9 +26,11 @@ function imageRefs(markdown: string) {
   return [...markdown.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)].map((m) => ({ alt: m[1], src: m[2] }));
 }
 
-/** Internal page links in a guide page: `](tutorial-x)`, `](/guide/x)`, `](x.md#y)`. */
+/** Internal page links in a guide page: `](tutorial-x)`, `](/guide/x)`, `](x.md#y)`.
+ *  `kkss:` app links (the tutorials' "Open in KKSS" rows) are not page links;
+ *  their example ids are validated with the examples catalogue. */
 function internalLinks(markdown: string) {
-  return [...markdown.matchAll(/\]\((?!https?:|mailto:|#)([^)\s]+)\)/g)].map((m) => m[1]);
+  return [...markdown.matchAll(/\]\((?!https?:|mailto:|kkss:|#)([^)\s]+)\)/g)].map((m) => m[1]);
 }
 
 describe("screenshot catalog", () => {

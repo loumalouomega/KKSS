@@ -322,9 +322,12 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("FE mesh element-size preset seeded for models with no saved .mesh.json sidecar."),
     },
     {
+      // One preset for both viewers (roadmap item 19): cad reads it through
+      // the vscode mapping below; mesh previews receive the same value over
+      // their embedder setNavPreset message (meshHost.applyNavPreset).
       id: "cadPreview.navigationPreset",
       label: t("Navigation Preset"),
-      category: "CAD Viewer",
+      category: "General",
       type: "enum",
       storeKey: "cadNavigationPreset",
       default: "default",
@@ -332,7 +335,7 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       enumLabels: [t("Default"), t("Fusion"), t("Touchpad")],
       applies: "nextOpen",
       vscode: { section: "cadPreview", key: "navigationPreset" },
-      description: t("How the mouse and trackpad navigate the 3D view. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms."),
+      description: t("How the mouse and trackpad navigate both 3D views, CAD and mesh alike. Default: left-drag orbits, middle-drag zooms, right-drag pans. Fusion: middle-drag pans, Shift+middle-drag orbits, the left button stays free for selection. Touchpad: left-drag orbits, a two-finger scroll pans, a pinch zooms (a physical mouse wheel pans too). Otherwise the wheel zooms. CAD applies it on the next open; open mesh previews switch immediately."),
     },
     {
       // No `vscode` mapping on purpose: cad 3.46.0 flipped the upstream
@@ -442,6 +445,24 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       vscode: { section: "cadPreview", key: "kernelTimeoutMinutes" },
       description: t("Maximum time for a single CAD kernel job before its worker is restarted. Applies to newly opened models."),
     },
+    {
+      // cad 4.0.0. The interactive viewer reads this itself; the value here is
+      // also the one the assistant's cad MCP child gets as its env twin,
+      // CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB (mcpManager's resolveEnv).
+      id: "cadPreview.kernelMemoryLimitPercent",
+      label: t("Kernel Memory Ceiling (% of RAM)"),
+      category: "CAD Viewer",
+      type: "number",
+      storeKey: "cadKernelMemoryLimitPercent",
+      default: 0,
+      min: 0,
+      max: 90,
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "kernelMemoryLimitPercent" },
+      description: t(
+        "Memory ceiling for the CAD kernel worker as a percentage of total system memory; 0 is off. A job whose worker exceeds it is killed with a kernel-memory error. The WASM kernels idle near 1.3 GB, so very small values kill ordinary jobs. Linux only; applies to newly opened models."
+      ),
+    },
 
     // ---- Mesh Viewer (kratos.preview / flowgraph) -----------------------------
     {
@@ -476,13 +497,13 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       category: "Mesh Viewer",
       type: "enum",
       storeKey: "kratos.preview.renderer",
-      default: "vtkjs",
-      enum: ["vtkjs", "vtkwasm"],
-      enumLabels: [t("vtk.js (default)"), t("VTK-wasm (experimental)")],
+      default: "vtkwasm",
+      enum: ["vtkwasm", "vtkjs"],
+      enumLabels: [t("VTK-wasm (default)"), t("vtk.js (legacy)")],
       applies: "nextOpen",
       vscode: { section: "kratos", key: "preview.renderer" },
       description: t(
-        "Rendering backend for mesh previews. VTK-wasm is experimental and opt-in: it falls back to vtk.js with a note when its runtime is missing or cannot start. Applies to previews opened after the change."
+        "Rendering backend for mesh previews. VTK-wasm is the default: VTK's own C++ renderer compiled to WebAssembly, shipped with the app (no download at runtime). vtk.js is retained as a legacy fallback. Applies to previews opened after the change; if VTK-wasm cannot start, the preview falls back to vtk.js automatically and says why."
       ),
     },
     {
@@ -560,6 +581,23 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "nextRun",
       vscode: { section: "kratos", key: "pythonPath" },
       description: t("Python used to run `python MainKratos.py` for a problemtype case. Empty uses python3 (python on Windows)."),
+    },
+    {
+      // mesh 6.0.0. Probed, never driven: mesh_capabilities reports what this
+      // interpreter can import (classic meshio, meshioplusplus, zarr) and what
+      // only it writes. Nothing is installed; the assistant's mesh MCP child
+      // receives it as MDPA_PYTHON_COMPANION (mcpManager's resolveEnv).
+      id: "kratos.pythonCompanionPath",
+      label: t("Meshio Companion Python"),
+      category: "Kratos",
+      type: "path",
+      pathKind: "file",
+      storeKey: "meshPythonCompanionPath",
+      default: "",
+      placeholder: platform === "win32" ? t("python") : t("python3"),
+      applies: "nextRun",
+      vscode: { section: "kratos", key: "pythonCompanionPath" },
+      description: t("Optional Python interpreter probed for meshio-companion imports (classic meshio, meshioplusplus, zarr). Empty uses the interpreter above, else the platform default. Capability discovery only: nothing is installed or run through it."),
     },
     {
       id: "kratos.installPath",
@@ -967,6 +1005,16 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("Show Kraty, a small animated face in the chat sidebar that reacts to what the assistant is doing. It only reflects the sidebar's own state and never speaks unprompted."),
     },
     {
+      id: "llm.viewSnapshot",
+      label: t("View Snapshot"),
+      category: "LLM Assistant",
+      type: "boolean",
+      storeKey: "llmViewSnapshot",
+      default: true,
+      applies: "live",
+      description: t("Let the assistant capture the focused CAD or mesh view (app__view_snapshot) so it can see what you see when you refer to the screen. Only a mode view is captured — never the chat, the terminal or Settings. Turn off to refuse every snapshot."),
+    },
+    {
       id: "llm.mcpServers",
       label: t("MCP Servers"),
       category: "LLM Assistant",
@@ -1348,6 +1396,83 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       default: "",
       applies: "nextStart",
       description: t("An ssh host that runs the Kratos MCP server (uvx kratos-mcp-server) for the assistant and the Jobs panel. Leave empty to run it on this machine."),
+    },
+    {
+      // Roadmap item 28. KKSS-own row (no vscode mapping): the glue in
+      // services/sshControl.ts reads it; Windows resolves to no sharing.
+      id: "remote.sshShareAuth",
+      label: t("Reuse SSH Sign-In"),
+      category: "Remote",
+      type: "boolean",
+      storeKey: "remote.sshShareAuth",
+      default: true,
+      applies: "live",
+      description: t("Sign in once in a remote shell (View ▸ New Remote Shell…) and batch ssh calls reuse that session through a short-lived control socket, so hosts needing a password work without KKSS ever seeing it. Not supported on Windows."),
+    },
+    {
+      id: "remote.sshSessions",
+      label: t("Shared SSH Sessions"),
+      category: "Remote",
+      type: "action",
+      actions: [{ id: "status", label: t("Session status…") }],
+      description: t("Which hosts hold a shared sign-in from this session, and the socket each uses. A master expires ten minutes after its last use and is closed when the app quits."),
+    },
+
+    {
+      // Roadmap item *Scheduler submission on the ssh host*. KKSS-own rows
+      // (no vscode mapping): services/workflows/schedulerRunner.ts reads them.
+      id: "remote.scheduler",
+      label: t("Batch Scheduler"),
+      category: "Remote",
+      type: "enum",
+      storeKey: "remote.scheduler",
+      default: "off",
+      enum: ["off", "slurm", "pbs"],
+      enumLabels: [t("Off"), "Slurm", "PBS"],
+      applies: "live",
+      description: t("Submit remote solves as batch jobs (sbatch/qsub) on the ssh host instead of launching them directly on its login node. Requires remote.kratosHost and the scheduler on that host; MPI-ranked solves keep their launcher path."),
+    },
+    {
+      id: "remote.schedulerPartition",
+      label: t("Scheduler Partition / Queue"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerPartition",
+      default: "",
+      applies: "live",
+      description: t("Slurm partition (--partition) or PBS queue (-q) for submitted solves. Empty leaves the scheduler default."),
+    },
+    {
+      id: "remote.schedulerAccount",
+      label: t("Scheduler Account"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerAccount",
+      default: "",
+      applies: "live",
+      description: t("Slurm account (--account) or PBS account (-A) for submitted solves. Empty leaves the scheduler default."),
+    },
+    {
+      id: "remote.schedulerWalltime",
+      label: t("Scheduler Wall Time"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerWalltime",
+      default: "",
+      placeholder: "02:00:00",
+      applies: "live",
+      description: t("Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit."),
+    },
+    {
+      id: "remote.schedulerDirectives",
+      label: t("Extra Scheduler Directives"),
+      category: "Remote",
+      type: "string",
+      storeKey: "remote.schedulerDirectives",
+      default: "",
+      placeholder: "--mem=8G --cpus-per-task=4",
+      applies: "live",
+      description: t("Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record."),
     },
 
     // ---- Advanced -------------------------------------------------------------

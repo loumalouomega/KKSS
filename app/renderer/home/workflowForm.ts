@@ -22,6 +22,8 @@ export class WorkflowForm {
   constructor(private container: HTMLElement, private context: () => string = () => "") {
     this.panel.id = "workflow-form";
     this.panel.className = "card workflow-form";
+    this.panel.setAttribute("role", "dialog");
+    this.panel.setAttribute("aria-modal", "true");
     this.panel.hidden = true;
     this.panel.noValidate = true;
     this.error.id = "workflow-form-error";

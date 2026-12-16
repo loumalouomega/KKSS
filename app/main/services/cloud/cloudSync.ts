@@ -60,6 +60,9 @@ export interface CloudSyncDeps {
    *  reporting each changed file as a "/"-relative path (a bare name at depth 0). */
   watch(dir: string, onChange: (relPath: string) => void, depth: number): WatchHandle;
   toast(kind: "info" | "warning" | "error", text: string): void;
+  /** A sync conflict landed (document echoing, local copy untouched) — the
+   *  OS-notice hook, wired by the app shell; absent in tests/headless. */
+  onConflict?(name: string, providerLabel: string): void;
   now?(): number;
   debounceMs?: number;
 }
@@ -278,6 +281,7 @@ export class CloudSync {
       t("{0} changed on {1} since KKSS last synced it. Your copy was kept and uploaded as \"{2}\".",
         {0: entry.name, 1: provider.label, 2: copy})
     );
+    this.deps.onConflict?.(entry.name, provider.label);
     // Adopt the remote's current revision as the new baseline, or every
     // subsequent tick would produce another conflict copy forever.
     return { ...entry, parentId, ...baselineOf(remote) };
@@ -338,6 +342,7 @@ export class CloudSync {
         t("{0} changed on {1} since KKSS last synced it. Your copy was kept and uploaded as \"{2}\".",
           {0: rel, 1: provider.label, 2: copy})
       );
+      this.deps.onConflict?.(rel, provider.label);
       // Adopt the remote's revision, or every tick would conflict forever.
       landed = existing;
     }

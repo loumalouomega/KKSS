@@ -8,7 +8,7 @@ await scenario('cad-submodule-features', async c => {
   fs.mkdirSync(sweepOutputDir);
   const app = await c.launch(cadFile);
   const shell = await c.page(app, 'shell');
-  const cad = await c.page(app, 'cad');
+  let cad = await c.page(app, 'cad');
   await cad.locator('#doc-chip-name').getByText('hose-fitting.stp', { exact: true }).waitFor();
 
   await cad.locator('#parts-copy-holes').click();
@@ -16,8 +16,22 @@ await scenario('cad-submodule-features', async c => {
 
   await selectFile(app, sweepFile);
   await shell.locator('#open-btn').click();
-  await cad.locator('#doc-chip-name').getByText('block.stp', { exact: true }).waitFor();
-
+  // Replacing the document reloads the tab's view, which can invalidate the old page handle:
+  // re-acquire it until the new document's chip shows.
+  try {
+    await until(async () => {
+      try {
+        cad = await c.page(app, 'cad');
+        return (await cad.locator('#doc-chip-name').textContent({ timeout: 5_000 }))?.trim() === 'block.stp';
+      } catch { return false; }
+    }, 'block.stp opened in the CAD view', 60_000);
+  } catch (error) {
+    // Put the state in the failure itself: CI artifacts are not always retrievable.
+    const exit = (() => { try { const proc = app.process(); return `exitCode=${proc.exitCode} signal=${proc.signalCode}`; } catch { return 'app process gone'; } })();
+    const seen = await Promise.all(app.windows().map(async w => `${w.url()} chip=${JSON.stringify(await w.locator('#doc-chip-name').textContent({ timeout: 1_000 }).catch(() => null))}`));
+    const tabs = await (await c.page(app, 'tabs')).locator('.tab').allTextContents().catch(() => []);
+    throw new Error(`${error.message}\n${exit}\nwindows: ${seen.join(' | ')}\ntabs: ${JSON.stringify(tabs)}`);
+  }
   await cad.locator('#meshing-toggle').click();
   await cad.locator('#meshing-sweep .meshing-section-header').click();
   await cad.locator('#meshing-sweep-sizes').fill('10, 5');

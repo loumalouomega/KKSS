@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "source": "bracket.brep",
+  "ops": [
+    {
+      "op": "addBox",
+      "center": [
+        10,
+        40,
+        5
+      ],
+      "size": [
+        20,
+        80,
+        10
+      ]
+    },
+    {
+      "op": "addBox",
+      "center": [
+        50,
+        70,
+        5
+      ],
+      "size": [
+        80,
+        20,
+        10
+      ]
+    },
+    {
+      "op": "boolean",
+      "kind": "union",
+      "a": [
+        "solid-0"
+      ],
+      "b": [
+        "solid-1"
+      ]
+    }
+  ]
+}

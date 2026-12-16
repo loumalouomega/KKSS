@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "source": "plate-hole.brep",
+  "parts": [
+    {
+      "id": "2364831f-7c72-419d-8469-87bf8ed80f0b",
+      "name": "Domain",
+      "color": "#e6194b",
+      "volumes": [],
+      "surfaces": [
+        "face-0"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "d2e9d3a8-5058-47b3-b9a7-82c3a6b897b3",
+      "name": "SymLeft",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-3"
+      ],
+      "points": []
+    },
+    {
+      "id": "66337f89-4f59-445d-ae36-5973b732f31b",
+      "name": "SymBottom",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-0"
+      ],
+      "points": []
+    },
+    {
+      "id": "27a3a7eb-4285-44b5-9088-5d494e8669ef",
+      "name": "Load",
+      "color": "#f58231",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-1"
+      ],
+      "points": []
+    },
+    {
+      "id": "5b5bf23d-e8b4-45af-ae32-ffa34bff8818",
+      "name": "Hole",
+      "color": "#911eb4",
+      "volumes": [],
+      "surfaces": [],
+      "lines": [
+        "edge-4",
+        "edge-5",
+        "edge-6",
+        "edge-7",
+        "edge-8",
+        "edge-9",
+        "edge-10",
+        "edge-11",
+        "edge-12",
+        "edge-13",
+        "edge-14",
+        "edge-15",
+        "edge-16",
+        "edge-17",
+        "edge-18",
+        "edge-19"
+      ],
+      "points": [],
+      "meshSize": 0.5
+    }
+  ]
+}

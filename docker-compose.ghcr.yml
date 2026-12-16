@@ -13,11 +13,7 @@ services:
     shm_size: "1gb" # belt-and-braces alongside --disable-dev-shm-usage
     restart: on-failure
     stop_grace_period: 40s
-    depends_on:
-      files:
-        condition: service_started
     environment:
-      KKSS_FILES_URL: http://files:8080
       KKSS_PUBLIC_URL: "${KKSS_PUBLIC_URL:-http://localhost:6080}"
       KKSS_BASE_PATH: "${KKSS_BASE_PATH:-}"
       KKSS_IDLE_TIMEOUT: "${KKSS_IDLE_TIMEOUT:-0}"
@@ -40,41 +36,7 @@ services:
       # absolute host path: KKSS_WORKSPACE=/path/to/your/simulations
       - "${KKSS_WORKSPACE:-kkss-workspace}:/workspace"
       - kkss-userdata:/home/kkss/.config/kkss
-  files:
-    image: filebrowser/filebrowser:v2.63.23
-    command:
-      - --database
-      - /database/filebrowser.db
-      - --root
-      - /srv
-      - --address
-      - 0.0.0.0
-      - --port
-      - "8080"
-      - --baseURL
-      - ${KKSS_BASE_PATH:-}/files
-      - --auth.method
-      - proxy
-      - --auth.header
-      - X-Remote-User
-      - --disableExec
-      - "true"
-      - --followExternalSymlinks
-      - "false"
-      - --perm.execute
-      - "false"
-      - --perm.share
-      - "false"
-      - --perm.admin
-      - "false"
-    environment:
-      KKSS_BASE_PATH: "${KKSS_BASE_PATH:-}"
-    volumes:
-      - "${KKSS_WORKSPACE:-kkss-workspace}:/srv"
-      - kkss-files:/database
-    restart: on-failure
 
 volumes:
-  kkss-files:
   kkss-workspace:
   kkss-userdata:

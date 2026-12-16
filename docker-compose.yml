@@ -18,11 +18,7 @@ services:
     # The entrypoint forwards SIGTERM to every child, so a stop is prompt; this
     # only bounds a wedged shutdown.
     stop_grace_period: 40s
-    depends_on:
-      files:
-        condition: service_started
     environment:
-      KKSS_FILES_URL: http://files:8080
       KKSS_PUBLIC_URL: "${KKSS_PUBLIC_URL:-http://localhost:6080}"
       KKSS_BASE_PATH: "${KKSS_BASE_PATH:-}"
       KKSS_IDLE_TIMEOUT: "${KKSS_IDLE_TIMEOUT:-0}"
@@ -47,18 +43,6 @@ services:
       # Settings (state.json) persistence across container restarts. The app
       # runs as the non-root `kkss` user, so this lives under its home.
       - kkss-userdata:/home/kkss/.config/kkss
-  files:
-    build:
-      context: .
-      dockerfile: docker/files/Dockerfile
-    image: kkss-files:local
-    environment:
-      KKSS_BASE_PATH: "${KKSS_BASE_PATH:-}"
-    volumes:
-      - "${KKSS_WORKSPACE:-./mesh/example}:/srv"
-      - kkss-files:/database
-    restart: on-failure
 
 volumes:
-  kkss-files:
   kkss-userdata:

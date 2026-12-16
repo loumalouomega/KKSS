@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 ARG KKSS_VARIANT=base
 
-FROM golang:1.27.3-bookworm AS web-builder
+FROM golang:1.27.5-bookworm AS web-builder
 WORKDIR /web
 COPY docker/web/go.mod docker/web/go.sum ./
 RUN go mod download
@@ -11,7 +11,7 @@ RUN CGO_ENABLED=0 go build -trimpath -o /kkss-web .
 # The upstream Caddy image currently embeds Go modules with fixes that are
 # newer than its published binary. Build the same pinned Caddy release with
 # those patched modules so the runtime image remains covered by Trivy.
-FROM golang:1.27.3-bookworm AS caddy-binary
+FROM golang:1.27.5-bookworm AS caddy-binary
 ARG CADDY_VERSION=2.11.4
 ENV GOPROXY=https://proxy.golang.org|direct
 WORKDIR /caddy
@@ -21,7 +21,7 @@ RUN apt-get update \
 RUN git clone --depth 1 --branch "v${CADDY_VERSION}" https://github.com/caddyserver/caddy.git . \
  && go mod edit \
       -require=golang.org/x/crypto@v0.57.0 \
-      -require=golang.org/x/net@v0.62.0 \
+      -require=golang.org/x/net@v0.64.0 \
       -require=golang.org/x/text@v0.42.0 \
       -require=google.golang.org/grpc@v1.83.2 \
       -require=github.com/klauspost/compress@v1.20.2 \
@@ -190,7 +190,7 @@ RUN test "$TARGETARCH" = amd64 \
  && UV_PYTHON_INSTALL_DIR=/opt/python /opt/uv/uv python install 3.12 \
  && UV_PYTHON_INSTALL_DIR=/opt/python /opt/uv/uv venv --python 3.12 /opt/kkss-kratos \
  && /opt/uv/uv pip install --python /opt/kkss-kratos/bin/python --require-hashes --only-binary :all: -r /opt/kratos-requirements.lock \
- && /opt/kkss-kratos/bin/python -c "import KratosMultiphysics; import KratosMultiphysics.StructuralMechanicsApplication; import KratosMultiphysics.FluidDynamicsApplication; import KratosMultiphysics.ConvectionDiffusionApplication; import KratosMultiphysics.CompressiblePotentialFlowApplication; import KratosMultiphysics.ShallowWaterApplication; import KratosMultiphysics.RANSApplication; import KratosMultiphysics.LinearSolversApplication; import KratosMultiphysics.ContactStructuralMechanicsApplication" \
+ && /opt/kkss-kratos/bin/python -c "import KratosMultiphysics; import KratosMultiphysics.StructuralMechanicsApplication; import KratosMultiphysics.FluidDynamicsApplication; import KratosMultiphysics.ConvectionDiffusionApplication; import KratosMultiphysics.CompressiblePotentialFlowApplication; import KratosMultiphysics.ShallowWaterApplication; import KratosMultiphysics.RANSApplication; import KratosMultiphysics.LinearSolversApplication; import KratosMultiphysics.ContactStructuralMechanicsApplication; import KratosMultiphysics.ConstitutiveLawsApplication; import KratosMultiphysics.FSIApplication" \
  && chmod -R a+rX /opt/python /opt/kkss-kratos
 COPY docker/kratos/check-licenses.py /opt/check-kratos-licenses.py
 RUN /opt/kkss-kratos/bin/python /opt/check-kratos-licenses.py > /opt/kratos-licenses.json

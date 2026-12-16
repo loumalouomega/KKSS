@@ -70,11 +70,6 @@ body {
   max-width: 45%;
   overflow: hidden;
 }
-.toast .btn {
-  height: 20px;
-  padding: 0 var(--ui-s-2);
-  font-size: var(--ui-fs-sm);
-}
 
 /* Project-root chip. Hidden entirely unless a root is explicitly set (the global
    [hidden] rule), so the toolbar is unchanged for anyone who never picks one. */

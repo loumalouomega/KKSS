@@ -1,12 +1,13 @@
 import { documentReplacementQueue } from "./services/documentReplacement";
+import { printHtmlToPdf } from "./services/staticReport";
 import { configureLocale } from "./services/locale";
 import { t, translate } from "../shared/i18n";
 import { beginOpen, configurePerformance } from "./services/performance";
 /** KKSS Electron main entry. */
-import { app, clipboard, dialog, ipcMain, Menu, shell } from "electron";
+import { app, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
 import * as fsSync from "node:fs";
 import * as path from "node:path";
-import { tmpdir } from "node:os";
+import { homedir, tmpdir, totalmem } from "node:os";
 import { managedConfig } from "./services/managedConfig";
 import { startHeadlessControl, prepareHeadlessShutdown } from "./services/headless";
 import { randomUUID } from "node:crypto";
@@ -24,13 +25,15 @@ import { RunManager } from "../../mesh/src/runManager";
 import { RecentMeshStore } from "../../mesh/src/recentMeshes";
 import { installMenu } from "./menu";
 import type { EditMenuHistoryState } from "./services/editMenu";
-import { editSurface, type ScreenState } from "./services/editSurface";
+import { editMenuStateOf, editSurface, historyFingerprintOf, type ScreenState } from "./services/editSurface";
 import { modeForFile, modeForViewType, unsupportedSuffix } from "./router";
 import { DOCS_URL } from "./urls";
 import { osNotify } from "./services/osNotify";
-import { jobNotice, planNotice } from "./services/osNotifyCore";
+import { attachUpdateReadyHandler } from "./services/updates";
+import { conflictNotice, crashNotice, jobNotice, planNotice, unreadWarnings, updateReadyNotice } from "./services/osNotifyCore";
 import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
+import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
 import { showOpenDialog, hasActiveDialog } from "./services/dialogs";
 import { SessionJournal } from "./services/sessionJournal";
@@ -38,23 +41,45 @@ import { openExample, extractExample, freshExampleRoot } from "./services/exampl
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
 import { exportDiagnostics } from "./services/diagnostics";
 import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
-import { helpPath, type HelpContext } from "./services/helpMap";
+import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
 import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
+import { configureShortcutsWindow } from "./services/shortcutsWindow";
+import { cadViewerRows } from "./services/viewerShortcuts";
+import { runBeforeQuit, runQuitTeardown, runStopHeadless } from "./services/quitTeardown";
+import { metaServerPortOf, runCopyMetaServerConfig, runEnsureMetaServerToken, runRegenerateMetaServerToken, runSetMetaServerEnabled } from "./services/metaServerControl";
+import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
+import { nextRecoveryCount, recoveryExhausted } from "./services/recoveryBudget";
+import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recoveryPlan";
+import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
+import { runConfirmDiscardTab, runExampleRequest, runLaunchFile, runOpenFile, runReportUnsupported } from "./services/openPipeline";
+import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
+import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
+import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
+import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
+import { runSettingsChangeEffects } from "./services/settingsEffects";
+import { runMirrorQueueProgress, runPushWorkflows } from "./services/pushWorkflows";
+import { parseKeybindings, type KeybindingProblem } from "./services/keybindingsCore";
 import { configureLicense } from "./services/license";
 import { configureWhatsNew, checkForNewVersion } from "./services/whatsNew";
 import { configureAppearance, windowBackground } from "./services/appearance";
 import { configureSettings, refreshSettingsRows, showSettings } from "./services/settings/settingsWindow";
 import { effective, entryById, registry } from "./services/settings/registry";
+import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
+import { parseHeaderCounts, estimateHeaderBytes, headerBudgetBytes } from "./services/headerEstimate";
 import { TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
 import { outputTools } from "./services/chat/outputTools";
-import { logMessage, progress as progressRegistry } from "./services/outputBus";
+import { logMessage, messageLog, progress as progressRegistry } from "./services/outputBus";
 import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
+import { ProjectPanelService } from "./services/projectPanel";
+import { ProjectWatchService } from "./services/projectWatch";
+import { planDocumentFiles, planDocumentRename } from "./services/projectPanelPlan";
 import { SolverRuntimeInstaller } from "./services/workflows/solverRuntime";
 import { buildStudyPanel } from "./services/studyPanelCore";
 import { McpHub, waitForServers } from "./services/chat/mcpHub";
@@ -67,9 +92,12 @@ import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
-import { kratosEnvDelta, kratosRemoteHost } from "./services/settings/kratosEnv";
+import { kratosEnvDelta, kratosRemoteHost, schedulerConfig } from "./services/settings/kratosEnv";
 import { spawnSsh } from "./services/cloud/providers/ssh";
+import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
+import { meshRunsOf, queueRunsOf } from "./services/jobsMergeCore";
 import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
+import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
 import { getSecret, setSecret } from "./services/chat/secrets";
 import { MetaMcpServer, META_SERVER_KEYS, DEFAULT_META_SERVER_PORT } from "./services/metaServer/metaServer";
 import { META_ACCESS_MIGRATED_KEY, metaAccessMigration, normalizeAllowedWrites, readMetaAccess } from "./services/metaServer/accessPolicy";
@@ -88,17 +116,16 @@ import {
   restoreEnabled,
   saveSession,
   sessionPaths,
+  storedSessionPanels,
+  storedSessionWindow,
 } from "./services/session";
-import { captureSession } from "./services/sessionCore";
+import { captureSession, modeSnapshotOf, resolveWindowBounds } from "./services/sessionCore";
 import { HOME_RECENT_LIMIT } from "./services/recentFilesCore";
 import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore";
 import { __configureVscodeShim } from "./vscodeShim";
 import { openMesh } from "../../mesh/src/meshExport";
 import { previewMaterialTables } from "../../mesh/src/materialsPreview";
-import { latestResultFile } from "../../mesh/src/problemtype/runCore";
-import { lastStageOutputFolder } from "../../mesh/src/problemtype/outputDiscovery";
-import { groupVtkFiles, findGroupForFile } from "../../mesh/src/parser/vtkFileGroup";
-import { TIMELINE_EXTENSIONS } from "../../mesh/src/parser/meshFormats";
+import { meshExtname } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
 import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
 import { RecoveryService } from "./services/recovery";
@@ -137,6 +164,14 @@ managedConfig(); // Validate operator configuration before opening any documents
  * no `--user-data-dir` of its own, uses a throwaway profile so it can never touch the
  * live `state.json`. See headless/studyRunCore.ts.
  */
+// Renderer heap ceiling (item 34): mode views hold whole meshes as typed
+// arrays, and V8's platform default varies; pin it explicitly (override with
+// KKSS_RENDERER_HEAP_MB, 0 leaves the platform default). Recorded in Export
+// Diagnostics so a heap-shaped failure can be read off the bundle.
+const rendererHeapMb = Number(process.env.KKSS_RENDERER_HEAP_MB ?? 4096);
+if (Number.isFinite(rendererHeapMb) && rendererHeapMb > 0) {
+  app.commandLine.appendSwitch("js-flags", `--max-old-space-size=${Math.round(rendererHeapMb)}`);
+}
 const headlessCli = parseHeadlessCli(process.argv);
 if (headlessCli && !app.commandLine.hasSwitch("user-data-dir")) {
   app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-headless-")));
@@ -274,6 +309,8 @@ let assistantDefs: AssistantDefsStore | null = null;
 let hookEngine: HookEngine | null = null;
 let jobs: JobsService | null = null;
 let studyPanel: StudyPanelService | null = null;
+let projectPanel: ProjectPanelService | null = null;
+let projectWatch: ProjectWatchService | null = null;
 let workflows: WorkflowService | undefined;
 let metaServer: MetaMcpServer | null = null;
 let cloud: CloudService | null = null;
@@ -328,34 +365,42 @@ const osNotifyDeps = {
   focused: () => main?.win.isFocused() ?? false,
   focus: () => focusMainWindow(),
 };
+// A downloaded update is worth one OS notice; its click opens About KKSS,
+// where the Install button already lives.
+attachUpdateReadyHandler((version) => {
+  osNotify({ ...updateReadyNotice(version), show: () => showAbout() }, osNotifyDeps);
+});
 function mirrorQueueProgress(snapshot: unknown): void {
-  syncQueueProgress(
-    progressRegistry,
-    trackedQueueTasks,
-    snapshot,
-    (taskId) => { void callAppTool("app__queue_cancel", { taskId }).then(() => pushWorkflows()).catch((err) => logMessage("error", "queue", String(err))); },
-    logMessage,
-  );
-  const project = (snapshot as { project?: { queue?: { tasks?: Array<{ id: string; studyId: string; kind: string; state: string; error?: string }> } } | null })?.project;
-  const tasks = project?.queue?.tasks ?? [];
-  const notice = planNotice(previousTaskStates, tasks);
-  previousTaskStates = new Map(tasks.map(t => [t.id, t.state]));
-  if (notice) osNotify(notice, osNotifyDeps);
+  // The cancel handler and the previous-state ledger stay index-owned; the
+  // ordering (sync → notice → remember) lives in services/pushWorkflows.ts.
+  runMirrorQueueProgress({
+    syncProgress: (snap) => syncQueueProgress(
+      progressRegistry,
+      trackedQueueTasks,
+      snap,
+      (taskId) => { void callAppTool("app__queue_cancel", { taskId }).then(() => pushWorkflows()).catch((err) => logMessage("error", "queue", String(err))); },
+      logMessage,
+    ),
+    previousStates: () => previousTaskStates,
+    rememberStates: (tasks) => { previousTaskStates = new Map(tasks.map((t) => [t.id, t.state])); },
+    osNotify: (notice) => osNotify(notice, osNotifyDeps),
+  }, snapshot);
 }
 
+
 async function pushWorkflows(): Promise<void> {
-  let snapshot: unknown;
-  try { snapshot = await workflows?.snapshot(); sendHome({ type: "workflowState", value: snapshot }); mirrorQueueProgress(snapshot); }
-  catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
-  let checklist: Awaited<ReturnType<NonNullable<typeof workflows>["activeNextStep"]>> = null;
-  try {
-    checklist = (await workflows?.activeNextStep()) ?? null;
-    activeNextStep = checklist ? nextStepContext(checklist) : undefined;
-    sendHome({ type: "nextStep", value: checklist });
-  } catch { activeNextStep = undefined; }
-  // The study panel mirrors the same snapshot, so a reopened panel is never stale.
-  studyPanel?.update(buildStudyPanel(snapshot, checklist));
+  await runPushWorkflows({
+    snapshotWorkflows: async () => workflows?.snapshot(),
+    sendHome: (message) => sendHome(message),
+    mirrorProgress: (snapshot) => mirrorQueueProgress(snapshot),
+    refreshRuns: () => { void jobs?.refreshRuns(); },
+    activeNextStep: async () => workflows?.activeNextStep(),
+    setActiveNextStep: (ctx) => { activeNextStep = ctx; },
+    updateStudyPanel: (snapshot, checklist) =>
+      studyPanel?.update(buildStudyPanel(snapshot, checklist as Parameters<typeof buildStudyPanel>[1])),
+  });
 }
+
 
 /**
  * New Simulation wizard: put the geometry in place (an example is extracted into
@@ -364,35 +409,26 @@ async function pushWorkflows(): Promise<void> {
  * rules live in the service), and report back. Opens nothing and records no recents.
  */
 async function wizardStart(kind: "example" | "own", id: string | undefined): Promise<void> {
-  try {
-    let source: string | undefined;
-    if (kind === "example") {
-      if (typeof id !== "string") return void sendHome({ type: "wizardDone" });
-      source = await extractExample(id, __dirname);
-    } else {
-      source = (await showOpenDialog({ title: translate("Choose the geometry for the new simulation"), openLabel: translate("Use this geometry") }))?.[0];
-    }
-    if (!source) return void sendHome({ type: "wizardDone" });
-    const result = await callAppTool("app__study_create", { source, name: path.basename(source, path.extname(source)) });
-    const value = result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-    if (result.isError) { sendHome({ type: "workflowError", message: value }); return; }
-    let studyId: string | undefined;
-    try { studyId = (JSON.parse(value) as { id?: string }).id; } catch { /* the push below still shows the new study */ }
-    await pushWorkflows();
-    sendHome({ type: "wizardDone", studyId });
-  } catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
+  await runWizardStart({
+    extractExample: (exampleId) => extractExample(exampleId, __dirname),
+    pickOwnGeometry: async () =>
+      (await showOpenDialog({ title: translate("Choose the geometry for the new simulation"), openLabel: translate("Use this geometry") }))?.[0],
+    createStudy: (source, name) => callAppTool("app__study_create", { source, name }),
+    sendHome: (message) => sendHome(message),
+    pushWorkflows: () => pushWorkflows(),
+  }, { kind, id });
 }
 
+
 async function checkSimulationEnvironment(): Promise<void> {
-  setScreen("home");
-  sendHome({ type: "workflowBusy", busy: true });
-  try {
-    sendHome({ type: "environmentReport", value: await workflows?.environment(true) });
-    runs?.requestCapabilityRefresh(true);
-  }
-  catch (error) { sendHome({ type: "workflowError", message: String(error) }); }
-  finally { sendHome({ type: "workflowBusy", busy: false }); }
+  await runCheckSimulationEnvironment({
+    goHome: () => setScreen("home"),
+    sendHome: (message) => sendHome(message),
+    environment: async () => workflows?.environment(true),
+    requestCapabilityRefresh: (force) => runs?.requestCapabilityRefresh(force),
+  });
 }
+
 
 /**
  * Home ▸ Install Kratos solver…: a user-initiated, confirmed install of the
@@ -402,71 +438,62 @@ async function checkSimulationEnvironment(): Promise<void> {
  */
 let solverInstall: AbortController | undefined;
 async function installKratosSolver(): Promise<void> {
-  if (solverInstall) { toast("info", t("The Kratos solver install is already running.")); return; }
-  const confirm = await dialog.showMessageBox({
-    type: "question",
-    buttons: [t("Install"), t("Cancel")],
-    defaultId: 0,
-    cancelId: 1,
-    message: t("Install the Kratos solver for KKSS?"),
-    detail: t("KKSS will download Kratos {0} and its applications into a private folder inside its own data directory ({1}). Nothing on your PATH or in your shell profile changes and no administrator rights are used. This needs the uv tool and a network connection, and can take several minutes.", { 0: "10.4.3", 1: path.join(app.getPath("userData"), "runtimes") }),
-  });
-  if (confirm.response !== 0) return;
-  const abort = new AbortController();
-  solverInstall = abort;
-  const progress = progressToast(t("Installing the Kratos solver…"), true);
-  progress.onCancel(() => abort.abort());
-  try {
-    const uv = await new KratosRuntime(app.getPath("userData")).findUv(abort.signal);
-    if (!uv) throw new Error(t("uv is not installed. Use Install uv for KKSS in the environment report first."));
-    const installer = new SolverRuntimeInstaller(app.getPath("userData"), path.join(__dirname, "kratos"));
-    const result = await installer.install(uv, abort.signal);
-    const current = stateStore.get<string>("kratos.pythonPath", "");
-    let adopt = true;
-    if (current && current !== result.python) {
-      adopt = (await dialog.showMessageBox({
+  await runInstallKratosSolver({
+    alreadyRunning: () => !!solverInstall,
+    toastAlreadyRunning: () => toast("info", t("The Kratos solver install is already running.")),
+    confirmInstall: async () => {
+      const confirm = await dialog.showMessageBox({
+        type: "question",
+        buttons: [t("Install"), t("Cancel")],
+        defaultId: 0,
+        cancelId: 1,
+        message: t("Install the Kratos solver for KKSS?"),
+        detail: t("KKSS will download Kratos {0} and its applications into a private folder inside its own data directory ({1}). Nothing on your PATH or in your shell profile changes and no administrator rights are used. This needs the uv tool and a network connection, and can take several minutes.", { 0: "10.4.3", 1: path.join(app.getPath("userData"), "runtimes") }),
+      });
+      return confirm.response === 0;
+    },
+    newAbortController: () => new AbortController(),
+    setRunning: (abort) => { solverInstall = abort; },
+    progressToast: () => progressToast(t("Installing the Kratos solver…"), true),
+    findUv: (signal) => new KratosRuntime(app.getPath("userData")).findUv(signal),
+    uvMissingText: () => t("uv is not installed. Use Install uv for KKSS in the environment report first."),
+    install: (uv, signal) => new SolverRuntimeInstaller(app.getPath("userData"), path.join(__dirname, "kratos")).install(uv, signal),
+    currentPythonPath: () => stateStore.get<string>("kratos.pythonPath", ""),
+    confirmAdopt: async (current, python) => {
+      const answer = await dialog.showMessageBox({
         type: "question", buttons: [t("Use the new runtime"), t("Keep my interpreter")], defaultId: 0, cancelId: 1,
         message: t("Point Kratos Python Interpreter at the new runtime?"),
-        detail: t("Settings ▸ Kratos ▸ Python Interpreter currently holds {0}. The new runtime is at {1}.", { 0: current, 1: result.python }),
-      })).response === 0;
-    }
-    if (adopt) await stateStore.update("kratos.pythonPath", result.python);
-    toast("info", adopt
-      ? t("Kratos solver ready at {0}. {1}", { 0: result.directory, 1: result.note })
-      : t("Kratos solver installed at {0}; your interpreter setting was left as it was.", { 0: result.directory }));
-    await checkSimulationEnvironment();
-  } catch (error) {
-    toast(abort.signal.aborted ? "info" : "error", abort.signal.aborted ? t("Kratos solver install cancelled.") : (error as Error).message);
-  } finally {
-    progress.done();
-    solverInstall = undefined;
-  }
+        detail: t("Settings ▸ Kratos ▸ Python Interpreter currently holds {0}. The new runtime is at {1}.", { 0: current, 1: python }),
+      });
+      return answer.response === 0;
+    },
+    adoptPython: (python) => stateStore.update("kratos.pythonPath", python),
+    toastReady: (adopt, directory, note) => toast("info", adopt
+      ? t("Kratos solver ready at {0}. {1}", { 0: directory, 1: note })
+      : t("Kratos solver installed at {0}; your interpreter setting was left as it was.", { 0: directory })),
+    toastFailure: (aborted, message) => toast(aborted ? "info" : "error", aborted ? t("Kratos solver install cancelled.") : message),
+    refreshEnvironment: () => checkSimulationEnvironment(),
+  });
 }
+
 
 /** Pushes the recents list to the home screen. Label and folder are formatted
  *  here because that renderer is a browser bundle and cannot import node:path.
  *  A file inside the project root shows its folder relative to the root, which
  *  is what makes the list read as "this project's files". */
 function pushRecents(): void {
-  const home = app.getPath("home");
-  const root = projectRoot.explicit();
   sendHome({
     type: "recents",
-    entries: recentFiles
-      .list()
-      .slice(0, HOME_RECENT_LIMIT)
-      .map((entry) => ({
-        path: entry.path,
-        mode: entry.mode,
-        label: entry.cloud ? entry.cloud.name : recentLabel(entry.path),
-        // The renderer has no node:path, so both shapes are formatted here. A
-        // staging path would read as gibberish, hence the provider and folder.
-        description: entry.cloud
-          ? `${providerLabel(entry.cloud.provider)} · ${entry.cloud.folder ?? "cloud"}`
-          : describeWithin(root, entry.path, home),
-      })),
+    entries: homeRecentEntries(recentFiles.list(), {
+      limit: HOME_RECENT_LIMIT,
+      labelOf: (entry) => recentLabel(entry.path),
+      descriptionOf: (entry) => entry.cloud
+        ? `${providerLabel(entry.cloud.provider)} · ${entry.cloud.folder ?? "cloud"}`
+        : describeWithin(projectRoot.explicit(), entry.path, app.getPath("home")),
+    }),
   });
 }
+
 
 /** A short code (translated by the Home renderer) for what the session was doing. */
 function recoveryTask(): string | undefined {
@@ -479,84 +506,73 @@ function recoveryTask(): string | undefined {
  * cost the work tomorrow. The keys are opaque and re-validated on every action.
  */
 async function pushRecovery(): Promise<void> {
-  if (!recovery || !main) return;
-  const listed = await recovery.list();
-  recoveryListed.clear();
-  const entries: RecoveryInfo[] = [];
-  for (const item of listed) {
-    const { entry } = item;
-    const key = `${path.basename(item.directory)}/${entry.id}`;
-    recoveryListed.set(key, item);
-    const stat = entry.originalPath ? await fsSync.promises.stat(entry.originalPath).then(s => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null) : null;
-    entries.push({
-      key,
-      kind: entry.kind,
-      name: entry.originalPath ? path.basename(entry.originalPath) : "",
-      path: entry.originalPath,
-      savedAt: entry.savedAt,
-      ...(entry.task ? { task: entry.task } : {}),
-      verdict: classifyRestore(entry, stat),
-    });
-  }
-  sendHome({ type: "recovery", entries });
+  await runPushRecovery({
+    hasRecovery: () => !!recovery,
+    hasMain: () => !!main,
+    list: () => recovery!.list(),
+    clearListed: () => recoveryListed.clear(),
+    rememberListed: (key, item) => recoveryListed.set(key, item),
+    statOf: (p) => fsSync.promises.stat(p).then((s) => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null),
+    sendHome: (message) => sendHome(message),
+  });
 }
+
 
 /** Restore into new work, then discard the entry only once an equivalent live checkpoint exists. */
 async function restoreRecovery(key: string): Promise<void> {
-  const item = recoveryListed.get(key);
-  if (!item || !recovery || !main) return;
-  const { entry } = item;
-  const stat = entry.originalPath ? await fsSync.promises.stat(entry.originalPath).then(s => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null) : null;
-  if (classifyRestore(entry, stat) !== "restorable") {
-    toast("warning", t("{0} changed since this was saved, so it was not restored. Use Show file or Discard.", { 0: entry.originalPath ? path.basename(entry.originalPath) : "" }));
-    return;
-  }
-  const done = () => { void recovery?.discard(item).then(pushRecovery); };
-  if (entry.kind === "mesh") {
-    const recipe = recovery.recipeFileOf(item);
-    if (!recipe || !fsSync.existsSync(recipe)) { toast("warning", t("The saved operations for this mesh are missing.")); return; }
-    const tab = createTab("mesh");
-    meshHosts.get(tab.id)?.openRecovered(entry.originalPath, recipe, done);
-    setScreen("mesh");
-    return;
-  }
-  if (!editor) return;
-  if (editor.isDirty()) { toast("warning", t("Save or close the text editor's current changes before restoring another buffer.")); return; }
-  editor.openRecovered(entry.originalPath, entry.content);
-  void editor.checkpointCurrent().then(ok => { if (ok) done(); });
+  await runRestoreRecovery({
+    listed: (k) => recoveryListed.get(k),
+    hasRecovery: () => !!recovery,
+    hasMain: () => !!main,
+    statOf: (p) => fsSync.promises.stat(p).then((s) => ({ mtimeMs: s.mtimeMs, size: s.size }), () => null),
+    toastChanged: (name) =>
+      toast("warning", t("{0} changed since this was saved, so it was not restored. Use Show file or Discard.", { 0: name })),
+    recipeFileOf: (item) => recovery!.recipeFileOf(item) ?? undefined,
+    recipeExists: (p) => fsSync.existsSync(p),
+    toastMissingRecipe: () => toast("warning", t("The saved operations for this mesh are missing.")),
+    openRecoveredMesh: (pathToOpen, recipe, done) => {
+      const tab = createTab("mesh");
+      meshHosts.get(tab.id)?.openRecovered(pathToOpen, recipe, done);
+    },
+    focusMeshScreen: () => setScreen("mesh"),
+    editorAvailable: () => !!editor,
+    editorDirty: () => editor?.isDirty() ?? false,
+    toastEditorBusy: () => toast("warning", t("Save or close the text editor's current changes before restoring another buffer.")),
+    openRecoveredEditor: (p, content) => editor!.openRecovered(p, content),
+    checkpointEditor: () => editor!.checkpointCurrent(),
+    discardAndRepush: (item) => { void recovery?.discard(item).then(pushRecovery); },
+  }, key);
 }
+
 
 /** Pushes the project root to the shell chip and the home screen. Only an
  *  *explicit* root is ever shown — an inferred one would change as the user
  *  switched tabs (and would put a developer's absolute path into the committed
  *  docs screenshots, which run the real app). */
 function pushProjectRoot(): void {
-  const root = projectRoot.explicit();
-  const payload = {
-    type: "projectRoot" as const,
-    path: root ?? null,
-    label: root ? rootLabel(root) : null,
-    display: root ? abbreviateHome(root, app.getPath("home")) : null,
-  };
+  const payload = projectRootPayloadOf(projectRoot.explicit(), app.getPath("home"));
   sendShell(payload);
   sendHome(payload);
 }
 
+
 /** File ▸ Open Folder… / the toolbar chip / the home screen's Change. */
 async function chooseProjectRoot(): Promise<void> {
-  const picked = await showOpenDialog({
-    title: t("Choose Project Root"),
-    openLabel: t("Use as project root"),
-    canSelectFolders: true,
-    defaultPath: projectRoot.effective(),
+  await runChooseProjectRoot({
+    pickFolder: async () => {
+      const picked = await showOpenDialog({
+        title: t("Choose Project Root"),
+        openLabel: t("Use as project root"),
+        canSelectFolders: true,
+        defaultPath: projectRoot.effective(),
+      });
+      return picked?.[0];
+    },
+    setRoot: (dir) => projectRoot.set(dir),
+    terminalVisible: () => main?.terminalVisible() ?? false,
+    toastNextShell: () =>
+      toast("info", t("Project root set — the terminal picks it up on its next shell.")),
   });
-  if (!picked?.[0]) return;
-  projectRoot.set(picked[0]);
-  // The pty reads its cwd once, at spawn, and cannot be redirected afterwards —
-  // so say what actually happens instead of letting it look ignored.
-  if (main?.terminalVisible()) {
-    toast("info", t("Project root set — the terminal picks it up on its next shell."));
-  }
 }
 
 /** Persisted interface-scale (shared across launches). */
@@ -575,12 +591,7 @@ function stepUiZoom(dir: number): void {
   if (!main) return;
   const presets = ZOOM_PRESETS as readonly number[];
   // Nearest current preset, so stepping is stable even after a clamp.
-  let i = 0;
-  for (let k = 1; k < presets.length; k++) {
-    if (Math.abs(presets[k] - main.zoom()) < Math.abs(presets[i] - main.zoom())) i = k;
-  }
-  const next = Math.min(presets.length - 1, Math.max(0, i + dir));
-  setUiZoom(presets[next]);
+  setUiZoom(presets[steppedPresetIndex(presets, main.zoom(), dir)]);
 }
 
 /** The CadHost/MeshHost backing whichever tab is currently focused for `mode`. */
@@ -592,6 +603,52 @@ function activeMeshHost(): MeshHost | undefined {
   const id = main?.activeTabId("mesh");
   return id ? meshHosts.get(id) : undefined;
 }
+
+/** The focused mode view's selection summary (roadmap item 32): the cad host
+ *  on the CAD screen, the mesh host on the Post-Processing screen. */
+function focusedSelection(): { selection: import("./services/selectionSummary").SelectionSummary; mode: "cad" | "mesh" } | undefined {
+  const mode = main?.mode();
+  if (!mode) return undefined;
+  const selection = (mode === "cad" ? activeCadHost() : activeMeshHost())?.selectionSummary();
+  return selection ? { selection, mode } : undefined;
+}
+
+/** Capture the focused mode view for `app__view_snapshot` (roadmap item 32).
+ *  Only a mode view is ever captured — never chat, the terminal or Settings —
+ *  downscaled to 1024 px wide so the image stays a bounded tool result. */
+async function captureFocusedView(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }> {
+  return runCaptureFocusedView({
+    snapshotEnabled: () => stateStore.get<boolean>("llmViewSnapshot", true) !== false,
+    focusedMode: () => main?.mode(),
+    hostContents: (mode) => (mode === "cad" ? activeCadHost() : activeMeshHost())?.viewWebContents(),
+    hostFile: (mode) => (mode === "cad" ? activeCadHost() : activeMeshHost())?.currentFile,
+  });
+}
+
+
+/** The focused viewer's raw embedder catalogue for `app__view_commands`
+ *  (roadmap item 33): mesh builds it from the submodule's pure spec, cad
+ *  answers a round-trip. CAD gains the host-direct `zoomToSelection`
+ *  pseudo-command whenever a selection exists to frame. */
+async function focusedViewCatalogue(): Promise<{ mode: "cad" | "mesh"; entries: import("./services/viewCommands").ViewCommandEntry[] }> {
+  return runFocusedViewCatalogue({
+    focusedMode: () => main?.mode(),
+    cadHost: () => activeCadHost(),
+    meshHost: () => activeMeshHost(),
+  });
+}
+
+
+/** Invoke one (already presentation-filtered) view command on the focused
+ *  view. Mesh re-checks its own filter before sending; cad answers. */
+async function invokeFocusedViewCommand(id: string, args?: Record<string, unknown>): Promise<{ ok?: boolean; reason?: string; sent?: boolean }> {
+  return runInvokeFocusedViewCommand({
+    focusedMode: () => main?.mode(),
+    cadHost: () => activeCadHost(),
+    meshHost: () => activeMeshHost(),
+  }, id, args);
+}
+
 
 /**
  * Renderer-crash recovery. windows.ts reports a dead view; the policy lives
@@ -607,8 +664,6 @@ function activeMeshHost(): MeshHost | undefined {
  * Bounded: a view that keeps dying must not become a reload loop. The counter
  * ages out, so an isolated crash months later still gets its retries.
  */
-const MAX_VIEW_RECOVERIES = 2;
-const RECOVERY_WINDOW_MS = 5 * 60_000;
 const recoveries = new Map<string, { count: number; last: number }>();
 /** Set once the app is on its way out — a teardown crash is not worth reviving. */
 let quitting = false;
@@ -630,22 +685,16 @@ function shellToast(kind: "info" | "warning" | "error", text: string, action?: T
  *  listed. Several files at once (a multi-file launch) are summed up as one
  *  toast naming the first. Undefined entries are ignored. */
 function reportUnsupported(...files: (string | undefined)[]): void {
-  const named = files.filter((file): file is string => !!file);
-  if (!named.length) return;
-  const name = path.basename(named[0]);
-  const suffix = unsupportedSuffix(named[0]);
-  let text = suffix
-    ? t("Can't open {0}: KKSS doesn't read \"{1}\" files.", {0: name, 1: suffix})
-    : t("Can't open {0}: it has no file extension, so its format can't be told.", {0: name});
-  if (named.length > 1) text += " " + t("{0} other files were also skipped.", {0: String(named.length - 1)});
-  shellToast("warning", text, {
-    label: t("Supported formats"),
-    run: () => void shell.openExternal(`${DOCS_URL}guide/file-formats#which-mode-opens-what`),
-  });
-}
-
-function viewKey(ref: ViewRef): string {
-  return ref.kind === "tab" ? `tab:${ref.mode}:${ref.tabId}` : ref.kind;
+  runReportUnsupported({
+    toastWarning: (text, actionLabel, run) => shellToast("warning", text, { label: actionLabel, run }),
+    texts: () => ({
+      withSuffix: (name, suffix) => t("Can't open {0}: KKSS doesn't read \"{1}\" files.", { 0: name, 1: suffix }),
+      noExtension: (name) => t("Can't open {0}: it has no file extension, so its format can't be told.", { 0: name }),
+      alsoSkipped: (count) => t("{0} other files were also skipped.", { 0: String(count) }),
+      supportedFormats: t("Supported formats"),
+    }),
+    openFormatsGuide: () => void shell.openExternal(`${DOCS_URL}guide/file-formats#which-mode-opens-what`),
+  }, files);
 }
 
 /** A **Show** button for a view-related toast: focuses the tab (or screen) the toast is about.
@@ -673,10 +722,6 @@ function showViewAction(ref: ViewRef): ToastAction | undefined {
   return undefined;
 }
 
-function viewLabel(ref: ViewRef): string {
-  return ref.kind === "tab" ? (ref.mode === "cad" ? "CAD viewer" : "Mesh viewer") : `${ref.kind} view`;
-}
-
 /**
  * A view that stays unresponsive gets a Wait / Reload prompt — never an
  * automatic reload (see `unresponsiveGuard.ts` and the `windows.ts` note: a
@@ -692,7 +737,7 @@ const unresponsiveGuard = new UnresponsiveGuard<ViewRef>({
   },
   clearTimer: (handle) => clearTimeout(handle as NodeJS.Timeout),
   prompt: promptUnresponsive,
-  reload: (ref) => recoverView({ ...ref, reason: "unresponsive" }, viewLabel(ref), true),
+  reload: (ref) => recoverView({ ...ref, reason: "unresponsive" }, crashViewLabel(ref), true),
 });
 
 async function promptUnresponsive(ref: ViewRef, info: { attempt: number; signal: AbortSignal }): Promise<UnresponsiveAnswer> {
@@ -715,29 +760,30 @@ async function promptUnresponsive(ref: ViewRef, info: { attempt: number; signal:
   }
   const { response } = await dialog.showMessageBox(main.win, {
     type: "warning",
-    message: t("The {0} is not responding.", {0: viewLabel(ref)}),
+    message: t("The {0} is not responding.", {0: crashViewLabel(ref)}),
     detail: [t("It may only be busy with a large file. Wait gives it more time; Reload restarts this view."), detail].filter(Boolean).join("\n\n"),
     buttons: [t("Wait"), t("Reload")],
     defaultId: 0,
     cancelId: 0,
     signal: info.signal,
   });
-  eventLog.event("unresponsive-answer", viewKey(ref), response === 1 ? "reload" : "wait");
+  eventLog.event("unresponsive-answer", viewKeyOf(ref), response === 1 ? "reload" : "wait");
   return response === 1 ? "reload" : "wait";
 }
 
 function onViewCrash(crash: ViewCrash): void {
-  eventLog.event("crash", viewKey(crash), crash.reason);
+  eventLog.event("crash", viewKeyOf(crash), crash.reason);
   if (quitting || !main) return;
-  const key = viewKey(crash);
+  const key = viewKeyOf(crash);
   const now = Date.now();
-  const prev = recoveries.get(key);
-  const count = prev && now - prev.last < RECOVERY_WINDOW_MS ? prev.count + 1 : 1;
+  const count = nextRecoveryCount(recoveries.get(key), now);
   recoveries.set(key, { count, last: now });
 
   const label = crash.kind === "tab" ? (crash.mode === "cad" ? "CAD viewer" : "Mesh viewer") : `${crash.kind} view`;
-  if (count > MAX_VIEW_RECOVERIES) {
-    toast("error", t("The {0} keeps crashing ({1}). Your files on disk are untouched.", {0: label, 1: crash.reason}), showViewAction(crash));
+  if (recoveryExhausted(count)) {
+    const action = showViewAction(crash);
+    toast("error", t("The {0} keeps crashing ({1}). Your files on disk are untouched.", {0: label, 1: crash.reason}), action);
+    osNotify({ ...crashNotice(label, crash.reason), show: action?.run }, osNotifyDeps);
     return;
   }
   recoverView(crash, label);
@@ -749,16 +795,17 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
     const { mode, tabId } = crash;
     if (!mode || !tabId) return;
     const host = mode === "cad" ? cadHosts.get(tabId) : meshHosts.get(tabId);
-    if (!host) return; // the tab was closed on the way here
-    const file = host.currentFile;
-    if (file) {
+    const file = host?.currentFile;
+    const action = crashRecoveryAction(crash, host !== undefined, file !== undefined);
+    if (action === "none") return; // the tab was closed on the way here
+    if (action === "replay-file") {
       // openPath() reloads the view itself, and its disposeSession() is what
       // rejects the pending promises a crash would otherwise leak forever —
       // so never also call reloadView here, or the two reloads race.
-      host.openPath(file);
+      host!.openPath(file!);
       toast("warning", userInitiated
-        ? t("{0} reloaded — {1}.", {0: label, 1: path.basename(file)})
-        : t("{0} crashed — reloaded {1}.", {0: label, 1: path.basename(file)}), showViewAction(crash));
+        ? t("{0} reloaded — {1}.", {0: label, 1: path.basename(file!)})
+        : t("{0} crashed — reloaded {1}.", {0: label, 1: path.basename(file!)}), showViewAction(crash));
     } else {
       main.reloadView(crash);
       toast("warning", userInitiated ? t("{0} reloaded.", {0: label}) : t("{0} crashed — reloaded.", {0: label}), showViewAction(crash));
@@ -809,33 +856,28 @@ function recoverView(crash: ViewCrash, label: string, userInitiated = false): vo
 /** What a relaunch would reopen: each mode's documents in tab order, which was
  *  focused, the screen, and the two panels. */
 function currentSession() {
-  const snapshot = (mode: Mode) => {
-    const hosts = mode === "cad" ? cadHosts : meshHosts;
-    const activeId = main!.activeTabId(mode);
-    // A restored cloud tab still waiting on its download has no document yet;
-    // it keeps its saved path (and ref) so quitting mid-download does not lose it.
-    // Only while the tab is still blank: once the user has put another document
-    // into it, the pending entry (and its ref) no longer describes the tab.
-    const pendingOf = (tabId: string) => (hosts.get(tabId)?.currentFile ? undefined : pendingCloudTabs.get(tabId));
-    const fileOf = (tabId: string) => hosts.get(tabId)?.currentFile ?? pendingOf(tabId)?.path;
-    const files = main!.tabs(mode).map((t) => fileOf(t.id));
-    // The cloud origin of every open staged copy. It must ride the session:
-    // once the cache evicts a document its manifest entry goes with it, and
-    // nothing else can say where it came from (see SessionCloudRef).
-    const refs: Record<string, SessionCloudRef> = {};
-    main!.tabs(mode).forEach((t, k) => {
-      const file = files[k];
-      const ref = file ? (pendingOf(t.id)?.ref ?? cloud?.refFor(file)) : undefined;
-      if (file && ref) refs[file] = { provider: ref.provider, accountId: ref.accountId, itemId: ref.itemId, name: ref.name, ...(ref.parentId ? { parentId: ref.parentId } : {}) };
-    });
-    return { files, activeFile: activeId ? fileOf(activeId) : undefined, cloud: refs };
-  };
-  return captureSession({
-    cad: snapshot("cad"),
-    mesh: snapshot("mesh"),
-    screen: main!.screen(),
-    terminal: main!.terminalVisible(),
-    chat: main!.chatVisible(),
+  return currentSessionOf({
+    tabsFor: (mode) => main!.tabs(mode),
+    activeTabId: (mode) => main!.activeTabId(mode),
+    hostFile: (mode, tabId) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.currentFile,
+    // A restored cloud tab still waiting on its download has no document
+    // yet; it keeps its saved path (and ref) so quitting mid-download does
+    // not lose it — only while the tab is still blank.
+    pendingCloudFor: (tabId) => {
+      const pending = pendingCloudTabs.get(tabId);
+      return pending ? { path: pending.path, ref: pending.ref } : undefined;
+    },
+    cloudRefFor: (file) => cloud?.refFor(file),
+    screen: () => main!.screen(),
+    terminalVisible: () => main!.terminalVisible(),
+    chatVisible: () => main!.chatVisible(),
+    jobsVisible: () => main!.jobsVisible(),
+    studyVisible: () => main!.studyVisible(),
+    projectVisible: () => main!.projectVisible(),
+    panelSizes: () => main!.panelSizes(),
+    windowBounds: () => main && !main.win.isDestroyed()
+      ? { ...(main.win.isMaximized() ? main.win.getNormalBounds() : main.win.getBounds()), ...(main.win.isMaximized() ? { maximized: true as const } : {}) }
+      : undefined,
   });
 }
 
@@ -870,54 +912,43 @@ function saveSessionSoon(): void {
 
 /** Resyncs one mode's whole tab strip to the shell (open/close/focus/title). */
 function syncTabs(mode: Mode): void {
-  // Hosts can finish an in-flight title/dirty notification as the user closes
-  // the last window. The main-process state object remains allocated during
-  // Electron teardown, but its BaseWindow methods throw after destruction.
-  if (!main || main.win.isDestroyed()) return;
-  const hosts = mode === "cad" ? cadHosts : meshHosts;
-  const active = main.activeTabId(mode);
-  const activeFile = active ? hosts.get(active)?.currentFile : undefined;
-  main.win.setTitle(activeFile ? `${path.basename(activeFile)} — KKSS` : DEFAULT_WINDOW_TITLE);
-  const tabs: ShellTabInfo[] = main.tabs(mode).map((t) => {
-    const host = hosts.get(t.id);
-    const file = host?.currentFile;
-    if (file) {
-      const resolved = path.resolve(file);
-      if (docWatcherTabs.get(t.id) !== resolved) {
-        docWatcherTabs.set(t.id, resolved);
-        docWatcher.watchTab(t.id, mode, resolved);
-      }
-    }
-    const origin = file ? cloud?.describe(file) : undefined;
-    return {
-      id: t.id,
-      // A staged file keeps its own name — the sanitized local name and the
-      // remote one are the same except where the OS forced a substitution.
-      fileName: file ? path.basename(file) : null,
-      cloud: origin ? { provider: origin.providerLabel, name: origin.name } : undefined,
-      // mesh 3.18.0 gave its previews unsaved-edit tracking (MeshHost.isDirty());
-      // a CAD tab is dirty while it holds an unbaked tail on a source that can
-      // take it back (CadHost.isDirty — the document chip's own predicate).
-      dirty: host?.isDirty(),
-    };
-  });
-  sendTabs({ type: "tabs", mode, tabs, activeTabId: main.activeTabId(mode) });
-  // The choke point for every open/close/focus/title change in a mode.
-  saveSessionSoon();
+  runSyncTabs({
+    hasWindow: () => !!main && !main.win.isDestroyed(),
+    activeTabId: (m) => main!.activeTabId(m),
+    hostFor: (m, id) => (m === "cad" ? cadHosts : meshHosts).get(id),
+    hostFile: (host) => host.currentFile,
+    hostDirty: (host) => host.isDirty(),
+    setWindowTitle: (title) => main!.win.setTitle(title),
+    defaultTitle: DEFAULT_WINDOW_TITLE,
+    tabsFor: (m) => main!.tabs(m),
+    watcherPathFor: (tabId) => docWatcherTabs.get(tabId),
+    rememberWatcherPath: (tabId, resolved) => docWatcherTabs.set(tabId, resolved),
+    watchTab: (tabId, m, resolved) => docWatcher.watchTab(tabId, m, resolved),
+    describeOrigin: (file) => cloud?.describe(file),
+    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId }),
+    saveSessionSoon: () => saveSessionSoon(),
+  }, mode);
 }
+
+
 
 /** The last view whose webContents reported focus (windows.ts's wireView). */
 let focusedViewRef: ViewRef | undefined;
 
 /** What the window is showing, for the Edit menu's surface resolver. */
 function screenState(): ScreenState {
-  if (!main) return { screen: "home", activeTabId: () => undefined, visible: { terminal: false, chat: false, study: false, jobs: false } };
-  return {
-    screen: main.screen(),
+  return screenStateOf({
+    hasMain: () => !!main,
+    screen: () => main!.screen(),
     activeTabId: (mode) => main?.activeTabId(mode),
-    visible: { terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), jobs: main.jobsVisible() },
-  };
+    terminalVisible: () => main!.terminalVisible(),
+    chatVisible: () => main!.chatVisible(),
+    studyVisible: () => main!.studyVisible(),
+    jobsVisible: () => main!.jobsVisible(),
+    projectVisible: () => main!.projectVisible(),
+  });
 }
+
 
 /**
  * What the Edit menu's Undo/Redo should say, from the surface the user is on:
@@ -931,24 +962,7 @@ function screenState(): ScreenState {
  * mis-route.
  */
 function editMenuState(): EditMenuHistoryState {
-  const ref = editSurface(focusedViewRef, screenState());
-  if (ref?.kind === "tab" && ref.mode === "mesh" && ref.tabId) {
-    const host = meshHosts.get(ref.tabId);
-    if (host) {
-      const h = host.historyState();
-      if (!h.editable) {
-        return {
-          route: "mesh",
-          canUndo: h.canUndo,
-          canRedo: h.canRedo,
-          ...(h.undoLabel ? { undoLabel: h.undoLabel } : {}),
-          ...(h.redoLabel ? { redoLabel: h.redoLabel } : {}),
-        };
-      }
-    }
-  }
-  if (ref?.kind === "tab" && ref.mode === "cad") return { route: "cad", canUndo: true, canRedo: true };
-  return { route: "native", canUndo: true, canRedo: true };
+  return editMenuStateOf(focusedViewRef, screenState(), (tabId) => meshHosts.get(tabId)?.historyState());
 }
 
 /** Fingerprint-gated menu rebuild: focus events, `historyState` reports and the
@@ -956,7 +970,7 @@ function editMenuState(): EditMenuHistoryState {
  *  changed rebuilds the (whole, static) template. */
 let lastHistoryFingerprint: string | undefined;
 function refreshHistoryMenuItems(): void {
-  const fp = JSON.stringify(editMenuState());
+  const fp = historyFingerprintOf(editMenuState());
   if (fp === lastHistoryFingerprint) return;
   lastHistoryFingerprint = fp;
   refreshMenu();
@@ -964,12 +978,42 @@ function refreshHistoryMenuItems(): void {
 
 // cadHostHooks closes over no specific tab, so one object serves every cad tab.
 // meshHostHooks does (onReveal has to focus *this* tab), so it is a factory.
+/** Help ▸ Report an Issue… (roadmap item 37b): the CAD viewer's redacted
+ *  issue draft for KKSS itself — reviewed in a modal, opened in the browser
+ *  only on an explicit click, with no diagnostics bytes attached (the
+ *  diagnostics zip above is the attach-it-yourself path). */
+async function reportAppIssue(): Promise<void> {
+  if (!main || main.win.isDestroyed()) return;
+  const draft = buildIssueDraft({
+    env: {
+      extensionVersion: `KKSS ${app.getVersion()}`,
+      vscodeVersion: `Electron ${process.versions.electron}`,
+      platform: `${process.platform} ${process.arch}`,
+      kernels: {},
+    },
+    scrub: [homedir()],
+  });
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "question",
+    buttons: ["Open on GitHub", "Cancel"],
+    defaultId: 1,
+    cancelId: 1,
+    message: draft.title,
+    detail: `${draft.body.slice(0, 3000)}\n\nReview the draft. Nothing is sent until you open it on GitHub.`,
+  });
+  if (response === 0) await shell.openExternal(issueUrl("https://github.com/loumalouomega/KKSS", draft));
+}
+/** When a view was last restored after a lost WebGL context (ISO time) — told
+ *  to the assistant through the context suffix, never the system prompt. */
+let lastViewRestoreAt: string | undefined;
 const cadHostHooks = {
   onOpenRequest: (fsPath: string) => { void openFile(fsPath); },
   onTitle: () => syncTabs("cad"),
   // A CAD tab's unsaved state (an unbaked tail on a source that can take it
   // back) drives the same tab dot a dirty mesh tab shows.
   onDirtyChanged: () => syncTabs("cad"),
+  // The 3D Mouse checkbox mirrors the focused tab's connection state.
+  onSpaceMouseChanged: () => refreshMenu(),
   // The first bake of a session rewrites the user's file — ask, like the
   // provider's modal "Save in place" / "Cancel".
   confirmSaveInPlace: async (message: string) => {
@@ -983,6 +1027,25 @@ const cadHostHooks = {
     });
     return response === 0;
   },
+  // A lost WebGL context leaves the CAD page alive but blank, with no
+  // render-process-gone event to key the crash recovery on. Offer the same
+  // replay the crash path uses (openPath re-reads the document), from the
+  // user's click — so it never counts against the crash-loop budget.
+  onContextLost: (sessionId: string) => {
+    const host = cadHosts.get(sessionId);
+    const ref = { kind: "tab" as const, mode: "cad" as const, tabId: sessionId };
+    runContextLostOffer({
+      hasHost: () => !!host,
+      logEvent: (label, file) => eventLog.event("context-lost", label, file),
+      toastWarning: (text, actionLabel, run) => toast("warning", text, { label: actionLabel, run }),
+      texts: () => ({
+        message: t("Graphics context lost in a CAD view — the model on disk is unchanged."),
+        restoreLabel: t("Restore view"),
+      }),
+      markRestored: () => { lastViewRestoreAt = new Date().toISOString(); },
+      recover: () => recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true),
+    }, { label: "CAD viewer", file: host?.currentFile });
+  },
   // Pre → post sync: a mesh exported from CAD that post mode can display
   // (.mdpa, .vtk, …) refreshes a matching clean tab or opens a NEW mesh tab.
   // Unrelated documents and tabs with unsaved operations are preserved.
@@ -991,29 +1054,33 @@ const cadHostHooks = {
   // lives in incompatible id spaces) is translated from the source CAD layers
   // into the target's `.kratosview.json` after the tab opens.
   onMeshExported: (fsPath: string, sourcePath: string) => {
-    if (!main || modeForFile(fsPath, main.mode()) !== "mesh") return;
-    const resolved = path.resolve(fsPath);
-    const syncLayers = (): void => {
-      try {
-        const summary = syncFilePair(path.resolve(sourcePath), resolved);
-        if (summary) toast("info", summary);
-      } catch (err) {
-        toast("warning", `Layer sync skipped: ${err instanceof Error ? err.message : String(err)}`);
-      }
-    };
-    for (const [id, host] of meshHosts) {
-      if (!host.isDirty() && host.currentFile && path.resolve(host.currentFile) === resolved) {
-        host.openPath(resolved);
-        selectTab("mesh", id);
+    runMeshExportSync({
+      hasMain: () => !!main,
+      routableToMesh: (p) => modeForFile(p, main!.mode()) === "mesh",
+      existingMeshTabs: () => [...meshHosts.entries()].map(([id, host]) => ({
+        id,
+        file: host.currentFile,
+        dirty: host.isDirty(),
+      })),
+      refreshTab: (tabId, resolved) => meshHosts.get(tabId)?.openPath(resolved),
+      focusMeshTab: (tabId) => {
+        selectTab("mesh", tabId);
         setScreen("mesh");
-        syncLayers();
-        return;
-      }
-    }
-    const tab = createTab("mesh");
-    meshHosts.get(tab.id)?.openPath(resolved);
-    setScreen("mesh");
-    syncLayers();
+      },
+      openNewMeshTab: (resolved) => {
+        const tab = createTab("mesh");
+        meshHosts.get(tab.id)?.openPath(resolved);
+        setScreen("mesh");
+      },
+      syncLayers: (source, resolved) => {
+        try {
+          const summary = syncFilePair(path.resolve(source), resolved);
+          if (summary) toast("info", summary);
+        } catch (err) {
+          toast("warning", `Layer sync skipped: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      },
+    }, { fsPath, sourcePath });
   },
 };
 const meshHostHooks = (tabId: string) => ({
@@ -1034,52 +1101,76 @@ const meshHostHooks = (tabId: string) => ({
   // focused tab's host, so a history change only rebuilds when it moves the
   // fingerprint — a background tab's op costs nothing.
   onHistoryChanged: () => refreshHistoryMenuItems(),
+  // The mesh viewer's WebGL context was lost (preload probe — the viewer
+  // has no upstream report): same offer as the CAD path, replayed from the
+  // user's click through the crash-recovery path.
+  onContextLost: () => {
+    const host = meshHosts.get(tabId);
+    const ref = { kind: "tab" as const, mode: "mesh" as const, tabId };
+    runContextLostOffer({
+      hasHost: () => !!host,
+      logEvent: (label, file) => eventLog.event("context-lost", label, file),
+      toastWarning: (text, actionLabel, run) => toast("warning", text, { label: actionLabel, run }),
+      texts: () => ({
+        message: t("Graphics context lost in a mesh view — the model on disk is unchanged."),
+        restoreLabel: t("Restore view"),
+      }),
+      markRestored: () => { lastViewRestoreAt = new Date().toISOString(); },
+      recover: () => recoverView({ ...ref, reason: "webgl-context-lost" }, crashViewLabel(ref), true),
+    }, { label: "Mesh viewer", file: host?.currentFile });
+  },
 });
 
 /** Creates a new (focused) tab for `mode`: its WebContentsView + Host. */
 function createTab(mode: Mode) {
-  if (!main) throw new Error("main window not ready");
-  const tab = main.openTab(mode);
-  if (mode === "cad") {
-    cadHosts.set(tab.id, new CadHost(tab.view, path.join(__dirname, "cad-runtime"), cadHostHooks, tab.id));
-  } else {
-    if (!flowgraph) flowgraph = new FlowgraphController();
-    if (!runs) {
-      // Mirrors extension.ts activate(): construct once, restore adopted run
-      // sidecars, dispose on quit.
-      runs = new RunManager(createMeshExtensionContext(__dirname));
-      runs.setStartGuard(async (meshPath, problemtypeId, force) => {
-        if (!workflows) return { allowed: false, reason: "Simulation environment checks are not ready yet." };
-        const report = await workflows.environmentForMesh(meshPath, problemtypeId, force);
-        const availability = manualLaunchAvailability(report);
-        if (!availability.allowed) return availability;
-        const configured = stateStore.get<number>("kratos.threads", 0);
-        if (!report.manual.capabilities.threads) return configured ? { allowed: false, reason: "Verified thread control is unavailable." } : availability;
-        try { return { ...availability, threads: resolveThreads(configured, report.cpuCount) }; }
-        catch (error) { return { allowed: false, reason: String(error) }; }
+  return runCreateTab({
+    hasMain: () => !!main,
+    openTabView: (m) => main!.openTab(m),
+    constructCadHost: (tab) => {
+      cadHosts.set(tab.id, new CadHost(tab.view, path.join(__dirname, "cad-runtime"), cadHostHooks, tab.id));
+    },
+    constructMeshHost: (tab) => {
+      meshHosts.set(
+        tab.id,
+        new MeshHost(tab.view, __dirname, meshHostHooks(tab.id), flowgraph!, runs!, recents!, recovery ? { service: recovery, task: recoveryTask } : undefined)
+      );
+    },
+    ensureMeshShared: () => {
+      if (!flowgraph) flowgraph = new FlowgraphController();
+      if (!runs) {
+        // Mirrors extension.ts activate(): construct once, restore adopted run
+        // sidecars, dispose on quit.
+        runs = new RunManager(createMeshExtensionContext(__dirname));
+        runs.setStartGuard(async (meshPath, problemtypeId, force) => {
+          if (!workflows) return { allowed: false, reason: "Simulation environment checks are not ready yet." };
+          const report = await workflows.environmentForMesh(meshPath, problemtypeId, force);
+          const availability = manualLaunchAvailability(report);
+          if (!availability.allowed) return availability;
+          const configured = stateStore.get<number>("kratos.threads", 0);
+          if (!report.manual.capabilities.threads) return configured ? { allowed: false, reason: "Verified thread control is unavailable." } : availability;
+          try { return { ...availability, threads: resolveThreads(configured, report.cpuCount) }; }
+          catch (error) { return { allowed: false, reason: String(error) }; }
+        });
+        runs.restore();
+      }
+      if (!recents) {
+        // Same rule, and the same mirror of extension.ts activate(): construct
+        // once, sync the context key, dispose on quit.
+        recents = new RecentMeshStore(createMeshExtensionContext(__dirname));
+        recents.syncContext();
+      }
+    },
+    pipeConsole: (m, view) => {
+      // Pipe webview console output through main for headless debugging/e2e.
+      view.webContents.on("console-message", (details) => {
+        if (process.env.KKSS_E2E || details.level === "error" || details.level === "warning") {
+          console.log(`[${m}:console:${details.level}] ${details.message}`);
+        }
       });
-      runs.restore();
-    }
-    if (!recents) {
-      // Same rule, and the same mirror of extension.ts activate(): construct
-      // once, sync the context key, dispose on quit.
-      recents = new RecentMeshStore(createMeshExtensionContext(__dirname));
-      recents.syncContext();
-    }
-    meshHosts.set(
-      tab.id,
-      new MeshHost(tab.view, __dirname, meshHostHooks(tab.id), flowgraph, runs, recents, recovery ? { service: recovery, task: recoveryTask } : undefined)
-    );
-  }
-  // Pipe webview console output through main for headless debugging/e2e.
-  tab.view.webContents.on("console-message", (details) => {
-    if (process.env.KKSS_E2E || details.level === "error" || details.level === "warning") {
-      console.log(`[${mode}:console:${details.level}] ${details.message}`);
-    }
-  });
-  main.setActiveTab(mode, tab.id);
-  syncTabs(mode);
-  return tab;
+    },
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+  }, mode);
 }
 
 /**
@@ -1097,36 +1188,19 @@ function createTab(mode: Mode) {
  * (`lastStageOutputFolder`), the final state of the run.
  */
 function openLatestResults(caseDir: string, options?: { excludeNewest?: boolean; outputFolder?: string }): void {
-  const folder = options?.outputFolder ?? lastStageOutputFolder(caseDir) ?? "vtk_output";
-  const outDir = path.join(caseDir, folder);
-  let names: string[] = [];
-  try {
-    names = fsSync.readdirSync(outDir);
-  } catch {
-    /* reported below */
-  }
-  const latest = latestResultFile(names, { excludeNewest: options?.excludeNewest });
-  if (!latest) {
-    toast(
-      "info",
-      t("No results in {0}/ yet — run the case first (results appear as the solver writes steps).", { 0: folder })
-    );
-    return;
-  }
-  const groups = groupVtkFiles(names, TIMELINE_EXTENSIONS);
-  for (const host of meshHosts.values()) {
-    for (const open of host.openPanelPaths()) {
-      if (path.dirname(open) !== outDir) continue;
-      if (!findGroupForFile(groups, path.basename(open))) continue;
-      if (host.revealLatestFrame(open)) return;
-    }
-  }
-  // No tab is showing it — open in a NEW mesh tab, matching the pre → post
-  // sync rule that results never replace what the user has focused.
-  const tab = createTab("mesh");
-  meshHosts.get(tab.id)?.openPath(path.join(outDir, latest.fileName));
-  setScreen("mesh");
+  runOpenLatestResults({
+    listDir: (dir) => fsSync.readdirSync(dir),
+    existingMeshTabs: () => [...meshHosts.values()],
+    openNewMeshTab: (file) => {
+      const tab = createTab("mesh");
+      meshHosts.get(tab.id)?.openPath(file);
+      setScreen("mesh");
+    },
+    toastNoResults: (folder) =>
+      toast("info", t("No results in {0}/ yet — run the case first (results appear as the solver writes steps).", { 0: folder })),
+  }, { caseDir, excludeNewest: options?.excludeNewest, outputFolder: options?.outputFolder });
 }
+
 
 /** The focused tab's id for `mode`, creating a fresh (blank) tab if none is open. */
 function ensureActiveTab(mode: Mode): string {
@@ -1150,70 +1224,139 @@ function newTab(mode: Mode): void {
  * whatever wanted to discard the tab.
  */
 async function confirmDiscardTab(host: CadHost | MeshHost): Promise<boolean> {
-  if (!main || !host.isDirty()) return true;
-  const name = host.currentFile ? path.basename(host.currentFile) : t("this document");
-  const { response } = await dialog.showMessageBox(main.win, {
-    type: "warning",
-    message: t("Save changes to {0}?", {0: name}),
-    detail: host instanceof CadHost
-      ? t("Your edits are kept beside the file either way. Save also writes them into {0} itself.", {0: name})
-      : undefined,
-    buttons: [t("Save"), t("Don't Save"), t("Cancel")],
-    defaultId: 0,
-    cancelId: 2,
-  });
-  if (response === 2) return false;
-  // "Your edits are kept beside the file either way" has to be true the moment
-  // the dialog is answered, not 500 ms later: disposing a CAD tab clears its
-  // autosave timers, so flush them before Don't Save lets the tab go.
-  if (response === 1 && host instanceof CadHost) await host.flushSidecars();
-  if (response === 0) {
-    try {
-      // CadHost resolves false when the user declined the in-place
-      // confirmation; MeshHost has no such second prompt and resolves void.
-      if ((await host.saveDocument()) === false) return false;
-    } catch (err) {
-      toast("error", err instanceof Error ? err.message : String(err));
-      return false; // the write failed — keep the tab open, still dirty
-    }
-  }
-  return true;
+  return runConfirmDiscardTab({
+    hasMain: () => !!main,
+    isDirty: (h) => h.isDirty(),
+    isCad: (h) => h instanceof CadHost,
+    texts: () => ({
+      saveChanges: t("Save changes to {0}?"),
+      detail: t("Your edits are kept beside the file either way. Save also writes them into {0} itself."),
+      save: t("Save"),
+      dontSave: t("Don't Save"),
+      cancel: t("Cancel"),
+      thisDocument: t("this document"),
+    }),
+    showDialog: async ({ message, detail, buttons }) => {
+      const { response } = await dialog.showMessageBox(main!.win, {
+        type: "warning",
+        message,
+        detail,
+        buttons,
+        defaultId: 0,
+        cancelId: 2,
+      });
+      return response;
+    },
+    flushSidecars: (h) => (h as CadHost).flushSidecars(),
+    saveDocument: (h) => h.saveDocument(),
+    toastError: (message) => toast("error", message),
+  }, host);
 }
 
 /** ✕ on a tab. A dirty tab — mesh since 3.18.0, CAD while it holds an unbaked
  *  edit tail — prompts first (confirmDiscardTab); Cancel leaves it open,
  *  untouched. A clean CAD tab is a plain dispose: its sidecars autosave. */
 async function closeTab(mode: Mode, tabId: string): Promise<void> {
+  await runCloseTab({
+    hasMain: () => !!main,
+    hostFor: (m, id) => (m === "cad" ? cadHosts : meshHosts).get(id),
+    confirmDiscard: (host) => confirmDiscardTab(host),
+    disposeHost: (host) => host.dispose(),
+    forgetHost: (m, id) => (m === "cad" ? cadHosts : meshHosts).delete(id),
+    forgetPendingCloud: (id) => pendingCloudTabs.delete(id),
+    forgetWatcherTab: (id) => docWatcherTabs.delete(id),
+    unwatchTab: (id) => docWatcher.unwatchTab(id),
+    clearUnresponsive: (m, id) => unresponsiveGuard.responsive(viewKeyOf({ kind: "tab", mode: m, tabId: id })),
+    closeViewTab: (m, id) => main!.closeTab(m, id),
+    untrackIfOrphaned: (file) => { if (!openInAnyTab(file)) cloud?.untrackPath(file); },
+    activeTabId: (m) => main!.activeTabId(m),
+    remainingTabs: (m) => main!.tabs(m),
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+  }, { mode, tabId });
+}
+
+/** Ctrl+Tab cycling (roadmap item 14): next/previous tab of the mode on
+ *  screen, wrapping. Reporting only — windows.ts preventDefaults the key. */
+function cycleTab(dir: 1 | -1): void {
+  if (!main) return;
+  const mode = main.mode();
+  if (main.screen() !== mode) return;
+  const tabs = main.tabs(mode);
+  const active = main.activeTabId(mode);
+  const index = tabs.findIndex((t) => t.id === active);
+  const nextIndex = cycleTabIndex(index, dir, tabs.length);
+  const next = nextIndex !== undefined ? tabs[nextIndex] : undefined;
+  if (next) selectTab(mode, next.id);
+}
+
+/** Ctrl/Cmd+1…9: activate the nth tab (1-based) of the mode on screen. */
+function goToTab(index: number): void {
+  if (!main) return;
+  const mode = main.mode();
+  if (main.screen() !== mode) return;
+  const tabs = main.tabs(mode);
+  const at = tabIndexAt(index, tabs.length);
+  const tab = at !== undefined ? tabs[at] : undefined;
+  if (tab) selectTab(mode, tab.id);
+}
+
+/** Right-click menu for a tab (roadmap item 14): the strip's own actions,
+ *  through the same close path (dirty prompts included) as the ✕ button. */
+function showTabContextMenu(mode: Mode, tabId: string): void {
   if (!main) return;
   const hosts = mode === "cad" ? cadHosts : meshHosts;
   const host = hosts.get(tabId);
-  if (host && !(await confirmDiscardTab(host))) return;
-  const closing = host?.currentFile;
-  host?.dispose();
-  hosts.delete(tabId);
-  pendingCloudTabs.delete(tabId);
-  docWatcherTabs.delete(tabId);
-  docWatcher.unwatchTab(tabId);
-  unresponsiveGuard.responsive(viewKey({ kind: "tab", mode, tabId })); // a closed tab has nothing to ask about
-  main.closeTab(mode, tabId);
-  // Stop watching the staging directory once no tab holds the document any
-  // more. A pending upload still finishes — closing a tab must not discard a
-  // change the user already made.
-  if (closing && !openInAnyTab(closing)) cloud?.untrackPath(closing);
-  if (!main.activeTabId(mode)) {
-    const remaining = main.tabs(mode);
-    const sibling = remaining[remaining.length - 1];
-    if (sibling) main.setActiveTab(mode, sibling.id);
-  }
-  syncTabs(mode);
+  const tabs = main.tabs(mode);
+  const index = tabs.findIndex((t) => t.id === tabId);
+  if (index < 0) return;
+  const closeMany = async (ids: string[]): Promise<void> => {
+    for (const id of ids) await closeTab(mode, id);
+  };
+  const menu = Menu.buildFromTemplate([
+    { label: t("Close Tab"), click: () => void closeTab(mode, tabId) },
+    {
+      label: t("Close Others"),
+      enabled: tabs.length > 1,
+      click: () => void closeMany(tabs.filter((t) => t.id !== tabId).map((t) => t.id)),
+    },
+    {
+      label: t("Close to the Right"),
+      enabled: index < tabs.length - 1,
+      click: () => void closeMany(tabs.slice(index + 1).map((t) => t.id)),
+    },
+    { type: "separator" },
+    {
+      label: t("Copy Path"),
+      enabled: !!host?.currentFile,
+      click: () => { if (host?.currentFile) clipboard.writeText(host.currentFile); },
+    },
+    {
+      label: t("Reveal in File Manager"),
+      enabled: !!host?.currentFile,
+      click: () => { if (host?.currentFile) shell.showItemInFolder(host.currentFile); },
+    },
+    {
+      label: t("Reload from Disk"),
+      enabled: !!host?.currentFile,
+      click: () => {
+        if (mode === "cad") (host as CadHost).reloadFromDisk();
+        else (host as MeshHost).dispatchReload();
+      },
+    },
+  ]);
+  menu.popup({ window: main.win });
 }
 
 /** Clicking a tab in the strip. */
 function selectTab(mode: Mode, tabId: string): void {
-  if (!main) return;
-  main.setActiveTab(mode, tabId);
-  syncTabs(mode);
-  maybeSyncSharedLayers(mode === "cad" ? cadHosts.get(tabId)?.currentFile : meshHosts.get(tabId)?.currentFile);
+  runSelectTab({
+    hasMain: () => !!main,
+    setActiveTab: (m, id) => main!.setActiveTab(m, id),
+    syncTabs: (m) => syncTabs(m),
+    syncSharedLayersFor: (m, id) =>
+      maybeSyncSharedLayers(m === "cad" ? cadHosts.get(id)?.currentFile : meshHosts.get(id)?.currentFile),
+  }, { mode, tabId });
 }
 
 /**
@@ -1423,39 +1566,109 @@ function openInAnyTab(fsPath: string): boolean {
  *  open a second document instead. */
 const replaceDocument = documentReplacementQueue();
 const pendingOpenHosts = new WeakSet<CadHost | MeshHost>();
-function openFile(fsPath: string, forcedMode?: Mode, external = false): Promise<boolean> {
-  if (!main) return Promise.resolve(false);
-  const resolved = path.resolve(fsPath);
-  const mode = forcedMode ?? modeForFile(resolved, main.mode());
-  if (!mode) {
-    reportUnsupported(resolved);
-    return Promise.resolve(false);
+
+/**
+ * The large-model guard (roadmap item 34): a CAD-routed file bigger than the
+ * mesh summary threshold asks before the kernel starts tessellating it. The
+ * mesh route already has its in-viewer summary at the same threshold, and
+ * session restore / crash replay use `openPath` directly — neither passes
+ * here, so a restore never prompts.
+ */
+async function confirmLargeOpen(resolved: string, mode: Mode): Promise<boolean> {
+  if (!main || main.win.isDestroyed()) return true;
+  if (mode === "cad") {
+    let size: number;
+    try {
+      size = fsSync.statSync(resolved).size;
+    } catch {
+      return true; // unmeasurable: the host's own open error path reports it
+    }
+    const entry = entryById("kratos.preview.summaryThresholdMb")!;
+    const thresholdMb = effective(entry, stateStore.get(entry.storeKey!)) as number;
+    if (!isOversizedOpen(size, thresholdMb)) return true;
+    const { response } = await dialog.showMessageBox(main.win, {
+      type: "warning",
+      message: t("Large CAD file"),
+      detail: t("{0} is {1} MB. Tessellating it can use a lot of memory and take a while. Open it anyway?", {
+        0: path.basename(resolved),
+        1: String(sizeMbLabel(size)),
+      }),
+      buttons: [t("Open anyway"), t("Cancel")],
+      defaultId: 1,
+      cancelId: 1,
+    });
+    return response === 0;
   }
-  const tabId = ensureActiveTab(mode);
-  const hosts = mode === "cad" ? cadHosts : meshHosts;
-  const host = hosts.get(tabId);
-  const previous = host?.currentFile;
-  if (!host) return Promise.resolve(false);
-  pendingOpenHosts.add(host);
-  return replaceDocument(
-    () => !!main && !main.win.isDestroyed() && hosts.get(tabId) === host && host.currentFile === previous && (external || main.activeTabId(mode) === tabId),
-    () => confirmDiscardTab(host),
-    () => {
-      beginOpen(resolved);
-      host.openPath(resolved);
-      cloud?.trackIfStaged(resolved);
-      if (previous && !openInAnyTab(previous)) cloud?.untrackPath(previous);
-      // The sole user-open recents choke point; cancellation never records a file.
-      recentFiles.record(resolved, mode);
-      logMessage("info", mode, t("Opened {0}", { 0: path.basename(resolved) }));
-      main?.setActiveTab(mode, tabId);
-      setScreen(mode);
-      maybeSyncSharedLayers(resolved);
+  // Mesh route (item 34 remainder): byte size already has the in-viewer
+  // summary path, but a dense binary file can be small on disk and huge in
+  // the renderer. When the format's header declares counts, estimate from
+  // them and ask only when the estimate clears the budget; anything
+  // unparseable opens silently, like the byte guard's unmeasurable case.
+  let head: string;
+  try {
+    const fd = fsSync.openSync(resolved, "r");
+    try {
+      const buf = Buffer.alloc(256 * 1024);
+      const read = fsSync.readSync(fd, buf, 0, buf.length, 0);
+      head = buf.subarray(0, read).toString("utf8");
+    } finally {
+      fsSync.closeSync(fd);
+    }
+  } catch {
+    return true;
+  }
+  const counts = parseHeaderCounts(head, meshExtname(resolved).toLowerCase().replace(/^\./, ""));
+  if (!counts) return true;
+  const estimate = estimateHeaderBytes(counts);
+  if (estimate <= headerBudgetBytes(totalmem())) return true;
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "warning",
+    message: t("Large mesh file"),
+    detail: t("{0} declares about {1} points and {2} cells — roughly {3} MB in the viewer. Open it anyway?", {
+      0: path.basename(resolved),
+      1: String(counts.points),
+      2: String(counts.cells),
+      3: String(sizeMbLabel(estimate)),
+    }),
+    buttons: [t("Open anyway"), t("Cancel")],
+    defaultId: 1,
+    cancelId: 1,
+  });
+  return response === 0;
+}
+
+async function openFile(fsPath: string, forcedMode?: Mode, external = false): Promise<boolean> {
+  return runOpenFile({
+    hasMain: () => !!main,
+    modeFor: (resolved) => modeForFile(resolved, main!.mode()),
+    reportUnsupported: (resolved) => reportUnsupported(resolved),
+    confirmLarge: (resolved, mode) => confirmLargeOpen(resolved, mode),
+    activeTab: (mode) => {
+      const tabId = ensureActiveTab(mode);
+      const hosts = mode === "cad" ? cadHosts : meshHosts;
+      const host = hosts.get(tabId);
+      return host ? { tabId, host } : undefined;
     },
-  ).catch(error => {
-    toast("error", error instanceof Error ? error.message : String(error));
-    return false;
-  }).finally(() => pendingOpenHosts.delete(host));
+    markPending: (host) => pendingOpenHosts.add(host),
+    unmarkPending: (host) => pendingOpenHosts.delete(host),
+    isWindowAlive: () => !main!.win.isDestroyed(),
+    hostStillCurrent: (mode, tabId, host) => (mode === "cad" ? cadHosts : meshHosts).get(tabId) === host,
+    hostFile: (host) => host.currentFile,
+    activeTabMatches: (mode, tabId) => main!.activeTabId(mode) === tabId,
+    replaceDocument,
+    confirmDiscard: (host) => confirmDiscardTab(host),
+    beginOpen: (resolved) => beginOpen(resolved),
+    openPath: (host, resolved) => host.openPath(resolved),
+    trackIfStaged: (resolved) => cloud?.trackIfStaged(resolved),
+    untrackPath: (previous) => cloud?.untrackPath(previous),
+    isOpenAnywhere: (file) => openInAnyTab(file),
+    recordRecent: (resolved, mode) => recentFiles.record(resolved, mode),
+    logOpened: (mode, name) => logMessage("info", mode, t("Opened {0}", { 0: name })),
+    focusTab: (mode, tabId) => main?.setActiveTab(mode, tabId),
+    setScreen: (mode) => setScreen(mode),
+    syncSharedLayers: (resolved) => maybeSyncSharedLayers(resolved),
+    toastError: (message) => toast("error", message),
+  }, { fsPath, forcedMode, external });
 }
 
 /** Switches screens and keeps the shell's active-screen highlight in sync.
@@ -1489,87 +1702,49 @@ function setScreen(screen: Screen): void {
  * before configureNotifications().
  */
 function restoreSession(hasLaunchFile: boolean): boolean {
-  if (!main || !restoreEnabled()) return false;
-  // Missing files are dropped BEFORE anything opens. Both hosts' openPath() is
-  // synchronous and never stats the file — it titles the tab and reloads the
-  // view — so a vanished path would otherwise become a ghost tab whose error
-  // only ever appears as an in-pane banner, never a toast.
-  const loaded = loadSession();
-  if (!loaded) return false;
-  const { missing } = loaded;
-  const state = loaded;
-  const fills: PendingCloudTab<CloudRef>[] = [];
-
-  restoring = true;
-  try {
-    for (const mode of ["cad", "mesh"] as Mode[]) {
-      const { slots, activeFile } = state[mode];
-      if (slots.length === 0) continue;
-      // The blank starter tab this mode was seeded with; without closing it,
-      // every launch would leave a leading empty tab behind.
-      const starter = main.activeTabId(mode);
-      const hosts = mode === "cad" ? cadHosts : meshHosts;
-      let focusId: string | undefined;
-      for (const { path: file, ref: saved } of slots) {
-        const tab = createTab(mode);
-        if (saved && cloud) {
-          // An evicted cloud document: keep its slot now, fill it once the
-          // download lands (restoreCloudTabs). Restore itself stays synchronous.
-          const ref: CloudRef = { ...saved, provider: saved.provider as ProviderId };
-          pendingCloudTabs.set(tab.id, { mode, path: file, ref });
-          fills.push({ tabId: tab.id, path: file, ref });
-        } else if (saved) {
-          // No cloud layer to fetch it with: same outcome as before — dropped.
-          void closeTab(mode, tab.id);
-          continue;
-        } else {
-          // openPath, not openFile: the mode is already known (re-routing a
-          // restored .stl through modeForFile could flip it), tabs must be
-          // appended rather than replaced, and a restore is not a user open, so
-          // it must not touch the recents list.
-          hosts.get(tab.id)?.openPath(file);
-          // Restore bypasses stage()/stagedPath(), the only other places a staging
-          // directory starts being watched — without this a restored cloud tab
-          // would show the ☁ mark and silently never upload an edit again.
-          cloud?.trackIfStaged(file);
-        }
-        if (file === activeFile) focusId = tab.id;
-      }
-      if (starter) void closeTab(mode, starter);
-      if (focusId) main.setActiveTab(mode, focusId);
-      syncTabs(mode);
-    }
-
-    // A launch-time file wins and takes the screen (see the deferred open).
-    if (!hasLaunchFile) setScreen(state.screen);
-
-    // These are toggles with no setVisible(bool), hence the guards.
-    if (state.terminal && !main.terminalVisible()) toggleTerminal();
-    if (state.chat && !main.chatVisible()) toggleChat();
-    // Both panels focus themselves when shown, so the document the user was
-    // last working in gets the focus back.
-    if (!hasLaunchFile && (state.screen === "cad" || state.screen === "mesh")) {
-      const activeId = main.activeTabId(state.screen);
-      const tab = activeId ? main.tabs(state.screen).find((t) => t.id === activeId) : undefined;
+  return runRestoreSession<CloudRef>({
+    hasMain: () => !!main,
+    restoreEnabled: () => restoreEnabled(),
+    loadPlan: () => loadSession(),
+    setRestoring: (value) => { restoring = value; },
+    starterTabId: (mode) => main!.activeTabId(mode),
+    createTab: (mode) => createTab(mode),
+    hasCloudLayer: () => !!cloud,
+    rememberPendingCloud: (tabId, entry) => pendingCloudTabs.set(tabId, entry),
+    closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
+    openPathFor: (mode, tabId, file) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(file),
+    trackIfStaged: (file) => cloud?.trackIfStaged(file),
+    setActiveTab: (mode, tabId) => main!.setActiveTab(mode, tabId),
+    syncTabs: (mode) => syncTabs(mode),
+    setScreen: (screen) => setScreen(screen as never),
+    panelVisible: (kind) =>
+      kind === "terminal" ? main!.terminalVisible()
+      : kind === "chat" ? main!.chatVisible()
+      : kind === "jobs" ? main!.jobsVisible()
+      : kind === "study" ? main!.studyVisible()
+      : main!.projectVisible(),
+    togglePanel: (kind) => {
+      if (kind === "terminal") toggleTerminal();
+      else if (kind === "chat") toggleChat();
+      else if (kind === "jobs") toggleJobs();
+      else if (kind === "study") toggleStudy();
+      else toggleProject();
+    },
+    focusActiveTabView: (screen) => {
+      const activeId = main!.activeTabId(screen);
+      const tab = activeId ? main!.tabs(screen).find((t) => t.id === activeId) : undefined;
       tab?.view.webContents.focus();
-    }
-  } finally {
-    restoring = false;
-  }
-
-  if (missing > 0) {
-    // The shell page may still be mid-first-load at this point in the launch,
-    // and toast() silently drops anything sent before it is up.
-    shellToast(
+    },
+    toastMissing: (count) => shellToast(
       "warning",
-      missing === 1
+      count === 1
         ? t("Restored your last session — 1 file could not be found.")
-        : t("Restored your last session — {0} files could not be found.", {0: String(missing)})
-    );
-  }
-  if (fills.length) whenShellUp(() => void restoreCloudTabs(fills));
-  saveSessionSoon();
-  return true;
+        : t("Restored your last session — {0} files could not be found.", { 0: String(count) })
+    ),
+    whenShellUp: (run) => whenShellUp(run),
+    scheduleCloudFills: (fills) => { void restoreCloudTabs(fills); },
+    saveSessionSoon: () => saveSessionSoon(),
+  }, { hasLaunchFile });
 }
 
 /** Runs `run` once the shell page can show toasts: now, or on its next shellReady. */
@@ -1628,7 +1803,41 @@ async function restoreCloudTabs(tabs: PendingCloudTab<CloudRef>[]): Promise<void
 /** Tells the shell which panels are showing, so the toolbar toggles read as pressed. */
 function pushPanels(): void {
   if (!main) return;
-  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible() });
+  sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), project: main.projectVisible(), bellUnread: bellUnread() });
+}
+
+/** The shell bell's unread count: warnings+errors since the last bell visit. */
+const BELL_SEEN_KEY = "outputBellSeenAt";
+function bellUnread(): number {
+  return unreadWarnings(messageLog.snapshot(), stateStore.get<string>(BELL_SEEN_KEY));
+}
+let lastBellSent = -1;
+messageLog.subscribe((entry) => {
+  if (entry.level !== "warn" && entry.level !== "error") return;
+  const n = bellUnread();
+  if (n !== lastBellSent) {
+    lastBellSent = n;
+    pushPanels();
+  }
+});
+
+/** View ▸ Reset Layout (roadmap item 13): the way back from a persisted
+ *  window placement nobody remembers choosing — default size centred on the
+ *  primary display, unmaximised; the next session save records it. */
+function resetLayout(): void {
+  if (!main || main.win.isDestroyed()) return;
+  const wa = screen.getPrimaryDisplay().workArea;
+  const width = Math.min(1360, wa.width);
+  const height = Math.min(860, wa.height);
+  if (main.win.isMaximized()) main.win.unmaximize();
+  main.win.setBounds({
+    x: wa.x + Math.round((wa.width - width) / 2),
+    y: wa.y + Math.round((wa.height - height) / 2),
+    width,
+    height,
+  });
+  main.setPanelSizes(); // back to the default terminal height / sidebar width
+  saveSessionSoon();
 }
 
 /** Shows/hides the shared terminal panel, attaching the pty session on first use. */
@@ -1673,6 +1882,65 @@ function toggleStudy(): void {
   saveSessionSoon();
 }
 
+/** Shows/hides the Project panel. It shares the right-hand slot with Chat,
+ *  Jobs and Study, so opening it closes them. */
+function toggleProject(): void {
+  if (!main || !projectPanel) return;
+  if (main.screen() === "home" && !main.projectVisible()) setScreen(main.mode());
+  const { view, visible } = main.toggleProject();
+  projectPanel.attach(view.webContents);
+  if (visible) void projectPanel.refresh(); // the view may be new: hand it the current tree
+  pushPanels();
+  saveSessionSoon();
+}
+
+/** View ▸ Command Palette… / Ctrl+Shift+P / Ctrl+K outside a viewer
+ *  (roadmap item 12): one searchable list over the native menu, settings,
+ *  open tabs, recents, examples and manual pages. */
+function screenHelpPath(): string {
+  const screen = main!.screen();
+  const ctx: HelpContext = screen === "cad" || screen === "mesh" || screen === "home" || screen === "editor" ? screen
+    : main!.chatVisible() ? "chat" : "home";
+  return helpPath(ctx);
+}
+
+function openPalette(): void {
+  if (!main) return;
+  const win = main;
+  void showPalette({
+    mainWindow: () => win.win,
+    settings: () => registry()
+      .map((e) => ({ id: e.id, label: translate(e.label), category: e.category })),
+    openSettingsAt: (id) => showSettings(id),
+    tabs: () => (["cad", "mesh"] as const).flatMap((mode) =>
+      win.tabs(mode).map((tab) => {
+        const file = (mode === "cad" ? cadHosts : meshHosts).get(tab.id)?.currentFile;
+        return {
+          mode,
+          tabId: tab.id,
+          label: file ? path.basename(file) : t("Untitled"),
+          active: win.activeTabId(mode) === tab.id,
+        };
+      })
+    ),
+    activateTab: (mode, tabId) => { setScreen(mode); win.setActiveTab(mode, tabId); },
+    recents: () => recentFiles.list().map((r) => ({ fsPath: r.path, label: path.basename(r.path), mode: r.mode })),
+    helpForScreen: () => screenHelpPath(),
+    openHelp: (p) => showManual(p),
+    openFile: (p) => void openFile(p),
+    examples: () => EXAMPLES.map((x) => ({ id: x.id, label: t(x.label) })),
+    openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
+    openManual: (p) => showManual(p),
+    // Viewer commands only while a mode screen is focused: on Home/editor
+    // the last mode would otherwise lend its hidden view's commands.
+    viewerCatalogue: async () => {
+      if (win.screen() !== win.mode()) throw new Error("no focused viewer");
+      return focusedViewCatalogue();
+    },
+    invokeViewerCommand: (id) => invokeFocusedViewCommand(id),
+  });
+}
+
 function toggleJobs(): void {
   if (!main || !jobs) return;
   if (main.screen() === "home" && !main.jobsVisible()) setScreen(main.mode());
@@ -1685,68 +1953,72 @@ function toggleJobs(): void {
 
 /** Configured meta-server port (falls back to the default on an invalid value). */
 function metaServerPort(): number {
-  const value = Number(stateStore.get(META_SERVER_KEYS.port, DEFAULT_META_SERVER_PORT));
-  return Number.isInteger(value) && value > 0 && value < 65536 ? value : DEFAULT_META_SERVER_PORT;
+  return metaServerPortOf(stateStore.get(META_SERVER_KEYS.port, DEFAULT_META_SERVER_PORT), DEFAULT_META_SERVER_PORT);
 }
 
 /** Returns the stored bearer token, generating and persisting one on first use. */
 async function ensureMetaServerToken(): Promise<string> {
-  let token = getSecret(META_SERVER_KEYS.token);
-  if (!token) {
-    token = randomUUID();
-    await setSecret(META_SERVER_KEYS.token, token);
-  }
-  return token;
-}
-
-/** Persists the opt-in and starts/stops the listener (surfaces bind errors). */
-async function setMetaServerEnabled(enabled: boolean): Promise<void> {
-  if (!metaServer) return;
-  if (stateStore.isManaged(META_SERVER_KEYS.enabled)) enabled = stateStore.get<boolean>(META_SERVER_KEYS.enabled)!;
-  await stateStore.update(META_SERVER_KEYS.enabled, enabled);
-  if (!enabled) {
-    await metaServer.disable();
-    return;
-  }
-  await ensureMetaServerToken();
-  try {
-    await metaServer.enable();
-    toast("info", t("MCP server listening on {0}", {0: metaServer.address()}));
-  } catch (error) {
-    await stateStore.update(META_SERVER_KEYS.enabled, false);
-    toast("error", t("MCP server failed to start: {0}", {0: error instanceof Error ? error.message : String(error)}));
-  }
-}
-
-/** Copies the endpoint URL + bearer token for pasting into an external MCP client. */
-async function copyMetaServerConfig(): Promise<void> {
-  const token = await ensureMetaServerToken();
-  const url = metaServer?.address() ?? `http://127.0.0.1:${metaServerPort()}/mcp`;
-  clipboard.writeText(`${url}\nAuthorization: Bearer ${token}`);
-  await dialog.showMessageBox({
-    type: "info",
-    title: t("MCP Server Address Copied"),
-    message: t("Endpoint + bearer token copied to the clipboard."),
-    detail:
-      t("URL: {0}\nHeader: Authorization: Bearer {1}\n\n", {0: url, 1: token}) +
-      t("These tools read and write files on disk and can run simulations. Only share this ") +
-      t("address and token with a client you trust.\n\n") +
-      (projectRoot.explicit()
-        ? `Project root: ${projectRoot.explicit()} — note this is a default, not a sandbox: the tools can reach any path the app can.`
-        : "No project root is set; the tools can reach any path the app can."),
+  return runEnsureMetaServerToken({
+    storedToken: () => getSecret(META_SERVER_KEYS.token),
+    mintToken: () => randomUUID(),
+    storeToken: (token) => setSecret(META_SERVER_KEYS.token, token),
   });
 }
 
+
+/** Persists the opt-in and starts/stops the listener (surfaces bind errors). */
+async function setMetaServerEnabled(enabled: boolean): Promise<void> {
+  await runSetMetaServerEnabled({
+    hasServer: () => !!metaServer,
+    managedEnabled: () => (stateStore.isManaged(META_SERVER_KEYS.enabled) ? stateStore.get<boolean>(META_SERVER_KEYS.enabled)! : undefined),
+    persistEnabled: (value) => stateStore.update(META_SERVER_KEYS.enabled, value),
+    disable: () => metaServer!.disable(),
+    ensureToken: () => ensureMetaServerToken(),
+    enable: () => metaServer!.enable(),
+    addressText: () => metaServer!.address(),
+    toastListening: (address) => toast("info", t("MCP server listening on {0}", { 0: address })),
+    toastStartFailed: (message) => toast("error", t("MCP server failed to start: {0}", { 0: message })),
+  }, enabled);
+}
+
+
+/** Copies the endpoint URL + bearer token for pasting into an external MCP client. */
+async function copyMetaServerConfig(): Promise<void> {
+  await runCopyMetaServerConfig({
+    ensureToken: () => ensureMetaServerToken(),
+    serverAddress: () => metaServer?.address(),
+    port: () => metaServerPort(),
+    writeClipboard: (text) => clipboard.writeText(text),
+    showCopied: async (url, token) => {
+      await dialog.showMessageBox({
+        type: "info",
+        title: t("MCP Server Address Copied"),
+        message: t("Endpoint + bearer token copied to the clipboard."),
+        detail:
+          t("URL: {0}\nHeader: Authorization: Bearer {1}\n\n", { 0: url, 1: token }) +
+          t("These tools read and write files on disk and can run simulations. Only share this ") +
+          t("address and token with a client you trust.\n\n") +
+          (projectRoot.explicit()
+            ? `Project root: ${projectRoot.explicit()} — note this is a default, not a sandbox: the tools can reach any path the app can.`
+            : "No project root is set; the tools can reach any path the app can."),
+      });
+    },
+  });
+}
+
+
 /** Rotates the bearer token, restarting the listener if it is running. */
 async function regenerateMetaServerToken(): Promise<void> {
-  if (stateStore.isManaged(META_SERVER_KEYS.token)) return;
-  await setSecret(META_SERVER_KEYS.token, randomUUID());
-  if (metaServer?.isRunning()) {
-    await metaServer.disable();
-    await metaServer.enable();
-  }
-  toast("info", t("MCP server token regenerated — update any connected clients."));
+  await runRegenerateMetaServerToken({
+    tokenIsManaged: () => stateStore.isManaged(META_SERVER_KEYS.token),
+    rotateToken: () => setSecret(META_SERVER_KEYS.token, randomUUID()),
+    serverRunning: () => metaServer?.isRunning() ?? false,
+    disable: () => metaServer!.disable(),
+    enable: () => metaServer!.enable(),
+    toastRegenerated: () => toast("info", t("MCP server token regenerated — update any connected clients.")),
+  });
 }
+
 
 /** Settings ▸ Open Settings… — also the home card and the chat's gear. */
 function openSettings(): void {
@@ -1762,6 +2034,34 @@ app.whenReady().then(() => {
   configureAbout(__dirname);
   configureWhatsNew(__dirname);
   configureLicense(__dirname);
+  // User keybindings (roadmap item 15): validated once at startup; problems
+  // are reported after notifications exist, and listed in the window itself.
+  const keybindingsPath = path.join(app.getPath("userData"), "keybindings.json");
+  let keybindingOverrides: Record<string, string> = {};
+  let keybindingProblems: KeybindingProblem[] = [];
+  try {
+    const parsed = parseKeybindings(fsSync.readFileSync(keybindingsPath, "utf8"));
+    keybindingOverrides = parsed.overrides;
+    keybindingProblems = parsed.problems;
+  } catch (err) {
+    if ((err as { code?: string }).code !== "ENOENT") {
+      keybindingProblems = [{ code: "unreadable", detail: err instanceof Error ? err.message : String(err) }];
+    }
+  }
+  configureShortcutsWindow(__dirname, {
+    getInit: () => ({ rows: [], problems: keybindingProblems, keybindingsPath }),
+    viewerRows: () => {
+      const entry = entryById("cadPreview.keymap");
+      if (!entry?.storeKey) return [];
+      return cadViewerRows(effective(entry, stateStore.get(entry.storeKey)) as Record<string, string>);
+    },
+    openKeybindings: () => {
+      try {
+        if (!fsSync.existsSync(keybindingsPath)) fsSync.writeFileSync(keybindingsPath, "{}\n", "utf8");
+      } catch { /* the editor open below reports the missing file itself */ }
+      void editor?.openPath(keybindingsPath);
+    },
+  });
   // Before the first view: every preload fetches the theme synchronously.
   configureLocale();
   configureAppearance();
@@ -1769,8 +2069,8 @@ app.whenReady().then(() => {
   recovery = new RecoveryService(path.join(app.getPath("userData"), "recovery"));
   main = createMainWindow(__dirname, stateStore.get<number>(UI_ZOOM_KEY, DEFAULT_ZOOM) ?? DEFAULT_ZOOM, {
     onViewCrash,
-    onViewUnresponsive: (ref) => { eventLog.event("unresponsive", viewKey(ref)); if (!quitting) unresponsiveGuard.unresponsive(viewKey(ref), ref); },
-    onViewResponsive: (ref) => { eventLog.event("responsive", viewKey(ref)); unresponsiveGuard.responsive(viewKey(ref)); },
+    onViewUnresponsive: (ref) => { eventLog.event("unresponsive", viewKeyOf(ref)); if (!quitting) unresponsiveGuard.unresponsive(viewKeyOf(ref), ref); },
+    onViewResponsive: (ref) => { eventLog.event("responsive", viewKeyOf(ref)); unresponsiveGuard.responsive(viewKeyOf(ref)); },
     // The Edit menu's Undo/Redo describe the focused surface (labels, disabled
     // states), and the Electron menu is static once built — every focus move
     // re-resolves the state and rebuilds only when it differs.
@@ -1778,9 +2078,34 @@ app.whenReady().then(() => {
       focusedViewRef = ref;
       refreshHistoryMenuItems();
     },
-  });
+    onCycleTab: (dir) => cycleTab(dir),
+    onGoToTab: (index) => goToTab(index),
+    onPaletteKey: (view) => {
+      const win = main;
+      if (!win) return false;
+      // A focused viewer tab keeps its own Ctrl+K command search.
+      const viewerFocused = (["cad", "mesh"] as const).some((mode) => {
+        const id = win.activeTabId(mode);
+        return !!id && win.tabs(mode).find((tab) => tab.id === id)?.view === view;
+      });
+      if (viewerFocused) return false;
+      openPalette();
+      return true;
+    },
+    onPanelSizesChanged: () => saveSessionSoon(),
+  }, (() => {
+    // Window bounds restore (roadmap item 13): fitted to the displays that
+    // exist now, so a moved/removed monitor never strands the window.
+    if (!restoreEnabled()) return undefined;
+    const stored = storedSessionWindow();
+    if (!stored) return undefined;
+    return resolveWindowBounds(stored, screen.getAllDisplays().map((d) => d.workArea));
+  })(), restoreEnabled() ? storedSessionPanels() : undefined);
   main.win.setBackgroundColor(windowBackground());
   configureNotifications(sendShell);
+  if (keybindingProblems.length > 0) {
+    toast("warning", t("Keybindings: {0} problem(s) in keybindings.json — see Help ▸ Keyboard Shortcuts.", { 0: String(keybindingProblems.length) }));
+  }
   // The inferred half of the root: the focused document's folder, which is what
   // every consumer used before this concept existed — so with no explicit root
   // nothing changes.
@@ -1836,14 +2161,14 @@ app.whenReady().then(() => {
   for (const mode of ["cad", "mesh"] as Mode[]) {
     ipcMain.on(`${mode}:initialState`, (event) => {
       const orientation = entryById("kratos.flowgraph.splitOrientation")!;
-      event.returnValue = {
-        mode,
-        theme: stateStore.get("sceneTheme", "auto"),
-        flowgraphOrientation: effective(orientation, stateStore.get(orientation.storeKey!)),
-        tabsWidth: lastTabsWidthCss,
-      };
+      event.returnValue = initialStateOf(mode, {
+        theme: () => stateStore.get("sceneTheme", "auto"),
+        flowgraphOrientation: () => effective(orientation, stateStore.get(orientation.storeKey!)),
+        tabsWidth: () => lastTabsWidthCss,
+      });
     });
   }
+
 
   // One starter tab per mode, mirroring the pre-tabs behavior of both mode
   // views existing (and loading their bundle) from app launch.
@@ -1870,20 +2195,15 @@ app.whenReady().then(() => {
   // it finishes (the pendingClose flag); otherwise this destroys the window
   // itself once every mesh tab has resolved.
   main.win.on("close", (event) => {
-    if (headlessStopping) return;
-    const dirtyTabs = [...cadHosts.values(), ...meshHosts.values()].filter((host) => host.isDirty());
-    if (!closeMayPrompt()) return;
-    event.preventDefault();
-    void (async () => {
-      for (const host of dirtyTabs) {
-        if (!(await confirmDiscardTab(host))) return;
-      }
-      if (editor?.isDirty()) {
-        void editor.confirmClose();
-        return;
-      }
-      main?.win.destroy();
-    })();
+    void runWindowClose({
+      isHeadlessStopping: () => headlessStopping,
+      dirtyHosts: () => [...cadHosts.values(), ...meshHosts.values()].filter((host) => host.isDirty()),
+      closeMayPrompt: () => closeMayPrompt(),
+      confirmDiscard: (host) => confirmDiscardTab(host),
+      editorDirty: () => editor?.isDirty() ?? false,
+      editorConfirmClose: () => { void editor?.confirmClose(); },
+      destroyWindow: () => main?.win.destroy(),
+    }, event);
   });
 
   terminal = new TerminalService(
@@ -1891,7 +2211,8 @@ app.whenReady().then(() => {
     () => projectRoot.effective(),
     () => {
       if (main?.terminalVisible()) toggleTerminal();
-    }
+    },
+    sshControlPath
   );
 
   outputPanel = new OutputPanel({
@@ -1917,11 +2238,17 @@ app.whenReady().then(() => {
       extraEnv: stateStore.get<Record<string, string>>("kratos.extraEnv", {}) ?? {},
     }),
     open: async (file) => { await openFile(file); },
+    captureView: () => captureFocusedView(),
+    viewCatalogue: () => focusedViewCatalogue(),
+    printHtmlToPdf: (html) => printHtmlToPdf(html),
+    invokeViewCommand: (id, args) => invokeFocusedViewCommand(id, args),
     changed: () => { sessionJournal?.record("queue", "workflow/queue updated"); void pushWorkflows(); },
     templatesDir: () => path.join(app.getPath("userData"), "templates"),
     callMcpTool: (name, args) => mcpHub?.ensureStarted().callToolRaw(name, args) ?? Promise.resolve({ isError: true, content: [{ type: "text", text: "MCP manager is unavailable." }] }),
     remote: () => { const host = kratosRemoteHost(); return host ? { host, ssh: spawnSsh } : undefined; },
+    scheduler: () => schedulerConfig(),
     toolReady: (key) => mcpHub?.statuses().some(status => status.key === key && status.state === "ready") ?? false,
+    mergedRuns: async () => { await jobs?.refreshRuns(); return jobs?.mergedRuns() ?? []; },
     prepareQueue: async () => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
@@ -1983,6 +2310,85 @@ app.whenReady().then(() => {
     },
     fail: (message) => toast("error", message),
   });
+  projectPanel = new ProjectPanelService({
+    hide: () => { if (main?.projectVisible()) toggleProject(); },
+    load: async () => {
+      const root = projectRoot.explicit();
+      if (!root || !workflows) return { type: "state", hasProject: false, entries: [] };
+      const tree = await workflows.projectTree() as { entries: import("./services/projectTreeCore").ProjectTreeEntry[]; truncated: boolean };
+      const project = await workflows.store().read().catch(() => null);
+      const active = project?.studies.find(s => s.id === project.activeStudyId);
+      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
+    },
+    attach: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root || !workflows) throw new Error("No explicit project folder is set, so there is no study to attach to.");
+      const project = await workflows.store().read();
+      const study = project?.studies.find(s => s.id === project.activeStudyId);
+      if (!study) throw new Error("Select a study on Home first, then attach documents to it from here.");
+      const abs = path.join(root, rel);
+      const tool = modeForFile(abs, "cad") === "mesh" ? "app__study_attach_mesh" : "app__study_relink_source";
+      const result = tool === "app__study_attach_mesh"
+        ? await callAppTool(tool, { studyId: study.id, meshPath: abs })
+        : await callAppTool(tool, { studyId: study.id, sourcePath: abs });
+      if (result.isError) throw new Error(result.content.map(b => (b.type === "text" ? b.text : "")).join(" "));
+      toast("info", t("Attached {0} to {1}.", { 0: rel, 1: study.name }));
+      void projectPanel?.refresh();
+    },
+    open: async (rel) => { await openFile(path.join(projectRoot.explicit() ?? "", rel)); },
+    reveal: (rel) => { shell.showItemInFolder(path.join(projectRoot.explicit() ?? "", rel)); },
+    rename: async (rel, name) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const abs = path.join(root, rel);
+      const open = [...cadHosts.values(), ...meshHosts.values()].some(h => h.currentFile === abs);
+      if (open) throw new Error(`${rel} is open in a tab — close it before renaming.`);
+      const dir = path.dirname(abs);
+      const dirNames = await fsSync.promises.readdir(dir).catch(() => []);
+      const plan = planDocumentRename(dirNames, rel, name);
+      if ("error" in plan) throw new Error(plan.error);
+      for (const move of plan.moves) await fsSync.promises.rename(path.join(root, move.from), path.join(root, move.to));
+      // Study references follow the rename (same bytes, new path + file name).
+      if (workflows) {
+        await workflows.store().update(project => {
+          for (const study of project.studies) {
+            if (study.source.kind === "project" && study.source.path === rel) study.source = { ...study.source, path: plan.moves[0].to };
+            if (study.mesh?.kind === "project" && study.mesh.path === rel) study.mesh = { ...study.mesh, path: plan.moves[0].to };
+          }
+          return project;
+        }).catch(() => undefined);
+      }
+      toast("info", t("Renamed {0} to {1}.", { 0: rel, 1: plan.moves[0].to }));
+      void projectPanel?.refresh();
+    },
+    trash: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const abs = path.join(root, rel);
+      const open = [...cadHosts.values(), ...meshHosts.values()].some(h => h.currentFile === abs);
+      if (open) throw new Error(`${rel} is open in a tab — close it before deleting.`);
+      const dirNames = await fsSync.promises.readdir(path.dirname(abs)).catch(() => []);
+      const { files } = planDocumentFiles(dirNames, rel);
+      let trashed = true;
+      for (const file of files) {
+        const abs = path.join(root, file);
+        try {
+          await shell.trashItem(abs);
+          if (fsSync.existsSync(abs)) trashed = false;
+        } catch {
+          trashed = false;
+        }
+        if (!trashed) await fsSync.promises.rm(abs, { force: true });
+      }
+      toast("info", trashed
+        ? t("Moved {0} to the trash.", { 0: files[0] })
+        : t("Deleted {0} permanently (no trash available).", { 0: files[0] }));
+      void projectPanel?.refresh();
+    },
+    fail: (message) => toast("error", message),
+  });
+  projectWatch = new ProjectWatchService({ onChange: () => void projectPanel?.refresh() });
+  projectWatch.setRoot(projectRoot.explicit());
   jobs = new JobsService({
     hub: mcpHub,
     hide: () => { if (main?.jobsVisible()) toggleJobs(); },
@@ -1994,6 +2400,14 @@ app.whenReady().then(() => {
       shellToast(job.state === "failed" ? "error" : "info", `Kratos: ${path.basename(job.case_dir)} ${job.state}.`);
       const notice = jobNotice(job, path.basename(job.case_dir));
       if (notice) osNotify(notice, osNotifyDeps);
+    },
+    queueRuns: async () => queueRunsOf(((await workflows?.snapshot()) as { project?: unknown } | undefined)?.project),
+    meshRuns: () => meshRunsOf(runs?.list() ?? []),
+    cancelQueueTask: async (taskId) => { await callAppTool("app__queue_cancel", { taskId }); },
+    stopMeshRun: async (id) => { await runs?.stop(id); },
+    reviewRun: (studyId, runId) => {
+      setScreen("home");
+      void callAppTool("app__study_select", { studyId, runId }).then(() => pushWorkflows());
     },
   });
 
@@ -2024,7 +2438,9 @@ app.whenReady().then(() => {
   // staging cache (whose manifest is a JsonStore, flushed on will-quit) and the
   // sync engine's directory watchers. Per-tab instances would each keep their
   // own watcher over the same directory and upload the same bytes N times.
-  cloud = new CloudService();
+  cloud = new CloudService(undefined, {
+    onConflict: (name, providerLabel) => osNotify(conflictNotice(name, providerLabel), osNotifyDeps),
+  });
 
   chat = new ChatService({
     hub: mcpHub,
@@ -2043,7 +2459,10 @@ app.whenReady().then(() => {
       activeMesh: activeMeshHost()?.currentFile,
       projectRoot: projectRoot.explicit(),
       kratosHost: kratosRemoteHost(),
+      viewRestored: lastViewRestoreAt,
       externallyChanged: docWatcher.externallyChangedFiles(),
+      selection: focusedSelection()?.selection,
+      selectionMode: focusedSelection()?.mode,
       // A staged path is valid for this session but not stable across them, so
       // the assistant is told which documents are cloud-backed rather than
       // being left to assume every path it sees is durable.
@@ -2067,14 +2486,19 @@ app.whenReady().then(() => {
     newTab,
     closeTab,
     toggleTerminal,
+    openPalette,
     toggleChat,
     toggleJobs,
     toggleStudy,
+    toggleProject,
     zoom: {
       stepIn: () => stepUiZoom(1),
       stepOut: () => stepUiZoom(-1),
       reset: () => setUiZoom(DEFAULT_ZOOM),
     },
+    resetLayout: () => resetLayout(),
+    spaceMouseConnected: () => activeCadHost()?.isSpaceMouseConnected() ?? false,
+    toggleSpaceMouse: () => activeCadHost()?.toggleSpaceMouse(),
     projectRoot: {
       current: () => projectRoot.explicit(),
       isSet: () => projectRoot.isSet(),
@@ -2112,13 +2536,22 @@ app.whenReady().then(() => {
     // "unavailable" note and the viewer's actual fallback cannot disagree.
     meshRendererRuntime: () => rendererAssetsPresent(__dirname),
     exportDiagnostics: () => void exportDiagnostics({ statuses: () => mcpHub?.statuses?.(), runFiles: () => workflows?.runDiagnostics() ?? Promise.resolve([]) }),
+    reportIssue: () => void reportAppIssue(),
     exportProjectArchive: () => void exportProjectArchive(workflows),
     importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
     contextHelp: () => {
       const screen = main!.screen();
-      const ctx: HelpContext = screen === "cad" || screen === "mesh" || screen === "home" || screen === "editor" ? screen
-        : main!.chatVisible() ? "chat" : "home";
-      showManual(helpPath(ctx));
+      // A focused viewer panel (the `panelFocused` embedder reports) names
+      // its guide section; anything else falls back to the screen's page.
+      if (screen === "cad" || screen === "mesh") {
+        const host = screen === "cad" ? activeCadHost() : activeMeshHost();
+        const panel = modePanelFor(screen, host?.focusedPanel());
+        if (panel) {
+          showManual(panelHelpPath(panel));
+          return;
+        }
+      }
+      showManual(screenHelpPath());
     },
     openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
     metaServer: {
@@ -2130,6 +2563,7 @@ app.whenReady().then(() => {
     // The focused surface's history report for the Edit menu's Undo/Redo —
     // resolved per build in editMenuState() above.
     historyState: () => editMenuState(),
+    keybindings: keybindingOverrides,
   };
   refreshMenu = () => installMenu(menuDeps);
   refreshMenu();
@@ -2165,6 +2599,15 @@ app.whenReady().then(() => {
       void mcpHub?.restartKratos();
       toast("info", t("Restarting the Kratos tools with the current environment."));
     },
+    sshSessions: {
+      statusText: () => {
+        const rows = sshControlStatus();
+        if (!rows.length) return t("No shared SSH session has been started this session. Open a remote shell and sign in to create one.");
+        return rows
+          .map((r) => t("{0} — socket {1} ({2})", { 0: r.host, 1: r.socket, 2: r.present ? t("present") : t("absent") }))
+          .join("\n");
+      },
+    },
   });
   // The native menu's quick toggles mirror registry settings, and an Electron
   // menu is static once built — so a change from the Settings page (or the
@@ -2172,23 +2615,25 @@ app.whenReady().then(() => {
   // also write through the store and must not rebuild the menu on every write.
   const settingKeys = new Set(registry().map((e) => e.storeKey).filter((k): k is string => !!k));
   stateStore.onDidChange((key) => {
-    if (settingKeys.has(key)) installMenu(menuDeps);
-    if (key === "llmAssistantDefs") assistantDefs?.emit();
-    if (key === "llmHooks") hookEngine?.emit();
-    if (key === META_SERVER_KEYS.access || key === META_SERVER_KEYS.allowedWrites) metaServer?.refreshTools();
-    if (["kratos.pythonPath", "kratos.installPath", "kratos.extraEnv", "kratos.threads", "kratos.mpiRanks"].includes(key)) runs?.requestCapabilityRefresh();
-    // The renderer is read when a preview's PAGE loads, so a change cannot
-    // reach a scene already on screen (upstream says the same and shows the
-    // same note). Announced here rather than from the menu's click, so the
-    // Settings page and the View ▸ 3D Renderer radio cannot disagree about
-    // whether the user was told.
-    if (key === "meshRibbon" || key === "cadRibbon") {
-      toast("info", t("The ribbon setting applies to previews and models opened from now on."));
-    }
-    if (key === "kratos.preview.renderer") {
-      toast("info", t("The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it."));
-    }
+    runSettingsChangeEffects({
+      isRegistryKey: (k) => settingKeys.has(k),
+      rebuildMenu: () => installMenu(menuDeps),
+      emitAssistantDefs: () => assistantDefs?.emit(),
+      emitHooks: () => hookEngine?.emit(),
+      refreshMetaServerTools: () => metaServer?.refreshTools(),
+      metaServerKeys: META_SERVER_KEYS,
+      requestCapabilityRefresh: () => runs?.requestCapabilityRefresh(),
+      kratosEnvKeys: ["kratos.pythonPath", "kratos.installPath", "kratos.extraEnv", "kratos.threads", "kratos.mpiRanks"],
+      toastRibbonApplies: () =>
+        toast("info", t("The ribbon setting applies to previews and models opened from now on.")),
+      toastRendererApplies: () =>
+        toast("info", t("The 3D renderer applies to mesh previews opened from now on; reopen a preview to switch it.")),
+      applyNavPresetToMeshHosts: () => {
+        for (const host of meshHosts.values()) host.applyNavPreset();
+      },
+    }, key);
   });
+
   // An Electron menu is static once built, so the Open Recent submenu only
   // tracks the store by rebuilding the whole template. `record()` fires once
   // per file open and `clear()` once per click, so this is not a hot path.
@@ -2205,6 +2650,8 @@ app.whenReady().then(() => {
   // The root shows in the File menu's label, and changes how recents describe
   // their folders, so both surfaces are rebuilt with it.
   projectRoot.onDidChange(() => {
+    void projectPanel?.refresh();
+    projectWatch?.setRoot(projectRoot.explicit());
     userServers?.reloadProject();
     installMenu(menuDeps);
     refreshSettingsRows();
@@ -2236,195 +2683,126 @@ app.whenReady().then(() => {
   }, CLOUD_STARTUP_DELAY_MS);
 
   ipcMain.on("app:dropFile", (event, file: unknown) => {
-    if (!main || typeof file !== "string" || !path.isAbsolute(file)) return;
+    if (!main) return;
+    const paths = dropPathsOf(file);
+    if (!paths.length) return;
     const views = [main.home, main.shell, ...main.tabs("cad").map(tab => tab.view), ...main.tabs("mesh").map(tab => tab.view)];
     if (!views.some(view => view.webContents === event.sender)) return;
-    void openFile(file);
+    void runDropFiles({
+      openFirst: (p) => openFile(p),
+      modeFor: (p) => modeForFile(p, main!.mode()),
+      reportUnsupported: (p) => reportUnsupported(p),
+      createTabFor: (mode) => createTab(mode).id,
+      openInTab: (mode, tabId, p) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(p),
+      trackStaged: (p) => cloud?.trackIfStaged(p),
+      recordRecent: (p, mode) => recentFiles.record(p, mode),
+      syncTabs: (mode) => syncTabs(mode),
+    }, paths);
   });
+
 
   ipcMain.on("home:toHost", (_event, raw) => {
-    if (_event.sender !== main?.home.webContents) return;
-    const msg = raw as HomeToHost;
-    if (!main) return;
-    if (msg.type === "homeReady") {
-      // The home page may finish loading long after a recents change (or after
-      // a crash reload) — replay it, the same way shellReady replays below.
-      pushRecents();
-      pushProjectRoot();
-      void pushWorkflows();
-      void pushRecovery();
-      return;
-    }
-    if (msg.type === "recoveryRestore" || msg.type === "recoveryShow" || msg.type === "recoveryDiscard") {
-      const item = typeof msg.key === "string" ? recoveryListed.get(msg.key) : undefined;
-      if (!item) return;
-      if (msg.type === "recoveryRestore") void restoreRecovery(msg.key);
-      else if (msg.type === "recoveryShow") shell.showItemInFolder(item.entry.originalPath && fsSync.existsSync(item.entry.originalPath) ? item.entry.originalPath : path.join(item.directory, item.files[0]));
-      else void recovery?.discard(item).then(pushRecovery);
-      return;
-    }
-    if (msg.type === "checkEnvironment") { void checkSimulationEnvironment(); return; }
-    if (msg.type === "workflow") {
-      void callAppTool(msg.tool, msg.args).then((result) => {
-        if (result.isError) sendHome({ type: "workflowError", message: result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n") });
-        else {
-          const value = result.content.filter((b) => b.type === "text").map((b) => b.text).join("\n");
-          try { sendHome({ type: "workflowResult", value: JSON.parse(value) as unknown }); }
-          catch { sendHome({ type: "workflowResult", value }); }
-        }
+    runHomeMessage({
+      hasMain: () => !!main,
+      replayHomeState: () => {
+        pushRecents();
+        pushProjectRoot();
         void pushWorkflows();
-      }).catch(error => sendHome({ type: "workflowError", message: String(error) }));
-      return;
-    }
-    if (msg.type === "queueTaskOutput") {
-      if (typeof msg.taskId === "string" && msg.taskId) {
-        void workflows?.queueTaskOutput(msg.taskId, { offset: typeof msg.offset === "number" ? msg.offset : undefined })
-          .then((value) => sendHome({ type: "queueTaskOutput", value }))
-          .catch((error) => sendHome({ type: "queueTaskOutput", value: { taskId: msg.taskId, error: String(error) } }));
-      }
-      return;
-    }
-    if (msg.type === "wizardStart") {
-      if (msg.kind === "example" || msg.kind === "own") void wizardStart(msg.kind, msg.id);
-      return;
-    }
-    if (msg.type === "installKratosSolver") { void installKratosSolver(); return; }
-    if (msg.type === "retrySimulationTools") {
-      void mcpHub?.retryKratos(msg.install).catch((error) => sendHome({ type: "workflowError", message: String(error) }));
-      return;
-    }
-    if (msg.type === "openRecent") {
-      openRecentEntry(msg.path, msg.mode);
-      return;
-    }
-    if (msg.type === "clearRecents") {
-      recentFiles.clear();
-      return;
-    }
-    if (msg.type === "chooseProjectRoot") {
-      void chooseProjectRoot();
-      return;
-    }
-    if (msg.type === "clearProjectRoot") {
-      projectRoot.clear();
-      return;
-    }
-    if (msg.type !== "action") return;
-    switch (msg.action) {
-      case "preprocessing":
-        setScreen("cad");
-        break;
-      case "postprocessing":
-        setScreen("mesh");
-        break;
-      case "editor":
-        void editor?.open();
-        break;
-      case "settings":
-        openSettings();
-        break;
-      case "help":
-        showAbout();
-        break;
-    }
+        void pushRecovery();
+      },
+      listedRecovery: (key) => recoveryListed.get(key),
+      restoreRecovery: (key) => { void restoreRecovery(key); },
+      showInFolder: (p) => shell.showItemInFolder(p),
+      recoveryListPath: (item) => (item.entry.originalPath && fsSync.existsSync(item.entry.originalPath) ? item.entry.originalPath : path.join(item.directory, item.files[0])),
+      discardRecovery: (item) => recovery?.discard(item) ?? Promise.resolve(),
+      pushRecovery: () => pushRecovery(),
+      checkEnvironment: () => { void checkSimulationEnvironment(); },
+      callAppTool: (tool, args) => callAppTool(tool, args as never),
+      sendWorkflowResult: (value) => sendHome({ type: "workflowResult", value }),
+      sendWorkflowError: (message) => sendHome({ type: "workflowError", message }),
+      pushWorkflows: () => pushWorkflows(),
+      queueTaskOutput: (taskId, offset) => workflows?.queueTaskOutput(taskId, { offset }) ?? Promise.resolve(undefined),
+      sendQueueTaskOutput: (value) => sendHome({ type: "queueTaskOutput", value }),
+      wizardStart: (kind, id) => { void wizardStart(kind, id); },
+      installKratosSolver: () => { void installKratosSolver(); },
+      retrySimulationTools: (install) => mcpHub?.retryKratos(install) ?? Promise.resolve(),
+      openRecentEntry: (p, mode) => openRecentEntry(p, mode),
+      clearRecents: () => recentFiles.clear(),
+      chooseProjectRoot: () => { void chooseProjectRoot(); },
+      clearProjectRoot: () => projectRoot.clear(),
+      setScreen: (screen) => setScreen(screen),
+      openEditor: () => { void editor?.open(); },
+      openSettings: () => openSettings(),
+      showAbout: () => showAbout(),
+    }, !!main, _event.sender === main?.home.webContents, raw);
   });
 
+
   ipcMain.on("shell:toHost", (_event, raw) => {
-    const msg = raw as ShellToHost;
-    if (!main || main.win.isDestroyed()) return;
-    switch (msg.type) {
-      case "shellReady":
-        jobs?.publish();
-        pushPanels();
-        shellUp = true;
-        shellUpCallbacks.splice(0).forEach((run) => run());
-        // The shell page may finish loading after a CLI file-open already ran
-        // (or after a reload) — replay the current screen + zoom. Tab strips
-        // replay from the tabs page's own tabsReady handshake below.
-        sendShell({ type: "screen", screen: main.screen() });
-        sendShell({ type: "zoom", factor: main.zoom() });
-        pushProjectRoot();
-        if (deferredShellToast) {
-          toast(deferredShellToast.kind, deferredShellToast.text, deferredShellToast.action);
-          deferredShellToast = undefined;
-        }
-        break;
-      case "setMode":
-        setScreen(msg.mode);
-        break;
-      case "goHome":
-        setScreen("home");
-        break;
-      case "toggleTerminal":
-        toggleTerminal();
-        break;
-      case "toggleJobs":
-        if (_event.sender === main.shell.webContents) toggleJobs();
-        break;
-      case "toggleStudy":
-        if (_event.sender === main.shell.webContents) toggleStudy();
-        break;
-      case "toggleChat":
-        toggleChat();
-        break;
-      case "editCurrentFile": {
-        const host = main.mode() === "cad" ? activeCadHost() : activeMeshHost();
-        if (host?.currentFile) void editor?.openPath(host.currentFile);
-        else toast("warning", t("No file open in the current mode — use Open… first."));
-        break;
-      }
-      case "openFile": {
-        if (main.mode() === "cad") {
+    runShellMessage({
+      hasWindow: () => !!main && !main.win.isDestroyed(),
+      publishJobs: () => jobs?.publish(),
+      pushPanels: () => pushPanels(),
+      markShellUp: () => { shellUp = true; },
+      flushShellUpCallbacks: () => { shellUpCallbacks.splice(0).forEach((run) => run()); },
+      currentScreen: () => main!.screen(),
+      currentZoom: () => main!.zoom(),
+      sendScreen: (screen) => sendShell({ type: "screen", screen: screen as never }),
+      sendZoom: (factor) => sendShell({ type: "zoom", factor }),
+      pushProjectRoot: () => pushProjectRoot(),
+      takeDeferredToast: () => {
+        const pending = deferredShellToast;
+        deferredShellToast = undefined;
+        return pending;
+      },
+      toast: (kind, text, action) => toast(kind, text, action as never),
+      setScreen: (screen) => setScreen(screen as never),
+      toggleTerminal: () => toggleTerminal(),
+      toggleJobs: () => toggleJobs(),
+      toggleStudy: () => toggleStudy(),
+      toggleProject: () => toggleProject(),
+      markBellSeen: () => { void stateStore.update(BELL_SEEN_KEY, new Date().toISOString()); },
+      resetBellThrottle: () => { lastBellSent = 0; },
+      terminalVisible: () => main!.terminalVisible(),
+      showWarnings: () => outputPanel?.showWarnings(),
+      toggleChat: () => toggleChat(),
+      activeHostFile: () => (main!.mode() === "cad" ? activeCadHost() : activeMeshHost())?.currentFile,
+      openEditorPath: (p) => { void editor?.openPath(p); },
+      toastNoFileOpen: () => toast("warning", t("No file open in the current mode — use Open… first.")),
+      openFileForCurrentMode: () => {
+        if (main!.mode() === "cad") {
           const tabId = ensureActiveTab("cad");
           void cadHosts.get(tabId)?.openFileDialog();
         } else {
           void openMesh(); // mesh/src/meshExport openMesh → dialog → openWith hook
         }
-        break;
-      }
-      case "setZoom":
-        setUiZoom(msg.factor);
-        break;
-      case "toastButton":
-        handleToastButton(msg.id, msg.button);
-        break;
-      case "chooseProjectRoot":
-        void chooseProjectRoot();
-        break;
-    }
+      },
+      setUiZoom: (factor) => setUiZoom(factor),
+      handleToastButton: (id, button) => handleToastButton(id, button),
+      chooseProjectRoot: () => { void chooseProjectRoot(); },
+    }, _event.sender === main?.shell.webContents, raw);
   });
+
 
   ipcMain.on("tabs:toHost", (_event, raw) => {
-    const msg = raw as TabsToHost;
-    if (!main || main.win.isDestroyed()) return;
-    if (_event.sender !== main.tabStrip.webContents) return;
-    switch (msg.type) {
-      case "tabsReady":
-        // The tabs page may finish loading after tabs already opened (or after
-        // a reload) — replay the current screen + both strips, like shellReady.
-        sendTabs({ type: "screen", screen: main.screen() });
-        syncTabs("cad");
-        syncTabs("mesh");
-        break;
-      case "newTab":
-        newTab(msg.mode);
-        break;
-      case "closeTab":
-        void closeTab(msg.mode, msg.tabId);
-        break;
-      case "selectTab":
-        selectTab(msg.mode, msg.tabId);
-        break;
-      case "tabsWidth":
-        lastTabsWidthCss = msg.width;
-        main.setTabsWidth(msg.width);
+    runTabsMessage({
+      hasWindow: () => !!main && !main.win.isDestroyed(),
+      currentScreen: () => main!.screen(),
+      sendScreen: (screen) => sendTabs({ type: "screen", screen: screen as never }),
+      syncTabs: (mode) => syncTabs(mode),
+      newTab: (mode) => newTab(mode),
+      closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
+      selectTab: (mode, tabId) => selectTab(mode, tabId),
+      showTabContextMenu: (mode, tabId) => showTabContextMenu(mode, tabId),
+      recordTabsWidth: (width) => {
+        lastTabsWidthCss = width;
+        main!.setTabsWidth(width);
         pushTabsWidth();
-        break;
-    }
+      },
+    }, _event.sender === main?.tabStrip.webContents, raw);
   });
 
-  // Shows the "What's New" changelog once per version bump (silent on a fresh
-  // install and under the e2e smoke test — see services/whatsNew.ts).
+
   checkForNewVersion();
 
   // Each external open gets an empty tab, preserving restored and active work.
@@ -2435,58 +2813,71 @@ app.whenReady().then(() => {
     if (recoveryListed.size > 0) toast("warning", t("Unsaved work from an interrupted session was found."), { label: t("Review"), run: () => setScreen("home") });
   }).catch(error => console.error("Recovery scan failed", error));
   exampleQueue.ready(request => {
-    if (!isExampleId(request.id)) {
-      const known = EXAMPLES.map(e => e.id).join(", ");
-      console.error(`Unknown example "${request.id}". Known examples: ${known}.`);
-      toast("error", t("Unknown example {0}. Known examples: {1}.", { 0: request.id, 1: known }));
-      return;
-    }
-    const into = request.into ?? (request.source === "cli" ? freshExampleRoot(app.getPath("documents"), request.id) : undefined);
-    void openExample(request.id, __dirname, p => openFile(p), into);
+    runExampleRequest({
+      isExampleId: (id) => isExampleId(id),
+      knownIdsText: () => EXAMPLES.map(e => e.id).join(", "),
+      logUnknown: (id, known) => console.error(`Unknown example "${id}". Known examples: ${known}.`),
+      toastUnknown: (id, known) => toast("error", t("Unknown example {0}. Known examples: {1}.", { 0: id, 1: known })),
+      freshRoot: (id) => freshExampleRoot(app.getPath("documents"), id),
+      openExample: (id, into) => { void openExample(id, __dirname, p => openFile(p), into); },
+    }, request);
   });
+
   launchQueue.ready(file => {
-    const mode = modeForFile(file, main!.mode());
-    if (!mode) return;
-    const host = mode === "cad" ? activeCadHost() : activeMeshHost();
-    if (host && (host.currentFile || pendingOpenHosts.has(host))) createTab(mode);
-    void openFile(file, mode, true);
+    runLaunchFile({
+      modeFor: (f) => modeForFile(f, main!.mode()),
+      hostBusy: (mode) => {
+        const host = mode === "cad" ? activeCadHost() : activeMeshHost();
+        return !!host && (!!host.currentFile || pendingOpenHosts.has(host));
+      },
+      createTab: (mode) => { createTab(mode); },
+      openExternal: (f, mode) => { void openFile(f, mode, true); },
+    }, file);
   });
+
 });
 
 let headlessStopping = false;
 let headlessPrepared = false;
 let headlessExitCode = 0;
 async function stopHeadless(): Promise<void> {
-  if (headlessStopping) return;
-  headlessStopping = true;
-  const timeout = setTimeout(() => { console.error("Headless shutdown exceeded its persistence budget"); app.exit(1); }, 29000);
-  const failures = await prepareHeadlessShutdown([
-    ...[...cadHosts.values()].map(host => () => host.flushSidecars()),
-    ...[...meshHosts.values()].filter(host => host.isDirty()).map(host => () => host.saveForShutdown(path.join(app.getPath("userData"), "recovery"))),
-    () => editor?.saveForShutdown(path.join(app.getPath("userData"), "recovery")) ?? Promise.resolve(),
-  ], async () => {
-    // Awaited even when the cloud drain rejects: quit goes on to `will-quit`
-    // either way, and a shell still exiting must not outlive it.
-    const shell = terminal?.shutdown() ?? Promise.resolve();
-    try {
-      if (cloud?.hasPending()) await Promise.race([
-        cloud.flushPending(),
-        new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Cloud upload drain timed out; pending uploads retained")), CLOUD_DRAIN_TIMEOUT_MS)),
-      ]);
-    } finally {
-      await shell;
-    }
+  await runStopHeadless({
+    alreadyStopping: () => headlessStopping,
+    markStopping: () => { headlessStopping = true; },
+    persistenceBudgetMs: 29_000,
+    setTimer: (run, ms) => setTimeout(run, ms),
+    clearTimer: (handle) => clearTimeout(handle as NodeJS.Timeout),
+    exitApp: (code) => app.exit(code),
+    logError: (message, detail) => { if (detail === undefined) console.error(message); else console.error(message, detail); },
+    persistenceTasks: () => [
+      ...[...cadHosts.values()].map(host => () => host.flushSidecars()),
+      ...[...meshHosts.values()].filter(host => host.isDirty()).map(host => () => host.saveForShutdown(path.join(app.getPath("userData"), "recovery"))),
+      () => editor?.saveForShutdown(path.join(app.getPath("userData"), "recovery")) ?? Promise.resolve(),
+    ],
+    prepareShutdown: (tasks, drain) => prepareHeadlessShutdown(tasks, drain),
+    drainCloudAndShell: async () => {
+      // Awaited even when the cloud drain rejects: quit goes on to `will-quit`
+      // either way, and a shell still exiting must not outlive it.
+      const shell = terminal?.shutdown() ?? Promise.resolve();
+      try {
+        if (cloud?.hasPending()) await Promise.race([
+          cloud.flushPending(),
+          new Promise<void>((_, reject) => setTimeout(() => reject(new Error("Cloud upload drain timed out; pending uploads retained")), CLOUD_DRAIN_TIMEOUT_MS)),
+        ]);
+      } finally {
+        await shell;
+      }
+    },
+    markDrainAttempted: () => { quitDrainAttempted = true; },
+    setExitCode: (code) => { headlessExitCode = code; },
+    isAppReady: () => app.isReady(),
+    saveSessionIfWindow: () => { if (main) saveSession(currentSession()); },
+    flushState: () => stateStore.flush(),
+    markPrepared: () => { headlessPrepared = true; },
+    quitApp: () => app.quit(),
   });
-  quitDrainAttempted = true;
-  if (failures.length) { headlessExitCode = 1; console.error("Headless persistence failures:", failures); }
-  if (app.isReady()) {
-    if (main) saveSession(currentSession());
-    try { await stateStore.flush(); } catch (error) { headlessExitCode = 1; console.error("State flush failed", error); }
-  }
-  headlessPrepared = true;
-  clearTimeout(timeout);
-  app.quit();
 }
+
 if (process.env.KKSS_HEADLESS === "1") {
   process.on("SIGTERM", () => void stopHeadless());
   process.on("SIGINT", () => void stopHeadless());
@@ -2513,8 +2904,6 @@ if (process.env.KKSS_HEADLESS === "1") {
 // Flowgraph child process (the chat service only aborts its in-flight turn).
 // A renderer dying during teardown is not worth reviving.
 app.on("before-quit", (event) => {
-  if (process.env.KKSS_HEADLESS === "1" && !headlessPrepared) { event.preventDefault(); void stopHeadless(); return; }
-  quitting = true;
   // `will-quit` cannot await, so this is the only window Electron gives an async
   // task at shutdown: an HTTPS upload draining, or the live shell's exit being
   // delivered while the app can still take it (terminal.ts). Held open exactly
@@ -2523,60 +2912,46 @@ app.on("before-quit", (event) => {
   // dirty prompt can still cancel the quit, so a cancelled quit keeps the shell
   // running; once those prompts resolve, the window closes, `window-all-closed`
   // quits again, and the hold runs then.
-  if (quitDrainAttempted || closeMayPrompt()) return;
-  const pendingCloud = cloud?.hasPending() === true ? cloud : null;
-  const liveShell = terminal?.hasLiveShell() === true ? terminal : null;
-  if (!pendingCloud && !liveShell) return;
-  quitDrainAttempted = true;
-  event.preventDefault();
-  const progress = pendingCloud ? progressToast(t("Finishing cloud uploads…"), false) : undefined;
-  void Promise.allSettled([
-    pendingCloud && Promise.race([
-      pendingCloud.flushPending(),
-      new Promise((resolve) => setTimeout(resolve, CLOUD_DRAIN_TIMEOUT_MS)),
-    ]),
-    liveShell?.shutdown(),
-  ]).then((results) => {
-    for (const result of results) if (result.status === "rejected") console.error("Quit drain failed", result.reason);
-  }).finally(() => {
-    progress?.done();
-    // Anything still unsent stays `dirty: true` in the manifest and is
-    // offered again on the next launch, rather than vanishing silently.
-    app.quit();
-  });
+  void runBeforeQuit({
+    isHeadless: process.env.KKSS_HEADLESS === "1",
+    headlessPrepared: () => headlessPrepared,
+    stopHeadless: () => { void stopHeadless(); },
+    markQuitting: () => { quitting = true; },
+    attempted: () => quitDrainAttempted,
+    markAttempted: () => { quitDrainAttempted = true; },
+    mayPrompt: () => closeMayPrompt(),
+    pendingCloud: () => (cloud?.hasPending() === true ? cloud : null),
+    liveShell: () => (terminal?.hasLiveShell() === true ? terminal : null),
+    progressToast: (text) => progressToast(text, false),
+    finishingText: t("Finishing cloud uploads…"),
+    drainTimeoutMs: CLOUD_DRAIN_TIMEOUT_MS,
+    quit: () => app.quit(),
+    logError: (message, reason) => console.error(message, reason),
+  }, event);
 });
+
 
 app.on("will-quit", () => {
   quitting = true;
-  unresponsiveGuard.dispose();
-  // Capture the final session BEFORE flushSync(): that call marks the store
-  // stopped, after which every queued write returns early — saving afterwards
-  // would be silently dropped on every quit.
-  if (main) saveSession(currentSession());
-  // Then the store's last-chance synchronous write, since `will-quit` cannot
-  // await: a setting changed a moment ago must survive the quit.
-  stateStore.flushSync();
-  // Conversations live in their own files under userData/chats, so this neither
-  // depends on nor blocks the stateStore flush — but it must run while the
-  // transcript is still coherent, i.e. before the MCP teardown below.
-  chat?.flushSync();
-  // Also covers the HTTP endpoint's hooks, which ChatService.flushSync does not own.
-  hookEngine?.killAll();
-  // The staging manifest is its own JsonStore file, so like the transcripts
-  // this neither depends on nor blocks the stateStore flush.
-  cloud?.flushSync();
-  void metaServer?.dispose();
-  jobs?.dispose();
-  studyPanel?.dispose();
-  void mcpHub?.dispose();
-  flowgraph?.dispose();
-  // Stops live solves (or detaches them, per kratos.run.stopOnWindowClose) so
-  // a spawned child isn't re-parented to init with a broken stdout pipe.
-  runs?.dispose();
-  recents?.dispose();
-  // A clean close: this session's checkpoints are resolved (saved, discarded
-  // by the close prompts, or already written as flat shutdown entries).
-  recovery?.dispose();
+  runQuitTeardown({
+    closeSshControlPaths,
+    disposeUnresponsive: () => unresponsiveGuard.dispose(),
+    saveSession: () => { if (main) saveSession(currentSession()); },
+    flushStateSync: () => stateStore.flushSync(),
+    flushChatSync: () => chat?.flushSync(),
+    killHooks: () => hookEngine?.killAll(),
+    flushCloudSync: () => cloud?.flushSync(),
+    disposeMetaServer: () => { void metaServer?.dispose(); },
+    disposeJobs: () => jobs?.dispose(),
+    disposeStudyPanel: () => studyPanel?.dispose(),
+    disposeProjectPanel: () => projectPanel?.dispose(),
+    disposeProjectWatch: () => projectWatch?.dispose(),
+    disposeMcpHub: () => { void mcpHub?.dispose(); },
+    disposeFlowgraph: () => flowgraph?.dispose(),
+    disposeRuns: () => runs?.dispose(),
+    disposeRecents: () => recents?.dispose(),
+    disposeRecovery: () => recovery?.dispose(),
+  });
 });
 
 app.on("window-all-closed", () => {

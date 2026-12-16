@@ -1,0 +1,20 @@
+{
+    "properties": [
+        {
+            "model_part_name": "FluidModelPart.Fluid",
+            "properties_id": 1,
+            "Material": {
+                "Variables": {
+                    "DENSITY": 1.2,
+                    "DYNAMIC_VISCOSITY": 0.000018,
+                    "CONDUCTIVITY": 0.026,
+                    "SPECIFIC_HEAT": 1005.0
+                },
+                "Tables": {},
+                "constitutive_law": {
+                    "name": "Newtonian3DLaw"
+                }
+            }
+        }
+    ]
+}

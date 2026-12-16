@@ -10,7 +10,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
-import { findingRows, showArgs } from "./findings";
+import { findingRows, showArgs, verdictRows } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
 import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand } from "./wizard";
@@ -165,6 +165,7 @@ const planRunButton = document.getElementById("study-plan-run") as HTMLButtonEle
 const rebuildStaleButton = document.getElementById("study-rebuild-stale") as HTMLButtonElement;
 const planSweepButton = document.getElementById("study-plan-sweep") as HTMLButtonElement;
 const planGeometrySweepButton = document.getElementById("study-plan-geometry-sweep") as HTMLButtonElement;
+const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTMLButtonElement;
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
@@ -191,6 +192,8 @@ function refreshAvailability(): void {
     hasSelectedRun: !!selectedRunId,
     selectedRunHasResult,
     runCount: activeRunCount,
+    monitorCount: (workflowSnapshot as { monitors?: Record<string, unknown[]> } | undefined)?.monitors?.[selectedStudy?.id ?? ""]?.length ?? 0,
+    modelFormCount: (workflowSnapshot as { modelFormChoices?: unknown[] } | undefined)?.modelFormChoices?.length ?? 0,
     queue: { paused: !!queue?.paused, taskStates: (queue?.tasks ?? []).map(task => task.state) },
   });
   for (const [id, reason] of Object.entries(result)) {
@@ -258,9 +261,41 @@ function renderFindings(value: unknown): void {
   }
 }
 
+const VERDICT_STATUS_TEXT = { pass: "Pass", marginal: "Marginal", fail: "Fail", "not-assessed": "Not assessed" } as const;
+
+/** Fills the verdicts list under a run review: the study's own limits against
+ *  this run's saved quantities. The status word carries the colour, never the
+ *  colour alone; a fact quantity gets the same Show as a finding. */
+function renderVerdicts(value: unknown): void {
+  const list = document.getElementById("run-review-verdicts") as HTMLElement;
+  list.replaceChildren();
+  const rows = verdictRows(value);
+  list.hidden = !rows?.length;
+  for (const row of rows ?? []) {
+    const item = document.createElement("li");
+    item.className = `finding verdict verdict-${row.status}`;
+    const text = document.createElement("span");
+    const status = document.createElement("strong");
+    status.className = "verdict-status";
+    status.textContent = t(VERDICT_STATUS_TEXT[row.status]);
+    text.append(status, document.createTextNode(` ${row.label}: ${row.detail}`));
+    item.append(text);
+    const args = row.stage ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
+    if (args) {
+      const show = document.createElement("button");
+      show.type = "button";
+      show.className = "btn-link";
+      show.textContent = t("Show");
+      show.addEventListener("click", () => workflowCall("study_open", args, true));
+      item.append(show);
+    }
+    list.append(item);
+  }
+}
+
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -339,20 +374,22 @@ planSweepButton.addEventListener("click", () => {
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
     ...meshFields(meshReady(study.id)),
     holdField(),
+    { name: "warmStart", label: t("Warm-start each row from the previous row's restart files:"), choices: [t("No"), t("Yes")], value: t("No") },
   ], inputs => {
     const sampling = sweepSampling(inputs);
     const policy = holdDependents(inputs) ? { onNotConverged: "hold" } : {};
+    const warmStart = inputs.warmStart === t("Yes") ? { warmStart: true } : {};
     if (sampling) {
       const count = Number(inputs.count);
       const seed = Number(inputs.seed);
       if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error(t("Enter an integer between 1 and 50 for sample count."));
       if (!Number.isInteger(seed)) throw new Error(t("Enter an integer for seed."));
       const parameters = parseSweepBounds(inputs.parameters);
-      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy });
+      workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy, ...warmStart });
       return;
     }
     const parameters = parseSweepObject(inputs.parameters).map(entry => ({ path: entry.name, values: entry.values }));
-    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy });
+    workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy, ...warmStart });
   });
 });
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {
@@ -364,6 +401,66 @@ document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", 
   ], inputs => {
     const variables = parseSweepObject(inputs.variables);
     workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs), ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}) });
+  });
+});
+planAdaptiveButton.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Plan adaptive refinement"), [
+    { name: "cycles", label: t("Solve cycles (1–10):"), value: "3" },
+    { name: "variable", label: t("Result field to adapt to:"), value: "DISPLACEMENT" },
+    { name: "hMin", label: t("Minimum element size:"), value: "0.001" },
+    { name: "hMax", label: t("Maximum element size:"), value: "0.01" },
+    { name: "driver", label: t("Adaptation driver:"), choices: [t("Error indicator"), t("Hessian curvature")], value: t("Error indicator") },
+    { name: "targetElements", label: t("Target elements (optional):"), optional: true },
+    { name: "maxElements", label: t("Maximum elements (optional):"), optional: true },
+    ...meshFields(meshReady(study.id)),
+    holdField(),
+    { name: "stopField", label: t("Stop quantity field (optional):"), optional: true },
+    { name: "stopKind", label: t("Stop quantity kind:"), choices: ["Nodal", "Elemental", "Conditional"], value: "Nodal" },
+    { name: "stopComponent", label: t("Stop quantity component:"), choices: ["scalar", "x", "y", "z", "magnitude"], value: "scalar" },
+    { name: "stopRegion", label: t("Stop quantity region (optional, default global):"), optional: true },
+    { name: "stopReduction", label: t("Stop quantity reduction:"), choices: ["max", "min", "mean", "median", "sum", "minAbs", "maxAbs", "std", "count", "q1", "q3", "iqr"], value: "max" },
+    { name: "stopUnit", label: t("Stop quantity unit:"), optional: true },
+    { name: "stopMode", label: t("Stop when the quantity change is within:"), choices: [t("No quantity stop"), t("Absolute tolerance"), t("Relative tolerance")], value: t("No quantity stop") },
+    { name: "toleranceValue", label: t("Tolerance value:"), optional: true },
+  ], inputs => {
+    const cycles = Number(inputs.cycles);
+    if (!Number.isInteger(cycles) || cycles < 1 || cycles > 10) throw new Error(t("Enter an integer between 1 and 10 for cycles."));
+    const hMin = Number(inputs.hMin), hMax = Number(inputs.hMax);
+    if (!Number.isFinite(hMin) || !Number.isFinite(hMax) || hMin <= 0 || hMax < hMin) throw new Error(t("Enter positive finite sizes with maximum at least minimum."));
+    const optionalCount = (raw: string): number | undefined => {
+      if (!raw.trim()) return undefined;
+      const value = Number(raw);
+      if (!Number.isInteger(value) || value < 1) throw new Error(t("Enter positive integers for target/maximum elements."));
+      return value;
+    };
+    const targetElements = optionalCount(inputs.targetElements);
+    const maxElements = optionalCount(inputs.maxElements);
+    if (targetElements !== undefined && maxElements !== undefined && targetElements > maxElements) throw new Error(t("Target elements cannot exceed maximum elements."));
+    let stopArgs: Record<string, unknown> = {};
+    if (inputs.stopMode !== t("No quantity stop")) {
+      if (!inputs.stopField.trim() || !inputs.stopUnit.trim()) throw new Error(t("Enter the stop quantity field and unit, or choose no quantity stop."));
+      const toleranceValue = Number(inputs.toleranceValue);
+      if (!inputs.toleranceValue.trim() || !Number.isFinite(toleranceValue) || toleranceValue < 0) throw new Error(t("Enter a finite tolerance >= 0."));
+      stopArgs = {
+        stopQuantity: {
+          field: inputs.stopField.trim(), kind: inputs.stopKind, component: inputs.stopComponent,
+          ...(inputs.stopRegion.trim() ? { region: inputs.stopRegion.trim() } : {}),
+          reduction: inputs.stopReduction, unit: inputs.stopUnit.trim(),
+        },
+        ...(inputs.stopMode === t("Absolute tolerance") ? { tolerance: toleranceValue } : { relativeTolerance: toleranceValue }),
+      };
+    }
+    workflowCall("queue_adaptive_preview", {
+      studyId: study.id, reuseMesh: reuseMesh(inputs), cycles,
+      variable: inputs.variable.trim(),
+      mode: inputs.driver === t("Hessian curvature") ? "hessian" : "error",
+      hMin, hMax,
+      ...(targetElements !== undefined ? { targetElements } : {}),
+      ...(maxElements !== undefined ? { maxElements } : {}),
+      ...stopArgs,
+      ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}),
+    });
   });
 });
 document.getElementById("queue-resume")!.addEventListener("click", () => {
@@ -467,6 +564,54 @@ document.getElementById("study-compare-runs")!.addEventListener("click", () => {
     const match = runs.filter(r => label(r) === values.other);
     if (match.length !== 1) throw new Error(t("Pick one of the listed runs."));
     workflowCall("run_compare", { studyId: study.id, leftRunId, rightRunId: match[0].id });
+  });
+});
+document.getElementById("study-quantity-runs")!.addEventListener("click", () => {
+  // Quantity Across Runs (roadmap item 37c): one saved monitor evaluated once
+  // per run of the selected study, rendered like the comparison reports.
+  const study = selectedStudy; if (!study) return;
+  const monitors = ((workflowSnapshot as { monitors?: Record<string, { id: string; name: string }[]> } | undefined)?.monitors?.[study.id]) ?? [];
+  if (!monitors.length) return;
+  const label = (m: { id: string; name: string }): string => m.name !== m.id ? `${m.name} (${m.id})` : m.id;
+  form.open(t("Quantity across runs"), [
+    { name: "monitor", label: t("Saved monitor (evaluated once per run):"), choices: monitors.map(label), value: label(monitors[0]) },
+  ], values => {
+    const match = monitors.filter(m => label(m) === values.monitor);
+    if (match.length !== 1) throw new Error(t("Pick one of the listed monitors."));
+    workflowCall("run_quantity_table", { studyId: study.id, monitorId: match[0].id });
+  });
+});
+document.getElementById("study-model-form")!.addEventListener("click", () => {
+  // Model-form comparison (roadmap item 26): a two-row parameter sweep over
+  // one declared modelling choice (current value vs one alternative) on the
+  // reused mesh. The ordinary sweep preview/confirm flow then owns the
+  // enqueue, and Compare variants tables the saved quantities afterwards.
+  const study = selectedStudy; if (!study) return;
+  type Choice = { path: string; label: string; current: unknown; options: { value: unknown; label: string }[] };
+  const choices = ((workflowSnapshot as { modelFormChoices?: Choice[] } | undefined)?.modelFormChoices) ?? [];
+  const pairs: { label: string; path: string; values: unknown[] }[] = [];
+  for (const choice of choices) {
+    const currentOption = choice.options.find(o => o.value === choice.current);
+    if (!currentOption) continue;
+    for (const alt of choice.options) {
+      if (alt.value === choice.current) continue;
+      pairs.push({
+        label: t("{0}: {1} instead of {2}", { 0: choice.label, 1: alt.label, 2: currentOption.label }),
+        path: choice.path,
+        values: [choice.current, alt.value],
+      });
+    }
+  }
+  if (!pairs.length) return;
+  form.open(t("Compare a modelling choice"), [
+    { name: "pair", label: t("Modelling choice (current value first, alternative second):"), choices: pairs.map(p => p.label), value: pairs[0].label },
+  ], values => {
+    const match = pairs.filter(p => p.label === values.pair);
+    if (match.length !== 1) throw new Error(t("Pick one of the listed choices."));
+    workflowCall("queue_parameter_sweep_preview", {
+      studyId: study.id, reuseMesh: true,
+      parameters: [{ path: match[0].path, values: match[0].values }],
+    });
   });
 });
 document.getElementById("study-refinement")!.addEventListener("click", () => {
@@ -940,6 +1085,7 @@ api.onMessage((raw) => {
     const plots = document.getElementById("run-review-plots")!;
     plots.replaceChildren();
     renderFindings(value);
+    renderVerdicts(value);
     const samples = value && typeof value === "object" ? (value as { evidence?: { convergence?: { samples?: unknown } } }).evidence?.convergence?.samples : undefined;
     if (Array.isArray(samples) && samples.every(s => s && typeof s === "object" && typeof s.iteration === "number" &&
       (s.converged === null || typeof s.converged === "boolean"))) {

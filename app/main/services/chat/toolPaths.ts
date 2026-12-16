@@ -105,7 +105,20 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__set_plane: ["path"],
   cad__set_variables: ["path"],
   cad__transform_mesh: ["path", "outputPath"],
+  // cad 4.0.0: the sketch solve persists into the edits sidecar, the NACA
+  // section/wing append ops, the wake region its mesh options + .geo; both
+  // file-writing tools target a NEW path (never the source).
+  cad__create_wake_region: ["path"],
+  cad__extract_flow_volume: ["path", "outputPath"],
+  cad__naca_section: ["path"],
+  cad__solve_sketch: ["path"],
+  cad__unfold_sheet_metal: ["path", "outputPath"],
+  cad__wing_from_sections: ["path"],
   // ---- kratos-mdpa ------------------------------------------------------
+  // mesh 5.46.0–6.0.0: the modes/response tables write a .csv only at
+  // outputPath; the adaptive remesh always writes its mesh and can drop a CAD
+  // size map beside it.
+  mesh__case_modes: ["path", "outputPath"],
   mesh__case_generate: ["meshPath", "casePath"],
   mesh__case_convergence: ["meshPath", "outputPath"],
   // mesh 5.12.0's result conversion: `folder` is the destination (absolute or
@@ -123,6 +136,8 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   mesh__mesh_batch_transform: ["paths", "recipePath", "outputDir"],
   mesh__mesh_compare: ["pathA", "pathB", "outputPath"],
   mesh__mesh_contact_pairs: ["path", "outputPath"],
+  mesh__mesh_adapt: ["path", "outputPath", "sizeMapPath"],
+  mesh__mesh_frequency_response: ["path", "outputPath"],
   mesh__mesh_convert: ["path", "outputPath"],
   mesh__mesh_derive: ["path", "outputPath"],
   mesh__mesh_export_table: ["path", "outputPath"],

@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "source": "freefree-bar.stp",
+  "parts": [
+    {
+      "id": "96ad77be-24ef-4e6c-a10b-222f71cece5d",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

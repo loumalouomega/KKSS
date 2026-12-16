@@ -1,0 +1,78 @@
+{
+  "case": "adaptive-l",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 6437,
+  "elements": 30850,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "tip_deflection_relative_error": {
+      "measured": 0.2948256624386252,
+      "maximum": 0.35,
+      "reason": "The two-arm frame formula neglects shear deformation and treats the solid 20x20 mm corner block as a frame joint (which stiffens the real bracket), together worth tens of percent on these stubby arms; 35 % still separates the right load path from a wrong support, load or modulus — the coarse cycle sits far outside it."
+    },
+    "corner_refinement_factor": {
+      "measured": 7.997178667294357,
+      "minimum": 2.5,
+      "reason": "Error-driven adaptation must concentrate elements at the re-entrant corner: the smallest corner element at least 2.5x finer than the coarse cycle proves the indicator drove refinement there, not uniform growth."
+    },
+    "deflection_change_ratio": {
+      "measured": 0.1425697296517239,
+      "maximum": 1,
+      "reason": "Successive cycle changes must shrink as the mesh converges: a growing change means the adaptation is not converging the quantity."
+    },
+    "peak_stress_growth_factor": {
+      "measured": 2.427884915160559,
+      "minimum": 1,
+      "reason": "The re-entrant corner is a stress singularity, so the recovered peak von Mises stress must not decrease under refinement; growth confirms the corner field is being captured rather than smoothed away."
+    },
+    "tip_deflections_mm": [
+      0.7275801,
+      0.80907054,
+      0.82068861
+    ],
+    "frame_reference_mm": 1.1638095238095238,
+    "corner_element_sizes_mm": [
+      3.38642578746672,
+      0.635692336748682,
+      0.42345256100329587
+    ],
+    "max_von_mises_Pa": [
+      209932430,
+      440900740,
+      509691780
+    ]
+  },
+  "files": {
+    "bracket.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
+    "bracket.brep.edits.json": "6805ef9744674d6483fa1a6ba8b3119114338cba20de88b279c2938972ad5a3c",
+    "bracket.brep.mesh.json": "62c7075b99d3abbba290722b14310645f89cd360472c9af31be4cafde5f7553d",
+    "bracket.brep.parts.json": "4535d228236f4ce26de14998d8e7bd91401ae6a7aae99dca9246df5f2d87f45b",
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7b579e0ae8edf61fada94c52e43e7d07e6f44060d6101bd348d9a4d0d26d728f",
+    "mesh_adapted1_case.mdpa": "162a66726054c8458216708e3252cfece13d4a26dfc98553b7600abe61b2b27a",
+    "mesh_adapted1.mdpa": "4d40df57376bb8faa21ec983d5a86eb7ab981c7e791e5c8acc718bc2a58ddd1f",
+    "mesh_adapted2_case.mdpa": "7fdd2370faf5ace961bfc720c6f61e1acb2f997f96c422d5c03e6ab3af6b121f",
+    "mesh_adapted2.mdpa": "ca59093308b76a8976ead37cb5740563a5788c883e2bc64195aa197feca562c2",
+    "mesh_case.mdpa": "f0fb98c53065aecbcf7436e132f9f64771235aa590f7bdb4e79853ad4d725304",
+    "mesh.kratoscase.json": "eca72272cd58b5912901036134cea8d63479bfe8bc1cace90bfd32300f703042",
+    "mesh.mdpa": "179865218007380c36b8c84c8cf1472544430c355d4ca10daf02a9141d8c584b",
+    "ProjectParameters.json": "f1bb925a107ed882c9db9a5052d1acf814eac279c17ff7f2c7f9db2eb80d475b",
+    "recipe.json": "57a86e13d75d1ed94c665644a1ccc3778775777aa8f6e97fef524051e6e25cbd",
+    "StructuralMaterials.json": "cbc3beb1b9f1beafd4159c741c060a88a94f8e2eedb8f693c982c6f37968804f"
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+  }
+}

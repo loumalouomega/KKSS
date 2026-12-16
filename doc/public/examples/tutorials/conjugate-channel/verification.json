@@ -1,0 +1,93 @@
+{
+  "case": "conjugate-channel",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 2481,
+  "elements": 9744,
+  "fields": [
+    "VELOCITY",
+    "PRESSURE",
+    "TEMPERATURE"
+  ],
+  "result": "vtk_output/FluidModelPart_0_3000.vtk",
+  "frames": 3000,
+  "end_time": 60,
+  "checks": {
+    "coupling_unconverged_steps": {
+      "measured": 0,
+      "maximum": 0,
+      "reason": "ConjugateHeatTransferSolver prints \"Converged in N iterations\" per accepted step; a step without that line ended on the iteration cap. The tutorial case is only credible if the partitioned coupling converged every step (3000 of 3000 when published)."
+    },
+    "nan_coupling_residuals": {
+      "measured": 0,
+      "maximum": 0,
+      "reason": "A NaN relative residual is the signature of the unstable coupling (temperatures exploding between iterations); the published run has none."
+    },
+    "fluid_nonconvergences": {
+      "measured": 0,
+      "maximum": 0,
+      "reason": "The fluid Newton iteration must converge every step: its failures precede the coupling blow-up seen in development when the Boussinesq force is left on. Zero is required; the published run has none."
+    },
+    "fluid_temperature_undershoot_K": {
+      "measured": 6.4514500000000226,
+      "maximum": 8,
+      "reason": "Galerkin wiggle on a 25 mm mesh lets the coldest fluid nodes dip a few kelvin below the 300 K inlet; 8 K bounds numerical wiggle while still catching a genuinely diverging thermal solve."
+    },
+    "fluid_max_temperature_K": {
+      "measured": 329.12341,
+      "minimum": 320,
+      "reason": "The fluid can only be heated by the 350 K slab through the interface; exceeding 320 K somewhere proves the heat wave arrived (the published run peaks at ~329 K at the interface)."
+    },
+    "solid_min_temperature_K": {
+      "measured": 328.46097,
+      "minimum": 300,
+      "reason": "After 60 s the heat wave (sqrt(alpha t) ~ 67 mm) has warmed the whole 100 mm slab past the air temperature; a minimum below 300 K would mean unphysical cooling or a dead solid solve."
+    },
+    "solid_temperature_overshoot_K": {
+      "measured": 0,
+      "maximum": 0.5,
+      "reason": "The slab is bounded by its 350 K base condition and a ~300-330 K interface; anything above 350.5 K is solver overshoot, not physics."
+    },
+    "interface_mean_temperature_K": 328.7910566007905,
+    "mass_flux_imbalance_relative": {
+      "measured": 0,
+      "maximum": 0.02,
+      "reason": "For incompressible flow the face-mean axial velocity at outlet must match the imposed inlet value; 2% bounds node-mean quadrature on a developing profile."
+    },
+    "inlet_reynolds_number": {
+      "measured": 999.9999999999999,
+      "maximum": 2300,
+      "reason": "The duct Reynolds number (~1000) confirms the laminar regime the slip-wall channel model assumes; above 2300 the case would need a turbulence model it does not carry."
+    },
+    "outlet_bulk_rise_K": {
+      "measured": 2.6489928395061497,
+      "minimum": 0.5,
+      "reason": "Node-mean outlet temperature minus the imposed 300 K inlet: the air must measurably warm (published ~2.6 K on this estimator). The warm layer hugs the interface, so the estimator is crude — hence a 0.5 K floor, not a balance claim."
+    },
+    "heat_pickup_W": 9.584056093333249,
+    "thermal_resistance_K_per_W": 5.216997846536022,
+    "steps": 3000
+  },
+  "files": {
+    "BuoyancyMaterials.json": "928dd75d5017e6d4fa6d006ea017053e6dbd530b0e706f0b2a23e59489157e1a",
+    "channel.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
+    "channel.brep.edits.json": "dfecec7e92f286685dc9c4ad19a950470aac99032d8299feb9f1a14cc7ab7c3c",
+    "channel.brep.mesh.json": "e7e846f9e0720d58281dfe1d401512dd4115f40484fbb5bbaf07324b0525d4a7",
+    "channel.brep.parts.json": "d82b56bbedd64115068f0de1c5ace929f6b0cbed964fb74dbec4b033f8ba5cf7",
+    "FluidMaterials.json": "ee19341c25c2ecffe457c8a6e072296f0a77c8061b844b7de17b971cb7091e27",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "3db46190d2c6b5e37ab0114dfe5ff4b8f4eb128b3f40a129f162ae141e659a64",
+    "mesh_Fluid.mdpa": "6d1f8b4d8e0ddc67d5fb1d382d584e7b2d9504d89847c16fa882e9c9cc944e7e",
+    "mesh.kratoscase.json": "49e52e770568e316b4054192c489e172ad97ed08e68e5efa7b955e3eb8dabdd7",
+    "mesh.mdpa": "4195b15eb2c7592011a373ea6c695d06c55285be12f817d845150a44648579da",
+    "ProjectParameters.json": "5bc881b1be2b4e12facedc9df60fce3d67044e871fc7a50c65adace6457946ce",
+    "recipe.json": "ee8ff76d2b92278ed87680fa6a7eb50f0c20a724582af9ef3338fe840a648ddc",
+    "SolidMaterials.json": "a74ec949914fabc742d294af420aa9be1640aab0590de4f9861262de69ec04d5"
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "revisions": {
+    "cad": "af2ef3bc24d4dd930915a464a76a1d9fa58b4b68",
+    "mesh": "21521c7cb48d3d07857ce6564ffa4cba9ec49fbf"
+  }
+}

@@ -1,4 +1,8 @@
 import { finishOpen } from "../services/performance";
+import { sanitizeSelection, type SelectionSummary } from "../services/selectionSummary";
+import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../../../mesh/src/parser/embedderContract";
+import { isNavPreset, NAV_PRESETS } from "../../../mesh/src/parser/embedderContract";
+import { MESH_VIEW_COMMAND_DENYLIST } from "../services/viewCommands";
 /**
  * Mesh mode host — reuses the submodule's MdpaEditorProvider and
  * VtkEditorProvider classes UNMODIFIED. Their `vscode` import is satisfied by
@@ -261,6 +265,9 @@ export interface MeshHostHooks {
    * the Edit menu's Undo/Redo from `historyState()` when this tab is focused.
    */
   onHistoryChanged(): void;
+  /** The viewer's WebGL context was lost (preload probe; the mesh viewer
+   *  has no upstream report): the page is alive but blank. */
+  onContextLost(): void;
 }
 
 /** Crash-recovery wiring (services/recovery.ts); absent in tests/headless tools. */
@@ -295,6 +302,76 @@ export class MeshHost {
    */
   private historyReport: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string } = { canUndo: false, canRedo: false };
   private pageFocusEditable = false;
+  /** The dock panel the webview last reported focused (`panelFocused`, mesh
+   *  item 73's embedder contract) — what F1's context help opens on. */
+  private focusedPanelId: string | undefined;
+  /** The focused panel's id, for Help ▸ Help for This Screen. */
+  focusedPanel(): string | undefined {
+    return this.focusedPanelId;
+  }
+  /** The viewer's last `selectionChanged` report (mesh item 73's embedder
+   *  contract), normalized for the chat context suffix. */
+  private selection: SelectionSummary | undefined;
+  selectionSummary(): SelectionSummary | undefined {
+    return this.selection;
+  }
+  /** This tab's view contents — what `app__view_snapshot` captures. */
+  viewWebContents(): WebContentsView["webContents"] {
+    return this.view.webContents;
+  }
+  /** The navigation preset last sent to this tab's viewer, so `documentInfo`
+   *  (which arrives often) does not spam identical `setNavPreset` posts. */
+  private navPresetSent: string | undefined;
+  /** Apply the shared Navigation Preset setting to this tab's viewer
+   *  (roadmap item 19): the same `cadNavigationPreset` store key the CAD
+   *  viewer reads carries default/fusion/touchpad, and the mesh backend
+   *  accepts exactly those presets over its embedder `setNavPreset`. */
+  applyNavPreset(): void {
+    const raw = stateStore.get<string>("cadNavigationPreset", "default");
+    const preset = isNavPreset(raw) ? raw : NAV_PRESETS[0];
+    if (preset === this.navPresetSent || !this.currentPanel) return;
+    this.navPresetSent = preset;
+    void this.currentPanel.webview.postMessage({ type: "setNavPreset", preset });
+  }
+  /** The mesh embedder command catalogue (mesh item 73's contract), built
+   *  from the submodule's own pure spec — unfiltered; the presentation
+   *  filter lives in services/viewCommands.ts. Availability is computed
+   *  from what this host knows (a document is open, the history report). */
+  viewCommandCatalogue(): Array<{ id: string; title: string; category: string; available: boolean; reason?: string; params?: unknown; summary?: string }> {
+    return buildCommandCatalogue({
+      hasModel: !!this.currentFile,
+      canUndo: this.historyReport.canUndo,
+      canRedo: this.historyReport.canRedo,
+      hasHistory: this.historyReport.canUndo || this.historyReport.canRedo,
+      isBusy: false,
+    }, {}).map(e => ({
+      id: e.id, title: e.title, category: e.category, available: e.available,
+      ...(e.unavailableReason ? { reason: e.unavailableReason } : {}),
+      params: e.params,
+      ...(e.summary ? { summary: e.summary } : {}),
+    }));
+  }
+  /** Invoke one presentation command in this tab's viewer via the webview's
+   *  `embedderInvoke` message — the same path the command line takes. Only
+   *  `view`/`ui` actions are sent; operation and post actions are refused
+   *  here even if a caller bypassed the catalogue filter. The webview does
+   *  not report a result for these, so this returns `sent`, honestly. */
+  invokeViewCommand(id: string, args?: Record<string, unknown>): { sent: true; id: string } {
+    if (!this.currentPanel) throw new Error("No mesh document is open in the focused tab.");
+    if (MESH_VIEW_COMMAND_DENYLIST.has(id)) throw new Error(`"${id}" is not a presentation-only command (it writes a file or a setting) and stays unavailable to the assistant.`);
+    const entry = this.viewCommandCatalogue().find(e => e.id === id && e.category === "view");
+    if (!entry) throw new Error(`"${id}" is not a presentation (view) command of the mesh viewer. Use app__view_commands to list them.`);
+    if (!entry.available) throw new Error(`"${id}" is unavailable: ${entry.reason ?? "not available now"}`);
+    const resolved = resolveEmbedderCommandInvocation(id, args, {});
+    if (!resolved.ok) throw new Error(resolved.error);
+    if (!("action" in resolved)) throw new Error(`"${id}" resolves to a menu command, not a presentation action; refused.`);
+    const action = resolved.action;
+    if (action.kind !== "view" && action.kind !== "ui") {
+      throw new Error(`"${id}" would ${action.kind === "op" ? "run a mesh operation" : "post a host message"} — only presentation commands may be invoked.`);
+    }
+    void this.currentPanel.webview.postMessage({ type: "embedderInvoke", action });
+    return { sent: true, id };
+  }
   /** Per-tab checkpoint identity; stable for this host's lifetime. */
   private readonly checkpointId = `mesh-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
   private checkpointTimer: NodeJS.Timeout | undefined;
@@ -488,6 +565,12 @@ export class MeshHost {
       }
       return;
     }
+    // The preload's context-loss probe (viewPreload.ts): not a provider
+    // message — consumed here, never delivered.
+    if (msg?.type === "kkss-contextlost") {
+      this.hooks.onContextLost();
+      return;
+    }
     if (msg?.type === "ready" && this.pendingOpen) {
       // Fresh page load for a newly opened document: resolve the provider
       // now (it subscribes onDidReceiveMessage), then deliver "ready" so its
@@ -523,6 +606,9 @@ export class MeshHost {
     this.currentProvider = undefined;
     this.setDirty(false);
     this.historyReport = { canUndo: false, canRedo: false }; // the viewer re-posts on ready
+    this.focusedPanelId = undefined;
+    this.selection = undefined;
+    this.navPresetSent = undefined;
     this.currentPath = fsPath;
     this.pendingOpen = fsPath;
     this.hooks.onTitle(path.basename(fsPath));
@@ -668,6 +754,9 @@ export class MeshHost {
       const msg = message as { type?: string; dirty?: boolean };
       if (msg?.type === "documentInfo" && typeof msg.dirty === "boolean") {
         this.setDirty(msg.dirty);
+        // A document exists by now, so the backend the preset addresses is
+        // live; the sent-guard keeps repeat documentInfo posts silent.
+        this.applyNavPreset();
       }
       // mesh 5.43.0's `historyState` embedder event rides every history
       // change (and the page's ready handshake). Kept verbatim for the Edit
@@ -683,6 +772,16 @@ export class MeshHost {
           ...(typeof redoLabel === "string" && redoLabel ? { redoLabel } : {}),
         };
         this.hooks.onHistoryChanged();
+      }
+      // mesh item 73's `panelFocused` embedder event (dock panels and the
+      // Field panel): kept for Help ▸ Help for This Screen (F1).
+      else if (msg?.type === "panelFocused" && typeof (msg as { panelId?: unknown }).panelId === "string") {
+        this.focusedPanelId = (msg as { panelId: string }).panelId;
+      }
+      // mesh item 73's `selectionChanged` embedder event: kept (sanitized)
+      // for the chat context suffix, so "this node" resolves to ids.
+      else if (msg?.type === "selectionChanged") {
+        this.selection = sanitizeSelection(msg);
       }
     });
     panel.onReveal(() => this.hooks.onReveal());

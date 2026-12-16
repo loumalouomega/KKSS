@@ -4,7 +4,14 @@
  * state beyond the previous task states it is handed.
  */
 export type NoticeKind = "info" | "warning" | "error";
-export interface Notice { title: string; body: string; kind: NoticeKind }
+export interface Notice {
+  title: string;
+  body: string;
+  kind: NoticeKind;
+  /** Run after focusing the window when the notice is clicked — the OS-level
+   *  twin of the matching toast's action button (Show / Restore view …). */
+  show?: () => void;
+}
 
 interface TaskLike { id: string; state: string }
 
@@ -34,6 +41,35 @@ export function jobNotice(job: { state: string; case_dir: string }, name: string
   if (job.state === "succeeded") return { kind: "info", title: "Kratos job finished", body: `${name} succeeded.` };
   if (job.state === "failed") return { kind: "error", title: "Kratos job failed", body: `${name} failed.` };
   return undefined;
+}
+
+/** A cloud sync conflict: the local copy was never touched, the remote got a
+ *  conflict copy beside it — worth a notice only because a toast alone is
+ *  easy to miss while unfocused. */
+export function conflictNotice(name: string, providerLabel: string): Notice {
+  return { kind: "warning", title: "Sync conflict", body: `${name} changed on ${providerLabel}; your copy was uploaded as a conflict copy and the local file is untouched.` };
+}
+
+/** An app update finished downloading and is ready to install. */
+export function updateReadyNotice(version: string): Notice {
+  return { kind: "info", title: "Update ready to install", body: `Version ${version} has been downloaded. Open About KKSS to install it.` };
+}
+
+/** A view crashed beyond the recovery budget: the toast carries the Show
+ *  action, and the notice click performs it. */
+export function crashNotice(label: string, reason: string): Notice {
+  return { kind: "error", title: "View crashed", body: `${label} keeps crashing (${reason}). Your files on disk are untouched.` };
+}
+
+/** Unread warnings+errors for the shell bell: entries after the last visit. */
+export function unreadWarnings(entries: readonly { at: string; level: string }[], lastSeenAt: string | undefined): number {
+  let count = 0;
+  for (const e of entries) {
+    if (e.level !== "warn" && e.level !== "error") continue;
+    if (lastSeenAt !== undefined && e.at <= lastSeenAt) continue;
+    count++;
+  }
+  return count;
 }
 
 /** The only gate: the setting, a window that is not focused, and no e2e run. */

@@ -93,19 +93,307 @@ def fluid(root):
     return d
 
 
+def buoyancy(root):
+    d = case_dir(root, 'buoyancy-cavity', end_time=150.0)
+    pts, tris = grid(50, 10, 0.05, 0.05)
+    # Boundary-layer profile with wall gradient ~= Nu * dT/dx target of the
+    # Davis-scaled expectation (mirrored exponentials, rate chosen for it).
+    def prof(u):
+        import math as _m
+        k = 16.7
+        h = lambda t: 0.5 * (1 - _m.exp(-k * t)) / (1 - _m.exp(-k * 0.5))
+        return h(u) if u <= 0.5 else 1 - h(1 - u)
+    temps = [[350 - 56.85 * prof(p[0] / 0.05)] for p in pts]
+    vel = [[0.05, 0.0, 0.0] for _ in pts]
+    for f in range(1, 201):
+        write_vtk(d / 'vtk_output' / f'ThermalModelPart_0_{f}.vtk', pts, tris, {'TEMPERATURE': temps, 'VELOCITY': vel})
+    # The verifier's wall-flux recovery reads the wall edge as the triangle's
+    # first edge (the generated meshes order them so); rotate synthetic
+    # wall triangles to match.
+    def wall_first(tri):
+        on = [n for n in tri if abs(pts[n][0]) < 1e-12 or abs(pts[n][0] - 0.05) < 1e-12]
+        if len(on) != 2:
+            return tri
+        rest = [n for n in tri if n not in on]
+        return [on[0], on[1], rest[0]]
+    mdpa = ['Begin Elements Element2D3N']
+    mdpa += [f'{i + 1} 0 {a + 1} {b + 1} {c + 1}' for i, (a, b, c) in enumerate(map(wall_first, tris))]
+    mdpa.append('End Elements')
+    (d / 'mesh.mdpa').write_text('\n'.join(mdpa) + '\n')
+    return d
+
+
+def conjugate(root):
+    d = case_dir(root, 'conjugate-channel', end_time=60.0)
+    fpts, ftris = grid(20, 6, 1.0, 0.3)
+    ftemps = [[300 + 25 * math.exp(-p[1] / 0.03)] for p in fpts]
+    fvel = [[0.1, 0.0, 0.0] for _ in fpts]
+    fpres = [[0.0] for _ in fpts]
+    spts, stris = grid(20, 2, 1.0, 0.1)
+    spts = [[x, y - 0.1, z] for x, y, z in spts]
+    stemps = [[335 + 150 * p[1]] for p in spts]
+    for f in range(1, 4):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', fpts, ftris, {'TEMPERATURE': ftemps, 'VELOCITY': fvel, 'PRESSURE': fpres})
+        write_vtk(d / 'vtk_output' / f'ThermalModelPart_0_{f}.vtk', spts, stris, {'TEMPERATURE': stemps})
+    (d / 'solver.log').write_text('Converged in 2 iterations.\n' * 3)
+    return d
+
+
+def shake(root):
+    d = case_dir(root, 'shake-table')
+    spec = {'frequencyMinHz': 1070, 'frequencyMaxHz': 16049, 'frequencyPoints': 30,
+            'fVerticalHz': 12831.106651663093, 'lengthMm': 18, 'widthMm': 4, 'heightMm': 5, 'amplitudeG': 1}
+    beta = 4.961e-07
+    (d / 'recipe.json').write_text(json.dumps({'shakeTable': spec, 'problem': {'rayleighBeta': beta}}))
+    eig = [(2 * math.pi * f) ** 2 for f in (10000.0, spec['fVerticalHz'], 20000.0)]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    length, width, height = spec['lengthMm'] / 1000, spec['widthMm'] / 1000, spec['heightMm'] / 1000
+    young, density, accel = 210000000000.0, 7850.0, spec['amplitudeG'] * 9.80665
+    uniform_load = density * (width * height) * accel
+    inertia = width * height ** 3 / 12
+    static = uniform_load * length ** 4 / (8 * young * inertia)
+    omega2 = 2 * math.pi * spec['fVerticalHz']
+    expected_amp = 1 / (beta * omega2)
+    step_hz = (spec['frequencyMaxHz'] - spec['frequencyMinHz']) / (spec['frequencyPoints'] - 1)
+    pts, tris = grid(2, 1, 0.018, 0.004)
+    for i in range(spec['frequencyPoints']):
+        hz = spec['frequencyMinHz'] + (i + 1) * step_hz
+        amp = static * (1 + (expected_amp - 1) * math.exp(-((hz - spec['fVerticalHz']) / 900) ** 2))
+        disp = [[0.0, 0.0, 0.0] for _ in pts]
+        disp[0][2] = amp
+        write_vtk(d / 'vtk_output_harmonic' / f'H_0_{i + 1}.vtk', pts, tris, {'DISPLACEMENT': disp})
+    return d
+
+
+def rans(root):
+    d = case_dir(root, 'rans')
+    width, height, cx, cy, radius, inlet = 2.0, 0.6, 0.5, 0.3, 0.06, 1.0
+    density, viscosity = 1.204, 1.825e-05
+    nu = viscosity / density
+    pts, tris = grid(40, 12, width, height)
+    pts += [[cx + radius * math.cos(2 * math.pi * k / 32), cy + radius * math.sin(2 * math.pi * k / 32), 0.0] for k in range(32)]
+    velocity, pressure = [], []
+    for x, y, _ in pts:
+        if x == 0.0:
+            velocity.append([inlet, 0.0, 0.0])
+        elif math.hypot(x - cx, y - cy) <= radius + 0.0015:
+            velocity.append([0.0, 0.0, 0.0])
+        elif cx + 1.5 * radius <= x <= cx + 5 * radius and abs(y - cy) <= 0.35 * radius:
+            velocity.append([0.9, 0.0, 0.0])
+        else:
+            velocity.append([inlet, 0.0, 0.0])
+        # Linear pressure drop sized so the momentum balance predicts the
+        # synthetic drag (0.18 N/m): (in_p - out_p) * height = 0.3 * 0.6.
+        pressure.append([0.3 * (1 - x / width)])
+    # Shoulder stations: boost the nearest interior node's speed so the
+    # reconstructed y+ lands mid-log-layer (~100) at every station.
+    wall_ids = [i for i, xyz in enumerate(pts) if abs(math.hypot(xyz[0] - cx, xyz[1] - cy) - radius) <= 1e-6]
+    for i in wall_ids:
+        ang = abs(math.degrees(math.atan2(pts[i][1] - cy, pts[i][0] - cx)))
+        if not 45 < ang < 135:
+            continue
+        x, y = pts[i][0], pts[i][1]
+        j = min((k for k in range(len(pts)) if math.hypot(pts[k][0] - cx, pts[k][1] - cy) - radius > 0.001),
+                key=lambda k: math.hypot(pts[k][0] - x, pts[k][1] - y))
+        h = math.hypot(pts[j][0] - x, pts[j][1] - y)
+        velocity[j] = [100.0 ** 2 * nu / h, 0.0, 0.0]
+    fields = {'VELOCITY': velocity, 'PRESSURE': pressure,
+              'TURBULENT_KINETIC_ENERGY': [[0.01] for _ in pts],
+              'TURBULENT_VISCOSITY': [[0.001] for _ in pts],
+              'RANS_Y_PLUS': [[100.0] for _ in pts]}
+    write_vtk(d / 'vtk_output' / 'R_0_1.vtk', pts, tris, fields)
+    (d / 'recipe.json').write_text(json.dumps({
+        'obstacle': {'widthMm': width * 1000, 'heightMm': height * 1000, 'centerMm': [cx * 1000, cy * 1000], 'radiusMm': radius * 1000},
+        'assignments': [{'conditionId': 'inlet', 'values': {'modulus': inlet}}],
+        'materials': [{'smpPath': 'Domain', 'values': {'DENSITY': density, 'DYNAMIC_VISCOSITY': viscosity}}]}))
+    (d / 'mesh_case.mdpa').write_text(''.join(f'Begin SubModelPart {n}\nEnd SubModelPart\n' for n in ('Domain', 'Inlet', 'Outlet', 'Walls', 'Obstacle')))
+    (d / 'FluidModelPart_drag.dat').write_text(''.join(f'{0.1 * (i + 1)} 0.18 0.0\n' for i in range(10)))
+    return d
+
+
+def wind_tunnel(root):
+    d = case_dir(root, 'wind-tunnel')
+    radius, speed, density, viscosity = 0.4, 10.0, 1.204, 1.825e-05
+    nu = viscosity / density
+    planned_yplus = 110.14209063383704
+    (d / 'recipe.json').write_text(json.dumps({
+        'plan': {'body': {'size': [0.8, 0.8, 0.8], 'frontalArea': 0.50209},
+                 'flow': {'speed': speed, 'density': density, 'viscosity': viscosity}},
+        'report': {'firstLayer': {'yPlus': planned_yplus}}}))
+    # Fibonacci sphere (wall stations) plus a 1.02x shell (the nearest
+    # interior row the y+ reconstruction reads), then a coarse box grid for
+    # the far field; inlet/outlet planes are triangulated box faces, which
+    # is all _face_flux reads from the cells.
+    dirs = []
+    for k in range(800):
+        z = 1 - 2 * (k + 0.5) / 800
+        r = math.sqrt(max(0.0, 1 - z * z))
+        th = k * 2.399963
+        dirs.append((r * math.cos(th), r * math.sin(th), z))
+    pts = [[radius * a, radius * b, radius * c] for a, b, c in dirs]
+    pts += [[1.02 * radius * a, 1.02 * radius * b, 1.02 * radius * c] for a, b, c in dirs]
+    shell_h = 0.02 * radius
+    shell_speed = planned_yplus ** 2 * nu / shell_h
+    velocity = [[0.0, 0.0, 0.0] for _ in dirs] + [[shell_speed, 0.0, 0.0] for _ in dirs]
+    xs = [-2.0 + 0.5 * i for i in range(9)]
+    ys = [-1.0 + 0.5 * i for i in range(5)]
+    box_index = {}
+    for x in xs:
+        for y in ys:
+            for z in ys:
+                box_index[(x, y, z)] = len(pts)
+                pts.append([x, y, z])
+                velocity.append([speed, 0.0, 0.0])
+    cells = []
+    for x in (xs[0], xs[-1]):
+        for i in range(len(ys) - 1):
+            for j in range(len(ys) - 1):
+                a = box_index[(x, ys[i], ys[j])]
+                b = box_index[(x, ys[i + 1], ys[j])]
+                c = box_index[(x, ys[i + 1], ys[j + 1])]
+                e = box_index[(x, ys[i], ys[j + 1])]
+                cells += [[a, b, c], [a, c, e]]
+    fields = {'VELOCITY': velocity, 'PRESSURE': [[0.0] for _ in pts],
+              'TURBULENT_KINETIC_ENERGY': [[0.01] for _ in pts], 'TURBULENT_VISCOSITY': [[0.001] for _ in pts]}
+    write_vtk(d / 'vtk_output' / 'W_0_1.vtk', pts, cells, fields)
+    (d / 'FluidModelPart_drag.dat').write_text(''.join(f'{0.1 * (i + 1)} 30.0 0.0 0.0\n' for i in range(10)))
+    return d
+
+
+def coupled(root, case):
+    d = case_dir(root, case, end_time=0.1)
+    width = 2.0
+    # Box points; the only cells are the triangulated inlet/outlet planes
+    # (all _face_flux reads), with a static mesh so the ALE volume change is
+    # zero and the uniform velocity balances the fluxes exactly.
+    xs, ys = [0.0, 1.0, width], [0.0, 0.25, 0.5]
+    pts, index = [], {}
+    for x in xs:
+        for y in ys:
+            for z in ys:
+                index[(x, y, z)] = len(pts)
+                pts.append([x, y, z])
+    cells = []
+    for x in (0.0, width):
+        for i in range(len(ys) - 1):
+            for j in range(len(ys) - 1):
+                a = index[(x, ys[i], ys[j])]
+                b = index[(x, ys[i + 1], ys[j])]
+                c = index[(x, ys[i + 1], ys[j + 1])]
+                e = index[(x, ys[i], ys[j + 1])]
+                cells += [[a, b, c], [a, c, e]]
+    fluid_fields = {'VELOCITY': [[1.0, 0.0, 0.0] for _ in pts], 'PRESSURE': [[0.0] for _ in pts],
+                    'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
+    spts, stris = grid(4, 2, width, 0.5)
+    sdisp = [[0.0, 0.0, 0.0] for _ in spts]
+    sdisp[0][2] = 0.001
+    for f in range(1, 3):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, cells, fluid_fields)
+        write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': sdisp})
+    (d / 'recipe.json').write_text(json.dumps({
+        'coupled': {'widthMm': width * 1000},
+        'assignments': [{'conditionId': 'f_inlet', 'values': {'modulus': 1.0}}]}))
+    if case == 'cosim':
+        (d / 'ProjectParametersCoSim.json').write_text(json.dumps({'problem_data': {'end_time': 0.1}, 'solver_settings': {}}))
+        (d / 'ProjectParametersCFD.json').write_text(json.dumps(
+            {'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    else:
+        (d / 'ProjectParameters.json').write_text(json.dumps(
+            {'problem_data': {'end_time': 0.1},
+             'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    (d / 'kkss-convergence-v2.jsonl').write_text(
+        '{"event": "step", "nonlinearIteration": 1, "converged": true, "solverStepResult": true}\n' * 2)
+    return d
+
+
+def fsi(root):
+    return coupled(root, 'fsi')
+
+
+def cosim(root):
+    return coupled(root, 'cosim')
+
+
+def mok(root):
+    d = case_dir(root, 'fsi-mok', end_time=25.0)
+    (d / 'recipe.json').write_text(json.dumps({'mok': True}))
+    (d / 'ProjectParameters.json').write_text(json.dumps(
+        {'problem_data': {'end_time': 25.0},
+         'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
+    (d / 'mesh.kratoscase.json').write_text(json.dumps({'output': {'interval': 10}}))
+    pts, tris = grid(35, 10, 1.75, 0.5)
+    vel = [[0.2428 * p[1] * (1 - p[1]), 0.0, 0.0] for p in pts]
+    fields = {'VELOCITY': vel, 'PRESSURE': [[0.0] for _ in pts],
+              'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
+    spts, stris = grid(10, 5, 0.5, 0.25)
+    for f, tip in ((1, 0.083), (2, 0.062)):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris, fields)
+        write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': [[tip, 0.0, 0.0] for _ in spts]})
+    (d / 'kkss-convergence-v2.jsonl').write_text('{"event": "step", "nonlinearIteration": 2}\n' * 2)
+    return d
+
+
+def eigen(root):
+    d = case_dir(root, 'eigen')
+    freqs = [10699.367870276254, 12831.106651663093, 44923.74872062199]
+    eig = [(2 * math.pi * f) ** 2 for f in freqs]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    (d / 'recipe.json').write_text(json.dumps({'problem': {'eigenCount': 3}}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin Nodes\n1 0 0 0\n2 1 0 0\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 1 2\nEnd Elements\n')
+    return d
+
+
+def two_fluids(root):
+    d = case_dir(root, 'two-fluids', end_time=0.5)
+    (d / 'recipe.json').write_text(json.dumps({'materials': [
+        {'smpPath': 'Domain', 'lawId': 'phase_1_2d'}, {'smpPath': 'Domain', 'lawId': 'phase_2_2d'}]}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin SubModelPart Domain\nEnd SubModelPart\nBegin SubModelPart Walls\nEnd SubModelPart\n'
+        'Begin SubModelPart Outlet\nEnd SubModelPart\nBegin Elements Element2D3N\n1 0 1 2 3\nEnd Elements\n')
+    pts, tris = grid(20, 10, 2.0, 1.0)
+
+    def sdf(x, y, a, b):
+        qx, qy = abs(x - a / 2) - a / 2, abs(y - b / 2) - b / 2
+        return math.hypot(max(qx, 0.0), max(qy, 0.0)) + min(max(qx, qy), 0.0)
+
+    frames = [
+        ([[sdf(p[0], p[1], 1.0, 0.8)] for p in pts], [[0.0, 0.0, 0.0] for _ in pts]),
+        ([[sdf(p[0], p[1], 1.8, 0.8 / 1.8)] for p in pts], [[1.0, 0.0, 0.0] for _ in pts]),
+    ]
+    for f, (dist, vel) in enumerate(frames, start=1):
+        write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris,
+                  {'DISTANCE': dist, 'PRESSURE': [[0.0] for _ in pts], 'VELOCITY': vel})
+    return d
+
+
+def eigen_freefree(root):
+    d = case_dir(root, 'eigen-free-free')
+    freqs = [60343.23514723292, 69516.64918861612, 89122.93127792474, 138810.02904317636,
+             143104.54565215515, 151525.7870177328, 178594.25693624065, 229067.5910768147,
+             241332.1144778073, 267665.3051096]
+    eig = [(2 * math.pi * f) ** 2 for f in freqs]
+    (d / 'solver.log').write_text('Eigenvalues = [' + ', '.join(repr(x) for x in eig) + ']\n')
+    (d / 'recipe.json').write_text(json.dumps({'problem': {'eigenCount': 10}}))
+    (d / 'mesh_case.mdpa').write_text(
+        'Begin Nodes\n1 0 0 0\n2 1 0 0\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 1 2\nEnd Elements\n')
+    return d
+
+
 def main():
-    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid}
+    built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids, 'eigen-free-free': eigen_freefree}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         for case, build in built.items():
             d = build(root)
-            report = verify.verify(case, d)                      # the clean data passes, every limit carries a reason
+            verify_case = 'fsi' if case == 'fsi-mok' else case    # mok dispatches on recipe, like the pipeline
+            report = verify.verify(verify_case, d)               # the clean data passes, every limit carries a reason
             bounded = [r for r in report['checks'].values() if isinstance(r, dict) and ('maximum' in r or 'minimum' in r)]
             assert bounded and all(r.get('reason') for r in bounded), f'{case}: a limit has no reason'
-            control = verify.negative_controls(case, d)          # the perturbed data fails exactly the named check
+            control = verify.negative_controls(verify_case, d)    # the perturbed data fails exactly the named check
             assert control['detected'], case
-            verify.verify(case, d)                               # and the hook is gone afterwards
+            verify.verify(verify_case, d)                         # and the hook is gone afterwards
             print(f'ok {case}: {control["expected"]}')
         # A limit with no stated reason must be refused.
         saved = verify.LIMIT_REASONS.pop('depth_error_m')

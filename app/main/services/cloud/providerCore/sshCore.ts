@@ -38,9 +38,39 @@ export function joinRemote(dir: string, name: string): string {
 }
 
 /** Arguments for the local `ssh` binary. BatchMode: never prompt on a pipe. */
-export function sshArgs(host: string, remoteCommand: string): string[] {
+export function sshArgs(host: string, remoteCommand: string, controlPath?: string): string[] {
   if (!isValidHost(host)) throw new Error(`Invalid remote host: ${host}`);
-  return ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", host, remoteCommand];
+  return ["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", ...sshControlOptionArgs(controlPath), host, remoteCommand];
+}
+
+/** How long an idle shared master lingers after its last use. */
+export const SSH_CONTROL_PERSIST = "10m";
+
+/**
+ * Connection-sharing options (roadmap item 28): the user authenticates once
+ * in the interactive remote shell, and batch calls naming the same
+ * ControlPath ride that master instead of re-authenticating — so a host that
+ * needs a password works without KKSS ever seeing one. Empty when sharing is
+ * off (or unavailable on this platform, decided by the glue caller).
+ */
+export function sshControlOptionArgs(controlPath: string | undefined): string[] {
+  if (!controlPath) return [];
+  return ["-o", "ControlMaster=auto", "-o", `ControlPath=${controlPath}`, "-o", `ControlPersist=${SSH_CONTROL_PERSIST}`];
+}
+
+/** The socket path for one host under the control directory. The host is
+ *  already validated, but `user@host` characters are flattened anyway and
+ *  the name is capped — unix socket paths have a hard length limit. */
+export function controlPathFor(baseDir: string, host: string): string {
+  const name = host.replace(/[^A-Za-z0-9._-]/g, "_").slice(0, 48);
+  return `${baseDir.replace(/\/$/, "")}/kkss-${name}`;
+}
+
+/** The actionable wording for an authentication failure under sharing: the
+ *  fix is a signed-in remote shell, not a credential in a dialog. */
+export function sshAuthHint(stderr: string): string | undefined {
+  if (!/permission denied|authentication/i.test(stderr)) return undefined;
+  return "Authentication failed. If this host needs a password or passphrase, open a remote shell (View ▸ New Remote Shell…), sign in there, and retry — batch calls then reuse that session.";
 }
 
 /** Shell prefix that resolves a possibly-empty path: empty → login directory. */

@@ -11,6 +11,7 @@ This case builds a closed wind tunnel around a 0.8 m sphere in 10 m/s air and so
 | Run | 12 frames, end time 300 |
 | Kratos packages | `KratosRANSApplication==10.4.3`, `KratosLinearSolversApplication==10.4.3` |
 | Download | [wind-tunnel case with its verification record](/examples/tutorials/wind-tunnel.zip) |
+| Open in KKSS | [Open the wind-tunnel example in KKSS](kkss://open?example=wind-tunnel) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

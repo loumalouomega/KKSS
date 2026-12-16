@@ -26,8 +26,91 @@ export function renderTable(reports) {
   return lines.join('\n');
 }
 
+const CONV_BEGIN = '<!-- verification:convergence:begin -->';
+const CONV_END = '<!-- verification:convergence:end -->';
+
+/**
+ * Richardson extrapolation for three levels with unequal refinement ratios.
+ * Mirrors `richardson` in app/main/services/workflows/refinement.ts (same
+ * bisection on the unequal-ratio order equation; safety factor 1.25 in the
+ * 125 multiplier) — keep the two in sync by hand. Expects h ascending
+ * (finest first) with matching values; returns undefined when the levels do
+ * not converge monotonically enough to define an order.
+ */
+function richardson(h, f) {
+  const [h1, h2, h3] = h, [f1, f2, f3] = f;
+  if (![...h, ...f].every(Number.isFinite) || !(h1 > 0 && h2 > h1 && h3 > h2)) return undefined;
+  const d21 = f2 - f1, d32 = f3 - f2;
+  const floor = Number.EPSILON * Math.max(...f.map(Math.abs), Number.MIN_VALUE) * 32;
+  if (Math.abs(d21) <= floor || Math.abs(d32) <= floor || Math.sign(d21) !== Math.sign(d32)) return undefined;
+  const r21 = h2 / h1, r32 = h3 / h2;
+  if (r21 <= 1.000001 || r32 <= 1.000001) return undefined;
+  const target = Math.log(Math.abs(d32 / d21));
+  const predicted = (p) => p * Math.log(r21) + Math.log(Math.expm1(p * Math.log(r32))) - Math.log(Math.expm1(p * Math.log(r21)));
+  let lo = 1e-6, hi = 100;
+  if (target <= predicted(lo) || target >= predicted(hi)) return undefined;
+  for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (predicted(mid) < target) lo = mid; else hi = mid; }
+  const observedOrder = (lo + hi) / 2;
+  const correction = d21 / Math.expm1(observedOrder * Math.log(r21));
+  const extrapolatedValue = f1 - correction;
+  const gciPercent = f1 === 0 ? null : 125 * Math.abs(correction / f1);
+  if (![observedOrder, extrapolatedValue, ...(gciPercent === null ? [] : [gciPercent])].every(Number.isFinite)) return undefined;
+  return { ratios: [r21, r32], observedOrder, extrapolatedValue, gciPercent };
+}
+
+const EIGEN_LEVELS = ['eigen-coarse', 'eigen', 'eigen-fine'];
+const EIGEN_MODES = [
+  { label: 'first lateral (mode 1)', value: 'first_lateral_frequency_Hz', ref: 'first_lateral_timoshenko_reference_Hz' },
+  { label: 'second vertical (mode 2)', value: 'second_vertical_frequency_Hz', ref: 'second_vertical_timoshenko_reference_Hz' },
+];
+const num = (x, d = 4) => Number(x.toFixed(d));
+
+/**
+ * Mesh-convergence evidence from the eigen coarse/base/fine trio: same
+ * cantilever geometry and solver settings family at three resolutions, so
+ * h ∝ elements^(−1/3) (uniform refinement of the same domain) and errors are
+ * taken against the Timoshenko first-order shear reference each record
+ * carries. Three levels cannot prove an asymptotic range — the section says
+ * so; the observed order and fine-level GCI (Fs = 1.25) are the same
+ * quantities the app's study refinement reports.
+ */
+export function renderConvergence(reports) {
+  // All three levels record case 'eigen' (verify_eigen does not distinguish
+  // them), so the levels are picked by element count: fewest = coarse,
+  // most = fine, the remaining middle record = base.
+  const candidates = reports.filter((r) => r.case === 'eigen' && Number.isFinite(r.elements)).sort((a, b) => a.elements - b.elements);
+  const levels = candidates.length >= 3 ? [candidates[0], candidates[Math.floor(candidates.length / 2)], candidates[candidates.length - 1]] : [];
+  if (levels.length < 3) return 'Mesh-convergence evidence is unavailable: the eigen coarse/base/fine records are not all published.';
+  const intro = 'The cantilever eigenfrequency cases (`eigen-coarse`, `eigen`, `eigen-fine`) solve the same geometry with the same solver settings family at three resolutions, so their characteristic size scales as elements^(−1/3). Errors below are measured against each record\u2019s Timoshenko (first-order shear) reference — convergence toward that theory, not toward an exact solution — and with only three levels the asymptotic range is an assumption, stated rather than proven. Observed order and the fine-level grid-convergence index use the same unequal-ratio Richardson extrapolation as study refinement in run review (safety factor 1.25).';
+  const blocks = [intro];
+  for (const mode of EIGEN_MODES) {
+    const rows = levels.map((r, i) => ({
+      id: EIGEN_LEVELS[i], elements: r.elements,
+      h: Math.pow(r.elements, -1 / 3),
+      f: r.checks?.[mode.value], ref: r.checks?.[mode.ref],
+    }));
+    if (rows.some((row) => !Number.isFinite(row.f) || !Number.isFinite(row.ref))) continue;
+    // richardson() wants ascending h (finest first) with matching values.
+    const asc = [...rows].reverse();
+    const fit = richardson(asc.map((row) => row.h), asc.map((row) => row.f));
+    const lines = [`### Cantilever ${mode.label}`, '', '| Level | Elements | Frequency (Hz) | Error vs Timoshenko |', '|---|---|---|---|'];
+    for (const row of rows) lines.push(`| ${cell(row.id)} | ${row.elements} | ${num(row.f, 3)} | ${num(Math.abs(row.f - row.ref) / row.ref * 100, 2)} % |`);
+    if (fit) {
+      lines.push('', `Observed order **${num(fit.observedOrder, 2)}**, extrapolated frequency **${num(fit.extrapolatedValue, 3)} Hz**, fine-level GCI **${fit.gciPercent === null ? 'n/a' : `${num(fit.gciPercent, 2)} %`}** (refinement ratios ${num(fit.ratios[1], 2)} coarse-to-base and ${num(fit.ratios[0], 2)} base-to-fine).`);
+    } else {
+      lines.push('', 'No observed order: the three levels do not converge monotonically enough for a Richardson fit.');
+    }
+    blocks.push(lines.join('\n'));
+  }
+  return blocks.join('\n\n');
+}
+
+function fillIsland(markdown, begin, end, body) {
+  const a = markdown.indexOf(begin), b = markdown.indexOf(end);
+  if (a < 0 || b < a || b < a + begin.length) throw new Error(`verification page markers missing: ${begin}`);
+  return `${markdown.slice(0, a + begin.length)}\n\n${body}\n\n${markdown.slice(b)}`;
+}
+
 export function renderPage(markdown, reports) {
-  const a = markdown.indexOf(BEGIN), b = markdown.indexOf(END);
-  if (a < 0 || b < a) throw new Error('verification page markers missing');
-  return `${markdown.slice(0, a + BEGIN.length)}\n\n${renderTable(reports)}\n\n${markdown.slice(b)}`;
+  return fillIsland(fillIsland(markdown, BEGIN, END, renderTable(reports)), CONV_BEGIN, CONV_END, renderConvergence(reports));
 }

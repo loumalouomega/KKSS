@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "source": "bimetal.brep",
+  "ops": [
+    {
+      "op": "addBox",
+      "center": [
+        50,
+        -1,
+        1
+      ],
+      "size": [
+        100,
+        2,
+        2
+      ]
+    },
+    {
+      "op": "addBox",
+      "center": [
+        50,
+        1,
+        1
+      ],
+      "size": [
+        100,
+        2,
+        2
+      ]
+    }
+  ]
+}

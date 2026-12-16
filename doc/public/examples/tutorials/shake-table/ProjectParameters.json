@@ -1,0 +1,202 @@
+{
+    "orchestrator": {
+        "name": "Orchestrators.KratosMultiphysics.SequentialOrchestrator",
+        "settings": {
+            "echo_level": 0,
+            "execution_list": [
+                "eigen",
+                "harmonic"
+            ],
+            "load_from_checkpoint": null,
+            "stage_checkpoints": false,
+            "stage_checkpoints_folder": "checkpoints"
+        }
+    },
+    "stages": {
+        "eigen": {
+            "stage_settings": {
+                "analysis_stage": "kkss_multistage_stages.stage_1",
+                "problem_data": {
+                    "problem_name": "mesh_case",
+                    "parallel_type": "OpenMP",
+                    "echo_level": 1,
+                    "start_time": 0,
+                    "end_time": 1
+                },
+                "solver_settings": {
+                    "solver_type": "eigen_value",
+                    "model_part_name": "Structure",
+                    "domain_size": 3,
+                    "echo_level": 1,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "StructuralMaterials.json"
+                    },
+                    "time_stepping": {
+                        "time_step": 0.1
+                    },
+                    "rotation_dofs": false,
+                    "eigensolver_settings": {
+                        "solver_type": "eigen_eigensystem",
+                        "max_iteration": 1000,
+                        "tolerance": 0.000001,
+                        "number_of_eigenvalues": 20,
+                        "echo_level": 1
+                    },
+                    "compute_modal_decomposition": false,
+                    "normalize_eigenvectors_with_mass_matrix": true,
+                    "builder_and_solver_settings": {
+                        "use_block_builder": false
+                    }
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "assign_vector_variable_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "AssignVectorVariableProcess",
+                            "Parameters": {
+                                "model_part_name": "Structure.Support",
+                                "variable_name": "DISPLACEMENT",
+                                "interval": [
+                                    0,
+                                    "End"
+                                ],
+                                "constrained": [
+                                    true,
+                                    true,
+                                    true
+                                ],
+                                "value": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        }
+                    ],
+                    "loads_process_list": [],
+                    "list_other_processes": [
+                        {
+                            "python_module": "postprocess_eigenvalues_process",
+                            "kratos_module": "KratosMultiphysics.StructuralMechanicsApplication",
+                            "help": "This process postprocces the eigen values for GiD",
+                            "process_name": "PostProcessEigenvaluesProcess",
+                            "Parameters": {
+                                "result_file_name": "mesh_case",
+                                "animation_steps": 20,
+                                "file_format": "gid",
+                                "label_type": "frequency"
+                            }
+                        }
+                    ]
+                }
+            },
+            "stage_preprocess": {
+                "modelers": [
+                    {
+                        "name": "KratosMultiphysics.modelers.import_mdpa_modeler.ImportMDPAModeler",
+                        "Parameters": {
+                            "input_filename": "mesh_case",
+                            "model_part_name": "Structure"
+                        }
+                    }
+                ]
+            }
+        },
+        "harmonic": {
+            "stage_settings": {
+                "analysis_stage": "kkss_multistage_stages.stage_2",
+                "problem_data": {
+                    "problem_name": "mesh_case",
+                    "parallel_type": "OpenMP",
+                    "echo_level": 1,
+                    "start_time": 6723.008278682158,
+                    "end_time": 100838.84099492518
+                },
+                "solver_settings": {
+                    "solver_type": "harmonic_analysis",
+                    "model_part_name": "Structure",
+                    "domain_size": 3,
+                    "echo_level": 1,
+                    "model_import_settings": {
+                        "input_type": "use_input_model_part"
+                    },
+                    "material_import_settings": {
+                        "materials_filename": "StructuralMaterials.json"
+                    },
+                    "time_stepping": {
+                        "time_step": 3245.3735419394147
+                    },
+                    "rotation_dofs": false,
+                    "harmonic_analysis_type": "modal",
+                    "modal_harmonic_analysis_settings": {
+                        "use_effective_material_damping": false
+                    }
+                },
+                "processes": {
+                    "constraints_process_list": [
+                        {
+                            "python_module": "assign_vector_variable_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "AssignVectorVariableProcess",
+                            "Parameters": {
+                                "model_part_name": "Structure.Support",
+                                "variable_name": "DISPLACEMENT",
+                                "interval": [
+                                    0,
+                                    "End"
+                                ],
+                                "constrained": [
+                                    true,
+                                    true,
+                                    true
+                                ],
+                                "value": [
+                                    0,
+                                    0,
+                                    0
+                                ]
+                            }
+                        }
+                    ],
+                    "loads_process_list": [],
+                    "list_other_processes": []
+                },
+                "output_processes": {
+                    "gid_output": [],
+                    "vtk_output": [
+                        {
+                            "python_module": "vtk_output_process",
+                            "kratos_module": "KratosMultiphysics",
+                            "process_name": "VtkOutputProcess",
+                            "help": "This process writes postprocessing files for Paraview",
+                            "Parameters": {
+                                "model_part_name": "Structure",
+                                "output_control_type": "step",
+                                "output_interval": 1,
+                                "file_format": "ascii",
+                                "output_precision": 7,
+                                "output_sub_model_parts": false,
+                                "output_path": "vtk_output_harmonic",
+                                "save_output_files_in_folder": true,
+                                "nodal_solution_step_data_variables": [
+                                    "DISPLACEMENT",
+                                    "REACTION"
+                                ],
+                                "nodal_data_value_variables": [],
+                                "element_data_value_variables": [],
+                                "condition_data_value_variables": [],
+                                "gauss_point_variables_extrapolated_to_nodes": [
+                                    "VON_MISES_STRESS"
+                                ]
+                            }
+                        }
+                    ]
+                }
+            }
+        }
+    }
+}

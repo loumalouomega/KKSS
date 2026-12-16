@@ -126,7 +126,7 @@ await scenario('home-workflows', async c => {
   await form.locator('[type=submit]').click();
   await form.waitFor({ state: 'hidden' });
   await home.locator('#study-region-refs:enabled').click();
-  await until(async () => /Inlet/.test(await home.locator('#run-review').textContent()), 'region report shown');
+  await until(async () => /Region references/.test(await home.locator('#run-review').textContent()), 'region report shown');
   assert.match(await home.locator('#run-review').textContent(), /✗ Inlet.*not referenced: Inflow/s);
   await home.locator('#study-region-rename:enabled').click();
   await home.locator('#workflow-input-from').fill('Inlet');
@@ -147,5 +147,31 @@ await scenario('home-workflows', async c => {
   assert.match(await form.textContent(), /paired 2 lists → 2 rows/);
   assert.equal(project().studies.length, studiesBefore, 'the geometry preview wrote no studies');
   await form.locator('[type=button]:not([type=submit]), .workflow-cancel').first().click().catch(() => {});
+  // Adaptive refinement: invalid sizes are refused in the form; a valid stop
+  // quantity previews solve → adapt cycles and persists paused on confirm.
+  await home.locator('#study-plan-adaptive:enabled').click();
+  await home.locator('#workflow-input-cycles').fill('2');
+  await home.locator('#workflow-input-hMin').fill('0');
+  await form.locator('[type=submit]').click();
+  assert.match(await home.locator('#workflow-form-error').textContent(), /positive finite sizes/);
+  await home.locator('#workflow-input-hMin').fill('0.001');
+  await home.locator('#workflow-input-stopField').fill('DISPLACEMENT');
+  await home.locator('#workflow-input-stopComponent').selectOption('magnitude');
+  await home.locator('#workflow-input-stopUnit').fill('mm');
+  await home.locator('#workflow-input-stopMode').selectOption({ index: 2 });
+  await home.locator('#workflow-input-toleranceValue').fill('0.01');
+  await form.locator('[type=submit]').click();
+  await until(async () => /Queue preview/.test(await form.textContent()), 'adaptive preview', 60_000);
+  assert.match(await form.textContent(), /Adaptive refinement: up to 2 solve cycle/);
+  assert.match(await form.textContent(), /Quantity stop/);
+  assert.equal(project().studies.length, studiesBefore, 'the adaptive preview wrote no studies');
+  await form.getByRole('button', { name: 'Persist paused plan', exact: true }).click();
+  await form.getByRole('button', { name: 'Start plan', exact: true }).waitFor();
+  assert.equal(project().studies.length, studiesBefore + 1, 'persisting creates the cycle-2 study');
+  assert.equal(project().queue.paused, true);
+  assert.ok(project().queue.tasks.some(task => task.kind === 'adapt'), 'the plan contains an adapt task');
+  assert.ok(project().queue.tasks.filter(task => task.kind === 'adapt').every(task => String(task.args.stopQuantity?.field ?? '') === 'DISPLACEMENT'), 'the stop quantity is frozen into the adapt task');
+  await form.locator('[type=button]:not([type=submit]), .workflow-cancel').first().click().catch(() => {});
+  assert.equal(project().queue.paused, true, 'dismissing start preserves the paused adaptive plan');
   assert.deepEqual(errors, []);
 });

@@ -1,0 +1,48 @@
+{
+  "case": "thermal-convective",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "TEMPERATURE"
+  ],
+  "result": "vtk_output/ThermalModelPart_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "convective_end_temperature_error_K": {
+      "measured": 0.000009944598332367605,
+      "maximum": 0.5,
+      "reason": "Series conduction-plus-convection resistance is exact for this prismatic bar with insulated sides; half a kelvin separates the right coefficient from a missing or wrong condition."
+    },
+    "convective_profile_error_K": {
+      "measured": 0.00001953205662630353,
+      "maximum": 0.5,
+      "reason": "With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only."
+    },
+    "convective_end_temperature_K": 352.63159,
+    "convective_end_expected_K": 352.6315800554017,
+    "heat_flow_W": 0.05263158058171739
+  },
+  "files": {
+    "ConvectionDiffusionMaterials.json": "938d22b6599e7fc215743ae09f015bcb636e21fd0ce4be43dd0986fa458749e2",
+    "convective-bar.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "convective-bar.stp.edits.json": "e98a4da0b35b465d80dfba4469c51b1a6239f03a6c3cf14b78017bb45bc47fb5",
+    "convective-bar.stp.mesh.json": "49940aea83f7d05dfea8f48a2542829424634c364aa19d704a2a7815789836e5",
+    "convective-bar.stp.parts.json": "49691653f16f60a2bd264d71809eabee70609b7c02f76552eb845b2f767e940d",
+    "kkss-convergence-v2.jsonl": "b1b09655c234372132ba60d56e0ca823ec51ceaef987c2a65ed777a98e312d52",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7dbc25170fcc082a9f0c5de521d88d9f493a61d7ba8db5766036ca10d3fc539c",
+    "mesh.kratoscase.json": "fbf908e0d87dde90a4a0b169dc06ae6037445cd794c86f5fc309619511cb04b1",
+    "mesh.mdpa": "235f986e7a82c9c7be8b66c399f2367df521b463aa286c7fc1fbb49743270a6b",
+    "ProjectParameters.json": "bd8f6c8a686ab87404d31bccf066dc2fa480e398385bb992a8414f3041be7bc7",
+    "recipe.json": "c94e552b2b3d483c42565fe73dc77921e7184fc20e014e10a0b22f1ee343a151"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "b4fc3cfe699faed76f0535ce90b010d3ec6c1e23"
+  }
+}

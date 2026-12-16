@@ -1,0 +1,69 @@
+{
+  "case": "eigen-free-free",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [],
+  "result": "solver.log",
+  "frames": 0,
+  "checks": {
+    "eigenfrequency_1_Hz": 60343.23514723292,
+    "eigenfrequency_2_Hz": 69516.64918861612,
+    "eigenfrequency_3_Hz": 89122.93127792474,
+    "eigenfrequency_4_Hz": 138810.02904317636,
+    "eigenfrequency_5_Hz": 143104.54565215515,
+    "eigenfrequency_6_Hz": 151525.7870177328,
+    "eigenfrequency_7_Hz": 178594.25693624065,
+    "eigenfrequency_8_Hz": 229067.5910768147,
+    "eigenfrequency_9_Hz": 241332.1144778073,
+    "eigenfrequency_10_Hz": 267665.3051096,
+    "rigid_modes_reported_count": {
+      "measured": 0,
+      "maximum": 0,
+      "reason": "The pinned shift-invert eigensolver does not return the six rigid-body modes of a free-free body (at sigma=0 it returns garbage from the singular stiffness; shifted, elastic modes only) — zero reported is the documented, probed behaviour this pins."
+    },
+    "freefree_first_bending_relative_error": {
+      "measured": 0.07972730268319787,
+      "maximum": 0.15,
+      "reason": "Free-free first bending (beta*L = 4.7300) with the Timoshenko correction, large at this 6:1 aspect; 15 % separates the right mode identification from a wrong one."
+    },
+    "freefree_first_bending_Hz": 60343.23514723292,
+    "freefree_first_bending_reference_Hz": 55887.47732624317,
+    "freefree_second_bending_relative_error": {
+      "measured": 0.06929566661244821,
+      "maximum": 0.15,
+      "reason": "Free-free strong-axis first bending (beta*L = 4.7300) with the Timoshenko correction; 15 % separates the right mode identification from a wrong one."
+    },
+    "freefree_second_bending_Hz": 69516.64918861612,
+    "freefree_second_bending_reference_Hz": 65011.625277456114,
+    "freefree_axial_relative_error": {
+      "measured": 0.003950066249016907,
+      "maximum": 0.05,
+      "reason": "The first axial rod mode (1/(2L))sqrt(E/rho) must appear in the returned set; lateral-inertia (Rayleigh-Love) corrections at this aspect are a few percent, hence 5 %."
+    },
+    "freefree_axial_reference_Hz": 143672.05980652364,
+    "eigenvalue_count": 10
+  },
+  "files": {
+    "freefree-bar.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "freefree-bar.stp.edits.json": "5471c591ea7c9034022c3237e44d570e58a21c79bd5cab3b17b09c5f3c827124",
+    "freefree-bar.stp.mesh.json": "9597bcbf38721bc11fe73feb6163fbb6b0419f26f5ac29f8b17b6d9ec8fe467d",
+    "freefree-bar.stp.parts.json": "f273d1289a96c04fd222b12f09d4e39c78ca84f490b1b216f8b28ba8880aa18f",
+    "kkss-convergence-v2.jsonl": "d6b916b57d73aa304008b848956de5e6f7ac7b468c8c0a1bddc5e47f750240da",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "614ca6a7c822a8e7003953799a154f7db3519ce49b082a2ae7d0929845bc69b9",
+    "mesh_case.mdpa": "d3c097f050e7b4c47f7512dbb46788f3ea0acbfd822ebfb6b79d803af8ad4339",
+    "mesh.kratoscase.json": "a5d2e08e12a93e9ec8f4350c3b759cc999790f3c39f0ff6880cdc7edf32a0fb1",
+    "mesh.mdpa": "c92c0e50fe52677e3901f40464f1af7922f44e9076a70a30d0a3d44c7f1cdbdc",
+    "ProjectParameters.json": "037ec786a5aef7ae855b4d54791ec178cd5b84ed4b41b3b13cfc906270d5f110",
+    "recipe.json": "d97b08ccb61d810293d5d097f6289798eefe31e0653cb9fc11aeabefd1a4eede",
+    "StructuralMaterials.json": "cbc3beb1b9f1beafd4159c741c060a88a94f8e2eedb8f693c982c6f37968804f"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "bb90bd7fe66c9820ea9053d38189f6684c7b60a2"
+  }
+}

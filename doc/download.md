@@ -80,7 +80,7 @@ Could not query the GitHub API from your browser — grab the installers directl
 </table>
 
 ::: tip Which file do I want?
-- **Linux**: the `.AppImage` runs anywhere without installation (`chmod +x` it); `.deb` integrates with apt-based distributions and `.rpm` with Fedora/openSUSE package tools. Updates to installed packages are manual.
+- **Linux**: the `.AppImage` runs anywhere without installation (`chmod +x` it); `.deb` integrates with apt-based distributions and `.rpm` with Fedora/openSUSE package tools. Updates to installed packages are manual, or from **About KKSS** in the app: **Download package…** fetches the package for your distribution, verifies it against the release checksum, and opens it with your installer.
 - **Windows**: the `.exe` is a standard NSIS installer (choose your install directory during setup).
 - **macOS**: open the `.dmg` and drag KKSS to Applications. Release builds are currently **unsigned** — right-click the app and choose *Open* the first time to bypass Gatekeeper.
 :::

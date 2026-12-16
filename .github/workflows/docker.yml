@@ -144,6 +144,12 @@ jobs:
             http://localhost:6080/auth/login >/dev/null
           curl -fsS -b /tmp/kkss.cookies http://localhost:6080/ >/dev/null
           curl -fsS -b /tmp/kkss.cookies http://localhost:6080/api/bootstrap >/dev/null
+          # The gateway serves workspace files itself (no companion container):
+          # listing + download work on the read-only fixture mount, and the
+          # unauthenticated route stays 401.
+          curl -fsS -b /tmp/kkss.cookies http://localhost:6080/files/ | grep -q cube_with_5_faces.mdpa
+          test "$(curl -s -o /dev/null -w '%{http_code}' -b /tmp/kkss.cookies http://localhost:6080/files/cube_with_5_faces.mdpa)" = 200
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:6080/files/)" = 401
           title_ok=0
           for i in $(seq 1 30); do
             # The fixture is passed as a launch argument; the native window

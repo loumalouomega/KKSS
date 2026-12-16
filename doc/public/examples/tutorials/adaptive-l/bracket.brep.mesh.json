@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "source": "bracket.brep",
+  "options": {
+    "dimension": 3,
+    "sizeMin": 1.5,
+    "sizeMax": 5,
+    "algorithm2D": 6,
+    "algorithm3D": 1,
+    "elementOrder": 1,
+    "elementShape": "simplex",
+    "optimize": "default",
+    "stlAngle": 40,
+    "engine": "gmsh",
+    "ftetwildEpsRel": 0.001,
+    "ftetwildManifoldSurface": false,
+    "ftetwildCoarsen": false,
+    "ftetwildDisableFiltering": false,
+    "octreeMaxLevel": 4,
+    "octreeSnap": true,
+    "octreeTransition": "templates",
+    "mpcVariables": [
+      "DISPLACEMENT_X",
+      "DISPLACEMENT_Y",
+      "DISPLACEMENT_Z"
+    ],
+    "octreeMeshOutput": "tet",
+    "octreeMeshMaxSize": 0,
+    "octreeMeshLevels": 2,
+    "meshcadMinAngle": 0,
+    "meshcadSmoothIterations": 0,
+    "meshcadCurvatureDeviation": 0,
+    "meshcadCellsAcrossGaps": 0,
+    "meshcadGrading": 0,
+    "conformal": true
+  }
+}

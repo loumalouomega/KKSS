@@ -25,6 +25,44 @@ export interface Quantity {
   region: string; time: number; reduction: string; unit: string;
   value: number | null; runId: string; source: Reference;
 }
+/** One figure in a study's saved report definition (reportFigures.ts):
+ *  a mesh result rendered through `mesh__view_render`, or the CAD model
+ *  through `cad__render_snapshot`. `field`/`component` name the intended
+ *  field for the caption; the saved view itself decides what is drawn. */
+export interface ReportFigureDef {
+  label?: string;
+  source: "mesh" | "cad";
+  /** mesh: named view template. */
+  template?: string;
+  /** mesh: series frame, 0-based (default: last). */
+  frame?: number;
+  field?: string;
+  component?: string;
+  /** cad: named view passed as `{kind: "named", name}` (e.g. iso, top). */
+  view?: string;
+}
+
+export interface StudyReportDefinition {
+  figures?: ReportFigureDef[];
+}
+
+/** One user-entered limit for the review's Verdicts block (verdicts.ts).
+ *  `max`/`min` compare a limit against the extreme matching saved quantity;
+ *  `band` asks whether any matching quantity falls inside [low, high];
+ *  `balance` compares the extreme of the main selector with the latest match
+ *  of the `other*` selector. `margin` is the fraction of the limit (or of
+ *  the band width) that counts as the amber zone. */
+export interface StudyLimit {
+  label: string;
+  kind: 'max' | 'min' | 'band' | 'balance';
+  field: string; component: string;
+  region?: string; unit?: string;
+  limit?: number;
+  low?: number; high?: number;
+  margin?: number;
+  otherField?: string; otherComponent?: string; otherRegion?: string; otherUnit?: string;
+  tolerancePercent?: number;
+}
 export interface Evidence {
   version: 1; runId: string; findings: Finding[];
   mesh: { nodes?: number; elements?: number; conditions?: number; quality?: Json };
@@ -44,13 +82,23 @@ export interface Evidence {
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
-export interface Receipt { resources?: Resources; outputFindings?: string[]; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
+export interface Receipt { resources?: Resources; outputFindings?: string[]; /** Structured producer facts that do not belong in artifacts (an adapt task's element counts and source-result hash). */ detail?: Json; version: 1; requestId: string; ownerId: string; jobId?: string; state: TaskState; artifacts: Artifact[]; message?: string; startedAt?: number; finishedAt?: number; /** Set when a run guard stopped the run; dependents hold instead of blocking. */ guard?: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string } }
+/** How a run's mesh was produced: adaptation of the predecessor run's result. */
+export interface AdaptationProvenance {
+  studyId: string; runId: string; taskId: string;
+  variable: string; mode: 'error' | 'hessian'; hMin: number; hMax: number;
+  targetElements?: number; maxElements?: number;
+  sourceResultHash?: string;
+  elementCounts?: { before: number; after: number; target?: number };
+}
 export interface Run {
   resources?: Resources;
   outputFindings?: string[];
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
-  restartedFrom?: { runId: string; label: number };
+  restartedFrom?: { runId: string; label: number | "latest" };
+  /** Set when this run's mesh came from an adaptive-refinement cycle. */
+  adaptedFrom?: AdaptationProvenance;
   id: string; studyId: string; sourceRevision: string; meshRevision: string;
   settings: Json; directory: string; state: TaskState; artifacts: Artifact[];
   receipt?: Receipt; evidence?: Evidence; startedAt?: number; finishedAt?: number;
@@ -63,12 +111,24 @@ export interface Study {
   parameters?: StudyParameter[];
   /** Scalar case-setting paths bound to another study's saved quantity. */
   quantityBindings?: QuantityBinding[];
+  /** User-typed model assumptions shown in every run review beside the
+   *  derived ones (workflows/assumptions.ts). Not fingerprinted: they do not
+   *  change any solve, so recording one never stales a run. */
+  assumptions?: string[];
+  /** User-entered engineering limits assessed against a run's saved
+   *  quantities in its review (workflows/verdicts.ts). Not fingerprinted,
+   *  like assumptions: a limit judges a result, it never changes one. */
+  limits?: StudyLimit[];
+  /** Saved report definition (roadmap item 22d): the figures exports render
+   *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
+   *  a definition describes presentation of a result, never its inputs. */
+  reportDefinition?: StudyReportDefinition;
   /** Set on a geometry-sweep row: the model it was copied from and the variable it overrides. */
   geometry?: { baseSource: Reference; variables: Record<string, string> };
 }
 export interface Task {
   resources?: { threads: number; verified: boolean };
-  id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'generate' | 'solve';
+  id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'adapt' | 'generate' | 'solve';
   dependencies: string[]; args: { [key: string]: Json }; inputRevision: string;
   requiredArtifacts: string[]; state: TaskState; receipt?: Receipt; error?: string;
 }

@@ -96,6 +96,7 @@ export function glanceIsland(report, { id, download }) {
     ['Run', outputText(report, { withTime: true })],
     ['Kratos packages', packages.join(', ') || 'Kratos core only'],
     ['Download', download ? `[${id} case with its verification record](${download})` : ''],
+    ['Open in KKSS', download ? `[Open the ${id} example in KKSS](kkss://open?example=${id})` : ''],
   ];
   const lines = [
     '| | |',

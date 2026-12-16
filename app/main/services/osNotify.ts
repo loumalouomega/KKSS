@@ -10,6 +10,9 @@ import { shouldShow, type Notice } from "./osNotifyCore";
 export function osNotify(notice: Notice, deps: { enabled: () => boolean; focused: () => boolean; focus: () => void }): void {
   if (!shouldShow(deps.enabled(), deps.focused(), Boolean(process.env.KKSS_E2E)) || !Notification.isSupported()) return;
   const n = new Notification({ title: t(notice.title as never), body: notice.body, silent: notice.kind === "info" });
-  n.on("click", deps.focus);
+  n.on("click", () => {
+    deps.focus();
+    try { notice.show?.(); } catch { /* a Show action must never break the click path */ }
+  });
   n.show();
 }

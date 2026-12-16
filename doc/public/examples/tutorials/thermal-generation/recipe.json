@@ -1,0 +1,233 @@
+{
+  "id": "thermal-generation",
+  "title": "Uniform heat generation between fixed ends",
+  "problemtype": "convectionDiffusion",
+  "source": "cad/examples/STP/block.stp",
+  "geometry": "generation-bar.stp",
+  "ops": [
+    {
+      "op": "scale",
+      "targets": [
+        "solid-0"
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "factors": [
+        6,
+        1,
+        1
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "name": "Domain",
+      "volumes": [
+        "solid-0"
+      ]
+    },
+    {
+      "name": "ColdEnd",
+      "surfaces": [
+        "face-3"
+      ]
+    },
+    {
+      "name": "HotEnd",
+      "surfaces": [
+        "face-5"
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 3,
+    "sizeMin": 0.8,
+    "sizeMax": 0.8
+  },
+  "problem": {
+    "solverType": "stationary",
+    "timeStep": 1,
+    "endTime": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Domain",
+      "values": {}
+    },
+    {
+      "conditionId": "temperature",
+      "smpPath": "ColdEnd",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "temperature",
+      "smpPath": "HotEnd",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "heatFlux",
+      "smpPath": "Domain",
+      "values": {
+        "value": 800000
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Domain",
+      "lawId": "thermal",
+      "values": {
+        "DENSITY": 1000,
+        "CONDUCTIVITY": 1,
+        "SPECIFIC_HEAT": 1000
+      }
+    }
+  ],
+  "field": "TEMPERATURE",
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "convectionDiffusion",
+    "source": "generated/thermal-generation/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": 1048,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "ConvectionDiffusionApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "Linear solver: automatic (about 1,048 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic (about 1,048 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Domain",
+        "lawId": "thermal",
+        "law": "thermal",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1000
+          },
+          {
+            "id": "CONDUCTIVITY",
+            "label": "Conductivity [W/(m·K)]",
+            "unit": "W/(m·K)",
+            "required": false,
+            "status": "provided",
+            "value": 1
+          },
+          {
+            "id": "SPECIFIC_HEAT",
+            "label": "Specific heat [J/(kg·K)]",
+            "unit": "J/(kg·K)",
+            "required": false,
+            "status": "provided",
+            "value": 1000
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "convectionDiffusion",
+      "values": {
+        "problem": {
+          "solverType": "stationary",
+          "analysisType": "linear",
+          "startTime": 0,
+          "timeStep": 1,
+          "endTime": 1,
+          "convergenceCriterion": "residual_criterion",
+          "residualRelTol": 0.00001,
+          "residualAbsTol": 1e-7,
+          "temperatureRelTol": 0.00001,
+          "temperatureAbsTol": 1e-7,
+          "maxIteration": 10,
+          "lineSearch": false,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1,
+          "computeReactions": false
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Domain",
+          "values": {}
+        },
+        {
+          "conditionId": "temperature",
+          "smpPath": "ColdEnd",
+          "values": {
+            "value": 300
+          }
+        },
+        {
+          "conditionId": "temperature",
+          "smpPath": "HotEnd",
+          "values": {
+            "value": 300
+          }
+        },
+        {
+          "conditionId": "heatFlux",
+          "smpPath": "Domain",
+          "values": {
+            "value": 800000
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Domain",
+          "lawId": "thermal",
+          "values": {
+            "DENSITY": 1000,
+            "CONDUCTIVITY": 1,
+            "SPECIFIC_HEAT": 1000
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "TEMPERATURE"
+        ]
+      }
+    }
+  }
+}

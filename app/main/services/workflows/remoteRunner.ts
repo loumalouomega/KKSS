@@ -56,9 +56,9 @@ export async function fetchRunArtifacts(ssh: SshRunner, host: string, spec: Remo
 }
 
 export class RemoteRunner implements Pick<Runner, 'validate' | 'dispatch' | 'lookup' | 'cancel'> {
-  constructor(private readonly host: string, private readonly ssh: SshRunner,
-    private readonly spec: (task: Task, store: ProjectStore) => RemoteSolveSpec,
-    private readonly sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))) {}
+  constructor(protected readonly host: string, protected readonly ssh: SshRunner,
+    protected readonly spec: (task: Task, store: ProjectStore) => RemoteSolveSpec,
+    protected readonly sleep: (ms: number) => Promise<void> = ms => new Promise(r => setTimeout(r, ms))) {}
   /** Remote CPU count from the last successful probe, for the shared queue budget. */
   static lastCpuCount?: number;
   async validate(task: Task, store: ProjectStore): Promise<string[]> {
@@ -75,25 +75,11 @@ export class RemoteRunner implements Pick<Runner, 'validate' | 'dispatch' | 'loo
     } else errors.push(`Could not determine the CPU count of ${this.host}.`);
     return errors;
   }
-  private base(task: Task) { return { version: 1 as const, requestId: task.id, ownerId: task.studyId, artifacts: [] }; }
+  protected base(task: Task) { return { version: 1 as const, requestId: task.id, ownerId: task.studyId, artifacts: [] }; }
   async dispatch(task: Task, store: ProjectStore): Promise<Receipt> {
     const spec = this.spec(task, store);
-    const fail = (message: string): Receipt => ({ ...this.base(task), state: 'failed', message });
-    // Everything before the launch command is retry-safe: nothing is running yet.
-    try {
-      const run = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'kkss-run-')), 'run.sh');
-      await fs.writeFile(run, remoteRunScript({ dir: spec.remoteDir, requestId: task.id, ownerId: task.studyId, argv: spec.argv, env: spec.env }));
-      const made = await this.ssh(this.host, mkdirCommand(`${spec.remoteDir}/input`));
-      if (made.code !== 0) return fail(`Could not create the remote run directory: ${made.stderr.trim()}`);
-      for (const name of await fs.readdir(spec.inputDir)) {
-        const from = path.join(spec.inputDir, name);
-        if (!(await fs.stat(from)).isFile()) continue;
-        const sent = await this.ssh(this.host, uploadCommand(`${spec.remoteDir}/input/${name}`), { stdinFile: from });
-        if (sent.code !== 0) return fail(`Upload of ${name} failed: ${sent.stderr.trim()}`);
-      }
-      const script = await this.ssh(this.host, uploadCommand(`${spec.remoteDir}/run.sh`), { stdinFile: run });
-      if (script.code !== 0) return fail(`Upload of the runner script failed: ${script.stderr.trim()}`);
-    } catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
+    const prepared = await prepareRemoteRun(this.ssh, this.host, task, spec, this.base(task));
+    if ('state' in prepared) return prepared;
     // After this point a lost connection cannot say whether the solver started.
     const launched = await this.ssh(this.host, launchCommand(spec.remoteDir));
     if (launched.code !== 0) throw new Error(`Remote launch status is unknown: ${launched.stderr.trim()}`);
@@ -137,4 +123,33 @@ export class RemoteRunner implements Pick<Runner, 'validate' | 'dispatch' | 'loo
     }
     return { ...this.base(task), state: 'uncertain', message: 'Cancellation was signalled but the remote receipt is not terminal yet.' };
   }
+}
+
+/**
+ * The retry-safe half of a remote dispatch shared with the scheduler runner:
+ * generate run.sh, create the remote run directory and upload the inputs and
+ * the script. Returns the spec on success or the failed receipt to return
+ * verbatim — nothing is running yet, so failures here are clean failures,
+ * never uncertain.
+ */
+export async function prepareRemoteRun(
+  ssh: SshRunner, host: string, task: Task, spec: RemoteSolveSpec,
+  base: { version: 1; requestId: string; ownerId: string; artifacts: Artifact[] }
+): Promise<RemoteSolveSpec | Receipt> {
+  const fail = (message: string): Receipt => ({ ...base, state: 'failed', message });
+  try {
+    const run = path.join(await fs.mkdtemp(path.join(os.tmpdir(), 'kkss-run-')), 'run.sh');
+    await fs.writeFile(run, remoteRunScript({ dir: spec.remoteDir, requestId: task.id, ownerId: task.studyId, argv: spec.argv, env: spec.env }));
+    const made = await ssh(host, mkdirCommand(`${spec.remoteDir}/input`));
+    if (made.code !== 0) return fail(`Could not create the remote run directory: ${made.stderr.trim()}`);
+    for (const name of await fs.readdir(spec.inputDir)) {
+      const from = path.join(spec.inputDir, name);
+      if (!(await fs.stat(from)).isFile()) continue;
+      const sent = await ssh(host, uploadCommand(`${spec.remoteDir}/input/${name}`), { stdinFile: from });
+      if (sent.code !== 0) return fail(`Upload of ${name} failed: ${sent.stderr.trim()}`);
+    }
+    const script = await ssh(host, uploadCommand(`${spec.remoteDir}/run.sh`), { stdinFile: run });
+    if (script.code !== 0) return fail(`Upload of the runner script failed: ${script.stderr.trim()}`);
+  } catch (error) { return fail(error instanceof Error ? error.message : String(error)); }
+  return spec;
 }

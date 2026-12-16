@@ -45,6 +45,10 @@ for (const mode of ['success', 'fail', 'stall']) await scenario(`cloud-${mode}`,
     await c.page(recovered, 'mesh'); await menu(recovered, 'Save');
     await until(() => entries()[key].dirty !== true, 'retry clears dirty state');
     assert.equal(fs.readFileSync(path.join(c.dir, 'uploaded.mdpa'), 'utf8'), bytes);
+    // Same parking as above: a mesh view still rendering at quit can wedge shutdown on SwiftShader's
+    // ReadPixels stall (cloud-fail's last quit timed out in CI).
+    await (await c.page(recovered, 'shell')).locator('#home-btn').click();
+    await until(async () => await (await c.page(recovered, 'tabs')).locator('#tab-strip').isHidden(), 'hide the mesh renderer before quit');
     await quitApp(recovered);
   }
 });

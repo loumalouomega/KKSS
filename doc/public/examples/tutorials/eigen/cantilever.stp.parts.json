@@ -3,6 +3,7 @@
   "source": "cantilever.stp",
   "parts": [
     {
+      "id": "805cf7e9-9e9b-42a0-917a-bbaa1081c783",
       "name": "Solid",
       "color": "#e6194b",
       "volumes": [
@@ -13,6 +14,7 @@
       "points": []
     },
     {
+      "id": "5ceaf5af-0ba6-4ca8-9727-122760fa7fea",
       "name": "Support",
       "color": "#3cb44b",
       "volumes": [],

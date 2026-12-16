@@ -22,10 +22,10 @@ The four kinds are VS Code's own, so both viewers restyle exactly as they would 
 
 | Value | Meaning |
 | --- | --- |
-| `vtkjs` (default) | The established vtk.js renderer, with the panels, field modes, split view and picking you normally see. |
-| `VTK-wasm` | **Experimental.** VTK's own C++ rendering engine compiled to WebAssembly, through the same panels and features. |
+| `VTK-wasm` (default) | VTK's own C++ rendering engine compiled to WebAssembly, through the same panels and features. |
+| `vtkjs` | The established pure-JavaScript renderer, retained as the legacy fallback — the panels, field modes, split view and picking you normally see. |
 
-VTK-wasm is opt-in and not a replacement: vtk.js stays the default, and switching does nothing to a scene already open — the choice is read when a preview page loads, so it applies to the previews you open afterwards, and KKSS says so when you change it.
+Switching does nothing to a scene already open — the choice is read when a preview page loads, so it applies to the previews you open afterwards, and KKSS says so when you change it.
 
 It needs a host with **WebAssembly JSPI** (`WebAssembly.Suspending`) and WebGL2, and a build that ships the runtime. When any of those is missing, the runtime fails to load, or the install simply does not include it, the preview opens on vtk.js anyway and says so on the status line — nothing about the rest of the viewer changes. In a build without the runtime, the menu marks VTK-wasm *unavailable in this build* and refuses it, so the fallback is explained before you pick it rather than only afterwards. Only VTK-wasm widens the page's Content Security Policy, and only by `'wasm-unsafe-eval'`, which permits WebAssembly to compile and nothing else; the runtime's JavaScript glue is rewritten at build time so it evaluates no dynamic code.
 
@@ -100,7 +100,7 @@ These seed newly opened models; per-model choices saved beside the model (see [P
 | --- | --- | --- |
 | Large-Mesh Summary Threshold (MB) | Meshes above this size open as a header summary with an **Open full mesh anyway** button; `0` always opens in full. | 250 |
 | Timeline Frame Cache (MB) | Memory budget for keeping recently viewed time-series frames parsed, so stepping back and forth does not reread files. Takes effect live. | 256 |
-| 3D Renderer | `vtk.js` or the experimental `VTK-wasm` — see [Mesh 3D renderer](#mesh-3d-renderer). | vtk.js |
+| 3D Renderer | `VTK-wasm` (default) or `vtk.js` (legacy fallback) — see [Mesh 3D renderer](#mesh-3d-renderer). | VTK-wasm |
 | Ribbon (Post-Processing) | Show the ribbon of common view, result, inspection and mesh actions under the menu bar. A choice made inside a document is remembered with it. Applies to previews opened afterwards. | On |
 | Plot Extraction Cache | Keep a bounded on-disk cache of disk-backed plot extractions under the app's mesh storage, so reopening a plot after a restart does not re-extract. Off keeps extractions in memory only. | Off |
 | Mesh Export Provenance | `Automatic`, `Write a full sidecar report` (a `.kratosexport.json` per export series) or `Do not record provenance` — see [Mesh exports](#mesh-exports-and-material-libraries). | Automatic |
@@ -298,6 +298,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Show What's New After Updates | `general.showWhatsNew` | boolean | `true` | nextStart | `showWhatsNew` |
 | Update Channel | `general.updateChannel` | one of `stable`, `prerelease` | `stable` | live | `updateChannel` |
 | Auto-reload clean tabs on external change | `files.autoReloadClean` | boolean | `false` | live | `filesAutoReloadClean` |
+| Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 
 #### CAD Viewer
 
@@ -307,7 +308,6 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Up Axis | `cadPreview.upAxis` | one of `y`, `z` | `y` | nextOpen | `cadUpAxis` |
 | Show Grid & Axes on Open | `cadPreview.showGridAndAxesOnOpen` | boolean | `true` | nextOpen | `cadShowGridAndAxesOnOpen` |
 | Default Mesh Size | `cadPreview.defaultMeshSizePreset` | one of `coarse`, `medium`, `fine` | `medium` | nextOpen | `cadDefaultMeshSizePreset` |
-| Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
 | Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
@@ -317,6 +317,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
 | OpenSCAD Library Folders | `cadPreview.openscadLibraryPaths` | stringList | empty | nextOpen | `cadOpenscadLibraryPaths` |
 | Kernel Job Timeout (minutes) | `cadPreview.kernelTimeoutMinutes` | number | `5` | nextOpen | `cadKernelTimeoutMinutes` |
+| Kernel Memory Ceiling (% of RAM) | `cadPreview.kernelMemoryLimitPercent` | number | `0` | nextOpen | `cadKernelMemoryLimitPercent` |
 
 #### Mesh Viewer
 
@@ -324,7 +325,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | --- | --- | --- | --- | --- | --- |
 | Large-Mesh Summary Threshold (MB) | `kratos.preview.summaryThresholdMb` | number | `250` | nextOpen | `meshSummaryThresholdMb` |
 | Timeline Frame Cache (MB) | `kratos.preview.frameCacheMb` | number | `256` | live | `meshFrameCacheMb` |
-| 3D Renderer | `kratos.preview.renderer` | one of `vtkjs`, `vtkwasm` | `vtkjs` | nextOpen | `kratos.preview.renderer` |
+| 3D Renderer | `kratos.preview.renderer` | one of `vtkwasm`, `vtkjs` | `vtkwasm` | nextOpen | `kratos.preview.renderer` |
 | Ribbon (Post-Processing) | `meshViewer.ribbon` | boolean | `true` | nextOpen | `meshRibbon` |
 | Plot Extraction Cache | `kratos.plots.persistentCache` | boolean | `false` | live | `kratos.plots.persistentCache` |
 | Mesh Export Provenance | `kratos.export.provenance` | one of `auto`, `sidecar`, `none` | `auto` | live | `kratos.export.provenance` |
@@ -337,6 +338,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Solver Threads | `kratos.threads` | number | `0` | nextRun | `kratos.threads` |
 | MPI Ranks | `kratos.mpiRanks` | number | `0` | nextRun | `kratos.mpiRanks` |
 | Python Interpreter | `kratos.pythonPath` | path | empty | nextRun | `kratos.pythonPath` |
+| Meshio Companion Python | `kratos.pythonCompanionPath` | path | empty | nextRun | `meshPythonCompanionPath` |
 | Kratos Install | `kratos.installPath` | path | empty | nextRun | `kratos.installPath` |
 | Extra Environment | `kratos.extraEnv` | stringMap | empty | nextRun | `kratos.extraEnv` |
 | Problemtype Folders | `kratos.problemtypes.extraPaths` | stringList | `[".kratos/problemtypes"]` | nextOpen | `kratos.problemtypes.extraPaths` |
@@ -392,6 +394,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Instructions, Skills & Prompts Folder | `llm.assistantDefsFolder` | action | — | — | — |
 | Lifecycle Hooks | `llm.hooks` | boolean | `true` | live | `llmHooks` |
 | Kraty | `llm.kraty` | boolean | `false` | live | `llmKraty` |
+| View Snapshot | `llm.viewSnapshot` | boolean | `true` | live | `llmViewSnapshot` |
 | MCP Servers | `llm.mcpServers` | action | — | — | — |
 | Anthropic API Key | `llm.anthropicKey` | secret | — | live | `llmKeyAnthropic` |
 | Anthropic Model | `llm.anthropicModel` | string | empty | live | `llmModelAnthropic` |
@@ -447,6 +450,13 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | --- | --- | --- | --- | --- | --- |
 | SSH Hosts | `remote.hosts` | stringList | empty | live | `remote.hosts` |
 | Run Kratos tools on | `remote.kratosHost` | string | empty | nextStart | `remote.kratosHost` |
+| Reuse SSH Sign-In | `remote.sshShareAuth` | boolean | `true` | live | `remote.sshShareAuth` |
+| Shared SSH Sessions | `remote.sshSessions` | action | — | — | — |
+| Batch Scheduler | `remote.scheduler` | one of `off`, `slurm`, `pbs` | `off` | live | `remote.scheduler` |
+| Scheduler Partition / Queue | `remote.schedulerPartition` | string | empty | live | `remote.schedulerPartition` |
+| Scheduler Account | `remote.schedulerAccount` | string | empty | live | `remote.schedulerAccount` |
+| Scheduler Wall Time | `remote.schedulerWalltime` | string | empty | live | `remote.schedulerWalltime` |
+| Extra Scheduler Directives | `remote.schedulerDirectives` | string | empty | live | `remote.schedulerDirectives` |
 
 #### Advanced
 
@@ -464,14 +474,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 58 | 26 | 32 | 0 |
-| `cad` | 114 | 51 | 63 | 59 |
+| `app` | 68 | 32 | 36 | 0 |
+| `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 110 | 45 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 70 | 25 | 45 | 35 |
+| `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (58)</summary>
+<details><summary><code>app</code> (68)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -480,7 +490,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__goal_seek_next` | read | — |
 | `app__messages_tail` | read | — |
 | `app__project_pack` | write | — |
+| `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
+| `app__queue_adaptive_preview` | write | — |
 | `app__queue_cancel` | write | — |
 | `app__queue_enqueue` | write | — |
 | `app__queue_geometry_sweep_preview` | read | — |
@@ -496,12 +508,15 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_compare` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_reevaluate` | write | — |
+| `app__run_quantity_table` | read | — |
 | `app__run_refinement_set` | write | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
 | `app__run_summary` | read | — |
+| `app__runs_list` | read | — |
 | `app__session_journal` | read | — |
 | `app__skill_load` | read | — |
+| `app__study_assumptions_set` | write | — |
 | `app__study_attach_mesh` | write | — |
 | `app__study_bind_parameter` | write | — |
 | `app__study_copy_source_into_project` | write | — |
@@ -510,6 +525,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |
 | `app__study_journal_export` | read | — |
+| `app__study_limits_set` | write | — |
 | `app__study_list` | read | — |
 | `app__study_next_step` | read | — |
 | `app__study_open` | write | — |
@@ -520,6 +536,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_relink_reference` | write | — |
 | `app__study_relink_source` | write | — |
 | `app__study_replay_preview` | read | — |
+| `app__study_report_definition_set` | write | — |
 | `app__study_select` | write | — |
 | `app__study_set_settings` | write | — |
 | `app__study_snapshot` | write | — |
@@ -533,10 +550,13 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__variants_create` | write | — |
 | `app__variants_preview` | read | — |
 | `app__variants_sensitivity` | read | — |
+| `app__view_command` | read | — |
+| `app__view_commands` | read | — |
+| `app__view_snapshot` | read | — |
 
 </details>
 
-<details><summary><code>cad</code> (114)</summary>
+<details><summary><code>cad</code> (123)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -549,6 +569,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__auto_align_scan` | write | paths: `path`, `outputPath` |
 | `cad__batch_export` | write | — |
 | `cad__check_brep_health` | read | — |
+| `cad__check_curvature` | read | — |
 | `cad__check_draft` | read | — |
 | `cad__check_handoff_manifest` | read | — |
 | `cad__check_interference` | read | — |
@@ -564,6 +585,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__compare_models` | read | — |
 | `cad__constrain_primitives` | write | paths: `path`, `outputPath` |
 | `cad__convert_scad` | write | paths: `path`, `outputPath`, `libraryPaths` |
+| `cad__create_wake_region` | write | paths: `path` |
 | `cad__decompose_to_primitives` | write | paths: `path`, `outputPath`, `saveScript.libraryPath` |
 | `cad__describe_capabilities` | read | — |
 | `cad__diagnostics_report` | read | — |
@@ -575,7 +597,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__export_svg_silhouette` | write | paths: `path`, `outputPath` |
 | `cad__export_technical_drawing` | write | paths: `path`, `outputPath` |
 | `cad__export_tessellated_stl` | write | paths: `path`, `outputPath`, `libraryPath` |
+| `cad__extract_flow_volume` | write | paths: `path`, `outputPath` |
 | `cad__find_mesh_intersections` | read | — |
+| `cad__find_symmetry` | read | — |
 | `cad__find_symmetry_plane` | read | — |
 | `cad__fit_cad_iterate` | write | paths: `path`, `outputPath` |
 | `cad__fit_mesh_curves` | write | paths: `path`, `outputPath` |
@@ -596,6 +620,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
 | `cad__inspect` | read | — |
 | `cad__inspect_meshio_fields` | read | — |
+| `cad__inspect_step_pmi` | read | — |
 | `cad__job_cancel` | write | — |
 | `cad__job_status` | read | — |
 | `cad__list_layers` | read | — |
@@ -617,6 +642,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__mesh_sections` | write | paths: `path`, `outputPath` |
 | `cad__mesh_silhouette` | write | paths: `path`, `outputPath` |
 | `cad__move_edit_op` | write | paths: `path` |
+| `cad__naca_section` | write | paths: `path` |
 | `cad__offset_mesh_surface` | write | paths: `path`, `outputPath` |
 | `cad__pin_annotation` | write | paths: `path` |
 | `cad__profile_to_solid` | write | paths: `path`, `outputPath` |
@@ -651,8 +677,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__set_part` | write | paths: `path` |
 | `cad__set_plane` | write | paths: `path` |
 | `cad__set_variables` | write | paths: `path` |
+| `cad__solve_sketch` | write | paths: `path` |
 | `cad__synthesize_selector` | read | — |
 | `cad__transform_mesh` | write | paths: `path`, `outputPath` |
+| `cad__unfold_sheet_metal` | write | paths: `path`, `outputPath` |
+| `cad__wing_from_sections` | write | paths: `path` |
 | `cad__write_step_elements` | write | paths: `path`, `outputPath` |
 
 </details>
@@ -785,7 +814,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (70)</summary>
+<details><summary><code>mesh</code> (73)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -796,6 +825,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__case_export_results` | write | paths: `meshPath`, `folder` |
 | `mesh__case_generate` | write | paths: `meshPath`, `casePath` |
 | `mesh__case_material_assign` | write | paths: `meshPath`, `smpPath`, `casePath` |
+| `mesh__case_modes` | write | paths: `path`, `outputPath` |
 | `mesh__case_monitors` | write | paths: `meshPath`, `outputPath`, `resultPath`, `run.recordPath` |
 | `mesh__case_optimization` | write | paths: `meshPath`, `outputPath` |
 | `mesh__case_optimization_cad` | write | paths: `meshPath`, `outputPath` |
@@ -808,6 +838,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__case_write_state` | write | paths: `meshPath` |
 | `mesh__material_preset_import` | write | paths: `path` |
 | `mesh__material_preset_list` | read | — |
+| `mesh__mesh_adapt` | write | paths: `path`, `outputPath`, `sizeMapPath` |
 | `mesh__mesh_ale_quality` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_batch_transform` | write | paths: `paths`, `recipePath`, `outputDir` |
 | `mesh__mesh_capabilities` | read | — |
@@ -827,6 +858,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_fit_cad_iterate` | write | — |
 | `mesh__mesh_fit_primitives` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_flow_balance` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_frequency_response` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_graph` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_info` | read | — |
 | `mesh__mesh_intersections` | read | — |

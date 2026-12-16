@@ -4,6 +4,9 @@ import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKrato
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
+import { deriveModelAssumptions } from './assumptions';
+import { computeVerdicts, type Verdict } from './verdicts';
+import { figuresHtml, type RenderedFigure } from './reportFigures';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
 export function mdpaCounts(text: string): { nodes: number; elements: number; conditions: number } {
   const counts = { nodes: 0, elements: 0, conditions: 0 };
@@ -137,7 +140,11 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
   if (run.restartedFrom) findings.push({
     severity: 'unavailable',
-    message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from restart label ${run.restartedFrom.label}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
+    message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
+  });
+  if (run.adaptedFrom) findings.push({
+    severity: 'unavailable',
+    message: `This run's mesh was adapted from run ${run.adaptedFrom.runId.slice(0, 8)} (${run.adaptedFrom.mode} on "${run.adaptedFrom.variable}", size [${run.adaptedFrom.hMin}, ${run.adaptedFrom.hMax}]${run.adaptedFrom.elementCounts ? `, ${run.adaptedFrom.elementCounts.before} → ${run.adaptedFrom.elementCounts.after} elements` : ''}); the predecessor's result is its source, not this run's result.`, target: 'mesh',
   });
   const quantities = savedQuantities.filter(quantity => quantity.runId === run.id && run.artifacts.some(artifact => artifact.role === 'result' && artifact.ownerId === run.id && artifact.reference.kind === quantity.source.kind && artifact.reference.path === quantity.source.path && artifact.reference.revision === quantity.source.revision));
   if (!quantities.length) findings.push({ severity: 'unavailable', message: 'No current scalar quantity evaluation is saved for this run.', target: 'results' });
@@ -159,11 +166,20 @@ export interface Review {
   refinement?: Run['refinement'];
   /** The predecessor when this run continued from another run's restart files. */
   restartedFrom?: Run['restartedFrom'];
+  /** The adaptation that produced this run's mesh, when it was an adaptive cycle. */
+  adaptedFrom?: Run['adaptedFrom'];
   version: 1; projectRevision: number; studyId: string; studyName: string;
   sourceRevision: string; meshRevision: string; settings: Run['settings'];
   run: { id: string; state: Run['state']; startedAt?: number; finishedAt?: number };
   evidence: Evidence; artifacts: Run['artifacts'];
   sanityEstimates?: SanityEstimate[];
+  /** Modelling assumptions this run's results rest on: derived from its
+   *  recorded case settings plus the study's user-typed assumptions. */
+  assumptions?: string[];
+  /** Engineering verdicts: the study's user-entered limits assessed against
+   *  this run's saved quantities (workflows/verdicts.ts). Absent when the
+   *  study carries no limits. */
+  verdicts?: Verdict[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
@@ -171,30 +187,37 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   if (sanity.findings.length > 0) {
     evidence.findings.push(...sanity.findings);
   }
+  const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
+  const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities) : undefined;
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
     settings: structuredClone(run.settings),
     ...(run.restartedFrom ? { restartedFrom: { ...run.restartedFrom } } : {}),
+    ...(run.adaptedFrom ? { adaptedFrom: { ...run.adaptedFrom } } : {}),
     run: { id: run.id, state: run.state, ...(run.startedAt !== undefined ? { startedAt: run.startedAt } : {}), ...(run.finishedAt !== undefined ? { finishedAt: run.finishedAt } : {}) },
     evidence, artifacts: structuredClone(run.artifacts),
     ...((run.resources ?? run.receipt?.resources) ? { resources: run.resources ?? run.receipt?.resources } : {}), ...(run.refinement ? { refinement: run.refinement } : {}),
     ...(sanity.estimates.length > 0 ? { sanityEstimates: sanity.estimates } : {}),
+    ...(assumptions.length > 0 ? { assumptions } : {}),
+    ...(verdicts ? { verdicts } : {}),
   };
 }
 export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
 }
-export function reviewHtml(review: Review): string {
+export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]): string {
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
-    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : [])])
+    + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
     + table('Quantities', ['Field/component', 'Region', 'Time', 'Reduction', 'Unit', 'Value', 'Source revision'], review.evidence.quantities.map(q => [`${q.field}/${q.component}`, q.region, q.time, q.reduction, q.unit, q.value, q.source.revision]))
+    + (review.verdicts?.length ? table('Verdicts (user-entered limits against saved quantities; not a safety claim)', ['Limit', 'Status', 'Value', 'Unit', 'Limit', 'Detail'], review.verdicts.map(v => [v.label, v.status, v.value ?? null, v.unit ?? null, v.kind === 'band' ? `[${v.low}, ${v.high}]` : v.limit ?? null, v.detail])) : '')
+    + (review.assumptions?.length ? table('Model assumptions', ['#', 'Assumption'], review.assumptions.map((a, i) => [i + 1, a])) : '')
     + (review.sanityEstimates?.length ? table('Sanity estimates (estimate)', ['Title', 'Value', 'Unit', 'Formula', 'Ratio', 'Assumptions'], review.sanityEstimates.map(e => [e.title, e.value, e.unit, e.formula, e.ratio ?? null, e.assumptions.join('; ')])) : '');
-  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${jsonTwin(review)}</html>`;
+  return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Run review — ${escapeHtml(review.studyName)}</title><style>@page{margin:12mm}body{font:15px system-ui;max-width:960px;margin:2rem auto;padding:0 1rem;color:#222}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f3f3f3;padding:1rem;border-radius:8px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:.45rem;text-align:left;overflow-wrap:anywhere}svg{width:100%;height:auto;background:#f7f7f7}figure{margin:1rem 0}figure img{max-width:100%;height:auto}figcaption{font-size:.9em;color:#444}</style><h1>Run review: ${escapeHtml(review.studyName)}</h1><p>Run state: ${escapeHtml(review.run.state)}. Convergence: ${escapeHtml(review.evidence.convergence.state)}.</p><p>Process completion and numerical convergence are reported separately.</p>${sections}${plot}${figuresHtml(figures ?? [])}${jsonTwin(review)}</html>`;
 }
 
 /**
@@ -223,7 +246,10 @@ export function summarizeRunReview(review: Review): string {
     lines.push(`Mesh: ${m.nodes ?? 'unavailable'} nodes, ${m.elements ?? 'unavailable'} elements, ${m.conditions ?? 'unavailable'} conditions. [evidence.mesh]`);
   }
   if (review.restartedFrom) {
-    lines.push(`Restart: continued from run ${review.restartedFrom.runId} (label ${review.restartedFrom.label}); results cover only steps after restart. [restartedFrom]`);
+    lines.push(`Restart: continued from run ${review.restartedFrom.runId} (${review.restartedFrom.label === 'latest' ? 'latest restart file at generation time' : `label ${review.restartedFrom.label}`}); results cover only steps after restart. [restartedFrom]`);
+  }
+  if (review.adaptedFrom) {
+    lines.push(`Adaptation: mesh adapted from run ${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''}). [adaptedFrom]`);
   }
   if (review.resources?.peakRssBytes !== undefined) {
     lines.push(`Peak solver memory: ${formatRssBytes(review.resources.peakRssBytes)}. [resources.peakRssBytes]`);
@@ -236,11 +262,16 @@ export function summarizeRunReview(review: Review): string {
       lines.push(`- ${q.field}/${q.component} on ${q.region} at t=${q.time} (${q.reduction}): ${q.value} ${q.unit} [evidence.quantities]`);
     }
   }
-  const maybeVerdicts = (review as unknown as { verdicts?: Array<{ label?: string; status?: string; detail?: string }> }).verdicts;
-  if (Array.isArray(maybeVerdicts) && maybeVerdicts.length > 0) {
-    lines.push(`Verdicts (${maybeVerdicts.length}):`);
-    for (const v of maybeVerdicts) {
-      lines.push(`- ${v.label ?? 'check'}: ${v.status ?? 'not assessed'}${v.detail ? ` (${v.detail})` : ''} [verdicts]`);
+  if (review.verdicts && review.verdicts.length > 0) {
+    lines.push(`Verdicts (${review.verdicts.length}; user-entered limits against saved quantities, not a safety claim):`);
+    for (const v of review.verdicts) {
+      lines.push(`- ${v.label}: ${v.status} — ${v.detail} [verdicts]`);
+    }
+  }
+  if (review.assumptions && review.assumptions.length > 0) {
+    lines.push(`Model assumptions (${review.assumptions.length}):`);
+    for (const a of review.assumptions) {
+      lines.push(`- ${a} [assumptions]`);
     }
   }
   if (review.sanityEstimates && review.sanityEstimates.length > 0) {

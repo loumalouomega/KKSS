@@ -75,6 +75,10 @@ function renderTabStrip(): void {
       ? `${tab.cloud.provider} · ${tab.cloud.name}`
       : (tab.fileName ?? t("Untitled"));
     row.addEventListener("click", () => api.post({ type: "selectTab", mode, tabId: tab.id }));
+    row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      api.post({ type: "tabContextMenu", mode, tabId: tab.id });
+    });
 
     const label = document.createElement("button");
     label.type = "button";

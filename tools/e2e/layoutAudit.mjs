@@ -25,11 +25,20 @@ function measure() {
     }
     return false;
   };
+  // Likewise vertically: a control below the fold inside a scrolling main
+  // region (Home's page scroll) is reachable by scrolling, not clipped.
+  const scrollableY = (el) => {
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      const o = getComputedStyle(p).overflowY;
+      if ((o === 'auto' || o === 'scroll') && p.scrollHeight > p.clientHeight) return true;
+    }
+    return false;
+  };
   for (const el of document.querySelectorAll('button, a[href], input:not([type=hidden]), select, textarea, [role=button], [role=tab]')) {
     if (!visible(el)) continue;
     const r = el.getBoundingClientRect();
     if ((r.right > vw + 1 || r.left < -1) && !scrollable(el)) problems.push(`clipped horizontally: ${label(el)} [${Math.round(r.left)}..${Math.round(r.right)}] of ${vw}`);
-    if (r.top > vh + 1 && !scrollable(el) && document.scrollingElement && document.scrollingElement.scrollHeight <= vh) problems.push(`below the page: ${label(el)}`);
+    if (r.top > vh + 1 && !scrollableY(el) && document.scrollingElement && document.scrollingElement.scrollHeight <= vh) problems.push(`below the page: ${label(el)}`);
   }
   return problems;
 }

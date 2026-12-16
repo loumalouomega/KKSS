@@ -44,6 +44,13 @@ const api = window.chatApi;
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 const messages = byId<HTMLDivElement>("messages");
+const srAnnouncer = byId<HTMLDivElement>("sr-announcer");
+/** Announce an approval state change to assistive tech (the prompt row's own
+ *  role="status" covers the question; the decision needs the same courtesy). */
+function announce(text: string): void {
+  srAnnouncer.textContent = "";
+  requestAnimationFrame(() => { srAnnouncer.textContent = text; });
+}
 const serversEl = byId<HTMLSpanElement>("servers");
 const titleEl = byId<HTMLSpanElement>("chat-title");
 const input = byId<HTMLTextAreaElement>("input");
@@ -442,6 +449,7 @@ function showApproval(pending: ChatPendingApproval): void {
 
   const row = document.createElement("div");
   row.className = "tool-approval";
+  row.setAttribute("role", "alertdialog");
 
   const msg = document.createElement("div");
   msg.className = "approval-msg";
@@ -452,6 +460,8 @@ function showApproval(pending: ChatPendingApproval): void {
         ? t("One of your hooks asked for confirmation before this call. Run it?")
         : t("KKSS has no policy for this tool, so it is treated as unsafe. Run it?");
   row.appendChild(msg);
+  row.setAttribute("aria-label", msg.textContent);
+  announce(msg.textContent);
 
   // Not a fourth decision: it re-runs the call in validate-only mode and leaves
   // the prompt armed, so the user answers it with the report in front of them.
@@ -537,6 +547,7 @@ function settleApproval(callId: string, label: string): void {
   const chip = chipFor(callId);
   const row = chip?.querySelector<HTMLDivElement>(".tool-approval:not(.decided)");
   if (row) row.replaceWith(decidedRow(label));
+  announce(label);
   if (armedApproval === callId) armedApproval = null;
 }
 

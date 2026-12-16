@@ -12,6 +12,8 @@ export type HomeReason =
   | "caseNotReady"
   | "noRun"
   | "noResults"
+  | "noMonitors"
+  | "noModelForm"
   | "needsTwoRuns"
   | "queueEmpty"
   | "queueNotPaused"
@@ -28,6 +30,10 @@ export interface HomeAvailabilityState {
   hasSelectedRun: boolean;
   selectedRunHasResult: boolean;
   runCount: number;
+  /** Saved monitors on the selected study (beside its mesh); 0 = none. */
+  monitorCount: number;
+  /** Declared model-form choices for the selected study's problemtype; 0 = none. */
+  modelFormCount: number;
   queue: { paused: boolean; taskStates: string[] };
 }
 
@@ -50,6 +56,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-plan-run"] = study(runtime);
   out["study-plan-sweep"] = study(runtime);
   out["study-plan-geometry-sweep"] = study(runtime);
+  out["study-plan-adaptive"] = study(runtime);
   // Rebuild stale previews against the selected study, so it needs one.
   out["study-rebuild-stale"] = study(undefined);
   out["study-parameters"] = study(undefined);
@@ -65,6 +72,8 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-import-run"] = study(meshReady ? undefined : "meshNotReady");
   out["study-review-run"] = study(run());
   out["study-compare-runs"] = study(!s.hasSelectedRun ? "noRun" : s.runCount < 2 ? "needsTwoRuns" : undefined);
+  out["study-quantity-runs"] = study(s.monitorCount < 1 ? "noMonitors" : s.runCount < 1 ? "noRun" : undefined);
+  out["study-model-form"] = study(s.modelFormCount < 1 ? "noModelForm" : undefined);
   out["study-region-refs"] = study(!s.states.mesh || s.states.mesh === "missing" ? "meshNotReady" : undefined);
   out["study-region-rename"] = study(!s.states.case || s.states.case === "missing" ? "caseNotReady" : undefined);
   out["study-evaluate-quantity"] = study(run());
@@ -96,6 +105,8 @@ export const REASON_TEXT: Record<HomeReason, string> = {
   caseNotReady: "This study has no case snapshot.",
   noRun: "Select a run first.",
   noResults: "The selected run has no result files.",
+  noMonitors: "Save a monitor on this study first (Post-Processing ▸ Advanced ▸ Monitors).",
+  noModelForm: "This problemtype has no declared model-form choice to compare.",
   needsTwoRuns: "Comparing needs at least two runs.",
   queueEmpty: "The queue is empty.",
   queueNotPaused: "The queue is not paused.",

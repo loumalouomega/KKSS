@@ -78,3 +78,9 @@ body {
   font-size: var(--ui-fs-label);
   color: var(--vscode-descriptionForeground);
 }
+
+/* Disabled rows (command palette): visible with their reason, never picked. */
+.picker-item.disabled {
+  color: var(--vscode-disabledForeground);
+  cursor: default;
+}

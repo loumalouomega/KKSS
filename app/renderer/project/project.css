@@ -1,0 +1,53 @@
+/*
+ * Project panel. Header, icon buttons and the focus ring come from
+ * ../theme/kkss-ui.css; this file holds layout and the tree rows only.
+ */
+* { box-sizing: border-box; }
+
+body {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: anywhere;
+  background: var(--vscode-sideBar-background);
+}
+
+main {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--ui-s-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-s-4);
+}
+
+
+.hint, #empty {
+  margin: 0;
+  color: var(--vscode-descriptionForeground);
+  font-size: var(--ui-fs-md);
+}
+
+.rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--ui-s-1); }
+.row { display: flex; align-items: baseline; justify-content: space-between; gap: var(--ui-s-2); flex-wrap: wrap; }
+.row.d1 { padding-left: var(--ui-s-4); }
+.row.d2 { padding-left: calc(var(--ui-s-4) * 2); }
+.row.d3 { padding-left: calc(var(--ui-s-4) * 3); }
+.row.d4 { padding-left: calc(var(--ui-s-4) * 4); }
+.row.d5 { padding-left: calc(var(--ui-s-4) * 5); }
+.row.d6 { padding-left: calc(var(--ui-s-4) * 6); }
+.row-label { display: flex; gap: var(--ui-s-2); align-items: baseline; min-width: 0; }
+.row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kind-folder .row-name { font-weight: 600; color: var(--vscode-descriptionForeground); }
+.kind-study .row-name { font-weight: 600; }
+.kind-sidecar .row-name { color: var(--vscode-descriptionForeground); font-size: var(--ui-fs-sm); }
+.row-mode { font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
+.state { font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
+.state[data-state="succeeded"], .state[data-state="ready"] { color: var(--vscode-testing-iconPassed); }
+.state[data-state="uncertain"] { color: var(--vscode-editorWarning-foreground); }
+.state[data-state="failed"], .state[data-state="cancelled"] { color: var(--vscode-errorForeground); }
+
+.btn-link:disabled { opacity: 0.45; cursor: default; }
+.row-warning { font-size: var(--ui-fs-sm); color: var(--vscode-editorWarning-foreground); }
+.row-confirm { font-size: var(--ui-fs-sm); color: var(--vscode-editorWarning-foreground); flex-basis: 100%; }
+.rename-input { flex: 1 1 auto; min-width: 0; }

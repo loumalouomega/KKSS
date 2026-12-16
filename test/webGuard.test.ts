@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALLOWED_PERMISSIONS, allowNavigation, externalOpen, permissionAllowed } from "../app/main/services/webGuardCore";
+import { ALLOWED_PERMISSIONS, allowNavigation, externalOpen, permissionAllowed, pickHidDevice, SPACEMOUSE_VENDOR_ID } from "../app/main/services/webGuardCore";
 
 describe("navigation", () => {
   it("allows the app's own pages and files", () => {
@@ -34,5 +34,17 @@ describe("permissions", () => {
       expect(permissionAllowed(p)).toBe(true);
       expect(why.length).toBeGreaterThan(5);
     }
+  });
+  it("selects only a 3dconnexion HID device (roadmap item 30)", () => {
+    expect(SPACEMOUSE_VENDOR_ID).toBe(0x256f);
+    expect(pickHidDevice([
+      { deviceId: "kbd", vendorId: 0x04d9 },
+      { deviceId: "sm-1", vendorId: SPACEMOUSE_VENDOR_ID },
+      { deviceId: "sm-2", vendorId: SPACEMOUSE_VENDOR_ID },
+    ])).toBe("sm-1");
+    expect(pickHidDevice([{ deviceId: "kbd", vendorId: 0x04d9 }])).toBe("");
+    expect(pickHidDevice([])).toBe("");
+    // The permission name itself stays narrow: generic hid/usb stay denied (above).
+    expect(permissionAllowed("hid-device")).toBe(true);
   });
 });

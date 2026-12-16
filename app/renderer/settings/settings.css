@@ -210,3 +210,9 @@ input.color {
   text-align: center;
   color: var(--vscode-descriptionForeground);
 }
+
+/* Command-palette jump target flash (removed by the renderer after a timeout). */
+.row.palette-focus {
+  outline: 2px solid var(--vscode-focusBorder);
+  outline-offset: -2px;
+}

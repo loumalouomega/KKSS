@@ -5,7 +5,11 @@ export type UpdateCheckResult =
   | { state: "upToDate" }
   | { state: "available"; latestVersion: string }
   | { state: "invalid" };
-export interface Release { tag_name: string; prerelease?: boolean; draft?: boolean }
+export interface Release {
+  tag_name: string; prerelease?: boolean; draft?: boolean;
+  /** Release assets (GitHub API shape), for the deb/rpm package path. */
+  assets?: Array<{ name: string; browser_download_url: string; size?: number }>;
+}
 
 export function evaluateReleaseTag(tag: string, currentVersion: string): UpdateCheckResult {
   const latest = semver.valid(tag);

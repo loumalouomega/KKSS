@@ -21,25 +21,21 @@ import (
 )
 
 type instance struct {
-	ID, Owner, Token, Container, Files string
-	Workspace, Userdata, FilesVolume   string
-	Running                            bool
+	ID, Owner, Token, Container string
+	Workspace, Userdata         string
+	Running                     bool
 }
 type broker struct {
-	kube                              *kubernetes
-	mu                                sync.Mutex
-	sessions                          map[string]*instance
-	client                            *http.Client
-	state, image, filesImage, network string
-	perUser, total                    int
+	kube                  *kubernetes
+	mu                    sync.Mutex
+	sessions              map[string]*instance
+	client                *http.Client
+	state, image, network string
+	perUser, total        int
 }
 
 func newBroker() (*broker, error) {
-	filesImage := os.Getenv("KKSS_FILES_IMAGE")
-	if filesImage == "" {
-		filesImage = "kkss-files:local"
-	}
-	b := &broker{sessions: map[string]*instance{}, state: env("KKSS_BROKER_STATE", "/data/sessions.json"), image: env("KKSS_SESSION_IMAGE", "ghcr.io/loumalouomega/kkss:2.0.0"), filesImage: filesImage, network: env("KKSS_SESSION_NETWORK", "kkss-sessions")}
+	b := &broker{sessions: map[string]*instance{}, state: env("KKSS_BROKER_STATE", "/data/sessions.json"), image: env("KKSS_SESSION_IMAGE", "ghcr.io/loumalouomega/kkss:2.0.0"), network: env("KKSS_SESSION_NETWORK", "kkss-sessions")}
 	var e error
 	b.perUser, e = strconv.Atoi(env("KKSS_USER_CAP", "1"))
 	if e != nil || b.perUser < 1 {
@@ -53,9 +49,6 @@ func newBroker() (*broker, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", env("KKSS_DOCKER_SOCKET", "/var/run/docker.sock"))
 	}}}
 	if os.Getenv("KKSS_BACKEND") == "kubernetes" {
-		if os.Getenv("KKSS_FILES_IMAGE") == "" {
-			b.filesImage = "filebrowser/filebrowser:v2.63.23"
-		}
 		b.kube, e = newKubernetes()
 		if e != nil {
 			return nil, e
@@ -152,7 +145,6 @@ func (b *broker) reconcile(s *instance) error {
 		return e
 	}
 	s.Container = ""
-	s.Files = ""
 	s.Running = false
 	for _, c := range all {
 		if c.Labels["kkss.owner"] != ownerKey(s.Owner) {
@@ -164,12 +156,10 @@ func (b *broker) reconcile(s *instance) error {
 			}
 			s.Container = c.ID
 			s.Running = c.State == "running"
-		} else if c.Labels["kkss.role"] == "files" {
-			if s.Files != "" {
-				return errors.New("duplicate file container")
-			}
-			s.Files = c.ID
 		}
+		// Legacy "files" companions from before the gateway served files
+		// itself are deliberately untracked here; they are inert leftovers
+		// an operator can remove (see web-deployment.md).
 	}
 	return nil
 }
@@ -179,9 +169,8 @@ func ownerKey(owner string) string {
 }
 func validateVolumes(s *instance) error {
 	expected := map[*string]string{
-		&s.Workspace:   "kkss-" + s.ID + "-workspace",
-		&s.Userdata:    "kkss-" + s.ID + "-userdata",
-		&s.FilesVolume: "kkss-" + s.ID + "-files",
+		&s.Workspace: "kkss-" + s.ID + "-workspace",
+		&s.Userdata:  "kkss-" + s.ID + "-userdata",
 	}
 	for value, want := range expected {
 		if *value != "" && *value != want {
@@ -230,19 +219,15 @@ func (b *broker) start(s *instance, g *gateway) error {
 	}
 	workspace := "kkss-" + s.ID + "-workspace"
 	userdata := "kkss-" + s.ID + "-userdata"
-	filesVolume := "kkss-" + s.ID + "-files"
 	if s.Workspace == "" {
 		s.Workspace = workspace
 	}
 	if s.Userdata == "" {
 		s.Userdata = userdata
 	}
-	if s.FilesVolume == "" {
-		s.FilesVolume = filesVolume
-	}
-	workspace, userdata, filesVolume = s.Workspace, s.Userdata, s.FilesVolume
+	workspace, userdata = s.Workspace, s.Userdata
 	if s.Container == "" {
-		vars := []string{"KKSS_INTERNAL_TOKEN=" + s.Token, "KKSS_PUBLIC_URL=" + g.public, "KKSS_BASE_PATH=" + g.base + "/s/" + s.ID, "KKSS_IDLE_TIMEOUT=" + env("KKSS_SESSION_IDLE_TIMEOUT", "1800"), "KKSS_PROJECT_ROOT=/workspace", "KKSS_FILES_URL=http://kkss-" + s.ID + "-files:8080", "KKSS_TLS_TERMINATED=1"}
+		vars := []string{"KKSS_INTERNAL_TOKEN=" + s.Token, "KKSS_PUBLIC_URL=" + g.public, "KKSS_BASE_PATH=" + g.base + "/s/" + s.ID, "KKSS_IDLE_TIMEOUT=" + env("KKSS_SESSION_IDLE_TIMEOUT", "1800"), "KKSS_PROJECT_ROOT=/workspace", "KKSS_TLS_TERMINATED=1"}
 		// Only administrator-selected configuration enters child environments.
 		for _, key := range []string{"KKSS_LLM_PROVIDER", "KKSS_LLM_MODEL", "KKSS_LLM_BASE_URL", "KKSS_RESTORE_SESSION", "KKSS_THEME", "KKSS_UI_THEME", "KKSS_ZOOM"} {
 			if value := os.Getenv(key); value != "" {
@@ -258,20 +243,8 @@ func (b *broker) start(s *instance, g *gateway) error {
 			return e
 		}
 	}
-	if s.Files == "" {
-		// The image's /workspace volume initializes ownership before this companion starts.
-		var e error
-		s.Files, e = b.createContainer(s, "files", map[string]any{"Image": b.filesImage, "User": "1000:1000", "Env": []string{"KKSS_BASE_PATH=" + g.base + "/s/" + s.ID}, "HostConfig": host([]string{workspace + ":/srv", filesVolume + ":/database"}), "NetworkingConfig": map[string]any{"EndpointsConfig": network}})
-		if e != nil {
-			return e
-		}
-		if e = b.persist(); e != nil {
-			return e
-		}
-	}
-	if e := b.docker("POST", "/containers/"+s.Files+"/start", nil, nil); e != nil {
-		return e
-	}
+	// No files companion: the session gateway serves the workspace itself
+	// (docker/web/files.go), authenticated and CSRF-gated like every route.
 	if e := b.docker("POST", "/containers/"+s.Container+"/start", nil, nil); e != nil {
 		return e
 	}
@@ -353,9 +326,6 @@ func (b *broker) serve(w http.ResponseWriter, r *http.Request, g *gateway, auth 
 				} else {
 					e = b.docker("POST", "/containers/"+s.Container+"/stop?t=40", nil, nil)
 				}
-			}
-			if e == nil && s.Files != "" {
-				_ = b.docker("POST", "/containers/"+s.Files+"/stop?t=10", nil, nil)
 			}
 			s.Running = false
 			if e == nil {

@@ -6,11 +6,14 @@
 import { describe, expect, it } from "vitest";
 import {
   captureSession,
+  modeSnapshotOf,
   isEmptySession,
   parseSession,
+  parseWindowBounds,
   planRestore,
   isEmptyPlan,
   pruneSession,
+  resolveWindowBounds,
   sessionFileCount,
   SESSION_TAB_CAP,
   SESSION_VERSION,
@@ -20,6 +23,57 @@ import {
 
 const snapshot = (files: (string | undefined)[], activeFile?: string) => ({ files, activeFile });
 const base = { terminal: false, chat: false } as const;
+
+describe("modeSnapshotOf", () => {
+  const ref = (name: string) => ({ provider: "gdrive", accountId: "acct", itemId: `id-${name}`, name });
+
+  it("collects files in tab order, the focused file, and cloud origins by path", () => {
+    const files = new Map([["t1", "/a.stp"], ["t2", "/cache/b.mdpa"]]);
+    const snap = modeSnapshotOf({
+      tabIds: ["t1", "t2", "t3"],
+      activeTabId: "t2",
+      currentFileOf: (id) => files.get(id),
+      pendingOf: () => undefined,
+      cloudRefFor: (file) => (file.includes("cache") ? ref("b.mdpa") : undefined),
+    });
+    expect(snap.files).toEqual(["/a.stp", "/cache/b.mdpa", undefined]);
+    expect(snap.activeFile).toBe("/cache/b.mdpa");
+    expect(snap.cloud).toEqual({ "/cache/b.mdpa": ref("b.mdpa") });
+  });
+
+  it("a still-downloading pending tab keeps its saved path and ref while blank", () => {
+    const pending = { path: "/cache/pending.mdpa", ref: { ...ref("pending.mdpa"), parentId: "folder-1" } };
+    const snap = modeSnapshotOf({
+      tabIds: ["t1"],
+      activeTabId: "t1",
+      currentFileOf: () => undefined,
+      pendingOf: () => pending,
+      cloudRefFor: () => undefined,
+    });
+    expect(snap.files).toEqual(["/cache/pending.mdpa"]);
+    expect(snap.activeFile).toBe("/cache/pending.mdpa");
+    expect(snap.cloud).toEqual({ "/cache/pending.mdpa": pending.ref });
+  });
+
+  it("carries parentId only when present, and no active file without an active tab", () => {
+    const withParent = modeSnapshotOf({
+      tabIds: ["t1"], activeTabId: undefined,
+      currentFileOf: () => "/x.mdpa",
+      pendingOf: () => undefined,
+      cloudRefFor: () => ({ ...ref("x.mdpa"), parentId: "p1" }),
+    });
+    expect(withParent.activeFile).toBeUndefined();
+    expect(withParent.cloud).toEqual({ "/x.mdpa": { ...ref("x.mdpa"), parentId: "p1" } });
+    const without = modeSnapshotOf({
+      tabIds: ["t1"], activeTabId: "t1",
+      currentFileOf: () => "/x.mdpa",
+      pendingOf: () => undefined,
+      cloudRefFor: () => ref("x.mdpa"),
+    });
+    expect(without.cloud).toEqual({ "/x.mdpa": ref("x.mdpa") });
+    expect(without.cloud?.["/x.mdpa"]).not.toHaveProperty("parentId");
+  });
+});
 
 describe("captureSession", () => {
   it("keeps tab order and the focused document per mode", () => {
@@ -89,6 +143,52 @@ describe("captureSession", () => {
       chat: true,
     });
     expect(state).toMatchObject({ terminal: true, chat: true });
+  });
+
+  it("records jobs/study visibility and validated window bounds (roadmap item 13)", () => {
+    const state = captureSession({
+      cad: snapshot([], undefined),
+      mesh: snapshot([], undefined),
+      screen: "home",
+      terminal: false,
+      chat: false,
+      jobs: true,
+      study: false,
+      window: { x: 10.4, y: 20.6, width: 1400, height: 900, maximized: true },
+    });
+    expect(state.jobs).toBe(true);
+    expect(state.study).toBe(false);
+    expect(state.window).toEqual({ x: 10, y: 21, width: 1400, height: 900, maximized: true });
+    const bad = captureSession({
+      cad: snapshot([], undefined), mesh: snapshot([], undefined), screen: "home",
+      terminal: false, chat: false, window: { x: 0, y: 0, width: 100, height: 100 },
+    });
+    expect(bad.window).toBeUndefined();
+    // And they round-trip through parseSession.
+    expect(parseSession(JSON.parse(JSON.stringify(state)))).toEqual(state);
+  });
+});
+
+describe("window bounds", () => {
+  const primary = { x: 0, y: 0, width: 1920, height: 1040 };
+  const second = { x: 1920, y: 0, width: 1280, height: 1024 };
+
+  it("keeps a window whose centre is on a connected display, clamped to it", () => {
+    expect(parseWindowBounds({ x: 2000, y: 100, width: 1400, height: 900 })).toEqual({ x: 2000, y: 100, width: 1400, height: 900 });
+    expect(resolveWindowBounds({ x: 2000, y: 100, width: 1400, height: 900 }, [primary, second]))
+      .toEqual({ x: 1920 + Math.max(0, 1280 - 1400), y: 100, width: 1280, height: 900 });
+  });
+
+  it("fits an off-screen window back onto the primary display", () => {
+    expect(resolveWindowBounds({ x: 5000, y: 5000, width: 1400, height: 900 }, [primary, second]))
+      .toEqual({ x: 1920 - 1400, y: 1040 - 900, width: 1400, height: 900 });
+  });
+
+  it("drops malformed stored bounds", () => {
+    expect(parseWindowBounds(null)).toBeUndefined();
+    expect(parseWindowBounds({ x: 0, y: 0, width: 400, height: 900 })).toBeUndefined();
+    expect(parseWindowBounds({ x: "0", y: 0, width: 1400, height: 900 })).toBeUndefined();
+    expect(parseWindowBounds({ x: 0, y: 0, width: 1400, height: 900, maximized: false })).toEqual({ x: 0, y: 0, width: 1400, height: 900 });
   });
 });
 
@@ -297,5 +397,23 @@ describe("planRestore", () => {
     const s = state({ files: ["/a", "/b"], activeFile: "/b" });
     const exists = (p: string) => p === "/b";
     expect(planRestore(s, exists).mesh.slots.map((x) => x.path)).toEqual(pruneSession(s, exists).mesh.files);
+  });
+});
+
+describe("session panel sizes (roadmap item 13 splitters)", () => {
+  it("round-trips through capture and parse, and drops unusable values", () => {
+    const state = captureSession({
+      cad: snapshot([]), mesh: snapshot([]), screen: "home", ...base,
+      panels: { terminalHeight: 400, sidebarWidth: 480 },
+    });
+    expect(state.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
+    expect(parseSession(state)?.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
+    const broken = captureSession({
+      cad: snapshot([]), mesh: snapshot([]), screen: "home", ...base,
+      panels: { terminalHeight: -5, sidebarWidth: 99999 },
+    });
+    expect(broken.panels).toBeUndefined();
+    const plan = planRestore(state, () => true);
+    expect(plan.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
   });
 });

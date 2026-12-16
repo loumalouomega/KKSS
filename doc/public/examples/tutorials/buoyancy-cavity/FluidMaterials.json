@@ -1,0 +1,20 @@
+{
+    "properties": [
+        {
+            "model_part_name": "ThermalModelPart.Domain",
+            "properties_id": 1,
+            "Material": {
+                "Variables": {
+                    "DENSITY": 1.225,
+                    "DYNAMIC_VISCOSITY": 0.000018,
+                    "CONDUCTIVITY": 0.024,
+                    "SPECIFIC_HEAT": 1006.0
+                },
+                "Tables": {},
+                "constitutive_law": {
+                    "name": "Newtonian2DLaw"
+                }
+            }
+        }
+    ]
+}

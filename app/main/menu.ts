@@ -17,6 +17,7 @@ import { showQuickPick, showInputBox } from "./services/quickPick";
 import { showAbout } from "./services/about";
 import { appMenu, editMenu, historyRoute, windowMenu, type EditMenuHistoryState } from "./services/editMenu";
 import { showLicense } from "./services/license";
+import { showShortcuts } from "./services/shortcutsWindow";
 import { showManual } from "./services/manual";
 import { clearProjectRoot, INFO_ID_PREFIX, managedSetting, needsClientId, needsConnection, needsMeshDocument, needsRemoteHost, postProcessingOnly, withReason, type AvailabilityContext, type UnavailableKey, UNAVAILABLE_SUFFIX } from "./services/menuAvailability";
 import { EXAMPLES } from "./services/examplesCore";
@@ -60,9 +61,20 @@ export interface MenuDeps {
    *  Save / Don't Save / Cancel first (index.ts's confirmDiscardMeshTab). */
   closeTab(mode: Mode, tabId: string): Promise<void>;
   toggleTerminal(): void;
+  /** View ▸ Command Palette… (roadmap item 12): search menu/settings/tabs/
+   *  recents/examples/manual from main (services/palette.ts). */
+  openPalette(): void;
   toggleChat(): void;
   toggleJobs(): void;
   toggleStudy(): void;
+  toggleProject(): void;
+  /** View ▸ Reset Layout (roadmap item 13): window back to the default size
+   *  centred on the primary display, unmaximised. */
+  resetLayout(): void;
+  /** View ▸ 3D Mouse (roadmap item 30): connect/disconnect the focused CAD
+   *  tab's WebHID 3D mouse, and whether it is currently connected. */
+  spaceMouseConnected(): boolean;
+  toggleSpaceMouse(): void;
   /** Interface-scale controls (see index.ts) — step through the shell's zoom presets. */
   zoom: {
     stepIn(): void;
@@ -128,6 +140,9 @@ export interface MenuDeps {
   importProjectArchive(): void;
   /** Help ▸ Export Diagnostics… — writes a redacted zip the user chooses; nothing is sent. */
   exportDiagnostics(): void;
+  /** Help ▸ Report an Issue… — reviews a prefilled KKSS issue draft in a modal
+   *  and opens it in the browser only on an explicit click; attaches nothing. */
+  reportIssue(): void;
   /**
    * Whether the experimental VTK-wasm renderer runtime ships in this build.
    * Read from the same `rendererPage.ts` check the served mesh page uses, so
@@ -149,6 +164,9 @@ export interface MenuDeps {
    * click-time `routeHistory` below stays the authority for where a click goes.
    */
   historyState(): EditMenuHistoryState;
+  /** User keybindings (keybindings.json overrides by command id, validated by
+   *  services/keybindingsCore.ts at startup). Absent = shipped defaults. */
+  keybindings?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -336,6 +354,9 @@ async function promptCacheLimit(deps: MenuDeps): Promise<void> {
 
 export function installMenu(deps: MenuDeps): void {
   const { main, activeCadHost, activeMeshHost, editor } = deps;
+  /** A command's accelerator: the user's keybindings.json override when one
+   *  validated at startup, else the shipped default written at the item. */
+  const accel = (id: string, fallback: string): string => deps.keybindings?.[id] ?? fallback;
   const inCad = () => main.mode() === "cad";
   const avail = (): AvailabilityContext => ({ mode: main.mode(), screen: main.screen(), hasMeshFile: !!activeMeshHost()?.currentFile });
   const inEditor = () => main.screen() === "editor";
@@ -442,7 +463,8 @@ export function installMenu(deps: MenuDeps): void {
         { type: "separator" },
         {
           label: t("Open…"),
-          accelerator: "CmdOrCtrl+O",
+          id: "file.open",
+          accelerator: accel("file.open", "CmdOrCtrl+O"),
           click: () => (inCad() ? void activeCadHost()?.openFileDialog() : void openMesh()),
         },
         {
@@ -476,7 +498,8 @@ export function installMenu(deps: MenuDeps): void {
         },
         {
           label: t("Save"),
-          accelerator: "CmdOrCtrl+S",
+          id: "file.save",
+          accelerator: accel("file.save", "CmdOrCtrl+S"),
           click: () => {
             if (inEditor()) {
               editor.requestSave(false);
@@ -498,7 +521,8 @@ export function installMenu(deps: MenuDeps): void {
         },
         {
           label: t("Save As…"),
-          accelerator: "CmdOrCtrl+Shift+S",
+          id: "file.saveAs",
+          accelerator: accel("file.saveAs", "CmdOrCtrl+Shift+S"),
           click: () => {
             if (inEditor()) return editor.requestSave(true);
             inCad() ? activeCadHost()?.export() : void activeMeshHost()?.dispatchMenu({ type: "menuSaveAs" });
@@ -506,7 +530,8 @@ export function installMenu(deps: MenuDeps): void {
         },
         {
           label: t("Export…"),
-          accelerator: "CmdOrCtrl+E",
+          id: "file.export",
+          accelerator: accel("file.export", "CmdOrCtrl+E"),
           click: () => (inCad() ? activeCadHost()?.export() : void meshExportPick()),
         },
         {
@@ -542,7 +567,8 @@ export function installMenu(deps: MenuDeps): void {
         },
         {
           label: t("Close Tab"),
-          accelerator: "CmdOrCtrl+W",
+          id: "file.closeTab",
+          accelerator: accel("file.closeTab", "CmdOrCtrl+W"),
           click: () => {
             const mode = main.mode();
             const id = main.activeTabId(mode);
@@ -605,12 +631,14 @@ export function installMenu(deps: MenuDeps): void {
         { type: "separator" },
         {
           label: t("Save Problem…"),
-          accelerator: "CmdOrCtrl+Alt+S",
+          id: "file.saveProblem",
+          accelerator: accel("file.saveProblem", "CmdOrCtrl+Alt+S"),
           click: () => void activeMeshHost()?.dispatchMenu({ type: "menuSaveProblem" }),
         },
         {
           label: t("Load Problem…"),
-          accelerator: "CmdOrCtrl+Alt+O",
+          id: "file.loadProblem",
+          accelerator: accel("file.loadProblem", "CmdOrCtrl+Alt+O"),
           click: () => void activeMeshHost()?.dispatchMenu({ type: "menuLoadProblem" }),
         },
         { type: "separator" },
@@ -625,7 +653,8 @@ export function installMenu(deps: MenuDeps): void {
           // cad-preview.screenshot / kratos.mdpa.screenshot — both viewers gained
           // one in this submodule bump; dispatch to whichever mode is active.
           label: t("Screenshot…"),
-          accelerator: "CmdOrCtrl+Alt+P",
+          id: "file.screenshot",
+          accelerator: accel("file.screenshot", "CmdOrCtrl+Alt+P"),
           click: () =>
             inCad() ? activeCadHost()?.screenshot() : activeMeshHost()?.postToActive({ type: "takeScreenshot" }),
         },
@@ -639,17 +668,20 @@ export function installMenu(deps: MenuDeps): void {
       submenu: [
         {
           label: t("Home"),
-          accelerator: "CmdOrCtrl+0",
+          id: "view.home",
+          accelerator: accel("view.home", "CmdOrCtrl+0"),
           click: () => deps.setScreen("home"),
         },
         {
           label: t("Pre-Processing (CAD)"),
-          accelerator: "CmdOrCtrl+1",
+          id: "view.preProcessing",
+          accelerator: accel("view.preProcessing", "CmdOrCtrl+1"),
           click: () => deps.setScreen("cad"),
         },
         {
           label: t("Post-Processing (Mesh)"),
-          accelerator: "CmdOrCtrl+2",
+          id: "view.postProcessing",
+          accelerator: accel("view.postProcessing", "CmdOrCtrl+2"),
           click: () => deps.setScreen("mesh"),
         },
         { type: "separator" },
@@ -672,13 +704,15 @@ export function installMenu(deps: MenuDeps): void {
         {
           label: t("Zoom Out") + (stateStore.isManaged("uiZoom") ? t(" (set by the environment)") : ""),
           enabled: !stateStore.isManaged("uiZoom"),
-          accelerator: "CmdOrCtrl+-",
+          id: "view.zoomOut",
+          accelerator: accel("view.zoomOut", "CmdOrCtrl+-"),
           click: () => deps.zoom.stepOut(),
         },
         {
           label: t("Reset Zoom") + (stateStore.isManaged("uiZoom") ? t(" (set by the environment)") : ""),
           enabled: !stateStore.isManaged("uiZoom"),
-          accelerator: "CmdOrCtrl+Shift+0",
+          id: "view.zoomReset",
+          accelerator: accel("view.zoomReset", "CmdOrCtrl+Shift+0"),
           click: () => deps.zoom.reset(),
         },
         { type: "separator" },
@@ -687,7 +721,8 @@ export function installMenu(deps: MenuDeps): void {
           label: t("Full Screen"),
           type: "checkbox",
           checked: deps.main.win.isFullScreen(),
-          accelerator: process.platform === "darwin" ? "Ctrl+Cmd+F" : "F11",
+          id: "view.fullScreen",
+          accelerator: accel("view.fullScreen", process.platform === "darwin" ? "Ctrl+Cmd+F" : "F11"),
           click: () => {
             deps.main.win.setFullScreen(!deps.main.win.isFullScreen());
             installMenu(deps);
@@ -703,6 +738,17 @@ export function installMenu(deps: MenuDeps): void {
             deps.main.setPresentation(!deps.main.presentation());
             installMenu(deps);
           },
+        },
+        {
+          label: t("Reset Layout"),
+          click: () => deps.resetLayout(),
+        },
+        {
+          label: t("3D Mouse"),
+          type: "checkbox",
+          checked: deps.spaceMouseConnected(),
+          enabled: !!deps.activeCadHost(),
+          click: () => deps.toggleSpaceMouse(),
         },
         // Escape leaves presentation, but only while it is on: a permanent Esc
         // accelerator would compete with every dialog and form for the key.
@@ -720,7 +766,8 @@ export function installMenu(deps: MenuDeps): void {
         { type: "separator" },
         {
           label: t("Toggle Terminal"),
-          accelerator: "CmdOrCtrl+`",
+          id: "view.toggleTerminal",
+          accelerator: accel("view.toggleTerminal", "CmdOrCtrl+`"),
           click: () => deps.toggleTerminal(),
         },
         {
@@ -732,20 +779,26 @@ export function installMenu(deps: MenuDeps): void {
         },
         {
           label: t("Toggle AI Chat"),
-          accelerator: "CmdOrCtrl+Shift+L",
+          id: "view.toggleChat",
+          accelerator: accel("view.toggleChat", "CmdOrCtrl+Shift+L"),
           click: () => deps.toggleChat(),
         },
         { type: "separator" },
+        { label: t("Command Palette…"), id: "view.commandPalette",
+          accelerator: accel("view.commandPalette", "CmdOrCtrl+Shift+P"), click: () => deps.openPalette() },
         { label: t("Toggle Jobs"), click: () => deps.toggleJobs() },
-        { label: t("Toggle Study Panel"), accelerator: "CmdOrCtrl+Shift+Y", click: () => deps.toggleStudy() },
+        { label: t("Toggle Study Panel"), id: "view.toggleStudy",
+          accelerator: accel("view.toggleStudy", "CmdOrCtrl+Shift+Y"), click: () => deps.toggleStudy() },
+        { label: t("Toggle Project Panel"), id: "view.toggleProject",
+          accelerator: accel("view.toggleProject", "CmdOrCtrl+Shift+E"), click: () => deps.toggleProject() },
         { label: t("Reset Camera"), click: () => activeMeshHost()?.postToActive({ type: "resetCamera" }) },
         { label: t("Toggle Node IDs"), click: () => activeMeshHost()?.postToActive({ type: "toggleNodeIds" }) },
         // mesh 4.8.0's `kratos.preview.renderer`, as the quick radio its other
         // app-level view preferences have. Same registry entry the Settings
         // page renders, so the two cannot drift; mesh-only because it is read
         // when a Post-Processing preview's page loads, hence `!inCad()` like
-        // the two items above it. VTK-wasm is the experimental opt-in and
-        // vtk.js the default, so only the former can be unavailable — a build
+        // the two items above it. Since mesh 6.1.0 VTK-wasm is the default and
+        // the only one that can be unavailable — a build
         // without the runtime says so on the item instead of letting the user
         // pick it and meet a fallback note in the viewport.
         enumRadio("kratos.preview.renderer", {
@@ -769,7 +822,8 @@ export function installMenu(deps: MenuDeps): void {
       submenu: [
         {
           label: t("Open Settings…"),
-          accelerator: "CmdOrCtrl+,",
+          id: "settings.open",
+              accelerator: accel("settings.open", "CmdOrCtrl+,"),
           click: () => deps.openSettings(),
         },
         { type: "separator" },
@@ -947,7 +1001,9 @@ export function installMenu(deps: MenuDeps): void {
       label: t("&Help"),
       submenu: [
         { label: t("KKSS Manual…"), click: () => showManual() },
-        { label: t("Help for This Screen"), accelerator: "F1", click: () => deps.contextHelp() },
+        { label: t("Help for This Screen"), id: "help.contextHelp",
+          accelerator: accel("help.contextHelp", "F1"), click: () => deps.contextHelp() },
+        { label: t("Keyboard Shortcuts…"), click: () => showShortcuts() },
         {
           label: t("Examples"),
           submenu: EXAMPLES.map((e) => ({ label: t(e.label), click: () => deps.openExample(e.id) })),
@@ -965,6 +1021,7 @@ export function installMenu(deps: MenuDeps): void {
         { label: t("License…"), click: () => showLicense() },
         { label: t("What's New…"), click: () => showChangelog() },
         { label: t("Export Diagnostics…"), click: () => deps.exportDiagnostics() },
+        { label: t("Report an Issue…"), click: () => deps.reportIssue() },
         { label: t("About KKSS…"), click: () => showAbout() },
       ],
     },

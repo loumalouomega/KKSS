@@ -14,7 +14,7 @@ import * as pty from "node-pty";
 import type { TermSessionInfo, TermToHost, TermToWebview } from "../ipc";
 import { stateStore } from "./stateStore";
 import { endShell } from "./terminalShutdown";
-import { isValidHost } from "./cloud/providerCore/sshCore";
+import { isValidHost, sshControlOptionArgs } from "./cloud/providerCore/sshCore";
 import { externalProcessEnv } from "./childEnv";
 
 /** Settings ▸ Terminal Shell override, else the platform default. */
@@ -72,7 +72,10 @@ export class TerminalService {
    */
   constructor(
     private readonly cwdProvider: () => string | undefined,
-    private readonly onHide: () => void
+    private readonly onHide: () => void,
+    /** Shared-session socket for a remote host (services/sshControl.ts), or
+     *  undefined for a plain `ssh -t` when sharing is off/unavailable. */
+    private readonly sshControlPath?: (host: string) => string | undefined
   ) {
     ipcMain.on("term:toHost", (event, raw) => {
       if (!this.target || event.sender !== this.target) return;
@@ -152,7 +155,7 @@ export class TerminalService {
     let proc: pty.IPty;
     try {
       ensureSpawnHelperExecutable();
-      proc = pty.spawn(shell, remote ? ["-t", remote] : [], {
+      proc = pty.spawn(shell, remote ? ["-t", ...sshControlOptionArgs(this.sshControlPath?.(remote)), remote] : [], {
         name: "xterm-256color",
         cols: this.lastCols,
         rows: this.lastRows,

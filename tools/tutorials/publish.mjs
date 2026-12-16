@@ -53,11 +53,15 @@ for (const c of cases.filter(c => !only.size || only.has(c.id))) {
     // (verification ran against it there); the published case carries the
     // inputs, the generated case and the verification record.
     if (name === 'kkss-convergence-v2.jsonl' || name === c.geometry || name === 'obstacle-channel.svg' || name.startsWith(c.geometry + '.') && !name.endsWith('.geo') ||
-        /^(mesh(?:_case|_Fluid|_Structural)?\.mdpa|mesh\.kratoscase\.json|ProjectParameters(?:CoSim|CFD|CSM)?\.json|.*Materials\.json|MainKratos(?:CoSim)?\.py)$/.test(name)) {
+        /^(mesh(?:_case|_Fluid|_Structural)?\.mdpa|mesh\.kratoscase\.json|ProjectParameters(?:CoSim|CFD|CSM)?\.json|.*Materials\.json|MainKratos(?:CoSim)?\.py|kkss_multistage_stages\.py)$/.test(name)) {
       await copyPublished(name);
     }
     // The wizard names its own files after the stem, not after the mesh.
     if (c.windTunnel && [`${c.windTunnel.stem}.mdpa`, `${c.windTunnel.stem}_body.stl`, `${c.windTunnel.stem}.kratosvwt.json`, `${c.windTunnel.stem}.kratoscase.json`, `${c.windTunnel.stem}_case.mdpa`].includes(name)) {
+      await copyPublished(name);
+    }
+    // Adaptive cycles ship each adapted mesh and its generated case mesh.
+    if (c.adaptiveBracket && /^mesh_adapted\d+(_case)?\.mdpa$/.test(name)) {
       await copyPublished(name);
     }
   }

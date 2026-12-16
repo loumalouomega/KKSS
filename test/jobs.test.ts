@@ -5,14 +5,14 @@ vi.mock("electron", () => ({ ipcMain: {
   on: (channel: string, fn: any) => ipc.handlers.set(channel, fn),
   removeListener: (channel: string) => ipc.handlers.delete(channel),
 } }));
-import { JobsService, decodeJobResult, parseJob } from "../app/main/services/jobs";
+import { JobsService, decodeJobResult, parseJob, hasConvergenceRecord } from "../app/main/services/jobs";
 import type { KratosJob, ChatServerStatus } from "../app/main/ipc";
 const job = (state: KratosJob["state"] = "running", id = "job-1"): KratosJob => ({
   job_id: id, case_dir: "/tmp/cantilever", parameters_file: "ProjectParameters.json", created_at: 100, state,
 });
 const result = (value: any) => ({ content: [{ type: "text", text: JSON.stringify(value) }] });
 const flush = async () => { for (let i = 0; i < 30; i++) await Promise.resolve(); };
-function harness() {
+function harness(readDir?: (dir: string) => Promise<string[]>) {
   let records = [job()];
   const events = new EventEmitter();
   const call = vi.fn(async (name: string, args: any) => {
@@ -26,7 +26,7 @@ function harness() {
   const hub = { manager: () => manager, ensureStarted: vi.fn(() => manager), statuses: () => [],
     onStatus: (fn: any) => events.on("status", fn), offStatus: (fn: any) => events.off("status", fn), retryKratos: vi.fn(async () => {}) };
   const notify = vi.fn(); const changed = vi.fn(); const hide = vi.fn();
-  const service = new JobsService({ hub: hub as any, notify, changed, hide });
+  const service = new JobsService({ hub: hub as any, notify, changed, hide, readDir: readDir ?? (async () => []) });
   const target = { send: vi.fn(), isDestroyed: () => false };
   service.attach(target as any);
   const status = (state: ChatServerStatus["state"]) => events.emit("status", [{ key: "kratos", name: "Kratos", state }]);
@@ -35,7 +35,37 @@ function harness() {
 let services: JobsService[] = [];
 beforeEach(() => { vi.useFakeTimers(); });
 afterEach(() => { services.forEach((s) => s.dispose()); services = []; vi.useRealTimers(); });
-function setup() { const h = harness(); services.push(h.service); return h; }
+function setup(readDir?: (dir: string) => Promise<string[]>) { const h = harness(readDir); services.push(h.service); return h; }
+
+describe("convergence record detection", () => {
+  it("recognises v1/v2 monitor files and nothing else", () => {
+    expect(hasConvergenceRecord(["kkss-convergence-v2.jsonl"])).toBe(true);
+    expect(hasConvergenceRecord(["MainKratos.py", "kkss-convergence-v1.jsonl"])).toBe(true);
+    expect(hasConvergenceRecord(["MainKratos.py", "stdout.log"])).toBe(false);
+    expect(hasConvergenceRecord([])).toBe(false);
+  });
+  it("marks terminal jobs once, preserves the flag across polls, and leaves running/unreadable unknown", async () => {
+    const readDir = vi.fn(async (_dir: string) => [] as string[]);
+    const h = setup(readDir);
+    h.setRecords([job("succeeded", "done"), job("running", "live")]);
+    h.status("ready"); await flush();
+    const snap = h.service.snapshot();
+    expect(snap.jobs.find((j) => j.job_id === "done")?.convergenceRecord).toBe(false);
+    expect(snap.jobs.find((j) => j.job_id === "live")?.convergenceRecord).toBeUndefined();
+    expect(readDir).toHaveBeenCalledTimes(1);
+    await h.service.refresh(); await flush();
+    expect(readDir).toHaveBeenCalledTimes(1);
+    expect(h.service.snapshot().jobs.find((j) => j.job_id === "done")?.convergenceRecord).toBe(false);
+  });
+  it("marks true when a monitor file exists and stays unknown when the dir cannot be read", async () => {
+    const h1 = setup(async () => ["kkss-convergence-v2.jsonl"]);
+    h1.setRecords([job("failed")]); h1.status("ready"); await flush();
+    expect(h1.service.snapshot().jobs[0].convergenceRecord).toBe(true);
+    const h2 = setup(async () => { throw new Error("gone"); });
+    h2.setRecords([job("succeeded")]); h2.status("ready"); await flush();
+    expect(h2.service.snapshot().jobs[0].convergenceRecord).toBeUndefined();
+  });
+});
 
 describe("Kratos job results", () => {
   it("decodes structured lists and JSON fallback, rejects tool errors and malformed records", () => {

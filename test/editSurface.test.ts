@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { editSurface, screenSurface, surfaceOnScreen, type ScreenState, type SurfaceRef } from "../app/main/services/editSurface";
+import { editMenuStateOf, editSurface, historyFingerprintOf, screenSurface, surfaceOnScreen, type MeshHistoryLike, type ScreenState, type SurfaceRef } from "../app/main/services/editSurface";
 
 const state = (over: Partial<ScreenState> = {}): ScreenState => ({
   screen: "mesh",
@@ -42,5 +42,29 @@ describe("Edit menu surface", () => {
     expect(editSurface(undefined, state({ screen: "editor" }))).toEqual({ kind: "editor" });
     expect(editSurface(undefined, state({ screen: "home" }))).toEqual({ kind: "home" });
     expect(screenSurface(state({ screen: "home" }))).toEqual({ kind: "home" });
+  });
+});
+
+describe("editMenuStateOf", () => {
+  const noHistory = () => undefined;
+  const meshHistory = (h: MeshHistoryLike) => () => h;
+
+  it("routes a focused mesh tab's history (labels only when present)", () => {
+    const s = editMenuStateOf(meshTab, state(), meshHistory({ editable: false, canUndo: true, canRedo: false, undoLabel: "Trim" }));
+    expect(s).toEqual({ route: "mesh", canUndo: true, canRedo: false, undoLabel: "Trim" });
+    expect(historyFingerprintOf(s)).toBe(JSON.stringify({ route: "mesh", canUndo: true, canRedo: false, undoLabel: "Trim" }));
+  });
+
+  it("text-editing in a mesh tab and missing history both fall back to native", () => {
+    expect(editMenuStateOf(meshTab, state(), meshHistory({ editable: true, canUndo: false, canRedo: false })))
+      .toEqual({ route: "native", canUndo: true, canRedo: true });
+    expect(editMenuStateOf(meshTab, state(), noHistory)).toEqual({ route: "native", canUndo: true, canRedo: true });
+  });
+
+  it("cad tabs stay enabled; other surfaces are native", () => {
+    expect(editMenuStateOf({ kind: "tab", mode: "cad", tabId: "cad-1" }, state({ screen: "cad" }), noHistory))
+      .toEqual({ route: "cad", canUndo: true, canRedo: true });
+    expect(editMenuStateOf(undefined, state({ screen: "home" }), noHistory)).toEqual({ route: "native", canUndo: true, canRedo: true });
+    expect(editMenuStateOf({ kind: "editor" }, state({ screen: "editor" }), noHistory)).toEqual({ route: "native", canUndo: true, canRedo: true });
   });
 });

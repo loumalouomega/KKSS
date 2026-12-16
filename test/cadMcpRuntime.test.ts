@@ -136,8 +136,77 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       const geodesic = await client.callTool({ name: "analyze_surface_geometry", arguments: { path: surface, kind: "eigenmodes", numModes: 2 } });
       expect(geodesic.isError, JSON.stringify(geodesic.content)).not.toBe(true);
 
-      const mesh = path.join(dir, "model.mdpa");
-      fs.writeFileSync(mesh, "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 3 4\nEnd Elements\n");
+      // cad 4.0.0: the B-rep fact tools through the staged kernel worker —
+      // curvature over the block's planar faces (every minimum radius null),
+      // exact symmetry ratios on the box, and the STEP PMI inventory.
+      const curvature = await client.callTool({ name: "check_curvature", arguments: { path: model } });
+      expect(curvature.isError, JSON.stringify(curvature.content)).not.toBe(true);
+      const curvatureFacts = facts(curvature);
+      expect(curvatureFacts.supported).toBe(true);
+      expect(curvatureFacts.faceCount).toBe(6);
+      expect(curvatureFacts.faces.every((f: { minRadiusMm: number | null }) => f.minRadiusMm === null)).toBe(true);
+      const symmetry = await client.callTool({ name: "find_symmetry", arguments: { path: model } });
+      expect(symmetry.isError, JSON.stringify(symmetry.content)).not.toBe(true);
+      const symmetryFacts = facts(symmetry);
+      expect(symmetryFacts.supported).toBe(true);
+      expect(symmetryFacts.planes.length).toBeGreaterThan(0);
+      for (const p of symmetryFacts.planes) expect(p.commonRatio).toBeCloseTo(1, 6);
+      const pmi = await client.callTool({ name: "inspect_step_pmi", arguments: { path: model } });
+      expect(pmi.isError, JSON.stringify(pmi.content)).not.toBe(true);
+      expect(facts(pmi).supported).toBe(true);
+
+      // cad 4.0.0's sketch solve: PlaneGCS now stages beside the worker
+      // (out/planegcs via kernel-worker too). A 3-long line, fixed at its
+      // start, driven to length 5 — the solved end lands in the sidecar.
+      const sketchModel = path.join(dir, "sketch.stp");
+      fs.copyFileSync(model, sketchModel);
+      fs.writeFileSync(
+        `${sketchModel}.edits.json`,
+        JSON.stringify({
+          version: 1,
+          source: "sketch.stp",
+          ops: [{ op: "addLine", start: [0, 0, 0], end: [3, 0, 0] }],
+        })
+      );
+      const solved = await client.callTool({
+        name: "solve_sketch",
+        arguments: {
+          path: sketchModel,
+          constraints: [
+            { kind: "fixed", at: { op: 0, at: "start" } },
+            { kind: "horizontal", line: { op: 0 } },
+            { kind: "distance", a: { op: 0, at: "start" }, b: { op: 0, at: "end" }, value: 5 },
+          ],
+        },
+      });
+      expect(solved.isError, JSON.stringify(solved.content)).not.toBe(true);
+      const solveFacts = JSON.parse(brepText(solved));
+      expect(solveFacts.supported).toBe(true);
+      expect(solveFacts.applied).toBe(true);
+      expect(solveFacts.report.conflicts).toEqual([]);
+      const persisted = JSON.parse(fs.readFileSync(`${sketchModel}.edits.json`, "utf8"));
+      expect(persisted.ops[0].start).toEqual([0, 0, 0]);
+      expect(persisted.ops[0].end[0]).toBeCloseTo(5, 6);
+      expect(persisted.ops[0].end[1]).toBeCloseTo(0, 6);
+
+      // Drawing-sheet sections (roadmap item 37a): a named section view cut
+      // from the front view, hatched on the SECTION layer/group.
+      const sheetPath = path.join(dir, "block-sheet.svg");
+      const sheet = await client.callTool({
+        name: "export_drawing_sheet",
+        arguments: {
+          path: model,
+          outputPath: sheetPath,
+          format: "svg",
+          views: ["front", "top"],
+          sections: [{ id: "A", label: "Section A", view: "front", origin: [0, 0, 1.5], normal: [0, 0, 1] }],
+        },
+      });
+      expect(sheet.isError, JSON.stringify(sheet.content)).not.toBe(true);
+      expect(fs.existsSync(sheetPath)).toBe(true);
+      expect(fs.readFileSync(sheetPath, "utf8")).toContain("SECTION");
+
+      const mesh = path.join(dir, "model.mdpa");      fs.writeFileSync(mesh, "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\nBegin Elements Element3D4N\n1 0 1 2 3 4\nEnd Elements\n");
       const loaded = await client.callTool({ name: "load_model", arguments: { path: mesh } });
       expect(loaded.isError, JSON.stringify(loaded.content)).not.toBe(true);
       const generated = await client.callTool({ name: "generate_mesh", arguments: { path: mesh, options: { sizeMax: 0.5 } } });

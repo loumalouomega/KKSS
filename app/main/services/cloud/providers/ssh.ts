@@ -11,6 +11,7 @@
  */
 import { spawn } from "node:child_process";
 import { externalProcessEnv } from "../../childEnv";
+import { sshControlPath } from "../../sshControl";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { CloudError, type CloudAccount, type CloudFile } from "../cloudCore";
@@ -26,6 +27,7 @@ import {
   parseList,
   parseStat,
   sshArgs,
+  sshAuthHint,
   statCommand,
   uploadCommand,
 } from "../providerCore/sshCore";
@@ -59,7 +61,7 @@ export function classifySshFailure(stderr: string): CloudError["kind"] {
 
 export const spawnSsh: SshRunner = (host, command, options = {}) =>
   new Promise<SshResult>((resolve, reject) => {
-    const child = spawn("ssh", sshArgs(host, command), { stdio: ["pipe", "pipe", "pipe"], env: externalProcessEnv(process.env) });
+    const child = spawn("ssh", sshArgs(host, command, sshControlPath(host)), { stdio: ["pipe", "pipe", "pipe"], env: externalProcessEnv(process.env) });
     const tmp = options.stdoutFile ? `${options.stdoutFile}.download` : undefined;
     const sink = tmp ? fs.createWriteStream(tmp) : undefined;
     let stdout = "";
@@ -132,9 +134,10 @@ export class SshProvider implements CloudProvider {
     const result = await this.run(host, command, options);
     if (result.code !== 0) {
       const detail = result.stderr.trim().slice(0, 300);
+      const hint = sshAuthHint(result.stderr);
       throw new CloudError(
         classifySshFailure(result.stderr),
-        `ssh ${host} failed (${result.code})${detail ? `: ${detail}` : ""}`
+        `ssh ${host} failed (${result.code})${detail ? `: ${detail}` : ""}${hint ? `. ${hint}` : ""}`
       );
     }
     return result;

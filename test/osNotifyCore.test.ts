@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { jobNotice, planNotice, shouldShow } from "../app/main/services/osNotifyCore";
+import { conflictNotice, crashNotice, jobNotice, planNotice, shouldShow, unreadWarnings, updateReadyNotice } from "../app/main/services/osNotifyCore";
 
 const before = (...s: string[]) => new Map(s.map((state, i) => [`t${i}`, state]));
 const tasks = (...s: string[]) => s.map((state, i) => ({ id: `t${i}`, state }));
@@ -26,5 +26,24 @@ describe("OS notifications", () => {
     expect(shouldShow(false, false, false)).toBe(false);
     expect(shouldShow(true, true, false)).toBe(false);
     expect(shouldShow(true, false, true)).toBe(false);
+  });
+  it("words the sync-conflict, update-ready and crash notices", () => {
+    expect(conflictNotice("beam.mdpa", "Google Drive")).toMatchObject({ kind: "warning", title: "Sync conflict" });
+    expect(conflictNotice("beam.mdpa", "Google Drive").body).toContain("beam.mdpa");
+    expect(updateReadyNotice("2.46.0")).toMatchObject({ kind: "info", title: "Update ready to install" });
+    expect(updateReadyNotice("2.46.0").body).toContain("2.46.0");
+    expect(crashNotice("CAD viewer", "render-process-gone")).toMatchObject({ kind: "error", title: "View crashed" });
+  });
+  it("counts unread warnings and errors since the last bell visit", () => {
+    const entries = [
+      { at: "2026-01-01T00:00:00.000Z", level: "error" },
+      { at: "2026-01-01T00:01:00.000Z", level: "info" },
+      { at: "2026-01-01T00:02:00.000Z", level: "warn" },
+      { at: "2026-01-01T00:03:00.000Z", level: "error" },
+    ];
+    expect(unreadWarnings(entries, undefined)).toBe(3);
+    expect(unreadWarnings(entries, "2026-01-01T00:02:00.000Z")).toBe(1);
+    expect(unreadWarnings(entries, "2026-01-01T00:03:00.000Z")).toBe(0);
+    expect(unreadWarnings([], undefined)).toBe(0);
   });
 });

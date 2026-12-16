@@ -1,0 +1,177 @@
+{
+  "id": "adaptive-l",
+  "title": "Adaptive refinement on an L-bracket",
+  "problemtype": "structural",
+  "adaptiveBracket": true,
+  "source": "cad/examples/BREP/blank.brep",
+  "geometry": "bracket.brep",
+  "ops": [
+    {
+      "op": "addBox",
+      "center": [
+        10,
+        40,
+        5
+      ],
+      "size": [
+        20,
+        80,
+        10
+      ]
+    },
+    {
+      "op": "addBox",
+      "center": [
+        50,
+        70,
+        5
+      ],
+      "size": [
+        80,
+        20,
+        10
+      ]
+    },
+    {
+      "op": "boolean",
+      "kind": "union",
+      "a": [
+        "solid-0"
+      ],
+      "b": [
+        "solid-1"
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 3,
+    "sizeMin": 1.5,
+    "sizeMax": 5
+  },
+  "adapt": {
+    "hMin": 0.0008,
+    "hMax": 0.008,
+    "targets": [
+      12000,
+      30000
+    ]
+  },
+  "cornerMm": [
+    20,
+    60,
+    5
+  ],
+  "problem": {
+    "solverType": "static",
+    "analysisType": "linear",
+    "timeStep": 1,
+    "endTime": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Solid",
+      "values": {}
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "Support",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": true
+      }
+    },
+    {
+      "conditionId": "surfaceLoad",
+      "smpPath": "Load",
+      "values": {
+        "modulus": 2000,
+        "direction": [
+          0,
+          -1,
+          0
+        ],
+        "loadMode": "total"
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Solid",
+      "lawId": "linear_elastic_3d",
+      "values": {
+        "DENSITY": 7850,
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0.3
+      }
+    }
+  ],
+  "field": "DISPLACEMENT",
+  "timeout": 900000,
+  "parts": [
+    {
+      "name": "Solid",
+      "volumes": [
+        "solid-0"
+      ]
+    },
+    {
+      "name": "Support",
+      "surfaces": [
+        "face-1"
+      ]
+    },
+    {
+      "name": "Load",
+      "surfaces": [
+        "face-13"
+      ]
+    }
+  ],
+  "cycles": [
+    {
+      "cycle": 0,
+      "mesh": "mesh.mdpa",
+      "tipDeflectionMm": 0.7275801,
+      "maxVonMisesPa": 209932430,
+      "cornerElementSizeMm": 3.38642578746672,
+      "adaptedTo": {
+        "mesh": "mesh_adapted1.mdpa",
+        "elementCounts": {
+          "before": 1560,
+          "after": 13450,
+          "target": 12000
+        },
+        "summary": "Adapted mesh from 1560 to 13450 element(s) (error on \"DISPLACEMENT\", size [0.0013, 0.0080], target 12000)."
+      }
+    },
+    {
+      "cycle": 1,
+      "mesh": "mesh_adapted1.mdpa",
+      "tipDeflectionMm": 0.80907054,
+      "maxVonMisesPa": 440900740,
+      "cornerElementSizeMm": 0.635692336748682,
+      "adaptedTo": {
+        "mesh": "mesh_adapted2.mdpa",
+        "elementCounts": {
+          "before": 13450,
+          "after": 30850,
+          "target": 30000
+        },
+        "summary": "Adapted mesh from 13450 to 30850 element(s) (error on \"DISPLACEMENT\", size [0.0008, 0.0065], target 30000)."
+      }
+    },
+    {
+      "cycle": 2,
+      "mesh": "mesh_adapted2.mdpa",
+      "tipDeflectionMm": 0.82068861,
+      "maxVonMisesPa": 509691780,
+      "cornerElementSizeMm": 0.42345256100329587
+    }
+  ],
+  "exportUnit": "m"
+}

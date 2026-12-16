@@ -3,7 +3,7 @@
 KKSS can work with a machine other than the one it runs on — a workstation or a cluster login node — through the **system `ssh` client**. It uses your own `~/.ssh/config`, agent, keys, `ProxyJump` and known-hosts handling, adds no dependency, and never sees or stores a password or passphrase.
 
 ::: warning Non-interactive login required
-KKSS runs `ssh` with `BatchMode=yes`, so a host must already be reachable **without a prompt** (an agent or an unencrypted key, and the host key already accepted by a normal `ssh host` once). A host that asks for a password fails with a clear message instead of hanging.
+KKSS runs batch `ssh` with `BatchMode=yes`, so it never prompts on a pipe — but with **Settings ▸ Remote ▸ Reuse SSH Sign-In** (on by default) it first looks for a shared session: sign in once in a remote shell (**View ▸ New Remote Shell…**, where `ssh` itself prompts), and file transfers, remote solves and the assistant's remote Kratos tools then ride that connection through a control socket in a private temp directory, expiring ten minutes after last use and closed on quit. KKSS never sees the password or passphrase. A host key still must already be accepted by a normal `ssh host` once. Without a signed-in remote shell, a password-only host fails with a message saying to sign in first. Connection sharing is not supported by the Windows OpenSSH client, so there the setting changes nothing.
 :::
 
 ## Set up
@@ -34,8 +34,10 @@ Because the Kratos server runs on the other machine, **paths passed to `kratos__
 
 The local Kratos install path and extra environment variables (**Settings ▸ Kratos**) describe *this* machine and are not sent; the remote server runs with the remote login environment.
 
-## Not included yet
+## Submit solves as batch jobs (Slurm/PBS)
 
-- The guided-workflow **queue and runner** (preparing, solving and reviewing runs from Home) still operate on local paths.
+Most clusters forbid long-running work on the login node. Set **Settings ▸ Remote ▸ Batch Scheduler** to Slurm or PBS (with optional partition/queue, account, wall time and extra directives), and guided solves with a remote Kratos host are submitted as batch jobs instead of being launched directly: the same uploaded run script is submitted with `sbatch`/`qsub`, the job id is recorded on the run, state is polled with `squeue`/`sacct` (or `qstat`), cancellation goes through `scancel`/`qdel`, and outputs return over ssh with the same checksum verification. A scheduler state word KKSS does not recognize — or a submit whose reply cannot be read — reads **uncertain** and is never retried automatically. MPI-ranked solves keep their launcher path. The extra-directives row is whitespace-separated arguments passed verbatim (each token shell-quoted); the Home environment check reports which scheduler the host offers.
+
+## Not included yet
 - Port-forwarding a remote KKSS UI, and running the WebAssembly kernels (OCCT, Gmsh, MMG, meshio++) remotely — those always run locally, on the staged bytes.
 - Windows and macOS are untested for this feature (the commands run on the remote side, which must be a POSIX system with `ls`, `stat`, `cat`, `cp` and `mv`).

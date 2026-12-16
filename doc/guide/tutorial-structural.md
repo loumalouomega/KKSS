@@ -11,6 +11,7 @@ A steel-like bar (E = 210 GPa), 18 × 4 × 5 mm, is clamped at one end and loade
 | Run | 8 frames, end time 1 |
 | Kratos packages | `KratosStructuralMechanicsApplication==10.4.3` |
 | Download | [structural case with its verification record](/examples/tutorials/structural.zip) |
+| Open in KKSS | [Open the structural example in KKSS](kkss://open?example=structural) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

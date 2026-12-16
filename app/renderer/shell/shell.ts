@@ -184,10 +184,16 @@ renderMode();
 const studyBtn = byId<HTMLButtonElement>("study-btn");
 studyBtn.innerHTML = withLabel(glyph("listTree"), t("Study"));
 studyBtn.addEventListener("click", () => api.post({ type: "toggleStudy" }));
+const projectBtn = byId<HTMLButtonElement>("project-btn");
+projectBtn.innerHTML = withLabel(glyph("folder"), t("Project"));
+projectBtn.addEventListener("click", () => api.post({ type: "toggleProject" }));
 const jobsBtn = byId<HTMLButtonElement>("jobs-btn");
 const jobsIcon = glyph("listChecks");
 jobsBtn.innerHTML = withLabel(jobsIcon, t("Jobs"));
 jobsBtn.addEventListener("click", () => api.post({ type: "toggleJobs" }));
+const bellBtn = byId<HTMLButtonElement>("bell-btn");
+bellBtn.innerHTML = withLabel(glyph("bell"), t("Alerts"));
+bellBtn.addEventListener("click", () => api.post({ type: "bellOpened" }));
 api.onMessage((raw) => {
   const msg = raw as ShellToWebview;
   if (msg.type !== "jobs") return;
@@ -205,6 +211,12 @@ api.onMessage((raw) => {
   terminalBtn.setAttribute("aria-pressed", String(msg.terminal));
   chatBtn.setAttribute("aria-pressed", String(msg.chat));
   studyBtn.setAttribute("aria-pressed", String(msg.study));
+  projectBtn.setAttribute("aria-pressed", String(msg.project));
+  const unread = msg.bellUnread ?? 0;
+  bellBtn.innerHTML = withLabel(glyph("bell"), unread > 0 ? t("Alerts ({0})", {0: unread}) : t("Alerts"));
+  bellBtn.title = unread > 0
+    ? t("Unread warnings and errors — opens the Messages tab")
+    : t("No unread warnings or errors");
 });
 
 api.post({ type: "shellReady" });

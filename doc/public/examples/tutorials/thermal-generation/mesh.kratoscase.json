@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "problemtypeId": "convectionDiffusion",
+  "values": {
+    "problem": {
+      "solverType": "stationary",
+      "analysisType": "linear",
+      "startTime": 0,
+      "timeStep": 1,
+      "endTime": 1,
+      "convergenceCriterion": "residual_criterion",
+      "residualRelTol": 0.00001,
+      "residualAbsTol": 1e-7,
+      "temperatureRelTol": 0.00001,
+      "temperatureAbsTol": 1e-7,
+      "maxIteration": 10,
+      "lineSearch": false,
+      "linearSolver": "automatic",
+      "linearMaxIteration": 200,
+      "linearTolerance": 1e-7,
+      "preconditioner": "none",
+      "echoLevel": 1,
+      "computeReactions": false
+    }
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Domain",
+      "values": {}
+    },
+    {
+      "conditionId": "temperature",
+      "smpPath": "ColdEnd",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "temperature",
+      "smpPath": "HotEnd",
+      "values": {
+        "value": 300
+      }
+    },
+    {
+      "conditionId": "heatFlux",
+      "smpPath": "Domain",
+      "values": {
+        "value": 800000
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Domain",
+      "lawId": "thermal",
+      "values": {
+        "DENSITY": 1000,
+        "CONDUCTIVITY": 1,
+        "SPECIFIC_HEAT": 1000
+      }
+    }
+  ],
+  "output": {
+    "format": "ascii",
+    "controlType": "step",
+    "interval": 1,
+    "nodalVariables": [
+      "TEMPERATURE"
+    ]
+  }
+}

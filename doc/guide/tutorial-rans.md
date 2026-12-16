@@ -11,6 +11,7 @@ This case computes air flowing past a 120 mm obstacle in a 2 m channel at a Reyn
 | Run | 51 frames, end time 5 |
 | Kratos packages | `KratosRANSApplication==10.4.3`, `KratosLinearSolversApplication==10.4.3` |
 | Download | [rans case with its verification record](/examples/tutorials/rans.zip) |
+| Open in KKSS | [Open the rans example in KKSS](kkss://open?example=rans) |
 <!-- tutorial:glance:end -->
 
 ## What you will learn

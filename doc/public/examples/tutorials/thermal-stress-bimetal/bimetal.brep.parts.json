@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "source": "bimetal.brep",
+  "parts": [
+    {
+      "id": "3f321bad-ac2d-4abf-bb80-761f7faae652",
+      "name": "Steel",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "c2850102-ce7a-4bd2-86a2-e99f5de8d653",
+      "name": "Alu",
+      "color": "#3cb44b",
+      "volumes": [
+        "solid-1"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "b08d3349-21c0-49d4-8974-80bc572a41de",
+      "name": "Fixed",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-0",
+        "face-6"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

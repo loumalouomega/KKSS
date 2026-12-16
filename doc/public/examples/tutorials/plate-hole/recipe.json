@@ -1,0 +1,450 @@
+{
+  "id": "plate-hole",
+  "title": "Plate with a hole (stress concentration)",
+  "problemtype": "structural",
+  "plateHole": {
+    "widthMm": 50,
+    "heightMm": 100,
+    "radiusMm": 10,
+    "arcSegments": 16
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "geometry": "plate-hole.brep",
+  "ops": [
+    {
+      "op": "addPolyline",
+      "points": [
+        [
+          10,
+          0,
+          0
+        ],
+        [
+          50,
+          0,
+          0
+        ],
+        [
+          50,
+          100,
+          0
+        ],
+        [
+          0,
+          100,
+          0
+        ],
+        [
+          0,
+          10,
+          0
+        ],
+        [
+          0.9801714032956077,
+          9.951847266721968,
+          0
+        ],
+        [
+          1.9509032201612833,
+          9.807852804032304,
+          0
+        ],
+        [
+          2.902846772544623,
+          9.56940335732209,
+          0
+        ],
+        [
+          3.8268343236508984,
+          9.238795325112868,
+          0
+        ],
+        [
+          4.713967368259978,
+          8.81921264348355,
+          0
+        ],
+        [
+          5.555702330196023,
+          8.314696123025453,
+          0
+        ],
+        [
+          6.343932841636455,
+          7.730104533627369,
+          0
+        ],
+        [
+          7.0710678118654755,
+          7.071067811865475,
+          0
+        ],
+        [
+          7.73010453362737,
+          6.343932841636455,
+          0
+        ],
+        [
+          8.314696123025453,
+          5.555702330196022,
+          0
+        ],
+        [
+          8.81921264348355,
+          4.713967368259977,
+          0
+        ],
+        [
+          9.238795325112868,
+          3.826834323650898,
+          0
+        ],
+        [
+          9.56940335732209,
+          2.9028467725446228,
+          0
+        ],
+        [
+          9.807852804032304,
+          1.9509032201612824,
+          0
+        ],
+        [
+          9.95184726672197,
+          0.9801714032956071,
+          0
+        ]
+      ],
+      "closed": true
+    },
+    {
+      "op": "addSurfaceFromLines",
+      "edges": [
+        "edge-0",
+        "edge-1",
+        "edge-2",
+        "edge-3",
+        "edge-4",
+        "edge-5",
+        "edge-6",
+        "edge-7",
+        "edge-8",
+        "edge-9",
+        "edge-10",
+        "edge-11",
+        "edge-12",
+        "edge-13",
+        "edge-14",
+        "edge-15",
+        "edge-16",
+        "edge-17",
+        "edge-18",
+        "edge-19"
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 2,
+    "sizeMin": 0.5,
+    "sizeMax": 2
+  },
+  "problem": {
+    "solverType": "static",
+    "analysisType": "linear",
+    "timeStep": 1,
+    "endTime": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Domain",
+      "values": {}
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "SymLeft",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": [
+          true,
+          false,
+          false
+        ]
+      }
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "SymBottom",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": [
+          false,
+          true,
+          false
+        ]
+      }
+    },
+    {
+      "conditionId": "surfacePressure",
+      "smpPath": "Load",
+      "values": {
+        "value": 100000000
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Domain",
+      "lawId": "linear_elastic_plane_stress",
+      "values": {
+        "DENSITY": 7850,
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0.3
+      }
+    }
+  ],
+  "field": "DISPLACEMENT",
+  "parts": [
+    {
+      "name": "Domain",
+      "surfaces": [
+        "face-0"
+      ]
+    },
+    {
+      "name": "SymLeft",
+      "lines": [
+        "edge-3"
+      ]
+    },
+    {
+      "name": "SymBottom",
+      "lines": [
+        "edge-0"
+      ]
+    },
+    {
+      "name": "Load",
+      "lines": [
+        "edge-1"
+      ]
+    },
+    {
+      "name": "Hole",
+      "lines": [
+        "edge-4",
+        "edge-5",
+        "edge-6",
+        "edge-7",
+        "edge-8",
+        "edge-9",
+        "edge-10",
+        "edge-11",
+        "edge-12",
+        "edge-13",
+        "edge-14",
+        "edge-15",
+        "edge-16",
+        "edge-17",
+        "edge-18",
+        "edge-19"
+      ],
+      "meshSize": 0.5
+    }
+  ],
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "structural",
+    "source": "generated/plate-hole/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": 3538,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "StructuralMechanicsApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "1 SubModelPart(s) are not used by any assignment or material: \"Hole\".",
+      "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 0,
+      "info": 2
+    },
+    "findings": [
+      {
+        "severity": "info",
+        "code": "part-unused",
+        "message": "1 SubModelPart(s) are not used by any assignment or material: \"Hole\"."
+      },
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Domain",
+        "lawId": "linear_elastic_plane_stress",
+        "law": "LinearElasticPlaneStress2DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 7850
+          },
+          {
+            "id": "YOUNG_MODULUS",
+            "label": "Young modulus [Pa]",
+            "unit": "Pa",
+            "required": false,
+            "status": "provided",
+            "value": 210000000000
+          },
+          {
+            "id": "POISSON_RATIO",
+            "label": "Poisson ratio",
+            "required": false,
+            "status": "provided",
+            "value": 0.3
+          },
+          {
+            "id": "THICKNESS",
+            "label": "Thickness [m]",
+            "unit": "m",
+            "required": false,
+            "status": "defaulted",
+            "value": 1
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "structural",
+      "values": {
+        "problem": {
+          "solverType": "static",
+          "analysisType": "linear",
+          "elementBase": "SmallDisplacementElement",
+          "schemeType": "bossak",
+          "timeIntegration": "implicit",
+          "explicitScheme": "central_differences",
+          "harmonicType": "modal",
+          "harmonicDamping": false,
+          "harmonicAssembleDamping": false,
+          "startTime": 0,
+          "timeStep": 1,
+          "endTime": 1,
+          "timeStepTable": 0,
+          "convergenceCriterion": "residual_criterion",
+          "residualRelTol": 0.0001,
+          "residualAbsTol": 1e-9,
+          "displacementRelTol": 0.0001,
+          "displacementAbsTol": 1e-9,
+          "maxIteration": 10,
+          "lineSearch": false,
+          "useOldStiffness": false,
+          "rayleighAlpha": 0,
+          "rayleighBeta": 0,
+          "eigenCount": 5,
+          "eigenMaxIteration": 1000,
+          "eigenTolerance": 0.000001,
+          "eigenSolver": "eigen_eigensystem",
+          "eigenShift": 1000000,
+          "eigenModalDecomposition": false,
+          "eigenNormalizeEigenvectors": false,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Domain",
+          "values": {}
+        },
+        {
+          "conditionId": "displacement",
+          "smpPath": "SymLeft",
+          "values": {
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "constrained": [
+              true,
+              false,
+              false
+            ]
+          }
+        },
+        {
+          "conditionId": "displacement",
+          "smpPath": "SymBottom",
+          "values": {
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "constrained": [
+              false,
+              true,
+              false
+            ]
+          }
+        },
+        {
+          "conditionId": "surfacePressure",
+          "smpPath": "Load",
+          "values": {
+            "value": 100000000
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Domain",
+          "lawId": "linear_elastic_plane_stress",
+          "values": {
+            "DENSITY": 7850,
+            "YOUNG_MODULUS": 210000000000,
+            "POISSON_RATIO": 0.3
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "DISPLACEMENT",
+          "REACTION"
+        ]
+      }
+    }
+  }
+}

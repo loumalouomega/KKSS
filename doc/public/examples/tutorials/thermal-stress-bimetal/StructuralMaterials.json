@@ -1,0 +1,38 @@
+{
+    "properties": [
+        {
+            "model_part_name": "Structure.Steel",
+            "properties_id": 1,
+            "Material": {
+                "Variables": {
+                    "DENSITY": 7850.0,
+                    "YOUNG_MODULUS": 210000000000.0,
+                    "POISSON_RATIO": 0.3,
+                    "THERMAL_EXPANSION_COEFFICIENT": 0.000012,
+                    "REFERENCE_TEMPERATURE": 293.15
+                },
+                "Tables": {},
+                "constitutive_law": {
+                    "name": "ThermalElasticIsotropic3D"
+                }
+            }
+        },
+        {
+            "model_part_name": "Structure.Alu",
+            "properties_id": 2,
+            "Material": {
+                "Variables": {
+                    "DENSITY": 2700.0,
+                    "YOUNG_MODULUS": 70000000000.0,
+                    "POISSON_RATIO": 0.33,
+                    "THERMAL_EXPANSION_COEFFICIENT": 0.000023,
+                    "REFERENCE_TEMPERATURE": 293.15
+                },
+                "Tables": {},
+                "constitutive_law": {
+                    "name": "ThermalElasticIsotropic3D"
+                }
+            }
+        }
+    ]
+}

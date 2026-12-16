@@ -48,6 +48,36 @@ export interface ModeSession {
 /** The screens worth restoring. "editor" is deliberately not among them. */
 export type SessionScreen = "home" | Mode;
 
+/** One normal (unmaximised) window rect plus the maximised flag. */
+export interface SessionWindowBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  maximized?: boolean;
+}
+
+/** Dragged panel sizes (CSS px at zoom 1), persisted by the splitters. */
+export interface SessionPanelSizes {
+  terminalHeight?: number;
+  sidebarWidth?: number;
+}
+
+const panelSize = (v: unknown, min: number, max: number): number | undefined =>
+  typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? Math.round(v) : undefined;
+
+/** Panels as stored, or undefined when neither size is usable. Ranges are the
+ *  splitters' own (layoutMetrics clamps again against the live window). */
+export function parsePanelSizes(raw: unknown): SessionPanelSizes | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const terminalHeight = panelSize(r.terminalHeight, 80, 2000);
+  const sidebarWidth = panelSize(r.sidebarWidth, 180, 1200);
+  return terminalHeight === undefined && sidebarWidth === undefined
+    ? undefined
+    : { ...(terminalHeight !== undefined ? { terminalHeight } : {}), ...(sidebarWidth !== undefined ? { sidebarWidth } : {}) };
+}
+
 export interface SessionState {
   version: number;
   cad: ModeSession;
@@ -55,6 +85,15 @@ export interface SessionState {
   screen: SessionScreen;
   terminal: boolean;
   chat: boolean;
+  /** Jobs/Study/Project panel visibility (roadmap items 13, 21). Absent on older stores. */
+  jobs?: boolean;
+  study?: boolean;
+  project?: boolean;
+  /** Window bounds at last save (roadmap item 13). Absent on older stores. */
+  window?: SessionWindowBounds;
+  /** Dragged panel sizes in CSS px at zoom 1 (roadmap item 13 splitters).
+   *  Absent on older stores; clamped against the current window on restore. */
+  panels?: SessionPanelSizes;
 }
 
 export interface ModeSnapshot {
@@ -63,6 +102,38 @@ export interface ModeSnapshot {
   activeFile: string | undefined;
   /** The cloud origin of any open document that is a staged copy, by path. */
   cloud?: Record<string, SessionCloudRef>;
+}
+
+/** Everything modeSnapshotOf needs from the live window, injected. */
+export interface ModeSnapshotSources {
+  tabIds: readonly string[];
+  activeTabId: string | undefined;
+  currentFileOf: (tabId: string) => string | undefined;
+  /** A restored cloud tab still downloading: its placeholder path/ref, only
+   *  while the tab is still blank (the caller stops offering it once the
+   *  user puts another document into the tab). */
+  pendingOf: (tabId: string) => { path: string; ref: SessionCloudRef } | undefined;
+  cloudRefFor: (file: string) => SessionCloudRef | undefined;
+}
+
+/**
+ * One mode's live snapshot (extracted from index.ts's currentSession): each
+ * tab's document in tab order (a pending cloud placeholder keeps its saved
+ * path so quitting mid-download does not lose it), the focused tab's file,
+ * and the cloud origin of every open staged copy — which must ride the
+ * session because eviction deletes the manifest entry with the file.
+ */
+export function modeSnapshotOf(sources: ModeSnapshotSources): ModeSnapshot {
+  const { tabIds, activeTabId, currentFileOf, pendingOf, cloudRefFor } = sources;
+  const fileOf = (tabId: string) => currentFileOf(tabId) ?? pendingOf(tabId)?.path;
+  const files = tabIds.map(fileOf);
+  const refs: Record<string, SessionCloudRef> = {};
+  tabIds.forEach((tabId, k) => {
+    const file = files[k];
+    const ref = file ? (pendingOf(tabId)?.ref ?? cloudRefFor(file)) : undefined;
+    if (file && ref) refs[file] = { provider: ref.provider, accountId: ref.accountId, itemId: ref.itemId, name: ref.name, ...(ref.parentId ? { parentId: ref.parentId } : {}) };
+  });
+  return { files, activeFile: activeTabId ? fileOf(activeTabId) : undefined, cloud: refs };
 }
 
 function captureMode({ files, activeFile, cloud }: ModeSnapshot): ModeSession {
@@ -94,7 +165,13 @@ export function captureSession(input: {
   screen: Screen;
   terminal: boolean;
   chat: boolean;
+  jobs?: boolean;
+  study?: boolean;
+  project?: boolean;
+  window?: SessionWindowBounds;
+  panels?: SessionPanelSizes;
 }): SessionState {
+  const window = parseWindowBounds(input.window);
   return {
     version: SESSION_VERSION,
     cad: captureMode(input.cad),
@@ -106,7 +183,54 @@ export function captureSession(input: {
     screen: input.screen === "cad" || input.screen === "mesh" ? input.screen : "home",
     terminal: input.terminal,
     chat: input.chat,
+    ...(input.jobs !== undefined ? { jobs: input.jobs } : {}),
+    ...(input.study !== undefined ? { study: input.study } : {}),
+    ...(input.project !== undefined ? { project: input.project } : {}),
+    ...(window ? { window } : {}),
+    ...(parsePanelSizes(input.panels) ? { panels: parsePanelSizes(input.panels) } : {}),
   };
+}
+
+/** A stored window rect, or undefined when any field is missing/non-finite or
+ *  the size is below the window's own minimums (720×480, windows.ts). */
+export function parseWindowBounds(raw: unknown): SessionWindowBounds | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const v = raw as Record<string, unknown>;
+  const num = (x: unknown): number | undefined => (typeof x === "number" && Number.isFinite(x) ? x : undefined);
+  const x = num(v.x), y = num(v.y), width = num(v.width), height = num(v.height);
+  if (x === undefined || y === undefined || width === undefined || height === undefined) return undefined;
+  if (width < 720 || height < 480 || width > 10000 || height > 10000) return undefined;
+  return { x: Math.round(x), y: Math.round(y), width: Math.round(width), height: Math.round(height), ...(v.maximized === true ? { maximized: true } : {}) };
+}
+
+export interface WorkArea { x: number; y: number; width: number; height: number }
+
+/**
+ * Where a stored window may reopen: as saved when its centre lands inside a
+ * display's work area (size clamped to that area), otherwise fitted into the
+ * primary work area — a window is never restored off-screen (roadmap item 13).
+ */
+export function resolveWindowBounds(
+  stored: SessionWindowBounds,
+  workAreas: readonly WorkArea[]
+): SessionWindowBounds {
+  const primary = workAreas[0];
+  if (!primary) return stored;
+  const fit = (wa: WorkArea): SessionWindowBounds => {
+    const width = Math.min(stored.width, wa.width);
+    const height = Math.min(stored.height, wa.height);
+    return {
+      ...stored,
+      width,
+      height,
+      x: Math.min(Math.max(stored.x, wa.x), wa.x + wa.width - width),
+      y: Math.min(Math.max(stored.y, wa.y), wa.y + wa.height - height),
+    };
+  };
+  const cx = stored.x + stored.width / 2;
+  const cy = stored.y + stored.height / 2;
+  const host = workAreas.find((wa) => cx >= wa.x && cx < wa.x + wa.width && cy >= wa.y && cy < wa.y + wa.height);
+  return fit(host ?? primary);
 }
 
 const parseMode = (raw: unknown): ModeSession => {
@@ -129,6 +253,8 @@ export function parseSession(raw: unknown): SessionState | undefined {
   const value = raw as Record<string, unknown>;
   if (value.version !== SESSION_VERSION) return undefined;
   const screen = value.screen;
+  const window = parseWindowBounds(value.window);
+  const panels = parsePanelSizes(value.panels);
   return {
     version: SESSION_VERSION,
     cad: parseMode(value.cad),
@@ -136,6 +262,11 @@ export function parseSession(raw: unknown): SessionState | undefined {
     screen: screen === "cad" || screen === "mesh" ? screen : "home",
     terminal: value.terminal === true,
     chat: value.chat === true,
+    ...(value.jobs === true ? { jobs: true } : value.jobs === false ? { jobs: false } : {}),
+    ...(value.study === true ? { study: true } : value.study === false ? { study: false } : {}),
+    ...(value.project === true ? { project: true } : value.project === false ? { project: false } : {}),
+    ...(window ? { window } : {}),
+    ...(panels ? { panels } : {}),
   };
 }
 
@@ -184,6 +315,11 @@ export interface RestorePlan {
   screen: SessionScreen;
   terminal: boolean;
   chat: boolean;
+  jobs?: boolean;
+  study?: boolean;
+  project?: boolean;
+  window?: SessionWindowBounds;
+  panels?: SessionPanelSizes;
   /** Documents dropped for good: gone from disk and not re-fetchable. A pending
    *  cloud slot is *not* counted — it is expected to come back. */
   missing: number;
@@ -213,7 +349,7 @@ export function planRestore(state: SessionState, exists: (fsPath: string) => boo
     (state.screen === "cad" && cad.slots.length === 0) || (state.screen === "mesh" && mesh.slots.length === 0)
       ? "home"
       : state.screen;
-  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, missing };
+  return { cad, mesh, screen, terminal: state.terminal, chat: state.chat, jobs: state.jobs, study: state.study, project: state.project, window: state.window, panels: state.panels, missing };
 }
 
 /** Nothing worth restoring — no documents in either mode. */

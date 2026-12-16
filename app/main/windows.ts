@@ -18,10 +18,13 @@ import { nextRegion } from "../shared/focus";
  * sized to its measured content width; the webview's menubar clears that
  * width through --kkss-tabs-width.
  */
-import { BaseWindow, WebContentsView } from "electron";
+import { BaseWindow, ipcMain, WebContentsView } from "electron";
 import * as path from "path";
 import type { Mode, Screen } from "./ipc";
-import { layoutMetrics } from "./layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects } from "./layoutMetrics";
+import {
+  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab,
+} from "./services/tabRegistry";
 
 export const SHELL_HEIGHT = 40;
 export const TAB_STRIP_HEIGHT = 34;
@@ -43,7 +46,7 @@ export interface Tab {
 }
 
 /** Which of the window's views a crash report is about. */
-export type ViewKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "tab";
+export type ViewKind = "shell" | "tabs" | "home" | "editor" | "terminal" | "chat" | "jobs" | "study" | "project" | "tab";
 
 /** Identifies a view to the crash handler. `mode`/`tabId` are set for "tab". */
 export interface ViewRef {
@@ -72,6 +75,17 @@ export interface MainWindowHooks {
    * the focused surface — need to know when focus moved.
    */
   onFocusChanged?: (ref: ViewRef) => void;
+  /** Ctrl+Tab / Ctrl+Shift+Tab in any view: cycle the active mode's tabs. */
+  onCycleTab?: (dir: 1 | -1) => void;
+  /** A splitter drag or step changed a persisted panel size (roadmap item 13);
+   *  index.ts debounces it into the session save. */
+  onPanelSizesChanged?: (sizes: { terminalHeight: number; sidebarWidth: number }) => void;
+  /** Ctrl/Cmd+1…9 in any view: activate the nth tab of the active mode. */
+  onGoToTab?: (index: number) => void;
+  /** Ctrl+K in a view (roadmap item 12): return true when consumed (the
+   *  command palette opened) — a focused CAD/mesh viewer keeps its own
+   *  Ctrl+K command search, so the hook returns false there. */
+  onPaletteKey?: (view: WebContentsView) => boolean;
 }
 
 export interface MainWindow {
@@ -103,6 +117,13 @@ export interface MainWindow {
   toggleJobs: () => { view: WebContentsView; visible: boolean };
   studyVisible: () => boolean;
   toggleStudy: () => { view: WebContentsView; visible: boolean };
+  projectVisible: () => boolean;
+  toggleProject: () => { view: WebContentsView; visible: boolean };
+  /** Current splitter panel sizes (CSS px at zoom 1), for session capture. */
+  panelSizes: () => { terminalHeight: number; sidebarWidth: number };
+  /** Reset/seed panel sizes (CSS px at zoom 1; undefined fields keep theirs,
+   *  both undefined restores the defaults — View ▸ Reset Layout). */
+  setPanelSizes: (sizes?: { terminalHeight?: number; sidebarWidth?: number }) => void;
   chatVisible: () => boolean;
   /** Shows/hides the chat sidebar, creating its view on first use. */
   toggleChat: () => { view: WebContentsView; visible: boolean };
@@ -125,11 +146,12 @@ export interface MainWindow {
 export function createMainWindow(
   outDir: string,
   initialZoom = DEFAULT_ZOOM,
-  hooks: MainWindowHooks = {}
+  hooks: MainWindowHooks = {},
+  initialBounds?: { x: number; y: number; width: number; height: number; maximized?: boolean },
+  initialPanelSizes?: { terminalHeight?: number; sidebarWidth?: number }
 ): MainWindow {
   const win = new BaseWindow({
-    width: 1360,
-    height: 860,
+    ...(initialBounds ? { x: initialBounds.x, y: initialBounds.y, width: initialBounds.width, height: initialBounds.height } : { width: 1360, height: 860 }),
     minWidth: 720,
     minHeight: 480,
     title: DEFAULT_WINDOW_TITLE,
@@ -137,6 +159,7 @@ export function createMainWindow(
     // Window/taskbar icon (Linux; Windows/macOS use the packaged icon).
     icon: path.join(outDir, "icon.png"),
   });
+  if (initialBounds?.maximized) win.maximize();
 
   const shell = new WebContentsView({
     webPreferences: {
@@ -159,11 +182,9 @@ export function createMainWindow(
       },
     });
 
-  const tabs: Record<Mode, Tab[]> = { cad: [], mesh: [] };
-  const activeTab: Record<Mode, string | undefined> = { cad: undefined, mesh: undefined };
-  let nextTabId = 1;
+  const registry = createTabRegistryState<Tab, Mode>(["cad", "mesh"]);
 
-  const findTab = (mode: Mode, id: string): Tab | undefined => tabs[mode].find((t) => t.id === id);
+  const findTab = (mode: Mode, id: string): Tab | undefined => findTabIn(registry, mode, id);
 
   const home = new WebContentsView({
     webPreferences: {
@@ -212,6 +233,57 @@ export function createMainWindow(
   let jobsShown = false;
   let study: WebContentsView | null = null;
   let studyShown = false;
+  let project: WebContentsView | null = null;
+  let projectShown = false;
+  // Right-hand panels (roadmap item 13): at most two open at once, stacked
+  // top-first when the window is tall enough; the open order decides stack
+  // position and which panel a third opening evicts (the oldest). The four
+  // flags above remain the persisted open state; this order is session-only.
+  type RightPanel = "chat" | "jobs" | "study" | "project";
+  let panelOpenOrder: RightPanel[] = [];
+  const rightPanelFlag = (k: RightPanel): boolean =>
+    k === "chat" ? chatShown : k === "jobs" ? jobsShown : k === "study" ? studyShown : projectShown;
+  const setRightPanelFlag = (k: RightPanel, v: boolean): void => {
+    if (k === "chat") chatShown = v;
+    else if (k === "jobs") jobsShown = v;
+    else if (k === "study") studyShown = v;
+    else projectShown = v;
+  };
+  const rightPanelView = (k: RightPanel): WebContentsView | null =>
+    k === "chat" ? chat : k === "jobs" ? jobs : k === "study" ? study : project;
+  /** Panels actually on screen: the open ones (oldest first), capped at two
+   *  stacked when tall, else just the first. Presentation shows none. */
+  const displayedRightPanels = (heightDip: number, chromeH: number): RightPanel[] => {
+    if (presentation) return [];
+    const open = panelOpenOrder.filter(k => rightPanelFlag(k));
+    if (open.length === 0) return [];
+    return open.length > 1 && sidebarCanStack(heightDip, chromeH, currentZoom) ? open.slice(0, 2) : open.slice(0, 1);
+  };
+  /** Toggle one right panel's open flag under the stacking rules; returns its
+   *  new flag. Opening a second panel stacks it below the first when the
+   *  window is tall, replaces it when short, and evicts the oldest of a
+   *  full stack. */
+  const toggleRightPanelFlag = (k: RightPanel): boolean => {
+    if (rightPanelFlag(k)) {
+      setRightPanelFlag(k, false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== k);
+      return false;
+    }
+    const { height } = win.getContentBounds();
+    const chromeH = Math.round(SHELL_HEIGHT * currentZoom);
+    const others = panelOpenOrder.filter(o => rightPanelFlag(o));
+    if (others.length === 1 && !sidebarCanStack(height, chromeH, currentZoom)) {
+      setRightPanelFlag(others[0], false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== others[0]);
+    } else if (others.length >= 2) {
+      const evict = others[0];
+      setRightPanelFlag(evict, false);
+      panelOpenOrder = panelOpenOrder.filter(o => o !== evict);
+    }
+    setRightPanelFlag(k, true);
+    panelOpenOrder = [...panelOpenOrder.filter(o => o !== k), k];
+    return true;
+  };
   // Presentation mode hides the shell bar, tab strip and every panel (they keep
   // their state — only visibility and bounds change). Never persisted.
   let presentation = false;
@@ -219,12 +291,39 @@ export function createMainWindow(
   // chrome (shell bar, tab strip, terminal, chat) must scale in lockstep or it
   // would clip.
   let currentZoom = clampZoom(initialZoom);
+  // Dragged panel sizes (roadmap item 13), CSS px at zoom 1; layoutMetrics
+  // clamps them against the live window on every layout.
+  let terminalHeightCss = initialPanelSizes?.terminalHeight ?? TERMINAL_HEIGHT;
+  let sidebarWidthCss = initialPanelSizes?.sidebarWidth ?? CHAT_WIDTH;
   // Last measured tab-strip content width (CSS px, i.e. zoomed units — the
   // same units the webview menubar clearance uses). Bounds are DIP, so layout
   // divides by the zoom; the strip never takes more than half the window.
   let tabsWidthCss = 0;
   const tabsVisible = (): boolean =>
     !presentation && (currentScreen === "cad" || currentScreen === "mesh");
+
+  // Panel splitters (roadmap item 13): thin overlay views on the terminal's
+  // top edge and the sidebar's left edge — own views because the neighbours
+  // are separate views, so no element inside either could sit on the seam.
+  // Stateless (drag state lives below), hence no wireView; the one behaviour
+  // they borrow from it is the zoom re-assertion on did-finish-load.
+  const makeSplitter = (which: "terminal" | "sidebar") => {
+    const view = new WebContentsView({
+      webPreferences: {
+        preload: path.join(outDir, "preload", "splitterPreload.js"),
+        additionalArguments: [`--kkss-splitter=${which}`],
+        contextIsolation: true, nodeIntegration: false, sandbox: true,
+      },
+    });
+    view.webContents.on("did-finish-load", () => view.webContents.setZoomFactor(currentZoom));
+    view.webContents.setZoomFactor(currentZoom);
+    void view.webContents.loadURL("kkss://app/renderer/splitter/index.html");
+    return view;
+  };
+  const terminalSplitter = makeSplitter("terminal");
+  const sidebarSplitter = makeSplitter("sidebar");
+  win.contentView.addChildView(terminalSplitter);
+  win.contentView.addChildView(sidebarSplitter);
 
   const layout = () => {
     const { width, height } = win.getContentBounds();
@@ -234,8 +333,8 @@ export function createMainWindow(
     const m = layoutMetrics({
       width, height, zoom: currentZoom,
       shellHeight: SHELL_HEIGHT,
-      terminalHeight: TERMINAL_HEIGHT, sidebarWidth: CHAT_WIDTH,
-      terminalShown, sidebarShown: chatShown || jobsShown || studyShown,
+      terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss,
+      terminalShown, sidebarShown: chatShown || jobsShown || studyShown || projectShown,
       presentation,
     });
     shell.setBounds(m.shell);
@@ -246,18 +345,69 @@ export function createMainWindow(
     tabStrip.setVisible(tabsVisible());
     // Only the focused tab of each mode ever needs real bounds — every other
     // tab (same mode or the other one) is hidden via setVisible(false).
-    const activeCad = activeTab.cad ? findTab("cad", activeTab.cad) : undefined;
-    const activeMesh = activeTab.mesh ? findTab("mesh", activeTab.mesh) : undefined;
+    const activeCad = registry.active.cad ? findTab("cad", registry.active.cad) : undefined;
+    const activeMesh = registry.active.mesh ? findTab("mesh", registry.active.mesh) : undefined;
     activeCad?.view.setBounds(m.body);
     activeMesh?.view.setBounds(m.body);
     editor.setBounds(m.body);
     terminal?.setBounds(m.terminal);
-    chat?.setBounds(m.sidebarRect);
-    jobs?.setBounds(m.sidebarRect);
-    study?.setBounds(m.sidebarRect);
+    // Right panels: stacked when tall enough (layoutMetrics' split), else
+    // only the first open panel on screen; hidden ones keep full-rect bounds.
+    const displayed = displayedRightPanels(height, m.chromeH);
+    const stackedRects = stackedPanelRects(m.sidebarRect, displayed.length);
+    for (const kind of ["chat", "jobs", "study", "project"] as RightPanel[]) {
+      const view = rightPanelView(kind);
+      if (!view) continue;
+      const idx = displayed.indexOf(kind);
+      view.setBounds(idx >= 0 ? stackedRects[idx] : m.sidebarRect);
+      view.setVisible(idx >= 0);
+    }
     home.setBounds(m.home);
+    // Splitters ride the seams and must stay above the views on both sides,
+    // so they are re-raised here (views created lazily after them would
+    // otherwise cover their 6px hit area).
+    const showTerminalSplitter = terminalShown && !presentation;
+    terminalSplitter.setVisible(showTerminalSplitter);
+    if (showTerminalSplitter) {
+      terminalSplitter.setBounds({ x: 0, y: Math.max(m.chromeH, m.terminal.y - 3), width: m.bodyWidth, height: 6 });
+      win.contentView.addChildView(terminalSplitter);
+    }
+    const showSidebarSplitter = m.sidebar > 0;
+    sidebarSplitter.setVisible(showSidebarSplitter);
+    if (showSidebarSplitter) {
+      sidebarSplitter.setBounds({ x: Math.max(0, m.bodyWidth - 3), y: m.chromeH, width: 6, height: Math.max(0, height - m.chromeH) });
+      win.contentView.addChildView(sidebarSplitter);
+    }
   };
   win.on("resize", layout);
+
+  // Splitter drags/steps (sender-guarded per view; numbers clamped here, the
+  // sizes themselves clamped by layoutMetrics' helpers against the window).
+  const applyPanelSize = (which: "terminal" | "sidebar", nextCss: number): void => {
+    const { width, height } = win.getContentBounds();
+    if (which === "terminal") {
+      terminalHeightCss = clampTerminalHeight(nextCss, currentZoom, height, Math.round(SHELL_HEIGHT * currentZoom));
+    } else {
+      sidebarWidthCss = clampSidebarWidth(nextCss, currentZoom, width);
+    }
+    layout();
+    hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+  };
+  ipcMain.on("splitter:toHost", (event, raw) => {
+    const msg = (raw ?? {}) as { which?: unknown; kind?: unknown; dx?: unknown; dy?: unknown; delta?: unknown };
+    const which = msg.which === "terminal" || msg.which === "sidebar" ? msg.which : undefined;
+    const view = which === "terminal" ? terminalSplitter : which === "sidebar" ? sidebarSplitter : undefined;
+    if (!which || !view || event.sender !== view.webContents) return;
+    const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? Math.max(-2000, Math.min(2000, v)) : 0);
+    if (msg.kind === "drag") {
+      if (which === "terminal") applyPanelSize("terminal", terminalHeightCss - num(msg.dy));
+      else applyPanelSize("sidebar", sidebarWidthCss - num(msg.dx));
+    } else if (msg.kind === "step") {
+      applyPanelSize(which, (which === "terminal" ? terminalHeightCss : sidebarWidthCss) + num(msg.delta));
+    } else if (msg.kind === "end") {
+      hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+    }
+  });
 
   // Views we are tearing down ourselves (closeTab) still emit a gone/failed
   // event — not a crash, and nothing to recover.
@@ -281,11 +431,11 @@ export function createMainWindow(
   const origins = new Map<WebContentsView, WebContentsView>();
   const regions = (): WebContentsView[] => {
     if (currentScreen === "home") return [home];
-    const content = currentScreen === "editor" ? editor : tabs[currentMode].find(t => t.id === activeTab[currentMode])?.view;
+    const content = currentScreen === "editor" ? editor : registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
     if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
-    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, chatShown ? chat : jobsShown ? jobs : studyShown ? study : null]
+    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, ...displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).map(k => rightPanelView(k))]
       .filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
   };
   const focused = () => regions().find(v => v.webContents.isFocused());
@@ -318,6 +468,26 @@ export function createMainWindow(
       if (input.type === "keyDown" && input.key === "F6" && !input.control && !input.alt && !input.meta) {
         event.preventDefault();
         focus(nextRegion(regions(), view, input.shift));
+        return;
+      }
+      // Tab cycling (roadmap item 14): Ctrl+Tab everywhere (Cmd+Tab is the
+      // OS switcher on macOS); Ctrl/Cmd+1…9 jumps by position. Reported,
+      // never acted on here — index.ts owns the tab registry.
+      if (input.type === "keyDown" && input.control && !input.alt && !input.meta && input.key === "Tab") {
+        event.preventDefault();
+        hooks.onCycleTab?.(input.shift ? -1 : 1);
+        return;
+      }
+      const digitMod = process.platform === "darwin" ? input.meta : input.control;
+      if (input.type === "keyDown" && digitMod && !input.alt && /^[1-9]$/.test(input.key)) {
+        event.preventDefault();
+        hooks.onGoToTab?.(Number(input.key) - 1);
+        return;
+      }
+      // Ctrl+K opens the command palette except in a focused viewer tab,
+      // whose own command search owns the chord there (roadmap item 12).
+      if (input.type === "keyDown" && input.control && !input.alt && !input.meta && input.key.toLowerCase() === "k") {
+        if (hooks.onPaletteKey?.(view)) event.preventDefault();
       }
     });
     const report = (reason: string) => {
@@ -360,15 +530,14 @@ export function createMainWindow(
 
   const applyTabVisibility = () => {
     for (const mode of ["cad", "mesh"] as const) {
-      const active = activeTab[mode];
-      for (const t of tabs[mode]) t.view.setVisible(currentScreen === mode && t.id === active);
+      const active = registry.active[mode];
+      for (const t of registry.tabs[mode]) t.view.setVisible(isTabVisible(currentScreen, mode, t.id, active));
     }
   };
 
   const openTab = (mode: Mode): Tab => {
     const view = makeView(mode);
-    const tab: Tab = { id: `${mode}-${nextTabId++}`, view };
-    tabs[mode].push(tab);
+    const tab = mintTab(registry, mode, (id) => ({ id, view }));
     win.contentView.addChildView(view);
     // Keep the overlay tab strip above the mode views (child order is
     // back-to-front) and the home screen above everything.
@@ -381,23 +550,21 @@ export function createMainWindow(
   };
 
   const closeTab = (mode: Mode, tabId: string): void => {
-    const idx = tabs[mode].findIndex((t) => t.id === tabId);
-    if (idx < 0) return;
-    const [tab] = tabs[mode].splice(idx, 1);
+    const closed = closeTabFromRegistry(registry, mode, tabId);
+    if (!closed) return;
+    const { tab, wasActive } = closed;
     const hadFocus = tab.view.webContents.isFocused();
     closing.add(tab.view);
     win.contentView.removeChildView(tab.view);
     tab.view.webContents.close();
-    if (activeTab[mode] === tabId) {
-      activeTab[mode] = undefined;
+    if (wasActive) {
       applyTabVisibility();
     }
     if (hadFocus) focus(shell);
   };
 
   const setActiveTab = (mode: Mode, tabId: string): void => {
-    if (!findTab(mode, tabId)) return;
-    activeTab[mode] = tabId;
+    if (!activateTab(registry, mode, tabId)) return;
     applyTabVisibility();
     layout();
   };
@@ -415,11 +582,9 @@ export function createMainWindow(
     presentation = on;
     shell.setVisible(!on);
     terminal?.setVisible(terminalShown && !on);
-    chat?.setVisible(chatShown && !on);
-    jobs?.setVisible(jobsShown && !on);
-    study?.setVisible(studyShown && !on);
+    // Right panels: layout() below hides/shows them from the stack state.
     layout();
-    focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
+    focus(currentScreen === "home" ? home : currentScreen === "editor" ? editor : findTab(currentMode, registry.active[currentMode] ?? "")?.view ?? shell);
     return presentation;
   };
 
@@ -464,12 +629,10 @@ export function createMainWindow(
       wireView(chat, { kind: "chat" });
       void chat.webContents.loadURL("kkss://app/renderer/chat/index.html");
     }
-    chatShown = !chatShown;
-    if (chatShown) { jobsShown = false; jobs?.setVisible(false); studyShown = false; study?.setVisible(false); }
-    chat.setVisible(chatShown);
+    const shownNow = toggleRightPanelFlag("chat");
     layout();
-    panelFocus(chat, chatShown, origin);
-    return { view: chat, visible: chatShown };
+    panelFocus(chat, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("chat"), origin);
+    return { view: chat, visible: shownNow };
   };
 
   const toggleJobs = () => {
@@ -484,12 +647,10 @@ export function createMainWindow(
       wireView(jobs, { kind: "jobs" });
       void jobs.webContents.loadURL("kkss://app/renderer/jobs/index.html");
     }
-    jobsShown = !jobsShown;
-    if (jobsShown) { chatShown = false; chat?.setVisible(false); studyShown = false; study?.setVisible(false); }
-    jobs.setVisible(jobsShown);
+    const shownNow = toggleRightPanelFlag("jobs");
     layout();
-    panelFocus(jobs, jobsShown, origin);
-    return { view: jobs, visible: jobsShown };
+    panelFocus(jobs, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("jobs"), origin);
+    return { view: jobs, visible: shownNow };
   };
 
   const toggleStudy = () => {
@@ -505,12 +666,29 @@ export function createMainWindow(
       wireView(study, { kind: "study" });
       void study.webContents.loadURL("kkss://app/renderer/study/index.html");
     }
-    studyShown = !studyShown;
-    if (studyShown) { chatShown = false; chat?.setVisible(false); jobsShown = false; jobs?.setVisible(false); }
-    study.setVisible(studyShown);
+    const shownNow = toggleRightPanelFlag("study");
     layout();
-    panelFocus(study, studyShown, origin);
-    return { view: study, visible: studyShown };
+    panelFocus(study, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("study"), origin);
+    return { view: study, visible: shownNow };
+  };
+
+  const toggleProject = () => {
+    setPresentation(false); // opening a panel while presenting ends the presentation
+    const origin = focused();
+    if (!project) {
+      project = new WebContentsView({ webPreferences: {
+        preload: path.join(outDir, "preload", "projectPreload.js"),
+        contextIsolation: true, nodeIntegration: false, sandbox: true,
+      } });
+      win.contentView.addChildView(project);
+      win.contentView.addChildView(home); // keep the home screen topmost
+      wireView(project, { kind: "project" });
+      void project.webContents.loadURL("kkss://app/renderer/project/index.html");
+    }
+    const shownNow = toggleRightPanelFlag("project");
+    layout();
+    panelFocus(project, shownNow && displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).includes("project"), origin);
+    return { view: project, visible: shownNow };
   };
 
   const setScreen = (screen: Screen) => {
@@ -523,7 +701,7 @@ export function createMainWindow(
     // The overlay tab strip is only visible on cad/mesh screens (see
     // layout()), so switching to/from them must re-run it.
     layout();
-    if (changed || !focused()) focus(screen === "home" ? home : screen === "editor" ? editor : findTab(currentMode, activeTab[currentMode] ?? "")?.view ?? shell);
+    if (changed || !focused()) focus(screen === "home" ? home : screen === "editor" ? editor : findTab(currentMode, registry.active[currentMode] ?? "")?.view ?? shell);
   };
   setScreen("home");
 
@@ -535,7 +713,7 @@ export function createMainWindow(
           : undefined
         : kind === "tabs"
           ? tabStrip
-          : { shell, home, editor, terminal, chat, jobs, study }[kind];
+          : { shell, home, editor, terminal, chat, jobs, study, project }[kind];
     if (view && !view.webContents.isDestroyed()) view.webContents.reload();
   };
 
@@ -546,12 +724,15 @@ export function createMainWindow(
       tabStrip,
       home,
       editor,
-      ...tabs.cad.map((t) => t.view),
-      ...tabs.mesh.map((t) => t.view),
+      ...registry.tabs.cad.map((t) => t.view),
+      ...registry.tabs.mesh.map((t) => t.view),
       terminal,
       chat,
       jobs,
       study,
+      project,
+      terminalSplitter,
+      sidebarSplitter,
     ];
     for (const v of live) if (v) v.webContents.setZoomFactor(currentZoom);
     layout();
@@ -578,8 +759,8 @@ export function createMainWindow(
     tabStrip,
     home,
     editor,
-    tabs: (mode) => tabs[mode],
-    activeTabId: (mode) => activeTab[mode],
+    tabs: (mode) => registry.tabs[mode],
+    activeTabId: (mode) => registry.active[mode],
     openTab,
     closeTab,
     setActiveTab,
@@ -592,6 +773,20 @@ export function createMainWindow(
     toggleJobs,
     studyVisible: () => studyShown,
     toggleStudy,
+    projectVisible: () => projectShown,
+    toggleProject,
+    panelSizes: () => ({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss }),
+    setPanelSizes: (sizes) => {
+      if (sizes?.terminalHeight === undefined && sizes?.sidebarWidth === undefined) {
+        terminalHeightCss = TERMINAL_HEIGHT;
+        sidebarWidthCss = CHAT_WIDTH;
+      } else {
+        if (sizes.terminalHeight !== undefined) terminalHeightCss = sizes.terminalHeight;
+        if (sizes.sidebarWidth !== undefined) sidebarWidthCss = sizes.sidebarWidth;
+      }
+      layout();
+      hooks.onPanelSizesChanged?.({ terminalHeight: terminalHeightCss, sidebarWidth: sidebarWidthCss });
+    },
     chatVisible: () => chatShown,
     toggleChat,
     reloadView,

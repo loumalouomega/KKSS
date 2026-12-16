@@ -1,0 +1,273 @@
+{
+  "id": "shake-table",
+  "title": "Shake-table sweep of a cantilever",
+  "problemtype": "structural",
+  "source": "cad/examples/STP/block.stp",
+  "geometry": "cantilever-shake.stp",
+  "ops": [
+    {
+      "op": "scale",
+      "targets": [
+        "solid-0"
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "factors": [
+        6,
+        1,
+        1
+      ]
+    }
+  ],
+  "parts": [
+    {
+      "name": "Solid",
+      "volumes": [
+        "solid-0"
+      ]
+    },
+    {
+      "name": "Support",
+      "surfaces": [
+        "face-3"
+      ]
+    }
+  ],
+  "options": {
+    "dimension": 3,
+    "sizeMin": 0.8,
+    "sizeMax": 0.8
+  },
+  "shakeTable": {
+    "frequencyMinHz": 1070,
+    "frequencyMaxHz": 16049,
+    "frequencyPoints": 30,
+    "fLateralHz": 10699.367870276254,
+    "fVerticalHz": 12831.106651663093,
+    "lengthMm": 18,
+    "widthMm": 4,
+    "heightMm": 5,
+    "amplitudeG": 1
+  },
+  "problem": {
+    "solverType": "harmonic_analysis",
+    "harmonicType": "modal",
+    "harmonicDamping": false,
+    "rayleighAlpha": 0,
+    "rayleighBeta": 4.961e-7,
+    "echoLevel": 1
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Solid",
+      "values": {}
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "Support",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": true
+      }
+    },
+    {
+      "conditionId": "baseExcitation",
+      "smpPath": "Support",
+      "values": {
+        "axis": "z",
+        "amplitude": 1,
+        "amplitudeUnit": "g",
+        "frequencyMin": 1070,
+        "frequencyMax": 16049,
+        "frequencyPoints": 30,
+        "density": 7850
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Solid",
+      "lawId": "linear_elastic_3d",
+      "values": {
+        "DENSITY": 7850,
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0.3
+      }
+    }
+  ],
+  "field": "DISPLACEMENT",
+  "timeout": 900000,
+  "exportUnit": "m",
+  "preflight": {
+    "ok": true,
+    "problemtype": "structural",
+    "source": "generated/shake-table/mesh.kratoscase.json",
+    "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": 3144,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
+    "applications": [
+      "StructuralMechanicsApplication"
+    ],
+    "issues": [],
+    "advisories": [
+      "Modal harmonic analysis composes an eigen_value pre-stage (\"eigen\", 20 mass-normalized eigenvalues) on the shared model part, so the modal strategy receives its eigenmodes.",
+      "Linear solver: automatic (about 3,144 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
+    "counts": {
+      "error": 0,
+      "warning": 1,
+      "info": 1
+    },
+    "findings": [
+      {
+        "severity": "warning",
+        "code": "generate-warning",
+        "message": "Modal harmonic analysis composes an eigen_value pre-stage (\"eigen\", 20 mass-normalized eigenvalues) on the shared model part, so the modal strategy receives its eigenmodes."
+      },
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic (about 3,144 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Solid",
+        "lawId": "linear_elastic_3d",
+        "law": "LinearElastic3DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 7850
+          },
+          {
+            "id": "YOUNG_MODULUS",
+            "label": "Young modulus [Pa]",
+            "unit": "Pa",
+            "required": false,
+            "status": "provided",
+            "value": 210000000000
+          },
+          {
+            "id": "POISSON_RATIO",
+            "label": "Poisson ratio",
+            "required": false,
+            "status": "provided",
+            "value": 0.3
+          }
+        ]
+      }
+    ],
+    "state": {
+      "version": 1,
+      "problemtypeId": "structural",
+      "values": {
+        "problem": {
+          "solverType": "harmonic_analysis",
+          "analysisType": "linear",
+          "elementBase": "SmallDisplacementElement",
+          "schemeType": "bossak",
+          "timeIntegration": "implicit",
+          "explicitScheme": "central_differences",
+          "harmonicType": "modal",
+          "harmonicDamping": false,
+          "harmonicAssembleDamping": false,
+          "startTime": 0,
+          "timeStep": 0.1,
+          "endTime": 1,
+          "timeStepTable": 0,
+          "convergenceCriterion": "residual_criterion",
+          "residualRelTol": 0.0001,
+          "residualAbsTol": 1e-9,
+          "displacementRelTol": 0.0001,
+          "displacementAbsTol": 1e-9,
+          "maxIteration": 10,
+          "lineSearch": false,
+          "useOldStiffness": false,
+          "rayleighAlpha": 0,
+          "rayleighBeta": 4.961e-7,
+          "eigenCount": 5,
+          "eigenMaxIteration": 1000,
+          "eigenTolerance": 0.000001,
+          "eigenSolver": "eigen_eigensystem",
+          "eigenShift": 1000000,
+          "eigenModalDecomposition": false,
+          "eigenNormalizeEigenvectors": false,
+          "linearSolver": "automatic",
+          "linearMaxIteration": 200,
+          "linearTolerance": 1e-7,
+          "preconditioner": "none",
+          "echoLevel": 1
+        }
+      },
+      "assignments": [
+        {
+          "conditionId": "parts",
+          "smpPath": "Solid",
+          "values": {}
+        },
+        {
+          "conditionId": "displacement",
+          "smpPath": "Support",
+          "values": {
+            "value": [
+              0,
+              0,
+              0
+            ],
+            "constrained": true
+          }
+        },
+        {
+          "conditionId": "baseExcitation",
+          "smpPath": "Support",
+          "values": {
+            "axis": "z",
+            "amplitude": 1,
+            "amplitudeUnit": "g",
+            "frequencyMin": 1070,
+            "frequencyMax": 16049,
+            "frequencyPoints": 30,
+            "density": 7850
+          }
+        }
+      ],
+      "materials": [
+        {
+          "smpPath": "Solid",
+          "lawId": "linear_elastic_3d",
+          "values": {
+            "DENSITY": 7850,
+            "YOUNG_MODULUS": 210000000000,
+            "POISSON_RATIO": 0.3
+          }
+        }
+      ],
+      "output": {
+        "format": "ascii",
+        "controlType": "step",
+        "interval": 1,
+        "nodalVariables": [
+          "DISPLACEMENT",
+          "REACTION"
+        ]
+      }
+    }
+  }
+}

@@ -43,3 +43,33 @@ export function showArgs(row: FindingRow, studyId: string | undefined, runId: st
   if (!row.stage || !studyId) return undefined;
   return { studyId, stage: row.stage, ...(row.stage === "results" && runId ? { runId } : {}) };
 }
+
+export type VerdictStatus = "pass" | "marginal" | "fail" | "not-assessed";
+
+export interface VerdictRow {
+  label: string;
+  status: VerdictStatus;
+  detail: string;
+  /** Set when the fact quantity exists to Show on the model. */
+  stage?: "results";
+}
+
+const VERDICT_STATUSES: readonly string[] = ["pass", "marginal", "fail", "not-assessed"];
+
+/** Rows for `review.verdicts`; malformed entries are dropped, never guessed. */
+export function verdictRows(value: unknown): VerdictRow[] | undefined {
+  const verdicts = (value as { verdicts?: unknown } | null | undefined)?.verdicts;
+  if (!Array.isArray(verdicts)) return undefined;
+  const rows: VerdictRow[] = [];
+  for (const v of verdicts) {
+    if (!v || typeof v !== "object") continue;
+    const { label, status, detail, target } = v as Record<string, unknown>;
+    if (typeof label !== "string" || typeof detail !== "string" || typeof status !== "string" || !VERDICT_STATUSES.includes(status)) continue;
+    rows.push({
+      label, detail,
+      status: status as VerdictStatus,
+      ...(target === "results" ? { stage: "results" as const } : {}),
+    });
+  }
+  return rows;
+}

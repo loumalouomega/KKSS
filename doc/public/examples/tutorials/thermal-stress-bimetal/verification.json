@@ -1,0 +1,50 @@
+{
+  "case": "thermal-stress-bimetal",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1362,
+  "elements": 3811,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "checks": {
+    "bimetal_tip_deflection_relative_error": {
+      "measured": 0.20916856157768193,
+      "maximum": 0.3,
+      "reason": "Timoshenko bimetal curvature assumes perfect bonding and plane sections; the clamped end restrains curvature over about one strip thickness and shear deformation softens the strip, together measured at about 20 % here — 30 % still separates the right sign, layer order and expansion mismatch from any of those wrong."
+    },
+    "bimetal_tip_downward_m": {
+      "measured": 0.0007528106961904762,
+      "minimum": 0.0002,
+      "reason": "The aluminium layer on top expands more, so the strip must curl downward; an upward tip means the layers or the sign of the mismatch are swapped."
+    },
+    "bimetal_tip_deflection_m": -0.0007528106961904762,
+    "bimetal_expected_deflection_m": -0.0009519230769230773
+  },
+  "files": {
+    "bimetal.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
+    "bimetal.brep.edits.json": "673c8c64ed36a226e588a3b791993858ff14e353b44517a0bbbfcbe88f7f8a89",
+    "bimetal.brep.mesh.json": "bf034adb88f4764bb25fc467db4a875ed9f6c1cc329cf544fb599a5daf1ca033",
+    "bimetal.brep.parts.json": "e73daba73f48586e0a538d6d6d69de1bc7da2b221ccd259f21e2d31311eafdea",
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "7a89983e1a4bf5ab591fb6181b336c92215c5746b37469eab174b59083edd7ca",
+    "mesh_case.mdpa": "afdf708c116462b7553bf65fd5894b1a05abf83ea86fcc76b84ac7d2571a85a1",
+    "mesh.kratoscase.json": "b9a54bacb761dbf1b36ca0c8f69324a817aa06fdae22e033fd09114f77e90943",
+    "mesh.mdpa": "3f391b3d80968aa118d89b0dc48f423cfc335b3119a82180fb2f6cddbc1f6b9b",
+    "ProjectParameters.json": "250443fafec281bf10157e654cea034f11ecb34785982aea1cd569dc356c6211",
+    "recipe.json": "278f9b24e10480729e66237c188c9fa59b81decf0838b77a4f8fd6799c3c3688",
+    "StructuralMaterials.json": "dc6e7dab0793aa85c374e53455333498dff9a8c005add9857e5cb3d6674a5476"
+  },
+  "source": "cad/examples/BREP/blank.brep",
+  "revisions": {
+    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
+    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+  }
+}

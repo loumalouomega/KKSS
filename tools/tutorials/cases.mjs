@@ -23,6 +23,19 @@ const mokRamp = [
 const mokFluid = [[0, 0], [500, 0], [500, 250], [505, 250], ...mokRamp, [1750, 300], [1750, 500], [0, 500]];
 const mokPoints = mokFluid.map(([x, y]) => [x, y, 0]);
 
+// Quarter plate with a corner hole (item 44): outline from (R, 0) along the
+// bottom symmetry edge to (W/2, 0), up the loaded edge, across the free top,
+// down the left symmetry edge to (0, R), then the quarter arc back to (R, 0).
+const plateHolePoints = (() => {
+  const R = 10, W = 50, H = 100, arcSegments = 16;
+  const pts = [[R, 0, 0], [W, 0, 0], [W, H, 0], [0, H, 0], [0, R, 0]];
+  for (let i = 1; i < arcSegments; i++) {
+    const a = Math.PI / 2 - (i / arcSegments) * Math.PI / 2;
+    pts.push([R * Math.cos(a), R * Math.sin(a), 0]);
+  }
+  return pts;
+})();
+
 export const cases = [
   {
     id: 'structural', title: 'Structural cantilever', problemtype: 'structural',
@@ -56,6 +69,252 @@ export const cases = [
     problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
     assignments: [assignment('parts', 'Domain'), assignment('temperature', 'Cold', { value: 300 }), assignment('temperature', 'Hot', { value: 400 })],
     materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
+    // Item 43 (b): the same bar with a convective instead of a fixed-temperature
+    // end. Exact solution: series resistances L/(kA) + 1/(hA) (verify.py).
+    id: 'thermal-convective', title: 'Heat conduction with a convective end', problemtype: 'convectionDiffusion',
+    source: 'cad/examples/STP/block.stp', geometry: 'convective-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ConvectiveEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('temperature', 'HotEnd', { value: 400 }),
+      assignment('thermalFace', 'ConvectiveEnd', { ambientTemperature: 300, addConvection: true, convectionCoefficient: 50, addRadiation: false }),
+    ],
+    materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
+    // Item 43 (c): both ends fixed, uniform volumetric generation. Exact
+    // solution: the parabola T0 + q/(2k) (x-xmin)(xmax-x), peak T0 + qL²/(8k).
+    id: 'thermal-generation', title: 'Uniform heat generation between fixed ends', problemtype: 'convectionDiffusion',
+    source: 'cad/examples/STP/block.stp', geometry: 'generation-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ColdEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('temperature', 'ColdEnd', { value: 300 }),
+      assignment('temperature', 'HotEnd', { value: 300 }),
+      assignment('heatFlux', 'Domain', { value: 800000 }),
+    ],
+    materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
+  },
+  {
+    // Natural convection in a 50 x 50 mm cavity (roadmap item *Natural
+    // convection from a heated vertical plate*): hot left wall (350 K), cold
+    // right wall (293.15 K), adiabatic top/bottom, air properties, gravity
+    // -y. Checked in verify.py against the MacGregor-Emery vertical-cavity
+    // correlation (hot-wall Nusselt number) with a hot/cold wall heat
+    // balance. Ra ~ 8e5 at film properties (laminar boundary layers).
+    id: 'buoyancy-cavity', title: 'Natural convection in a cavity', problemtype: 'buoyancy',
+    cavity: { widthMm: 50, heightMm: 50 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'cavity.brep',
+    ops: [{ op: 'addRectangleProfile', center: [25, 25, 0], normal: [0, 0, 1], up: [1, 0, 0], width: 50, height: 50 }],
+    options: { dimension: 2, sizeMin: 1, sizeMax: 2.5 },
+    problem: { timeStep: 0.25, endTime: 150, echoLevel: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('noSlip', 'Hot'), assignment('noSlip', 'Cold'), assignment('noSlip', 'Walls'),
+      assignment('t_temperature', 'Hot', { value: 350 }),
+      assignment('t_temperature', 'Cold', { value: 293.15 }),
+      assignment('t_initialTemperature', 'Domain', { value: 293.15 }),
+      assignment('pressureConstraints', 'Datum', { value: 0 }),
+    ],
+    materials: [material('Domain', 'newtonian_2d', { DENSITY: 1.225, DYNAMIC_VISCOSITY: 0.000018, CONDUCTIVITY: 0.024, SPECIFIC_HEAT: 1006 })],
+    field: 'TEMPERATURE', timeout: 1200000,
+  },
+  {
+    // Conjugate heat transfer: air forced through a duct over a heated
+    // aluminium slab (roadmap item *Heatsink in a duct*). Gravity is off
+    // (forced convection): with the Boussinesq force on, the heated-channel
+    // circulation makes the fluid Newton iteration diverge within ~20 steps
+    // on the pinned runtime and the coupling explodes; with it off the
+    // coupled solve converges every step (verified in verify.py by counting
+    // the solver's own convergence lines). The mesh resolves the solid
+    // (25 mm on a 100 mm slab); coarser interface meshes undershoot at the
+    // interface and the mortar redistribution amplifies it.
+    id: 'conjugate-channel', title: 'Heated channel (conjugate heat transfer)', problemtype: 'conjugateHeatTransfer',
+    cht: { widthMm: 1000, fluidHeightMm: 300, solidHeightMm: 100 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'channel.brep',
+    ops: [
+      { op: 'addBox', center: [500, 150, 50], size: [1000, 300, 100] },
+      { op: 'addBox', center: [500, -50, 50], size: [1000, 100, 100] },
+    ],
+    options: { dimension: 3, sizeMin: 25, sizeMax: 25 },
+    values: { problem: { gravityVector: [0, 0, 0], timeStep: 0.02, endTime: 60, echoLevel: 1 } },
+    assignments: [
+      assignment('parts', 'Fluid'),
+      assignment('inlet', 'Inlet', { modulus: 0.1, direction: 'x' }),
+      assignment('outlet', 'Outlet', { value: 0 }),
+      assignment('slip', 'Walls'),
+      assignment('fluidThermalInterface', 'Interface'),
+      assignment('t_temperature', 'Inlet', { value: 300 }),
+      assignment('initialTemperature', 'Fluid', { value: 300 }),
+      assignment('t_initialTemperature', 'Fluid', { value: 300 }),
+      assignment('s_parts', 'Solid'),
+      assignment('solidThermalInterface', 'Interface'),
+      assignment('s_temperature', 'Base', { value: 350 }),
+      assignment('s_initialTemperature', 'Solid', { value: 300 }),
+    ],
+    materials: [
+      material('Fluid', 'newtonian_3d', { DENSITY: 1.2, DYNAMIC_VISCOSITY: 0.000018, CONDUCTIVITY: 0.026, SPECIFIC_HEAT: 1005 }),
+      material('Solid', 'solid_thermal', { DENSITY: 2700, CONDUCTIVITY: 180, SPECIFIC_HEAT: 900 }),
+    ],
+    field: 'TEMPERATURE', timeout: 1800000,
+  },
+  {
+    // Quarter model of a plate with a central hole under uniaxial tension:
+    // full plate 100 x 200 mm, hole diameter 20 mm (d/W = 0.2), traction
+    // 100 MPa on the cut edge. Symmetry supports fix only the normal
+    // component on each cut plane. Checked against Kirsch/Heywood.
+    id: 'plate-hole', title: 'Plate with a hole (stress concentration)', problemtype: 'structural',
+    plateHole: { widthMm: 50, heightMm: 100, radiusMm: 10, arcSegments: 16 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'plate-hole.brep',
+    ops: [
+      { op: 'addPolyline', points: plateHolePoints, closed: true },
+      { op: 'addSurfaceFromLines', edges: plateHolePoints.map((_, n) => `edge-${n}`) },
+    ],
+    options: { dimension: 2, sizeMin: 0.5, sizeMax: 2.0 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'SymLeft', { value: [0, 0, 0], constrained: [true, false, false] }),
+      assignment('displacement', 'SymBottom', { value: [0, 0, 0], constrained: [false, true, false] }),
+      assignment('surfacePressure', 'Load', { value: 100000000 }),
+    ],
+    materials: [material('Domain', 'linear_elastic_plane_stress', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
+  },
+  {
+    // Adaptive-refinement study (roadmap item: adaptive-refinement study):
+    // an L-bracket (20 mm vertical arm, 80 mm horizontal arm, 10 mm thick)
+    // fixed at the foot of the vertical arm and loaded downward at the free
+    // end. The re-entrant corner (20, 60) is a stress singularity: cycle 0 is
+    // a coarse solve, then mesh_adapt (error indicator on DISPLACEMENT)
+    // refines twice. verify.py checks the tip deflection against the
+    // two-arm frame formula (arm bending plus corner rotation carried over
+    // the horizontal arm) and the corner element size / peak stress trends.
+    // The generation branch lives in
+    // generate.mjs (`adaptiveBracket`): it enriches each cycle's case mesh
+    // with the result field before adapting, because adapting the bare
+    // result file would drop every SubModelPart.
+    id: 'adaptive-l', title: 'Adaptive refinement on an L-bracket', problemtype: 'structural', adaptiveBracket: true,
+    source: 'cad/examples/BREP/blank.brep', geometry: 'bracket.brep',
+    ops: [
+      { op: 'addBox', center: [10, 40, 5], size: [20, 80, 10] },
+      { op: 'addBox', center: [50, 70, 5], size: [80, 20, 10] },
+      { op: 'boolean', kind: 'union', a: ['solid-0'], b: ['solid-1'] },
+    ],
+    options: { dimension: 3, sizeMin: 1.5, sizeMax: 5 },
+    adapt: { hMin: 0.0008, hMax: 0.008, targets: [12000, 30000] },
+    cornerMm: [20, 60, 5],
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Solid'),
+      assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }),
+      assignment('surfaceLoad', 'Load', { modulus: 2000, direction: [0, -1, 0], loadMode: 'total' }),
+    ],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
+    timeout: 900000,
+  },
+  {
+    // Shake-table sweep (roadmap item 46): the eigen tutorial's cantilever
+    // under 1 g base excitation along Z. A single-stage modal harmonic case:
+    // generation composes the eigen pre-stage on the shared model part (the
+    // modal strategy superposes modes it does not compute itself), maps the
+    // sweep to TIME as omega = 2*pi*f, and loads every node's lumped mass.
+    // Damping is stiffness-proportional Rayleigh beta set for zeta = 2 % at
+    // the vertical-bending mode (12831 Hz, from the eigen tutorial's
+    // verification record); verify.py checks the peak against that mode, the
+    // amplification against 1/(2*zeta), and the low-frequency response
+    // against the static deflection under the same acceleration.
+    id: 'shake-table', title: 'Shake-table sweep of a cantilever', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-shake.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    shakeTable: {
+      frequencyMinHz: 1070, frequencyMaxHz: 16049, frequencyPoints: 30,
+      fLateralHz: 10699.367870276254, fVerticalHz: 12831.106651663093,
+      lengthMm: 18, widthMm: 4, heightMm: 5, amplitudeG: 1,
+    },
+    problem: {
+      solverType: 'harmonic_analysis', harmonicType: 'modal', harmonicDamping: false,
+      rayleighAlpha: 0, rayleighBeta: 4.961e-7, echoLevel: 1,
+    },
+    assignments: [
+      assignment('parts', 'Solid'),
+      assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }),
+      assignment('baseExcitation', 'Support', { axis: 'z', amplitude: 1, amplitudeUnit: 'g', frequencyMin: 1070, frequencyMax: 16049, frequencyPoints: 30, density: 7850 }),
+    ],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT',
+    timeout: 900000,
+  },
+  {
+    // Item 45: the scaled block bar clamped at BOTH ends and heated uniformly
+    // by 50 K. Exact interior stress is uniaxial sigma = -E*alpha*dT; the
+    // fully fixed ends add triaxial constraint decaying from the faces.
+    id: 'thermal-stress-clamped', title: 'Thermal stress in a clamped bar', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'clamped-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'EndA', surfaces: ['face-3'] }, { name: 'EndB', surfaces: ['face-5'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'EndA', { value: [0, 0, 0], constrained: true }),
+      assignment('displacement', 'EndB', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Domain', { value: 343.15 }),
+    ],
+    materials: [material('Domain', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 })],
+    field: 'DISPLACEMENT',
+  },
+  {
+    // Item 45: the same bar fixed at one end only — free thermal expansion.
+    id: 'thermal-stress-free', title: 'Free thermal expansion of a bar', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'free-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'EndA', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Domain'),
+      assignment('displacement', 'EndA', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Domain', { value: 343.15 }),
+    ],
+    materials: [material('Domain', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 })],
+    field: 'DISPLACEMENT',
+  },
+  {
+    // Item 45: bimetal strip — steel/aluminium layers of equal thickness,
+    // one end clamped, uniform +50 K. Checked against Timoshenko's bimetal
+    // curvature formula (tip deflection kappa*L^2/2).
+    id: 'thermal-stress-bimetal', title: 'Bimetal strip curvature', problemtype: 'structural', bimetal: true,
+    bimetalDims: { lengthMm: 100, layerMm: 2, depthMm: 2 },
+    source: 'cad/examples/BREP/blank.brep', geometry: 'bimetal.brep',
+    ops: [
+      { op: 'addBox', center: [50, -1, 1], size: [100, 2, 2] },
+      { op: 'addBox', center: [50, 1, 1], size: [100, 2, 2] },
+    ],
+    options: { dimension: 3, sizeMin: 1.0, sizeMax: 1.0 },
+    problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+    assignments: [
+      assignment('parts', 'Steel'), assignment('parts', 'Alu'),
+      assignment('displacement', 'Fixed', { value: [0, 0, 0], constrained: true }),
+      assignment('temperature', 'Steel', { value: 343.15 }),
+      assignment('temperature', 'Alu', { value: 343.15 }),
+    ],
+    materials: [
+      material('Steel', 'thermal_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3, THERMAL_EXPANSION_COEFFICIENT: 0.000012, REFERENCE_TEMPERATURE: 293.15 }),
+      material('Alu', 'thermal_elastic_3d', { DENSITY: 2700, YOUNG_MODULUS: 70000000000, POISSON_RATIO: 0.33, THERMAL_EXPANSION_COEFFICIENT: 0.000023, REFERENCE_TEMPERATURE: 293.15 }),
+    ],
+    field: 'DISPLACEMENT',
   },
   {
     id: 'potential-flow', title: 'Uniform potential flow', problemtype: 'potentialFlow', planar: true,
@@ -255,6 +514,52 @@ export const cases = [
     // and the default run repeated the identical solve at eleven pseudo-steps.
     problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
     assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.10,
+  },
+  {
+    // Item 43 (eigen half): the same cantilever at a coarse 2.0 mm sizing.
+    // With eigen-fine it brackets the published 0.8 mm case: the three
+    // levels' errors against the Timoshenko frequencies decrease with
+    // refinement (observed order is read off the published records).
+    id: 'eigen-coarse', title: 'Cantilever modes (coarse mesh)', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-coarse.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 2.0, sizeMax: 2.0 },
+    problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.30, eulerBernoulliTolerance: 0.30,
+  },
+  {
+    // Item 43 (eigen half): the same cantilever at a fine 0.4 mm sizing.
+    id: 'eigen-fine', title: 'Cantilever modes (fine mesh)', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'cantilever-fine.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }],
+    options: { dimension: 3, sizeMin: 0.4, sizeMax: 0.4 },
+    problem: { solverType: 'eigen_value', eigenCount: 3, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'eigen_eigensystem', timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true })],
+    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+    field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000, timoshenkoTolerance: 0.05,
+  },
+  {
+    // Item 43 (eigen half): the same bar with NO support — free-free
+    // vibration. Six rigid-body modes sit at zero frequency; the pinned
+    // shift-invert eigensolver at sigma=0 meets a singular stiffness and
+    // returns garbage, so the case uses the Spectra shift solver with a
+    // small positive shift, which returns the elastic modes (the rigid
+    // modes are not among them — asserted as the documented behaviour).
+    // Checked against free-free Euler-Bernoulli/Timoshenko bending
+    // (beta*L = 4.7300) and the rod axial frequency.
+    id: 'eigen-free-free', title: 'Free-free bar modes', problemtype: 'structural',
+    source: 'cad/examples/STP/block.stp', geometry: 'freefree-bar.stp',
+    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+    parts: [{ name: 'Solid', volumes: ['solid-0'] }],
+    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
+    problem: { solverType: 'eigen_value', eigenCount: 10, eigenMaxIteration: 1000, eigenTolerance: 1e-6, eigenSolver: 'spectra_sym_g_eigs_shift', eigenShift: 1000000, timeStep: 1, endTime: 1 },
+    assignments: [assignment('parts', 'Solid')],
     materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
     field: 'DISPLACEMENT', eigen: true, manual: 'setup', timeout: 600000,
   },

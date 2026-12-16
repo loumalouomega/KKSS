@@ -55,6 +55,12 @@ jobs:
           KKSS_VERIFY_CONTROLS: '1'
           CASES: ${{ inputs.cases || 'structural fluid thermal potential-flow shallow-water' }}
         run: node tools/tutorials/generate.mjs $CASES
+      # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
+      # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
+      - name: Solver-side controls
+        env:
+          KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
+        run: node tools/tutorials/solverControls.mjs
       # Kept on failure too: the case inputs, solver log, verification.json and failure.log of every case, so a failing case
       # can be reproduced without re-running the whole job.
       - uses: actions/upload-artifact@v7

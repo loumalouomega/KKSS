@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  controlPathFor,
   decodeId,
   encodeId,
   fileFromStat,
@@ -11,6 +12,8 @@ import {
   remoteUvxCommand,
   shQuote,
   sshArgs,
+  sshAuthHint,
+  sshControlOptionArgs,
   statCommand,
   uploadCommand,
 } from "../app/main/services/cloud/providerCore/sshCore";
@@ -33,6 +36,27 @@ describe("ssh host and quoting rules", () => {
     const args = sshArgs("buildbox", "ls");
     expect(args).toContain("BatchMode=yes");
     expect(args.slice(-2)).toEqual(["buildbox", "ls"]);
+  });
+
+  it("rides a shared control socket when one is named, byte-identical otherwise", () => {
+    expect(sshControlOptionArgs(undefined)).toEqual([]);
+    expect(sshControlOptionArgs("/tmp/kkss-ssh/kkss-box")).toEqual([
+      "-o", "ControlMaster=auto",
+      "-o", "ControlPath=/tmp/kkss-ssh/kkss-box",
+      "-o", "ControlPersist=10m",
+    ]);
+    const shared = sshArgs("buildbox", "ls", "/tmp/kkss-ssh/kkss-box");
+    expect(shared).toContain("ControlPath=/tmp/kkss-ssh/kkss-box");
+    expect(shared.slice(-2)).toEqual(["buildbox", "ls"]);
+    // No path: the pre-sharing argument list, exactly.
+    expect(sshArgs("buildbox", "ls")).toEqual(["-o", "BatchMode=yes", "-o", "ConnectTimeout=15", "buildbox", "ls"]);
+  });
+
+  it("flattens and caps the socket name, and words the auth hint", () => {
+    expect(controlPathFor("/tmp/kkss-ssh/", "me@cluster.example.org")).toBe("/tmp/kkss-ssh/kkss-me_cluster.example.org");
+    expect(controlPathFor("/tmp/c", "x".repeat(300)).length).toBeLessThanOrEqual("/tmp/c/kkss-".length + 48);
+    expect(sshAuthHint("Permission denied (publickey,password).")).toMatch(/remote shell/);
+    expect(sshAuthHint("ls: cannot access")).toBeUndefined();
   });
 });
 

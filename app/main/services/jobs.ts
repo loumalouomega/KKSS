@@ -1,13 +1,22 @@
 /** App-wide observer of server-owned jobs. It never owns solver processes. */
+import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { ipcMain, type WebContents, type IpcMainEvent } from "electron";
-import { progress } from "./outputBus";
+import { progress, logMessage } from "./outputBus";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import type { ChatServerStatus, JobsSnapshot, KratosJob } from "../ipc";
+import type { ChatServerStatus, JobsSnapshot, KratosJob, MergedRunInfo } from "../ipc";
 import type { McpHub } from "./chat/mcpHub";
+import { countActiveRuns, mergeRuns, type MergedRun } from "./jobsMergeCore";
 
 const ACTIVE = new Set(["queued", "running"]);
 export const activeJob = (job: KratosJob): boolean => ACTIVE.has(job.state);
+/** Monitor output files the monitored MainKratos template writes (v2 current, v1 legacy). */
+export const CONVERGENCE_FILES = ["kkss-convergence-v2.jsonl", "kkss-convergence-v1.jsonl"] as const;
+/** Does a case directory listing hold a convergence record? Pure. */
+export function hasConvergenceRecord(entries: Iterable<string>): boolean {
+  const names = new Set(entries);
+  return CONVERGENCE_FILES.some((f) => names.has(f));
+}
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 const finite = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
 const message = (e: unknown): string => e instanceof Error ? e.message : String(e);
@@ -66,6 +75,7 @@ export class JobsService {
   private loading = false;
   private cancelling = new Set<string>();
   private cancelErrors: Record<string, string> = Object.create(null);
+  private runs: MergedRun[] = [];
   private revisions = new Map<string, number>();
   private servers: ChatServerStatus[] = [];
   private onStatus = (servers: ChatServerStatus[]) => {
@@ -89,6 +99,7 @@ export class JobsService {
       case "refresh": void this.refresh(); break;
       case "select": if (typeof raw.jobId === "string") this.select(raw.jobId); break;
       case "cancel": if (typeof raw.jobId === "string") void this.cancel(raw.jobId); break;
+      case "runAction": void this.runAction(raw); break;
       case "hide": this.deps.hide(); break;
       case "retryKratos":
       case "installKratosRuntime":
@@ -104,6 +115,15 @@ export class JobsService {
     hide: () => void;
     changed: (active: number, visible: boolean, stale: boolean) => void;
     notify: (job: KratosJob) => void;
+    /** The merged Runs surface's other two owners (roadmap item 23): rows are
+     *  fetched on the poll cycle and on refreshRuns(); actions call the owner. */
+    queueRuns?: () => Promise<MergedRun[]>;
+    meshRuns?: () => MergedRun[];
+    cancelQueueTask?: (taskId: string) => Promise<void>;
+    stopMeshRun?: (id: string) => Promise<void>;
+    reviewRun?: (studyId: string, runId: string) => void;
+    /** Directory listing for the convergence-record check (injectable for tests). */
+    readDir?: (dir: string) => Promise<string[]>;
   }) {
     ipcMain.on("jobs:toHost", this.onIpc);
     deps.hub.onStatus(this.onStatus);
@@ -118,6 +138,11 @@ export class JobsService {
     return {
       type: "state", jobs: [...this.jobs.values()].sort((a, b) =>
         Number(activeJob(b)) - Number(activeJob(a)) || b.created_at - a.created_at || a.job_id.localeCompare(b.job_id)),
+      runs: this.runs.map((r): MergedRunInfo => ({
+        source: r.source, id: r.id, label: r.label, state: r.state, active: r.active,
+        detail: r.detail, startedAt: r.startedAt, studyId: r.studyId, runId: r.runId,
+        taskId: r.taskId, meshRunId: r.meshRunId, actions: r.actions,
+      })),
       loading: this.loading, stale: this.stale, error: this.error, servers: this.servers,
       selected: this.selected, log: this.log, logError: this.logError,
       cancelling: [...this.cancelling], cancelErrors: { ...this.cancelErrors },
@@ -126,7 +151,44 @@ export class JobsService {
   publish(): void {
     if (this.disposed) return;
     if (this.target && !this.target.isDestroyed()) this.target.send("jobs:toWebview", this.snapshot());
-    this.deps.changed([...this.jobs.values()].filter(activeJob).length, this.visible, this.stale);
+    this.deps.changed(countActiveRuns(this.runs, [...this.jobs.values()].filter(activeJob).length), this.visible, this.stale);
+  }
+  /** The current merged queue+mesh rows (app__runs_list reads through here). */
+  mergedRuns(): MergedRun[] {
+    return this.runs;
+  }
+  /** Refetch the queue + mesh rows and republish when they changed. Independent
+   *  of the Kratos server's state: those rows show even while it is starting. */
+  async refreshRuns(): Promise<void> {
+    if (this.disposed || !this.deps.queueRuns) return;
+    const generation = this.generation;
+    try {
+      const queue = await this.deps.queueRuns();
+      if (this.disposed || generation !== this.generation) return;
+      const merged = mergeRuns(queue, this.deps.meshRuns?.() ?? []);
+      if (JSON.stringify(merged) !== JSON.stringify(this.runs)) {
+        this.runs = merged;
+        this.publish();
+      }
+    } catch (e) {
+      console.warn("Jobs: merged runs refresh failed", message(e));
+    }
+  }
+  /** A merged row's action, dispatched to its owner — never signals a process here. */
+  private async runAction(raw: Record<string, unknown>): Promise<void> {
+    try {
+      if (raw.action === "review" && typeof raw.studyId === "string" && typeof raw.runId === "string") {
+        this.deps.reviewRun?.(raw.studyId, raw.runId);
+      } else if (raw.action === "cancel" && raw.source === "queue" && typeof raw.taskId === "string") {
+        await this.deps.cancelQueueTask?.(raw.taskId);
+      } else if (raw.action === "stop" && raw.source === "mesh" && typeof raw.meshRunId === "string") {
+        await this.deps.stopMeshRun?.(raw.meshRunId);
+      }
+    } catch (e) {
+      logMessage("error", "app", message(e));
+    } finally {
+      void this.refreshRuns();
+    }
   }
   private async call(tool: string, args: Record<string, unknown> = {}): Promise<unknown> {
     const mgr = this.deps.hub.manager();
@@ -135,6 +197,10 @@ export class JobsService {
   }
   private update(job: KratosJob): void {
     const old = this.jobs.get(job.job_id);
+    // A fresh parse carries no convergence flag; keep the settled one.
+    if (job.convergenceRecord === undefined && old?.convergenceRecord !== undefined) {
+      job.convergenceRecord = old.convergenceRecord;
+    }
     this.jobs.set(job.job_id, job);
     this.mirrorProgress(job);
     if (old && activeJob(old) && ["succeeded", "failed"].includes(job.state)) this.deps.notify(job);
@@ -168,6 +234,7 @@ export class JobsService {
       this.pending = undefined;
       this.loading = this.servers.find((s) => s.key === "kratos")?.state === "starting";
       this.publish();
+      void this.refreshRuns();
       if (this.disposed) return;
       if (this.rerun) { this.rerun = false; void this.refresh(); }
       else if (this.servers.find((s) => s.key === "kratos")?.state === "ready") {
@@ -196,6 +263,23 @@ export class JobsService {
       }
       // An in-flight status/list response must not undo a user's cancellation.
       if (revisions.get(job.job_id) === this.revisions.get(job.job_id) && !this.cancelling.has(job.job_id)) this.update(job);
+    }
+    // Terminal MCP jobs: record whether the case dir holds a convergence
+    // monitor file. Server-driven runs never write one, and the panel must
+    // say so rather than show nothing (roadmap item 6). An unreadable dir
+    // leaves the flag unset (unknown), never a false "absent".
+    if (current()) {
+      const readDir = this.deps.readDir ?? ((dir: string) => fs.readdir(dir));
+      let settled = false;
+      for (const job of this.jobs.values()) {
+        if (activeJob(job) || job.convergenceRecord !== undefined) continue;
+        try {
+          job.convergenceRecord = hasConvergenceRecord(await readDir(job.case_dir));
+          settled = true;
+        } catch { /* unknown stays unknown; retried next poll */ }
+        if (!current()) return;
+      }
+      if (settled) this.publish();
     }
     if (!current()) return;
     this.error = undefined; this.stale = false;

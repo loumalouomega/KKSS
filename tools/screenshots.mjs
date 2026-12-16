@@ -28,6 +28,7 @@ import * as path from "node:path";
 import { launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
 
 import { jobsScenario } from "./jobs.e2e.mjs";
+import { paletteScenario } from "./e2e/palette.mjs";
 import { kratosStartupScenario } from "./kratosStartup.e2e.mjs";
 import { manualTutorials, fitCadTutorials } from "./tutorials/manual.mjs";
 import { captureAnimations } from "./tutorials/animations.mjs";
@@ -730,6 +731,27 @@ if (process.argv.includes("--fit-cad-only")) {
   finally { cleanupDirs(); }
   process.exit(0);
 }
+// `--base-only`: the shared-profile base sessions (CAD, mesh, problemtypes,
+// Home last so its recents are deterministic) without the tutorial/manual/
+// assistant half. For shell-chrome changes, which every base capture shows.
+if (process.argv.includes("--base-only")) {
+  try {
+    await sessionCad();
+    await sessionCadMeshiopp();
+    await sessionMdpa();
+    await sessionVtk();
+    await sessionProperties();
+    await sessionProblemtypes();
+    await mesh423Scenario(OUT);
+    await sessionHome();
+    await sessionHomeWorkflow();
+  } finally { cleanupDirs(); }
+  fs.copyFileSync(path.join(OUT, "cad-viewer.png"), path.join(IMAGES, "pre_processing.png"));
+  fs.copyFileSync(path.join(OUT, "mesh-viewer.png"), path.join(IMAGES, "post_processing.png"));
+  console.log("heroes refreshed");
+  console.log("done");
+  process.exit(0);
+}
 if (!meshOnly) await sessionCad();
 if (!meshOnly) await sessionCadMeshiopp();
 await sessionMdpa();
@@ -747,6 +769,7 @@ if (!meshOnly) {
   await sessionHomeWorkflow();
   await kratosStartupScenario(path.join(OUT, "chat-kratos-setup.png"));
   await jobsScenario(path.join(OUT, "kratos-jobs.png"));
+  await paletteScenario(path.join(OUT, "command-palette.png"));
   const studyShot = spawnSync(process.execPath, [path.join(root, "tools/e2e/study-panel.mjs")], {
     stdio: "inherit", env: { ...process.env, KKSS_STUDY_SHOT: path.join(OUT, "study-panel.png") },
   });
