@@ -1,4 +1,4 @@
-FROM golang:1.27.3-bookworm AS builder
+FROM golang:1.27.5-bookworm AS builder
 WORKDIR /web
 COPY docker/web/go.mod docker/web/go.sum ./
 RUN go mod download
