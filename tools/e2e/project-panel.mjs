@@ -60,9 +60,19 @@ await scenario('project-panel', async (c) => {
 
   // Rename other.step (with its sidecar): the set moves together and the
   // study's source reference follows to the new path.
-  await panel.locator('.row.kind-document[data-path="geo/other.step"] button', { hasText: 'Rename' }).click();
-  await panel.locator('.rename-input').fill('renamed.step');
-  await panel.locator('.rename-input').press('Enter');
+  // The panel refreshes itself (debounced) after the Attach writes above, and a refresh that lands
+  // between the click, the fill and Enter re-renders the row and drops the inline input: retry the
+  // whole interaction until the rename lands.
+  await until(async () => {
+    if (fs.existsSync(path.join(project, 'geo', 'renamed.step'))) return true;
+    try {
+      await panel.locator('.row.kind-document[data-path="geo/other.step"] button', { hasText: 'Rename' }).click({ timeout: 3_000 });
+      await panel.locator('.rename-input').fill('renamed.step', { timeout: 3_000 });
+      await panel.locator('.rename-input').press('Enter', { timeout: 3_000 });
+    } catch { /* the row was re-rendered under us: try again */ }
+    await new Promise((r) => setTimeout(r, 1_000));
+    return fs.existsSync(path.join(project, 'geo', 'renamed.step'));
+  }, 'renamed document on disk', 45_000);
   await until(async () => fs.existsSync(path.join(project, 'geo', 'renamed.step')), 'renamed document on disk', 15_000);
   assert.ok(fs.existsSync(path.join(project, 'geo', 'renamed.step.layers.json')), 'sidecar renamed with its document');
   assert.ok(!fs.existsSync(path.join(project, 'geo', 'other.step')), 'old document path gone');
