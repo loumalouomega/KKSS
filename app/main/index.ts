@@ -6,6 +6,12 @@ import { beginOpen, configurePerformance } from "./services/performance";
 /** KKSS Electron main entry. */
 import { app, clipboard, dialog, ipcMain, Menu, screen, shell } from "electron";
 import * as fsSync from "node:fs";
+process.on("uncaughtException", (err) => {
+  console.error("Uncaught exception in main process:", err);
+  if (!quitting && process.env.KKSS_HEADLESS !== "1" && process.env.KKSS_E2E !== "1") {
+    dialog.showErrorBox("A JavaScript error occurred in the main process", err instanceof Error ? (err.stack ?? err.message) : String(err));
+  }
+});
 import * as path from "node:path";
 import { homedir, tmpdir, totalmem } from "node:os";
 import { managedConfig } from "./services/managedConfig";
@@ -18,6 +24,7 @@ import { installWebGuard } from "./services/webGuard";
 import { startLocalCrashDumps } from "./services/crashDumps";
 import { UnresponsiveGuard, type UnresponsiveAnswer } from "./unresponsiveGuard";
 import { CadHost } from "./cadHost";
+import { disposeCadWorker } from "./cadComputeClient";
 import { MeshHost, createMeshExtensionContext } from "./mesh/meshHost";
 import { rendererAssetsPresent } from "./mesh/rendererPage";
 import { FlowgraphController } from "../../mesh/src/flowgraphController";
@@ -3049,6 +3056,7 @@ app.on("will-quit", () => {
     disposeRecents: () => recents?.dispose(),
     disposeRecovery: () => recovery?.dispose(),
   });
+  disposeCadWorker();
 });
 
 app.on("window-all-closed", () => {

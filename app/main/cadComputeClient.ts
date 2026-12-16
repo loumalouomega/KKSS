@@ -231,6 +231,19 @@ export function cancelOwnedJob(ownerId: string, requestId: string): OwnedJobReco
   return structuredClone(record);
 }
 
+/** Terminates the shared CAD worker thread on app shutdown so it cannot keep the process alive. */
+export function disposeCadWorker(): void {
+  const instance = worker;
+  if (!instance) return;
+  worker = undefined;
+  kernels.reset();
+  const call = activeCall;
+  activeCall = undefined;
+  call?.reject(new Error("cadCompute worker terminated"));
+  while (queue.length) queue.shift()!.reject(new Error("cadCompute worker terminated"));
+  void instance.terminate();
+}
+
 /**
  * One RPC binding. The type parameter is the submodule function itself, so a
  * changed signature upstream is a typecheck error here rather than a runtime
