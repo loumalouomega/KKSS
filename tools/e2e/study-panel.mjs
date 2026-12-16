@@ -37,11 +37,21 @@ await scenario('study-panel', async c => {
   await until(async () => /block/i.test(await shell.locator('#file-title').textContent() ?? '') ||
     (await tabs.locator('.tab-title, .tab').allTextContents()).some(t => /block/i.test(t)), 'geometry opened in its viewer');
 
-  // Shares the right-hand slot: opening Chat closes the panel.
+  // Chat shares the right-hand slot: on a tall window it stacks under the study panel, on a short
+  // one it replaces it, so the study state afterwards depends on the window height. Assert only that
+  // chat opens, then close it and make sure the study panel can be (re)opened.
+  const studyPressed = async () => await shell.locator('#study-btn').getAttribute('aria-pressed') === 'true';
   await shell.locator('#chat-btn').click();
-  await until(async () => await shell.locator('#study-btn').getAttribute('aria-pressed') === 'false', 'chat replaces the study panel');
+  await until(async () => await shell.locator('#chat-btn').getAttribute('aria-pressed') === 'true', 'chat opens beside the study panel');
+  await shell.locator('#chat-btn').click();
+  await until(async () => await shell.locator('#chat-btn').getAttribute('aria-pressed') === 'false', 'chat closes');
+  // Reopen from closed so the panel takes focus (Escape below is delivered to the focused view).
+  if (await studyPressed()) {
+    await shell.locator('#study-btn').click();
+    await until(async () => !(await studyPressed()), 'panel closes');
+  }
   await shell.locator('#study-btn').click();
-  await until(async () => await shell.locator('#study-btn').getAttribute('aria-pressed') === 'true', 'panel reopens');
+  await until(studyPressed, 'panel reopens');
   await study.keyboard.press('Escape');
   await until(async () => await shell.locator('#study-btn').getAttribute('aria-pressed') === 'false', 'Escape closes the panel');
 });
