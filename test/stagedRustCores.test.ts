@@ -4,6 +4,7 @@
  * TypeScript), so without this a bad staging step would silently cost the
  * speed-up and nothing else.
  *
+ *   kkss-core: out/kkss_core.wasm (live guards and report plots)
  *   cad-core  (cad 3.47.0):  out/cad-core/             compute worker  (__dirname)
  *                            out/cad-runtime/dist/cad-core/  kernel worker + MCP server
  *                            out/renderer/dist/cad-core/     webview (../dist/ from viewer.js)
@@ -43,11 +44,21 @@ describe.skipIf(!built)("staged Rust/WASM cores", () => {
     expect(bytes("renderer/dist/cad-core/cad_core_bg.wasm").equals(node)).toBe(true);
   });
 
-  it("instantiates the staged Node glue of both cores", () => {
+  it("instantiates the staged convergence core and exposes both reductions", () => {
+    const bytes = fs.readFileSync(path.join(out, "kkss_core.wasm"));
+    expect(bytes.equals(fs.readFileSync(path.resolve(__dirname, "../app/main/services/workflows/kkss_core.wasm")))).toBe(true);
+    const core = new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;
+    expect(typeof core.guard).toBe("function");
+    expect(typeof core.envelope).toBe("function");
+  });
+
+  it("instantiates the staged Node glue of both upstream cores", () => {
     const cad = createRequire(path.join(out, "cad-core/cad_core.js"))(path.join(out, "cad-core/cad_core.js"));
     expect(typeof cad.weldSoup).toBe("function");
     const mdpa = createRequire(path.join(out, "mdpa-core/mdpa_core.js"))(path.join(out, "mdpa-core/mdpa_core.js"));
     expect(typeof mdpa.WasmMdpaSummaryScanner).toBe("function");
+    expect(typeof mdpa.WasmModalMass).toBe("function");
+    expect(typeof mdpa.nearestGauss).toBe("function");
   });
 
   it("serves the mesh page with the core base and a CSP that never allows unsafe-eval", () => {
