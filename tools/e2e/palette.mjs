@@ -3,6 +3,7 @@
  *  "Toggle Terminal" toggles the panel; Ctrl+K outside a viewer opens it
  *  too and "Language" jumps the Settings page to that row focused. */
 import assert from "node:assert/strict";
+import { clickPickerOption } from "./picker.mjs";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -60,7 +61,7 @@ async function viewerCommandsPart() {
         async () => (await picker.locator(".picker-item", { hasText: "Pre-Processing" }).count()) === 1,
         "cad viewer row listed"
       );
-      await picker.locator(".picker-item", { hasText: "Pre-Processing" }).click();
+      await clickPickerOption(picker.locator(".picker-item", { hasText: "Pre-Processing" }));
       await until(
         async () => await cad.evaluate(() => !document.querySelector("#shortcut-sheet")?.hidden),
         "cad shortcut sheet opened by invoke"
@@ -86,7 +87,7 @@ async function viewerCommandsPart() {
       );
       const row = await picker.locator(".picker-item.selected").textContent();
       assert.ok(row.includes("Post-Processing"), `mesh viewer row should carry its mode: ${row}`);
-      await picker.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+      await picker.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))).catch(() => {}); // the pick closes the window mid-evaluate; the effect is asserted next
       await until(async () => !(await app.evaluate(({ BrowserWindow }) =>
         BrowserWindow.getAllWindows().some((w) => w.webContents && !w.webContents.isDestroyed() && w.webContents.getURL().includes("/renderer/picker/")))),
         "palette closed after mesh invoke");
@@ -133,7 +134,8 @@ export async function paletteScenario(screenshot) {
     assert.ok(firstLabel.includes("View"), `palette row should carry its menu path: ${firstLabel}`);
     if (screenshot) await picker.screenshot({ path: screenshot });
     // The window closes on the pick, racing Playwright's keypress completion.
-    await picker.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    // The pick's effect is asserted below, so a close during the evaluate is expected.
+    await picker.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))).catch(() => {});
     await until(
       async () => (await shell.locator("#terminal-btn").getAttribute("aria-pressed")) === "true",
       "terminal panel toggled on"
@@ -175,7 +177,7 @@ export async function paletteScenario(screenshot) {
       async () => (await picker2.locator(".picker-item.selected").textContent())?.includes("Language"),
       "Language setting ranked first"
     );
-    await picker2.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })));
+    await picker2.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }))).catch(() => {}); // the pick closes the window mid-evaluate; the effect is asserted next
     const settings = await appWindow(app, "/renderer/settings/", Date.now() + 30_000);
     await until(async () => {
       const id = await settings.evaluate(() =>
@@ -198,7 +200,8 @@ export async function paletteScenario(screenshot) {
       await picker3.locator("#picker-input").isVisible().catch(() => false),
       "palette stays open after F1 help"
     );
-    await picker3.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+    // Cleanup only: the picker may already have closed itself once the manual window took focus.
+    await picker3.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))).catch(() => {});
   } finally {
     await closeApp(app);
     fs.rmSync(temporary, { recursive: true, force: true });
