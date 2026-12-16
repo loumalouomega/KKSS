@@ -31,6 +31,11 @@ await scenario('keyboard-path', async (c) => {
   };
   await new Promise((r) => setTimeout(r, 2500));
 
+  // With no window manager (Xvfb) the OS-focused view at launch is arbitrary and can be a view
+  // without the F6 handler (the splitter); start the cycle from the shell, a wired region.
+  await app.evaluate(({ webContents }) => { webContents.getAllWebContents().find((w) => w.getURL().includes('/renderer/shell/'))?.focus(); });
+  await new Promise((r) => setTimeout(r, 300));
+
   // F6 moves focus region to region (shell → content → shell …) and cycles back.
   const seen = new Set();
   let current = await focusedUrl();
