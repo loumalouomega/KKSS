@@ -52,9 +52,10 @@ import { PREPARATION_FILE, parsePreparationReport } from '../../../../mesh/src/p
 import { compareRuns } from '../../../../mesh/src/problemtype/runCompare';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
 import { renderRunComparisonMarkdown } from '../../../../mesh/src/problemtype/runComparisonReport';
-import { makeReview, monitorVerdict, parseStructuralConvergence, reviewHtml, summarizeRunReview } from './review';
+import { makeReview, monitorVerdict, readRunMonitor, type StructuralMonitor, reviewHtml, summarizeRunReview } from './review';
 import { mdpaCountsStreaming, readMdpaRegions } from './meshCounts';
-import { divergenceFired, parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
+import { DivergenceMonitor } from './divergenceMonitor';
+import { parseGuards, plateauFired, PLATEAU_EVAL_MIN_MS, wallClockFired, type RunGuards } from './runGuards';
 import { compareVariants, comparisonHtml } from './comparison';
 import { GEOMETRY_ROW_CAP, geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from './geometrySweep';
 import { parameterTables } from './parameterTable';
@@ -238,6 +239,7 @@ export class WorkflowService {
       guardCheck: (task, store) => this.checkRunGuards(task, store),
     } satisfies Runner, () => this.deps.remote?.() ? (RemoteRunner.lastCpuCount ?? 1) : availableParallelism());
   }
+  private readonly divergenceMonitor = new DivergenceMonitor();
   /** Last plateau evaluation per solve task: the MCP extraction runs at most this often. */
   private readonly guardEvalAt = new Map<string, number>();
   /**
@@ -314,7 +316,7 @@ export class WorkflowService {
     return undefined;
   }
   /** The versioned monitor of a succeeded solve, local or remote; undefined when there is nothing to judge. */
-  private async solveMonitorText(task: Task, store: ProjectStore): Promise<string | undefined> {
+  private async solveMonitorText(task: Task, store: ProjectStore, live = false): Promise<string | undefined> {
     const names = ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl'];
     const remote = this.deps.remote?.();
     const runsRemote = !!remote && (!!this.schedulerSolver(task, store) || !!this.remoteSolver(task, store) || typeof task.args.mpiRanks === 'number');
@@ -337,18 +339,7 @@ export class WorkflowService {
     const runDir = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.runDirectory, 'Run directory'), revision: '' });
     const mpiDir = typeof task.args.mpiRanks === 'number' ? path.join(store.root, '.kkss', 'runs', task.runId, 'mpi') : undefined;
     const dirs = [...(mpiDir ? [path.join(mpiDir, 'input')] : []), runDir];
-    for (const dir of dirs) {
-      for (const name of names) {
-        try {
-          const file = path.join(dir, name);
-          const stat = await fs.stat(file);
-          if (stat.size > 4_000_000) continue;
-          const text = await fs.readFile(file, 'utf8');
-          if (text.trim()) return text;
-        } catch { /* Missing monitor is unavailable evidence, not a hold. */ }
-      }
-    }
-    return undefined;
+    return this.divergenceMonitor.localMonitorText(dirs, names, live);
   }
   /**
    * The queue's guard pass for an active solve: each frozen guard is evaluated
@@ -370,9 +361,8 @@ export class WorkflowService {
     if (guards.divergence) {
       const spec = guards.divergence;
       const adapter = CONVERGENCE_ADAPTERS[problemtype];
-      const text = adapter ? await this.solveMonitorText(task, store) : undefined;
-      const samples = text === undefined ? [] : parseStructuralConvergence(text, adapter).samples.map(s => ({ iteration: s.iteration, residual: s.residual }));
-      const fire = divergenceFired(samples, spec);
+      const text = adapter ? await this.solveMonitorText(task, store, true) : undefined;
+      const fire = text === undefined ? undefined : this.divergenceMonitor.check(task.id, text, adapter, spec);
       if (fire) return this.stopForGuard(task, store, fire);
     }
     if (guards.plateau) {
@@ -899,7 +889,7 @@ export class WorkflowService {
     let meshText: string | undefined, meshFile: string | undefined;
     let meshCounts: { nodes: number; elements: number; conditions: number } | undefined, meshStatisticsUnavailableReason: string | undefined;
     let meshQuality: Json | undefined, meshQualityUnavailableReason: string | undefined;
-    let convergenceText: string | undefined;
+    let monitor: StructuralMonitor | undefined;
     const currentResultReferences = new Set<string>();
     let staleResults = 0;
     if (mesh) {
@@ -945,7 +935,7 @@ export class WorkflowService {
     if (convergenceArtifact) {
       try {
         const file = resolveReference(store.root, convergenceArtifact.reference);
-        if (await fileRevision(file) === convergenceArtifact.reference.revision) convergenceText = await fs.readFile(file, 'utf8');
+        monitor = await readRunMonitor(file, convergenceArtifact.reference.revision, run);
       } catch { /* Missing monitor is unavailable evidence, not a failed review. */ }
     }
     for (const artifact of resultArtifacts) {
@@ -995,7 +985,8 @@ export class WorkflowService {
         delete preparation.reportUnavailableReason;
       } catch (error) { preparation.reportUnavailableReason = String(error); }
     }
-    const review = makeReview(project.revision, study, run, meshText, convergenceText, currentQuantities, staleQuantities, {
+    const review = makeReview(project.revision, study, run, meshText, undefined, currentQuantities, staleQuantities, {
+      monitor,
       meshCounts, meshStatisticsUnavailableReason,
       meshQuality, meshQualityUnavailableReason, preparation,
     });

@@ -8,6 +8,7 @@ import { join } from 'node:path';
 
 const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
 try {
+  cpSync('app/main/services/workflows/kkss_core.wasm', join(dir, 'kkss_core.wasm'));
   const bundle = join(dir, 'bench.cjs');
   cpSync('mesh/src/parser/wasm/mdpa-core', join(dir, 'mdpa-core'), { recursive: true });
   buildSync({
@@ -33,12 +34,21 @@ try {
     }
   }
   const log = join(dir, 'convergence.jsonl');
-  const step = { adapter: 'kkss.structural-convergence', version: 2, event: 'step', converged: true, residual: 0.001 };
-  writeFileSync(log, Array.from({ length: 10_000 }, (_, i) => JSON.stringify({ ...step, iteration: i, time: i })).join('\n'));
+  const step = { adapter: 'kkss.structural-convergence', version: 2, event: 'step', converged: true, residual: 0.001, criterion: 'residual_criterion', runtime: { rank: 0 }, solverStepResult: true };
+  writeFileSync(log, Array.from({ length: 10_000 }, (_, i) => JSON.stringify({ ...step, iteration: i, time: i, residual: i === 9999 ? 1 : step.residual })).join('\n') + '\n');
   for (const task of ['parse', 'parse+plots']) {
     const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, 'text'], { encoding: 'utf8' }));
     assert.equal(result, 10_000);
     rows.push({ steps: result, task, backend: 'text', ...metrics });
+  }
+  for (const task of ['guard', 'guard-append', 'envelope']) {
+    let expected;
+    for (const backend of ['text', 'wasm']) {
+      const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, backend], { encoding: 'utf8' }));
+      if (backend === 'text') expected = result;
+      else assert.deepEqual(result, expected);
+      rows.push({ steps: task === 'envelope' ? 150_000 : 10_000, task, backend, ...metrics });
+    }
   }
   console.table(rows);
 } finally {

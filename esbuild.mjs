@@ -128,6 +128,7 @@ const required = [
   // mesh 5.42.0's Rust/WASM core (parse/write/summary/metrics/skin). Its
   // loader (mesh/src/parser/mdpaWasm.ts) resolves `__dirname/mdpa-core/`, i.e.
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
+  ["app/main/services/workflows/kkss_core.wasm", "npm run build:kkss-wasm"],
   ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
   ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
   // mesh's Python problemtype runtime (pyRuntime.ts resolves
@@ -551,6 +552,8 @@ async function copyArtifacts() {
   // upstream (TypeScript stays the fallback), but KKSS always stages it and
   // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
   fs.cpSync(path.join(__dirname, "mesh/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "app/main/services/workflows/kkss_core.wasm"), out("kkss_core.wasm"));
+  fs.copyFileSync(path.join(__dirname, "crates/kkss-core/THIRD_PARTY_NOTICES.txt"), out("kkss-core-notices.txt"));
   // mesh's Pyodide runtime + problemtype authoring API (pyRuntime.ts): another
   // verbatim tree beside out/main.js and out/mcpServer.js (both bundles share
   // __dirname = out/). The pyodide package ships no LICENSE file (its
