@@ -34,7 +34,7 @@ full auto-generated compare links.
 - chore: update **CAD-Preview to 3.47.0** and **mesh to 5.45.0** (meshio++ 21.0.1 → 21.1.0), both on their `kkss.dev` branches.
 - feat: the new **Rust/WASM compute cores** ship with the app: CAD's `cad-core` (compute worker, kernel/MCP worker and the viewer) and mesh's `mdpa-core` (viewer). The build fails if either is missing; TypeScript remains the runtime fallback.
 - feat: the mesh page's security policy now always allows WebAssembly (as upstream does) and the host marks the page with `data-mdpa-core-base` when the core is staged; the VTK-wasm-only CSP rewrite is gone.
-- feat: CAD **B-rep health** can run the sampled self-intersection check, and STEP files open with their **face colours**; new **Show STEP Colors** setting (`cadPreview.showStepColors`).
+- feat: CAD **B-rep health** can run the sampled self-intersection check, and a new **Show STEP Face Colours** setting (`cadPreview.showStepColors`); the host's STEPCAF colour read is kept dormant for now because it crashed the kernel on the reload after a second File ▸ Save in CI, so colours are not yet shown in KKSS.
 - feat: four **run guard** settings (`kratos.run.guard*`: wall-clock limit, divergence factor, plateau window and tolerance) for mesh-tracked runs.
 - feat: Post-Processing now opens `.csg` (the active mode wins, like `.step`) plus Medit `.sol` / `.solb` solutions: 80 readable / 65 writable extended formats (114 / 74 suffixes, 138 routed associations).
 - perf: guided-study review streams MDPA record counts through mesh's Rust scanner (text counter kept as fallback and oracle), and the diagnostics CRC uses Node's native `zlib.crc32`.
