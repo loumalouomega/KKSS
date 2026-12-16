@@ -182,15 +182,17 @@ export async function runHandleBRep(
     // document (an empty report clears the list once ops replay), after
     // geometry, non-fatal, never persisted.
     if (effectiveFormat === "step") {
-      if (args.ops.length > 0) {
+      // Same hazard as the colour read: every STEPCAF read shares the one OCCT
+      // singleton, and an overlapping or post-bake session crashes the kernel
+      // (SIGSEGV on the reload after a second File > Save, CI cad-save). So the
+      // read is awaited (never fire-and-forget) and skipped after a bake.
+      if (args.ops.length > 0 || deps.stepColourGate().bakedThisSession) {
         deps.post(stepPmiMessage(null));
       } else {
-        void deps.readStepPmiFacts(bytes)
-          .then((report) => {
-            if (!deps.isCurrent()) return;
-            deps.post(stepPmiMessage(report as Parameters<typeof stepPmiMessage>[0]));
-          })
-          .catch(() => { /* no PMI list this load */ });
+        try {
+          const report = await deps.readStepPmiFacts(bytes);
+          if (deps.isCurrent()) deps.post(stepPmiMessage(report as Parameters<typeof stepPmiMessage>[0]));
+        } catch { /* no PMI list this load */ }
       }
     }
     // cad 4.0.0 (layers/materials increment): STEP layers/materials
@@ -201,7 +203,7 @@ export async function runHandleBRep(
     // Awaited (unlike the fire-and-forget PMI above) because the caller
     // creates Parts from the returned facts; non-fatal on any failure.
     let stepLayerFacts: XcafLayerFactsReport | null = null;
-    if (effectiveFormat === "step" && args.ops.length === 0) {
+    if (effectiveFormat === "step" && args.ops.length === 0 && !deps.stepColourGate().bakedThisSession) {
       try {
         if (await deps.partsSidecarEmpty()) {
           stepLayerFacts = await deps.readStepLayerFacts(bytes).catch(() => null);
