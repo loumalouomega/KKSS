@@ -80,7 +80,7 @@ export interface HomeMessageDeps<Item> {
   pushWorkflows: () => Promise<void>;
   queueTaskOutput: (taskId: string, offset?: number) => Promise<unknown>;
   sendQueueTaskOutput: (value: unknown) => void;
-  wizardStart: (kind: "example" | "own", id: string | undefined) => void;
+  wizardStart: (kind: "example" | "own" | "ownConfirm", id: string | undefined, token?: string) => void;
   installKratosSolver: () => void;
   retrySimulationTools: (install: boolean) => Promise<void>;
   openRecentEntry: (path: string, mode: OpenMode) => void;
@@ -137,7 +137,9 @@ export function runHomeMessage<Item>(deps: HomeMessageDeps<Item>, hasMain: boole
     return;
   }
   if (msg.type === "wizardStart") {
-    if (msg.kind === "example" || msg.kind === "own") deps.wizardStart(msg.kind, msg.id);
+    if (msg.kind === "example" || msg.kind === "own" || msg.kind === "ownConfirm") {
+      deps.wizardStart(msg.kind, msg.id, typeof msg.token === "string" ? msg.token : undefined);
+    }
     return;
   }
   if (msg.type === "installKratosSolver") { deps.installKratosSolver(); return; }
@@ -319,6 +321,8 @@ export interface TabsMessageDeps {
   newTab: (mode: OpenMode) => void;
   closeTab: (mode: OpenMode, tabId: string) => void;
   selectTab: (mode: OpenMode, tabId: string) => void;
+  reorderTab: (mode: OpenMode, tabId: string, toIndex: number) => void;
+  toggleSplit: (mode: OpenMode, tabId: string) => void;
   showTabContextMenu: (mode: OpenMode, tabId: string) => void;
   recordTabsWidth: (width: number) => void;
 }
@@ -349,6 +353,14 @@ export function runTabsMessage(deps: TabsMessageDeps, fromTabStrip: boolean, raw
       break;
     case "tabContextMenu":
       deps.showTabContextMenu(msg.mode, msg.tabId);
+      break;
+    case "reorderTab":
+      if (typeof msg.tabId === "string" && typeof msg.toIndex === "number" && Number.isFinite(msg.toIndex)) {
+        deps.reorderTab(msg.mode, msg.tabId, msg.toIndex);
+      }
+      break;
+    case "toggleSplit":
+      if (typeof msg.tabId === "string") deps.toggleSplit(msg.mode, msg.tabId);
       break;
     case "tabsWidth":
       deps.recordTabsWidth(msg.width);

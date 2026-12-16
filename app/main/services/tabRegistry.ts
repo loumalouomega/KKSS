@@ -87,6 +87,26 @@ export function activateTab<Tab extends TabLike, Mode extends string>(
   return true;
 }
 
+/**
+ * Move a tab to a new position (drag-to-reorder): the target index clamps
+ * into range, unknown ids are a no-op. Order only — activation is untouched.
+ */
+export function moveTabInRegistry<Tab extends TabLike, Mode extends string>(
+  state: TabRegistryState<Tab, Mode>,
+  mode: Mode,
+  tabId: string,
+  toIndex: number,
+): boolean {
+  const tabs = state.tabs[mode];
+  const from = tabs.findIndex((t) => t.id === tabId);
+  if (from < 0 || !Number.isFinite(toIndex)) return false;
+  const to = Math.max(0, Math.min(tabs.length - 1, Math.trunc(toIndex)));
+  if (to === from) return true;
+  const [tab] = tabs.splice(from, 1);
+  tabs.splice(to, 0, tab);
+  return true;
+}
+
 /** A tab is visible only while its own mode's screen is shown and it is that mode's active tab. */
 export function isTabVisible(
   currentScreen: string,

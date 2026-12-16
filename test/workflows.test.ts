@@ -12,6 +12,7 @@ import { buildEvidence, escapeHtml, makeReview, mdpaCounts, parseStructuralConve
 import { WorkflowService } from '../app/main/services/workflows/service';
 import { appTools, callAppTool, registerAppTools } from '../app/main/services/chat/appTools';
 import { caseFilePath, runFilePath } from '../mesh/src/problemtype/caseFile';
+import { readStoreZip } from '../app/main/services/workflows/projectArchive';
 
 const roots: string[] = [];
 async function temp(): Promise<string> {
@@ -1724,5 +1725,75 @@ describe('report figures export', () => {
     expect(exported.figures).toEqual([{ label: 'Stress', status: 'unavailable', reason: 'no Chromium on this host' }]);
     const html = await fs.readFile(exported.htmlFile, 'utf8');
     expect(html).toContain('unavailable: no Chromium on this host');
+  });
+});
+
+describe('CAD simulation intent and the project material library', () => {
+  async function intentProject(root: string) {
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Bracket', source: path.join(root, 'beam.step') }) as Study;
+    const meshPath = path.join(root, 'beam.mdpa');
+    await fs.writeFile(meshPath, 'Begin Nodes\nEnd Nodes\n');
+    const manifest = (fixedRole: string) => JSON.stringify({
+      version: 1, kind: 'cad-preview-handoff',
+      parts: [
+        { name: 'FixedEnd', role: fixedRole, material: { name: 'Steel', density: 7.85 } },
+        { name: 'LoadFace', role: 'loaded' },
+      ],
+    });
+    await fs.writeFile(`${meshPath}.handoff.json`, manifest('fixed'));
+    return { service, invoke, study, meshPath, manifest };
+  }
+
+  it('attachMesh captures intent, the checklist counts it pending, and a manifest change stales the case naming the Part', async () => {
+    const root = await temp();
+    const { service, invoke, study, meshPath, manifest } = await intentProject(root);
+    await invoke('study_attach_mesh', { studyId: study.id, meshPath });
+    let project = await service.store().read();
+    const attached = project!.studies.find(s => s.id === study.id)!;
+    expect(attached.intent?.parts).toEqual([
+      { name: 'FixedEnd', role: 'fixed', material: { name: 'Steel', density: 7.85 } },
+      { name: 'LoadFace', role: 'loaded' },
+    ]);
+    expect(attached.intent?.manifest?.path).toBe('beam.mdpa.handoff.json');
+    // No case setup yet: both Parts' suggestions are pending.
+    const next = await invoke('study_next_step', { studyId: study.id }) as { steps: Array<{ id: string; state: string }>; intent?: { pending: number } };
+    expect(next.steps.find(s => s.id === 'intent')).toMatchObject({ state: 'todo' });
+    expect(next.intent).toEqual({ pending: 2, parts: ['FixedEnd', 'LoadFace'] });
+    // Give the study case settings matching the mesh, then change a role in
+    // the manifest: the case goes stale and the checklist names the Part.
+    await invoke('study_set_settings', { studyId: study.id, caseSettings: { problemtypeId: 'structural', materials: [], assignments: [] } });
+    project = await service.store().read();
+    const withCase = project!.studies.find(s => s.id === study.id)!;
+    expect((await readiness(root, withCase)).case).toBe('ready');
+    await fs.writeFile(`${meshPath}.handoff.json`, manifest('loaded'));
+    expect((await readiness(root, withCase)).case).toBe('stale');
+    const drifted = await invoke('study_next_step', { studyId: study.id }) as { steps: Array<{ id: string; state: string; why?: string }> };
+    expect(drifted.steps.find(s => s.id === 'intent')?.why).toContain('Part FixedEnd');
+    expect(drifted.steps.find(s => s.id === 'case')?.why).toContain('Part FixedEnd');
+  });
+
+  it('materials_list shows builtins plus the project library with sources, and archives carry the library', async () => {
+    const root = await temp();
+    const { invoke, study, meshPath } = await intentProject(root);
+    await invoke('study_attach_mesh', { studyId: study.id, meshPath });
+    await fs.mkdir(path.join(root, '.kratos/materials'), { recursive: true });
+    await fs.writeFile(path.join(root, '.kratos/materials/steel.json'), JSON.stringify({
+      version: 1,
+      presets: [{ id: 'steel-x', name: 'Steel X', laws: ['elastic'], values: { YOUNG_MODULUS: 200e9 }, source: { name: 'Handbook' } }],
+    }));
+    const list = await invoke('materials_list', {}) as { count: number; presets: Array<{ id: string; origin: string; file?: string }>; problems: unknown[] };
+    const mine = list.presets.find(p => p.id === 'steel-x');
+    expect(mine).toMatchObject({ origin: 'user', file: '.kratos/materials/steel.json' });
+    expect(list.presets.some(p => p.origin === 'builtin')).toBe(true);
+    expect(list.problems).toEqual([]);
+    const packed = await invoke('project_pack', { outputPath: path.join(root, 'archive.zip') }) as { files: number };
+    const members = readStoreZip(await fs.readFile(path.join(root, 'archive.zip')));
+    expect(members.has('files/.kratos/materials/steel.json')).toBe(true);
+    expect(packed.files).toBeGreaterThan(2);
   });
 });

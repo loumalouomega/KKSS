@@ -27,6 +27,8 @@ export interface RestoreSessionDeps<Ref extends { provider: string }> {
   rememberPendingCloud: (tabId: string, entry: { mode: RestoreMode; path: string; ref: Ref }) => void;
   closeTab: (mode: RestoreMode, tabId: string) => void;
   openPathFor: (mode: RestoreMode, tabId: string, file: string) => void;
+  /** Re-applies the saved side-by-side pair by document path, when restored. */
+  applySplit?: (mode: RestoreMode, left: string, right: string) => void;
   trackIfStaged: (file: string) => void;
   setActiveTab: (mode: RestoreMode, tabId: string) => void;
   syncTabs: (mode: RestoreMode) => void;
@@ -61,12 +63,13 @@ export function runRestoreSession<Ref extends { provider: string }>(
   deps.setRestoring(true);
   try {
     for (const mode of ["cad", "mesh"] as RestoreMode[]) {
-      const { slots, activeFile } = state[mode];
+      const { slots, activeFile, split } = state[mode];
       if (slots.length === 0) continue;
       // The blank starter tab this mode was seeded with; without closing it,
       // every launch would leave a leading empty tab behind.
       const starter = deps.starterTabId(mode);
       let focusId: string | undefined;
+      const tabIdByPath = new Map<string, string>();
       for (const { path: file, ref: saved } of slots) {
         const tab = deps.createTab(mode);
         if (saved && deps.hasCloudLayer()) {
@@ -90,10 +93,15 @@ export function runRestoreSession<Ref extends { provider: string }>(
           // would show the ☁ mark and silently never upload an edit again.
           deps.trackIfStaged(file);
         }
+        tabIdByPath.set(file, tab.id);
         if (file === activeFile) focusId = tab.id;
       }
       if (starter) deps.closeTab(mode, starter);
       if (focusId) deps.setActiveTab(mode, focusId);
+      if (split && deps.applySplit) {
+        const left = tabIdByPath.get(split[0]), right = tabIdByPath.get(split[1]);
+        if (left && right) deps.applySplit(mode, split[0], split[1]);
+      }
       deps.syncTabs(mode);
     }
 
@@ -139,6 +147,8 @@ export interface CaptureSessionDeps {
   studyVisible: () => boolean;
   projectVisible: () => boolean;
   panelSizes: () => SessionPanelSizes | undefined;
+  /** The live split pair's tab ids per mode, when split. */
+  splitTabIds?: (mode: RestoreMode) => readonly [string, string] | undefined;
   windowBounds: () => { x: number; y: number; width: number; height: number; maximized?: boolean } | undefined;
 }
 
@@ -158,6 +168,7 @@ export function currentSessionOf(deps: CaptureSessionDeps): SessionState {
       currentFileOf: (tabId) => deps.hostFile(mode, tabId),
       pendingOf: (tabId) => (deps.hostFile(mode, tabId) ? undefined : deps.pendingCloudFor(tabId)),
       cloudRefFor: (file) => deps.cloudRefFor(file),
+      splitTabIds: deps.splitTabIds?.(mode),
     });
   return captureSession({
     cad: snapshot("cad"),

@@ -29,6 +29,15 @@ export function isProjectRelativePath(path: unknown): path is string {
   return path.split("/").every(seg => seg.length > 0 && seg !== "." && seg !== "..");
 }
 
+/** The project material library folder (mesh's default extraPath): preset
+ *  files there are listed as material rows so the panel can import/export
+ *  them. Defined here (pure) because the renderer imports this module and
+ *  must never pull in the cloud layer the tree core sits beside. */
+export const MATERIAL_LIBRARY_PREFIX = ".kratos/materials/";
+export function isMaterialPresetPath(path: string): boolean {
+  return path.startsWith(MATERIAL_LIBRARY_PREFIX) && path.endsWith(".json") && path.length > MATERIAL_LIBRARY_PREFIX.length + ".json".length;
+}
+
 /** Validates an untrusted panel message; anything malformed is dropped, never guessed. */
 export function parseProjectMessage(raw: unknown): ProjectToHost | undefined {
   if (!raw || typeof raw !== "object") return undefined;
@@ -37,6 +46,9 @@ export function parseProjectMessage(raw: unknown): ProjectToHost | undefined {
     case "projectReady": case "hide": case "refresh": return { type: m.type };
     case "open": case "reveal": case "attach": case "delete":
       return isProjectRelativePath(m.path) ? { type: m.type, path: m.path } : undefined;
+    case "materialImport": return { type: "materialImport" };
+    case "materialExport":
+      return isProjectRelativePath(m.path) && isMaterialPresetPath(m.path) ? { type: "materialExport", path: m.path } : undefined;
     case "rename":
       return isProjectRelativePath(m.path) && isPlainFileName(m.name) ? { type: "rename", path: m.path, name: (m.name as string).trim() } : undefined;
     default: return undefined;

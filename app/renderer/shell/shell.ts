@@ -4,12 +4,11 @@ import { t } from "../../shared/i18n";
  *  title, toasts. (The tab strip used to live here; it is now its own overlay
  *  view sharing the viewer menu-bar row — see app/renderer/tabs/.) */
 import type { Screen, ShellToWebview } from "../../main/ipc";
-import { TOOLBAR_ICONS, type ToolbarIconId } from "./shellIcons";
-import { glyph } from "../glyphs";
+import { SHELL_GLYPHS, glyph, type ShellIconId } from "../glyphs";
 
 /** Same wrapper the submodule providers use for their generated icons. */
-function icon(id: ToolbarIconId): string {
-  return `<span class="toolbar-icon">${TOOLBAR_ICONS[id]}</span>`;
+function icon(id: ShellIconId): string {
+  return `<span class="toolbar-icon">${SHELL_GLYPHS[id]}</span>`;
 }
 
 /** Icon markup + label text. The label is a static string, and it sits in its

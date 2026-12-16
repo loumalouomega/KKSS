@@ -30,6 +30,10 @@ export interface ProjectPanelDeps {
   rename: (path: string, name: string) => Promise<void>;
   /** Sends a document and its sidecars to the trash (recoverable). */
   trash: (path: string) => Promise<void>;
+  /** Imports an external material preset file into the project library. */
+  importMaterial?: () => Promise<void>;
+  /** Exports one project-library preset file to a chosen destination. */
+  exportMaterial?: (path: string) => Promise<void>;
   /** Reports a failed action to the user. */
   fail: (message: string) => void;
 }
@@ -51,6 +55,8 @@ export class ProjectPanelService {
     else if (msg.type === "attach") void this.run(() => this.deps.attach(msg.path));
     else if (msg.type === "rename") void this.run(() => this.deps.rename(msg.path, msg.name));
     else if (msg.type === "delete") void this.run(() => this.deps.trash(msg.path));
+    else if (msg.type === "materialImport") void this.run(async () => { if (this.deps.importMaterial) await this.deps.importMaterial(); });
+    else if (msg.type === "materialExport") void this.run(async () => { if (this.deps.exportMaterial) await this.deps.exportMaterial(msg.path); });
   };
   constructor(private readonly deps: ProjectPanelDeps) { ipcMain.on("project:toHost", this.onIpc); }
   attach(target: WebContents): void { this.target = target; }

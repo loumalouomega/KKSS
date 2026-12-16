@@ -26,6 +26,27 @@ describe("study checklist", () => {
     expect(c.next?.id).toBe("review");
     expect(nextStepContext({ studyId: "s1", name: "Bracket", next: c.next })?.fix).toEqual({ kind: "homeForm", form: "runReview" });
   });
+  it("inserts the intent step between mesh and case only when intent is present, without gating the case", () => {
+    const pending = buildChecklist(r({}), { present: true, pending: 2 });
+    expect(pending.steps.map(s => s.id)).toEqual(["geometry", "mesh", "intent", "case", "run", "review"]);
+    expect(pending.steps[2]).toMatchObject({ state: "todo", fix: { kind: "studyStage", stage: "case" } });
+    expect(pending.steps[2].action).toContain("2 Parts");
+    expect(pending.next?.id).toBe("intent");
+    expect(pending.steps[3].state).toBe("done"); // case is sequenced after intent (it is the earlier todo), not blocked by it
+    const applied = buildChecklist(r({}), { present: true, pending: 0 });
+    expect(applied.steps[2].state).toBe("done");
+    expect(applied.next?.id).toBe("run");
+  });
+  it("names drifted Parts on the intent and case steps", () => {
+    const c = buildChecklist(r({ case: "stale", run: "succeeded", results: "ready" }),
+      { present: true, pending: 1, driftReasons: ["Part Inlet: role changed (inlet → outlet)"] });
+    const intent = c.steps.find(s => s.id === "intent")!;
+    expect(intent.state).toBe("redo");
+    expect(intent.why).toContain("Part Inlet");
+    const caseStep = c.steps.find(s => s.id === "case")!;
+    expect(caseStep.why).toContain("Part Inlet");
+    expect(caseStep.action).toContain("stale");
+  });
   it("validates untrusted fix targets", () => {
     expect(parseFixTarget({ kind: "studyStage", stage: "case" })).toEqual({ kind: "studyStage", stage: "case" });
     expect(parseFixTarget({ kind: "homeForm", form: "bogus" })).toBeUndefined();

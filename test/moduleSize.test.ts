@@ -18,7 +18,10 @@ const ALLOWLIST: Record<string, number> = {
   // (5,317 when pinned; every handler/flow seam has since been extracted).
   "app/main/cadHost.ts": 3601,
   // The workflow service hub (queue, previews, reviews over the store).
-  "app/main/services/workflows/service.ts": 4091,
+  // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
+  // (attach/import/queue intent capture, materials_list delegate, archive
+  // library carriage) after extracting materialsList/checklistForStudy.
+  "app/main/services/workflows/service.ts": 4127,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

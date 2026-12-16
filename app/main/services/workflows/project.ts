@@ -2,7 +2,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { writeFileAtomic } from '../atomicWrite';
-import type { Json, Project, Reference, Study, Task } from './contracts';
+import type { IntentPart, Json, Project, Reference, Study, Task } from './contracts';
+import { diffIntent, parseIntentManifest, pendingIntentParts } from './simulationIntent';
+import { buildChecklist, type ChecklistIntent, type ChecklistStep } from './checklist';
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 /** Canonical object keys make revisions independent of JSON formatting. */
 export function fingerprint(value: unknown): string {
@@ -41,6 +43,7 @@ export function parseProject(raw: unknown): Project {
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
     if (study.limits !== undefined && (!Array.isArray(study.limits) || study.limits.some(l => !record(l) || typeof l.label !== 'string' || typeof l.field !== 'string' || typeof l.component !== 'string' || !['max', 'min', 'band', 'balance'].includes(l.kind as string)))) throw new Error('Invalid study limits.');
     if (study.reportDefinition !== undefined && (!record(study.reportDefinition) || (study.reportDefinition.figures !== undefined && (!Array.isArray(study.reportDefinition.figures) || study.reportDefinition.figures.some(f => !record(f) || (f.source !== 'mesh' && f.source !== 'cad')))))) throw new Error('Invalid study report definition.');
+    if (study.intent !== undefined && (!record(study.intent) || !Array.isArray(study.intent.parts) || study.intent.parts.some(part => !record(part) || typeof part.name !== 'string' || !part.name))) throw new Error('Invalid study intent.');
     resolveReference('/', study.source as unknown as Reference);
     if (study.mesh) resolveReference('/', study.mesh as unknown as Reference);
     ids.add(study.id);
@@ -81,6 +84,70 @@ export class ProjectStore {
     return operation;
   }
 }
+/** The fingerprint every preview/enqueue path must agree on: the study's
+ *  solve inputs. Optional inputs (quantity bindings, CAD intent) join only
+ *  when present, so studies without them keep their established revision. */
+export function studyInputFingerprint(study: Study): string {
+  return fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings,
+    parameters: study.parameters ?? null,
+    ...(study.quantityBindings?.length ? { quantityBindings: study.quantityBindings } : {}),
+    ...(study.intent ? { intent: study.intent } : {}) });
+}
+
+/** Re-read the stored intent's manifest and diff its parts against the
+ *  stored snapshot. A missing/unreadable/unparseable manifest is not drift
+ *  (it is metadata loss, not a model change); a readable one whose parts
+ *  changed names each changed Part. */
+export async function intentDrift(root: string, study: Study): Promise<string[]> {
+  if (!study.intent?.manifest) return [];
+  try {
+    const raw: unknown = JSON.parse(await fs.readFile(resolveReference(root, study.intent.manifest), 'utf8'));
+    const parts = parseIntentManifest(raw);
+    if (!parts) return [];
+    return diffIntent(study.intent.parts, parts as IntentPart[]);
+  } catch { return []; }
+}
+
+/** Intent carried by a manifest object already read from disk (the queue's
+ *  augmented handoff, an imported manifest): parts plus a revision-bound
+ *  reference to the file they came from. */
+export async function intentFromManifest(root: string, manifestFile: string, raw: unknown): Promise<Study['intent'] | undefined> {
+  const parts = parseIntentManifest(raw);
+  if (!parts) return undefined;
+  return { manifest: reference(root, manifestFile, await fileRevision(manifestFile)), parts };
+}
+
+/** The intent beside an exported mesh (`<mesh>.handoff.json`, cad's pure or
+ *  augmented shape). Absence is not an error — most meshes carry none. */
+export async function readAdjacentIntent(root: string, meshFile: string): Promise<Study['intent'] | undefined> {
+  try {
+    const manifestFile = `${meshFile}.handoff.json`;
+    return await intentFromManifest(root, manifestFile, JSON.parse(await fs.readFile(manifestFile, 'utf8')));
+  } catch { return undefined; }
+}
+
+/** Checklist extras for a study's intent: pending suggestions (sync from the
+ *  stored intent + case settings) and drift reasons (async manifest re-read). */
+export async function intentChecklistExtras(root: string, study: Study): Promise<{ checklist: ChecklistIntent; pendingParts: IntentPart[] } | undefined> {
+  if (!study.intent) return undefined;
+  const pendingParts = pendingIntentParts(study.intent, study.caseSettings);
+  const driftReasons = await intentDrift(root, study);
+  return {
+    checklist: { present: true, pending: pendingParts.length, ...(driftReasons.length ? { driftReasons } : {}) },
+    pendingParts,
+  };
+}
+
+/** One study's checklist with its CAD-intent extras (pending suggestions and
+ *  drift reasons). Shared by the Home push and `app__study_next_step`. */
+export async function checklistForStudy(root: string, study: Study, state: Record<string, string>) {
+  const extras = await intentChecklistExtras(root, study);
+  return {
+    ...buildChecklist(state, extras?.checklist),
+    ...(extras ? { intent: { pending: extras.pendingParts.length, parts: extras.pendingParts.slice(0, 5).map(part => part.name) } } : {}),
+  };
+}
+
 export async function readiness(root: string, study: Study): Promise<Record<string, string>> {
   const state = async (ref?: Reference): Promise<string> => {
     if (!ref) return 'missing';
@@ -91,7 +158,8 @@ export async function readiness(root: string, study: Study): Promise<Record<stri
   let mesh = await state(study.mesh);
   if (mesh === 'ready' && (geometry !== 'ready' || study.meshSourceRevision !== study.source.revision || study.meshOptionsRevision !== fingerprint(study.meshing))) mesh = 'stale';
   const latest = study.runs[study.runs.length - 1];
-  const caseState = study.caseSettings === null ? 'missing' : mesh !== 'ready' || study.caseMeshRevision !== study.mesh?.revision ? 'stale' : 'ready';
+  const intentChanged = (await intentDrift(root, study)).length > 0;
+  const caseState = study.caseSettings === null ? 'missing' : mesh !== 'ready' || study.caseMeshRevision !== study.mesh?.revision || intentChanged ? 'stale' : 'ready';
   return { geometry, mesh, case: caseState,
     run: latest?.state ?? 'missing', results: latest?.artifacts.some(a => a.role === 'result') ? 'ready' : 'missing' };
 }
@@ -100,7 +168,8 @@ export function duplicateStudy(source: Study, name: string, reuseMesh: boolean, 
     ...(source.parameters ? { parameters: structuredClone(source.parameters) } : {}),
     meshing: structuredClone(source.meshing), caseSettings: structuredClone(settings), runs: [],
     ...(reuseMesh ? { mesh: source.mesh && structuredClone(source.mesh), meshSourceRevision: source.meshSourceRevision, meshOptionsRevision: source.meshOptionsRevision, caseMeshRevision: source.caseMeshRevision,
-      ...(source.handoff ? { handoff: structuredClone(source.handoff) } : {}) } : {}) };
+      ...(source.handoff ? { handoff: structuredClone(source.handoff) } : {}),
+      ...(source.intent ? { intent: structuredClone(source.intent) } : {}) } : {}) };
 }
 export function previewVariants(source: Study, rows: { name: string; settings: Json }[]): { name: string; settings: Json; changed: boolean }[] {
   if (!rows.length || rows.length > 50) throw new Error('A sweep must contain 1–50 explicit variant rows.');

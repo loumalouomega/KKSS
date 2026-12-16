@@ -5,8 +5,10 @@
  * family with one source of truth. The submodule is not modified; a glyph KKSS
  * needs that cad lacks goes in `KKSS_GLYPHS` below.
  *
- * Same contract as the generated `shell/shellIcons.ts` (which stays for the mode,
- * home and toolbar icons): currentColor only, sized by `.ui-glyph`.
+ * Same contract the generated `shell/shellIcons.ts` was held to: currentColor
+ * only, sized by `.ui-glyph`. The shell toolbar and Home buttons migrated to
+ * this set (see SHELL_GLYPHS below) so the whole chrome is one stroke weight;
+ * the TikZ pipeline that produced shellIcons.ts remains for the icon sheet.
  */
 import { UI_GLYPHS as CAD_GLYPHS } from "../../cad/src/uiGlyphs";
 
@@ -31,6 +33,10 @@ const KKSS_GLYPHS = {
   paperclip: g('<path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/>'),
   filePage: g('<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/>'),
   folder: g('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9l-.8-1.2A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'),
+  // Open… (distinct from the project-root folder): the flap raised.
+  folderOpen: g('<path d="m6 14 1.5-9.5A1 1 0 0 1 8.5 3.6h4.9a1 1 0 0 1 .9.6L16 7h4.5a2 2 0 0 1 2 2.3L21 19.5A2 2 0 0 1 19 21H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h9"/>'),
+  // Help: a question mark in a circle.
+  circleHelp: g('<circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.6 2.6 0 1 1 3.6 2.2c-.85.37-1.5.95-1.5 1.9"/><path d="M12 17h.01"/>'),
   terminal: g('<path d="m4 17 6-6-6-6"/><path d="M12 19h8"/>'),
   // Thinking level: a brain — two mirrored hemispheres, a midline and a fold each.
   // Named `thinkBrain` so it can never shadow a glyph of cad's set.
@@ -53,6 +59,25 @@ const KKSS_GLYPHS = {
 
 export const KKSS_UI_GLYPHS = { ...CAD_GLYPHS, ...KKSS_GLYPHS } as const;
 export type KkssGlyphId = keyof typeof KKSS_UI_GLYPHS;
+
+/** The shell toolbar's and Home buttons' icons, by their long-standing ids.
+ *  One stroke weight across the whole chrome: line glyphs instead of the
+ *  TikZ set (preMode = the CAD cube, postMode = mesh layers). */
+export type ShellIconId = "home" | "preMode" | "postMode" | "open" | "edit" | "terminal" | "chat" | "settings" | "help";
+const SHELL_GLYPH_IDS: Record<ShellIconId, KkssGlyphId> = {
+  home: "home",
+  preMode: "cube",
+  postMode: "layers",
+  open: "folderOpen",
+  edit: "pencil",
+  terminal: "terminal",
+  chat: "messageSquare",
+  settings: "sliders",
+  help: "circleHelp",
+};
+export const SHELL_GLYPHS: Record<ShellIconId, string> = Object.fromEntries(
+  (Object.entries(SHELL_GLYPH_IDS) as [ShellIconId, KkssGlyphId][]).map(([id, glyphId]) => [id, KKSS_UI_GLYPHS[glyphId]]),
+) as Record<ShellIconId, string>;
 
 /** `<span class="ui-glyph">` wrapping one glyph; `size` adds the px-size modifier. */
 export function glyph(id: KkssGlyphId, size?: "sm" | "lg"): string {

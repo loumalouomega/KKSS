@@ -21,9 +21,9 @@ import { nextRegion } from "../shared/focus";
 import { BaseWindow, ipcMain, WebContentsView } from "electron";
 import * as path from "path";
 import type { Mode, Screen } from "./ipc";
-import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects } from "./layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, splitBodyRects, stackedPanelRects } from "./layoutMetrics";
 import {
-  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab,
+  activateTab, closeTabFromRegistry, createTabRegistryState, findTabIn, isTabVisible, mintTab, moveTabInRegistry,
 } from "./services/tabRegistry";
 
 export const SHELL_HEIGHT = 40;
@@ -104,8 +104,18 @@ export interface MainWindow {
   /** Destroys a tab's WebContentsView. If it was focused, the caller must
    *  setActiveTab a sibling (or leave the mode with none open). */
   closeTab: (mode: Mode, tabId: string) => void;
-  /** Focuses a tab — the only one of its mode left visible/bounded. */
+  /** Focuses a tab — the only one of its mode left visible/bounded (or, while
+   *  split, one of the pair). */
   setActiveTab: (mode: Mode, tabId: string) => void;
+  /** Moves a tab to a new strip position (drag-to-reorder); order only. */
+  reorderTab: (mode: Mode, tabId: string, toIndex: number) => void;
+  /** Shows two tabs of a mode side by side (left first). The pair must
+   *  contain the active tab; activating a tab outside the pair clears it. */
+  setSplitTab: (mode: Mode, leftId: string, rightId: string) => void;
+  /** Ends the side-by-side view for a mode (the active tab fills the body). */
+  clearSplitTab: (mode: Mode) => void;
+  /** The live split pair `[leftId, rightId]` for a mode, if one is showing. */
+  splitPair: (mode: Mode) => readonly [string, string] | undefined;
   /** Last active mode — stays valid while the home screen is shown. */
   mode: () => Mode;
   screen: () => Screen;
@@ -183,6 +193,18 @@ export function createMainWindow(
     });
 
   const registry = createTabRegistryState<Tab, Mode>(["cad", "mesh"]);
+  // Side-by-side pairs per mode (`[leftId, rightId]`), roadmap tab-split:
+  // both panes visible/bounded while the pair holds the mode's active tab;
+  // activating a tab outside the pair, or closing a member, clears it.
+  const splitPairs: Record<Mode, readonly [string, string] | undefined> = { cad: undefined, mesh: undefined };
+  const splitPairOf = (mode: Mode): readonly [string, string] | undefined => {
+    const pair = splitPairs[mode];
+    if (!pair) return undefined;
+    const active = registry.active[mode];
+    if (!active || !pair.includes(active)) return undefined;
+    if (!findTab(mode, pair[0]) || !findTab(mode, pair[1])) return undefined;
+    return pair;
+  };
 
   const findTab = (mode: Mode, id: string): Tab | undefined => findTabIn(registry, mode, id);
 
@@ -344,11 +366,19 @@ export function createMainWindow(
     tabStrip.setBounds({ x: 0, y: m.shell.height, width: tabsW, height: Math.round(TAB_STRIP_HEIGHT * currentZoom) });
     tabStrip.setVisible(tabsVisible());
     // Only the focused tab of each mode ever needs real bounds — every other
-    // tab (same mode or the other one) is hidden via setVisible(false).
-    const activeCad = registry.active.cad ? findTab("cad", registry.active.cad) : undefined;
-    const activeMesh = registry.active.mesh ? findTab("mesh", registry.active.mesh) : undefined;
-    activeCad?.view.setBounds(m.body);
-    activeMesh?.view.setBounds(m.body);
+    // tab (same mode or the other one) is hidden via setVisible(false). While
+    // split, the pair shares the body in halves instead.
+    const [splitLeft, splitRight] = splitBodyRects(m.body);
+    for (const mode of ["cad", "mesh"] as const) {
+      const pair = splitPairOf(mode);
+      if (pair) {
+        findTab(mode, pair[0])?.view.setBounds(splitLeft);
+        findTab(mode, pair[1])?.view.setBounds(splitRight);
+      } else {
+        const activeTab = registry.active[mode] ? findTab(mode, registry.active[mode]!) : undefined;
+        activeTab?.view.setBounds(m.body);
+      }
+    }
     editor.setBounds(m.body);
     terminal?.setBounds(m.terminal);
     // Right panels: stacked when tall enough (layoutMetrics' split), else
@@ -431,11 +461,15 @@ export function createMainWindow(
   const origins = new Map<WebContentsView, WebContentsView>();
   const regions = (): WebContentsView[] => {
     if (currentScreen === "home") return [home];
-    const content = currentScreen === "editor" ? editor : registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
-    if (presentation) return [content].filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
+    const activeView = registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
+    const pair = currentScreen === "editor" ? undefined : splitPairOf(currentMode);
+    const contents = pair
+      ? pair.map(id => findTab(currentMode, id)?.view)
+      : [currentScreen === "editor" ? editor : activeView];
+    if (presentation) return contents.filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
-    return [shell, ...(tabsVisible() ? [tabStrip] : []), content, terminalShown ? terminal : null, ...displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).map(k => rightPanelView(k))]
+    return [shell, ...(tabsVisible() ? [tabStrip] : []), ...contents, terminalShown ? terminal : null, ...displayedRightPanels(win.getContentBounds().height, Math.round(SHELL_HEIGHT * currentZoom)).map(k => rightPanelView(k))]
       .filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
   };
   const focused = () => regions().find(v => v.webContents.isFocused());
@@ -531,7 +565,11 @@ export function createMainWindow(
   const applyTabVisibility = () => {
     for (const mode of ["cad", "mesh"] as const) {
       const active = registry.active[mode];
-      for (const t of registry.tabs[mode]) t.view.setVisible(isTabVisible(currentScreen, mode, t.id, active));
+      const pair = splitPairOf(mode);
+      for (const t of registry.tabs[mode]) {
+        t.view.setVisible(isTabVisible(currentScreen, mode, t.id, active)
+          || (currentScreen === mode && !!pair && pair.includes(t.id)));
+      }
     }
   };
 
@@ -553,18 +591,41 @@ export function createMainWindow(
     const closed = closeTabFromRegistry(registry, mode, tabId);
     if (!closed) return;
     const { tab, wasActive } = closed;
+    const pair = splitPairs[mode];
+    if (pair?.includes(tabId)) splitPairs[mode] = undefined;
     const hadFocus = tab.view.webContents.isFocused();
     closing.add(tab.view);
     win.contentView.removeChildView(tab.view);
     tab.view.webContents.close();
-    if (wasActive) {
+    if (wasActive || pair?.includes(tabId)) {
       applyTabVisibility();
+      layout();
     }
     if (hadFocus) focus(shell);
   };
 
   const setActiveTab = (mode: Mode, tabId: string): void => {
     if (!activateTab(registry, mode, tabId)) return;
+    const pair = splitPairs[mode];
+    if (pair && !pair.includes(tabId)) splitPairs[mode] = undefined;
+    applyTabVisibility();
+    layout();
+  };
+
+  const reorderTab = (mode: Mode, tabId: string, toIndex: number): void => {
+    moveTabInRegistry(registry, mode, tabId, toIndex);
+  };
+
+  const setSplitTab = (mode: Mode, leftId: string, rightId: string): void => {
+    if (leftId === rightId || !findTab(mode, leftId) || !findTab(mode, rightId)) return;
+    splitPairs[mode] = [leftId, rightId];
+    applyTabVisibility();
+    layout();
+  };
+
+  const clearSplitTab = (mode: Mode): void => {
+    if (!splitPairs[mode]) return;
+    splitPairs[mode] = undefined;
     applyTabVisibility();
     layout();
   };
@@ -764,6 +825,10 @@ export function createMainWindow(
     openTab,
     closeTab,
     setActiveTab,
+    reorderTab,
+    setSplitTab,
+    clearSplitTab,
+    splitPair: (mode) => splitPairOf(mode),
     mode: () => currentMode,
     screen: () => currentScreen,
     setScreen,

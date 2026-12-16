@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, stackedPanelRects, type LayoutInput } from "../app/main/layoutMetrics";
+import { clampSidebarWidth, clampTerminalHeight, layoutMetrics, sidebarCanStack, splitBodyRects, stackedPanelRects, type LayoutInput } from "../app/main/layoutMetrics";
 
 const base: LayoutInput = {
   width: 1360, height: 860, zoom: 1,
@@ -82,5 +82,19 @@ describe("stacked panels (roadmap item 13)", () => {
     expect(sidebarCanStack(679, 40, 1)).toBe(false);  // 639 < 640
     expect(sidebarCanStack(680, 40, 1)).toBe(true);   // 640
     expect(sidebarCanStack(860, 60, 1.5)).toBe(false); // 800 < 960 at zoom 1.5
+  });
+});
+
+describe("splitBodyRects (side-by-side tabs)", () => {
+  it("halves the body, odd pixel to the left", () => {
+    const rect = { x: 0, y: 40, width: 1001, height: 800 };
+    expect(splitBodyRects(rect)).toEqual([
+      { x: 0, y: 40, width: 500, height: 800 },
+      { x: 500, y: 40, width: 501, height: 800 },
+    ]);
+    expect(splitBodyRects({ x: 10, y: 0, width: 0, height: 5 })).toEqual([
+      { x: 10, y: 0, width: 0, height: 5 },
+      { x: 10, y: 0, width: 0, height: 5 },
+    ]);
   });
 });

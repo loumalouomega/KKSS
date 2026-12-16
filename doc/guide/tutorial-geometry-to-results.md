@@ -5,6 +5,8 @@ Eleven tutorials follow one workflow from geometry toward a solver result in KKS
 
 ## The eleven tutorials
 
+Every case below follows the same short path when you build your own version: name Parts and give them materials/roles in Pre-Processing, export the mesh with its handoff manifest, then let the checklist's CAD-intent step carry those decisions into the case instead of assigning every boundary twice.
+
 | Result | Physics | Tutorial | Check |
 |---|---|---|---|
 | ![Displacement of the cantilever on its final frame, viewed from above](/screenshots/tutorial-structural-results.png)<br>*DISPLACEMENT, final frame* | Structural mechanics (static) | [Cantilever](tutorial-structural) | Free-end displacement against beam theory |

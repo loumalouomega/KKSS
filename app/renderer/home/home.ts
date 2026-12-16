@@ -13,11 +13,11 @@ import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { findingRows, showArgs, verdictRows } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
-import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand } from "./wizard";
+import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand, type WizardFamily } from "./wizard";
 import { convergencePlots } from "../../shared/convergencePlots";
 import { sensitivityBarSvg, type SensitivityResult } from "../../main/services/workflows/sensitivity";
 import { responseSurfaceSvg, type ResponseSurfaceResult } from "../../main/services/workflows/responseSurface";
-import { TOOLBAR_ICONS } from "../shell/shellIcons";
+import { SHELL_GLYPHS } from "../glyphs";
 import type { HomeToWebview, ProjectRootInfo, RecentEntry, RecoveryInfo } from "../../main/ipc";
 
 declare global {
@@ -39,7 +39,7 @@ for (const { action, icon, label, description } of HOME_BUTTONS) {
 
   const glyph = document.createElement("span");
   glyph.className = "menu-btn-icon toolbar-icon";
-  glyph.innerHTML = TOOLBAR_ICONS[icon];
+  glyph.innerHTML = SHELL_GLYPHS[icon];
   const text = document.createElement("span");
   text.className = "menu-btn-text";
   const title = document.createElement("span");
@@ -73,7 +73,7 @@ function renderRecents(entries: RecentEntry[]): void {
 
     const glyph = document.createElement("span");
     glyph.className = "recent-btn-icon toolbar-icon";
-    glyph.innerHTML = TOOLBAR_ICONS[entry.mode === "cad" ? "preMode" : "postMode"];
+    glyph.innerHTML = SHELL_GLYPHS[entry.mode === "cad" ? "preMode" : "postMode"];
     const label = document.createElement("span");
     label.className = "recent-btn-label";
     label.textContent = entry.label;
@@ -697,13 +697,22 @@ for (const [id, tool] of [["study-compare-variants", "variants_compare"], ["stud
 // geometry); main extracts/picks, creates the study and answers `wizardDone`.
 // The checklist below is rendered from the `nextStep` push main sends with every
 // workflow state, so it follows the study as the user works.
-document.getElementById("study-wizard")!.addEventListener("click", () => {
+/** The wizard's family step, reopenable with a CAD-intent suggestion as its
+ *  preselected value and basis detail (the own-geometry round-trip). */
+function openFamilyStep(value: string, detail: string | undefined, accept: (chosen: WizardFamily) => void): void {
   const families = WIZARD_FAMILIES.map(f => translate(f.label));
   form.open(translate("New simulation"), [
-    { name: "family", label: translate("What do you want to simulate?"), choices: families, value: families[0] },
+    { name: "family", label: translate("What do you want to simulate?"), choices: families, value },
   ], ({ family }) => {
     const chosen = WIZARD_FAMILIES[families.indexOf(family)];
     if (!chosen) throw new Error(translate("Choose a physics family."));
+    accept(chosen);
+  }, detail);
+}
+
+document.getElementById("study-wizard")!.addEventListener("click", () => {
+  const families = WIZARD_FAMILIES.map(f => translate(f.label));
+  openFamilyStep(families[0], undefined, (chosen) => {
     const examples = examplesFor(chosen.id);
     const own = translate("Use my own geometry");
     const labels = examples.map(e => translate(e.label));
@@ -1044,6 +1053,19 @@ api.onMessage((raw) => {
   else if (message?.type === "queueTaskOutput") renderRunOutput(message.value);
   else if (message?.type === "nextStep") renderChecklist(message.value);
   else if (message?.type === "wizardDone") { workflowPending = false; form.complete(); }
+  else if (message?.type === "wizardSuggestion") {
+    // Own-geometry pick carried CAD Part roles: propose the family (with its
+    // basis stated) and let the user confirm or choose differently — the
+    // study is created only on the confirm round-trip.
+    workflowPending = false; form.complete();
+    const suggested = WIZARD_FAMILIES.find(f => f.id === message.family);
+    const basis = message.basis.map(b => `${b.part} (${b.role})`).join(", ");
+    const detail = translate("Suggested from your model's Parts ({0}): {1}. You can choose a different family.", { 0: basis, 1: suggested ? translate(suggested.label) : message.family });
+    openFamilyStep(suggested ? translate(suggested.label) : WIZARD_FAMILIES.map(f => translate(f.label))[0], detail, () => {
+      workflowPending = true; form.setBusy(true); workflowError.hidden = true;
+      api.post({ type: "wizardStart", kind: "ownConfirm", token: message.token });
+    });
+  }
   else if (message?.type === "environmentReport") {
     const report = message.value as {
       manual?: { available: boolean; executable?: string; version?: string; kratosVersion?: string; reason?: string; capabilities?: { threads: boolean; mpi: boolean; mpiReason?: string; mpiLauncher?: string }; applications?: { name: string; available: boolean; reason?: string }[] };

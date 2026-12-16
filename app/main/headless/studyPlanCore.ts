@@ -20,7 +20,7 @@
  * `enqueuePreview` compares), so drift between plan and enqueue is refused
  * with the same "Study inputs changed after preview" wording.
  */
-import { fingerprint } from "../services/workflows/project";
+import { fingerprint, studyInputFingerprint } from "../services/workflows/project";
 import { planRevision } from "../services/workflows/queue";
 import { parseGuards, type RunGuards } from "../services/workflows/runGuards";
 import type { Json, Study, Task } from "../services/workflows/contracts";
@@ -56,7 +56,7 @@ const record = (v: unknown): v is Record<string, unknown> =>
 
 /** The revision `enqueuePreview` binds a preview to: the study's live inputs. */
 export function studyRevisionOf(study: Study): string {
-  return fingerprint({ source: study.source, mesh: study.mesh, meshing: study.meshing, caseSettings: study.caseSettings, parameters: study.parameters ?? null });
+  return studyInputFingerprint(study);
 }
 
 /** Approval fingerprint: tasks (+ new studies + host). Tasks already carry ids, so fresh ids mean a fresh fingerprint. */

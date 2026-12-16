@@ -1405,5 +1405,18 @@
   "Scheduler Wall Time": "Tiempo límite del planificador",
   "Wall-time limit for submitted solves (Slurm --time / PBS -l walltime=). Empty sets no limit.": "Límite de tiempo de pared para las soluciones enviadas (Slurm --time / PBS -l walltime=). Vacío no establece límite.",
   "Extra Scheduler Directives": "Directivas adicionales del planificador",
-  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Argumentos adicionales de sbatch/qsub para las soluciones enviadas, separados por espacios y pasados tal cual (cada token va entrecomillado para el shell). El comando de envío generado queda registrado en la ejecución."
+  "Extra sbatch/qsub arguments for submitted solves, whitespace-separated and passed verbatim (each token is shell-quoted). The generated submit command is part of the run record.": "Argumentos adicionales de sbatch/qsub para las soluciones enviadas, separados por espacios y pasados tal cual (cada token va entrecomillado para el shell). El comando de envío generado queda registrado en la ejecución.",
+  "Suggested from your model's Parts ({0}): {1}. You can choose a different family.": "Sugerido a partir de las piezas de tu modelo ({0}): {1}. Puedes elegir otra familia.",
+  "CAD intent": "Intención CAD",
+  "Apply suggestions": "Aplicar sugerencias",
+  "Import a material preset into the project library": "Importar un material predefinido a la biblioteca del proyecto",
+  "Documents KKSS can open in this folder, with their sidecars, studies, runs and material presets.": "Documentos que KKSS puede abrir en esta carpeta, con sus archivos secundarios, estudios, ejecuciones y materiales predefinidos.",
+  "Export": "Exportar",
+  "Export material preset {0}": "Exportar el material predefinido {0}",
+  "Import a material preset": "Importar un material predefinido",
+  "Material preset imported into the project library: {0}.": "Material predefinido importado a la biblioteca del proyecto: {0}.",
+  "Choose where to export the material preset": "Elige dónde exportar el material predefinido",
+  "Material preset exported to {0}.": "Material predefinido exportado a {0}.",
+  "Split Right": "Dividir a la derecha",
+  "Close Split View": "Cerrar la vista dividida"
 }

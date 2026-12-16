@@ -4,11 +4,11 @@ import { t } from "../../shared/i18n";
  * `HomeAction` case in app/main/ipc.ts and its handler in app/main/index.ts.
  */
 import type { HomeAction } from "../../main/ipc";
-import type { ToolbarIconId } from "../shell/shellIcons";
+import type { ShellIconId } from "../glyphs";
 
 export interface HomeButton {
   action: HomeAction;
-  icon: ToolbarIconId;
+  icon: ShellIconId;
   label: string;
   description: string;
 }

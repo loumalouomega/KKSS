@@ -62,10 +62,16 @@ jobs:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
         run: node tools/tutorials/solverControls.mjs
       # Kept on failure too: the case inputs, solver log, verification.json and failure.log of every case, so a failing case
-      # can be reproduced without re-running the whole job.
+      # can be reproduced without re-running the whole job. Staged under RUNNER_TEMP first: the generated cases live in
+      # the gitignored node_modules/.cache, which the upload glob does not descend into.
+      - name: Stage verification artifacts
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutorial-verification"
+          cp -r node_modules/.cache/tutorials-*/. "$RUNNER_TEMP/tutorial-verification/" 2>/dev/null || true
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: tutorial-verification
-          path: node_modules/.cache/tutorials-*/
+          path: ${{ runner.temp }}/tutorial-verification/**
           if-no-files-found: warn

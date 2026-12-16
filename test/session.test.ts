@@ -417,3 +417,38 @@ describe("session panel sizes (roadmap item 13 splitters)", () => {
     expect(plan.panels).toEqual({ terminalHeight: 400, sidebarWidth: 480 });
   });
 });
+
+describe("split pair session round-trip", () => {
+  it("captures the pair by path, parses it back, and plans it only when both documents restore", () => {
+    const files = new Map([["t1", "/a.stp"], ["t2", "/b.stp"], ["t3", "/c.stp"]]);
+    const snap = modeSnapshotOf({
+      tabIds: ["t1", "t2", "t3"],
+      activeTabId: "t2",
+      currentFileOf: (id) => files.get(id),
+      pendingOf: () => undefined,
+      cloudRefFor: () => undefined,
+      splitTabIds: ["t1", "t2"],
+    });
+    expect(snap.splitFiles).toEqual(["/a.stp", "/b.stp"]);
+    const state = captureSession({ cad: snap, mesh: snapshot([]), screen: "cad", ...base });
+    expect(state.cad.split).toEqual(["/a.stp", "/b.stp"]);
+
+    const parsed = parseSession(JSON.parse(JSON.stringify(state)));
+    expect(parsed?.cad.split).toEqual(["/a.stp", "/b.stp"]);
+    const plan = planRestore(parsed!, (f) => f !== "/b.stp");
+    expect(plan.cad.split).toBeUndefined();
+    const full = planRestore(parsed!, () => true);
+    expect(full.cad.split).toEqual(["/a.stp", "/b.stp"]);
+  });
+
+  it("drops a malformed or out-of-list split on parse", () => {
+    const raw = {
+      version: SESSION_VERSION, screen: "cad", terminal: false, chat: false,
+      cad: { files: ["/a.stp"], activeFile: "/a.stp", split: ["/a.stp", "/gone.stp"] },
+      mesh: { files: [], activeFile: null },
+    };
+    expect(parseSession(raw)?.cad.split).toBeUndefined();
+    const dup = { ...raw, cad: { files: ["/a.stp"], activeFile: "/a.stp", split: ["/a.stp", "/a.stp"] } };
+    expect(parseSession(dup)?.cad.split).toBeUndefined();
+  });
+});

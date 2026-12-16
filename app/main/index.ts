@@ -35,10 +35,14 @@ import { ExampleQueue, exampleFromUrl, launchExamples } from "./exampleLaunch";
 import { EXAMPLES, isExampleId } from "./services/examplesCore";
 import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
-import { showOpenDialog, hasActiveDialog } from "./services/dialogs";
+import { showOpenDialog, showSaveDialog, hasActiveDialog } from "./services/dialogs";
+import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh/src/problemtype/materialLibrary";
+import { parsePresetFile } from "../../mesh/src/problemtype/materialCatalog";
 import { SessionJournal } from "./services/sessionJournal";
 import { openExample, extractExample, freshExampleRoot } from "./services/examples";
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
+import { suggestIntentFamily } from "./services/workflows/simulationIntent";
+import { readParts } from "./cadSidecars";
 import { exportDiagnostics } from "./services/diagnostics";
 import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
 import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
@@ -408,7 +412,12 @@ async function pushWorkflows(): Promise<void> {
  * the same `app__study_create` Home's New study uses (project-relative reference
  * rules live in the service), and report back. Opens nothing and records no recents.
  */
-async function wizardStart(kind: "example" | "own", id: string | undefined): Promise<void> {
+/** The own-geometry pick held across the wizard's family-suggestion
+ *  round-trip, under an opaque single-use token (a renderer reload loses
+ *  it; starting the wizard again re-picks). */
+let pendingOwnPick: { token: string; source: string } | undefined;
+
+async function wizardStart(kind: "example" | "own" | "ownConfirm", id: string | undefined, token?: string): Promise<void> {
   await runWizardStart({
     extractExample: (exampleId) => extractExample(exampleId, __dirname),
     pickOwnGeometry: async () =>
@@ -416,7 +425,19 @@ async function wizardStart(kind: "example" | "own", id: string | undefined): Pro
     createStudy: (source, name) => callAppTool("app__study_create", { source, name }),
     sendHome: (message) => sendHome(message),
     pushWorkflows: () => pushWorkflows(),
-  }, { kind, id });
+    suggestFamily: async (source) => suggestIntentFamily(await readParts(source)),
+    rememberOwnPick: (source) => {
+      const held = randomUUID();
+      pendingOwnPick = { token: held, source };
+      return held;
+    },
+    takeOwnPick: (held) => {
+      if (pendingOwnPick?.token !== held) return undefined;
+      const { source } = pendingOwnPick;
+      pendingOwnPick = undefined;
+      return source;
+    },
+  }, { kind, id, token });
 }
 
 
@@ -868,6 +889,7 @@ function currentSession() {
       return pending ? { path: pending.path, ref: pending.ref } : undefined;
     },
     cloudRefFor: (file) => cloud?.refFor(file),
+    splitTabIds: (mode) => main?.splitPair(mode),
     screen: () => main!.screen(),
     terminalVisible: () => main!.terminalVisible(),
     chatVisible: () => main!.chatVisible(),
@@ -925,7 +947,8 @@ function syncTabs(mode: Mode): void {
     rememberWatcherPath: (tabId, resolved) => docWatcherTabs.set(tabId, resolved),
     watchTab: (tabId, m, resolved) => docWatcher.watchTab(tabId, m, resolved),
     describeOrigin: (file) => cloud?.describe(file),
-    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId }),
+    splitTabIds: (m) => main?.splitPair(m),
+    sendTabsState: (state) => sendTabs({ type: "tabs", mode: state.mode, tabs: state.tabs, activeTabId: state.activeTabId, ...(state.splitTabIds ? { splitTabIds: state.splitTabIds } : {}) }),
     saveSessionSoon: () => saveSessionSoon(),
   }, mode);
 }
@@ -1327,6 +1350,10 @@ function showTabContextMenu(mode: Mode, tabId: string): void {
     },
     { type: "separator" },
     {
+      label: main.splitPair(mode)?.includes(tabId) ? t("Close Split View") : t("Split Right"),
+      click: () => toggleSplitTab(mode, tabId),
+    },
+    {
       label: t("Copy Path"),
       enabled: !!host?.currentFile,
       click: () => { if (host?.currentFile) clipboard.writeText(host.currentFile); },
@@ -1357,6 +1384,23 @@ function selectTab(mode: Mode, tabId: string): void {
     syncSharedLayersFor: (m, id) =>
       maybeSyncSharedLayers(m === "cad" ? cadHosts.get(id)?.currentFile : meshHosts.get(id)?.currentFile),
   }, { mode, tabId });
+}
+
+/** Split toggle from the tab strip/context menu: pair this tab with the
+ *  next one (or a fresh blank tab) on its right, or close the split when it
+ *  already holds this tab. The right pane takes focus. */
+function toggleSplitTab(mode: Mode, tabId: string): void {
+  if (!main || main.win.isDestroyed()) return;
+  if (main.splitPair(mode)?.includes(tabId)) {
+    main.clearSplitTab(mode);
+  } else {
+    const sibling = main.tabs(mode).find(t => t.id !== tabId);
+    const rightId = sibling?.id ?? createTab(mode).id;
+    main.setSplitTab(mode, tabId, rightId);
+    main.setActiveTab(mode, rightId);
+  }
+  syncTabs(mode);
+  saveSessionSoon();
 }
 
 /**
@@ -1713,6 +1757,12 @@ function restoreSession(hasLaunchFile: boolean): boolean {
     rememberPendingCloud: (tabId, entry) => pendingCloudTabs.set(tabId, entry),
     closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
     openPathFor: (mode, tabId, file) => (mode === "cad" ? cadHosts : meshHosts).get(tabId)?.openPath(file),
+    applySplit: (mode, leftPath, rightPath) => {
+      const hosts = mode === "cad" ? cadHosts : meshHosts;
+      const byFile = (file: string) => main!.tabs(mode).find(t => hosts.get(t.id)?.currentFile === file)?.id;
+      const left = byFile(leftPath), right = byFile(rightPath);
+      if (left && right) main!.setSplitTab(mode, left, right);
+    },
     trackIfStaged: (file) => cloud?.trackIfStaged(file),
     setActiveTab: (mode, tabId) => main!.setActiveTab(mode, tabId),
     syncTabs: (mode) => syncTabs(mode),
@@ -2253,6 +2303,11 @@ app.whenReady().then(() => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
     },
+    materialLibraryPaths: () => {
+      const entry = entryById("kratos.materials.extraPaths");
+      const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [".kratos/materials"];
+    },
   });
   // User- and project-configured MCP servers (the sidebar's manager). The
   // project half is keyed on the *explicit* root only — see folderTrustCore.ts.
@@ -2266,7 +2321,7 @@ app.whenReady().then(() => {
     env: () => process.env,
     now: () => Date.now(),
   });
-  mcpHub = new McpHub(__dirname, userServers);
+  mcpHub = new McpHub(__dirname, userServers, undefined, () => projectRoot.explicit());
   // Text-only definitions: the user's `<userData>/assistant` plus, once the
   // project folder is trusted, its `.kkss/assistant`. `app__skill_load` joins the
   // workflow tools in the one app-tool registry.
@@ -2385,6 +2440,38 @@ app.whenReady().then(() => {
         : t("Deleted {0} permanently (no trash available).", { 0: files[0] }));
       void projectPanel?.refresh();
     },
+    importMaterial: async () => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const picked = await showOpenDialog({
+        title: t("Import a material preset"),
+        openLabel: t("Import a material preset"),
+        filters: [{ name: "Material presets", extensions: ["json"] }],
+      });
+      const source = picked?.[0];
+      if (!source) return;
+      const entry = entryById("kratos.materials.extraPaths");
+      const stored = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+      const extraPaths = Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+      const result = importPresetFile(source, [root], extraPaths);
+      toast("info", t("Material preset imported into the project library: {0}.", { 0: path.basename(result.written) }));
+      void projectPanel?.refresh();
+    },
+    exportMaterial: async (rel) => {
+      const root = projectRoot.explicit();
+      if (!root) throw new Error("No explicit project folder is set.");
+      const source = path.join(root, rel);
+      const parsed = parsePresetFile(await fsSync.promises.readFile(source, "utf8"), source);
+      if (!parsed.presets.length) throw new Error(`No usable preset in ${rel}. ${parsed.warnings.join(" ")}`.trim());
+      const dest = await showSaveDialog({
+        title: t("Choose where to export the material preset"),
+        defaultPath: path.basename(rel),
+        filters: [{ name: "Material presets", extensions: ["json"] }],
+      });
+      if (!dest) return;
+      await fsSync.promises.writeFile(dest, await fsSync.promises.readFile(source));
+      toast("info", t("Material preset exported to {0}.", { 0: dest }));
+    },
     fail: (message) => toast("error", message),
   });
   projectWatch = new ProjectWatchService({ onChange: () => void projectPanel?.refresh() });
@@ -2453,6 +2540,14 @@ app.whenReady().then(() => {
     currentFiles: () => ({
       workflowContext: workflows?.context(),
       nextStep: activeNextStep,
+      intent: activeNextStep?.intent?.pending ? { studyId: activeNextStep.studyId, pending: activeNextStep.intent.pending, parts: activeNextStep.intent.parts } : undefined,
+      splitView: (() => {
+        const pair = main?.splitPair(main.mode());
+        if (!pair) return undefined;
+        const hosts = main!.mode() === "cad" ? cadHosts : meshHosts;
+        const [l, r] = pair.map(id => hosts.get(id)?.currentFile);
+        return l && r ? `${main!.mode() === "cad" ? "Pre-Processing" : "Post-Processing"}: ${path.basename(l)} beside ${path.basename(r)}` : undefined;
+      })(),
       cad: [...cadHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       mesh: [...meshHosts.values()].map((h) => h.currentFile).filter((f): f is string => !!f),
       activeCad: activeCadHost()?.currentFile,
@@ -2723,7 +2818,7 @@ app.whenReady().then(() => {
       pushWorkflows: () => pushWorkflows(),
       queueTaskOutput: (taskId, offset) => workflows?.queueTaskOutput(taskId, { offset }) ?? Promise.resolve(undefined),
       sendQueueTaskOutput: (value) => sendHome({ type: "queueTaskOutput", value }),
-      wizardStart: (kind, id) => { void wizardStart(kind, id); },
+      wizardStart: (kind, id, token) => { void wizardStart(kind, id, token); },
       installKratosSolver: () => { void installKratosSolver(); },
       retrySimulationTools: (install) => mcpHub?.retryKratos(install) ?? Promise.resolve(),
       openRecentEntry: (p, mode) => openRecentEntry(p, mode),
@@ -2793,6 +2888,8 @@ app.whenReady().then(() => {
       newTab: (mode) => newTab(mode),
       closeTab: (mode, tabId) => { void closeTab(mode, tabId); },
       selectTab: (mode, tabId) => selectTab(mode, tabId),
+      reorderTab: (mode, tabId, toIndex) => { main?.reorderTab(mode, tabId, toIndex); syncTabs(mode); },
+      toggleSplit: (mode, tabId) => toggleSplitTab(mode, tabId),
       showTabContextMenu: (mode, tabId) => showTabContextMenu(mode, tabId),
       recordTabsWidth: (width) => {
         lastTabsWidthCss = width;

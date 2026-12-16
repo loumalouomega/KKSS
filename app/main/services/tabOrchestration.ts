@@ -319,7 +319,9 @@ export interface SyncTabsDeps<H> {
   rememberWatcherPath: (tabId: string, resolved: string) => void;
   watchTab: (tabId: string, mode: TabOrchestrationMode, resolved: string) => void;
   describeOrigin: (file: string) => { providerLabel: string; name: string } | undefined;
-  sendTabsState: (state: { mode: TabOrchestrationMode; tabs: ShellTabInfo[]; activeTabId: string | undefined }) => void;
+  /** The live split pair's tab ids for the mode, when split. */
+  splitTabIds?: (mode: TabOrchestrationMode) => readonly [string, string] | undefined;
+  sendTabsState: (state: { mode: TabOrchestrationMode; tabs: ShellTabInfo[]; activeTabId: string | undefined; splitTabIds?: string[] }) => void;
   saveSessionSoon: () => void;
 }
 
@@ -355,7 +357,9 @@ export function runSyncTabs<H extends { currentFile?: string }>(
     const origin = file ? deps.describeOrigin(file) : undefined;
     return tabInfoOf(t.id, file, host ? deps.hostDirty(host) : undefined, origin);
   });
-  deps.sendTabsState({ mode, tabs, activeTabId: deps.activeTabId(mode) });
+  const split = deps.splitTabIds?.(mode);
+  const splitTabs = split ? tabs.map(t => ({ ...t, ...(split.includes(t.id) ? { split: true } : {}) })) : tabs;
+  deps.sendTabsState({ mode, tabs: splitTabs, activeTabId: deps.activeTabId(mode), ...(split ? { splitTabIds: [...split] } : {}) });
   deps.saveSessionSoon();
 }
 

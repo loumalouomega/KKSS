@@ -226,6 +226,8 @@ describe("runHomeMessage", () => {
       newTab: (m) => { events.push(`new:${m}`); },
       closeTab: (m, id) => { events.push(`close:${m}:${id}`); },
       selectTab: (m, id) => { events.push(`select:${m}:${id}`); },
+      reorderTab: (m, id, to) => { events.push(`reorder:${m}:${id}:${to}`); },
+      toggleSplit: (m, id) => { events.push(`split:${m}:${id}`); },
       showTabContextMenu: (m, id) => { events.push(`menu:${m}:${id}`); },
       recordTabsWidth: (w) => { events.push(`width:${w}`); },
       ...over,
@@ -277,6 +279,15 @@ describe("runHomeMessage", () => {
     const tabs = fakeTabsDeps({ hasWindow: () => false });
     runTabsMessage(tabs.deps, true, { type: "newTab", mode: "cad" });
     expect(tabs.events).toEqual([]);
+  });
+
+  it("reorderTab and toggleSplit route with validation", () => {
+    const { deps, events } = fakeTabsDeps();
+    runTabsMessage(deps, true, { type: "reorderTab", mode: "cad", tabId: "cad-2", toIndex: 0 });
+    runTabsMessage(deps, true, { type: "reorderTab", mode: "cad", tabId: "cad-2", toIndex: "left" });
+    runTabsMessage(deps, true, { type: "toggleSplit", mode: "mesh", tabId: "mesh-1" });
+    runTabsMessage(deps, true, { type: "toggleSplit", mode: "mesh", tabId: 42 });
+    expect(events).toEqual(["reorder:cad:cad-2:0", "split:mesh:mesh-1"]);
   });
 
   it("tabsReady replays screen + both strips; foreign tab-strip senders are ignored", () => {

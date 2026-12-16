@@ -70,6 +70,28 @@ const NAMESPACE_SEPARATOR = "__";
 /** Cap on tool-result text handed back to the model. */
 export const RESULT_CHARS = 50_000;
 
+/** Mesh-server material-catalog tools whose `workspaceDirs` argument KKSS
+ *  fills from the explicit project root when the caller omitted it: without
+ *  it the mesh server lists builtins only (its loader treats missing dirs as
+ *  an empty workspace), so the assistant and the mesh sidebar would see
+ *  different catalogs. Caller-supplied dirs always win. */
+export const MATERIAL_CATALOG_TOOLS: ReadonlySet<string> = new Set([
+  "mesh__material_preset_list",
+  "mesh__material_preset_import",
+  "mesh__case_material_assign",
+]);
+
+export function withMaterialWorkspaceDirs(
+  namespaced: string,
+  args: Record<string, unknown>,
+  projectRoot: string | undefined,
+): Record<string, unknown> {
+  if (!projectRoot || !MATERIAL_CATALOG_TOOLS.has(namespaced)) return args;
+  const dirs = args.workspaceDirs;
+  if (Array.isArray(dirs) && dirs.length > 0) return args;
+  return { ...args, workspaceDirs: [projectRoot] };
+}
+
 /**
  * Caps on the image blocks forwarded to the sidebar.
  *
@@ -286,7 +308,10 @@ export class McpManager {
     private readonly kratosRemote?: () => string | undefined,
     /** Shared-ssh control socket for a host (services/sshControl.ts), so the
      *  remote Kratos server rides the signed-in session when one exists. */
-    private readonly sshControlPath?: (host: string) => string | undefined
+    private readonly sshControlPath?: (host: string) => string | undefined,
+    /** The explicit project root, injected as `workspaceDirs` for the mesh
+     *  material-catalog tools (see MATERIAL_CATALOG_TOOLS). Read per call. */
+    private readonly projectRoot?: () => string | undefined
   ) {
     this.servers = specs.map((spec) => ({ spec, status: initialStatus(spec), client: null, tools: [] }));
   }
@@ -633,6 +658,7 @@ export class McpManager {
     await this.connecting.get(server.spec.key);
     if (signal?.aborted) return { isError: true, content: [{ type: "text", text: "Tool call cancelled." }] };
     if (!server.client || server.status.state !== "ready") return { isError: true, content: [{ type: "text", text: `MCP server "${server.status.name}" is unavailable: ${server.status.error ?? "not connected"}` }] };
+    args = withMaterialWorkspaceDirs(namespaced, args, this.projectRoot?.());
     try {
       return (await server.client.callTool({ name: split.tool, arguments: args }, undefined, {
         timeout: toolCallTimeout(namespaced, args),
@@ -708,6 +734,7 @@ export class McpManager {
     if (!split || !server) return { ok: false, text: `Unknown tool: ${namespaced}` };
     if (!server.client || server.status.state !== "ready") return { ok: false, text: `MCP server "${server.status.name}" is unavailable: ${server.status.error ?? "not connected"}` };
 
+    args = withMaterialWorkspaceDirs(namespaced, args, this.projectRoot?.());
     try {
       const result = await server.client.callTool({ name: split.tool, arguments: args }, undefined, {
         timeout: toolCallTimeout(namespaced, args),

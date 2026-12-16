@@ -50,6 +50,22 @@ body {
   border-bottom-color: var(--vscode-focusBorder);
   color: var(--vscode-foreground);
 }
+/* Split-pair members share the focus underline, so the pair reads linked
+   even when only one of them is active. */
+.tab.split {
+  border-bottom-color: var(--vscode-focusBorder);
+}
+.tab.dragging {
+  opacity: 0.6;
+  position: relative;
+  z-index: 1;
+}
+.tab.drop-before {
+  box-shadow: inset 2px 0 0 var(--vscode-focusBorder);
+}
+.tab.drop-after {
+  box-shadow: inset -2px 0 0 var(--vscode-focusBorder);
+}
 .tab-label {
   overflow: hidden;
   text-overflow: ellipsis;

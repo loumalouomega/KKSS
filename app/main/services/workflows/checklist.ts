@@ -27,11 +27,21 @@ export function parseFixTarget(raw: unknown): FixTarget | undefined {
   return undefined;
 }
 
-export interface ChecklistStep { id: 'geometry' | 'mesh' | 'case' | 'run' | 'review'; state: 'done' | 'todo' | 'redo' | 'blocked'; action: string; tool?: string; why?: string; fix?: FixTarget }
+export interface ChecklistStep { id: 'geometry' | 'mesh' | 'intent' | 'case' | 'run' | 'review'; state: 'done' | 'todo' | 'redo' | 'blocked'; action: string; tool?: string; why?: string; fix?: FixTarget }
 
-const STAGES = ['geometry', 'mesh', 'case', 'run', 'review'] as const;
+/** CAD-intent facts the readiness states alone cannot carry: how many of
+ *  the manifest's Part suggestions are still unapplied, and — when the
+ *  stored intent drifted from the on-disk manifest — what changed, naming
+ *  the Part. `present` keeps the step visible (as done) once applied. */
+export interface ChecklistIntent {
+  present: boolean;
+  pending: number;
+  driftReasons?: string[];
+}
 
-export function buildChecklist(r: Record<string, StepState>): { steps: ChecklistStep[]; next?: ChecklistStep } {
+const STAGES = ['geometry', 'mesh', 'intent', 'case', 'run', 'review'] as const;
+
+export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistIntent): { steps: ChecklistStep[]; next?: ChecklistStep } {
   const steps: ChecklistStep[] = [];
   let blocker: string | undefined;
   const push = (id: ChecklistStep['id'], state: ChecklistStep['state'], action: string, tool?: string, why?: string, fix?: FixTarget) => {
@@ -44,8 +54,24 @@ export function buildChecklist(r: Record<string, StepState>): { steps: Checklist
   const meshState = blocker ? 'blocked' : m === 'ready' ? 'done' : m === 'stale' ? 'redo' : 'todo';
   push('mesh', meshState, m === 'ready' ? 'Mesh is current.' : 'Export a mesh from CAD and attach it.', m === 'ready' ? undefined : 'app__study_attach_mesh', blocker ? `needs ${blocker}` : undefined, !blocker && m !== 'ready' ? { kind: 'homeForm', form: 'attachMesh' } : undefined);
   gate('mesh', m === 'ready');
+  if (intent?.present) {
+    const drift = intent.driftReasons && intent.driftReasons.length > 0;
+    const intentState = blocker ? 'blocked' : drift ? 'redo' : intent.pending > 0 ? 'todo' : 'done';
+    push('intent', intentState,
+      drift ? 'CAD intent changed; re-apply its suggestions in Post-Processing.'
+        : intent.pending > 0 ? `Apply the CAD model's suggestions for ${intent.pending} Part${intent.pending === 1 ? '' : 's'} in Post-Processing, then confirm the case setup.`
+        : 'CAD suggestions are applied.',
+      undefined,
+      blocker ? `needs ${blocker}` : drift ? intent.driftReasons!.join('; ') : undefined,
+      !blocker && intentState !== 'done' ? { kind: 'studyStage', stage: 'case' } : undefined);
+    // Not a gate: applying suggestions is sequenced before case setup (it is
+    // the earlier todo), but a user who deliberately overrides a suggestion
+    // in the mesh sidebar must not be deadlocked out of the case step. A
+    // drifted intent still stales the case through readiness, as before.
+  }
+  const driftWhy = intent?.driftReasons && intent.driftReasons.length > 0 ? intent.driftReasons.join('; ') : undefined;
   const caseState = blocker ? 'blocked' : c === 'ready' ? 'done' : c === 'stale' ? 'redo' : 'todo';
-  push('case', caseState, c === 'ready' ? 'Case setup matches the mesh.' : 'Set up the Problemtype case on the attached mesh in Post-Processing.', undefined, blocker ? `needs ${blocker}` : undefined, !blocker && c !== 'ready' ? { kind: 'studyStage', stage: 'case' } : undefined);
+  push('case', caseState, c === 'ready' ? 'Case setup matches the mesh.' : driftWhy ? 'Case setup is stale: CAD intent changed.' : 'Set up the Problemtype case on the attached mesh in Post-Processing.', undefined, blocker ? `needs ${blocker}` : driftWhy, !blocker && c !== 'ready' ? { kind: 'studyStage', stage: 'case' } : undefined);
   gate('case', c === 'ready');
   const runDone = r.run === 'succeeded';
   const runState = blocker ? 'blocked' : runDone ? 'done' : ['failed', 'cancelled', 'uncertain'].includes(r.run) ? 'redo' : 'todo';
@@ -58,7 +84,7 @@ export function buildChecklist(r: Record<string, StepState>): { steps: Checklist
 export { STAGES };
 
 /** What the chat's context suffix carries: the study and its single next action. */
-export interface NextStepContext { studyId: string; name: string; step: ChecklistStep['id']; tool?: string; fix?: FixTarget }
-export function nextStepContext(c: { studyId: string; name: string; next?: ChecklistStep }): NextStepContext | undefined {
-  return c.next ? { studyId: c.studyId, name: c.name, step: c.next.id, ...(c.next.tool ? { tool: c.next.tool } : {}), ...(c.next.fix ? { fix: c.next.fix } : {}) } : undefined;
+export interface NextStepContext { studyId: string; name: string; step: ChecklistStep['id']; tool?: string; fix?: FixTarget; intent?: { pending: number; parts: string[] } }
+export function nextStepContext(c: { studyId: string; name: string; next?: ChecklistStep; intent?: { pending: number; parts: string[] } }): NextStepContext | undefined {
+  return c.next ? { studyId: c.studyId, name: c.name, step: c.next.id, ...(c.next.tool ? { tool: c.next.tool } : {}), ...(c.next.fix ? { fix: c.next.fix } : {}), ...(c.intent ? { intent: c.intent } : {}) } : undefined;
 }

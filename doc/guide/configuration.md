@@ -152,7 +152,7 @@ The provider menu also includes **ChatGPT subscription (Codex)** and **Claude su
 
 **OpenCode Zen** is a pay-as-you-go gateway over curated, benchmarked models; **OpenCode Go** is a $10/$40 subscription over open coding models. One API key from `https://opencode.ai/auth` unlocks both, and KKSS sends its own `User-Agent` plus a stable per-conversation session id so Go can route and cache. The first cut speaks `chat/completions` only, so it offers those models (check `/models` in the OpenCode TUI — the list changes); per-model `/responses` and `/messages` endpoints (Muse Spark, GPT, Claude, Qwen Max) need their own adapters. Prices for the matching `chat/completions` ids are reviewed in `modelInfo.ts`; anything else shows tokens only unless you enter your own prices and context window (**LLM Assistant ▸ Custom … Price / Custom Context Window**; see [Tokens, context and cost](getting-started.md#tokens-context-and-cost)).
 
-**Tool Approval** decides when the assistant has to ask you before running one of its tools. Read versus write is a KKSS-side classification keyed by the tool's full name, not something the tool servers declare about themselves — a server's own claim about whether it is safe is exactly the thing that should not be trusted. A tool KKSS has no entry for always asks. The Kratos server's 110 tools are classified against the pinned 0.9.0 release (status, listing and validation tools run without asking; scaffolding, solver and job control, and anything that writes a file ask), while a tool a different server version adds stays unclassified and asks. The setting applies to the very next tool call. *Never ask* turns the gate off and confirms once before doing so; it covers the built-in sidebar only, since the HTTP MCP endpoint has no user to prompt.
+**Tool Approval** decides when the assistant has to ask you before running one of its tools. Read versus write is a KKSS-side classification keyed by the tool's full name, not something the tool servers declare about themselves — a server's own claim about whether it is safe is exactly the thing that should not be trusted. A tool KKSS has no entry for always asks. The Kratos server's 113 tools are classified against the pinned 0.10.0 release (status, listing and validation tools run without asking; scaffolding, solver and job control, and anything that writes a file ask), while a tool a different server version adds stays unclassified and asks. The setting applies to the very next tool call. *Never ask* turns the gate off and confirms once before doing so; it covers the built-in sidebar only, since the HTTP MCP endpoint has no user to prompt.
 
 The model and thinking level can also be changed from the strip above the chat message box ([Choosing the model and thinking level](/guide/getting-started#choosing-the-model-and-thinking-level)); it writes these same settings. Changes apply to the next chat message — no restart. API keys are encrypted with the OS keychain when one is available; on systems without a keyring they fall back to plaintext in `state.json` (below). Entering an empty value clears a stored key.
 
@@ -474,20 +474,21 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 68 | 32 | 36 | 0 |
+| `app` | 69 | 33 | 36 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
-| `kratos` | 110 | 45 | 65 | 44 |
+| `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (68)</summary>
+<details><summary><code>app</code> (69)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
 | `app__check_simulation_environment` | read | — |
 | `app__goal_seek_iterates` | read | — |
 | `app__goal_seek_next` | read | — |
+| `app__materials_list` | read | — |
 | `app__messages_tail` | read | — |
 | `app__project_pack` | write | — |
 | `app__project_tree` | read | — |
@@ -686,7 +687,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>kratos</code> (110)</summary>
+<details><summary><code>kratos</code> (113)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -711,6 +712,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `kratos__job_resume` | write | — |
 | `kratos__job_status` | read | — |
 | `kratos__kratos_check_installation` | read | — |
+| `kratos__kratos_docs_ask` | read | — |
+| `kratos__kratos_docs_read` | read | — |
+| `kratos__kratos_docs_structure` | read | — |
 | `kratos__kratos_get_process_defaults` | read | — |
 | `kratos__kratos_get_solver_defaults` | read | — |
 | `kratos__kratos_get_variable_info` | read | — |

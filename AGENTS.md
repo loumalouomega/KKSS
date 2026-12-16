@@ -144,6 +144,38 @@ ever an explicit, previewed, `expectedSettingsRevision`-bound edit of the study'
 recorded case settings; never infer or auto-apply one. Non-MDPA meshes report
 `available: false` instead of a guessed listing.
 
+**CAD simulation intent rides the handoff manifest into the study**
+(`workflows/simulationIntent.ts`, pure): Parts' material (name + density
+snapshot), role and axes are captured at attach (neighboring
+`<mesh>.handoff.json`, pure or augmented shape), at queue-mesh persistence
+(the run's augmented manifest) and at `app__study_import_handoff`, stored
+revision-bound on `Study.intent` (fingerprinted like the mesh/source
+revisions; adapted meshes drop it — no manifest describes them). Readiness
+re-reads the stored manifest: a drifted role/material stales the case with
+the Part named (`intentDrift` reasons ride the checklist's intent step and
+the case step's `why`). Pending = an intent material/role with no matching
+material/boundary assignment in the case settings; the step sequences before
+case setup but does not gate it (an intentional override must not deadlock).
+Nothing is auto-applied: the mesh sidebar applies suggestions, or an approved
+case-setting write does. Run review flags a case material that disagrees with
+the CAD pick (different preset, or density off by >1% — intent g/cm³ ×1000 vs
+the preset snapshot's resolved kg/m³). The wizard's own-geometry pick reads
+the Parts sidecar roles and proposes a family (unanimous flow/structural
+votes only, basis stated, never silent; held under a single-use token across
+the confirm round-trip). Chat parity: pending count + Part sample in the
+context suffix (never the system prompt), one prompt sentence. **The project
+material library** is mesh's own discovery (`<explicitRoot>/.kratos/materials`
+via the shim's workspaceFolders) shared three ways: `app__materials_list`
+(read) lists builtins + library with sources through that same discovery;
+`McpManager` injects the explicit root as `workspaceDirs` for
+`mesh__material_preset_list`/`_import`/`mesh__case_material_assign` when the
+caller omits it (caller dirs win); project archives carry the preset files;
+the Project panel lists them as material rows with panel import/export
+(validated through mesh's `importPresetFile`). The CAD Parts picker still
+lists only CAD's bundled density table — feeding it the project presets
+needs an upstream cad protocol field (cad roadmap *Project material presets
+in the Parts picker*), tracked as the KKSS roadmap's remaining materials item.
+
 Geometry sweeps never edit the user's model: a row is a `geometry` task that
 copies the source and its sidecars into the row's run directory and overrides
 one CAD document variable there (`workflows/geometrySweep.ts`). The copy keeps
@@ -242,8 +274,8 @@ injected `printHtmlToPdf` (`services/staticReport.ts`: hidden sandboxed
 script-disabled window, destroyed on every path, load timeout) so the three
 files cannot disagree — headless runs have no printer and a pdf request
 refuses before writing anything (`writeReportExport` in the workflow
-service owns the three-file write). Exports also take `figures: true`
-(roadmap item 22a/d): the study's saved `reportDefinition` (setter tool, not
+service owns the three-file write). Exports also take `figures: true`:
+the study's saved `reportDefinition` (setter tool, not
 fingerprinted) lists mesh figures rendered through `mesh__view_render` from
 the run's result file and CAD figures through `cad__render_snapshot`;
 `workflows/reportFigures.ts` (pure) owns sanitizing, captions (file,
@@ -436,7 +468,7 @@ resubmitted automatically.
   otherwise resolve at build time. Not bundled → **never patch the submodule**;
   after a mesh bump, rerun `npm run package --prefix mesh` so `mesh/dist/meshio/`
   is regenerated before the parent build copies it.
-- **Pyodide is staged verbatim beside `out/main.js` (roadmap item 37h).** `mesh/dist/pyodide/` (~13 MB) lands in `out/pyodide/` and `mesh/dist/problemtypes/kratos_problemtype.py` in `out/problemtypes/`; `pyRuntime.ts` resolves both from `__dirname` (= `out/` for `main.js` and `mcpServer.js` alike), so workspace `.py` problemtypes load in the interactive sidebar and through the MCP catalog scan. The pyodide package ships no LICENSE file (MPL-2.0 by package.json field), so the standard MPL-2.0 text is staged as `out/pyodide/LICENSE` and checked by the license gate in `--check-staged` mode. `test/meshMcpRuntime.test.ts` loads a real `.py` problemtype through the staged server — a missing tree surfaces as a per-file catalog error, which is what the test pins against. The explicit-root-only discovery safety rule is unchanged: staging the runtime does not widen when `.py` files execute.
+- **Pyodide is staged verbatim beside `out/main.js`.** `mesh/dist/pyodide/` (~13 MB) lands in `out/pyodide/` and `mesh/dist/problemtypes/kratos_problemtype.py` in `out/problemtypes/`; `pyRuntime.ts` resolves both from `__dirname` (= `out/` for `main.js` and `mcpServer.js` alike), so workspace `.py` problemtypes load in the interactive sidebar and through the MCP catalog scan. The pyodide package ships no LICENSE file (MPL-2.0 by package.json field), so the standard MPL-2.0 text is staged as `out/pyodide/LICENSE` and checked by the license gate in `--check-staged` mode. `test/meshMcpRuntime.test.ts` loads a real `.py` problemtype through the staged server — a missing tree surfaces as a per-file catalog error, which is what the test pins against. The explicit-root-only discovery safety rule is unchanged: staging the runtime does not widen when `.py` files execute.
 - **The VTK-wasm renderer runtime is copied as a tree, and is optional.**
   mesh 4.8.0 added an experimental VTK-wasm backend behind
   `kratos.preview.renderer`; since mesh 6.1.0 it is the upstream **default**
@@ -545,8 +577,10 @@ resubmitted automatically.
   the `:focus-visible` ring. The boundary is enforced by `test/styleTokens.test.ts`: outside `theme/`, a literal font size, radius, colour or transition in a page stylesheet fails the suite (custom-property definitions such as Kraty's `--kraty-*` artwork constants, the `50%` circle and `font-size: inherit` are the named exceptions; heading sizes are `--ui-fs-title-sm/title/display`, spinner periods `--ui-spin`/`--ui-spin-tool`). A page's own CSS holds layout only — a
   hand-rolled button/spinner/uppercase-header recipe means the shared one was
   missed. Icons come from `app/renderer/glyphs.ts` (`glyph(id)`, cad's
-  `uiGlyphs.ts` re-exported + KKSS extras); the generated TikZ `shellIcons.ts`
-  stays for the mode/home/toolbar icons. `SHELL_HEIGHT`/`TAB_STRIP_HEIGHT`/
+  `uiGlyphs.ts` re-exported + KKSS extras, incl. `SHELL_GLYPHS` for the shell
+  toolbar and Home buttons — one stroke weight across the whole chrome since
+  the TikZ set was retired from the toolbar (the generated `shellIcons.ts`
+  remains only as the icon-sheet pipeline's output). `SHELL_HEIGHT`/`TAB_STRIP_HEIGHT`/
   `CHAT_WIDTH` are constants in `windows.ts` (zoom-multiplied), so the shell's
   40px/34px stay fixed in CSS. `check-theme-vars.mjs` scans these stylesheets
   too. A page with a strict CSP (`style-src kkss:`) must not gain an inline
@@ -605,9 +639,9 @@ resubmitted automatically.
   `<extensionPath>/dist/kernel-worker.js` — i.e. `out/cad-runtime/dist/`. Copy
   it or the chat sidebar's cad tools die on their first call.
 - **One cad 1.12.0 feature is deliberately NOT ported, and must stay that
-  way unless the trade-off is revisited.** *SpaceMouse (the roadmap item 30
+  way unless the trade-off is revisited.** *SpaceMouse (the shipped roadmap 3D-mouse item
   slice)*: the provider's `spaceMouseConnect`/`Disconnect` *commands* stay
-  unported (no KKSS analogue), but the device itself works since item 30 —
+  unported (no KKSS analogue), but the device itself works since that item shipped —
   Electron WebHID in the view preload instead of `node-hid`, so node-pty
   remains the only native module (the invariant the original decision
   protected). Reports parse through cad's pure `spaceMouseReports` in the
@@ -675,8 +709,15 @@ resubmitted automatically.
   `Record<Mode, activeTabId>`) via the exact terminal/chat lazy-create +
   `setVisible()` precedent, just N-of-a-kind instead of one singleton per
   mode — only the focused tab of the active mode screen is ever visible or
-  bounded; a hidden tab keeps its camera/edit-history/scroll state untouched
-  and never reloads on a tab switch. The tab strip is its own overlay
+  bounded, plus its side-by-side split partner while split (`windows.ts`
+  `splitPair`, an ordered `[left, right]` per mode that must contain the
+  active tab: activating a tab outside the pair or closing a member clears
+  it; `layoutMetrics.splitBodyRects` halves the body; both panes join the F6
+  order; the pair persists in the session by document path and restores after
+  the tabs reopen). Tabs reorder by strip drag or Alt+Arrow
+  (`moveTabInRegistry`, order only); a hidden tab keeps its
+  camera/edit-history/scroll state untouched and never reloads on a tab
+  switch. The tab strip is its own overlay
   `WebContentsView` (`app/renderer/tabs/`, `tabs:toHost`/`tabs:toWebview`)
   floating over the mode view's menu-bar row — same level as the File bar —
   sized to its measured content width (reported by ResizeObserver; main clamps
@@ -744,7 +785,7 @@ resubmitted automatically.
   file all preserve the document on Cancel or failed Save. Queued replacements
   capture the host/document and recheck it after consent; external launch opens
   reserve separate tabs and never replace unsaved work. Further dropped files
-  (multi-file drop, roadmap item 14) each open in a new tab the same way, and
+  (multi-file drop — roadmap, *Tab ergonomics and a side-by-side view*) each open in a new tab the same way, and
   `Ctrl+Tab`/`Ctrl+Shift+Tab`/`Ctrl+1…9` cycle tabs through `windows.ts`'
   `before-input-event` hooks (`onCycleTab`/`onGoToTab`); the strip's right-click
   menu (`tabContextMenu`) offers Close Others/Right (through the same per-tab
@@ -1040,7 +1081,7 @@ resubmitted automatically.
   Non-negotiable: every batch ssh call is `-o BatchMode=yes` (KKSS never sees a password or
   passphrase; no JS SSH library — the second-native-module Non-goal), `isValidHost` rejects a
   leading `-`, and every path goes through `shQuote` — a path is data, never command text.
-  Since roadmap item 28, batch calls may also name a shared-session control socket
+  Since authenticated-ssh connection sharing shipped, batch calls may also name a shared-session control socket
   (`ControlMaster=auto`/`ControlPersist=10m`, `services/sshControl.ts` glue over pure
   `sshCore` args): the interactive remote shell authenticates once and creates the master,
   batch calls (file provider, remote runner, remote Kratos MCP via the injected
@@ -1284,10 +1325,10 @@ resubmitted automatically.
   newly ready tools join the next user turn's snapshot. Failure categories are
   conservative, with bounded stderr; unfamiliar errors remain unknown.
   Kratos connect/listTools each get five minutes; tool-call timeouts are unchanged.
-  **Live finding:** server 0.3.0 — and still the pinned 0.9.0 — needs `mcp<2`, since MCP Python 2.x removed its
+  **Live finding:** server 0.3.0 — and still the pinned 0.10.0 — needs `mcp<2`, since MCP Python 2.x removed its
   `mcp.server.fastmcp` import. Keep that constraint when resolving the pinned
   server unless a newer server has been verified compatible.
-  Linux: real official installer + MCP handshake (40 tools at 0.3.0; the published 0.9.0 advertises 110 tools,
+  Linux: real official installer + MCP handshake (40 tools at 0.3.0; the published 0.10.0 advertises 113 tools,
   19 resources and eight prompts), and live Electron
   missing-runtime → recovery checked in an isolated profile. Windows/macOS:
   mocked command coverage only; real installation remains unverified.
@@ -1377,7 +1418,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 380-name key set, including the 110 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 394-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is
@@ -1803,7 +1844,7 @@ resubmitted automatically.
   new page needs nothing beyond importing `./appearance` in its preload. An
   ID-specific CSS font rule would override the editor's preference theme (it
   once did). `KKSS_UI_THEME` locks it (forwarded by the Docker broker/k8s lists).
-- **One Navigation Preset drives both viewers (roadmap item 19).** The registry row keeps its `cadPreview.navigationPreset` id and vscode mapping (the registry test pins mapped defaults), but lives in General and names both viewers: cad reads it through viewerDefaults on open (`nextOpen`), and `MeshHost.applyNavPreset()` posts the same value as the mesh viewer's embedder `setNavPreset` (validated by mesh's own `isNavPreset`, sent once per change per tab — on the first `documentInfo`, guarded by `navPresetSent` reset per document — and live from `index.ts`'s stateStore change handler). There is still no one up-axis setting: mesh has no up-axis embedder input, so `cadUpAxis` remains CAD-only. Cross-mode camera linking waits on the split view (roadmap item 14's remainder). **The Kratos run environment reaches the chat's Kratos server too.**
+- **One Navigation Preset drives both viewers.** The registry row keeps its `cadPreview.navigationPreset` id and vscode mapping (the registry test pins mapped defaults), but lives in General and names both viewers: cad reads it through viewerDefaults on open (`nextOpen`), and `MeshHost.applyNavPreset()` posts the same value as the mesh viewer's embedder `setNavPreset` (validated by mesh's own `isNavPreset`, sent once per change per tab — on the first `documentInfo`, guarded by `navPresetSent` reset per document — and live from `index.ts`'s stateStore change handler). There is still no one up-axis setting: mesh has no up-axis embedder input, so `cadUpAxis` remains CAD-only. Cross-mode camera linking waits on the split view (roadmap, *Tab ergonomics and a side-by-side view*). **The Kratos run environment reaches the chat's Kratos server too.**
   `services/settings/kratosEnv.ts` spreads `computeKratosEnv(installPath,
   extraEnv)` — mesh's own vscode-free helper, same as the Run button — over the
   Kratos MCP spawn env on every (re)start (`McpManager`'s injected `kratosEnv`);
@@ -1826,8 +1867,8 @@ CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
-discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 110 kratos + 12
-pdf, plus the app-owned tools; 390 policy rows).
+discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
+pdf, plus the app-owned tools; 394 policy rows).
 
 **The mesh 6.0.0 → 6.1.0 follow-up (cad stays 4.0.0) needed only the renderer-default flip.** mesh 6.1.0 (8525676) makes VTK-wasm the default renderer (VTK-wasm 9.7.20261206 re-pin; `vtkwasm:fetch` + `vtkwasm:prepare` + `npm run package --prefix mesh` refresh the staged tree, which the parent build then mirrors as before) and fixes quadratic mid-edge NaN parity between the TS oracle and the WASM kernel. No webview-markup, shim, host or MCP-tool change (33 files, renderer + docs only). KKSS side: the `kratos.preview.renderer` registry row follows upstream (default `vtkwasm`, enum order and labels, description), `test/rendererPage.test.ts`'s unset-setting expectation follows `DEFAULT_RENDERER`, and the smoke/renderer-probe menu-default assertions read "VTK-wasm (default)". Verified: typecheck, settings-registry + rendererPage + mesh-MCP-runtime tests, app build, smoke.
 
@@ -1843,7 +1884,7 @@ pdf, plus the app-owned tools; 390 policy rows).
 - **CAD host port, message-for-message.** `contextLost` logs; `sketchSolveRequest` (a clean solve writes the solved numbers into the ops + edits sidecar, `postEdits` replays, conflicts are named and numbers unchanged); `curvatureRequest`, `sheetRequest`, `symmetryRequest` (B-rep only, refused by name); `flowVolumeExtract` (save dialog, NEW STEP + role-set Parts sidecar, source-name check); `recordTurntable`. Sketch constraints thread exactly like configurations: `currentSketchConstraints` hydrated at `ready` and at the save-settle re-read, reset in `disposeSession`, the last report cleared on `editsChanged`, and passed at every `writeEdits` call site (autosave, flush, watermark commit, sketch solve, preprocess import) — the recovery callback still omits it, so an interrupted-save recovery keeps what is on disk. Every `postEdits` also posts `sketchState`. `handleBRep` now returns `{csgColors, stepLayerFacts}`: for an unedited STEP it posts the display-only `stepPmi` list (empty clears once ops replay) and returns the layer/material facts, which `loadModel` chains into `autoCreateStepLayerParts` under the `color()` guards (edit-free tail, empty Parts sidecar checked on disk). `meshingResult` forwards the crinkle-cut `tetIndices`/`tetQualities`.
 - **Worker/client.** `curvature`, `flowVolume`, `sheetMetal` and `sketchSolver` join the worker's spread modules; `computeSymmetry` arrives through the already-spread `massProperties`. `readStepLayerFacts`/`readStepPmiFacts` are **bound by hand** (`*ForBytes` entry points under the DocumentPipeline keys, collision-guarded), exactly like `readStepFaceColours` — their modules export oc-level twins. `cadComputeClient` binds all seven; `kernelActivity.ts` already keys them (`solveSketch` is kernel-free), so `cadKernelStatus` needs no alias.
 - **Settings and their env twins.** `cadPreview.kernelMemoryLimitPercent` (number 0–90, `cadKernelMemoryLimitPercent`) and `kratos.pythonCompanionPath` (`meshPythonCompanionPath`) are registry rows. The assistant's cad/mesh children cannot read the registry, so `McpHub` passes `toolServerSettings` (`services/settings/toolServers.ts`, the `kratosEnv.ts` split) into `buildServerSpecs`, whose `resolveEnv` maps them to `CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB` (percent-of-RAM → MB, upstream's own arithmetic, in pure `chat/toolServerEnv.ts`) and `MDPA_PYTHON_COMPANION` at every (re)connect.
-- **Policy: 123 CAD + 73 mesh + 4 mcp + 58 app + 110 kratos + 12 pdf = 380.** Reads: `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi`. Writes scoped to `path`: `cad__solve_sketch` (a write because a clean solve persists into the edits sidecar — not an outputPath write), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`. Writes scoped to `path`/`outputPath`: `cad__extract_flow_volume`, `cad__unfold_sheet_metal`, `mesh__case_modes`, `mesh__mesh_frequency_response`, and `mesh__mesh_adapt` (plus `sizeMapPath`).
+- **Policy: 123 CAD + 73 mesh + 4 mcp + 58 app + 113 kratos + 12 pdf = 383.** Reads: `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi`. Writes scoped to `path`: `cad__solve_sketch` (a write because a clean solve persists into the edits sidecar — not an outputPath write), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`. Writes scoped to `path`/`outputPath`: `cad__extract_flow_volume`, `cad__unfold_sheet_metal`, `mesh__case_modes`, `mesh__mesh_frequency_response`, and `mesh__mesh_adapt` (plus `sizeMapPath`).
 - **Verified:** typecheck; `test/cadMcpRuntime.test.ts` calls `check_curvature`/`find_symmetry`/`inspect_step_pmi` and a real `solve_sketch` write-back (end `[3,0,0] → [5,0,0]`) through the staged kernel worker — the pin that `out/planegcs` resolves there; `test/meshMcpRuntime.test.ts` calls `mesh_adapt`, `case_modes` (unnormalised shape → reason, no invented mass) and `mesh_frequency_response` through the staged mesh server; theme guard, license gate and packaging check pass.
 
 **Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** Both submodules default theirs OFF upstream (cad flipped to off in 3.46.0) while KKSS wants them ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so both are in `NOT_APPLICABLE` and KKSS owns each default through its own unmapped row (`meshViewer.ribbon` → `meshRibbon`, `cadPreview.ribbon` → `cadRibbon`, both default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated mesh page per load, `CadHost.sendViewerDefaults()` carries the CAD one from the literal store key (no `vscode` mapping, so `CAD_DEFAULT_KEYS.ribbon` is the string `"cadRibbon"`), and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
@@ -2684,7 +2725,7 @@ Electron processes and profiles; it does not flush the OS filesystem cache. The
 opt-in `KKSS_PERF_TRACE` instrumentation is ignored in packaged apps and records
 Home's interactive acknowledgement plus file-open completion correlated by
 absolute path. `UUea.inp` arrives through the mesh `vtkFrame` protocol; it is the
-model completion point for the meshio++ scenario. Since roadmap item 35 the
+model completion point for the meshio++ scenario. Since the perf budgets shipped, the
 fixtures also cover the `as1_pe.stp` assembly and a generated 10-frame
 100×100×10-hex series (`test-results/perf-fixture/`, regenerated each run), and
 every marker also samples `app.getAppMetrics()` working sets (main / largest
@@ -2765,7 +2806,7 @@ needs an explicit
 server's `analysis_stage` discovery takes the longest MRO and finds Kratos'
 deprecated `FSIAnalysis` stub (a no-op `__init__` that crashes on 10.4.3).
 CoSimulation is unaffected: the runner detects `coupled_solvers.*` and uses
-`CoSimulationAnalysis`. Retest when the pin moves past 0.9.0.
+`CoSimulationAnalysis`. The pin has since moved to 0.10.0: live `tools/list` diffed (113 tools, +3 opt-in DeepWiki lookups, classified `read`), Docker lock regenerated, and `tools/kratosStartup.e2e.mjs` retested green. The driver/FSI fixes above are implemented upstream (`Kratos-MCP-Server` PR #18, `use_case_driver`); the coupled-case acceptance retest is owed when that releases and the pin moves again.
 
 `manual.mjs` is also an Electron acceptance test: it opens each case in the
 real app, exports a fresh CAD mesh, configures and generates the Problemtype
@@ -2827,7 +2868,9 @@ step 5 because the impulsive start would flatten a fixed colour scale. The GIF l
 `build-toolbar-icons.mjs` (copied verbatim from mesh) → **generated, committed**
 `app/renderer/shell/shellIcons.ts` (currentColor, theme-adaptive; `open.tex`
 and `edit.tex` are copied verbatim from mesh so the family stays visually
-consistent; the home-screen menu buttons consume the same generated icons).
+consistent). The shell toolbar and Home buttons no longer consume it — they
+use the line glyphs (`glyphs.ts` `SHELL_GLYPHS`); the generated file remains
+as the icon sheet's reference output.
 No pdflatex? tectonic + poppler via micromamba is a verified drop-in for the
 `.tex → .svg` steps (see icons/README.md). The
 **app icon** is `icons/tikz-app/kkss.tex` (the colored "split cube": blue CAD
@@ -2859,7 +2902,7 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 
 **Named study parameters.** `workflows/studyParameters.ts` (pure, mesh `sizeExpr` grammar — eval-free, case-insensitive identifiers) owns the table behind `app__study_parameters` (read) and `app__study_parameters_set` (write, previewed): named numbers or expressions over earlier parameters (forward references fail to parse, so cycles are unrepresentable), each bound to dotted `caseSettings`/`meshing` paths or CAD document variables. Preview resolves every target to old → new and reports a missing target, a non-number or a conflict as a finding; apply needs the preview's `parametersFingerprint` and refuses on any finding, landing case/meshing edits plus the table as one revision-bound store write (the existing staleness rules mark the mesh/case stale). CAD variables are never written to the model: a plan whose table binds them becomes a geometry row (private copy with the values, then mesh → generate → solve), so mesh reuse is refused, `staleOnly` never reports `nothingToDo` for such a study, and geometry sweeps, variant rows with explicit bound paths, and continues are refused with the reason (a sweep or goal-seek takes the parameter *name* instead, applied per row through the same machinery, with double-sets refused). The study revision fingerprints the table, so a parameter edit between preview and enqueue refuses like any other input change. Home's **Parameters** button uses the existing workflow-form preview → confirm pattern; the journal records the table and replay restores it (bindings plus an attached mesh replay from the source, since reusing the mesh would silently skip them).
 
-**Continuing a run from its restart files.** `app__queue_plan_preview` takes `continueFrom: {runId, label?}` (`previewContinueQueue`): the continue is an ordinary previewed plan over a **new study** — a `duplicateStudy` of the source whose case settings gain `restart.from` (`{runDirectory: '../../<sourceRunId>/solve', label}`; the mesh generator resolves it against the new case directory and refuses with its own reasons at generation time: mesh hash, run receipt, restart files). The preview refuses with the reason when mesh reuse is impossible, the problemtype has no restart support, the source run is not terminal, it wrote no restart files (`listRestartLabels` over `.kkss/runs/<runId>/solve`), the label was not written, or the run's recorded mesh revision differs from the study's current one; the label defaults to the source's latest and is **frozen into the plan** (`buildQueueTasks`'s `restart` parameter injects it into the case state before every fingerprint that touches it, and mutates the study's case settings like the geometry precedent, so the generate task's `caseSettingsRevision` and the enqueued study agree). The preview record anchors on the SOURCE study (`studyId: source.id`) so the enqueue-time revision check validates it; the new study rides `studies` and is persisted only when the preview is enqueued (the sweep precedent). The solve task's args carry the frozen `restartedFrom` and the reconciliation records it on the run (`Run.restartedFrom`), the review surfaces it as a finding (target `results`: the value covers only the steps after the restart) plus a provenance row, and `app__run_quantity_evaluate` returns it with a note. Home's **Continue row** renders from the snapshot's `continueable` map (terminal runs with restart files, a restart-capable problemtype, the study mesh still the run's); the plan re-checks everything with reasons. **Verified live** (`tools/workflows/restartVerify.mjs`, Kratos 10.4.3, the tier-4 runtime — also the solver run mesh roadmap item 29 was waiting for): the published structural cantilever at 20 steps with a save-every-step `save_restart_process` was stopped through the cooperative stop at label 3, a continued case loaded it and reached the uninterrupted reference's final max DISPLACEMENT **exactly** (difference 0.0), and `case_status` reported `restartedFrom {requestId, label}`; the finer ramp also improved the beam-reference error from 1.79 % (8 steps) to 0.28 %. A continued study keeps `restart.from` in its settings, so every later plan of it (re-run, duplicate, sweep row) starts from that restart too; `restartOrigin()` derives `restartedFrom` from the case state so those runs record it. `test/workflows.test.ts` covers the refusals, the frozen identity, the relative path and the enqueue-persists-new-study rule; the opt-in `test/tier4Continue.test.ts` (same switches as `tier4Acceptance.test.ts`) drives the whole guided path against real Kratos. **Warm-start sweep rows** (roadmap item 8) reuse the same mechanism without a frozen label: `warmStart` on the parameter/variant previews requires mesh reuse and a restart-capable problemtype, every row's case state gains `restart.save` (every step, keep latest), rows after the first gain `restart.from` with only the predecessor's run directory — the mesh generator resolves that row's latest restart file at generation time — and each row's generate task depends on the previous row's solve, so a failed predecessor holds the chain and a mesh mismatch refuses at generation with its reason rather than feeding forward. The recorded `restartedFrom.label` reads `"latest"` for such rows (contracts type `number | "latest"`; review/summary wording follows).
+**Continuing a run from its restart files.** `app__queue_plan_preview` takes `continueFrom: {runId, label?}` (`previewContinueQueue`): the continue is an ordinary previewed plan over a **new study** — a `duplicateStudy` of the source whose case settings gain `restart.from` (`{runDirectory: '../../<sourceRunId>/solve', label}`; the mesh generator resolves it against the new case directory and refuses with its own reasons at generation time: mesh hash, run receipt, restart files). The preview refuses with the reason when mesh reuse is impossible, the problemtype has no restart support, the source run is not terminal, it wrote no restart files (`listRestartLabels` over `.kkss/runs/<runId>/solve`), the label was not written, or the run's recorded mesh revision differs from the study's current one; the label defaults to the source's latest and is **frozen into the plan** (`buildQueueTasks`'s `restart` parameter injects it into the case state before every fingerprint that touches it, and mutates the study's case settings like the geometry precedent, so the generate task's `caseSettingsRevision` and the enqueued study agree). The preview record anchors on the SOURCE study (`studyId: source.id`) so the enqueue-time revision check validates it; the new study rides `studies` and is persisted only when the preview is enqueued (the sweep precedent). The solve task's args carry the frozen `restartedFrom` and the reconciliation records it on the run (`Run.restartedFrom`), the review surfaces it as a finding (target `results`: the value covers only the steps after the restart) plus a provenance row, and `app__run_quantity_evaluate` returns it with a note. Home's **Continue row** renders from the snapshot's `continueable` map (terminal runs with restart files, a restart-capable problemtype, the study mesh still the run's); the plan re-checks everything with reasons. **Verified live** (`tools/workflows/restartVerify.mjs`, Kratos 10.4.3, the tier-4 runtime — also the solver run mesh roadmap item 29 was waiting for): the published structural cantilever at 20 steps with a save-every-step `save_restart_process` was stopped through the cooperative stop at label 3, a continued case loaded it and reached the uninterrupted reference's final max DISPLACEMENT **exactly** (difference 0.0), and `case_status` reported `restartedFrom {requestId, label}`; the finer ramp also improved the beam-reference error from 1.79 % (8 steps) to 0.28 %. A continued study keeps `restart.from` in its settings, so every later plan of it (re-run, duplicate, sweep row) starts from that restart too; `restartOrigin()` derives `restartedFrom` from the case state so those runs record it. `test/workflows.test.ts` covers the refusals, the frozen identity, the relative path and the enqueue-persists-new-study rule; the opt-in `test/tier4Continue.test.ts` (same switches as `tier4Acceptance.test.ts`) drives the whole guided path against real Kratos. **Warm-start sweep rows** reuse the same mechanism without a frozen label: `warmStart` on the parameter/variant previews requires mesh reuse and a restart-capable problemtype, every row's case state gains `restart.save` (every step, keep latest), rows after the first gain `restart.from` with only the predecessor's run directory — the mesh generator resolves that row's latest restart file at generation time — and each row's generate task depends on the previous row's solve, so a failed predecessor holds the chain and a mesh mismatch refuses at generation with its reason rather than feeding forward. The recorded `restartedFrom.label` reads `"latest"` for such rows (contracts type `number | "latest"`; review/summary wording follows).
 
 **Adaptive-refinement cycles** (first slice of the roadmap's adaptive-refinement study): `app__queue_adaptive_preview` (write-class) previews 1–10 cycles as ordinary queue tasks over fresh studies — cycle 1 is the source study's normal plan, and each later cycle is a new study whose mesh comes from an `adapt` preparation task that depends on the predecessor solve, calls `mesh__mesh_adapt` on that solve receipt's `result` artifact (revision-checked; the recipe's `sourceResultHash` must match it), and writes `.kkss/runs/<cycle-run>/input/<stem>.mdpa`; the cycle's generate task depends on the adapt task (`meshProducedBy: "adapt"` in its args). `buildQueueTasks`'s trailing `adaptedMesh` input is the only way to build such a cycle (no geometry copy, no mesh reuse, no restart). Dispatch refuses — failed, before the next solve — an adaptation over the frozen `maxElements` budget or one whose adapted mesh lost a case-referenced region (name-only, from the MDPA listing or the recipe's per-part counts, and re-checked at generate validation); an interrupted adaptation stays `uncertain` (there is no owner-scoped status endpoint, and a written file alone proves neither source nor parameters). A succeeded adapt attaches its verified mesh to the cycle study in `persistTerminalQueueRuns`, records element counts/source hash in the receipt `detail`, and the cycle run carries `Run.adaptedFrom`, surfaced in review provenance, findings and the plain-language summary; a stopped cycle's reason appears as a finding on the predecessor run's review. With a frozen `stopQuantity` (+ exactly one of `tolerance`/`relativeTolerance`), each adapt dispatch first evaluates that scalar on the predecessor result (`mesh__case_evaluate_quantity`, revision-checked) and compares it with the previous adapt task's recorded `detail.stopQuantity.value`: within tolerance the adapt task fails with the reason recorded — no mesh is adapted and no further cycle starts; a null value stops the same way. The first adapt has no predecessor value and only records its own, so the first comparison is at cycle 3. Home's **Plan adaptive refinement** form drives the same preview through the shared queue-preview → persist → start flow. The `adaptive-l` tutorial generation (`generate.mjs`'s `adaptiveBracket` branch) is the worked example: three cycles on the pinned runtime, adapting the *case mesh enriched with the result field* — adapting the bare result file drops every SubModelPart, which is also why the queue dispatch's lost-region refusal matters. Verified there: tip deflection 0.728 → 0.809 → 0.821 mm vs the 1.164 mm two-arm frame reference, corner element 3.39 → 0.42 mm, peak von Mises ×2.43 (the singularity signature).
 
@@ -2882,7 +2925,7 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 ## Kratos MCP jobs panel
 
 `JobsService` (`app/main/services/jobs.ts`) is one app-wide observer sharing
-`McpHub` with chat and the HTTP server. It discovers the pinned 0.9.0 server's
+`McpHub` with chat and the HTTP server. It discovers the pinned 0.10.0 server's
 persistent jobs via `job_list`, polls active `job_status`, retrieves 100-line
 `job_logs`, and exposes explicit user cancellation through `job_cancel`.
 It never owns or signals a solver process and has no duplicate persistent
@@ -2905,7 +2948,7 @@ calling the server. Chat's prompt recommends immediate background handoff.
 The existing approval policy is unchanged; the UI's automatic reads are an
 explicit allowlist independent of model-initiated calls.
 
-**One Runs surface (roadmap item 23).** The panel's **All runs** section merges
+**One Runs surface.** The panel's **All runs** section merges
 the other two owners' rows (`services/jobsMergeCore.ts`, pure): guided-queue
 runs from the workflow snapshot (recorded runs plus active solve tasks not yet
 reconciled; Cancel through `app__queue_cancel`, Review selects the study/run on
@@ -2944,9 +2987,9 @@ Graceful-quit acceptance observes a natural zero exit; forced cleanup is only
 cleanup. Session tests cover tab ordering/focus, screens/panels, missing-file
 pruning and launch precedence. The lock test launches a real second process.
 
-`tools/e2e/packaged.mjs` is the release gate for a built package, deliberately outside `npm run e2e` (it needs `release/`): `launchApp({ executablePath })` runs a packaged binary (no `.` argument, cwd = its folder), it asserts `app.isPackaged` first, and `release.yml` runs it per runner before `publish`. Its environment check injects the packager variables of a real AppImage (`APPDIR`, `LD_LIBRARY_PATH`, …), proves the main process still sees them, and requires that a terminal shell does not — names only are recorded, never values; Windows skips the child-env half. The AppImage run is `continue-on-error` until it has passed on a tag. `layoutAudit.mjs` (clipped/unnamed controls at 720/1280/1920 px) carries its own negative control. `tools/e2e/scaling.mjs` (in `npm run e2e`) re-runs the audit at device scale factors 1/1.25/1.5/2 × app zoom 1 and the largest preset (roadmap item 20a), asserting no clipped/unnamed controls, no overlapping shell-toolbar buttons, and that a real click on the terminal toggle lands at every combination.
+`tools/e2e/packaged.mjs` is the release gate for a built package, deliberately outside `npm run e2e` (it needs `release/`): `launchApp({ executablePath })` runs a packaged binary (no `.` argument, cwd = its folder), it asserts `app.isPackaged` first, and `release.yml` runs it per runner before `publish`. Its environment check injects the packager variables of a real AppImage (`APPDIR`, `LD_LIBRARY_PATH`, …), proves the main process still sees them, and requires that a terminal shell does not — names only are recorded, never values; Windows skips the child-env half. The AppImage run is `continue-on-error` until it has passed on a tag. `layoutAudit.mjs` (clipped/unnamed controls at 720/1280/1920 px) carries its own negative control. `tools/e2e/scaling.mjs` (in `npm run e2e`) re-runs the audit at device scale factors 1/1.25/1.5/2 × app zoom 1 and the largest preset (roadmap, *Display-scaling and task-state acceptance*), asserting no clipped/unnamed controls, no overlapping shell-toolbar buttons, and that a real click on the terminal toggle lands at every combination.
 
-`tools/tutorials/verify.py` attaches a `reason` to every bounded check (`LIMIT_REASONS`; a missing one fails the run) and `--controls` runs `NEGATIVE_CONTROLS` — for the five single-physics cases, a post-processing perturbation that must trip exactly the named check. `.github/workflows/verification.yml` (manual/weekly, hash-locked runtime, `KKSS_VERIFY_CONTROLS=1`) re-solves them and keeps the artifacts on failure; `verify_selftest.py` covers the verifier without Kratos. Solver-side controls and mesh-convergence evidence remain open (`doc/roadmap.md`, *Verification — solver-side controls, convergence evidence, a green run*).
+`tools/tutorials/verify.py` attaches a `reason` to every bounded check (`LIMIT_REASONS`; a missing one fails the run) and `--controls` runs `NEGATIVE_CONTROLS` — for the five single-physics cases, a post-processing perturbation that must trip exactly the named check. `.github/workflows/verification.yml` (manual/weekly, hash-locked runtime, `KKSS_VERIFY_CONTROLS=1`) re-solves them and keeps the artifacts on failure; `verify_selftest.py` covers the verifier without Kratos. Solver-side controls (four re-solved wrong variants) and mesh-convergence evidence (the eigen trio) have since shipped, and the workflow has run green on a runner: scheduled on master 2026-12-14 and dispatched on the then-current branch 2026-12-16 (run 49823397342) — all five cases generated, solved and verified within their limits, all solver-side controls tripped.
 
 Quick-pick selections close their own BrowserWindow before Playwright may
 acknowledge the click. Use `tools/e2e/picker.mjs`'s `clickPickerOption`, then

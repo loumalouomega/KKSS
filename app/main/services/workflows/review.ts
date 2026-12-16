@@ -8,6 +8,7 @@ import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKrato
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
+import { materialDivergenceFindings } from './simulationIntent';
 import { deriveModelAssumptions } from './assumptions';
 import { computeVerdicts, type Verdict } from './verdicts';
 import { figuresHtml, type RenderedFigure } from './reportFigures';
@@ -230,6 +231,10 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   if (sanity.findings.length > 0) {
     evidence.findings.push(...sanity.findings);
   }
+  // CAD intent vs the case's applied materials: a different preset (or a
+  // density that no longer matches the pick) is a finding, never silently
+  // resolved — the run was solved with the case material.
+  evidence.findings.push(...materialDivergenceFindings(study.intent, run.settings));
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
   const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities) : undefined;
   return {

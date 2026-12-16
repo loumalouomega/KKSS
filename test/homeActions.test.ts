@@ -60,6 +60,40 @@ describe("runWizardStart", () => {
   });
 });
 
+describe("runWizardStart intent suggestion", () => {
+  const suggestionDeps = (over: Partial<WizardStartDeps> = {}) => {
+    let held: string | undefined;
+    return fakeWizardDeps({
+      suggestFamily: async (source) => source.includes("own")
+        ? { family: "fluid", basis: [{ part: "Inlet", role: "inlet" }] }
+        : undefined,
+      rememberOwnPick: (source) => { held = source; return "tok-1"; },
+      takeOwnPick: (token) => token === "tok-1" ? held : undefined,
+      ...over,
+    });
+  };
+
+  it("own pick with a suggestion holds the path and waits for the confirm", async () => {
+    const { deps, events } = suggestionDeps();
+    await runWizardStart(deps, { kind: "own", id: undefined });
+    expect(events).toEqual(["pick", "home:wizardSuggestion:"]);
+    await runWizardStart(deps, { kind: "ownConfirm", id: undefined, token: "tok-1" });
+    expect(events).toEqual(["pick", "home:wizardSuggestion:", "create:/picked/own.stp:own", "push", "home:wizardDone:study-1"]);
+  });
+
+  it("ownConfirm with an expired token answers wizardDone without creating", async () => {
+    const { deps, events } = suggestionDeps();
+    await runWizardStart(deps, { kind: "ownConfirm", id: undefined, token: "stale" });
+    expect(events).toEqual(["home:wizardDone:"]);
+  });
+
+  it("own pick without a suggestion creates immediately, as before", async () => {
+    const { deps, events } = suggestionDeps({ suggestFamily: async () => undefined });
+    await runWizardStart(deps, { kind: "own", id: undefined });
+    expect(events).toEqual(["pick", "create:/picked/own.stp:own", "push", "home:wizardDone:study-1"]);
+  });
+});
+
 describe("runCheckSimulationEnvironment", () => {
   function fakeEnvDeps(over: Partial<CheckEnvironmentDeps> = {}) {
     const events: string[] = [];
