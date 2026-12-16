@@ -191,4 +191,4 @@ The reference broker is deliberately operator-facing rather than a hosted servic
 
 For clusters, `docker/web/kubernetes.go` uses the in-cluster service account to create a Pod, Service, PVCs and Secret with `runAsNonRoot`, dropped capabilities, resource limits and no service-account token in the user Pod. Apply equivalent namespace-scoped RBAC and network policy in the operator's cluster before using that reference backend.
 
-The Kratos image is a separate amd64 build target (`runtime-kratos`). It pins Kratos 10.4.3 and `kratos-mcp-server` 0.9.0 with a hash-locked wheel set; the base multi-architecture image remains solver-free. `tools/lock-kratos.sh` regenerates the lock when these versions change.
+The Kratos image is a separate amd64 build target (`runtime-kratos`). It pins Kratos 10.4.3 and `kratos-mcp-server` 0.10.0 with a hash-locked wheel set; the base multi-architecture image remains solver-free. `tools/lock-kratos.sh` regenerates the lock when these versions change.

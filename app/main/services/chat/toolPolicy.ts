@@ -116,7 +116,7 @@ export type ToolGate = "auto" | "ask";
  * reviewed against. `test/chatToolPolicy.test.ts` fails when the pin moves
  * without this (and the rows) being re-reviewed.
  */
-export const KRATOS_TOOLS_REVIEWED_VERSION = "0.9.0";
+export const KRATOS_TOOLS_REVIEWED_VERSION = "0.10.0";
 
 /** Same contract for the `pdf__*` rows and `PDF_MCP_VERSION`. */
 export const PDF_TOOLS_REVIEWED_VERSION = "0.2.1";
@@ -532,8 +532,14 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   pdf__get_pdf_text_stats: "read",
   pdf__compare_pdf_pages: "read",
 
-  // ---- kratos-mcp-server (110), reviewed at KRATOS_TOOLS_REVIEWED_VERSION ---
+  // ---- kratos-mcp-server (113), reviewed at KRATOS_TOOLS_REVIEWED_VERSION ---
   // Read: inspection, listing, validation and job/study/session status only.
+  // The three 0.10.0 DeepWiki lookups are read: they write nothing locally, and
+  // the server only forwards a question when KRATOS_MCP_ENABLE_DEEPWIKI=1 was set
+  // in its own environment (KKSS never sets it).
+  kratos__kratos_docs_structure: "read",
+  kratos__kratos_docs_read: "read",
+  kratos__kratos_docs_ask: "read",
   kratos__kratos_check_installation: "read",
   kratos__kratos_list_applications: "read",
   kratos__kratos_list_elements: "read",

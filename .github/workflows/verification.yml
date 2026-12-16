@@ -67,5 +67,5 @@ jobs:
         if: always()
         with:
           name: tutorial-verification
-          path: node_modules/.cache/tutorials-*/
+          path: node_modules/.cache/tutorials-*/**
           if-no-files-found: warn

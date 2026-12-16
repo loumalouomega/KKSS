@@ -1284,10 +1284,10 @@ resubmitted automatically.
   newly ready tools join the next user turn's snapshot. Failure categories are
   conservative, with bounded stderr; unfamiliar errors remain unknown.
   Kratos connect/listTools each get five minutes; tool-call timeouts are unchanged.
-  **Live finding:** server 0.3.0 — and still the pinned 0.9.0 — needs `mcp<2`, since MCP Python 2.x removed its
+  **Live finding:** server 0.3.0 — and still the pinned 0.10.0 — needs `mcp<2`, since MCP Python 2.x removed its
   `mcp.server.fastmcp` import. Keep that constraint when resolving the pinned
   server unless a newer server has been verified compatible.
-  Linux: real official installer + MCP handshake (40 tools at 0.3.0; the published 0.9.0 advertises 110 tools,
+  Linux: real official installer + MCP handshake (40 tools at 0.3.0; the published 0.10.0 advertises 113 tools,
   19 resources and eight prompts), and live Electron
   missing-runtime → recovery checked in an isolated profile. Windows/macOS:
   mocked command coverage only; real installation remains unverified.
@@ -1377,7 +1377,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 380-name key set, including the 110 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 393-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is
@@ -1826,8 +1826,8 @@ CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
-discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 110 kratos + 12
-pdf, plus the app-owned tools; 390 policy rows).
+discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
+pdf, plus the app-owned tools; 393 policy rows).
 
 **The mesh 6.0.0 → 6.1.0 follow-up (cad stays 4.0.0) needed only the renderer-default flip.** mesh 6.1.0 (8525676) makes VTK-wasm the default renderer (VTK-wasm 9.7.20261206 re-pin; `vtkwasm:fetch` + `vtkwasm:prepare` + `npm run package --prefix mesh` refresh the staged tree, which the parent build then mirrors as before) and fixes quadratic mid-edge NaN parity between the TS oracle and the WASM kernel. No webview-markup, shim, host or MCP-tool change (33 files, renderer + docs only). KKSS side: the `kratos.preview.renderer` registry row follows upstream (default `vtkwasm`, enum order and labels, description), `test/rendererPage.test.ts`'s unset-setting expectation follows `DEFAULT_RENDERER`, and the smoke/renderer-probe menu-default assertions read "VTK-wasm (default)". Verified: typecheck, settings-registry + rendererPage + mesh-MCP-runtime tests, app build, smoke.
 
@@ -1843,7 +1843,7 @@ pdf, plus the app-owned tools; 390 policy rows).
 - **CAD host port, message-for-message.** `contextLost` logs; `sketchSolveRequest` (a clean solve writes the solved numbers into the ops + edits sidecar, `postEdits` replays, conflicts are named and numbers unchanged); `curvatureRequest`, `sheetRequest`, `symmetryRequest` (B-rep only, refused by name); `flowVolumeExtract` (save dialog, NEW STEP + role-set Parts sidecar, source-name check); `recordTurntable`. Sketch constraints thread exactly like configurations: `currentSketchConstraints` hydrated at `ready` and at the save-settle re-read, reset in `disposeSession`, the last report cleared on `editsChanged`, and passed at every `writeEdits` call site (autosave, flush, watermark commit, sketch solve, preprocess import) — the recovery callback still omits it, so an interrupted-save recovery keeps what is on disk. Every `postEdits` also posts `sketchState`. `handleBRep` now returns `{csgColors, stepLayerFacts}`: for an unedited STEP it posts the display-only `stepPmi` list (empty clears once ops replay) and returns the layer/material facts, which `loadModel` chains into `autoCreateStepLayerParts` under the `color()` guards (edit-free tail, empty Parts sidecar checked on disk). `meshingResult` forwards the crinkle-cut `tetIndices`/`tetQualities`.
 - **Worker/client.** `curvature`, `flowVolume`, `sheetMetal` and `sketchSolver` join the worker's spread modules; `computeSymmetry` arrives through the already-spread `massProperties`. `readStepLayerFacts`/`readStepPmiFacts` are **bound by hand** (`*ForBytes` entry points under the DocumentPipeline keys, collision-guarded), exactly like `readStepFaceColours` — their modules export oc-level twins. `cadComputeClient` binds all seven; `kernelActivity.ts` already keys them (`solveSketch` is kernel-free), so `cadKernelStatus` needs no alias.
 - **Settings and their env twins.** `cadPreview.kernelMemoryLimitPercent` (number 0–90, `cadKernelMemoryLimitPercent`) and `kratos.pythonCompanionPath` (`meshPythonCompanionPath`) are registry rows. The assistant's cad/mesh children cannot read the registry, so `McpHub` passes `toolServerSettings` (`services/settings/toolServers.ts`, the `kratosEnv.ts` split) into `buildServerSpecs`, whose `resolveEnv` maps them to `CAD_PREVIEW_KERNEL_MEMORY_LIMIT_MB` (percent-of-RAM → MB, upstream's own arithmetic, in pure `chat/toolServerEnv.ts`) and `MDPA_PYTHON_COMPANION` at every (re)connect.
-- **Policy: 123 CAD + 73 mesh + 4 mcp + 58 app + 110 kratos + 12 pdf = 380.** Reads: `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi`. Writes scoped to `path`: `cad__solve_sketch` (a write because a clean solve persists into the edits sidecar — not an outputPath write), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`. Writes scoped to `path`/`outputPath`: `cad__extract_flow_volume`, `cad__unfold_sheet_metal`, `mesh__case_modes`, `mesh__mesh_frequency_response`, and `mesh__mesh_adapt` (plus `sizeMapPath`).
+- **Policy: 123 CAD + 73 mesh + 4 mcp + 58 app + 113 kratos + 12 pdf = 383.** Reads: `cad__check_curvature`, `cad__find_symmetry`, `cad__inspect_step_pmi`. Writes scoped to `path`: `cad__solve_sketch` (a write because a clean solve persists into the edits sidecar — not an outputPath write), `cad__naca_section`, `cad__wing_from_sections`, `cad__create_wake_region`. Writes scoped to `path`/`outputPath`: `cad__extract_flow_volume`, `cad__unfold_sheet_metal`, `mesh__case_modes`, `mesh__mesh_frequency_response`, and `mesh__mesh_adapt` (plus `sizeMapPath`).
 - **Verified:** typecheck; `test/cadMcpRuntime.test.ts` calls `check_curvature`/`find_symmetry`/`inspect_step_pmi` and a real `solve_sketch` write-back (end `[3,0,0] → [5,0,0]`) through the staged kernel worker — the pin that `out/planegcs` resolves there; `test/meshMcpRuntime.test.ts` calls `mesh_adapt`, `case_modes` (unnormalised shape → reason, no invented mass) and `mesh_frequency_response` through the staged mesh server; theme guard, license gate and packaging check pass.
 
 **Ribbon settings (cad `cadPreview.ribbon`, mesh `kratos.preview.ribbon`).** Both submodules default theirs OFF upstream (cad flipped to off in 3.46.0) while KKSS wants them ON, and `settingsRegistry.test.ts` requires mapped defaults to agree, so both are in `NOT_APPLICABLE` and KKSS owns each default through its own unmapped row (`meshViewer.ribbon` → `meshRibbon`, `cadPreview.ribbon` → `cadRibbon`, both default true); `rendererPage.ts`'s `applyRibbon` writes `data-ribbon="1"` into the generated mesh page per load, `CadHost.sendViewerDefaults()` carries the CAD one from the literal store key (no `vscode` mapping, so `CAD_DEFAULT_KEYS.ribbon` is the string `"cadRibbon"`), and `tools/webviewMarkup.ts` `meshBody()` mirrors `RIBBON_HTML` (between the menubar and `#main`). Both need the submodule bumps (the registry test fails on a missing contributed property until the gitlinks move).
@@ -2765,7 +2765,7 @@ needs an explicit
 server's `analysis_stage` discovery takes the longest MRO and finds Kratos'
 deprecated `FSIAnalysis` stub (a no-op `__init__` that crashes on 10.4.3).
 CoSimulation is unaffected: the runner detects `coupled_solvers.*` and uses
-`CoSimulationAnalysis`. Retest when the pin moves past 0.9.0.
+`CoSimulationAnalysis`. The pin has since moved to 0.10.0: live `tools/list` diffed (113 tools, +3 opt-in DeepWiki lookups, classified `read`), Docker lock regenerated, and `tools/kratosStartup.e2e.mjs` retested green. The driver/FSI fixes above are implemented upstream (`Kratos-MCP-Server` PR #18, `use_case_driver`); the coupled-case acceptance retest is owed when that releases and the pin moves again.
 
 `manual.mjs` is also an Electron acceptance test: it opens each case in the
 real app, exports a fresh CAD mesh, configures and generates the Problemtype
@@ -2882,7 +2882,7 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 ## Kratos MCP jobs panel
 
 `JobsService` (`app/main/services/jobs.ts`) is one app-wide observer sharing
-`McpHub` with chat and the HTTP server. It discovers the pinned 0.9.0 server's
+`McpHub` with chat and the HTTP server. It discovers the pinned 0.10.0 server's
 persistent jobs via `job_list`, polls active `job_status`, retrieves 100-line
 `job_logs`, and exposes explicit user cancellation through `job_cancel`.
 It never owns or signals a solver process and has no duplicate persistent
@@ -2946,7 +2946,7 @@ pruning and launch precedence. The lock test launches a real second process.
 
 `tools/e2e/packaged.mjs` is the release gate for a built package, deliberately outside `npm run e2e` (it needs `release/`): `launchApp({ executablePath })` runs a packaged binary (no `.` argument, cwd = its folder), it asserts `app.isPackaged` first, and `release.yml` runs it per runner before `publish`. Its environment check injects the packager variables of a real AppImage (`APPDIR`, `LD_LIBRARY_PATH`, …), proves the main process still sees them, and requires that a terminal shell does not — names only are recorded, never values; Windows skips the child-env half. The AppImage run is `continue-on-error` until it has passed on a tag. `layoutAudit.mjs` (clipped/unnamed controls at 720/1280/1920 px) carries its own negative control. `tools/e2e/scaling.mjs` (in `npm run e2e`) re-runs the audit at device scale factors 1/1.25/1.5/2 × app zoom 1 and the largest preset (roadmap, *Display-scaling and task-state acceptance*), asserting no clipped/unnamed controls, no overlapping shell-toolbar buttons, and that a real click on the terminal toggle lands at every combination.
 
-`tools/tutorials/verify.py` attaches a `reason` to every bounded check (`LIMIT_REASONS`; a missing one fails the run) and `--controls` runs `NEGATIVE_CONTROLS` — for the five single-physics cases, a post-processing perturbation that must trip exactly the named check. `.github/workflows/verification.yml` (manual/weekly, hash-locked runtime, `KKSS_VERIFY_CONTROLS=1`) re-solves them and keeps the artifacts on failure; `verify_selftest.py` covers the verifier without Kratos. Solver-side controls and mesh-convergence evidence remain open (`doc/roadmap.md`, *Verification — solver-side controls, convergence evidence, a green run*).
+`tools/tutorials/verify.py` attaches a `reason` to every bounded check (`LIMIT_REASONS`; a missing one fails the run) and `--controls` runs `NEGATIVE_CONTROLS` — for the five single-physics cases, a post-processing perturbation that must trip exactly the named check. `.github/workflows/verification.yml` (manual/weekly, hash-locked runtime, `KKSS_VERIFY_CONTROLS=1`) re-solves them and keeps the artifacts on failure; `verify_selftest.py` covers the verifier without Kratos. Solver-side controls (four re-solved wrong variants) and mesh-convergence evidence (the eigen trio) have since shipped, and the workflow has run green on a runner: scheduled on master 2026-12-14 and dispatched on the then-current branch 2026-12-16 (run 49823397342) — all five cases generated, solved and verified within their limits, all solver-side controls tripped.
 
 Quick-pick selections close their own BrowserWindow before Playwright may
 acknowledge the click. Use `tools/e2e/picker.mjs`'s `clickPickerOption`, then
