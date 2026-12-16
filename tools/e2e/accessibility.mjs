@@ -28,7 +28,10 @@ for (const language of ['en', 'es']) await scenario(`accessibility-${language}`,
   const key = async sequence => app.evaluate(({webContents}, sequence) => {
     const parts = sequence.split('+'); const keyCode = parts.pop();
     const modifiers = parts.map(p => p.toLowerCase());
-    const wc = webContents.getFocusedWebContents();
+    let wc = webContents.getFocusedWebContents();
+    // The 6px splitter overlays can hold OS focus under Xvfb (no window manager) but have no F6
+    // handler, so the key would be lost for good: route it through the shell, a wired region.
+    if (!wc || wc.getURL().includes('/renderer/splitter/')) wc = webContents.getAllWebContents().find(w => w.getURL().includes('/renderer/shell/')) ?? wc;
     if (!wc) throw new Error('No focused view for ' + sequence);
     wc.sendInputEvent({type: 'keyDown', keyCode, modifiers});
     wc.sendInputEvent({type: 'keyUp', keyCode, modifiers});
