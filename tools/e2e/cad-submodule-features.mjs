@@ -8,7 +8,7 @@ await scenario('cad-submodule-features', async c => {
   fs.mkdirSync(sweepOutputDir);
   const app = await c.launch(cadFile);
   const shell = await c.page(app, 'shell');
-  const cad = await c.page(app, 'cad');
+  let cad = await c.page(app, 'cad');
   await cad.locator('#doc-chip-name').getByText('hose-fitting.stp', { exact: true }).waitFor();
 
   await cad.locator('#parts-copy-holes').click();
@@ -16,7 +16,14 @@ await scenario('cad-submodule-features', async c => {
 
   await selectFile(app, sweepFile);
   await shell.locator('#open-btn').click();
-  await cad.locator('#doc-chip-name').getByText('block.stp', { exact: true }).waitFor();
+  // Replacing the document reloads the tab's view, which can invalidate the old page handle:
+  // re-acquire it until the new document's chip shows.
+  await until(async () => {
+    try {
+      cad = await c.page(app, 'cad');
+      return (await cad.locator('#doc-chip-name').textContent({ timeout: 5_000 }))?.trim() === 'block.stp';
+    } catch { return false; }
+  }, 'block.stp opened in the CAD view', 60_000);
 
   await cad.locator('#meshing-toggle').click();
   await cad.locator('#meshing-sweep .meshing-section-header').click();
