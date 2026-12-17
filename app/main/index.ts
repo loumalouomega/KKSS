@@ -13,7 +13,8 @@ process.on("uncaughtException", (err) => {
   }
 });
 import * as path from "node:path";
-import { homedir, tmpdir, totalmem } from "node:os";
+import { sampleMemory } from "./services/outputCore";
+import { freemem, homedir, tmpdir, totalmem } from "node:os";
 import { managedConfig } from "./services/managedConfig";
 import { startHeadlessControl, prepareHeadlessShutdown } from "./services/headless";
 import { randomUUID } from "node:crypto";
@@ -88,6 +89,8 @@ import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
+import { hubTools } from "./services/projectHub";
+import { ProjectActions } from "./services/projectActions";
 import { ProjectPanelService } from "./services/projectPanel";
 import { ProjectWatchService } from "./services/projectWatch";
 import { planDocumentFiles, planDocumentRename } from "./services/projectPanelPlan";
@@ -2345,7 +2348,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...workflows.tools(), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...workflows.tools(), ...hubTools(() => projectRoot.explicit()), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2372,7 +2375,24 @@ app.whenReady().then(() => {
     },
     fail: (message) => toast("error", message),
   });
+  const projectActions = new ProjectActions(() => projectRoot.explicit(), async () =>
+    (await showOpenDialog({ title: t("Choose a shared chat folder"), canSelectFolders: true }))?.[0],
+    async folder => (await showOpenDialog({
+      title: t("Publish one file to {0}", { 0: folder }), openLabel: t("Publish to team"),
+      filters: [{ name: "MDPA, STEP, STL", extensions: ["mdpa", "step", "stp", "stl"] }],
+    }))?.[0],
+    kind => {
+      if (kind === "chat") toggleChat();
+      if (kind === "terminal") toggleTerminal();
+      if (kind !== "session" || !chat) return {};
+      const metrics = app.getAppMetrics();
+      const memory = sampleMemory(metrics, totalmem(), freemem());
+      const cpu = metrics.reduce((sum, proc) => sum + proc.cpu.percentCPUUsage, 0);
+      return { session: chat.sessionSummary(), memory, cpu };
+    });
+  projectRoot.onDidChange(() => projectActions.reset());
   projectPanel = new ProjectPanelService({
+    actions: projectActions,
     hide: () => { if (main?.projectVisible()) toggleProject(); },
     load: async () => {
       const root = projectRoot.explicit();
@@ -2380,7 +2400,7 @@ app.whenReady().then(() => {
       const tree = await workflows.projectTree() as { entries: import("./services/projectTreeCore").ProjectTreeEntry[]; truncated: boolean };
       const project = await workflows.store().read().catch(() => null);
       const active = project?.studies.find(s => s.id === project.activeStudyId);
-      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
+      return { type: "state", hasProject: true, root, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
     },
     attach: async (rel) => {
       const root = projectRoot.explicit();

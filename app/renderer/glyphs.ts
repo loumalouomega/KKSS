@@ -19,6 +19,10 @@ const g = (body: string): string => `${OPEN}${body}</svg>`;
 /** Glyphs the app chrome needs that CAD-Preview's set does not have. Same drawing
  *  style (24-unit box, 2px round stroke), so they sit beside cad's without a seam. */
 const KKSS_GLYPHS = {
+  sourceBranch: g('<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 8v8m12-7c0 6-12 2-12 7"/>'),
+  teamUsers: g('<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3 3 0 1 1 0 6m2 3q4 1 4 6"/>'),
+  sessionPie: g('<path d="M10 3a9 9 0 1 0 11 11H10Z M14 2v8h8a9 9 0 0 0-8-8Z"/>'),
+  hubSearch: g('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>'),
   x: g('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   more: g('<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>'),
   menu: g('<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>'),

@@ -176,6 +176,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__view_snapshot: "read",
   app__view_commands: "read",
   app__view_command: "read",
+  app__hub_list: "read",
+  app__hub_install: "write",
   app__project_tree: "read",
   app__run_quantity_table: "read",
   app__run_review_export: "write",

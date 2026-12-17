@@ -872,6 +872,7 @@ export type StudyToHost =
 export interface ProjectPanelState {
   type: "state";
   hasProject: boolean;
+  root?: string;
   truncated?: boolean;
   entries: ProjectTreeEntry[];
   /** The selected study documents may be attached to, when one is selected. */

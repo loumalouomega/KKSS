@@ -1,0 +1,71 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { scenario, assert, until } from './context.mjs';
+
+await scenario('project-hub', async c => {
+  const projectRoot = path.join(c.dir, 'project');
+  const room = path.join(c.dir, 'room');
+  fs.mkdirSync(projectRoot);
+  fs.mkdirSync(room);
+  c.seed({ projectRoot, uiTheme: process.env.KKSS_SESSION_SHOT ? "dark" : "light" });
+  const app = await c.launch();
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setSize(1460, 1080));
+  const shell = await c.page(app, 'shell');
+  await shell.locator('#mode-cad, [data-mode=cad]').first().click();
+  await shell.locator('#project-btn').click();
+  const panel = await c.page(app, 'project');
+  const click = name => panel.getByRole('button', { name, exact: true }).first().click({ timeout: 10000 });
+  await click('Hub');
+  await panel.getByText('Hex block').waitFor();
+  if (process.env.KKSS_HUB_SHOT) {
+    await panel.locator('.hub-mark').hover();
+    await panel.screenshot({ path: process.env.KKSS_HUB_SHOT });
+  }
+  await click('Top');
+  await click('Add to project');
+  await panel.getByText(/Added gear-v/).waitFor();
+  assert.ok(fs.existsSync(path.join(projectRoot, 'gear-v1.0.0.stl')));
+  const search = panel.getByRole('searchbox');
+  await search.fill('plate');
+  await panel.locator('.hub-card:visible').first().click();
+  await click('Add to project');
+  const mesh = 'plate-v1.0.0-n4.mdpa';
+  await panel.getByText(/Added plate-v/).waitFor();
+  assert.ok(fs.existsSync(path.join(projectRoot, mesh)));
+  await click('Files');
+  await panel.locator('.row-name', { hasText: mesh }).waitFor();
+  await click('Git');
+  await click('Open Git for this folder');
+  await click('Initialize Git here');
+  await click('Stage');
+  await panel.getByRole('button', { name: 'Unstage', exact: true }).waitFor();
+  if (process.env.KKSS_GIT_SHOT) await panel.screenshot({ path: process.env.KKSS_GIT_SHOT });
+  await click('Session');
+  await panel.getByText('Conversation usage').waitFor();
+  await panel.getByText('KKSS memory').waitFor();
+  if (process.env.KKSS_SESSION_SHOT) await panel.screenshot({ path: process.env.KKSS_SESSION_SHOT });
+  await click('Team');
+  await app.evaluate(({ dialog }, folder) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [folder] });
+  }, room);
+  await click('Choose a shared chat folder');
+  await panel.getByPlaceholder('Display name').fill('Pat');
+  await panel.getByPlaceholder('Message teammates').fill('Check the Left group');
+  await click('Send to team');
+  await until(async () => (await panel.getByRole('log').innerText()).includes('Check the Left group'), 'team message displayed');
+  assert.equal(fs.readdirSync(room).length, 1);
+  await app.evaluate(({ dialog }, source) => {
+    dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [source] });
+  }, path.join(projectRoot, mesh));
+  await click('Hub');
+  await click('Publish to team');
+  await panel.getByText(/SHA-256/).waitFor();
+  await panel.getByRole('button', { name: 'Add to project' }).last().click();
+  await until(() => fs.readdirSync(projectRoot).some(f => f.startsWith('hub-')), 'shared mesh installed');
+  await click('Team');
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setSize(1400, 1000));
+  await click('AI assistant');
+  await until(async () => await shell.locator('#chat-btn').getAttribute('aria-pressed') === 'true', 'AI chat available');
+  assert.equal(await shell.locator('#project-btn').getAttribute('aria-pressed'), 'true');
+  assert.match(await panel.getByRole('log').innerText(), /Check the Left group/);
+});

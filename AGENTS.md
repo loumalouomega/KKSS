@@ -101,6 +101,10 @@ Concretely:
 
 ## Architecture (non-negotiable invariants)
 
+### Project Hub, Git and Team
+
+Keep Git opt-in per project. Even status can invoke repository-configured helpers. Never poll Git or forward team messages to chat. A shared room is a native folder choice outside the explicit root and must be cleared on project change. Keep Hub writes exclusive and use the same generator for the UI and assistant. Verify with `test/projectWorkspace.test.ts` and `tools/e2e/project-hub.mjs` (`npm run docs:screenshots -- --hub-only`).
+
 ### Guided simulation workflows
 
 `app/main/services/workflows/` owns the optional versioned `.kkss/project.json`
