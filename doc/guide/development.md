@@ -577,7 +577,9 @@ npm run build                          # once, so out/ is complete
 env -u ELECTRON_RUN_AS_NODE xvfb-run -a npm run docs:screenshots   # headless Linux
 ```
 
-PNGs land in `doc/public/screenshots/` (committed, kebab-case) and the two README heroes are refreshed in `images/`. Any change to the shell toolbar, the generated webview pages, or visible viewer behavior means re-running this — don't hand-edit the PNGs.
+The generator saves PNGs in `doc/public/screenshots/`. Rerun it after changes to the shell toolbar, generated webview pages or visible viewer behavior. Do not edit the PNGs by hand.
+
+After updating the fluid tutorial captures, run `bash tools/readme-gif.sh` with ImageMagick 7 and DejaVu Sans installed. It combines the committed captures and velocity timeline into `images/workflow.gif` without launching KKSS. Check the solver panel crops and the transition to the animated wake before committing.
 
 `npm run docs:screenshots -- --animations-only` (or the full run) also writes the timeline GIFs for the fluid, FSI and CoSimulation tutorials. `tools/tutorials/animations.mjs` opens a temp copy of each case's `vtk_output` series in the real app (no solver run; the published archives no longer ship those series, so a missing one is skipped with a warning and its committed GIF stands), pins the Field panel's Range so colours are comparable across frames, steps `#tl-scrub` every third frame (ending on the last), hides the floating chrome and screenshots the canvas. Frames are decoded and resized by Electron's `nativeImage` in the main process and encoded by `tools/lib/gif.mjs`, a dependency-free GIF89a encoder (median-cut global palette, no dithering, deterministic; `test/gifEncoder.test.ts` round-trips it through an independent decoder). Each GIF is capped at 1.5 MB, and the script fails if the first and last frames are identical. Shallow water is intentionally not animated: it is a still basin, so every frame is the same. Pressure starts at step 5 because the impulsive start would dominate a fixed colour scale.
 

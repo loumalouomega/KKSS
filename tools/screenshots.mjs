@@ -10,8 +10,8 @@
  *   Session C  mesh/example/VTK/Main_0_6.vtk      → VTK timeline view
  *   Session D  no file                            → home screen (main menu)
  *
- * PNGs land in doc/public/screenshots/ (committed, kebab-case — same
- * convention as cad) and the two README heroes are refreshed in images/.
+ * PNGs land in doc/public/screenshots/. Run bash tools/readme-gif.sh separately
+ * to refresh the README animation from the fluid tutorial captures.
  *
  * Run (after a full `npm run build` at least once):
  *   env -u ELECTRON_RUN_AS_NODE xvfb-run -a npm run docs:screenshots
@@ -37,7 +37,6 @@ import { mesh423Scenario } from "./e2e/mesh-423.mjs";
 import { optimizationRunScenario } from "./e2e/optimization-run.mjs";
 
 const OUT = path.join(root, "doc", "public", "screenshots");
-const IMAGES = path.join(root, "images");
 
 /**
  * Every fixture is COPIED into the run's own temp tree before it is opened.
@@ -76,7 +75,6 @@ const cleanupDirs = () => {
 };
 
 fs.mkdirSync(OUT, { recursive: true });
-fs.mkdirSync(IMAGES, { recursive: true });
 
 const warnings = [];
 
@@ -697,13 +695,10 @@ if (process.argv.includes("--animations-only")) {
 const meshOnly = process.argv.includes("--mesh-only");
 // `--cad-only`: the CAD session alone, symmetric with `--mesh-only`. A cad bump
 // moves the viewer's chrome (panels, menus, overlays), so the pre-processing
-// captures and the `pre_processing.png` hero have to be regenerated without
-// paying for the tutorial/solver half of the pipeline.
+// captures can be regenerated without running the tutorial and solver sessions.
 if (process.argv.includes("--cad-only")) {
   try { await sessionCad(); await sessionCadMeshiopp(); }
   finally { cleanupDirs(); }
-  fs.copyFileSync(path.join(OUT, "cad-viewer.png"), path.join(IMAGES, "pre_processing.png"));
-  console.log("hero pre_processing.png ← cad-viewer.png");
   console.log("done");
   process.exit(0);
 }
@@ -757,9 +752,6 @@ if (process.argv.includes("--base-only")) {
     await sessionHome();
     await sessionHomeWorkflow();
   } finally { cleanupDirs(); }
-  fs.copyFileSync(path.join(OUT, "cad-viewer.png"), path.join(IMAGES, "pre_processing.png"));
-  fs.copyFileSync(path.join(OUT, "mesh-viewer.png"), path.join(IMAGES, "post_processing.png"));
-  console.log("heroes refreshed");
   console.log("done");
   process.exit(0);
 }
@@ -816,17 +808,6 @@ if (!meshOnly) {
   // Timeline GIFs from the tutorials' VTK series (no solver run; a series missing locally is skipped with a warning and its committed GIF stands).
   await captureAnimations(OUT);
   await scriptedCapture(OUT);
-}
-
-// ---- README hero refresh (same pattern as cad's capture.mjs tail) -------------
-
-for (const [src, dst] of [
-  ["cad-viewer.png", "pre_processing.png"],
-  ["mesh-viewer.png", "post_processing.png"],
-]) {
-  if (meshOnly && src.startsWith("cad-")) continue;
-  fs.copyFileSync(path.join(OUT, src), path.join(IMAGES, dst));
-  console.log(`hero ${dst} ← ${src}`);
 }
 
 cleanupDirs();

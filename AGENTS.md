@@ -2846,9 +2846,10 @@ branch before moving these pointers.
 `npm run docs:screenshots` (`tools/screenshots.mjs`) launches the **real app**
 via Playwright-Electron on real submodule example files (bull.stp,
 double_arch.mdpa, Main_0_6.vtk) and captures the live windows at 2x. PNGs are
-committed under `doc/public/screenshots/` (kebab-case) and the two README
-heroes are refreshed in `images/` (`pre_processing.png` ← cad-viewer,
-`post_processing.png` ← mesh-viewer). **Any change to the shell toolbar, the
+committed under `doc/public/screenshots/` (kebab-case). After refreshing the fluid
+tutorial captures, run `bash tools/readme-gif.sh` (ImageMagick 7 and DejaVu Sans)
+to rebuild `images/workflow.gif`. Check the panel crops and final velocity animation.
+**Any change to the shell toolbar, the
 generated webview pages, or visible viewer behavior means re-running it** —
 don't hand-edit the PNGs. Prereq: one full `npm run build`; run headless with
 `env -u ELECTRON_RUN_AS_NODE xvfb-run -a npm run docs:screenshots`. Shared
