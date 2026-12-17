@@ -8,9 +8,9 @@ const asset = /^hub-([A-Za-z0-9_-]{1,60})-v(\d{1,4}\.\d{1,4}\.\d{1,4})-([a-f0-9]
 const limit = 32 * 1024 * 1024;
 const hash = (data: Buffer) => createHash("sha256").update(data).digest("hex");
 
-async function readAsset(file: string) {
+export async function readAsset(file: string, max = limit, allowEmpty = false) {
   const stat = await lstat(file);
-  if (!stat.isFile() || !stat.size || stat.size > limit) throw new Error("Choose a regular file up to 32 MiB.");
+  if (!stat.isFile() || (!allowEmpty && !stat.size) || stat.size > max) throw new Error(`Choose a regular file up to ${Math.floor(max / 1024 ** 2)} MiB.`);
   const handle = await open(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
   try {
     const data = Buffer.alloc(stat.size);

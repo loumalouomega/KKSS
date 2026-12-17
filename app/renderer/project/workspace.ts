@@ -1,3 +1,4 @@
+import { teamLibrary } from "./teamLibrary";
 import { t } from "../../shared/i18n";
 import type { ProjectAction, ProjectResult } from "../../main/services/projectActions";
 import type { GitAction } from "../../main/services/projectGit";
@@ -51,37 +52,14 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
       } finally { busy = false; if (active) workspace.removeAttribute("aria-busy"); }
     }
 
-    const shared = node("div", "", "workspace-group");
-    const version = field(t("Package version"), 14);
-    version.value = "1.0.0";
-    function showAssets({ room, assets }: ProjectResult) {
-      if (!assets) return;
-      shared.replaceChildren(node("strong", t("Team library")));
-      if (!room) {
-        shared.append(node("span", t("Join a folder in Team to share MDPA, STEP and STL files."), "hint"));
-        return;
-      }
-      shared.append(node("span", room, "hint"), version,
-        button(t("Publish to team"), () => run({ kind: "publish", version: version.value }, showAssets)),
-        button(t("Refresh library"), loadHub));
-      for (const asset of assets) {
-        const entry = node("div", "", "workspace-group shared-asset");
-        const info = node("span", asset.format.toUpperCase() + " · SHA-256 " + asset.digest.slice(0, 12), "hint");
-        info.title = asset.digest;
-        entry.append(node("strong", asset.name + " · v" + asset.version), info,
-          button(t("Add to project"), () => run({ kind: "download", file: asset.file }, result => {
-            status.textContent = t("Added {0}. Open it in Files.", { 0: result.installed });
-          })));
-        shared.append(entry);
-      }
-    }
+    const library = teamLibrary(run, status, () => tabs[3].click());
     const { page: hub, show, search } = gallery((id, divisions) =>
       run({ kind: "install", id, divisions }, result => {
         status.textContent = t("Added {0}. Open it in Files.", { 0: result.installed });
-      }), shared);
+      }), library.panel, id => run({ kind: "starter", id }, library.restored));
     function loadHub() {
       void run({ kind: "hub" }, reply => {
-        showAssets(reply);
+        library.show(reply);
         show(reply.packages ?? []);
       });
     }
@@ -107,6 +85,19 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
         branchName.append(" " + data.branch);
         branchLine.append(branchName, button(t("Refresh Git"), () => gitAction("status"), "btn-link"));
         controls.append(branchLine);
+        if (data.upstream) controls.append(node("span", t("{0} · {1} ahead · {2} behind (local refs)", {
+          0: data.upstream.name, 1: data.upstream.ahead, 2: data.upstream.behind,
+        }), "hint"));
+        if (data.revision) controls.append(button(t("Draft team review"), () => {
+          const note = t("Please review {0} at {1}.", { 0: data.branch, 1: data.revision });
+          if (body.value.length + note.length + 1 > body.maxLength) {
+            status.textContent = t("Shorten the team draft first.");
+            return;
+          }
+          body.value = [body.value, note].filter(Boolean).join("\n");
+          tabs[3].click();
+          if (join.hidden) body.focus();
+        }));
         if (data.stagedDiff) controls.append(node("strong", t("Staged changes")), node("pre", data.stagedDiff));
         if (data.diff) controls.append(node("strong", t("Unstaged changes")), node("pre", data.diff));
         if (!data.changes.length) controls.append(node("span", t("Working tree clean"), "hint"));
@@ -155,11 +146,12 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
       });
     }, "btn btn-primary");
     compose.append(roomName, log, author, body, send, button(t("Leave room"), () => run({ kind: "leave" }, updateRoom)));
-    team.append(node("span", t("Choose the same synced folder outside the project. Messages are plain text. Anyone with folder access can read them or use any name. AI chat stays separate."), "hint"), join);
+    team.append(node("span", t("Choose the same synced folder outside the project. Messages are plain text. Anyone with folder access can read them or use any name. AI chat stays separate."), "hint"), join, button(t("Connection guide"), () => run({ kind: "guide" }, () => {}), "btn-link"));
     let last = "";
     function updateRoom({ room, messages }: ProjectResult) {
       if (!room) {
-        compose.remove(); join.hidden = false; body.value = ""; last = "";
+        if (join.hidden) body.value = "";
+        compose.remove(); join.hidden = false; last = "";
         log.replaceChildren(); roomName.textContent = "";
         return;
       }

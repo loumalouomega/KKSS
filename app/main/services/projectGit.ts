@@ -56,5 +56,15 @@ export async function projectGit(root: string, action: GitAction, value = "") {
   const revision = await head();
   const branch = (await run("branch", "--show-current")).trim() || revision.slice(0, 10);
   const history = revision ? await run("log", "-8", "--format=%h %s") : "";
-  return { branch, history, changes: await changes(), diff, stagedDiff };
+  // Only inspect local tracking refs. A refresh never contacts the remote.
+  const tracking = revision ? (await run("for-each-ref", "--format=%(upstream:short)", "--count=1", "refs/heads/" + branch)).trim() : "";
+  let upstream;
+  if (tracking) {
+    const counts = await run("rev-list", "--left-right", "--count", "HEAD...@{upstream}").catch(() => "");
+    if (counts) {
+      const [ahead, behind] = counts.trim().split(/\s+/).map(Number);
+      upstream = { name: tracking, ahead, behind };
+    }
+  }
+  return { branch, history, revision, upstream, changes: await changes(), diff, stagedDiff };
 }

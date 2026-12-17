@@ -103,6 +103,8 @@ Concretely:
 
 ### Project Hub, Git and Team
 
+Keep the [connection guide](doc/guide/project-hub.md) and both theme captures in sync. Use the existing study archive and example parsers for simulation transfers. Revalidate the reviewed digest before publishing or restoring and always empty and pause the shared queue. Never auto-open or execute restored files.
+
 Keep Git opt-in per project. Even status can invoke repository-configured helpers. Never poll Git or forward team messages to chat. A shared room is a native folder choice outside the explicit root and must be cleared on project change. Keep Hub writes exclusive and use the same generator for the UI and assistant. Verify with `test/projectWorkspace.test.ts` and `tools/e2e/project-hub.mjs` (`npm run docs:screenshots -- --hub-only`).
 
 ### Guided simulation workflows

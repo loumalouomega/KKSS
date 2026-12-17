@@ -62,9 +62,11 @@ A folder kept in sync by a desktop client — `~/Google Drive`, `~/Dropbox`, a O
 
 Choose **File ▸ Open Folder…**, then open **Project** in the toolbar. **Files** keeps the document tree and its study actions. The right edge has shortcuts for Files, Hub, Git, Team, Session, AI assistant and Terminal. Hover over an icon to see its name.
 
-![Project Hub with a featured gear, preview angles and package cards](/screenshots/project-hub.png)
+![Project Hub with a channel flow simulation and three starter projects](/screenshots/project-hub.png)
 
-**Hub** expands over the viewer. Press **/** to search, select a package card and choose a thumbnail to change the view. **Add to project** creates a local copy. Return to **Files** with **Esc** or the folder icon. The gear, pulley, splined shaft and flanged bushing are simplified STL examples. Their coordinate values assume millimetres. STL carries no unit metadata. Verify dimensions and tooth geometry before engineering use.
+**Hub** expands over the viewer. Choose **Create project** for a complete cantilever, heat or channel flow study. Pick a parent outside the project, then open the new folder. The [Project Hub and team setup guide](./project-hub.md) walks through connecting two people, reviewing and restoring full simulation snapshots, Git tracking and drafting a review. The assistant can also list starters with `app__hub_list` and create a child folder with `app__hub_install`.
+
+**Packages** provides individual parts and meshes. Press **/** to search, select a package card and choose a thumbnail to change the view. **Add to project** creates a local copy. Return to **Files** with **Esc** or the folder icon. The flanged pipe reducer, pulley, splined shaft and flanged bushing are simplified STL examples. Their coordinate values assume millimetres. STL carries no unit metadata. Verify dimensions and tooth geometry before engineering use.
 
 The mesh packages create a unit square of triangles or quadrilaterals, or a unit cube of hexahedra. Choose 1–24 divisions per axis and select **Add to project**. For example, four divisions on the triangle plate give 25 nodes and 32 triangles. Open the new MDPA in **Files**. Left and Right are node groups at x = 0 and x = 1. Set up physics, materials and boundary conditions before solving. The filename records the generator version and divisions. Choosing the same output again fails safely.
 

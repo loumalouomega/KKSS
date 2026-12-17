@@ -54,6 +54,10 @@ it("keeps literal Git paths, the index and history scoped to the explicit root",
   const mixed = await projectGit(root, "diff", file);
   expect(mixed?.stagedDiff).toContain("+new");
   expect(mixed?.diff).toContain("+newer");
+  execFileSync("git", ["branch", "--set-upstream-to", result!.branch], { cwd: root });
+  const second = await projectGit(root, "commit", "review change");
+  expect(second?.upstream).toEqual({ name: result!.branch, ahead: 1, behind: 0 });
+  expect(second?.revision).not.toBe(result?.revision);
   await expect(projectGit(root, "stage", "../bad")).rejects.toThrow();
   await expect(projectGit(root, "branch", "--help")).rejects.toThrow();
 });

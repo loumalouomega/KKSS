@@ -2284,6 +2284,11 @@ app.whenReady().then(() => {
 
   // One McpManager owner, shared by the chat loop and the HTTP meta server, so
   // the three MCP child servers are spawned once (whichever front-end starts first).
+  const projectMaterialPaths = () => {
+    const entry = entryById("kratos.materials.extraPaths");
+    const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+  };
   workflows = new WorkflowService({
     root: () => projectRoot.explicit(),
     activeMesh: () => activeMeshHost()?.currentFile ?? undefined,
@@ -2313,11 +2318,7 @@ app.whenReady().then(() => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
     },
-    materialLibraryPaths: () => {
-      const entry = entryById("kratos.materials.extraPaths");
-      const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
-      return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [".kratos/materials"];
-    },
+    materialLibraryPaths: projectMaterialPaths,
   });
   // User- and project-configured MCP servers (the sidebar's manager). The
   // project half is keyed on the *explicit* root only — see folderTrustCore.ts.
@@ -2348,7 +2349,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...workflows.tools(), ...hubTools(() => projectRoot.explicit()), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...workflows.tools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2382,6 +2383,7 @@ app.whenReady().then(() => {
       filters: [{ name: "MDPA, STEP, STL", extensions: ["mdpa", "step", "stp", "stl"] }],
     }))?.[0],
     kind => {
+      if (kind === "guide") showManual("guide/project-hub.html");
       if (kind === "chat") toggleChat();
       if (kind === "terminal") toggleTerminal();
       if (kind !== "session" || !chat) return {};
@@ -2389,6 +2391,12 @@ app.whenReady().then(() => {
       const memory = sampleMemory(metrics, totalmem(), freemem());
       const cpu = metrics.reduce((sum, proc) => sum + proc.cpu.percentCPUUsage, 0);
       return { session: chat.sessionSummary(), memory, cpu };
+    }, {
+      examples: path.join(__dirname, "examples"),
+      parent: async () => (await showOpenDialog({ title: t("Choose a parent for a new project folder"), canSelectFolders: true,
+        defaultPath: app.getPath("documents") }))?.[0],
+      extraFiles: () => showOpenDialog({ title: t("Choose extra files inside the project"), canSelectMany: true }),
+      materials: projectMaterialPaths,
     });
   projectRoot.onDidChange(() => projectActions.reset());
   projectPanel = new ProjectPanelService({

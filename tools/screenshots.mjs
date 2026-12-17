@@ -715,11 +715,15 @@ if (process.argv.includes("--output-only")) {
   process.exit(shot.status ?? 1);
 }
 if (process.argv.includes("--hub-only")) {
-  const shot = spawnSync(process.execPath, [path.join(root, "tools/e2e/project-hub.mjs")], {
-    stdio: "inherit", env: { ...process.env, KKSS_HUB_SHOT: path.join(OUT, "project-hub.png") },
-  });
-  cleanupDirs();
-  process.exit(shot.status ?? 1);
+  for (const theme of ["light", "dark"]) {
+    const name = theme === "light" ? "project-hub.png" : "project-hub-dark.png";
+    const shot = spawnSync(process.execPath, [path.join(root, "tools/e2e/project-hub.mjs")], {
+      stdio: "inherit", env: { ...process.env, KKSS_HUB_THEME: theme, KKSS_HUB_SHOT: path.join(OUT, name) },
+    });
+    cleanupDirs();
+    if (shot.status !== 0) process.exit(shot.status ?? 1);
+  }
+  process.exit(0);
 }
 if (process.argv.includes("--study-only")) {
   const shot = spawnSync(process.execPath, [path.join(root, "tools/e2e/study-panel.mjs")], {

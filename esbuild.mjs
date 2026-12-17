@@ -513,6 +513,8 @@ async function copyArtifacts() {
     ["app/renderer/study/study.css", out("renderer/study/study.css")],
     ["app/renderer/project/index.html", out("renderer/project/index.html")],
     ["app/renderer/project/project.css", out("renderer/project/project.css")],
+    ...["structural", "thermal", "fluid"].flatMap(id => ["", "-dark"].map(suffix =>
+      [`doc/public/screenshots/hub-${id}${suffix}.png`, out(`renderer/project/${id}${suffix}.png`)])),
     ["app/renderer/splitter/index.html", out("renderer/splitter/index.html")],
     ["app/renderer/splitter/splitter.css", out("renderer/splitter/splitter.css")],
     ["app/renderer/chat/index.html", out("renderer/chat/index.html")],

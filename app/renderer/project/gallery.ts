@@ -1,3 +1,4 @@
+import { starters } from "../../shared/simulationStarters";
 import { t } from "../../shared/i18n";
 import { isPart } from "../../shared/hubParts";
 import type { ProjectResult } from "../../main/services/projectActions";
@@ -5,13 +6,13 @@ import { glyph } from "../glyphs";
 import { preview } from "./hubPreview";
 import { node, button, field } from "./widgets";
 
-export function gallery(install: (id: string, divisions: number) => void, shared: HTMLElement) {
+export function gallery(install: (id: string, divisions: number) => void, shared: HTMLElement, create: (id: string) => void) {
   const page = node("div", "", "gallery");
   const header = node("div", "", "hub-header");
   const mark = node("strong", "", "hub-mark");
   mark.innerHTML = glyph("cube", "lg");
   mark.append("KKSS ", node("span", t("Hub")));
-  const search = field(t("Search parts, meshes and team files"), 100);
+  const search = field(t("Search simulations, parts and team files"), 100);
   search.type = "search";
   const box = node("label", "", "hub-search");
   box.innerHTML = glyph("hubSearch");
@@ -20,14 +21,70 @@ export function gallery(install: (id: string, divisions: number) => void, shared
   const featured = node("div", "", "featured");
   const section = node("div", "", "gallery-section");
   const title = node("h2", t("Featured"));
+  const simulations = node("h2", t("Simulation projects"));
+  const projects = node("div", "", "simulation-grid");
+  type Starter = typeof starters[number];
+  const summaries = {
+    structural: t("Study displacement along a beam fixed at one end."),
+    thermal: t("Explore the temperature gradient between hot and cold faces."),
+    fluid: t("Inspect the velocity field around a cylinder in a channel. Start with the geometry, mesh and saved solver settings."),
+  };
+  function render(starter: Starter) {
+    const pair = document.createDocumentFragment();
+    for (const theme of ["light", "dark"]) {
+      const image = node("img", "", "result-" + theme);
+      image.src = "./" + starter.id + (theme === "dark" ? "-dark" : "") + ".png";
+      image.alt = "";
+      pair.append(image);
+    }
+    return pair;
+  }
+  function selectSimulation(starter: Starter) {
+    const stage = node("div", "", "hub-stage");
+    const picture = node("div", "", "hub-model");
+    picture.append(render(starter));
+    const thumbnails = node("div", "", "hub-thumbs");
+    for (const item of starters) {
+      const thumb = button("", () => selectSimulation(item), "hub-thumb");
+      thumb.title = t("Preview {0}", { 0: t(item.label) });
+      thumb.setAttribute("aria-label", thumb.title);
+      thumb.setAttribute("aria-pressed", String(item === starter));
+      thumb.append(render(item));
+      thumbnails.append(thumb);
+    }
+    stage.append(picture, thumbnails);
+    const info = node("div", "", "package-info");
+    const name = node("span", "", "package-name");
+    name.append(node("span", "@kkss/"), node("strong", starter.id));
+    const meta = node("div", "", "package-meta");
+    meta.append(node("span", "Kratos"), node("span", t("Reference result")));
+    info.append(name, node("h3", t(starter.label)), node("p", summaries[starter.id]), meta,
+      button(t("Create project"), () => create(starter.id), "btn btn-primary"));
+    featured.replaceChildren(stage, info);
+    cards.forEach(el => el.setAttribute("aria-pressed", "false"));
+  }
+  for (const starter of starters) {
+    const label = t(starter.label);
+    const card = node("article", "", "simulation-card");
+    card.dataset.search = [label, starter.id, "Kratos", simulations.textContent].join(" ").toLowerCase();
+    const previewButton = button("", () => {
+      search.value = ""; filter(); selectSimulation(starter); title.scrollIntoView({ block: "nearest" });
+    }, "hub-card");
+    previewButton.setAttribute("aria-label", t("Preview {0}", { 0: label }));
+    previewButton.append(render(starter));
+    const action = button(t("Create project"), () => create(starter.id), "btn btn-secondary");
+    action.setAttribute("aria-label", t("Create project") + " · " + label);
+    card.append(previewButton, node("strong", label), node("span", t("Geometry · Mesh · Kratos case")), action);
+    projects.append(card);
+  }
   const catalog = node("h2", t("Packages"));
   const empty = node("p", t("No matching packages."), "hint");
-  header.append(mark, box, button(t("Packages"), () => catalog.scrollIntoView(), "btn-link"),
+  header.append(mark, box, button(t("Simulation projects"), () => simulations.scrollIntoView(), "btn-link"), button(t("Packages"), () => catalog.scrollIntoView(), "btn-link"),
     button(t("Team library"), () => shared.scrollIntoView(), "btn-link"));
-  section.append(title, featured, catalog, grid, empty, shared);
+  section.append(title, featured, simulations, projects, catalog, grid, empty, shared);
   page.append(header, section);
   const descriptions: Record<string, [string,string]> = {
-    gear: [t("Spur gear"), t("Explore a 24-tooth profile with a raised hub and a through bore. Use this simplified sample to try meshing or check clearances.")],
+    reducer: [t("Flanged pipe reducer"), t("A tapered hollow transition between two pipe diameters.")],
     pulley: [t("Double pulley"), t("Two belt grooves, a recessed face and a stepped centre hub.")],
     spline: [t("Splined shaft"), t("A hollow shaft with a twelve-tooth drive profile.")],
     bushing: [t("Flanged bushing"), t("A cylindrical sleeve with a mounting flange and bevelled rim.")],
@@ -94,12 +151,23 @@ export function gallery(install: (id: string, divisions: number) => void, shared
       card.hidden = !card.dataset.search!.includes(q);
       if (!card.hidden) matches++;
     });
-    for (const asset of shared.querySelectorAll<HTMLElement>(".shared-asset"))
+    catalog.hidden = grid.hidden = !matches;
+    let projectCount = 0;
+    for (const card of projects.querySelectorAll<HTMLElement>("article")) {
+      card.hidden = !card.dataset.search!.includes(q);
+      if (!card.hidden) projectCount++;
+    }
+    simulations.hidden = projects.hidden = !projectCount;
+    matches += projectCount;
+    for (const asset of shared.querySelectorAll<HTMLElement>(".shared-asset")) {
       asset.hidden = !asset.textContent?.toLowerCase().includes(q);
+      if (!asset.hidden) matches++;
+    }
     title.hidden = featured.hidden = !!q;
     empty.hidden = matches > 0;
   };
   search.oninput = filter;
+  new MutationObserver(filter).observe(shared, { childList: true });
   function show(packages: Package[]) {
     if (!cards.size) {
       for (const pkg of packages) {
@@ -115,7 +183,7 @@ export function gallery(install: (id: string, divisions: number) => void, shared
         cards.set(id, card);
         grid.append(card);
       }
-      if (packages.length) select(packages[0]);
+      selectSimulation(starters.find(item => item.id === "fluid")!);
     }
     filter();
   }

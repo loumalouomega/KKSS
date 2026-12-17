@@ -1,3 +1,5 @@
+import { starters } from "../../shared/simulationStarters";
+import { starterProject, restoreSimulation } from "./simulationLibrary";
 import { partIds, isPart, partStl } from "../../shared/hubParts";
 import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
@@ -57,12 +59,20 @@ export async function installMesh(root: string | undefined | null, id: unknown, 
   return info;
 }
 
-export function hubTools(root: () => string | undefined | null): AppTool[] {
+export function hubTools(root: () => string | undefined | null, examples?: string): AppTool[] {
   return [
-    { name: "app__hub_list", description: "List STL sample parts and bundled unit meshes with Left and Right node groups. STL parts and the block are 3D. Plate and panel are 2D.",
-      inputSchema: { type: "object", properties: {}, additionalProperties: false }, invoke: async () => packages },
-    { name: "app__hub_install", description: "Create a versioned STL sample part (unit convention mm) or MDPA mesh without overwriting. Only meshes require divisions.",
-      inputSchema: { type: "object", properties: { id: { type: "string", enum: packages.map(p => p.id) }, divisions: { type: "integer", minimum: 1, maximum: 24 } }, required: ["id"], additionalProperties: false },
-      invoke: args => installMesh(root(), args.id, args.divisions) },
+    { name: "app__hub_list", description: "List bundled simulation projects, STL parts and unit meshes. Simulation starters contain CAD, MDPA, settings and solver files.",
+      inputSchema: { type: "object", properties: {}, additionalProperties: false }, invoke: async () => [...packages, ...starters.map(s => ({ ...s, element: "simulation" }))] },
+    { name: "app__hub_install", description: "Create a new simulation starter subfolder, STL part (mm) or MDPA mesh in the explicit project. Only meshes require divisions. Does not select, execute or publish files.",
+      inputSchema: { type: "object", properties: { id: { type: "string", enum: [...packages, ...starters].map(p => p.id) }, divisions: { type: "integer", minimum: 1, maximum: 24 } }, required: ["id"], additionalProperties: false },
+      invoke: async args => {
+        const folder = root();
+        if (examples && typeof args.id === "string" && starters.some(s => s.id === args.id)) {
+          if (!folder) throw new Error("Open a project folder first.");
+          const destination = await restoreSimulation(folder, args.id, await starterProject(examples, args.id));
+          return { destination };
+        }
+        return installMesh(folder, args.id, args.divisions);
+      } },
   ];
 }

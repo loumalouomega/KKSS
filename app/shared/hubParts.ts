@@ -1,6 +1,6 @@
 /** Closed radial profiles shared by the Hub preview and STL writer.
  * Dimensions are in mm by convention. These are geometry examples, not rated parts. */
-export const partIds = ["gear", "pulley", "spline", "bushing"] as const;
+export const partIds = ["reducer", "pulley", "spline", "bushing"] as const;
 export type PartId = typeof partIds[number];
 export type Point = [number, number, number];
 export type Triangle = [Point, Point, Point];
@@ -9,7 +9,7 @@ export const isPart = (id: unknown): id is PartId => partIds.some(key => key ===
 // Radius, height, optional tooth extension. Walk outwards on the bottom,
 // up the outside and back down the bore, winding all facets outwards.
 const profiles: Record<PartId, [number, number, number?][]> = {
-  gear: [[6, 0], [25, 0, 4], [25, 10, 4], [13, 10], [13, 16], [12.5, 16.5], [6, 16.5]],
+  reducer: [[16, 0], [22, 0], [22, 4], [19, 4], [19, 7], [11, 28], [11, 32], [15, 32], [15, 36], [8, 36], [8, 28], [16, 7]],
   pulley: [[5, 0], [23, 0], [24, 1], [24, 3], [18, 5], [18, 7], [24, 9], [24, 11],
     [18, 13], [18, 15], [24, 17], [24, 19], [23, 20], [19, 20], [17, 16], [10, 16], [10, 22], [5, 22]],
   spline: [[4, 0], [8, 0], [8, 24], [12, 24, 3], [12, 46, 3], [4, 46]],
@@ -17,7 +17,7 @@ const profiles: Record<PartId, [number, number, number?][]> = {
 };
 
 export function partGeometry(id: PartId): Triangle[] {
-  const count = id === "gear" ? 24 : id === "spline" ? 12 : 16;
+  const count = id === "spline" ? 12 : 16;
   const rings = profiles[id].map(([r, z, tooth = 0]) =>
     Array.from({ length: count * 6 }, (_, i): Point => {
       const a = i * 2 * Math.PI / (count * 6);
