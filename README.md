@@ -10,9 +10,7 @@
   </p>
 </div>
 
-[![CI](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml/badge.svg)](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/loumalouomega/KKSS)](https://github.com/loumalouomega/KKSS/releases)
-[![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
+[![CI](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml/badge.svg)](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/loumalouomega/KKSS)](https://github.com/loumalouomega/KKSS/releases) [![Docs](https://img.shields.io/badge/docs-online-blue)](https://loumalouomega.github.io/KKSS/) [![Electron](https://img.shields.io/badge/Electron-44-9feaf9?logo=electron)](https://www.electronjs.org/) [![Rust](https://img.shields.io/badge/Rust-WASM%20core-dea584?logo=rust&logoColor=white)](crates/kkss-core) [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-blue?logo=typescript)](https://www.typescriptlang.org/) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
 
 [![Laminar flow around a circular obstacle in KKSS. Sketch the channel, name boundaries, mesh with Gmsh, set flow conditions, run Kratos and inspect the velocity field.](images/workflow.gif)](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid)
 
