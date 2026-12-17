@@ -11,6 +11,8 @@ designated downstream branches.
 ```bash
 npm ci && npm run submodules:install   # first-time setup
 npm run build          # submodule bundles → app bundles → HTML gen → theme guard
+bash tools/verify-wasm.sh # Linux x64, rustup, rebuild and compare all three pinned WASM cores
+node tools/check-wasm.mjs # validate staged cores after the build, also checked by packaged.mjs
 npm run build:app      # app only (skip submodule rebuild)
 npm run watch          # rebuild app bundles on change
 npm run typecheck      # tsc --noEmit (esbuild owns ALL emit — never tsc-emit)

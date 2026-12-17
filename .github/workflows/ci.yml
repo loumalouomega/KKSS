@@ -23,6 +23,10 @@ jobs:
             cad/package-lock.json
             mesh/package-lock.json
 
+      - name: Rebuild and compare Rust WASM cores
+        run: bash tools/verify-wasm.sh
+      - run: node --test tools/check-wasm.test.mjs
+
       - run: npm ci
 
       # npm ci can leave node_modules/electron/dist unpopulated, in which case
@@ -37,6 +41,7 @@ jobs:
 
       - name: Build (submodules + app)
         run: npm run build
+      - run: node tools/check-wasm.mjs
 
       - run: npm run typecheck
 
