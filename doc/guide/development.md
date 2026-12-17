@@ -77,6 +77,8 @@ Native menu enabled states are rebuilt after every screen switch, including file
 
 ### Submodule release maintenance
 
+The current CAD integration stages Manifold 4 in the existing worker, MCP and viewer locations. The mesh viewer supplies shape history through its Advanced menu. The host reuses the upstream fragment and the series scan handler for both Part and isovalue requests.
+
 The operational walkthrough is the `update-submodules` skill in `.agents/skills/`; this is the canonical checklist.
 
 Keep both gitlinks at the latest releases, preserving the `kkss.dev` integration commits. A successful build alone does not establish that the new capabilities work.

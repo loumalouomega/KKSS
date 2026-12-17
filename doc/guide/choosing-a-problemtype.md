@@ -16,6 +16,7 @@ Start from the question, not the application name. Each row names the built-in p
 | How hot does this part get? | `convectionDiffusion` | Transient/stable heat conduction with convection boundaries | ConvectionDiffusionApplication | [tutorial-thermal](/guide/tutorial-thermal) |
 | A heated plate in still air — natural convection? | `buoyancy` | Boussinesq natural convection | FluidDynamicsApplication | — |
 | Chip on a heatsink in a duct — conjugate heat transfer? | `conjugateHeatTransfer` | Coupled fluid/solid thermal solve | FluidDynamics + ConvectionDiffusion applications | — |
+| How do heat and deformation affect each other? | `thermoMechanical` | Two-way thermal and structural coupling on a shared mesh | StructuralMechanics + ConvectionDiffusion applications | — |
 | Lift on a wing in inviscid flow? | `potentialFlow` | Potential flow (no stall, no viscous drag — stated on the tutorial page) | PotentialFlowApplication | [tutorial-potential-flow](/guide/tutorial-potential-flow) |
 | Shallow water, floods, dam-break depth? | `shallowWater` | Shallow-water equations | ShallowWaterApplication | [tutorial-shallow-water](/guide/tutorial-shallow-water) |
 | A flexible wall in a flow channel (FSI)? | `fsi` | Partitioned ALE fluid–structure coupling (Mok benchmark tutorial) | FSIApplication | [tutorial-fsi](/guide/tutorial-fsi) |

@@ -162,6 +162,7 @@ export const CHOOSER_ROWS: readonly ChooserRow[] = [
   { problem: "How hot does this part get?", id: "convectionDiffusion", fidelity: "Transient/stable heat conduction with convection boundaries", needs: "ConvectionDiffusionApplication", tutorial: "tutorial-thermal" },
   { problem: "A heated plate in still air — natural convection?", id: "buoyancy", fidelity: "Boussinesq natural convection", needs: "FluidDynamicsApplication", tutorial: "" },
   { problem: "Chip on a heatsink in a duct — conjugate heat transfer?", id: "conjugateHeatTransfer", fidelity: "Coupled fluid/solid thermal solve", needs: "FluidDynamics + ConvectionDiffusion applications", tutorial: "" },
+  { problem: "How do heat and deformation affect each other?", id: "thermoMechanical", fidelity: "Two-way thermal and structural coupling on a shared mesh", needs: "StructuralMechanics + ConvectionDiffusion applications", tutorial: "" },
   { problem: "Lift on a wing in inviscid flow?", id: "potentialFlow", fidelity: "Potential flow (no stall, no viscous drag — stated on the tutorial page)", needs: "PotentialFlowApplication", tutorial: "tutorial-potential-flow" },
   { problem: "Shallow water, floods, dam-break depth?", id: "shallowWater", fidelity: "Shallow-water equations", needs: "ShallowWaterApplication", tutorial: "tutorial-shallow-water" },
   { problem: "A flexible wall in a flow channel (FSI)?", id: "fsi", fidelity: "Partitioned ALE fluid–structure coupling (Mok benchmark tutorial)", needs: "FSIApplication", tutorial: "tutorial-fsi" },

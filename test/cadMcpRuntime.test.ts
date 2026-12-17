@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { TOOL_ACCESS } from "../app/main/services/chat/toolPolicy";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import * as fs from "node:fs";
@@ -117,6 +118,7 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       // cad 3.37.0 (meshio++ 18.3): the history and issue-draft tools exist, and
       // the iga_* tools take the STEP/IGES `cadRead` controls.
       const listed = (await client.listTools()).tools;
+      expect(listed.map((t) => `cad__${t.name}`).sort()).toEqual(Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("cad__")).sort());
       expect(listed.find((t) => t.name === "set_edit_op_state")?.inputSchema.properties).toHaveProperty("suppressed");
       // cad 3.39.0: history folders and drag reorder.
       expect(listed.find((t) => t.name === "set_edit_op_state")?.inputSchema.properties).toHaveProperty("folder");
