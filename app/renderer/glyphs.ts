@@ -19,6 +19,21 @@ const g = (body: string): string => `${OPEN}${body}</svg>`;
 /** Glyphs the app chrome needs that CAD-Preview's set does not have. Same drawing
  *  style (24-unit box, 2px round stroke), so they sit beside cad's without a seam. */
 const KKSS_GLYPHS = {
+  save: g('<path d="M4 3h12l5 5v13H3V3zM7 3v6h9V3M7 21v-8h10v8"/>'),
+  pause: g('<path d="M8 5v14M16 5v14"/>'),
+  stepOver: g('<path d="M3 12a9 9 0 0 1 17-3M15 10h6V4"/><circle cx="12" cy="17" r="2"/>'),
+  stepInto: g('<path d="M12 3v11m-5-5 5 5 5-5"/><circle cx="12" cy="20" r="1"/>'),
+  stepOut: g('<path d="M12 14V3m-5 5 5-5 5 5"/><circle cx="12" cy="20" r="1"/>'),
+  splitView: g('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16"/>'),
+  build: g('<path d="M14 4a6 6 0 0 0-5 8L3 18a2 2 0 0 0 3 3l6-6a6 6 0 0 0 8-7l-4 4-4-4 4-4z"/>'),
+  debug: g('<rect x="6" y="7" width="12" height="14" rx="6"/><path d="M9 7V5a3 3 0 0 1 6 0v2M3 8l3 3m12 0 3-3M2 14h4m12 0h4M3 20l4-3m10 0 4 3M12 14v7"/>'),
+  book: g('<path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/>'),
+  commit: g('<circle cx="12" cy="12" r="5"/><path d="M2 12h5m10 0h5"/>'),
+  experiment: g('<path d="M8 3h8m-6 0v7L4 20q0 1 2 1h12q2 0 2-1l-6-10V3M8 14h8"/>'),
+  sourceBranch: g('<circle cx="6" cy="5" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="6" cy="19" r="2.5"/><path d="M6 8v8m12-7c0 6-12 2-12 7"/>'),
+  teamUsers: g('<circle cx="9" cy="8" r="3.5"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 5a3 3 0 1 1 0 6m2 3q4 1 4 6"/>'),
+  sessionPie: g('<path d="M10 3a9 9 0 1 0 11 11H10Z M14 2v8h8a9 9 0 0 0-8-8Z"/>'),
+  hubSearch: g('<circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>'),
   x: g('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   more: g('<circle cx="5" cy="12" r="1" fill="currentColor"/><circle cx="12" cy="12" r="1" fill="currentColor"/><circle cx="19" cy="12" r="1" fill="currentColor"/>'),
   menu: g('<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>'),

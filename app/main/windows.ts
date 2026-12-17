@@ -257,6 +257,7 @@ export function createMainWindow(
   let studyShown = false;
   let project: WebContentsView | null = null;
   let projectShown = false;
+  let hubExpanded = false;
   // Right-hand panels (roadmap item 13): at most two open at once, stacked
   // top-first when the window is tall enough; the open order decides stack
   // position and which panel a third opening evicts (the oldest). The four
@@ -277,6 +278,7 @@ export function createMainWindow(
    *  stacked when tall, else just the first. Presentation shows none. */
   const displayedRightPanels = (heightDip: number, chromeH: number): RightPanel[] => {
     if (presentation) return [];
+    if (hubExpanded && projectShown && currentScreen !== "home") return ["project"];
     const open = panelOpenOrder.filter(k => rightPanelFlag(k));
     if (open.length === 0) return [];
     return open.length > 1 && sidebarCanStack(heightDip, chromeH, currentZoom) ? open.slice(0, 2) : open.slice(0, 1);
@@ -285,7 +287,13 @@ export function createMainWindow(
    *  new flag. Opening a second panel stacks it below the first when the
    *  window is tall, replaces it when short, and evicts the oldest of a
    *  full stack. */
+  const closeGallery = () => {
+    if (!hubExpanded) return;
+    hubExpanded = false;
+    project?.webContents.send("project:collapse");
+  };
   const toggleRightPanelFlag = (k: RightPanel): boolean => {
+    closeGallery();
     if (rightPanelFlag(k)) {
       setRightPanelFlag(k, false);
       panelOpenOrder = panelOpenOrder.filter(o => o !== k);
@@ -390,19 +398,27 @@ export function createMainWindow(
       if (!view) continue;
       const idx = displayed.indexOf(kind);
       view.setBounds(idx >= 0 ? stackedRects[idx] : m.sidebarRect);
+      if (kind === "project" && view.getVisible() !== (idx >= 0))
+        view.webContents.send("project:visible", idx >= 0);
       view.setVisible(idx >= 0);
     }
     home.setBounds(m.home);
+    if (currentScreen === "home" && hubExpanded) win.contentView.addChildView(home);
     // Splitters ride the seams and must stay above the views on both sides,
     // so they are re-raised here (views created lazily after them would
     // otherwise cover their 6px hit area).
-    const showTerminalSplitter = terminalShown && !presentation;
+    const gallery = hubExpanded && displayed.includes("project") && project && currentScreen !== "home";
+    if (gallery && project) {
+      project.setBounds({ x: 0, y: m.chromeH, width, height: Math.max(0, height - m.chromeH) });
+      win.contentView.addChildView(project);
+    }
+    const showTerminalSplitter = terminalShown && !presentation && !gallery;
     terminalSplitter.setVisible(showTerminalSplitter);
     if (showTerminalSplitter) {
       terminalSplitter.setBounds({ x: 0, y: Math.max(m.chromeH, m.terminal.y - 3), width: m.bodyWidth, height: 6 });
       win.contentView.addChildView(terminalSplitter);
     }
-    const showSidebarSplitter = m.sidebar > 0;
+    const showSidebarSplitter = m.sidebar > 0 && !gallery;
     sidebarSplitter.setVisible(showSidebarSplitter);
     if (showSidebarSplitter) {
       sidebarSplitter.setBounds({ x: Math.max(0, m.bodyWidth - 3), y: m.chromeH, width: 6, height: Math.max(0, height - m.chromeH) });
@@ -410,6 +426,13 @@ export function createMainWindow(
     }
   };
   win.on("resize", layout);
+  const expandGallery = (event: Electron.IpcMainEvent, expanded: unknown) => {
+    if (!project || event.sender !== project.webContents || typeof expanded !== "boolean") return;
+    hubExpanded = expanded;
+    layout();
+  };
+  ipcMain.on("project:gallery", expandGallery);
+  win.once("closed", () => ipcMain.removeListener("project:gallery", expandGallery));
 
   // Splitter drags/steps (sender-guarded per view; numbers clamped here, the
   // sizes themselves clamped by layoutMetrics' helpers against the window).
@@ -461,6 +484,7 @@ export function createMainWindow(
   const origins = new Map<WebContentsView, WebContentsView>();
   const regions = (): WebContentsView[] => {
     if (currentScreen === "home") return [home];
+    if (hubExpanded && projectShown && project && !presentation) return [shell, project];
     const activeView = registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
     const pair = currentScreen === "editor" ? undefined : splitPairOf(currentMode);
     const contents = pair
@@ -754,6 +778,7 @@ export function createMainWindow(
 
   const setScreen = (screen: Screen) => {
     const changed = currentScreen !== screen;
+    if (changed) closeGallery();
     currentScreen = screen;
     if (screen === "cad" || screen === "mesh") currentMode = screen;
     home.setVisible(screen === "home");

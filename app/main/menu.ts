@@ -54,6 +54,7 @@ export interface MenuDeps {
   activeCadHost(): CadHost | undefined;
   activeMeshHost(): MeshHost | undefined;
   editor: EditorService;
+  openStudio: () => void;
   setScreen(screen: Screen): void;
   /** File ▸ New CAD/Mesh Tab — creates and focuses an empty tab. */
   newTab(mode: Mode): void;
@@ -491,6 +492,10 @@ export function installMenu(deps: MenuDeps): void {
             : t("Open Remote… (no SSH hosts configured)"),
           enabled: deps.cloud.remoteHosts().length > 0,
           click: () => deps.cloud.openRemote(),
+        },
+        {
+          label: t("Code and research"),
+          click: deps.openStudio,
         },
         {
           label: t("Open in Text Editor…"),

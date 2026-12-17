@@ -192,6 +192,8 @@ export function paletteHelpTarget(action: PaletteAction, env: PaletteHelpEnv): s
 export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Download", path: "download.html" },
   { title: "Getting Started", path: "guide/getting-started.html" },
+  { title: "Project Hub and team setup", path: "guide/project-hub.html" },
+  { title: "Code and research", path: "guide/studio.html" },
   { title: "Pre-Processing (CAD) Mode", path: "guide/cad-mode.html" },
   { title: "Post-Processing (Mesh) Mode", path: "guide/mesh-mode.html" },
   { title: "Mesh to CAD (Fit to CAD)", path: "guide/tutorial-mesh-to-cad.html" },

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src kkss:; script-src kkss:" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src kkss:; style-src kkss:; script-src kkss:" />
   <link href="../theme/vscode-vars.css" rel="stylesheet" />
   <link href="../theme/kkss-ui.css" rel="stylesheet" />
   <link href="./project.css" rel="stylesheet" />
@@ -16,12 +16,18 @@
     <button id="refresh" class="icon-btn" title="Refresh the project tree" data-i18n-title="Refresh the project tree" aria-label="Refresh the project tree" data-i18n-aria-label="Refresh the project tree"></button>
     <button id="hide" class="icon-btn" title="Close Project panel (Esc)" data-i18n-title="Close Project panel (Esc)" aria-label="Close Project panel" data-i18n-aria-label="Close Project panel"></button>
   </header>
+  <div id="panel-body">
+  <nav id="sections" hidden></nav>
   <main>
+    <div id="workspace" hidden></div>
+    <div id="files">
     <p class="hint" data-i18n="Documents KKSS can open in this folder, with their sidecars, studies, runs and material presets.">Documents KKSS can open in this folder, with their sidecars, studies, runs and material presets.</p>
     <p id="empty" hidden></p>
     <p id="truncated" class="hint" hidden></p>
     <ul id="rows" class="rows" role="region" aria-label="Project files" data-i18n-aria-label="Project files"></ul>
+    </div>
   </main>
+  </div>
   <script src="./project.js"></script>
 </body>
 </html>

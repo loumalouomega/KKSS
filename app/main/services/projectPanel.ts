@@ -1,8 +1,8 @@
 /**
- * The Project panel's main-process half (roadmap item 21): a lazy
+ * The Project panel's main-process half is a lazy
  * right-hand view over the explicit project folder, showing the same
- * filtered tree `app__project_tree` returns. It is navigation only — no
- * document of its own. Open goes through the app's normal open path (so
+ * filtered tree `app__project_tree` returns. ProjectActions handles the
+ * separate Hub, Git and Team requests. Open goes through the app's normal open path (so
  * mode routing, the dirty-tab guard and recents all apply as for any open);
  * reveal goes to the file manager. The tree is rebuilt on demand (panel
  * ready, Refresh, project-folder change) rather than on every workflow
@@ -12,8 +12,10 @@
 import { ipcMain, type WebContents, type IpcMainEvent } from "electron";
 import type { ProjectPanelState } from "../ipc";
 import { parseProjectMessage } from "./projectPanelCore";
+import type { ProjectActions } from "./projectActions";
 
 export interface ProjectPanelDeps {
+  actions: ProjectActions;
   /** Hides the panel (its Close button / Esc). */
   hide: () => void;
   /** Loads the current tree state (the workflow service's project walk). */
@@ -58,7 +60,16 @@ export class ProjectPanelService {
     else if (msg.type === "materialImport") void this.run(async () => { if (this.deps.importMaterial) await this.deps.importMaterial(); });
     else if (msg.type === "materialExport") void this.run(async () => { if (this.deps.exportMaterial) await this.deps.exportMaterial(msg.path); });
   };
-  constructor(private readonly deps: ProjectPanelDeps) { ipcMain.on("project:toHost", this.onIpc); }
+  constructor(private readonly deps: ProjectPanelDeps) {
+    ipcMain.on("project:toHost", this.onIpc);
+    ipcMain.handle("project:action", async (event, root, request) => {
+      if (this.disposed || !this.target || event.sender !== this.target || event.senderFrame !== this.target.mainFrame)
+        throw new Error("Invalid Project sender.");
+      const result = await deps.actions.run(root, request);
+      if (result.installed) void this.refresh();
+      return result;
+    });
+  }
   attach(target: WebContents): void { this.target = target; }
   /** Rebuild and publish the tree; concurrent calls coalesce to one walk
    *  plus at most one follow-up. */
@@ -84,5 +95,5 @@ export class ProjectPanelService {
   private async run(action: () => Promise<void>): Promise<void> {
     try { await action(); } catch (error) { this.deps.fail(error instanceof Error ? error.message : String(error)); }
   }
-  dispose(): void { this.disposed = true; ipcMain.removeListener("project:toHost", this.onIpc); }
+  dispose(): void { this.disposed = true; ipcMain.removeHandler("project:action"); ipcMain.removeListener("project:toHost", this.onIpc); }
 }

@@ -60,6 +60,11 @@
       "enabled": false
     },
     {
+      "path": "File > Code and research",
+      "label": "Code and research",
+      "enabled": true
+    },
+    {
       "path": "File > Open in Text Editor…",
       "label": "Open in Text Editor…",
       "enabled": true

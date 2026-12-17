@@ -1,13 +1,19 @@
 import "../localization";
+import { setupWorkspace } from "./workspace";
+import type { ProjectAction, ProjectResult } from "../../main/services/projectActions";
 import { t } from "../../shared/i18n";
 import type { ProjectPanelState, ProjectToHost } from "../../main/ipc";
 import { flattenProjectTree, type ProjectPanelRow } from "../../main/services/projectPanelCore";
 import { glyph } from "../glyphs";
 
 declare global {
-  interface Window { projectApi: { post(message: ProjectToHost): void; onMessage(handler: (message: ProjectPanelState) => void): void } }
+  interface Window { projectApi: { onVisible(handler: (visible: boolean) => void): void; onCollapse(handler: () => void): void; gallery(expanded: boolean): void; action(root: string, request: ProjectAction): Promise<ProjectResult>; post(message: ProjectToHost): void; onMessage(handler: (message: ProjectPanelState) => void): void } }
 }
 const api = window.projectApi;
+api.onCollapse(() => {
+  if (document.body.classList.contains("gallery-open")) document.querySelector<HTMLButtonElement>("#sections button")?.click();
+});
+const setRoot = setupWorkspace(api.action, api.gallery, api.onVisible);
 const el = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
 el("project-icon").innerHTML = glyph("folder");
@@ -120,6 +126,7 @@ function rowView(row: ProjectPanelRow, activeStudy: ProjectPanelState["activeStu
 
 function render(state: ProjectPanelState): void {
   lastState = state;
+  setRoot(state.root);
   const empty = el("empty");
   const truncated = el("truncated");
   const list = el("rows");

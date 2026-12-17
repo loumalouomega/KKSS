@@ -474,20 +474,22 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 69 | 33 | 36 | 0 |
+| `app` | 75 | 36 | 39 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (69)</summary>
+<details><summary><code>app</code> (75)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
 | `app__check_simulation_environment` | read | — |
 | `app__goal_seek_iterates` | read | — |
 | `app__goal_seek_next` | read | — |
+| `app__hub_install` | write | — |
+| `app__hub_list` | read | — |
 | `app__materials_list` | read | — |
 | `app__messages_tail` | read | — |
 | `app__project_pack` | write | — |
@@ -517,6 +519,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__runs_list` | read | — |
 | `app__session_journal` | read | — |
 | `app__skill_load` | read | — |
+| `app__studio_build` | write | — |
+| `app__studio_selection` | read | — |
 | `app__study_assumptions_set` | write | — |
 | `app__study_attach_mesh` | write | — |
 | `app__study_bind_parameter` | write | — |
@@ -551,6 +555,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__variants_create` | write | — |
 | `app__variants_preview` | read | — |
 | `app__variants_sensitivity` | read | — |
+| `app__vault_note` | write | — |
+| `app__vault_search` | read | — |
 | `app__view_command` | read | — |
 | `app__view_commands` | read | — |
 | `app__view_snapshot` | read | — |

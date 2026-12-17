@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src kkss:; worker-src kkss: blob:; style-src kkss: 'unsafe-inline'; font-src kkss: data: blob:; img-src data: blob:; connect-src kkss:">
+<link rel="stylesheet" href="../theme/vscode-vars.css">
+<link rel="stylesheet" href="../theme/kkss-ui.css">
+<link rel="stylesheet" href="./katex.min.css">
+<link rel="stylesheet" href="./studio.css">
+<title>KKSS Studio</title>
+</head><body>
+<header><strong>KKSS <span>Studio</span></strong><div id="actions"></div></header>
+<main><nav id="modes"></nav><aside><div id="roots"></div><div id="tools"></div><section id="tree"></section></aside>
+<article><nav id="tabs"></nav><div id="crumb"></div><section id="panes"><div id="editors"></div><div id="preview" hidden></div></section>
+<section id="bottom" hidden><div id="controls"></div><pre id="output"></pre></section></article>
+</main><footer id="status" role="status"></footer>
+<dialog id="modal"><form><h2></h2><section></section><div></div></form></dialog>
+<script src="./studio.js"></script></body></html>

@@ -13,7 +13,8 @@ process.on("uncaughtException", (err) => {
   }
 });
 import * as path from "node:path";
-import { homedir, tmpdir, totalmem } from "node:os";
+import { sampleMemory } from "./services/outputCore";
+import { freemem, homedir, tmpdir, totalmem } from "node:os";
 import { managedConfig } from "./services/managedConfig";
 import { startHeadlessControl, prepareHeadlessShutdown } from "./services/headless";
 import { randomUUID } from "node:crypto";
@@ -88,6 +89,9 @@ import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
+import { registerStudio, showStudio, studioTools } from "./services/studio/host";
+import { hubTools } from "./services/projectHub";
+import { ProjectActions } from "./services/projectActions";
 import { ProjectPanelService } from "./services/projectPanel";
 import { ProjectWatchService } from "./services/projectWatch";
 import { planDocumentFiles, planDocumentRename } from "./services/projectPanelPlan";
@@ -2232,6 +2236,10 @@ app.whenReady().then(() => {
   createTab("cad");
   createTab("mesh");
 
+  registerStudio();
+  ipcMain.on("studio:open", event => {
+    if (event.sender === main?.editor.webContents) showStudio(__dirname);
+  });
   editor = new EditorService({
     webContents: () => main!.editor.webContents,
     getWindow: () => main!.win,
@@ -2281,6 +2289,11 @@ app.whenReady().then(() => {
 
   // One McpManager owner, shared by the chat loop and the HTTP meta server, so
   // the three MCP child servers are spawned once (whichever front-end starts first).
+  const projectMaterialPaths = () => {
+    const entry = entryById("kratos.materials.extraPaths");
+    const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+  };
   workflows = new WorkflowService({
     root: () => projectRoot.explicit(),
     activeMesh: () => activeMeshHost()?.currentFile ?? undefined,
@@ -2310,11 +2323,7 @@ app.whenReady().then(() => {
       if (!mcpHub) throw new Error("MCP manager is unavailable.");
       await waitForServers(mcpHub, ["cad", "mesh"]);
     },
-    materialLibraryPaths: () => {
-      const entry = entryById("kratos.materials.extraPaths");
-      const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
-      return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [".kratos/materials"];
-    },
+    materialLibraryPaths: projectMaterialPaths,
   });
   // User- and project-configured MCP servers (the sidebar's manager). The
   // project half is keyed on the *explicit* root only — see folderTrustCore.ts.
@@ -2345,7 +2354,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...workflows.tools(), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...workflows.tools(), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2372,7 +2381,32 @@ app.whenReady().then(() => {
     },
     fail: (message) => toast("error", message),
   });
+  const projectActions = new ProjectActions(() => projectRoot.explicit(), async () =>
+    (await showOpenDialog({ title: t("Choose a shared chat folder"), canSelectFolders: true }))?.[0],
+    async folder => (await showOpenDialog({
+      title: t("Publish one file to {0}", { 0: folder }), openLabel: t("Publish to team"),
+      filters: [{ name: "MDPA, STEP, STL", extensions: ["mdpa", "step", "stp", "stl"] }],
+    }))?.[0],
+    kind => {
+      if (kind === "studio") showStudio(__dirname);
+      if (kind === "guide") showManual("guide/project-hub.html");
+      if (kind === "chat") toggleChat();
+      if (kind === "terminal") toggleTerminal();
+      if (kind !== "session" || !chat) return {};
+      const metrics = app.getAppMetrics();
+      const memory = sampleMemory(metrics, totalmem(), freemem());
+      const cpu = metrics.reduce((sum, proc) => sum + proc.cpu.percentCPUUsage, 0);
+      return { session: chat.sessionSummary(), memory, cpu };
+    }, {
+      examples: path.join(__dirname, "examples"),
+      parent: async () => (await showOpenDialog({ title: t("Choose a parent for a new project folder"), canSelectFolders: true,
+        defaultPath: app.getPath("documents") }))?.[0],
+      extraFiles: () => showOpenDialog({ title: t("Choose extra files inside the project"), canSelectMany: true }),
+      materials: projectMaterialPaths,
+    });
+  projectRoot.onDidChange(() => projectActions.reset());
   projectPanel = new ProjectPanelService({
+    actions: projectActions,
     hide: () => { if (main?.projectVisible()) toggleProject(); },
     load: async () => {
       const root = projectRoot.explicit();
@@ -2380,7 +2414,7 @@ app.whenReady().then(() => {
       const tree = await workflows.projectTree() as { entries: import("./services/projectTreeCore").ProjectTreeEntry[]; truncated: boolean };
       const project = await workflows.store().read().catch(() => null);
       const active = project?.studies.find(s => s.id === project.activeStudyId);
-      return { type: "state", hasProject: true, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
+      return { type: "state", hasProject: true, root, truncated: tree.truncated, entries: tree.entries, ...(active ? { activeStudy: { id: active.id, name: active.name } } : {}) };
     },
     attach: async (rel) => {
       const root = projectRoot.explicit();
@@ -2584,6 +2618,7 @@ app.whenReady().then(() => {
     activeCadHost,
     activeMeshHost,
     editor,
+    openStudio: () => showStudio(__dirname),
     setScreen,
     newTab,
     closeTab,

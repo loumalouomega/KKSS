@@ -293,6 +293,7 @@ const preloadConfig = {
     "app/preload/whatsNewPreload.ts",
     "app/preload/licensePreload.ts",
     "app/preload/terminalPreload.ts",
+    "app/preload/studioPreload.ts",
     "app/preload/editorPreload.ts",
     "app/preload/chatPreload.ts",
     "app/preload/jobsPreload.ts",
@@ -323,6 +324,7 @@ const shellRendererConfig = {
     "app/renderer/whatsnew/whatsnew.ts",
     "app/renderer/license/license.ts",
     "app/renderer/terminal/terminal.ts",
+    "app/renderer/studio/studio.ts",
     "app/renderer/editor/editor.ts",
     "app/renderer/chat/chat.ts",
     "app/renderer/jobs/jobs.ts",
@@ -505,6 +507,13 @@ async function copyArtifacts() {
     ["app/renderer/terminal/index.html", out("renderer/terminal/index.html")],
     ["app/renderer/terminal/terminal.css", out("renderer/terminal/terminal.css")],
     ["node_modules/@xterm/xterm/css/xterm.css", out("renderer/terminal/xterm.css")],
+    ["app/renderer/studio/index.html", out("renderer/studio/index.html")],
+    ["app/renderer/studio/studio.css", out("renderer/studio/studio.css")],
+    ...["khroma/license","mermaid/LICENSE","pdfjs-dist/LICENSE","katex/LICENSE"].map(file => ["node_modules/"+file, out("renderer/studio/notices/"+file)]),
+    ["node_modules/mermaid/dist/mermaid.min.js", out("renderer/studio/mermaid.js")],
+    ["node_modules/katex/dist/katex.min.css", out("renderer/studio/katex.min.css")],
+    ["node_modules/pdfjs-dist/build/pdf.min.mjs", out("renderer/studio/pdf.js")],
+    ["node_modules/pdfjs-dist/build/pdf.worker.min.mjs", out("renderer/studio/pdf.worker.js")],
     ["app/renderer/editor/index.html", out("renderer/editor/index.html")],
     ["app/renderer/editor/editor.css", out("renderer/editor/editor.css")],
     ["app/renderer/jobs/index.html", out("renderer/jobs/index.html")],
@@ -513,6 +522,8 @@ async function copyArtifacts() {
     ["app/renderer/study/study.css", out("renderer/study/study.css")],
     ["app/renderer/project/index.html", out("renderer/project/index.html")],
     ["app/renderer/project/project.css", out("renderer/project/project.css")],
+    ...["structural", "thermal", "fluid"].flatMap(id => ["", "-dark"].map(suffix =>
+      [`app/renderer/project/previews/hub-${id}${suffix}.png`, out(`renderer/project/${id}${suffix}.png`)])),
     ["app/renderer/splitter/index.html", out("renderer/splitter/index.html")],
     ["app/renderer/splitter/splitter.css", out("renderer/splitter/splitter.css")],
     ["app/renderer/chat/index.html", out("renderer/chat/index.html")],
@@ -534,6 +545,7 @@ async function copyArtifacts() {
     }
     fs.copyFileSync(src, dst);
   }
+  fs.cpSync(path.join(__dirname, "node_modules/katex/dist/fonts"), out("renderer/studio/fonts"), { recursive: true });
   // Flowgraph's served assets (public/views/LICENSE/vscode-bridge.js) are a
   // directory tree, not a single file — mirrored verbatim next to out/main.js.
   fs.cpSync(path.join(__dirname, "mesh/dist/flowgraph"), out("flowgraph"), { recursive: true });
