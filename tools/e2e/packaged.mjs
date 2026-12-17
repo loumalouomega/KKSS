@@ -13,6 +13,7 @@ import path from 'node:path';
 import { scenario, assert, until, quitApp, root, waitForMarkers } from './context.mjs';
 import { softwareGL } from '../e2eShared.mjs';
 import { auditPages } from './layoutAudit.mjs';
+import { checkWasm } from '../check-wasm.mjs';
 
 /** Where electron-builder leaves each platform's unpacked app (productName KKSS; Linux uses the lowercase package name). */
 function candidates() {
@@ -47,6 +48,7 @@ await scenario(`packaged-${process.platform}-${process.arch}`, async (c) => {
   // --- A packaged app, in each mode -----------------------------------------------------------------------------
   const cad = await launch(c.copy('cad/examples/STP/block.stp'));
   assert.equal(await cad.evaluate(({ app }) => app.isPackaged), true, 'the binary under test must be a packaged app');
+  checkWasm(path.join(await cad.evaluate(({ app }) => app.getAppPath()), 'out'));
   const cadOut = tail(cad);
   await c.page(cad, 'cad');
   await waitForMarkers(cadOut, ['[cad] host → webview: geometry'], Date.now() + 150_000);

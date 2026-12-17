@@ -75,6 +75,12 @@ describe("migration pages and problemtype chooser", () => {
       }
     }
   });
+  it("lists every built-in problemtype in the manual", () => {
+    const manual = fs.readFileSync(path.join(guideDir, "problemtypes.md"), "utf8");
+    const ids = [...manual.matchAll(/^\| .*?\(`(\w+)`\)/gm)].map((match) => match[1]);
+    for (const { decl } of BUILTIN_PROBLEMTYPES) expect(ids).toContain(decl.id);
+  });
+
 
   // Roadmap item 15: the shortcuts table in getting-started.md is generated
   // from menu.ts's accel() defaults cross-checked against SHORTCUT_COMMANDS

@@ -33,11 +33,15 @@ jobs:
             package-lock.json
             cad/package-lock.json
             mesh/package-lock.json
+      - name: Rebuild and compare Rust WASM cores
+        run: bash tools/verify-wasm.sh
+
       - run: npm ci
       - name: Install submodule dependencies
         run: npm run submodules:install
       - name: Build (submodules + app)
         run: npm run build
+      - run: node tools/check-wasm.mjs
       - run: npm run typecheck
       - run: npm run check:packaging
       - run: node tools/check-licenses.mjs --check-staged --sbom release/sbom.cdx.json
@@ -96,6 +100,7 @@ jobs:
 
       - name: Build (submodules + app)
         run: npm run build
+      - run: node tools/check-wasm.mjs
 
       - name: Clean release directory
         shell: bash

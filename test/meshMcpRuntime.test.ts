@@ -262,6 +262,7 @@ define_problemtype(
 )
 `);
     const catalog = await call('problemtype_list', { workspaceDirs: [pyDir] });
+    expect(catalog.problemtypes).toContainEqual(expect.objectContaining({ id: "thermoMechanical", family: "coupled" }));
     const tiny = catalog.problemtypes.find((p: { id?: string }) => p.id === 'tinyPy');
     expect(tiny, JSON.stringify(catalog.problemtypes.filter((p: { error?: string }) => p.error))).toBeDefined();
     expect(tiny.source).toBe('py');

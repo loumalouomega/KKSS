@@ -6,11 +6,13 @@ Your form choices are auto-saved to `<name>.kratoscase.json` beside the mesh and
 
 ## The built-in catalog
 
-Twenty built-ins ship with the app, grouped by family in the Problemtype dropdown. Single-physics problemtypes track [GiDInterface](https://github.com/KratosMultiphysics/GiDInterface); the coupled, reduced-order and optimization families are described in their own sections below. `structural` additionally covers eigenvalue and harmonic analyses through its solver-type field, and `rans` adds the k-epsilon, k-omega and k-omega SST wall-function models.
+Twenty-three built-ins ship with the app, grouped by family in the Problemtype dropdown. Single-physics problemtypes track [GiDInterface](https://github.com/KratosMultiphysics/GiDInterface); the coupled, reduced-order and optimization families are described in their own sections below. `structural` additionally covers eigenvalue and harmonic analyses through its solver-type field, and `rans` adds the k-epsilon, k-omega and k-omega SST wall-function models.
 
 | Family | Problemtype (`id`) | Kratos application(s) |
 |---|---|---|
 | Solids & structures | [**Structural Mechanics**](tutorial-structural) (`structural`) | StructuralMechanicsApplication |
+| Solids & structures | **Discrete Element Method** (`dem`) | DEMApplication |
+| Solids & structures | **Material Point Method** (`mpm`) | MPMApplication |
 | Fluids | [**Fluid Dynamics**](tutorial-fluid) (`fluid`) | FluidDynamicsApplication |
 | Fluids | [**Compressible Fluid**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/FluidDynamicsApplication) (`compressibleFluid`) | FluidDynamicsApplication |
 | Fluids | [**Embedded Fluid**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/FluidDynamicsApplication) (`embeddedFluid`) | FluidDynamicsApplication |
@@ -22,6 +24,7 @@ Twenty built-ins ship with the app, grouped by family in the Problemtype dropdow
 | Thermal | [**Convection-Diffusion**](tutorial-thermal) (`convectionDiffusion`) | ConvectionDiffusionApplication |
 | Coupled physics | [**Buoyancy**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`buoyancy`) — Boussinesq natural convection | ConvectionDiffusionApplication + FluidDynamicsApplication |
 | Coupled physics | [**Conjugate Heat Transfer**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`conjugateHeatTransfer`) — fluid + solid | ConvectionDiffusionApplication (+ fluid/solid participants) |
+| Coupled physics | **Thermo-Mechanical** (`thermoMechanical`) — two-way coupling on a shared mesh | StructuralMechanicsApplication + ConvectionDiffusionApplication |
 | Coupled physics | [**Fluid-Structure Interaction**](#coupled-simulations-fsi-and-cosimulation) (`fsi`) — see also the [Mok tutorial](tutorial-fsi) | FluidDynamics, StructuralMechanics, MeshMoving, Mapping |
 | Coupled physics | [**Generic Coupling (CoSimulation)**](#coupled-simulations-fsi-and-cosimulation) (`cosim`) — see also the [weak-coupling tutorial](tutorial-cosimulation) | CoSimulation, FluidDynamics, StructuralMechanics, Mapping (+ MeshMoving with ALE) |
 | Reduced-order models | [**ROM · Structural Mechanics**](#reduced-order-models) (`romStructural`) | StructuralMechanicsApplication + RomApplication |
@@ -31,7 +34,9 @@ Twenty built-ins ship with the app, grouped by family in the Problemtype dropdow
 | Optimization | [**Structural Optimization**](#structural-optimization) (`optimization`) | OptimizationApplication |
 | Workflow | [**Flowgraph**](mesh-mode#problemtypes-kratos-case-setup) (`flowgraph`) — node editor, UI-only | — |
 
-A coupled problemtype has several **domains** (for example *Fluid* and *Structure*). Each domain has its own Parts condition, conditions, materials and mesh: Generate writes one `ProjectParameters.json` plus one mesh per physics (`<name>_Fluid.mdpa`, `<name>_Structural.mdpa`, …) sliced from the mesh you have open, and one materials file per domain.
+A coupled problemtype has several **domains** (for example *Fluid* and *Structure*). For separate meshes, each domain has its own Parts condition, conditions, materials and mesh: Generate writes one `ProjectParameters.json` plus one mesh per physics (`<name>_Fluid.mdpa`, `<name>_Structural.mdpa`, …) sliced from the mesh you have open, and one materials file per domain.
+
+**Thermo-Mechanical** uses a single mesh for both domains. At each structural time step, Kratos solves heat conduction first, then computes deformation from thermal strain. Motion feeds back into the thermal solve. Choose a thermal constitutive law and specify positive density, conductivity and specific heat. This case generator has not yet been verified against a full solver run.
 
 ::: warning First-run rule for the newer families
 Eleven worked cases are solver-verified end to end — [structural](tutorial-structural), [fluid](tutorial-fluid), [thermal](tutorial-thermal), [potential flow](tutorial-potential-flow), [shallow water](tutorial-shallow-water), [FSI](tutorial-fsi), [CoSimulation](tutorial-cosimulation), [RANS obstacle flow](tutorial-rans), [cantilever eigenmodes](tutorial-eigen), the [two-fluid dam break](tutorial-two-fluids) and the [virtual wind tunnel](tutorial-wind-tunnel) — see the [geometry-to-results tutorials](./tutorial-geometry-to-results) — and the Structural Optimization problemtype has a runnable real-world worked case in the section below. The two-fluid dam break needs a one-file alias for the stock Kratos 10.4.3 serial wrapper, which its page gives. The compressible, embedded, free-surface, buoyancy, conjugate-heat-transfer and ROM problemtypes follow their Kratos writers and applications, but no case of those was run here. Treat the first run as a check of the generated files: every generated driver checks that the Kratos applications the case needs can be imported before it starts, and **Run** asks the configured Python first, refusing with the missing applications named. MPM and DEM are not provided.

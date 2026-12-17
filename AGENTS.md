@@ -11,6 +11,8 @@ designated downstream branches.
 ```bash
 npm ci && npm run submodules:install   # first-time setup
 npm run build          # submodule bundles → app bundles → HTML gen → theme guard
+bash tools/verify-wasm.sh # Linux x64, rustup, rebuild and compare all three pinned WASM cores
+node tools/check-wasm.mjs # validate staged cores after the build, also checked by packaged.mjs
 npm run build:app      # app only (skip submodule rebuild)
 npm run watch          # rebuild app bundles on change
 npm run typecheck      # tsc --noEmit (esbuild owns ALL emit — never tsc-emit)
@@ -1878,7 +1880,9 @@ workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
-pdf, plus the app-owned tools; 394 policy rows).
+pdf, plus 75 app-owned tools, 400 policy rows).
+
+**CAD 4.1.0 (`55fa0ea`) and Mesh 6.1.0 (`759f871`) on kkss.dev.** Manifold 4 uses the existing runtime locations. The mesh viewer supplies isovalue shape history and constraint inspection through its existing fragments. Keep the shared-mesh `thermoMechanical` case in the chooser and the assistant guidance. The three Rust cores still reproduce with Rust 1.100.1. Retain the mesh CSS repair for `.pt-flash`.
 
 **The mesh 6.0.0 → 6.1.0 follow-up (cad stays 4.0.0) needed only the renderer-default flip.** mesh 6.1.0 (8525676) makes VTK-wasm the default renderer (VTK-wasm 9.7.20261206 re-pin; `vtkwasm:fetch` + `vtkwasm:prepare` + `npm run package --prefix mesh` refresh the staged tree, which the parent build then mirrors as before) and fixes quadratic mid-edge NaN parity between the TS oracle and the WASM kernel. No webview-markup, shim, host or MCP-tool change (33 files, renderer + docs only). KKSS side: the `kratos.preview.renderer` registry row follows upstream (default `vtkwasm`, enum order and labels, description), `test/rendererPage.test.ts`'s unset-setting expectation follows `DEFAULT_RENDERER`, and the smoke/renderer-probe menu-default assertions read "VTK-wasm (default)". Verified: typecheck, settings-registry + rendererPage + mesh-MCP-runtime tests, app build, smoke.
 

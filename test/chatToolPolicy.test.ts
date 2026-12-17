@@ -227,7 +227,7 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 123 cad + 73 mesh tools + 4 in-process mcp__ tools + 71 app__ tools
+    // 123 cad + 73 mesh tools + 4 in-process mcp__ tools + 75 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
