@@ -298,3 +298,82 @@ form > div {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#actions {
+  margin-left: auto;
+  padding: 0;
+}
+#actions button:nth-child(4) {
+  margin-left: var(--ui-s-4);
+}
+button:has(> .ui-glyph) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-s-2);
+}
+#modes {
+  flex: 0 0 76px;
+  flex-flow: column nowrap;
+  overflow-y: auto;
+  padding: var(--ui-s-2) 0;
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+  border-right: 1px solid var(--line);
+}
+#modes button {
+  width: 100%;
+  flex-direction: column;
+  padding: 10px 2px;
+  font-size: var(--ui-fs-sm);
+  color: var(--muted);
+  border-radius: 0;
+}
+#modes svg {
+  width: 19px;
+  height: 19px;
+}
+#modes button:hover,
+#modes button[aria-pressed=true] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+#modes button[aria-pressed=true] {
+  box-shadow: inset 3px 0 var(--accent);
+  font-weight: 600;
+}
+#roots, #tools {
+  padding: var(--ui-s-3);
+}
+#roots button:last-child {
+  margin-left: auto;
+}
+#tools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(134px, 100%), 1fr));
+  gap: 2px;
+}
+#tools > :is(input, select, textarea, div, label, p) {
+  grid-column: 1 / -1;
+}
+#tools button {
+  text-align: left;
+  min-height: 30px;
+  overflow-wrap: anywhere;
+}
+#tools .ui-glyph, #roots .ui-glyph {
+  color: var(--accent);
+}
+#tabs button.active {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+#preview h1:first-child {
+  margin-top: 0;
+}
+#preview table {
+  border-collapse: collapse;
+}
+#preview th {
+  background: var(--vscode-sideBar-background);
+}
+#preview :is(th, td) {
+  padding: 6px 12px;
+}

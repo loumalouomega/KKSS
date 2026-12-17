@@ -153,7 +153,7 @@ function syntax(name: string) {
   const lang = language(name);
   if (lang === "cpp") return cpp();
   if (lang === "python") return python();
-  if (/\.md$/i.test(name)) return markdown();
+  if (/\.md$/i.test(name)) return [markdown(), EditorView.lineWrapping];
   if (/\.json$/i.test(name)) return json();
   if (/\.ya?ml$/i.test(name))
     return StreamLanguage.define(yaml as unknown as import("@codemirror/language").StreamParser<unknown>);

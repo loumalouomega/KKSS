@@ -39,7 +39,7 @@ let session: Session,
   profile: Profile = { ...defaults };
 const tree = $("tree"),
   tools = $("tools"),
-  actions = $("actions");
+  rail = $("modes");
 const modes = ["Files", "Search", "Code", "Build", "Debug", "Git", "Research"] as const;
 let mode: (typeof modes)[number] = "Files";
 let busy = false;
@@ -388,7 +388,7 @@ async function git(action = "status", value = "") {
 async function panel() {
   tools.replaceChildren();
   tree.replaceChildren();
-  for (const [i, m] of modes.entries()) actions.children[i]?.classList.toggle("active", mode === m);
+  for (const [i, m] of modes.entries()) rail.children[i].setAttribute("aria-pressed", String(mode === m));
   if (!root) return;
   if (mode === "Files") await files();
   if (mode === "Search") search();
@@ -447,13 +447,13 @@ async function panel() {
   }
 }
 for (const m of modes)
-  actions.append(
+  rail.append(
     btn(m, () => {
       mode = m;
       return panel();
     }),
   );
-actions.append(
+$("actions").append(
   btn("Save", () => saveDoc(), "btn btn-primary"),
   btn("Save all", saveAll),
   btn("Save a copy", copyDoc),

@@ -1,3 +1,11 @@
+import { glyph, type KkssGlyphId } from "../glyphs";
+
+export function iconButton(icon: KkssGlyphId, label: string, click: () => void, style = "btn") {
+  const b = button(label, click, style);
+  b.insertAdjacentHTML("afterbegin", glyph(icon));
+  return b;
+}
+
 export function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = "", style = "") {
   const item = document.createElement(tag);
   item.textContent = text;

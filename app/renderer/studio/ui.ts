@@ -1,4 +1,5 @@
 import "../localization";
+import { glyph, type KkssGlyphId } from "../glyphs";
 import { translate as tr } from "../../shared/i18n";
 import type { StudioRequest, StudioEvent } from "../../shared/studio";
 declare global {
@@ -35,9 +36,28 @@ export function report(error: unknown) {
   status(String(error));
   log("\n" + String(error) + "\n");
 }
+const icons = new Map<string, KkssGlyphId>(Object.entries({
+  Files: "folder", Search: "hubSearch", Code: "braces", Build: "build", Debug: "debug",
+  Git: "sourceBranch", Research: "book", Save: "save", "Save all": "layers", "Save a copy": "copy",
+  Split: "splitView", Preview: "eye", Output: "terminal", "Add folder": "folderOpen", "Link vault": "link",
+  "New file": "filePage", "New folder": "folder", Move: "move", Trash: "trash", Refresh: "refresh",
+  "New note": "note", "Daily note": "history", Paper: "filePage", Article: "pencil",
+  Graph: "gitFork", "Local graph": "target", DOI: "link", Experiment: "experiment",
+  "Copy to project": "copy", "Allow AI search": "thinkBrain", "Disable AI search": "lock",
+  "Build profile": "sliders", Python: "play", "C++": "play", "Read repository": "sourceBranch",
+  Commit: "commit", Branch: "sourceBranch", Stop: "square", "Stop debugging": "square",
+  "Start language server": "server", "Kratos component": "cube", "Share selection": "send",
+  "Clear selection": "x", Configure: "sliders", "Build and run": "play", "Run Python": "play",
+  Test: "listChecks", Install: "download", Verify: "listChecks", "Retry failed": "refresh",
+  "Step over": "stepOver", "Step into": "stepInto", "Step out": "stepOut",
+  Continue: "play", Pause: "pause", Clear: "trash", Problems: "listChecks",
+} as const));
+
 export function btn(label: string, fn: () => unknown, cls = "", literal = false) {
   const b = el("button", literal ? label : tr(label), cls);
   b.type = "button";
+  const icon = !literal && icons.get(label);
+  if (icon) b.insertAdjacentHTML("afterbegin", glyph(icon));
   b.onclick = () => {
     void Promise.resolve().then(fn).catch(report);
   };

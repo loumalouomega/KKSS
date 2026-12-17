@@ -4,7 +4,7 @@ import type { ProjectAction, ProjectResult } from "../../main/services/projectAc
 import type { GitAction } from "../../main/services/projectGit";
 
 import { gallery } from "./gallery";
-import { node, button, field } from "./widgets";
+import { iconButton, node, button, field } from "./widgets";
 import { glyph, type KkssGlyphId } from "../glyphs";
 
 export function setupWorkspace(action: (root: string, request: ProjectAction) => Promise<ProjectResult>, expand: (value: boolean) => void,
@@ -83,12 +83,12 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
         const branchName = node("strong");
         branchName.innerHTML = glyph("sourceBranch");
         branchName.append(" " + data.branch);
-        branchLine.append(branchName, button(t("Refresh Git"), () => gitAction("status"), "btn-link"));
+        branchLine.append(branchName, iconButton("refresh", t("Refresh Git"), () => gitAction("status"), "btn-link"));
         controls.append(branchLine);
         if (data.upstream) controls.append(node("span", t("{0} · {1} ahead · {2} behind (local refs)", {
           0: data.upstream.name, 1: data.upstream.ahead, 2: data.upstream.behind,
         }), "hint"));
-        if (data.revision) controls.append(button(t("Draft team review"), () => {
+        if (data.revision) controls.append(iconButton("messageSquare", t("Draft team review"), () => {
           const note = t("Please review {0} at {1}.", { 0: data.branch, 1: data.revision });
           if (body.value.length + note.length + 1 > body.maxLength) {
             status.textContent = t("Shorten the team draft first.");
@@ -117,14 +117,14 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
             controls.append(row);
           }
         }
-        const commitButton = button(t("Commit staged changes"), () => gitAction("commit", commit.value), "btn btn-primary");
+        const commitButton = iconButton("commit", t("Commit staged changes"), () => gitAction("commit", commit.value), "btn btn-primary");
         commitButton.disabled = !staged.length;
         controls.append(commit, commitButton,
-          branch, button(t("Create and switch"), () => gitAction("branch", branch.value)), node("strong", t("Recent commits")), node("pre", data.history));
+          branch, iconButton("sourceBranch", t("Create and switch"), () => gitAction("branch", branch.value)), node("strong", t("Recent commits")), node("pre", data.history));
       });
     }
     git.append(node("strong", root), node("span", t("Only use Git in trusted folders. Hooks and filters can run local programs."), "hint"), controls);
-    controls.append(button(t("Open Git for this folder"), () => gitAction("status")));
+    controls.append(iconButton("sourceBranch", t("Open Git for this folder"), () => gitAction("status")));
 
     const team = node("div", "", "workspace-group");
     const author = field(t("Display name"), 60);
@@ -135,9 +135,9 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
     const log = node("div", "", "thread");
     log.setAttribute("role", "log");
     const roomName = node("strong");
-    const join = button(t("Choose a shared chat folder"), () => run({ kind: "join" }, updateRoom));
+    const join = iconButton("folderOpen", t("Choose a shared chat folder"), () => run({ kind: "join" }, updateRoom));
     const compose = node("div", "", "workspace-group");
-    const send = button(t("Send to team"), () => {
+    const send = iconButton("send", t("Send to team"), () => {
       const draft = body.value;
       void run({ kind: "send", author: author.value, body: draft }, () => {
         if (body.value === draft) body.value = "";
@@ -146,7 +146,7 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
       });
     }, "btn btn-primary");
     compose.append(roomName, log, author, body, send, button(t("Leave room"), () => run({ kind: "leave" }, updateRoom)));
-    team.append(node("span", t("Choose the same synced folder outside the project. Messages are plain text. Anyone with folder access can read them or use any name. AI chat stays separate."), "hint"), join, button(t("Connection guide"), () => run({ kind: "guide" }, () => {}), "btn-link"));
+    team.append(node("span", t("Choose the same synced folder outside the project. Messages are plain text. Anyone with folder access can read them or use any name. AI chat stays separate."), "hint"), join, iconButton("book", t("Connection guide"), () => run({ kind: "guide" }, () => {}), "btn-link"));
     let last = "";
     function updateRoom({ room, messages }: ProjectResult) {
       if (!room) {

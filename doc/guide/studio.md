@@ -1,6 +1,6 @@
 # Code and research
 
-Open **File ▸ Code and research** or the code brackets in the Project sidebar. KKSS Studio opens in its own window. Keep CAD, the results viewer, the terminal and the assistant available in the main window. **Edit** still opens the lightweight single-file editor.
+Open **File ▸ Code and research** or the code brackets in the Project sidebar. KKSS Studio opens in its own window. Use the left rail to switch between Files, Search, Code, Build, Debug, Git and Research. The top toolbar keeps Save, Split, Preview and Output available in every view. Keep CAD, the results viewer, the terminal and the assistant available in the main window. **Edit** still opens the lightweight single-file editor.
 
 ## Connect a workspace
 

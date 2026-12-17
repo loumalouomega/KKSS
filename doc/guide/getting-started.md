@@ -407,7 +407,7 @@ This panel covers `kratos__run_simulation` jobs. Runs started from the mesh Prob
 
 ## Text editor
 
-Choose **File ▸ Code and research** for [KKSS Studio](./studio.md). It supports multiple project roots, tabs, split editing, CMake, language servers, interactive Python and C++ debugging, research vaults and manuscript compilation. Use **Ctrl+P** for quick open and **Ctrl+B** for build inside Studio. You can also launch Studio from the code brackets in Project or from the editor toolbar.
+Choose **File ▸ Code and research** for [KKSS Studio](./studio.md). It supports multiple project roots, tabs, split editing, CMake, language servers, interactive Python and C++ debugging, research vaults and manuscript compilation. Use the left rail to switch tools and the top toolbar to save, split or preview documents. Use **Ctrl+P** for quick open and **Ctrl+B** for build inside Studio. You can also launch Studio from the code brackets in Project or from the editor toolbar.
 
 In Studio, **Code ▸ Share selection** provides a snapshot to `app__studio_selection`. The assistant can request an approved profile task with `app__studio_build`. In Research, **Allow AI search** enables `app__vault_search` and locally reviewed new notes through `app__vault_note`. The vault starts disconnected from the assistant.
 

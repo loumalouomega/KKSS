@@ -197,3 +197,7 @@ main {
 .simulation-card .hub-card { width: 100%; padding: 0; }
 .gallery-open.vscode-dark .result-light,
 .gallery-open:not(.vscode-dark) .result-dark { display: none; }
+
+.btn-link > .ui-glyph {
+  margin-inline-end: var(--ui-s-2);
+}

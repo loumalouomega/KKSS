@@ -4,7 +4,7 @@ import { isPart } from "../../shared/hubParts";
 import type { ProjectResult } from "../../main/services/projectActions";
 import { glyph } from "../glyphs";
 import { preview } from "./hubPreview";
-import { node, button, field } from "./widgets";
+import { iconButton, node, button, field } from "./widgets";
 
 export function gallery(install: (id: string, divisions: number) => void, shared: HTMLElement, create: (id: string) => void) {
   const page = node("div", "", "gallery");
@@ -59,7 +59,7 @@ export function gallery(install: (id: string, divisions: number) => void, shared
     const meta = node("div", "", "package-meta");
     meta.append(node("span", "Kratos"), node("span", t("Reference result")));
     info.append(name, node("h3", t(starter.label)), node("p", summaries[starter.id]), meta,
-      button(t("Create project"), () => create(starter.id), "btn btn-primary"));
+      iconButton("plus", t("Create project"), () => create(starter.id), "btn btn-primary"));
     featured.replaceChildren(stage, info);
     cards.forEach(el => el.setAttribute("aria-pressed", "false"));
   }
@@ -72,15 +72,15 @@ export function gallery(install: (id: string, divisions: number) => void, shared
     }, "hub-card");
     previewButton.setAttribute("aria-label", t("Preview {0}", { 0: label }));
     previewButton.append(render(starter));
-    const action = button(t("Create project"), () => create(starter.id), "btn btn-secondary");
+    const action = iconButton("plus", t("Create project"), () => create(starter.id), "btn btn-secondary");
     action.setAttribute("aria-label", t("Create project") + " · " + label);
     card.append(previewButton, node("strong", label), node("span", t("Geometry · Mesh · Kratos case")), action);
     projects.append(card);
   }
   const catalog = node("h2", t("Packages"));
   const empty = node("p", t("No matching packages."), "hint");
-  header.append(mark, box, button(t("Simulation projects"), () => simulations.scrollIntoView(), "btn-link"), button(t("Packages"), () => catalog.scrollIntoView(), "btn-link"),
-    button(t("Team library"), () => shared.scrollIntoView(), "btn-link"));
+  header.append(mark, box, iconButton("cube", t("Simulation projects"), () => simulations.scrollIntoView(), "btn-link"), button(t("Packages"), () => catalog.scrollIntoView(), "btn-link"),
+    iconButton("teamUsers", t("Team library"), () => shared.scrollIntoView(), "btn-link"));
   section.append(title, featured, simulations, projects, catalog, grid, empty, shared);
   page.append(header, section);
   const descriptions: Record<string, [string,string]> = {
@@ -134,7 +134,7 @@ export function gallery(install: (id: string, divisions: number) => void, shared
       const row = node("label", t("Divisions per axis"), "hub-divisions");
       row.append(divisions); info.append(row);
     }
-    const add = button(t("Add to project"), () => {
+    const add = iconButton("download", t("Add to project"), () => {
       if (!part && (!divisions.reportValidity() || !divisions.value)) return;
       install(id, divisions.valueAsNumber);
     }, "btn btn-primary");
