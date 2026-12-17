@@ -5,6 +5,18 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.1.0] - 2026-12-17
+
+- **Project Hub** adds simulation starters, versioned study snapshots, local Git controls, shared project files and team chat.
+- **KKSS Studio** brings multiple Kratos source folders, interactive debugging and Markdown research vaults into one workspace.
+- Drag tabs to reorder them or split the workspace to compare models side by side.
+- Carry material choices and part roles from CAD into case setup. Reuse material presets from a project library.
+- Set up two-way **Thermo-Mechanical** cases on a shared mesh. The generator still awaits end-to-end solver verification.
+- Track an isovalue over time in Shape History, inspect constraint links and preserve polyhedral cells when exporting to VTU, MED, CGNS, Exodus, EnSight or OpenFOAM.
+- Stream convergence reviews and use Rust/WASM kernels for live divergence checks, plot reduction, modal mass and Gauss-point probes.
+- Rebuild all three WASM cores with Rust 1.100.1 in CI and check the packaged copies before publication. Update the Kratos MCP server to 0.10.0 and Manifold to 4.0.0.
+- Fix a shutdown error dialog that could prevent KKSS from quitting.
+
 ## [3.0.0] - 2026-12-15
 
 - chore: update **mesh to 6.1.0** — **VTK-wasm is now the default renderer** (9.7.20261206 re-pin, vtk.js retained as the legacy fallback; KKSS's registry row, menu radio and page rewrite follow upstream) — and **CAD-Preview to 4.1.0**, aligning cad's meshio++ pin to 21.1.0 so both submodules share the one staged tree. The mesh gitlink also carries KKSS's downstream fixes on `kkss.dev`: MDPA nodal vectors emitted per-component (Kratos 10.4.x segfaults on the tuple form), modal-harmonic eigen pre-stage composition, the buoyancy/CHT thermal model-part clone fixes, and wake conditions emitting no process.
@@ -514,6 +526,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[3.1.0]: https://github.com/loumalouomega/KKSS/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/loumalouomega/KKSS/compare/v2.45.0...v3.0.0
 [2.45.0]: https://github.com/loumalouomega/KKSS/compare/v2.44.0...v2.45.0
 [2.44.0]: https://github.com/loumalouomega/KKSS/compare/v2.43.0...v2.44.0
