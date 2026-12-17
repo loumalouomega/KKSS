@@ -281,11 +281,11 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
       document.getElementById("refresh")!.hidden = false;
     };
     tabs[0].setAttribute("aria-pressed", "true");
-    const launch = (kind: "chat" | "terminal") => {
+    const launch = (kind: "chat" | "terminal" | "studio") => {
       if (section === 1) tabs[0].click();
       void run({ kind }, () => {});
     };
-    nav.append(...tabs, railButton(t("AI assistant"), "messageSquare", () => launch("chat")),
+    nav.append(...tabs, railButton(t("Code and research"), "providerOpencode", () => launch("studio")), railButton(t("AI assistant"), "messageSquare", () => launch("chat")),
       railButton(t("Terminal"), "terminal", () => launch("terminal")));
   };
 }

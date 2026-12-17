@@ -14,6 +14,7 @@ import type { Appearance } from "../appearance";
 declare global {
   interface Window {
     editorApi: {
+      studio(): void;
       post(message: unknown): void;
       onMessage(handler: (message: unknown) => void): void;
     };
@@ -21,6 +22,7 @@ declare global {
 }
 
 const api = window.editorApi;
+document.getElementById("studio-btn")!.onclick = api.studio;
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const pathEl = byId<HTMLSpanElement>("editor-path");
 

@@ -101,6 +101,10 @@ Concretely:
 
 ## Architecture (non-negotiable invariants)
 
+### Studio
+
+Keep the active simulation root independent of Studio's linked roots. Studio IPC is restricted to its own main frame. File changes must respect dirty buffers, revisions and root boundaries. Build profiles and vaults are local. Never run repository tools on open or transmit vault contents by default. Vault search and source snapshots are separate session grants. Keep the local confirmation for assistant note creation and development tasks. Regenerate the configuration reference after policy changes and exercise the native adapters when available (see the development guide).
+
 ### Project Hub, Git and Team
 
 Keep the [connection guide](doc/guide/project-hub.md) and both theme captures in sync. Use the existing study archive and example parsers for simulation transfers. Revalidate the reviewed digest before publishing or restoring and always empty and pause the shared queue. Never auto-open or execute restored files.
@@ -1424,7 +1428,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 394-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 400-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is

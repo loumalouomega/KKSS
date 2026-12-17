@@ -90,6 +90,7 @@ function normalizeLicenseField(raw) {
 
 /** Known packages whose npm tarball omits `license` in lockfile v3 or uses a legacy string. */
 const KNOWN_LOCKFILE_LICENSES = {
+  "node_modules/khroma": "MIT", // khroma 2.1.0 ships the full MIT grant in license.
   "node_modules/electron-winstaller": "MIT",
   "node_modules/tr46": "MIT",
   "node_modules/ts-interface-checker": "Apache-2.0",

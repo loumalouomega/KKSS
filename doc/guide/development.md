@@ -134,6 +134,16 @@ The Project preload exposes `project:action` as a request/response channel along
 
 `teamRoom.ts` uses one uniquely named JSON file per message to avoid concurrent appends. `sharedAssets.ts` handles data-only transfers with exclusive creation, size bounds and SHA-256 verification. Trust and retention come from the chosen storage provider. `projectHub.ts` supplies deterministic mesh generation to both the panel and chat. The typed Project action channel also handles `starter`, `prepare`, `share`, `inspect`, `restore` and `guide`. The main process owns folder pickers and review state. `simulationLibrary.ts` reuses tutorial extraction and the workflow archive format, verifies project references, strips queued work and restores only to a new child directory. The assistant can install bundled simulations through `app__hub_install`. Team transfers require the panel. Git tracking counts compare local refs on demand.
 
+### Studio window
+
+**File ▸ Code and research** creates one sandboxed BrowserWindow. The Project rail and editor preload also launch it. Studio keeps its own CodeMirror document views so the existing single-file editor, CAD and mesh lifecycles stay independent. The main process validates the sending frame on `studio:request`, resolves native folder selections, checks file paths, saves against content hashes and owns subprocesses. The preload exposes requests and `studio:event` output only. `studio:open` is restricted to the editor. Source folder selection is independent of the active simulation project.
+
+Local state includes linked roots, session tabs and per-root profiles. Recovery text and direct run records live under userData. The vault index is derived on demand. Process trust, selected AI context and the single searchable vault live in memory. Keep the local write confirmation even with automatic tool approvals. LSP and DAP use separate stdio connections with UTF-8 byte framing. The main process launches executable argument arrays and stops tool processes on window close. The renderer handles language client updates and debug adapter configuration after initialization.
+
+Run `node tools/e2e/studio.mjs` after building. Set `STUDIO_SHOT` to an output PNG and `STUDIO_THEME` to `light` or `dark` for screenshots. With Python, debugpy, g++, lldb-dap and pdflatex on PATH, `STUDIO_NATIVE=1` also exercises breakpoint locals, stepping and PDF read-back. Add `STUDIO_LSP=1` for Pyright and clangd diagnostics and `STUDIO_DEBUG_SHOT` for the stopped frame. The native Vitest cases use CMake, CTest, latexmk and BibTeX. Set `STUDIO_KRATOS` to an installation containing StructuralMechanicsApplication for a real solver run. See [the user guide](./studio.md) for profile settings.
+
+### Hub capture
+
 After building and restoring tutorial results, run `node tools/tutorials/hubPreviews.mjs` to capture both gallery palettes from the mesh viewer. Run `npm run docs:screenshots -- --hub-only` to rebuild and exercise the [integrated Project scenario](./project-hub.md).
 
 ## Guided workflow services

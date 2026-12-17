@@ -407,6 +407,10 @@ This panel covers `kratos__run_simulation` jobs. Runs started from the mesh Prob
 
 ## Text editor
 
+Choose **File ▸ Code and research** for [KKSS Studio](./studio.md). It supports multiple project roots, tabs, split editing, CMake, language servers, interactive Python and C++ debugging, research vaults and manuscript compilation. Use **Ctrl+P** for quick open and **Ctrl+B** for build inside Studio. You can also launch Studio from the code brackets in Project or from the editor toolbar.
+
+In Studio, **Code ▸ Share selection** provides a snapshot to `app__studio_selection`. The assistant can request an approved profile task with `app__studio_build`. In Research, **Allow AI search** enables `app__vault_search` and locally reviewed new notes through `app__vault_note`. The vault starts disconnected from the assistant.
+
 The **Edit** toolbar button opens the file currently loaded in the active mode (`.mdpa`, `.stp`, …) as plain text — handy for touching up an input deck without leaving the app. **Text Editor** on the home screen (or **File ▸ Open in Text Editor…**) opens any file via a dialog instead. It's a lightweight editor for input files, scripts and configuration — `.json` and `.py` get syntax highlighting; binary or very large files are refused with a notice. `Ctrl+S` saves, `Ctrl+Shift+S` saves as, and the toolbar has Open/Save/Save As buttons. Unsaved changes show a dot next to the file name; switching screens never loses the buffer, and closing the window with unsaved changes prompts to save. Pair it with the terminal panel (``Ctrl+` ``) to edit and launch a Kratos case side by side.
 
 ## Settings

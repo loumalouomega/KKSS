@@ -23,7 +23,7 @@ First decide who can read and write the room. One person creates a dedicated fol
 | Person | Local project | Local path to the same shared room |
 | --- | --- | --- |
 | Alex | `C:\Work\channel` | `C:\Users\Alex\OneDrive\FlowTeam` |
-| Sam | `/home/sam/Work/channel` | `/mnt/team/FlowTeam` |
+| Sam | `~/Work/channel` | `/mnt/team/FlowTeam` |
 
 The room paths can differ if both expose the same storage. Keep the two directories separate. Neither may contain the other. Avoid syncing a live working tree or a Git index across machines.
 

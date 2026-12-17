@@ -61,6 +61,7 @@ export default defineConfig({
           { text: 'Download', link: '/download' },
           { text: 'Getting Started', link: '/guide/getting-started' },
           { text: 'Project Hub and team setup', link: '/guide/project-hub' },
+          { text: 'Code and research', link: '/guide/studio' },
           { text: 'Pre-Processing (CAD) Mode', link: '/guide/cad-mode' },
           { text: 'Post-Processing (Mesh) Mode', link: '/guide/mesh-mode' },
           { text: 'Mesh to CAD (Fit to CAD)', link: '/guide/tutorial-mesh-to-cad' },

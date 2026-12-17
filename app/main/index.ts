@@ -89,6 +89,7 @@ import { EditorService } from "./services/editor";
 import { ChatService } from "./services/chat/chatService";
 import { JobsService } from "./services/jobs";
 import { StudyPanelService } from "./services/studyPanel";
+import { registerStudio, showStudio, studioTools } from "./services/studio/host";
 import { hubTools } from "./services/projectHub";
 import { ProjectActions } from "./services/projectActions";
 import { ProjectPanelService } from "./services/projectPanel";
@@ -2235,6 +2236,10 @@ app.whenReady().then(() => {
   createTab("cad");
   createTab("mesh");
 
+  registerStudio();
+  ipcMain.on("studio:open", event => {
+    if (event.sender === main?.editor.webContents) showStudio(__dirname);
+  });
   editor = new EditorService({
     webContents: () => main!.editor.webContents,
     getWindow: () => main!.win,
@@ -2349,7 +2354,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...workflows.tools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...workflows.tools(), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2383,6 +2388,7 @@ app.whenReady().then(() => {
       filters: [{ name: "MDPA, STEP, STL", extensions: ["mdpa", "step", "stp", "stl"] }],
     }))?.[0],
     kind => {
+      if (kind === "studio") showStudio(__dirname);
       if (kind === "guide") showManual("guide/project-hub.html");
       if (kind === "chat") toggleChat();
       if (kind === "terminal") toggleTerminal();
@@ -2612,6 +2618,7 @@ app.whenReady().then(() => {
     activeCadHost,
     activeMeshHost,
     editor,
+    openStudio: () => showStudio(__dirname),
     setScreen,
     newTab,
     closeTab,

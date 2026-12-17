@@ -181,6 +181,14 @@ Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS
 
 29. **Remote session companion** (**L**). Start with an installable mobile web client paired to a user-operated gateway over TLS. List active agent and solver sessions, stream progress, resume after disconnect and notify on pending decisions. Add narrowly scoped pause, cancel and approval actions with expiring device credentials, audit records, replay protection and immediate revocation. Test stale approvals, network loss and cross-project isolation before enabling control. *Chat parity:* use the desktop approval policy and show the acting device in session history. *Docs:* cover deployment, pairing, revocation and lost-device recovery.
 
+### Tier 12 — Development and research follow-up
+
+30. **Remote development tools and native build coverage** (**L**). Extend SSH sessions with explicitly trusted remote workspaces, path mappings, CMake tasks, language servers and debug adapters. Add an opt-in real Kratos checkout build on Linux, macOS and Windows with custom application registration, native and Python tests, attach debugging and managed study provenance. Check build identity after source edits and compare local and remote results. Cover Windows generator and compiler environment discovery.
+
+31. **Code navigation and change review** (**M**). Add schema-aware Kratos JSON completion, semantic C++ binding navigation, a hierarchical test explorer and in-editor reviewed AI patches. Complete component-specific registration and CMake edits against real applications, support a full Git merge editor and preserve breakpoints across source edits. Check multi-root symbol renames with closed files and dirty tabs.
+
+32. **Research evidence and library scale** (**M**). Extend the bounded vault scan with an incremental persistent index, attachment-aware link updates, Obsidian property queries, PDF highlight overlays and citation management. Carry revision-aware links to plots and figures into reports and manuscript drafts, warn about stale evidence, and offer a direct save action from study results. Test with a large multilingual vault and a restricted shared bibliography. Keep local-only defaults and per-file publication review.
+
 ## Non-goals / known constraints
 
 - **Keeping app-specific submodule patches uncommitted or on a release branch** — shared workflow contracts can require upstream changes; commit those on the designated integration branches and move the parent gitlinks only to their committed revisions.

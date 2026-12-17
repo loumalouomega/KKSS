@@ -46,7 +46,7 @@ for (const [id, field] of Object.entries({ structural: 'DISPLACEMENT', thermal: 
       }
       await panel.getByText('Refresh Preview').evaluate(el => el.click());
       const src = await image.evaluate(async img => { await img.decode(); return img.src; });
-      fs.writeFileSync(path.join(root, 'doc/public/screenshots', 'hub-' + id + suffix + '.png'), Buffer.from(src.split(',')[1], 'base64'));
+      fs.writeFileSync(path.join(root, 'app/renderer/project/previews', 'hub-' + id + suffix + '.png'), Buffer.from(src.split(',')[1], 'base64'));
     }
   } finally {
     await closeApp(app);

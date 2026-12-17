@@ -9,7 +9,7 @@ import { realpath, writeFile } from "node:fs/promises";
 import { relative, join, sep } from "node:path";
 
 export type ProjectAction =
-  | { kind: "session" | "chat" | "terminal" | "guide" }
+  | { kind: "session" | "chat" | "terminal" | "studio" | "guide" }
   | { kind: "hub" }
   | { kind: "starter"; id: string }
   | { kind: "prepare"; version: string; runs: boolean; extras: boolean }
@@ -52,7 +52,7 @@ export class ProjectActions {
   private active?: string;
   constructor(private root: () => string | undefined, private pick: () => Promise<string | undefined>,
     private chooseAsset?: (folder: string) => Promise<string | undefined>,
-    private shell?: (kind: "session" | "chat" | "terminal" | "guide") => ProjectResult,
+    private shell?: (kind: "session" | "chat" | "terminal" | "studio" | "guide") => ProjectResult,
     private dialogs?: SimulationDialogs) {}
 
   reset() { this.folder = this.active = undefined; this.review = undefined; }
@@ -65,7 +65,7 @@ export class ProjectActions {
     if (!root || root !== this.root()) throw new Error("Project changed. Refresh first.");
     if (this.active !== root) { this.reset(); this.active = root; }
     switch (request.kind) {
-      case "session": case "chat": case "terminal": case "guide": return this.shell?.(request.kind) ?? {};
+      case "session": case "chat": case "terminal": case "studio": case "guide": return this.shell?.(request.kind) ?? {};
       case "hub": return this.library(this.folder);
       case "starter": case "restore": case "inspect": case "prepare": case "share": {
         const dialogs = this.dialogs, room = this.folder;
