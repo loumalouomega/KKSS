@@ -1,99 +1,110 @@
 <div align="center">
-  <img src="icons/app/icon-256.png" alt="KKSS logo" width="128" height="128" />
+  <img src="icons/app/icon-256.png" alt="" width="96" height="96" />
+  <h1>KKSS — Keep Kratos Simple Stupid</h1>
+  <p>Prepare geometry, generate meshes, run <a href="https://github.com/KratosMultiphysics/Kratos">Kratos Multiphysics</a> simulations and explore results in one desktop app.</p>
+  <p>
+    <a href="https://loumalouomega.github.io/KKSS/download"><strong>Download KKSS</strong></a> ·
+    <a href="https://loumalouomega.github.io/KKSS/">Documentation</a> ·
+    <a href="https://loumalouomega.github.io/KKSS/guide/tutorial-geometry-to-results">Tutorials</a> ·
+    <a href="CHANGELOG.md">Changelog</a>
+  </p>
 </div>
 
-# KKSS — Keep Kratos Simple Stupid
+[![CI](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml/badge.svg)](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/loumalouomega/KKSS)](https://github.com/loumalouomega/KKSS/releases)
+[![License](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 
-[![CI](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml/badge.svg)](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/loumalouomega/KKSS)](https://github.com/loumalouomega/KKSS/releases) [![Docs](https://img.shields.io/badge/docs-online-blue)](https://loumalouomega.github.io/KKSS/) [![Electron](https://img.shields.io/badge/Electron-44-9feaf9?logo=electron)](https://www.electronjs.org/) [![Three.js](https://img.shields.io/badge/Three.js-r160-black?logo=threedotjs)](https://threejs.org/) [![vtk.js](https://img.shields.io/badge/vtk.js-29.x-1f6feb)](https://kitware.github.io/vtk-js/) [![OpenCascade.js](https://img.shields.io/badge/OpenCascade.js-1.x-orange)](https://ocjs.org/) [![Gmsh](https://img.shields.io/badge/Gmsh-WASM-green)](https://gmsh.info/) [![MMG](https://img.shields.io/badge/MMG-5.8-yellow)](https://www.mmgtools.org/) [![Rust](https://img.shields.io/badge/Rust-WASM%20core-dea584?logo=rust&logoColor=white)](crates/kkss-core) [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-blue?logo=typescript)](https://www.typescriptlang.org/) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
+[![Laminar flow around a circular obstacle in KKSS. Sketch the channel, name boundaries, mesh with Gmsh, set flow conditions, run Kratos and inspect the velocity field.](images/workflow.gif)](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid)
 
-<div align="center">
-  <img src="images/pre_processing.png" alt="Pre-Processing (CAD) mode — STEP model with parts, edits and FE meshing panels" style="width: 49%;" />
-  <img src="images/post_processing.png" alt="Post-Processing (Mesh) mode — MDPA model with outline, edit history and mesh modification" style="width: 49%;" />
-</div>
+**Flow around an obstacle** · [Follow the walkthrough](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid) · [Download the case and verification record](https://loumalouomega.github.io/KKSS/examples/tutorials/fluid.zip)
 
-A cross-platform desktop application for **pre- and post-processing [Kratos Multiphysics](https://github.com/KratosMultiphysics/Kratos) simulations**, built with Electron on top of two proven VS Code extensions. Their viewer bundles are embedded as git submodules; workflow contracts are maintained upstream on dedicated integration branches:
+## Get started
 
-| Mode | Engine (submodule) | What it does |
-| --- | --- | --- |
-| 🔷 **Pre-Processing** | [CAD-Preview](https://github.com/loumalouomega/CAD-Preview) (`cad/`) | STEP/IGES/BREP + STL/OBJ/PLY/glTF/3MF/AMF/USD/VRML/FBX + Collada `.dae` + OpenSCAD `.csg`/`.scad` viewing (no install — a bundled WebAssembly build evaluates `.scad`, see the [OpenSCAD walkthrough](doc/guide/tutorial-openscad.md)) (plus VTK/MED/CGNS/Exodus/XDMF/MDPA and OpenFOAM cases imported as boundary surfaces via meshio++, and since meshio++ 17.3.0 also Kratos CAD JSON `.cad.json`, libMesh `.xda`/`.xdr`, and the `.plt`/`.xplt`/`.meshb`/`.t19`/`.fil`/`.rst`/`.d3plot`/`.op2` solver-result imports and export targets), blank-model authoring from scratch, part definition, parametric geometry editing with live operation preview and query-pinned operands, a macro library, saved meshing presets, view bookmarks and named construction planes, split view with cameras linked across tabs, measurement & mass properties with tolerance bands, printability checks (overhang, wall thickness, build-plate fit) and the Draft analysis panel (draft and undercut facts along a pull direction, coloured in the view), mesh repair (fTetWild), promote-to-B-rep and **Fit to CAD** (meshio++'s `fitCad` turns a clean closed skin into an exact analytic B-rep — planes/spheres/cylinders/cones/tori, fillets, blends, chamfers and threads — checked by OpenCASCADE and saved as a new STEP), IGA tooling over the exact NURBS of a `.cad.json`/STEP read (`iga_sample`/`iga_refine`/`iga_evaluate`), primitive recognition and region fitting, 2D drawing export (silhouette SVG/DXF, hidden-line technical drawings and optional hole callouts/centre marks), markup annotations, Gmsh, octree and meshio++ volume FE meshing with quality statistics, variable-radius fillets, MMG remeshing to a new `.med`, and MDPA/MED/CGNS/XDMF export with optional unit conversion |
-| 🔶 **Post-Processing** | [VSCode-MDPA-Preview](https://github.com/loumalouomega/VSCode-MDPA-Preview) (`mesh/`) | MDPA/VTK inspection plus extended mesh formats via meshio++ ([read/write support](doc/guide/file-formats.md#how-format-counts-are-measured)) (Gmsh, Abaqus, Nastran, UNV, SU2, Exodus, CGNS, MED, GiD postprocess, EnSight Gold, Triangle, OpenFOAM, …; since meshio++ 17.3.0 also STEP/IGES solid surfaces, glTF/GLB scenes, binary Medit `.meshb`, and `.t19`/`.xplt`/`.rst` exports, with `.step` exports auto-fitted to a B-rep), split view with per-pane fields and cameras, combinable field modes (contour/isosurface/quiver/deformed shape) & time-series visualization, beam/sphere rendering and face-normal (inverted-element) checks, mesh quality, mesh-size, watertightness and field-integral analysis, a data table with CSV/XLSX export and field-value plots over time, 30+ mesh operations with undo/redo and a batch queue (smoothing, renumbering, partitioning, refinement, cropping, field calculator/gradient/Hessian, error estimation, signed distance, a named-variables panel with global reductions, field transfer, merging, MMG remeshing with expression-driven and anisotropic sizing, graded tetrahedral adaptation, frozen entities and per-part size bounds), multi-point constraints maintained through every edit, Kratos case setup, tracked solver runs, time-series packing (XDMF plus its required HDF5 companion) and viewport recording via built-in problemtypes (incl. the Flowgraph node-editor) |
+[Install KKSS](https://loumalouomega.github.io/KKSS/download) on Windows or Linux (x64 or ARM64) or macOS (Apple Silicon). You can inspect geometry, meshes and saved results without installing Kratos.
 
-The app opens on a **home screen** with one button per task; a toolbar toggle (and `Ctrl+0` for Home) switches between the screens, and both viewers stay alive, keeping their loaded file, camera, and history. Home and Settings can check the manual and assistant simulation environments independently, while optional project studies persist under `.kkss/project.json`. Unavailable manual-run requirements disable the matching Run action in the mesh Problemtype panel and the guided queue; geometry browsing remains available. Previewed mesh → case → solve plans run through a persisted, restart-aware queue; CAD mesh exports and solver runs carry owner-scoped receipts for status, cancellation and restart reconciliation. Parameter sweeps create fresh study and run identities with per-row resume and retry controls; comparisons distinguish mesh sensitivity from solver-setting changes. Run reviews include versioned preparation/provenance, revision-checked generated inputs and result companions, mesh statistics/quality, solver thread allocations and solver-published convergence evidence for the five built-in problemtypes when available. Variant comparisons can report assumption-visible Richardson/GCI mesh-sensitivity estimates from revision-bound refinement metadata. Selected field quantities retain their units and exact result revisions; unsupported or incomplete diagnostics stay explicit. See [guided simulation work](doc/guide/getting-started.md#guided-simulation-work). Also in the box:
+- **Explore a solved case.** Open a VTK file from the [worked examples](https://loumalouomega.github.io/KKSS/guide/tutorial-kratos-examples) in **Post-Processing**. Choose a field and step through the [results timeline](https://loumalouomega.github.io/KKSS/guide/tutorial-reading-results).
+- **Run your own case.** Set the Kratos Python interpreter in **Settings → Simulation**, then select **Check environment** on Home. Follow the [cantilever](https://loumalouomega.github.io/KKSS/guide/tutorial-structural), [heat transfer](https://loumalouomega.github.io/KKSS/guide/tutorial-thermal) or [fluid flow](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid) tutorial.
 
-Follow the [Project Hub and team setup guide](doc/guide/project-hub.md) to start a complete structural, thermal or fluid simulation, review and restore versioned study snapshots, generate STL parts and starter meshes, inspect agent usage, share versioned MDPA, STEP and STL files, review and commit local Git changes, draft a branch review, or chat with teammates beside the AI assistant. Team members need access to the same shared folder. Git uses the system installation.
+Switch between **Pre-Processing** and **Post-Processing** without losing your files, camera positions or edit history. Press `Ctrl+0` to return Home.
 
-Three [worked Kratos cases](doc/guide/tutorial-kratos-examples.md)—a cantilever, a lid-driven cavity, and a two-stage structural load—include actual solver-produced VTK results that you can open in KKSS.
+## Explore KKSS
 
-The [geometry-to-results tutorials](doc/guide/tutorial-geometry-to-results.md) add eleven workflows that start in CAD and finish in the Problemtype results viewer. All eleven are solver-verified, covering structural mechanics (static and eigenmodes), fluid dynamics (laminar and RANS turbulence), convection-diffusion, potential flow, shallow water, FSI, CoSimulation, a virtual wind tunnel and a two-fluid dam break (which needs a one-file alias for the stock solver wrapper, explained on its page). A companion [AI simulation walkthrough](doc/guide/tutorial-ai-simulation.md) shows the same cantilever driven through the chat tools.
+<details>
+<summary><b>CAD and meshing</b> — geometry, named Parts and finite element meshes</summary>
 
-**Scientific plotting (Mesh Preview 5.1):** a dockable **Plots** pane and standalone **File → Scientific Plot Builder…** overlay histories, regional quantities, profiles and CSV/TSV data. Twelve chart families, numerical analysis, saveable recipes, full-resolution CSV/provenance and PNG/SVG exports share the assistant's numerical tools. The [plotting guide](doc/guide/scientific-plots.md) documents the builder with explicit units/time conventions; run a tutorial case and build plots from its VTK timeline in the app.
+Open a STEP, IGES or BREP model, [evaluate an OpenSCAD design](https://loumalouomega.github.io/KKSS/guide/tutorial-openscad) or start with a sketch. Edit dimensions, inspect surfaces and name the Parts that will become regions in your simulation.
 
-- **Kratos jobs** — a dedicated Jobs panel with active counts, progress, recent logs, cancellation, and reconnect recovery for Kratos MCP simulations. Runs continue independently of chat; see [background jobs](doc/guide/getting-started.md#kratos-background-jobs).
-- **AI assistant** (`Ctrl+Shift+L`) — a chat sidebar where an LLM (Anthropic Claude, any OpenAI-compatible backend, OpenCode Zen or OpenCode Go on one shared key, a ChatGPT subscription through Codex, or a Claude subscription through Claude Code) drives CAD editing, meshing, case setup, and Kratos runs through the engines' MCP tool servers plus the [kratos-mcp-server](https://pypi.org/project/kratos-mcp-server/) (project scaffolding, multi-stage orchestration, presets, ProjectParameters explain, Flowgraph interop, and worked-example resources). API keys are configured in the Settings menu and stored via the OS keychain; subscription providers use the official local tool's signed-in account. A tool call that changes files, starts a solve, or that KKSS has no policy for is shown to you with its arguments and approved in the transcript before it runs — read-only tools run silently. The sidebar's MCP manager adds your own stdio or HTTP tool servers (and a trusted project folder's `.kkss/assistant/mcp.json`); their tools ask until you mark them read-only; plain-text standing instructions, skills and `/name` prompt templates guide it without ever changing what a tool may do; and lifecycle hooks run your own commands around its tool calls and messages — they can refuse a call or make it ask first, never approve one (see [assistant extensions](doc/guide/assistant-extensions.md)). Conversations are saved as you go and survive a quit — the header's **history** button lists them (switch, rename, delete) and **+** (New conversation) archives the current one rather than discarding it. The same unified toolset can be exposed to an **external** MCP client — Claude Code, GitHub Copilot, Claude Desktop — over a localhost Streamable HTTP endpoint via **Settings ▸ MCP Server** (off by default, bearer-token protected); see [Use your own MCP client](doc/guide/getting-started.md#use-your-own-mcp-client) for the one-line Claude Code and Copilot setup.
-- **Embedded terminal** (``Ctrl+` ``) — a real PowerShell/`$SHELL` panel below the viewer for launching Kratos runs, powered by node-pty + xterm.js.
-- **[Code and research](doc/guide/studio.md)** — open KKSS Studio from File to work across source checkouts and simulation folders, build and verify Kratos with CMake, debug C++ and Python, and connect an Obsidian-compatible Markdown vault. Read papers, capture experiment notes and compile LaTeX manuscripts. External development tools are installed separately.
-- **Text editor** — a lightweight CodeMirror 6 editor for input files and scripts (JSON/Python highlighting, dirty-state guards).
-- **About & updates** — Help ▸ About checks GitHub for new releases, with a stable/prerelease preference, and can download + install them in place (Windows installer and Linux AppImage; signed macOS builds can opt in later).
-- **Project folder** — **File ▸ Open Folder…** picks the directory you're working in; it seeds the terminal's cwd, every file dialog, the assistant's context, and makes `.kratos/problemtypes/*.js` in that folder available in Post-Processing. A default, not a sandbox — nothing outside it is refused.
-- **Cloud storage** — **File ▸ Open from Cloud…** opens a model straight from Google Drive, Dropbox or OneDrive, with no desktop sync client: it stages the file (and its sidecars) locally, then uploads changes back on save and on the autosave debounce. A file changed on the provider meanwhile is never overwritten — your copy is kept and uploaded beside it as a `(conflict …)` copy. Bring your own OAuth client under **Settings ▸ Cloud Accounts**; no KKSS-owned credentials are baked in. A folder kept in sync by a desktop client works too, and every sidecar write is now atomic so a sync daemon can never upload a half-written one.
-- **Picks up where you left off** — recent files on the home screen and in **File ▸ Open Recent** (both modes, each reopening in the mode it belongs to), and an on-by-default session restore that reopens your last tabs, screen and panels; deleted files are pruned rather than reopened as dead tabs.
-- **Remote sessions (SSH)** — **File ▸ Open Remote…** opens a file from a host in **Settings ▸ Remote** over your own `ssh` setup (same staging, write-back and conflict-copy rules as cloud storage), **View ▸ New Remote Shell…** starts an `ssh` shell in the terminal panel, and the assistant's Kratos tools and Jobs panel can run on a remote host. See [Remote Sessions](doc/guide/remote-sessions.md).
-- **Settings page** (`Ctrl+,`) — a searchable, VS Code-style settings editor. It holds a light, dark or high-contrast UI theme that follows the OS by default. It also holds every setting the two embedded extensions read in VS Code (CAD viewer defaults; the Kratos interpreter, install path and environment; problemtype folders; Flowgraph layout), editor and terminal fonts, session restore, the LLM assistant, the MCP server and cloud accounts. Settings persist across runs.
+Generate a mesh with Gmsh, octrees or meshio++, check element quality and export to MDPA. To work in the other direction, [fit a CAD solid to a closed surface mesh](https://loumalouomega.github.io/KKSS/guide/tutorial-mesh-to-cad).
 
-**Documentation:** <https://loumalouomega.github.io/KKSS/> · **Downloads:** [download page](https://loumalouomega.github.io/KKSS/download) ([GitHub Releases](https://github.com/loumalouomega/KKSS/releases)) — Linux x86-64/ARM 64, Windows x86-64/ARM 64, macOS Apple Silicon
+[CAD guide](https://loumalouomega.github.io/KKSS/guide/cad-mode) · [Supported file formats](https://loumalouomega.github.io/KKSS/guide/file-formats)
 
-If the assistant’s Kratos tools cannot start, the chat sidebar explains why and offers **Install uv for KKSS** or **Retry**. Installation is optional and app-local; it does not change your system PATH or require administrator privileges. CAD and mesh tools remain usable during setup. See the [assistant setup guide](https://loumalouomega.github.io/KKSS/guide/getting-started#ai-assistant).
+</details>
 
-Mesh tools include named selection sets, shared Properties editing, selection export and deletion, and line probes that follow the results timeline. Mesh Preview **5.10.0** also brings native multi-file **Import Mesh**, grouped exports with graphical fidelity/provenance reports, worker-traced streamlines with partial cancellation and tube styling, all-step boundary flow balance, per-pane display units, density-field pressure conversion and validated Fluid time stepping, cancellable extended-format reads, in-place saves for OpenFOAM cases, five plot presets, and a command line that runs any operation or action as text. Time-series packing supports both XDMF with its required HDF5 companion and PVD collections for changing meshes. Mesh Preview **5.14.0** on meshio++ **17.3.0** adds the mesh → CAD direction on top: a `.step` export **auto-fits** a closed triangle skin into a real B-rep with OpenCASCADE (the fitted solid lands beside the file as a `.cad.json` companion), STEP/IGES and glTF/GLB open as solid surfaces and scenes, `mesh_derive` gains exact `igaRefine`/`igaSample` over the NURBS patches a CAD read keeps, and the Solvers export group gains Marc `.t19`, FEBio `.xplt` and MAPDL `.rst` writers plus binary Medit `.meshb`. Mesh Preview **5.18.0** adds KaHIP partitioning (minimizes the edge cut, through the full meshio++ artifact), cancellable derived-mesh/partition workers, per-SubModelPart measures and transforms, formula selection seeds, a Volume view for dense regular lattices, and fitted-STEP skin-deviation reporting. Mesh Preview **5.20.0** adds selective field reads (`fields` on `mesh_info`/`mesh_convert`), geometry-first loading of large `.mdpa` models with fields staged on demand, and a timeline frame cache; CAD-Preview **3.29.0** opens USD, VRML and FBX files for display. Optimization workflows gain **Export Optimized Geometry as CAD…** (shape from a design-field frame, topology from a contoured density field) with the matching `case_optimization_cad` MCP tool. See the [mesh guide](doc/guide/mesh-mode.md). CAD-Preview **3.30.0** adds Fill Surface, Round Corner, open-profile sheets, an octree-mesh FE engine and B-rep free-boundary checks; Mesh Preview **5.22.0** adds octree/CAD-surface/generated meshes, patch segmentation and refinement, curved quadratic cells and translated monitor prompts (meshio++ 17.13.0). CAD-Preview **3.32.0** and Mesh Preview **5.27.0** (meshio++ 17.23.0) add a Surface Tools panel (project a surface mesh onto exact CAD faces, grow prism layers), a kernel-free `meshcad` surface engine, all-hexahedra octrees with hanging-node constraints, partitioned per-rank MDPA export, and mesh-side sweep/mirror/boundary-layer operations, hanging-node constraints and polyhedral `.vtu`. CAD-Preview **3.43.0** and Mesh Preview **5.40.0** (meshio++ 20.1.0) add a meshio++ volume FE engine (exact B-rep surface → octree tetrahedra → graded `adaptVolume`), **Adapt tetrahedra (size field)** in Mesh Modification, and `computeNormals`, `decimateVolume`, the interface/adjacency kernels and `mesh_contact_pairs`. CAD-Preview **3.44.0** gives every unconsumed sketch its own Browser row with per-helper Origin visibility and adds the Document group's tessellation-quality row, and Mesh Preview **5.42.0** adds **Additional solver settings** per case, an **Overridden** marker on condition cards, and a Rust/WASM `mdpa-core` for parsing, writing, summaries, metrics and skin extraction (TypeScript fallback). CAD-Preview **3.45.0** adds face grow/similar selection, entity id labels, Part roles and materials, cylindrical and spherical coordinate systems and multiple section planes, and Mesh Preview **5.43.0** adds load-case combinations and envelopes, section resultants and stress linearisation, mode-shape animation and derived flow and tensor quantities. CAD-Preview **3.46.0** fills prism layers into a full volume mesh (meshio++ 21.0.1, with a Netgen export fix), and Mesh Preview **5.44.0** adds rule-defined SubModelParts, headless view rendering, shell/beam sections with local axes, MP4 recording, contact authoring, multi-stage analyses, temporal values and field-based initials. CAD-Preview **4.0.0** adds constrained sketches solved with PlaneGCS (the Sketch panel and `solve_sketch`), Curvature/Symmetry/Sheet Metal/Flow Volume panels, STEP PMI facts with layer-created Parts, NACA/wing/wake builders and a kernel memory ceiling; CAD-Preview **4.1.0** adds on-canvas drag handles for parameters such as extrude length (proxy preview, no kernel round trip); Mesh Preview **6.0.0** adds `mesh_adapt` (adaptive remeshing to a nodal field), `case_modes` (effective modal mass) and `mesh_frequency_response` (harmonic-sweep peaks). **Edit ▸ Undo / Redo** works in both modes.
+<details>
+<summary><b>Simulation and studies</b> — case setup, solver runs and comparisons</summary>
 
-## How it works
+[Choose a problemtype](https://loumalouomega.github.io/KKSS/guide/choosing-a-problemtype) to define materials, loads, boundary conditions and solver settings. Generate the input files, inspect them in the editor and run the case. Track progress and review convergence data when the solver provides it.
 
-Both extensions already separate a browser-side viewer bundle (whose only VS Code touchpoint is `acquireVsCodeApi()`) from thin vscode-coupled glue. KKSS loads the built viewer bundles unchanged behind a tiny shim and provides Electron equivalents of the glue: native dialogs, a `vscode` module shim for the reused mesh host code, custom `kkss://`/`kkss-file://` schemes in place of `asWebviewUri`, and worker threads for the heavy WASM kernels (OpenCascade, Gmsh, MMG). Upstream extension improvements are inherited by bumping a submodule pointer. See the [architecture guide](https://loumalouomega.github.io/KKSS/guide/development) for details.
+Use [Project Hub](https://loumalouomega.github.io/KKSS/guide/project-hub) to save study snapshots and share files. [Guided simulations](https://loumalouomega.github.io/KKSS/guide/getting-started#guided-simulation-work) let you queue runs, sweep parameters and compare mesh refinements.
 
-KKSS ships its own [Rust/Wasm convergence core](crates/kkss-core) alongside the CAD-Preview and Mesh Preview cores. Live divergence checks reuse previously parsed steps. Large review plots retain peaks and gaps while the underlying evidence keeps every sample. KKSS streams large MDPA files through the mesh core to count records and list nested regions during study setup and adaptive refinement. The mesh core also computes lumped nodal masses, projects eigenmodes one frame at a time and searches for the nearest Gauss points along a probe path. Run `npm run bench:wasm` and `npm run bench:modal-probe-wasm --prefix mesh` (after `npm run build:tests --prefix mesh`) to compare the Rust and TypeScript paths locally.
+</details>
 
-## Building from source
+<details>
+<summary><b>Mesh editing and results</b> — fields, animation and scientific plots</summary>
+
+Inspect mesh quality, edit SubModelParts, transfer fields or adapt a mesh with MMG. Compare fields side by side, overlay vectors on contours or animate a deformed shape.
+
+Probe a line through the model or track values over time. Save plot recipes, export data to CSV or save figures as PNG or SVG.
+
+[Mesh guide](https://loumalouomega.github.io/KKSS/guide/mesh-mode) · [Scientific plotting](https://loumalouomega.github.io/KKSS/guide/scientific-plots)
+
+</details>
+
+<details>
+<summary><b>Workspace and automation</b> — remote files, Studio and the optional AI assistant</summary>
+
+- Open a project folder, use the built-in terminal or connect to a [remote host over SSH](https://loumalouomega.github.io/KKSS/guide/remote-sessions). Configure Google Drive, Dropbox or OneDrive in **Settings → Cloud Accounts**.
+- Use [KKSS Studio](https://loumalouomega.github.io/KKSS/guide/studio) to build and debug Kratos, take research notes and compile LaTeX manuscripts.
+- Open the [assistant](https://loumalouomega.github.io/KKSS/guide/getting-started#ai-assistant) with `Ctrl+Shift+L` to [work through a simulation in chat](https://loumalouomega.github.io/KKSS/guide/tutorial-ai-simulation). Review tool arguments before approving file changes or solver runs. You can also [add tools](https://loumalouomega.github.io/KKSS/guide/assistant-extensions) or [connect an external MCP client](https://loumalouomega.github.io/KKSS/guide/getting-started#use-your-own-mcp-client).
+
+</details>
+
+## Build and deploy
+
+<details>
+<summary><b>Build from source</b> — desktop app, tests and packaging</summary>
+
+Use Node.js 22.12 or newer. Clone both viewer submodules with the app.
 
 ```bash
 git clone --recurse-submodules https://github.com/loumalouomega/KKSS.git
 cd KKSS
 npm ci
 npm run submodules:install
-npm start          # build everything and launch
-npm run dist       # package installers into release/
+npm start
 ```
 
-`npm run smoke` checks the core viewer workflows. After building, `npm run e2e` runs the full Electron acceptance suite (use `xvfb-run -a npm run e2e` on headless Linux), including editor, terminal, chat/MCP, cloud shutdown and session lifecycle checks. Keyboard scenarios cover document tabs and chat approvals; axe-core scans representative screens in English and Spanish across all four app themes. It uses temporary profiles and local service fixtures; no API keys, cloud accounts or Kratos installation are needed. Failure artifacts go to `test-results/`.
+After building, run `npm run smoke` for the core viewer checks or `npm run e2e` for the Electron acceptance suite (`xvfb-run -a npm run e2e` on headless Linux). Run `npm run dist` to package installers in `release/`.
 
-KKSS-owned controls are available in English and Spanish. Choose **Settings → Language** and restart to apply the change; the embedded CAD and mesh viewers retain their upstream interface language. Press `F6` / `Shift+F6` to move between visible app regions. Developers can run the opt-in fresh-process performance benchmark with `npm run perf`; it records launch, CAD and mesh samples without controlling filesystem caches. See the [development guide](doc/guide/development.md) for baseline and strict-comparison details.
+KKSS embeds [CAD-Preview](https://github.com/loumalouomega/CAD-Preview) and [VSCode-MDPA-Preview](https://github.com/loumalouomega/VSCode-MDPA-Preview) in Electron. A [Rust/WebAssembly core](crates/kkss-core) handles convergence analysis.
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow, testing, and the submodule update procedure.
+[Architecture and development](https://loumalouomega.github.io/KKSS/guide/development) · [Contributing](CONTRIBUTING.md)
 
-### Run in a browser (Docker)
+</details>
 
-The unmodified app can also be streamed to a browser tab from a Docker
-container (Xvfb + noVNC, behind an authenticated gateway). Every release publishes a
-**linux/amd64 + linux/arm64** image to
-[GHCR](https://github.com/loumalouomega/KKSS/pkgs/container/kkss) and
-[Docker Hub](https://hub.docker.com/r/vmataix/kkss):
+<details>
+<summary><b>Run in a browser with Docker</b> — stream the desktop app over noVNC</summary>
 
 ```bash
 docker run -d -p 127.0.0.1:6080:6080 --shm-size=1g ghcr.io/loumalouomega/kkss:latest
-# then open http://localhost:6080/ and sign in
 ```
 
-Or build it yourself from a checkout with initialized submodules:
+Open <http://localhost:6080/> and sign in. The [web deployment guide](https://loumalouomega.github.io/KKSS/guide/web-deployment) covers authentication, persistent storage, Docker Compose and security.
 
-```bash
-git submodule update --init --recursive
-docker compose up --build     # then open http://localhost:6080/
-```
+Images for Linux amd64 and arm64 are available on [GHCR](https://github.com/loumalouomega/KKSS/pkgs/container/kkss) and [Docker Hub](https://hub.docker.com/r/vmataix/kkss). The amd64 `<version>-kratos` variant includes a solver environment for offline use.
 
-See the [web deployment guide](https://loumalouomega.github.io/KKSS/guide/web-deployment) for volumes, environment variables, and security caveats.
-For an offline preinstalled solver environment, releases also provide an amd64
-`<version>-kratos` image variant with Python 3.12, Kratos 10.4.3, and the
-pinned Kratos MCP server and application wheels.
+</details>
 
-## Licensing
+## License
 
-KKSS is licensed **AGPL-3.0-or-later** (see [LICENSE](LICENSE)). It bundles the GPL-2.0-or-later licensed CAD-Preview engine — whose shipped WASM statically links [Gmsh](https://gmsh.info) and OpenCASCADE — and the AGPL-3.0-or-later licensed VSCode-MDPA-Preview engine, whose Flowgraph problemtype embeds the AGPL-3.0-or-later [`@kratos-flowgraph/flowgraph`](https://www.npmjs.com/package/@kratos-flowgraph/flowgraph) node editor; every bundled GPL/AGPL component grants an "or later" option, which is why AGPL-3.0-or-later — not the AGPL-3.0-only this project carried until 2026-09-24 — is the correct license for the combined distribution.
+KKSS is licensed under [AGPL-3.0-or-later](LICENSE). It bundles CAD-Preview (GPL-2.0-or-later) and VSCode-MDPA-Preview (AGPL-3.0-or-later).
