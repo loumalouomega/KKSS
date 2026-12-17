@@ -35,6 +35,10 @@ await scenario('mesh-submodule-features', async c => {
   await app.evaluate(({ dialog }) => {
     dialog.showMessageBox = async (...args) => {
       const options = args.at(-1);
+      if (options.type === 'info' && options.message.startsWith('Saved regions.mdpa.') &&
+          options.buttons?.[0] === 'Show report') {
+        return { response: options.cancelId, checkboxChecked: false };
+      }
       const overwrite = options.buttons?.indexOf('Overwrite') ?? -1;
       if (overwrite < 0) throw new Error(`Unexpected dialog: ${options.message}`);
       return { response: overwrite, checkboxChecked: false };
@@ -91,7 +95,10 @@ await scenario('mesh-submodule-features', async c => {
   }, 'Undo Delete selected entities');
   assert.equal(await selection.getByRole('button', { name: 'Export', exact: true }).isDisabled(), true);
   assert.equal(await mesh.locator('#sel-seed-name').inputValue(), 'Draft selection');
-  await mesh.locator('#sel-seed-name').focus();
+  const seedName = mesh.locator('#sel-seed-name');
+  // Click to focus the Electron view as well as the input before exercising undo.
+  await seedName.click();
+  assert.equal(await seedName.evaluate(el => document.activeElement === el), true);
   // With a page input focused, Edit ▸ Undo is the text undo — the mesh
   // history's undo is the page's own button, clicked without moving focus
   // (dispatchEvent keeps the input focused), which is the property this block
@@ -101,7 +108,7 @@ await scenario('mesh-submodule-features', async c => {
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 1'), 'undo restores deleted entity');
   assert.equal(await selection.getByRole('button', { name: 'Export', exact: true }).isEnabled(), true);
   assert.equal(await mesh.locator('#sel-seed-name').inputValue(), 'Draft selection');
-  assert.equal(await mesh.locator('#sel-seed-name').evaluate(el => document.activeElement === el), true);
+  assert.equal(await seedName.evaluate(el => document.activeElement === el), true);
   await mesh.locator('#edit-redo').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 0'), 'redo updates selection immediately');
   await mesh.locator('#edit-undo').evaluate((el) => el.dispatchEvent(new MouseEvent('click', { bubbles: true })));
