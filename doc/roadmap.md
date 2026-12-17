@@ -1,10 +1,26 @@
 # Roadmap
 
-Candidate work for future KKSS releases, prioritized by value versus effort given what the app already ships: two upstream VS Code extensions running side by side — one *ported* (`cadHost.ts`), one *shimmed* behind a fake `vscode` module — with scoped workflow-contract changes committed on their integration branches, OCCT and Gmsh in a compute worker, MMG and meshio++ in the mesh submodule's own workers, a forked Flowgraph server, custom `kkss://` and `kkss-file://` schemes standing in for VS Code's webview plumbing, five screens over stacked `WebContentsView`s (home, the two mode screens — each holding any number of open documents as tabs — the text editor, plus a terminal panel and shared Chat/Jobs/Project/Study sidebars), an LLM agent loop over four MCP servers (CAD, mesh, Kratos and a pinned PDF reader) plus any the user adds, whose write-shaped tool calls are approved in the transcript before they run, a guided study → queue → review workflow stack, a cloud staging layer that opens Drive/Dropbox/OneDrive/ssh documents as ordinary local files, and a streamed-desktop Docker image. Many items below are cheap precisely because that infrastructure exists; a few are expensive precisely because of where its boundaries fall.
+Use this queue to choose the next KKSS improvement and decide what would demonstrate that it works. Priorities can change. Estimates include tests, assistant integration and documentation. **S** means a day or two, **M** roughly a week and **L** several weeks.
 
-This page is aspirational, not a commitment — items may be re-ordered, re-scoped, or dropped. Effort is a rough order of magnitude: **S** (a day or two), **M** (roughly a week), **L** (multi-week).
+For current capabilities see the [simulation Hub and team guide](./guide/project-hub.md), [Studio guide](./guide/studio.md) and release changelog. The [queue](#queued) covers future work. Earlier [reviews](#review-history) explain where the proposals came from.
 
-Everything previously shipped is tracked in `CHANGELOG.md`, and `AGENTS.md` has the verified implementation details and non-negotiable invariants for anything currently in the codebase — this page is for what's **not** built yet, only.
+## Research priorities
+
+| Research question | Start here | Evidence of success |
+| --- | --- | --- |
+| Can another lab run my case? | [Simulation Hub](#simulation-hub) and [Kratos development](#kratos-development) | A clean machine loads the intended build and reproduces a reference quantity. |
+| Why did we choose this method? | [Research vault](#research-vault) and [research assistants](#research-assistants) | A decision links to the source passages, failed trials and contrary evidence. |
+| How much confidence can we place in this result? | [Verification and validation](#verification) and [computing campaigns](#campaigns) | A reviewer can inspect discretization error, held-out data, failed samples and cost. |
+| Can a colleague audit the paper? | [Engineering review](#engineering-review) and [publication](#publication) | A reviewer can regenerate a figure and identify which claims a change affects. |
+
+### First end-to-end milestone
+
+Use the structural cantilever as a small acceptance case across these tiers. Deliver each step independently, starting with local files.
+
+1. An author pins the solver build, mesh, material, load and tip-displacement definition. Record the analytical reference, its assumptions and the tolerance before solving.
+2. A colleague restores the package under a different path, runs three mesh resolutions and compares displacement in common units. Record the observed trend even if the refinement study fails.
+3. Save the convergence plot, raw values and decision in a vault note. Include the plot in a manuscript and send the reviewed package to a second machine.
+4. Change Young’s modulus in a new revision. The original paper must still rebuild from its snapshot. The working draft must identify the affected plot and conclusion. Verify that private notes stayed local.
 
 ## How this file works
 
@@ -17,53 +33,7 @@ Everything previously shipped is tracked in `CHANGELOG.md`, and `AGENTS.md` has 
 - Most items close a **known, documented limitation** of something that already ships, or are a natural next step identified while building it. A rare one is **defect-shaped** — describing behavior that loses data, corrupts state, or strands a session rather than merely lacking a feature. Those belong in the top tier regardless of effort size, queued here rather than filed separately because the fix and the feature are usually the same work.
 - **The reviews below are provenance summaries, not a second backlog.** Each names its source revision and where its still-open findings live now (by item name here, or in the submodule roadmaps). The full evidence tables as of 2026-12-16 are in git history; shipped rows are recorded in `AGENTS.md` / `CHANGELOG.md`.
 
-## Magnusim review — 2026-09-21
-
-Source review of Magnusim at `af8d059` (queue ordering with mesh→solve dependencies, study cloning with reference remapping, declared-prerequisite checks, CAD gap/volume and mesh cad-adherence helpers, transient/output planning), compared with KKSS's jobs, CAD meshing and mesh problemtype code. Nothing on the WSL/OpenFOAM side was run, and no OpenFOAM/WSL migration is implied. Its KKSS opportunities have all shipped since: the persistent dependency-aware queue, safe study cloning with parameter comparison and bounded sweeps, and the capability-aware environment report (with real probes where Magnusim only stores a `version_spec`). The CAD geometry findings (narrow-gap preflight, meshing cost, measured fidelity) and the mesh numerical findings (time-step/output planning, conservation reports, physical units) live in `cad/doc/roadmap.md` and `mesh/doc/roadmap.md` respectively.
-
-## Codebase review — 2026-09-26
-
-Read the parent app at `0d4a0d9` (2.5.0): `app/main/`, the workflow services, Home, the guides and `AGENTS.md`'s recorded gaps. The `cad/` and `mesh/` submodules were not checked out for that pass, so it compared nothing against upstream; a fresh upstream diff remains the job of *Gitlink currency* below.
-
-## ElmerStudio review — 2026-10-31
-
-Four source-review passes over ElmerStudio at `b1be253` (2026-10-30; recovery checkpoints, dependency graph, study runner and sweeps, unit evaluator, wizard and examples, availability rules, packaging self-test, scaling and task-state acceptance, icon sheet, `--example`). Only ideas transfer; Elmer was not run. Shipped from it here: recovery checkpoints offered on Home, the project archive with relink/relocate, the New simulation wizard, unavailable-action reasons, `kkss --headless study run`, generated references, goal-seek, cross-study quantity bindings, the icon contact sheet, and **Reset Layout** inside the shipped resizable-layout work. Its still-open KKSS findings are *Region references survive geometry and mesh changes — CAD half*, *Verification — a green run on a runner*, *Display-scaling and task-state acceptance* (standing part), *Release-artifact self-test* and *Child-process environment*. Geometry/meshing findings are in `cad/doc/roadmap.md`, case/results findings in `mesh/doc/roadmap.md`. ElmerStudio's log-parsing convergence plot was deliberately not carried over: KKSS convergence comes from solver-published records, never process exit or stdout. Its alternative backends stay a Non-goal below.
-
-## Coverage and cross-extension review — 2026-11-10
-
-Read the app at 2.36.0 with CAD-Preview 3.41.0 and VSCode-MDPA-Preview 5.38.0 (from clones) asking what a pre/post-processor normally offers that was absent, where shipped features stop at a limit their own guide records, and where shell and viewers present the same thing differently. Most of what it produced has shipped: the Edit menu, `webGuard` hardening, the command palette, resizable/stacked layout, notifications, the Project panel, report figures/PDF, the one Runs surface, assistant view snapshot/selection/view commands, context-loss recovery, the perf budgets, and the module-size ceiling with its extracted seams. Still open from that pass: *One design layer across the shell and both viewers*, *Tab ergonomics and a side-by-side view* (split and drag-reorder), *More interface languages*, *Accessibility beyond the automated pass*, *Submodule features the app cannot reach*, *An update path for deb, rpm and unsigned macOS installs*, and *Container and GPU acceptance validation*. The Non-goals were re-read in the same pass; the two entries the palette and the side-by-side view narrow are recorded there.
-
-## Rust port review — 2026-11-19 {#rust-port-review}
-
-Read the app at 2.39.0 with both submodules at their then-current gitlinks, from clones. Nothing was built. Findings:
-
-- Non-test TypeScript was about 310k lines across the three trees, and three.js picking, vtk.js/VTK-wasm and Plotly have no Rust equivalent at their maturity — **a full rewrite is not viable**.
-- The heavy compute is already C/C++ compiled to WASM (OCCT, Gmsh, MMG, meshio++, fTetWild, OpenSCAD); Rust adds little speed where time is spent today.
-- The mesh providers run verbatim behind the `vscode` shim, `cadHost.ts` imports cad modules, and the MCP servers, workers and subscription runtime are Node programs — **porting only the app (order A) is feasible but costly for little return**: a Tauri host would still ship a Node sidecar. The *Tauri host feasibility probe* below measures it.
-- Electron-specific invariants (one `WebContentsView` per tab, the `kkss://`/`kkss-file://` schemes and CSP, the Playwright-Electron suite, electron-builder/updater, `safeStorage`, node-pty) each need a rebuilt equivalent; system webviews also lack JSPI, which VTK-wasm needs. Some pieces map cleanly (node-pty → `portable-pty`, chokidar → `notify`, MCP SDK → `rmcp`, `safeStorage` → `keyring`).
-- **Porting the submodules first (order B) is not viable as stated**: a VS Code extension host and its webviews run only JavaScript.
-- **"Rust core first" is viable and is what shipped**: pure crates compiled to WASM run unchanged in VS Code and in KKSS, add no native module, and shrink a later sidecar to the shim and UI glue. KKSS already stages both upstream cores (mesh `mdpa-core`, cad-core) beside its bundles and ships its own `kkss-core` (convergence divergence/downsampling, mesh counts and region listings); the app-integration half is closed and was removed from the queue in the 2026-12-16 refactor.
-
-## PrePoMax and SimWB review — 2026-11-24 {#prepomax-simwb-review}
-
-Two source-review passes over PrePoMax and the Open Mechanical Simulation Workbench (SimWB) from the clones beside this repository: command histories and Python journals, named parameters, disk/memory preflight, material libraries, result verdict tiles, closed-form validation, readiness lists, run guards (divergence, wall-clock, plateau), typed headless exit codes, MCP busy/ticket patterns, per-provider tool profiles and send disclosure. Neither project was built or run. Shipped from it here: the versioned study journal and `study replay`, the named study parameter table, output-estimate/peak-memory preflight, run guards frozen into solve args, engineering verdicts, model assumptions, closed-form sanity estimates, next-step/preflight **Fix** targets, the plain-language run summary, live-session guards and session journal, per-provider tool profiles, meta-server call tickets, and provider send disclosure. The one still-open KKSS item it produced is *Project material library shared by CAD Parts, problemtype forms and the assistant*. Geometry/meshing findings are in `cad/doc/roadmap.md`; case-authoring and result findings in `mesh/doc/roadmap.md`. Standing limits from the review: peak-RSS sampling is defined for local solves only (ssh/Docker/scheduler report *unavailable*), verdict limits are always the user's, and the plateau/divergence guards need saved monitors / a v2 convergence stream, which only the built-in problemtypes write today.
-
-## SimWB examples review — 2026-12-12 {#simwb-examples-review}
-
-Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS's documentation lacked, and the features they rely on. Only physics, reference values and ideas transfer (no code or geometry files). It added seven tutorial items; six have shipped as generated, solver-verified cases in `tools/tutorials/cases.mjs` with `verify.py` limits and negative controls: the conjugate channel (heatsink/CHT), the buoyancy cavity (natural convection vs de Vahl Davis), the closed-form thermal/eigen variants (including the eigen trio's coarse/base/fine convergence evidence), the plate with a hole (stress concentration on a symmetry quarter model), thermal stress (clamped/free/bimetal), and the shake-table sweep (peak at the eigenfrequency, amplification ≈ 1/(2ζ)). The seventh — *Finite wing lift against lifting-line theory* below — remains, blocked on an upstream Kratos wake-assembly fix. Mesh-side findings are in mesh's roadmap verification queue (stress error, still-air correlation boundary, thermal contact resistance, shake-table acceptance); the CAD halves (NACA sections/lofted wings, symmetry guards, flow-volume shapes, wake refinement) have shipped upstream.
-
 ## Queued
-
-*2026-12-16 refactor: every item whose own text recorded it as shipped was removed, partially shipped items were rewritten to their remaining scope only, and the reviews above were condensed to provenance (full tables in git history). Removed as complete — adaptive-refinement study and warm-start sweep rows (the tutorial and `test/tier4WarmStart.test.ts` verify them live); the app-wide command palette; resizable, persistent layout including stacked panels and Reset Layout; the notification centre and OS notices; the Project browser panel; the report builder (figures, PDF, comparison charts); the one Runs surface; engineering verdicts, model assumptions and model-form comparison (app-side; their upstream facts remain mesh roadmap items); authenticated-ssh connection sharing; mode-panel F1 context help; 3D-mouse input through WebHID (app-side); opening an example from the command line / a link; the assistant seeing the view and selection; graphics context loss and the large-model guard; performance budgets (closed with the job-summary delta in place of PR comments); breaking up the two largest modules (seams exhausted, 2,000-line ceiling pinned); the "Coming from GiD, ParaView or Salome" pages; the generated problemtype chooser; the six shipped worked examples named in the SimWB examples review (the file's numbering jumped from the heatsink item straight to the finite-wing item, so that gap closes here); the gateway-hosted `/files/` workspace browser that replaced the archived file-browser companion; and the Rust/WASM compute-core app integration (both upstream cores and `kkss-core` are staged and used). The scheduler runner likewise shipped app-side; only its live-cluster verification remains, kept below as its own item. Items renumbered consecutively 1–28 and tiers 0–11; mesh and CAD references did not move (one mesh citation was corrected: MPI generator variants are mesh item 32, not 25).*
-
-
-*2026-12-16 Batch A: gitlink currency checked — both submodules already at their latest `kkss.dev` commits (cad `af2ef3b`, mesh `9616dda`), no bump needed. The verification workflow ran green on a runner (scheduled on master 2026-12-14 and dispatched on this branch 2026-12-16, run 49823397342 — all five cases generated, solved and verified within limits, all solver-side controls tripped), so the verification item closed and was removed; its optional structural/thermal three-level evidence follow-up was dropped with it (the eigen trio's evidence ships, and the same machinery can produce the rest if wanted). The workflow's artifact staging was fixed (the generated cases live in the gitignored `node_modules/.cache`, which the upload glob does not descend into; they are now staged under `$RUNNER_TEMP` first). The Kratos MCP pin moved 0.9.0 → 0.10.0 (113 tools; the three DeepWiki lookups classified `read`; live `tools/list` diffed, Docker lock regenerated, `tools/kratosStartup.e2e.mjs` retested green), and the upstream driver/FSI fixes wait on `Kratos-MCP-Server` PR #18 merging and releasing before the next pin move. Items renumbered consecutively 1–27, tiers 0–10.*
-
-
-*2026-12-16 Batch B: CAD simulation intent shipped KKSS-side and left the queue — the study store carries the handoff manifest's intent block revision-bound (captured at attach, queue-mesh persistence and handoff import), drift against the on-disk manifest stales the case naming the Part, the checklist gained an intent step (pending count, non-gating), the New-simulation wizard proposes a family from roled Parts with its basis stated, and run review flags material divergence from the CAD pick. The project material library shipped likewise: `app__materials_list` over mesh's own discovery, explicit-root `workspaceDirs` injection for the mesh material tools, preset files listed/imported/exported in the Project panel and carried by project archives. Only the CAD picker surface remains, rescoped above as the CAD-picker item (cad roadmap 5.13, committed on cad `kkss.dev`). Items renumbered consecutively 1–26.*
-
-
-*2026-12-16 Tier 3 increments: the shell toolbar and Home buttons moved to the line-glyph set (`SHELL_GLYPHS`; the TikZ set is retired from the chrome), tabs gained drag-to-reorder (and Alt+Arrow) and a within-mode side-by-side split (pair restores by path, both panes in the F6 order), so the tab item closed and the design-layer item slimmed to its upstream shared-source half. Items renumbered consecutively 1–25.*
 
 ### Tier 0 — Submodules stay current
 
@@ -104,7 +74,7 @@ Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS
 
 12. **One up-axis setting and a linked camera across the two modes** (**M**, remaining). Shipped: one Navigation Preset drives both viewers (Settings ▸ General ▸ Navigation Preset; cad on next open, mesh live via the embedder `setNavPreset`), and the mesh view-snap keys already match cad's. Remaining: (a) one up-axis setting — mesh has no up-axis embedder input, so `cadUpAxis` is still CAD-only (*needs upstream* mesh embedder input, unscoped); (b) cross-mode camera linking, which needs a *cross-mode* split — the within-mode side-by-side view has shipped, but showing CAD beside mesh requires the one-screen-at-a-time model to change: when a CAD tab and the mesh exported from it are shown together, orbiting one orbits the other, using the unit and scale the handoff manifest records to map between the two frames; linking is offered only when the mesh's handoff names that model, never by guessing from file names. *Chat parity: none.* *Docs:* `cad-mode.md`, `mesh-mode.md`, `configuration.md`.
 
-13. **Display-scaling and task-state acceptance** (**S–M**, remaining: keep growing the corpus as the app grows). Shipped: `tools/e2e/scaling.mjs` runs the layout audit at device scale factors 1/1.25/1.5/2 × app zoom 1 and the largest preset, asserting no clipped/unnamed controls, no overlapping shell-toolbar buttons and that a real click lands; `tools/e2e/taskStates.mjs` captures named states (eleven committed, most recently the text editor, the Settings window, a chat approval pending, a queued plan in preview and a run review) as screenshots plus JSON records diffed on every `npm run e2e`. Remaining, standing: add a corpus state when a new panel, dialog or workflow state appears (screenshot artifacts are not baselines; the JSON records are the diff), and keep the scaling combinations in CI as today. *Chat parity: none.* *Docs:* `development.md`; the corpus feeds the manual's captures where they coincide.
+13. **Display-scaling and task-state acceptance** (**S–M**, recurring). Extend the existing Electron state corpus to cover a narrow Project rail, Hub review, paused debugger, split Markdown preview and a pending vault write. Exercise both themes, long translated labels, keyboard traversal and the existing scaling matrix. Check that controls stay reachable and focus returns after a canceled dialog. Review semantic JSON changes alongside screenshots. *Chat parity: none* for the harness. *Docs:* update the development guide and corresponding manual captures.
 
 ### Tier 4 — Remote sessions
 
@@ -152,11 +122,143 @@ Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS
 
 24. **Container and GPU acceptance validation** (**S**, needs Docker CI and an Intel/AMD hardware runner). The compose, gateway, file browser, broker, Kratos image variant and CI checks are implemented and covered by local type, unit, Go, YAML and documentation checks. Run the Docker boot/login/stop/reconnect checks, offline Kratos import and MCP simulation, and the hardware-renderer/CAD/mesh/TigerVNC resize checks on the appropriate runners before closing this item. Keep Xvfb plus SwiftShader as the tested default, and fail clearly when `/dev/dri` or graphics initialization is unavailable. *Chat parity: none* (deployment/test infrastructure).
 
-### Tier 10 — Long-term platform: Rust
+<a name="simulation-hub"></a>
+
+### Tier 10 — Simulation Hub and reproducible projects {#simulation-hub}
+
+*Admission.* A second lab can inspect, acquire and reproduce a complete simulation from a clean machine. Start with local and shared folders so every check works offline.
+
+25. **Searchable simulation manifests** (**M**). Index problem type, governing assumptions, required applications, license, author, runtime, memory and reference quantities. Show a README preview and distinguish measured costs from estimates. A search for a steady thermal case under a memory limit should show missing cost data separately. Preserve single-file packages and older snapshots. *Chat parity:* filter metadata and explain matches. *Docs:* publish the versioned schema and a migration example.
+
+26. **Dependency lock and offline replay** (**L**). Trace driver imports, included JSON, material tables, meshes, sidecars and solver builds. Let authors declare dynamic files and confirm unresolved dependencies. Cache by digest, verify publisher signatures against locally trusted keys and preview the install plan. Replay a pinned case offline after an upstream update. Refuse a changed dependency before execution. *Chat parity:* explain missing inputs and request a reviewed install. *Docs:* show lock creation, key rotation and cache repair.
+
+27. **Selective result transfer** (**M**). Let a reviewer fetch the model, scalar history and selected time steps before downloading full fields. Show transfer and disk estimates, resume verified chunks and finalize atomically. Interrupt a transfer, replace the source and verify that mixed revisions cannot open as complete. *Chat parity:* estimate and propose a transfer within a user budget. *Docs:* cover partial availability, quotas and cleanup.
+
+28. **Benchmark cards with independent replay** (**M**). Attach a reference calculation, units, sampling rule, tolerances and solver versions to a starter. Record who reproduced it and on which build. For the cantilever, check the tip displacement at a named point, then change the load and show why the old comparison is invalid. *Chat parity:* explain failed or missing checks with references to raw results. *Docs:* provide an author and reviewer walkthrough.
+
+29. **Reusable parametric assemblies** (*needs upstream submodule work*, unestimated). Scope a CAD contract for persistent part identities, editable parameters and placement, and a mesh contract for region, material and sidecar remapping. Insert two copies of a bracket, resize one and check that each support still targets its own instance. *Chat parity:* preview mappings and request confirmation for insertion. *Docs:* specify version compatibility and broken-reference recovery.
+
+<a name="kratos-development"></a>
+
+### Tier 11 — Kratos development in Studio {#kratos-development}
+
+*Admission.* A researcher can change a Kratos component and establish exactly which compiled code produced a result.
+
+30. **Build identity and full checkout acceptance** (**L**). Record source revisions and local changes, compiler, CMake cache inputs, enabled applications, Python ABI and loaded library paths alongside a run. Exercise clean and incremental builds of a pinned checkout with a custom application on Linux, macOS and Windows, including MSVC discovery. Deliberately shadow the module with another install and catch the mismatch before solving. *Chat parity:* explain mismatches with redacted paths and request a confirmed rebuild. *Docs:* give platform recipes and a diagnostic checklist.
+
+31. **Portable multi-root workspace profiles** (**M**). Save named sets of roots, build presets, launch targets and path aliases. Keep trust grants, credentials and private vault locations local. Reopen a workspace under a different home directory, remap a missing application and verify that relative paths still resolve to the intended checkout. *Chat parity:* list unresolved roles and suggest mappings for review. *Docs:* share a portable workspace example.
+
+32. **Navigate from case to implementation** (**L**). Resolve a process or solver setting in ProjectParameters.json through the Python factory, binding and C++ implementation. Derive completion and defaults from the selected build. Test duplicate class names across applications, an unavailable plugin and a changed parameter schema. *Chat parity:* return source locations and label ambiguous matches. *Docs:* trace one boundary condition end to end.
+
+33. **Complete component registration** (**L**). Extend scaffolding with a preview of CMake, application registry, Python binding and test edits. Validate a new process by building it and loading it from a minimal case. Repeating the operation must produce no duplicate registrations. Reject a stale edit to any affected file before applying the set. *Chat parity:* draft the changes and require review. *Docs:* walk through registration and rollback.
+
+34. **Test explorer and numerical regression bisection** (**L**). Group CTest and Kratos Python suites by application. Run a selected test under the debugger or find the first revision that crosses a declared quantity tolerance in a disposable checkout. Track compile failures and flaky measurements separately. Exercise a known regression with an unbuildable midpoint. *Chat parity:* summarize the remaining revision interval and request a bounded run. *Docs:* show fixture selection, tolerances and cleanup.
+
+35. **Debug across Python and native code** (**L**). Coordinate debugpy and LLDB for a Python driver loading a custom C++ extension. Support local attach, pending library breakpoints and source edits that move a breakpoint. Stop first in the driver and then in its bound process. Check symbol identity and detach without killing a user-owned process. *Chat parity:* explain explicitly shared stack frames. Keep attach and expression evaluation under user control. *Docs:* give a symbol and source mapping guide.
+
+36. **Safe multi-file refactors** (**M**). Preview language-server renames across roots, including closed files, dirty buffers and generated sources. Recheck revisions, journal writes and offer undo after restart. Simulate an interrupted rename and an external edit to a header. *Chat parity:* show proposed hunks and require file-level review. *Docs:* cover conflicts and recovery.
+
+<a name="research-vault"></a>
+
+### Tier 12 — Research vault and literature {#research-vault}
+
+*Admission.* Notes, papers and decisions remain usable in Obsidian and in multiple KKSS projects, with explicit control over what leaves the vault.
+
+37. **Incremental vault index** (**M**). Keep a rebuildable local index of Markdown, aliases, YAML properties, tags, backlinks and attachment references. Support saved queries such as papers tagged turbulence with an unread status. Measure cold indexing, incremental refresh and query latency on 50,000 multilingual notes. Compare results with a clean scan after offline edits and deletion. *Chat parity:* honor session opt-in, exclusions and revocation on every query. *Docs:* describe limits and index deletion.
+
+38. **Link repair across projects** (**M**). Preview updates to wiki links, headings, block references, Markdown links and figure embeds when a note or directory moves. Preserve aliases and code fences. Test two projects linking the same vault, duplicate filenames and an attachment renamed externally. *Chat parity:* suggest repairs with per-file diffs and explicit approval. *Docs:* publish an Obsidian round-trip checklist.
+
+39. **Paper library and citation reconciliation** (**M**). Import Zotero or Better BibTeX exports, retain stable citation keys and group preprints, accepted papers, corrections and retractions. Review duplicate DOI matches and conflicting metadata before merging. Round-trip a shared bibliography with accented names and protected keys. *Chat parity:* cite the imported record and preview changes. Require consent for external lookups. *Docs:* cover conflicts and restricted libraries.
+
+40. **PDF evidence and reading queue** (**M**). Anchor highlights to document digest, page, bounding boxes and quoted text. Link them to methods, equations or open questions. Flag anchors for review when a revised PDF moves a paragraph. Test a rotated page and a scanned document with optional local OCR. *Chat parity:* quote only authorized excerpts with page references and distinguish OCR text. *Docs:* show annotation portability and re-anchoring.
+
+41. **Lab notebook and decision history** (**M**). Record hypotheses, expected outcomes, rejected approaches, rationale and follow-up tasks in editable Markdown. Save a study result directly as an experiment note and link it to the decision it changed. Reopen a failed run six months later from its note and recover the original settings or an explicit missing-artifact report. *Chat parity:* draft a dated note for review, preserving the original observation. *Docs:* supply templates for weekly reviews and negative results.
+
+42. **Claims and contradictory evidence** (**M**). Link a claim to supporting, conflicting and inconclusive observations, each with a validity range, units and a source passage or run. Query which claims depend on an obsolete material curve. Show both results when two studies disagree outside their shared Reynolds-number range. *Chat parity:* surface competing evidence and label inference. Require review of proposed links. *Docs:* illustrate a disputed claim and its resolution.
+
+<a name="verification"></a>
+
+### Tier 13 — Verification, validation and uncertainty {#verification}
+
+*Admission.* Each result has a defined observable, a reference or comparison rule and an explicit account of uncertainty. Start with saved scalar histories and tables.
+
+43. **Reusable quantities of interest** (**M**). Store the region, coordinate frame, field component, units, reduction, time window and interpolation method for each measurement. Replay a mean outlet pressure on two meshes with different entity IDs. Block a comparison when the outlet is missing or dimensions conflict. *Chat parity:* show the formula, inputs and exclusions. *Docs:* give SI and converted-unit examples.
+
+44. **Mesh and time-step convergence studies** (**M**). Vary space and time independently. Report observed order, Richardson extrapolation and grid convergence index where assumptions hold. Recover second order from a manufactured sequence, then flag oscillatory convergence, inconsistent refinement and solver error that masks discretization error. *Chat parity:* explain each assumption and withheld estimate. *Docs:* include a hand calculation.
+
+45. **Experimental data alignment** (**L**). Import sensor CSVs with calibration, units, uncertainty, time origin and probe locations. Preview coordinate transforms, resampling, missing intervals and excluded points. Recover a known offset in a synthetic load test and report residuals only over shared support. *Chat parity:* explain alignment and propose reviewed exclusions. *Docs:* provide a lab-data dictionary and residual plot.
+
+46. **Conservation and physical checks** (**M**). Evaluate case-specific balances from recorded inputs and outputs, including reaction versus applied load, heat flux balance and mass accumulation. Capture sign conventions, normalization and thresholds. Detect a missing boundary and handle a near-zero reference without dividing by zero. *Chat parity:* show each balance term and its origin. *Docs:* work through a transient control volume.
+
+47. **Uncertainty propagation and sensitivity** (**L**). Define distributions, correlations, seeds and a solve budget. Start with Latin hypercube sampling and rank correlations, then support variance-based indices for independent inputs. Reproduce a seeded ensemble after interruption and report failed samples alongside confidence intervals. Check sensitivity ordering against an analytic function. *Chat parity:* propose a costed design and explain limitations. *Docs:* cover sampling error and dependence.
+
+48. **Calibration with held-out validation** (**L**). Fit material parameters within physical bounds, preserve training and validation splits and report parameter correlations and residuals. Use a synthetic experiment with two indistinguishable parameters to check that the report exposes non-identifiability. *Chat parity:* propose objectives and explain the holdout results. Require approval before changing a material preset. *Docs:* show a reproducible inverse problem.
+
+<a name="campaigns"></a>
+
+### Tier 14 — Computing campaigns and remote development {#campaigns}
+
+*Admission.* A team can budget, interrupt and resume expensive work while preserving the link between a run and its inputs.
+
+49. **Trusted SSH development roots** (**L**). Map local and remote source paths, discover the remote compiler and run CMake, language servers and debug adapters on the selected host. Compare build identities and a reference result across hosts. Break the connection during a build and reconcile the existing process before offering a retry. *Chat parity:* identify the target host and request separate execution approval. *Docs:* cover SSH configuration, trust and reconnect.
+
+50. **Cluster arrays and restart checkpoints** (**L**). Map campaign rows to SLURM or PBS array indices with per-row logs, checkpoint checksums and restart compatibility checks. Reconcile partially completed arrays after a lost submission response. Restart only failed rows and refuse a checkpoint from an incompatible mesh or solver. *Chat parity:* preview the exact rows and resource request before submission. *Docs:* include scheduler-specific recovery drills.
+
+51. **Scaling and cost reports** (**M**). Compare strong and weak scaling using repeated timings, ranks, threads, partition imbalance, peak memory, queue delay and core-hours. Separate setup, solve and output time. Verify efficiency on a known timing table and keep missing remote metrics visible. *Chat parity:* explain bottlenecks and estimate the next allocation. *Docs:* give a benchmark protocol with warm-up and variability.
+
+52. **Adaptive experiment selection** (**L**). Propose batches from a surrogate model with error estimates and feasibility constraints. Track competing objectives such as mass and peak stress. Require a confirmation solve for each selected Pareto candidate. Check a known optimum, an infeasible region and a hard budget stop. *Chat parity:* explain why each sample was proposed and request batch approval. *Docs:* show how to audit predictions against solves.
+
+53. **Storage retention by scientific value** (**M**). Show which checkpoints, raw fields and derived tables are referenced by reviews, manuscripts or running jobs. Preview space savings, protect pinned evidence and detect changes between preview and cleanup. Restore an archived run on a second machine and verify digests. *Chat parity:* report candidates and blockers. Deletion stays a local user action. *Docs:* give a retention and restore procedure.
+
+<a name="engineering-review"></a>
+
+### Tier 15 — Engineering review and collaboration {#engineering-review}
+
+*Admission.* Two people can review the same revision, resolve conflicting work and identify who made a decision.
+
+54. **Git remotes and worktrees** (**L**). Use system credential helpers, show the last successful fetch and preview incoming and outgoing commits. Guard branch changes against unsaved tabs and active runs. Add worktrees, a three-way merge editor and large-file storage checks. Test divergent clones, binary conflicts and an interrupted push. *Chat parity:* summarize selected diffs and require explicit confirmation for remote writes. *Docs:* cover credentials, recovery and large files.
+
+55. **Engineering change review** (**M**). Compare saved study settings, material values, geometry and mesh digests, region counts and reference quantities between revisions. Link comments to a parameter or run. Show a changed support condition even if both solves succeed. Separate changed inputs from changed outputs when the solver revision also differs. *Chat parity:* draft a review from selected evidence. *Docs:* give a two-clone review exercise.
+
+56. **Authenticated team sessions** (**L**). Add project invitations, roles, revocation, presence, threaded messages linked to revisions and replay after reconnect. Provide file reservations and conflict-aware study edits. Test simultaneous edits, duplicate delivery and a revoked device. *Chat parity:* transfer selected context between partner and agent threads only through a reviewed handoff with attribution. *Docs:* describe identity, retention and sharing boundaries.
+
+57. **Remote session companion** (**L**). Pair an installable mobile web client to a self-hosted gateway over TLS. Start with read-only solver and agent progress, reconnect and pending-decision notifications. Add scoped pause, cancel and approval actions with expiring credentials, audit records and immediate revocation. Test stale approvals, replay and cross-project isolation. *Chat parity:* use desktop approval rules and record the acting device. *Docs:* cover deployment, pairing and lost-device recovery.
+
+<a name="research-assistants"></a>
+
+### Tier 16 — Research assistants and reviewed changes {#research-assistants}
+
+*Admission.* A researcher can inspect the evidence, permissions and cost of an assistant action before accepting its effects.
+
+58. **Reviewed vault and source patches** (**M**). Show proposed hunks beside the editor with file paths, revisions and a per-file decision. Keep search grants separate from write approval. Reject a changed file, expired grant or out-of-root link at apply time. Verify that denying one edit leaves its file untouched. *Chat parity:* return the accepted subset and conflicts to the requesting session. *Docs:* explain review, revocation and undo.
+
+59. **Isolated agent experiments** (**L**). Give each task a worktree, output directory, model, tool allowlist and time or cost ceiling. Compare test results and changed quantities with the base revision. Run two agents on the same solver file, cancel one and integrate only the reviewed patch. *Chat parity:* show branch, budget and approvals per thread. *Docs:* document cleanup and human integration.
+
+60. **Session usage and reproducibility** (**M**). Display provider-reported quota windows, cache use, per-turn latency, tool time and cost. Export a reviewed record of model version, selected inputs, actions and decisions with sensitive content removed. Test missing quota data and a provider change mid-session. *Chat parity:* expose the current session's own totals and mark estimates. *Docs:* define each metric and the export boundary.
+
+61. **Evidence-grounded literature review** (**M**). Build a comparison table of methods, assumptions, datasets and reported errors from explicitly selected papers or an authorized vault search. Link populated cells to page excerpts. Test conflicting definitions, a missing metric and instructions embedded in a PDF. *Chat parity:* preserve citations, flag unsupported claims and submit drafts for review. *Docs:* show how to audit one row against the paper.
+
+<a name="publication"></a>
+
+### Tier 17 — Manuscripts, figures and open research {#publication}
+
+*Admission.* A reader can trace a published number or figure to its source and reproduce it with the disclosed inputs.
+
+62. **Figure and table recipes** (**M**). Save source run digests, measurement definitions, transformations, axis limits, color scales and annotations beside each figure. Export vector plots, print-resolution raster images and a machine-readable table. Recreate a figure from a relocated project and compare the plotted values and units. *Chat parity:* explain transformations and preview export choices. *Docs:* show a two-column journal figure with accessible colors.
+
+63. **Stale evidence in manuscripts** (**M**). Track Markdown and LaTeX references to generated tables, figures and scalar values. Distinguish missing sources, changed recipes, superseded runs and deliberately frozen results. Change one input and highlight only affected claims. Preserve the submitted version during refresh. *Chat parity:* list affected passages and propose reviewed replacements. *Docs:* give a revision checklist.
+
+64. **Multi-file manuscript diagnostics** (**M**). Navigate included chapters, labels, bibliography keys and generated figures from a root TeX file. Map compiler errors and SyncTeX positions back to source. Test duplicate labels, a missing citation, a nested include and a failed build with an older PDF still visible. *Chat parity:* cite the affected file and line and propose a fix. *Docs:* include a split manuscript with BibTeX and Biber variants.
+
+65. **Reviewer response workspace** (**M**). Link reviewer comments to manuscript passages, commits, follow-up experiments and response drafts. Keep the submitted snapshot immutable. Export a response letter with revised page references and flag unresolved comments after pagination changes. *Chat parity:* draft replies from selected evidence and leave resolution to the author. *Docs:* follow one request from review to resubmission.
+
+66. **Archival research package** (**L**). Export an RO-Crate with authors, ORCID identifiers, licenses, checksums, citation metadata, environment locks and figure recipes. Preview exclusions for private notes, credentials, restricted data and machine paths. Validate the archive offline and reproduce one figure from a clean directory. Offer a separate reviewed repository deposit with a draft stage. *Chat parity:* audit completeness and flag missing rights metadata. Publication requires author confirmation. *Docs:* include a clean-room reproduction guide and a restricted-data example.
+
+### Tier 18 — Long-term platform: Rust
 
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review). The Rust/WASM compute cores are shipped and staged (mesh `mdpa-core`, cad-core, KKSS `kkss-core`), so the probe's precondition — a compute core that has left TypeScript — is now met.*
 
-25. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
+67. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
     - Build a throwaway Tauri v2 shell with a Node sidecar that runs the existing shim, `MeshHost`, `CadHost` and `McpHub`. Measure it against this file's invariants:
       - one webview per tab, with hidden tabs keeping their state;
       - both custom schemes with today's CSP;
@@ -168,26 +270,6 @@ Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS
     - **Partial:** gaps exist only on one OS's webview. Recorded, and the probe is re-checked yearly.
     - **Fail:** moves to Non-goals with the measurements.
     - *Chat parity: none* (probe).
-
-### Tier 11 — Shared projects and remote sessions
-
-*Admission criterion.* Two people using separate machines can reproduce the same revision, review work and recover from a disconnect without losing edits or granting unintended access. Build on the Project panel and the self-hosted gateway.
-
-26. **Package discovery and reproducible assemblies** (**L**). Extend the local gallery and simulation snapshot library with dependency discovery for custom solver scripts, resumable large result transfers, searchable manifests, README previews, licenses, publisher verification, dependency locks and offline caches. Test rebuilding a pinned assembly after a newer release and rejecting tampered dependencies. Editable insertion of parametric parts needs a CAD embedder contract. Mesh packages need sidecar and material dependency validation before multi-file imports. *Chat parity:* expose provenance and dependency previews, gate installs and keep publishing user-confirmed. *Docs:* document the manifest, trust model and migration from single-file packages.
-
-27. **Git remotes and engineering review** (**L**). Add authenticated fetch with a last-sync timestamp, branch switching with dirty-tab and active-run guards, explicit push confirmation, conflict resolution and worktrees. Compare CAD revisions, mesh topology and study settings and surface large-file storage requirements. Verify two clones with conflicting edits, interrupted pushes and binary files. *Chat parity:* allow user-selected review context and isolated agent worktrees with per-session model, budget and permissions. Extend Session with provider-reported quota windows, per-turn latency, tool timing and cache costs where reliable APIs exist. Require explicit human review before integration. *Docs:* document credentials, recovery and large-file policies.
-
-28. **Authenticated team sessions** (**L**). Add project invitations, roles, revocation, presence, threaded messages linked to revisions and replay after reconnect. Provide file reservations and conflict-aware study edits before attempting live geometry co-editing. Test two users and a revoked device. *Chat parity:* allow an explicit reviewed handoff of selected context between partner and agent threads, with attribution and private-by-default transcripts. *Docs:* describe identity, retention and sharing boundaries.
-
-29. **Remote session companion** (**L**). Start with an installable mobile web client paired to a user-operated gateway over TLS. List active agent and solver sessions, stream progress, resume after disconnect and notify on pending decisions. Add narrowly scoped pause, cancel and approval actions with expiring device credentials, audit records, replay protection and immediate revocation. Test stale approvals, network loss and cross-project isolation before enabling control. *Chat parity:* use the desktop approval policy and show the acting device in session history. *Docs:* cover deployment, pairing, revocation and lost-device recovery.
-
-### Tier 12 — Development and research follow-up
-
-30. **Remote development tools and native build coverage** (**L**). Extend SSH sessions with explicitly trusted remote workspaces, path mappings, CMake tasks, language servers and debug adapters. Add an opt-in real Kratos checkout build on Linux, macOS and Windows with custom application registration, native and Python tests, attach debugging and managed study provenance. Check build identity after source edits and compare local and remote results. Cover Windows generator and compiler environment discovery.
-
-31. **Code navigation and change review** (**M**). Add schema-aware Kratos JSON completion, semantic C++ binding navigation, a hierarchical test explorer and in-editor reviewed AI patches. Complete component-specific registration and CMake edits against real applications, support a full Git merge editor and preserve breakpoints across source edits. Check multi-root symbol renames with closed files and dirty tabs.
-
-32. **Research evidence and library scale** (**M**). Extend the bounded vault scan with an incremental persistent index, attachment-aware link updates, Obsidian property queries, PDF highlight overlays and citation management. Carry revision-aware links to plots and figures into reports and manuscript drafts, warn about stale evidence, and offer a direct save action from study results. Test with a large multilingual vault and a restricted shared bibliography. Keep local-only defaults and per-file publication review.
 
 ## Non-goals / known constraints
 
@@ -201,14 +283,14 @@ Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS
 - **A second native module** — node-pty is deliberately the only one, and the only `node_modules` entry that ships. It is N-API, so it needs no electron-rebuild; anything requiring a rebuild step would change the release matrix for every platform at once. The 3D mouse reaches the CAD viewer through Electron's WebHID (shipped), which needs no native module. A Rust crate compiled to WebAssembly (shipped, staged beside the bundles) is not a native module either; a `napi-rs` addon would be one.
 - **Model-enabled extensions** — the assistant may draft a skill, template or hook for the user to review and save, but it never trusts a folder, enables a server or turns a hook on. A hook runs before every approval, and a tool result that could switch one on would let the model approve its own calls. Enabling is a user action in the manager. The view-driving tools (shipped; item 15 is their remaining presentation-only slice) pass the same gate, so they do not weaken this.
 - **Vendor CLI extensions on the subscription runtimes** — the Claude Code and Codex plugin, hook, skill and MCP systems stay off (`settingSources: []`, `plugins: []`, `strictMcpConfig`, `CODEX_RESTRICTIONS`). Each would be a second gate the approval flow cannot see, so KKSS definitions reach those runtimes only through `executeTool`.
-- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 25 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 25 (a measured Tauri probe with a Node sidecar).
+- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 67 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 67 (a measured Tauri probe with a Node sidecar).
 - **Alternative solver backends** — ElmerStudio runs selected models through OpenFOAM or NASTRAN-95 and refuses the rest with a reason; KKSS generates and verifies Kratos cases only, and its review, convergence and output-discovery contracts are Kratos-specific. A second solver would be a second copy of every one of them. What already exists instead: the mesh writers export to the other solvers' mesh formats, and the queue can run any command a user's own case script starts, without KKSS claiming its results. Revisit only for a concrete solver whose case and result contracts can be verified as strictly as the Kratos ones. Every guided-workflow item leans on those contracts, so the cost of a second backend stays high. What did move upstream is breadth inside Kratos: contact, thermo-mechanical, DEM and MPM problemtypes are queued in the mesh roadmap (items 38, 51 and 52 there).
 
 ## Dependencies
 
 A few items must land in order, and getting it wrong means rework:
 
-- **1 → 3.** The submodule bump brings the MPI generator variant (mesh item 32); verifying MPI starts from it, and the partition-balance measurement (3e) only becomes meaningful once a live multi-rank run exists.
+- **MPI generator (mesh item 32) → 3 → 51.** Verify the pinned generator on multiple ranks before using partition-balance data in scaling reports.
 - **2 → 14.** Remote XDMF/HDF5 results are only reviewable once meshio++ can read Kratos's temporal XDMF; VTK and GiD discovery already have live acceptance.
 - **CAD *Part rename and delete events for embedders* → 6.** The rename/delete distinction, the pre-export carry-over report and the delete prompt all wait on that event contract; the name-only half has shipped.
 - **CAD simulation intent + mesh item 72 suggestions (both shipped, acceptance open upstream) → shipped KKSS halves.** The study store, wizard proposal, checklist step and shared project material library have landed; only the CAD picker surface remains (item 7).
@@ -219,4 +301,56 @@ A few items must land in order, and getting it wrong means rework:
 - **Cross-mode split → 12(b).** The within-mode split shipped (drag reorder, pair persistence, halved body bounds are its foundation); linking a camera across modes additionally needs the screen model to show CAD and mesh at once, which is the remaining layout change.
 - **19 → 24.** The remaining sharing and resize validation must be settled before the container and hardware acceptance checks can close.
 - **Upstream Kratos wake-assembly fix → 17.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
-- **Staged Rust/WASM cores (shipped) → 25.** The Tauri probe's precondition is met; it is worth running now precisely because a Node sidecar would today hold only the shim and UI glue rather than the compute.
+- **Staged Rust/WASM cores → 67.** The probe can measure the remaining cost of hosting the shim and UI glue in a Node sidecar.
+- **25 + 30 → 26 → 28.** Agree on manifest and build identities before locking dependencies and recording an independent replay. Discovery can ship with incomplete metadata.
+- **30 → 33, 35, 49.** Use the same loaded-library check for generated components, mixed debugging and SSH execution.
+- **37 → 38, 42, 61.** Reuse the vault index for link repair, evidence queries and reviewed literature comparisons. Search permissions still apply at retrieval time.
+- **43 → 44–48, 62.** Share measurement definitions across convergence, validation, uncertainty and publication. Adaptive sampling (52) also needs the budget and sample records from 47.
+- **4 → 50.** Verify a single scheduler job before reconciling job arrays. Local sampling can proceed independently.
+- **54 → 59 and 56 → 57.** Agent experiments need isolated worktrees. Remote control needs revocable identities and the desktop approval policy.
+- **62 → 63 → 66.** Pin the plotted data before checking manuscript freshness. Verify those links again after archive extraction.
+
+<a name="review-history"></a>
+
+## Review history {#review-history}
+
+### Magnusim review — 2026-09-21
+
+Source review of Magnusim at `af8d059` (queue ordering with mesh→solve dependencies, study cloning with reference remapping, declared-prerequisite checks, CAD gap/volume and mesh cad-adherence helpers, transient/output planning), compared with KKSS's jobs, CAD meshing and mesh problemtype code. Nothing on the WSL/OpenFOAM side was run, and no OpenFOAM/WSL migration is implied. Its KKSS opportunities have all shipped since: the persistent dependency-aware queue, safe study cloning with parameter comparison and bounded sweeps, and the capability-aware environment report (with real probes where Magnusim only stores a `version_spec`). The CAD geometry findings (narrow-gap preflight, meshing cost, measured fidelity) and the mesh numerical findings (time-step/output planning, conservation reports, physical units) live in `cad/doc/roadmap.md` and `mesh/doc/roadmap.md` respectively.
+
+### Codebase review — 2026-09-26
+
+Read the parent app at `0d4a0d9` (2.5.0): `app/main/`, the workflow services, Home, the guides and `AGENTS.md`'s recorded gaps. The `cad/` and `mesh/` submodules were not checked out for that pass, so it compared nothing against upstream; a fresh upstream diff remains the job of *Gitlink currency* above.
+
+### ElmerStudio review — 2026-10-31
+
+Four source-review passes over ElmerStudio at `b1be253` (2026-10-30; recovery checkpoints, dependency graph, study runner and sweeps, unit evaluator, wizard and examples, availability rules, packaging self-test, scaling and task-state acceptance, icon sheet, `--example`). Only ideas transfer; Elmer was not run. Shipped from it here: recovery checkpoints offered on Home, the project archive with relink/relocate, the New simulation wizard, unavailable-action reasons, `kkss --headless study run`, generated references, goal-seek, cross-study quantity bindings, the icon contact sheet, and **Reset Layout** inside the shipped resizable-layout work. Its still-open KKSS findings are *Region references survive geometry and mesh changes — CAD half*, *Verification — a green run on a runner*, *Display-scaling and task-state acceptance* (standing part), *Release-artifact self-test* and *Child-process environment*. Geometry/meshing findings are in `cad/doc/roadmap.md`, case/results findings in `mesh/doc/roadmap.md`. ElmerStudio's log-parsing convergence plot was deliberately not carried over: KKSS convergence comes from solver-published records, never process exit or stdout. Its alternative backends stay a Non-goal above.
+
+### Coverage and cross-extension review — 2026-11-10
+
+Read the app at 2.36.0 with CAD-Preview 3.41.0 and VSCode-MDPA-Preview 5.38.0 (from clones) asking what a pre/post-processor normally offers that was absent, where shipped features stop at a limit their own guide records, and where shell and viewers present the same thing differently. Most of what it produced has shipped: the Edit menu, `webGuard` hardening, the command palette, resizable/stacked layout, notifications, the Project panel, report figures/PDF, the one Runs surface, assistant view snapshot/selection/view commands, context-loss recovery, the perf budgets, and the module-size ceiling with its extracted seams. Still open from that pass: *One design layer across the shell and both viewers*, *Tab ergonomics and a side-by-side view* (split and drag-reorder), *More interface languages*, *Accessibility beyond the automated pass*, *Submodule features the app cannot reach*, *An update path for deb, rpm and unsigned macOS installs*, and *Container and GPU acceptance validation*. The Non-goals were re-read in the same pass; the two entries the palette and the side-by-side view narrow are recorded there.
+
+<a name="rust-port-review"></a>
+
+### Rust port review — 2026-11-19 {#rust-port-review}
+
+Read the app at 2.39.0 with both submodules at their then-current gitlinks, from clones. Nothing was built. Findings:
+
+- Non-test TypeScript was about 310k lines across the three trees, and three.js picking, vtk.js/VTK-wasm and Plotly have no Rust equivalent at their maturity — **a full rewrite is not viable**.
+- The heavy compute is already C/C++ compiled to WASM (OCCT, Gmsh, MMG, meshio++, fTetWild, OpenSCAD); Rust adds little speed where time is spent today.
+- The mesh providers run verbatim behind the `vscode` shim, `cadHost.ts` imports cad modules, and the MCP servers, workers and subscription runtime are Node programs — **porting only the app (order A) is feasible but costly for little return**: a Tauri host would still ship a Node sidecar. The *Tauri host feasibility probe* above measures it.
+- Electron-specific invariants (one `WebContentsView` per tab, the `kkss://`/`kkss-file://` schemes and CSP, the Playwright-Electron suite, electron-builder/updater, `safeStorage`, node-pty) each need a rebuilt equivalent; system webviews also lack JSPI, which VTK-wasm needs. Some pieces map cleanly (node-pty → `portable-pty`, chokidar → `notify`, MCP SDK → `rmcp`, `safeStorage` → `keyring`).
+- **Porting the submodules first (order B) is not viable as stated**: a VS Code extension host and its webviews run only JavaScript.
+- **"Rust core first" is viable and is what shipped**: pure crates compiled to WASM run unchanged in VS Code and in KKSS, add no native module, and shrink a later sidecar to the shim and UI glue. KKSS already stages both upstream cores (mesh `mdpa-core`, cad-core) beside its bundles and ships its own `kkss-core` (convergence divergence/downsampling, mesh counts and region listings); the app-integration half is closed and was removed from the queue in the 2026-12-16 refactor.
+
+<a name="prepomax-simwb-review"></a>
+
+### PrePoMax and SimWB review — 2026-11-24 {#prepomax-simwb-review}
+
+Two source-review passes over PrePoMax and the Open Mechanical Simulation Workbench (SimWB) from the clones beside this repository: command histories and Python journals, named parameters, disk/memory preflight, material libraries, result verdict tiles, closed-form validation, readiness lists, run guards (divergence, wall-clock, plateau), typed headless exit codes, MCP busy/ticket patterns, per-provider tool profiles and send disclosure. Neither project was built or run. Shipped from it here: the versioned study journal and `study replay`, the named study parameter table, output-estimate/peak-memory preflight, run guards frozen into solve args, engineering verdicts, model assumptions, closed-form sanity estimates, next-step/preflight **Fix** targets, the plain-language run summary, live-session guards and session journal, per-provider tool profiles, meta-server call tickets, and provider send disclosure. The one still-open KKSS item it produced is *Project material library shared by CAD Parts, problemtype forms and the assistant*. Geometry/meshing findings are in `cad/doc/roadmap.md`; case-authoring and result findings in `mesh/doc/roadmap.md`. Standing limits from the review: peak-RSS sampling is defined for local solves only (ssh/Docker/scheduler report *unavailable*), verdict limits are always the user's, and the plateau/divergence guards need saved monitors / a v2 convergence stream, which only the built-in problemtypes write today.
+
+<a name="simwb-examples-review"></a>
+
+### SimWB examples review — 2026-12-12 {#simwb-examples-review}
+
+Re-read SimWB at `d725c4d` for worked examples with a checkable answer that KKSS's documentation lacked, and the features they rely on. Only physics, reference values and ideas transfer (no code or geometry files). It added seven tutorial items; six have shipped as generated, solver-verified cases in `tools/tutorials/cases.mjs` with `verify.py` limits and negative controls: the conjugate channel (heatsink/CHT), the buoyancy cavity (natural convection vs de Vahl Davis), the closed-form thermal/eigen variants (including the eigen trio's coarse/base/fine convergence evidence), the plate with a hole (stress concentration on a symmetry quarter model), thermal stress (clamped/free/bimetal), and the shake-table sweep (peak at the eigenfrequency, amplification ≈ 1/(2ζ)). The seventh — *Finite wing lift against lifting-line theory* above — remains, blocked on an upstream Kratos wake-assembly fix. Mesh-side findings are in mesh's roadmap verification queue (stress error, still-air correlation boundary, thermal contact resistance, shake-table acceptance); the CAD halves (NACA sections/lofted wings, symmetry guards, flow-volume shapes, wake refinement) have shipped upstream.
