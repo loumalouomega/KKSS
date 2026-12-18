@@ -52,6 +52,9 @@ export class TranscriptStore {
   /** Stores with a write queued or already made — the only ones flush() has
    *  anything to wait for. Flushing an untouched store would write it. */
   private readonly written = new Set<JsonStore>();
+  /** Deletions whose in-flight write still has to settle before a final
+   *  unlink; flush() waits on them so a removed conversation cannot linger. */
+  private readonly deletions = new Set<Promise<void>>();
 
   constructor(private readonly dir: string) {
     this.indexStore = new JsonStore(path.join(dir, "index.json"));
@@ -146,7 +149,7 @@ export class TranscriptStore {
     // take a slot, so the store settles at exactly MAX_CONVERSATIONS.
     const { index, evicted } = capConversations(this.list(), MAX_CONVERSATIONS - 1);
     if (evicted.length) {
-      for (const id of evicted) this.forget(id);
+      for (const id of evicted) void this.forget(id);
       this.writeIndex(index);
     }
     return newConversation(randomUUID(), Date.now());
@@ -202,10 +205,12 @@ export class TranscriptStore {
     if (parsed) this.persist(store, (s) => s.update(CONVERSATION_KEY, { ...parsed, title }));
   }
 
-  /** Deletes a conversation, file and row. */
-  remove(id: string): void {
-    this.forget(id);
+  /** Deletes a conversation, file and row. Resolves once any in-flight write
+   *  to the file has settled and the file is gone for good. */
+  remove(id: string): Promise<void> {
+    const cleanup = this.forget(id);
     this.dropRow(id);
+    return cleanup;
   }
 
   /** Flushes a conversation and drops it from memory. */
@@ -224,7 +229,10 @@ export class TranscriptStore {
       this.cancel(id);
       if (convo) this.save(convo);
     }
-    await Promise.all([...this.written].map((store) => store.flush().catch(() => undefined)));
+    await Promise.all([
+      ...[...this.written].map((store) => store.flush().catch(() => undefined)),
+      ...[...this.deletions],
+    ]);
   }
 
   /** Last-chance synchronous write for will-quit, which cannot await. */
@@ -248,16 +256,32 @@ export class TranscriptStore {
   }
 
   /** Removes the file, neutering any queued write first: JsonStore.flushSync()
-   *  latches its stopped flag permanently, so an in-flight save can no longer
-   *  land — and so cannot recreate the file we are about to unlink. */
-  private forget(id: string): void {
+   *  latches its stopped flag permanently, so a save that has not issued its
+   *  rename yet cannot recreate the file. A rename already handed to the
+   *  filesystem can still land after the synchronous unlink, so wait for the
+   *  store's chain to settle and remove the target again. */
+  private forget(id: string): Promise<void> {
     this.cancel(id);
     const store = this.stores.get(id);
     if (store) {
-      store.flushSync();
       this.stores.delete(id);
       this.written.delete(store);
+      store.flushSync();
     }
+    this.unlink(id);
+    if (!store) return Promise.resolve();
+    const task = store
+      .flush()
+      .catch(() => undefined)
+      .then(() => {
+        this.unlink(id);
+        this.deletions.delete(task);
+      });
+    this.deletions.add(task);
+    return task;
+  }
+
+  private unlink(id: string): void {
     try {
       fs.rmSync(this.file(id), { force: true });
     } catch {
