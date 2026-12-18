@@ -91,13 +91,18 @@ function renderMode(): void {
   btnCad.tabIndex = screen === "mesh" ? -1 : 0;
   btnMesh.tabIndex = screen === "mesh" ? 0 : -1;
   if (screen === "editor") {
-    fileTitle.textContent = editorTitle ?? t("Text editor");
+    const name = document.createElement("span");
+    name.className = "document-name";
+    name.textContent = editorTitle ?? t("Text editor");
+    fileTitle.title = name.textContent;
+    fileTitle.replaceChildren(name);
     if (editorTitle && editorDirty) fileTitle.append(dirtyDot());
     return;
   }
   // cad/mesh titles live in the tab-strip overlay now — this spacer stays
   // blank there.
-  fileTitle.textContent = "";
+  fileTitle.removeAttribute("title");
+  fileTitle.replaceChildren();
 }
 
 homeBtn.addEventListener("click", () => api.post({ type: "goHome" }));
@@ -146,7 +151,7 @@ api.onMessage((raw) => {
       }
       const text = document.createElement("span");
       text.className = "toast-text";
-      text.textContent = msg.text;
+      text.title = text.textContent = msg.text;
       el.appendChild(text);
       for (const label of msg.buttons ?? []) {
         const b = document.createElement("button");
@@ -169,8 +174,8 @@ api.onMessage((raw) => {
       if (msg.done) {
         el.remove();
       } else if (msg.text) {
-        const text = el.querySelector(".toast-text");
-        if (text) text.textContent = msg.text;
+        const text = el.querySelector<HTMLSpanElement>(".toast-text");
+        if (text) text.title = text.textContent = msg.text;
       }
       break;
     }

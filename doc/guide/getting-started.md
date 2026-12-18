@@ -26,9 +26,9 @@ Below the buttons, **Recent files** lists what you opened last — CAD models an
 
 ## The two modes
 
-The toolbar at the top of the window holds the mode toggle:
+The underline in the top toolbar marks the active mode. Focus the mode switch and use the left and right arrow keys to change modes. On smaller screens or when a progress message needs space, some buttons show only their icons. Hover for the command name or use Tab to reach the same controls.
 
-![The shell toolbar: mode toggle, Open button, and the current file](/screenshots/shell-toolbar.png)
+![The shell toolbar with Pre-Processing selected, Open highlighted and panel controls grouped together](/screenshots/shell-toolbar.png)
 
 - **🔷 Pre-Processing** — CAD geometry and model preparation ([details](/guide/cad-mode)). Opens STEP, IGES, BREP, STL, OBJ, PLY, glTF, and OpenSCAD `.csg`/`.scad` (a `.scad` needs a local `openscad` binary), plus the meshio++ bridge formats including Kratos CAD JSON (`.cad.json`) and libMesh (`.xda`/`.xdr`). **File ▸ New Blank Model…** starts an empty one instead; a clean closed mesh skin can even be turned back into exact geometry with the Mesh Health panel's **Fit to CAD…** ([walkthrough](/guide/tutorial-mesh-to-cad)).
 - **🔶 Post-Processing** — mesh inspection, modification, and result visualization ([details](/guide/mesh-mode)). Opens MDPA, VTK (legacy + XML), STL, OBJ, PLY, and 80 extended readable formats via meshio++ (Gmsh, Abaqus, Nastran, UNV, Medit (both `.mesh` and binary `.meshb`), Netgen, SU2, XDMF, Exodus, CGNS, MED, EnSight Gold, Triangle, plus STEP/IGES solid surfaces and glTF/GLB scenes, …). Result fields render as combinable contour/isosurface/quiver/deformed-shape modes, and an **Advanced** toolbar menu holds mesh-size and curvature/flow analysis, sphere glyphs for particle meshes, face normals for spotting inverted elements, and boundary-skin export.

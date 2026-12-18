@@ -10,15 +10,28 @@ body {
   user-select: none;
 }
 
+body {
+  display: flex;
+  align-items: center;
+  background: var(--vscode-editorGroupHeader-tabsBackground);
+  border-bottom: 1px solid var(--vscode-panel-border);
+  box-sizing: border-box;
+}
+
+/* Toast actions keep a separate allocation, even under interface scaling. */
+#toolbar-space {
+  height: 100%;
+  container-type: inline-size;
+  flex: 1;
+  min-width: 0;
+}
 #shell {
   display: flex;
   align-items: center;
-  gap: var(--ui-s-2);
-  height: 40px;
+  gap: var(--ui-s-1);
+  height: 100%;
   padding: 0 var(--ui-s-4);
   box-sizing: border-box;
-  background: var(--vscode-editorGroupHeader-tabsBackground);
-  border-bottom: 1px solid var(--vscode-panel-border);
   /* Keep every toolbar command reachable when interface scaling narrows it. */
   overflow-x: auto;
 }
@@ -47,7 +60,21 @@ body {
 }
 
 #file-title {
+  display: flex;
+  align-items: center;
   flex: 1;
+  min-width: 0;
+}
+#file-title:not(:empty) {
+  flex: 0 1 auto;
+  max-width: 260px;
+  margin-inline: auto;
+  padding: var(--ui-s-1) var(--ui-s-3);
+  background: var(--vscode-editorWidget-background);
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: var(--ui-r-sm);
+}
+.document-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -67,14 +94,17 @@ body {
 #toasts {
   display: flex;
   gap: var(--ui-s-2);
-  max-width: 45%;
-  overflow: hidden;
+  max-width: clamp(120px, 100% - 670px, 30%);
+  flex-shrink: 0;
+  overflow-x: auto;
 }
 
 /* Project-root chip. Hidden entirely unless a root is explicitly set (the global
    [hidden] rule), so the toolbar is unchanged for anyone who never picks one. */
-#root-btn {
-  max-width: 220px;
+#shell > #root-btn {
+  flex: 0 1 auto;
+  max-width: 180px;
+  min-width: var(--ui-h-btn);
 }
 #root-btn .ui-glyph {
   flex: 0 0 auto;
@@ -88,3 +118,89 @@ body {
 
 /* The tab strip used to be a second row of this page; it is now its own overlay
  * view sharing the viewer menu-bar row (app/renderer/tabs/). */
+
+/* Keep the mode visible even when the accent is hard to distinguish. */
+#mode-toggle {
+  border: 0;
+  background: transparent;
+}
+#mode-toggle > button {
+  height: var(--ui-h-btn);
+  border-bottom: 2px solid transparent;
+  color: var(--vscode-descriptionForeground);
+}
+#mode-toggle > button[aria-selected="true"] {
+  border-bottom-color: var(--vscode-focusBorder);
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-foreground);
+}
+
+#panel-tools {
+  display: flex;
+  flex: none;
+  padding: var(--ui-s-0);
+  border: 1px solid var(--vscode-editorWidget-border);
+  border-radius: var(--ui-r-md);
+  background: var(--vscode-editorWidget-background);
+}
+#panel-tools .btn {
+  height: var(--ui-h-ctl);
+}
+#shell .btn[aria-pressed="true"] {
+  background: var(--vscode-list-inactiveSelectionBackground);
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-focusBorder);
+}
+
+/* Let long status messages yield to their action buttons. */
+.toast-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.toast > :is(.spinner, button) {
+  flex: none;
+}
+
+/* Compact the existing buttons in place, keeping their names, focus and
+   shortcuts. Job and alert counts stay readable at laptop widths. */
+@container (max-width: 1250px) {
+  #shell {
+    padding-inline: var(--ui-s-2);
+    gap: var(--ui-s-0);
+  }
+  #shell .btn, #mode-toggle > button {
+    padding-inline: var(--ui-s-2);
+  }
+  :is(#panel-tools, #home-btn, #edit-btn) .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #shell > #root-btn {
+    max-width: 12cqw;
+  }
+}
+@container (max-width: 980px) {
+  #brand, #mode-toggle .toolbar-icon, #jobs-btn .ui-glyph, #bell-btn .ui-glyph {
+    display: none;
+  }
+}
+@container (max-width: 850px) {
+  #shell .btn, #mode-toggle > button {
+    padding-inline: var(--ui-s-1);
+  }
+}
+@container (max-width: 710px) {
+  :is(#open-btn, #mode-toggle button:not(.active)) .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  #mode-toggle button:not(.active) .toolbar-icon {
+    display: inline-flex;
+  }
+}
