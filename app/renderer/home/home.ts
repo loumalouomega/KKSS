@@ -10,7 +10,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
-import { findingRows, showArgs, verdictRows } from "./findings";
+import { findingRows, showArgs, verdictRows, type SampleHistory } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
 import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand, type WizardFamily } from "./wizard";
@@ -263,6 +263,90 @@ function renderFindings(value: unknown): void {
 
 const VERDICT_STATUS_TEXT = { pass: "Pass", marginal: "Marginal", fail: "Fail", "not-assessed": "Not assessed" } as const;
 
+/** Discrete saved measurements only. The slider indexes samples, while the
+ * plot uses their recorded times. Only Show frame opens the viewer. */
+function sampleChart(history: SampleHistory): HTMLElement {
+  const { points, limit, unit, firstViolation, worst, kind } = history;
+  const box = document.createElement("div");
+  box.className = "sample-chart";
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("aria-hidden", "true");
+  let low = limit, high = limit;
+  for (const { value } of points) {
+    low = Math.min(low, value);
+    high = Math.max(high, value);
+  }
+  const start = points[0].time, end = points[points.length - 1].time;
+  const x = (time: number) => `${100 * ((time - start) / (end - start))}%`;
+  const y = (v: number) => low === high ? "50%" : `${90 - 80 * ((v - low) / (high - low))}%`;
+  const line = document.createElementNS(svg.namespaceURI, "line");
+  line.setAttribute("x2", "100%");
+  line.setAttribute("y1", y(limit));
+  line.setAttribute("y2", y(limit));
+  svg.append(line);
+  const marker = document.createElementNS(svg.namespaceURI, "circle");
+  marker.setAttribute("r", "6");
+  marker.setAttribute("class", "sample-marker");
+  for (const point of points) {
+    const outside = kind === "max" ? point.value > limit : point.value < limit;
+    const dot = document.createElementNS(svg.namespaceURI, outside ? "rect" : "circle");
+    dot.setAttribute(outside ? "x" : "cx", x(point.time));
+    dot.setAttribute(outside ? "y" : "cy", y(point.value));
+    if (outside) {
+      dot.setAttribute("width", "6");
+      dot.setAttribute("height", "6");
+      dot.setAttribute("transform", "translate(-3 -3)");
+    } else dot.setAttribute("r", "3");
+    svg.append(dot);
+  }
+  svg.append(marker);
+  const axis = document.createElement("div");
+  axis.className = "sample-axis";
+  const key = document.createElement("span");
+  key.textContent = t("Limit {0} {1}", { 0: limit, 1: unit });
+  axis.append(`t=${start}`, key, `t=${end}`);
+  const slider = document.createElement("input");
+  slider.type = "range";
+  slider.min = "0";
+  slider.max = String(points.length - 1);
+  slider.setAttribute("aria-label", t("Saved sample"));
+  const output = document.createElement("output");
+  const select = (i: number) => {
+    const { time, value } = points[i];
+    const margin = kind === "max" ? limit - value : value - limit;
+    slider.value = String(i);
+    marker.setAttribute("cx", x(time));
+    marker.setAttribute("cy", y(value));
+    output.textContent = `${i + 1}/${points.length} · t=${time} · ${value} ${unit} · ${t("Margin")} ${Number(margin.toPrecision(6))} ${unit}`;
+    slider.setAttribute("aria-valuetext", output.textContent);
+  };
+  slider.addEventListener("input", () => select(slider.valueAsNumber));
+  box.append(svg, axis, slider, output);
+  const jump = (label: string, index: number) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm btn-outline";
+    button.textContent = label;
+    button.addEventListener("click", () => select(index));
+    box.append(button);
+  };
+  if (firstViolation !== undefined) jump(t("First violation"), firstViolation);
+  jump(t("Worst margin"), worst);
+  if (history.source) {
+    const { studyId, runId, path, revision } = history.source;
+    const show = document.createElement("button");
+    show.type = "button";
+    show.className = "btn btn-sm btn-primary";
+    show.textContent = t("Show frame");
+    show.addEventListener("click", () => workflowCall("study_open", {
+      studyId, runId, stage: "results", sample: { path, revision, time: points[slider.valueAsNumber].time },
+    }, true));
+    box.append(show);
+  }
+  select(worst);
+  return box;
+}
+
 /** Fills the verdicts list under a run review: the study's own limits against
  *  this run's saved quantities. The status word carries the colour, never the
  *  colour alone; a fact quantity gets the same Show as a finding. */
@@ -274,13 +358,14 @@ function renderVerdicts(value: unknown): void {
   for (const row of rows ?? []) {
     const item = document.createElement("li");
     item.className = `finding verdict verdict-${row.status}`;
-    const text = document.createElement("span");
+    const text = document.createElement("div");
     const status = document.createElement("strong");
     status.className = "verdict-status";
     status.textContent = t(VERDICT_STATUS_TEXT[row.status]);
     text.append(status, document.createTextNode(` ${row.label}: ${row.detail}`));
+    if (row.history) text.append(sampleChart(row.history));
     item.append(text);
-    const args = row.stage ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
+    const args = row.stage && !row.history?.source ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
     if (args) {
       const show = document.createElement("button");
       show.type = "button";

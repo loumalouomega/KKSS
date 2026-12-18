@@ -20,8 +20,10 @@ const ALLOWLIST: Record<string, number> = {
   // The workflow service hub (queue, previews, reviews over the store).
   // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
   // (attach/import/queue intent capture, materials_list delegate, archive
-  // library carriage) after extracting materialsList/checklistForStudy.
-  "app/main/services/workflows/service.ts": 4127,
+  // library carriage) after extracting materialsList/checklistForStudy;
+  // +11 reviewed for the limit-sample frame seam (deps + study_open `sample`
+  // schema/dispatch) after extracting the resolver to sampleOpen.ts.
+  "app/main/services/workflows/service.ts": 4138,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

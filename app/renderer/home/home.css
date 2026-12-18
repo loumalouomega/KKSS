@@ -328,3 +328,60 @@ body {
 .review-findings .verdict-marginal .verdict-status { color: var(--vscode-editorWarning-foreground); }
 .review-findings .verdict-fail .verdict-status { color: var(--vscode-errorForeground); }
 .review-findings .verdict-not-assessed .verdict-status { color: var(--vscode-descriptionForeground); }
+
+.review-findings .verdict > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sample-chart {
+  margin-top: var(--ui-s-2);
+  padding: var(--ui-s-3) var(--ui-s-4);
+  border: 1px solid var(--vscode-panel-border);
+  border-radius: var(--ui-r-md);
+  background: var(--vscode-editorWidget-background);
+}
+.sample-chart svg {
+  display: block;
+  width: 100%;
+  height: 80px;
+  overflow: visible;
+  fill: var(--vscode-charts-blue);
+}
+.sample-chart line {
+  stroke: var(--vscode-descriptionForeground);
+  stroke-dasharray: 4 3;
+}
+.sample-chart .sample-marker {
+  fill: none;
+  stroke: var(--vscode-foreground);
+  stroke-width: 2;
+}
+.sample-chart input {
+  width: 100%;
+  margin: var(--ui-s-1) 0;
+  accent-color: var(--vscode-focusBorder);
+}
+.sample-chart output {
+  display: block;
+  font-variant-numeric: tabular-nums;
+  margin-bottom: var(--ui-s-2);
+}
+.sample-chart button + button { margin-inline-start: var(--ui-s-1); }
+.sample-chart rect { fill: var(--vscode-errorForeground); }
+.sample-axis {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--ui-s-1);
+  font-size: var(--ui-fs-sm);
+  color: var(--vscode-descriptionForeground);
+}
+.sample-axis span::before {
+  content: "";
+  display: inline-block;
+  vertical-align: middle;
+  width: 20px;
+  margin-right: var(--ui-s-2);
+  border-top: 1px dashed currentColor;
+}

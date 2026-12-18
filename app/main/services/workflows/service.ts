@@ -14,6 +14,7 @@ import { nextIterate, type SeekSpec, type Iterate } from './goalSeek';
 import { buildArchive, collectProjectReferences, packagedProject, planUnpack, readZip, unresolvedExternal, safeRelative, referencesForRole } from './projectArchive';
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
+import { openSample } from './sampleOpen';
 import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants, studyInputFingerprint, checklistForStudy, intentFromManifest, readAdjacentIntent } from './project';
 import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
 import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
@@ -110,6 +111,8 @@ export interface WorkflowDeps {
   runtime: Pick<KratosRuntime, 'discover'>;
   environment(): { threads?: number; mpiRanks?: number; python: string; env: NodeJS.ProcessEnv; bundledPython?: string; installPath?: string; extraEnv?: Record<string, string> };
   open(file: string): Promise<void>;
+  frameTimes?(file: string): Promise<number[]>;
+  openFrame?(file: string, frame: number, time: number): Promise<void>;
   /** Capture the focused CAD/mesh view (`app__view_snapshot`, roadmap item
    *  32). Absent (headless, tests) the tool says so instead of guessing. */
   captureView?(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }>;
@@ -3733,11 +3736,19 @@ export class WorkflowService {
         p.activeStudyId = study.id; p.activeRunId = typeof args.runId === 'string' ? args.runId : undefined;
         return { studyId: p.activeStudyId, runId: p.activeRunId };
       })),
-      tool('study_open', 'Open a study geometry, mesh/case setup, or owned result in the existing viewer.', { studyId: str, stage: { enum: ['geometry', 'mesh', 'case', 'results'] }, runId: str }, ['studyId', 'stage'], async args => {
+      tool('study_open', 'Open a study geometry, mesh/case setup, or owned result in the existing viewer. For results, pass sample with path and revision from a reviewed quantity source and its recorded time to seek an exact frame.', {
+        studyId: str, stage: { enum: ['geometry', 'mesh', 'case', 'results'] }, runId: str,
+        sample: { type: 'object', properties: { path: str, revision: str, time: { type: 'number' } },
+          required: ['path', 'revision', 'time'], additionalProperties: false },
+      }, ['studyId', 'stage'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
         const run = study.runs.find(r => r.id === args.runId);
+        if (args.sample !== undefined) {
+          if (args.stage !== 'results' || !run || run.studyId !== study.id) throw new Error('Select the owning run for a result sample.');
+          return openSample(store, run, args.sample, this.deps);
+        }
         const ref = args.stage === 'geometry' ? study.source : args.stage === 'mesh' || args.stage === 'case' ? study.mesh : args.stage === 'results' ? run?.artifacts.find(a => a.role === 'result' && a.ownerId === run.id)?.reference : undefined;
         if (!ref) throw new Error('No artifact at this step. Select an owned run for results.');
         const file = resolveReference(store.root, ref); await fs.access(file); await this.deps.open(file); return { opened: file };

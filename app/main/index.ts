@@ -140,6 +140,7 @@ import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore"
 import { __configureVscodeShim } from "./vscodeShim";
 import { openMesh } from "../../mesh/src/meshExport";
 import { previewMaterialTables } from "../../mesh/src/materialsPreview";
+import { readMeshTimeSteps } from "../../mesh/src/parser/meshFileParser";
 import { meshExtname } from "../../mesh/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
 import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
@@ -2308,6 +2309,18 @@ app.whenReady().then(() => {
       extraEnv: stateStore.get<Record<string, string>>("kratos.extraEnv", {}) ?? {},
     }),
     open: async (file) => { await openFile(file); },
+    frameTimes: file => readMeshTimeSteps(file),
+    openFrame: async (file, frame, time) => {
+      const existing = [...meshHosts].find(([, host]) => host.currentFile === file);
+      if (existing) {
+        if (existing[1].isDirty()) throw new Error("Save or discard mesh edits before reviewing a result frame.");
+        main?.setActiveTab("mesh", existing[0]);
+        setScreen("mesh");
+      } else if (!await openFile(file, "mesh")) throw new Error("Opening the result was cancelled.");
+      const host = activeMeshHost();
+      if (!host || host.currentFile !== file) throw new Error("The result tab changed during navigation.");
+      await host.seekReviewFrame(frame, time);
+    },
     captureView: () => captureFocusedView(),
     viewCatalogue: () => focusedViewCatalogue(),
     printHtmlToPdf: (html) => printHtmlToPdf(html),

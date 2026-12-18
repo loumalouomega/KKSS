@@ -29,6 +29,9 @@ export interface Verdict {
   low?: number;
   high?: number;
   target?: "results";
+  /** Chronological indices into review.evidence.quantities. Event positions
+   * index this ordered list, including position zero. */
+  history?: { indices: number[]; firstViolation?: number; worst: number; worstMargin: number };
 }
 
 const KINDS = new Set(["max", "min", "band", "balance"]);
@@ -93,9 +96,29 @@ function matches(quantities: readonly Quantity[], sel: Selector): Quantity[] {
     && (sel.unit === undefined || q.unit === sel.unit));
 }
 
-const fmt = (v: number): string => Number.isInteger(v) ? String(v) : v.toPrecision(6).replace(/0+$/, "").replace(/\.$/, "");
+const fmt = (v: number): string => Number.isInteger(v) ? String(v) : String(Number(v.toPrecision(6)));
 const factOf = (q: Quantity): Verdict["quantity"] => ({ field: q.field, component: q.component, region: q.region, time: q.time, unit: q.unit });
 const selectorName = (sel: Selector): string => `${sel.field}/${sel.component}${sel.region ? ` on ${sel.region}` : ""}`;
+
+/** A broad selector may match several regions, reductions or files.
+ * Never draw these as consecutive samples of a single measurement. */
+function sampleHistory(quantities: readonly Quantity[], found: Quantity[], fact: Quantity,
+  reserve: (q: Quantity) => number): Verdict["history"] {
+  if (found.length < 2 || !found.every(q => Number.isFinite(q.time) && Number.isFinite(reserve(q))
+    && q.runId === fact.runId && q.kind === fact.kind && q.region === fact.region && q.reduction === fact.reduction
+    && q.field === fact.field && q.component === fact.component && q.source.kind === fact.source.kind
+    && q.source.path === fact.source.path && q.source.revision === fact.source.revision)) return;
+  const ordered = [...found].sort((a, b) => a.time - b.time);
+  if (ordered.some((q, i) => i > 0 && q.time === ordered[i - 1].time)) return;
+  const positions = new Map(quantities.map((q, i) => [q, i]));
+  const first = ordered.findIndex(q => reserve(q) < 0);
+  return {
+    indices: ordered.map(q => positions.get(q)!),
+    worst: ordered.indexOf(fact),
+    worstMargin: reserve(fact),
+    ...(first >= 0 ? { firstViolation: first } : {}),
+  };
+}
 
 /** The Verdicts block for one run: one tile per stored limit, in order. */
 export function computeVerdicts(limits: readonly StudyLimit[], quantities: readonly Quantity[]): Verdict[] {
@@ -117,9 +140,21 @@ function assess(limit: StudyLimit, quantities: readonly Quantity[]): Verdict {
 
   if (limit.kind === "max" || limit.kind === "min") {
     const lim = limit.limit as number;
-    const fact = limit.kind === "max"
-      ? found.reduce((a, b) => (b.value as number) > (a.value as number) ? b : a)
-      : found.reduce((a, b) => (b.value as number) < (a.value as number) ? b : a);
+    if (found.some(q => q.unit !== found[0].unit)) {
+      return { ...base, status: "not-assessed", detail: `Mixed units for ${selectorName(sel)}. Specify a unit on the limit.` };
+    }
+    const reserve = (q: Quantity) => limit.kind === "max" ? lim - q.value! : q.value! - lim;
+    const worse = (a: Quantity, b: Quantity) => limit.kind === "max" ? b.value! > a.value! : b.value! < a.value!;
+    const fact = found.reduce((a, b) => worse(a, b) || (a.value === b.value && b.time < a.time) ? b : a);
+    const history = sampleHistory(quantities, found, fact, reserve);
+    let note = "";
+    if (history) {
+      note = ` Worst margin ${fmt(history.worstMargin)} ${fact.unit} across ${found.length} saved samples.`;
+      if (history.firstViolation !== undefined) {
+        const first = quantities[history.indices[history.firstViolation]];
+        note += ` First recorded violation at t=${first.time} (${fmt(first.value!)} ${fact.unit}).`;
+      }
+    }
     const value = fact.value as number;
     const zone = margin * (Math.abs(lim) || 1);
     const over = limit.kind === "max" ? value > lim : value < lim;
@@ -128,7 +163,8 @@ function assess(limit: StudyLimit, quantities: readonly Quantity[]): Verdict {
     const relation = limit.kind === "max" ? "maximum" : "minimum";
     return {
       ...base, status, quantity: factOf(fact), value, unit: fact.unit, limit: lim, target: "results",
-      detail: `${relation} ${fmt(value)} ${fact.unit} vs limit ${fmt(lim)} ${fact.unit} (${selectorName(sel)}, t=${fact.time}).`,
+      ...(history ? { history } : {}),
+      detail: `${relation} ${fmt(value)} ${fact.unit} vs limit ${fmt(lim)} ${fact.unit} (${selectorName(sel)}, t=${fact.time}).` + note,
     };
   }
 
