@@ -1,3 +1,6 @@
+import { makeReview, reviewHtml, summarizeRunReview } from "../app/main/services/workflows/review";
+import { verdictRows } from "../app/renderer/home/findings";
+import type { Run, Study } from "../app/main/services/workflows/contracts";
 import { describe, expect, it } from "vitest";
 import { computeVerdicts, sanitizeStudyLimits } from "../app/main/services/workflows/verdicts";
 import type { Quantity, StudyLimit } from "../app/main/services/workflows/contracts";
@@ -80,4 +83,49 @@ describe("computeVerdicts", () => {
     expect(v.quantity).toEqual({ field: "STRESS", component: "vonMises", region: "wall", time: 1, unit: "Pa" });
     expect(v.target).toBe("results");
   });
+});
+
+describe("saved limit history", () => {
+  const values = [q({ time: 0.15, value: 290 }), q({ time: 0, value: 190 }),
+    q({ time: 0.1, value: 265 }), q({ time: 0.05, value: 250 }), q({ time: 0.2, value: 290 })];
+  it("orders the evidence without modifying it and picks the earliest tied extreme", () => {
+    const [v] = computeVerdicts([limit({})], values);
+    expect(v.history).toEqual({ indices: [1, 3, 2, 0, 4], worst: 3, worstMargin: -40, firstViolation: 2 });
+    expect(v.quantity?.time).toBe(0.15);
+    expect(values[0].time).toBe(0.15);
+    expect(v.detail).toContain("First recorded violation at t=0.1");
+  });
+  it("preserves zero positions, signed minimum margins and missing samples", () => {
+    const [v] = computeVerdicts([limit({ kind: "min" })], [...values, q({ time: -1, value: null })]);
+    expect(v.history).toMatchObject({ firstViolation: 0, worst: 0, worstMargin: -60 });
+    const [inside] = computeVerdicts([limit({ limit: 290 })], values);
+    expect(inside.history?.worstMargin).toBe(0);
+    expect(inside.history).not.toHaveProperty("firstViolation");
+  });
+  it("rejects mixed units and does not invent a timeline across unrelated measurements", () => {
+    expect(computeVerdicts([limit({})], [...values, q({ unit: "MPa" })])[0].status).toBe("not-assessed");
+    for (const extra of [q({ time: 0 }), q({ reduction: "mean" }), q({ region: "tip" }),
+      q({ source: { ...values[0].source, revision: "different" } }), q({ kind: "Elemental" })]) {
+      expect(computeVerdicts([limit({})], [...values, extra])[0].history).toBeUndefined();
+    }
+  });
+});
+
+it("reports the same current samples in Home, the offline report and the assistant", () => {
+  const study = { id: "s", name: "Beam", limits: [limit({})] } as Study;
+  const run = { id: "r1", state: "succeeded", settings: {}, artifacts: [
+    { ownerId: "r1", role: "result", reference: q({}).source },
+  ] } as Run;
+  const review = makeReview(1, study, run, undefined, undefined, [
+    q({ time: 0.15, value: 270 }), q({ time: 0.1 }), q({ time: 0.2, value: 300 }),
+    q({ time: 0.01, value: 500, source: { ...q({}).source, revision: "old" } }),
+  ]);
+  expect(verdictRows(review)?.[0].history?.points).toEqual([
+    { time: 0.1, value: 100 }, { time: 0.15, value: 270 }, { time: 0.2, value: 300 },
+  ]);
+  for (const text of [reviewHtml(review), summarizeRunReview(review)]) {
+    expect(text).toContain("Worst margin -50 Pa");
+    expect(text).toContain("First recorded violation at t=0.15");
+  }
+  expect(verdictRows({ ...review, evidence: { quantities: [] } })?.[0].history).toBeUndefined();
 });

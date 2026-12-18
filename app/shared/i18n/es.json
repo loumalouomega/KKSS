@@ -1,4 +1,9 @@
 {
+  "Limit {0} {1}": "Límite {0} {1}",
+  "Margin": "Margen",
+  "Saved sample": "Muestra guardada",
+  "Worst margin": "Peor margen",
+  "First violation": "Primera infracción",
   "Checking for updates…": "Buscando actualizaciones…",
   "You're up to date.": "La aplicación está actualizada.",
   "Update available: v{0}": "Actualización disponible: v{0}",

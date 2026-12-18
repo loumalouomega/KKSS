@@ -1,4 +1,9 @@
 {
+  "Limit {0} {1}": "Limit {0} {1}",
+  "Margin": "Margin",
+  "Saved sample": "Saved sample",
+  "Worst margin": "Worst margin",
+  "First violation": "First violation",
   "Checking for updates…": "Checking for updates…",
   "You're up to date.": "You're up to date.",
   "Update available: v{0}": "Update available: v{0}",

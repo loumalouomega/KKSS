@@ -49,6 +49,7 @@ export type VerdictStatus = "pass" | "marginal" | "fail" | "not-assessed";
 export interface VerdictRow {
   label: string;
   status: VerdictStatus;
+  history?: SampleHistory;
   detail: string;
   /** Set when the fact quantity exists to Show on the model. */
   stage?: "results";
@@ -61,15 +62,45 @@ export function verdictRows(value: unknown): VerdictRow[] | undefined {
   const verdicts = (value as { verdicts?: unknown } | null | undefined)?.verdicts;
   if (!Array.isArray(verdicts)) return undefined;
   const rows: VerdictRow[] = [];
+  const quantities = (value as { evidence?: { quantities?: unknown } }).evidence?.quantities;
   for (const v of verdicts) {
     if (!v || typeof v !== "object") continue;
     const { label, status, detail, target } = v as Record<string, unknown>;
     if (typeof label !== "string" || typeof detail !== "string" || typeof status !== "string" || !VERDICT_STATUSES.includes(status)) continue;
     rows.push({
       label, detail,
+      history: readHistory(v as Record<string, unknown>, quantities),
       status: status as VerdictStatus,
       ...(target === "results" ? { stage: "results" as const } : {}),
     });
   }
   return rows;
+}
+
+export interface SampleHistory {
+  points: { time: number; value: number }[];
+  firstViolation?: number;
+  worst: number;
+  limit: number;
+  unit: string;
+  kind: "min" | "max";
+}
+
+function readHistory(v: Record<string, unknown>, quantities: unknown): SampleHistory | undefined {
+  const { kind, limit, unit } = v;
+  const h = v.history as { indices?: unknown; worst?: unknown; firstViolation?: unknown } | undefined;
+  if (!Array.isArray(quantities) || !Array.isArray(h?.indices) || h.indices.length < 2 ||
+      (kind !== "min" && kind !== "max") || typeof unit !== "string" ||
+      typeof limit !== "number" || !Number.isFinite(limit)) return;
+  const points: SampleHistory["points"] = [];
+  for (const index of h.indices) {
+    if (!Number.isSafeInteger(index) || index < 0) return;
+    const q = quantities[index];
+    if (!q || q.unit !== unit || !Number.isFinite(q.time) || !Number.isFinite(q.value) ||
+        (points.length && q.time <= points[points.length - 1].time)) return;
+    points.push({ time: q.time, value: q.value });
+  }
+  const position = (i: unknown): i is number => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < points.length;
+  if (!position(h.worst) || (h.firstViolation !== undefined && !position(h.firstViolation))) return;
+  return { points, limit, unit, kind, worst: h.worst, firstViolation: h.firstViolation };
 }

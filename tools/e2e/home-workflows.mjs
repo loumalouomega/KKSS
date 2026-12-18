@@ -175,3 +175,29 @@ await scenario('home-workflows', async c => {
   assert.equal(project().queue.paused, true, 'dismissing start preserves the paused adaptive plan');
   assert.deepEqual(errors, []);
 });
+
+await scenario('limit-history', async c => {
+  const app = await c.launch();
+  const home = await c.page(app, 'home');
+  await home.locator('#workflow').waitFor();
+  await app.evaluate(({ webContents }) => {
+    const host = webContents.getAllWebContents().find(w => w.getURL().includes('/renderer/home/'));
+    const quantities = [210, 230, 265, 290, 240].map((value, i) => ({ value, time: i / 20, unit: 'MPa' }));
+    host.send('home:toWebview', { type: 'workflowResult', value: {
+      evidence: { quantities },
+      verdicts: [{ label: 'Yield', status: 'fail', kind: 'max', limit: 250, unit: 'MPa',
+        detail: 'maximum 290 MPa vs limit 250 MPa (STRESS/vonMises on wall, t=0.15). Worst margin -40 MPa across 5 saved samples. First recorded violation at t=0.1 (265 MPa).',
+        history: { indices: [0, 1, 2, 3, 4], worst: 3, firstViolation: 2, worstMargin: -40 } }],
+    } });
+  });
+  const chart = home.locator('.sample-chart');
+  const readout = chart.locator('output');
+  assert.match(await readout.innerText(), /t=0.15 .*290 MPa .*Margin -40 MPa/);
+  await chart.getByRole('button', { name: 'First violation' }).click();
+  assert.match(await readout.innerText(), /t=0.1 .*265 MPa/);
+  await chart.getByRole('slider').press('ArrowLeft');
+  assert.match(await readout.innerText(), /t=0.05 .*230 MPa/);
+  await chart.getByRole('button', { name: 'Worst margin' }).click();
+  assert.equal(await chart.getByRole('slider').inputValue(), '3');
+  if (process.env.KKSS_LIMIT_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_LIMIT_SHOT });
+});
