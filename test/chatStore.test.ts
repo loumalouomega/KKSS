@@ -5,7 +5,7 @@
  * file, a corrupt blob taking the whole history down with it — and the property
  * the store exists to protect, that a stored tool result keeps its full text.
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -105,7 +105,7 @@ describe("TranscriptStore", () => {
     await store.flush();
     expect(new TranscriptStore(dir).restoreActive()?.id).toBe(first.id);
 
-    store.remove(first.id);
+    await store.remove(first.id);
     await store.flush();
     expect(new TranscriptStore(dir).restoreActive()?.id).toBe(second.id);
   });
@@ -162,7 +162,7 @@ describe("TranscriptStore", () => {
     await store.flush();
 
     say(store, convo, "one more"); // fire-and-forget write, still queued
-    store.remove(convo.id);
+    await store.remove(convo.id);
     await store.flush();
     await settle();
 
@@ -171,10 +171,43 @@ describe("TranscriptStore", () => {
     expect(store.list().activeId).toBeNull();
   });
 
+  it("waits for a rename already in flight and removes the file it lands", async () => {
+    const store = new TranscriptStore(dir);
+    const convo = started(store, "delete while writing");
+    await store.flush();
+    const file = path.join(dir, `${convo.id}.json`);
+    const realRename = fs.promises.rename.bind(fs.promises);
+    let renameStarted!: () => void;
+    const renameReached = new Promise<void>((resolve) => { renameStarted = resolve; });
+    let releaseRename!: () => void;
+    const gate = new Promise<void>((resolve) => { releaseRename = resolve; });
+    // Park the next atomic-write rename of this conversation's blob, so the
+    // delete lands while the async write has already issued its rename.
+    const spy = vi.spyOn(fs.promises, "rename").mockImplementation(async (from, to) => {
+      if (String(to) === file) {
+        renameStarted();
+        await gate;
+      }
+      return realRename(from, to);
+    });
+    try {
+      say(store, convo, "still writing");
+      await renameReached;
+      const removal = store.remove(convo.id);
+      expect(fs.existsSync(file)).toBe(false);
+      fs.writeFileSync(file, "resurrected before removal settles");
+      releaseRename();
+      await removal;
+      expect(fs.existsSync(file)).toBe(false);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("removing an unknown id is a no-op", async () => {
     const store = new TranscriptStore(dir);
     const convo = started(store, "kept");
-    store.remove("00000000-0000-0000-0000-000000000000");
+    await store.remove("00000000-0000-0000-0000-000000000000");
     await store.flush();
     expect(store.list().conversations.map((c) => c.id)).toEqual([convo.id]);
   });

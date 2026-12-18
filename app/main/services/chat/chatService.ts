@@ -906,7 +906,7 @@ export class ChatService {
     if (this.active?.id !== id) {
       // Deleting a conversation the user is not looking at must not kill the
       // turn running in the one they are.
-      this.store.remove(id);
+      await this.store.remove(id);
       this.alwaysAllow.delete(id);
       this.scopedAllow.delete(id);
       this.sendConversations();
@@ -916,7 +916,7 @@ export class ChatService {
     // Belt to sendTo's braces: a late append from an unwinding turn would
     // otherwise recreate the file we are about to delete.
     this.active.alive = false;
-    this.store.remove(id);
+    await this.store.remove(id);
     this.alwaysAllow.delete(id);
     this.scopedAllow.delete(id);
     await this.switchTo(this.store.restoreActive() ?? this.store.create());

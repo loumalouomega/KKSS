@@ -84,6 +84,10 @@ await scenario('keyboard-path', async (c) => {
   await shell.locator('#jobs-btn').click();
   await until(async () => (await shell.locator('#jobs-btn').getAttribute('aria-pressed')) === 'true', 'jobs opened', 15_000);
   const jobs = await c.page(app, 'jobs');
+  // The view is created on first open: its URL commits before jobs.ts attaches
+  // the document Escape listener, so wait for the script's first DOM effect
+  // (`#jobs-icon` is filled just after the listener) before pressing.
+  await jobs.locator('#jobs-icon svg').waitFor({ state: 'attached', timeout: 15_000 });
   await jobs.keyboard.press('Escape');
   await until(async () => (await shell.locator('#jobs-btn').getAttribute('aria-pressed')) === 'false', 'jobs closed by Escape', 15_000);
 
