@@ -14,6 +14,7 @@ import { nextIterate, type SeekSpec, type Iterate } from './goalSeek';
 import { buildArchive, collectProjectReferences, packagedProject, planUnpack, readZip, unresolvedExternal, safeRelative, referencesForRole } from './projectArchive';
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
+import { openSample } from './sampleOpen';
 import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants, studyInputFingerprint, checklistForStudy, intentFromManifest, readAdjacentIntent } from './project';
 import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
 import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
@@ -48,7 +49,7 @@ import { parseCaseJson, caseFilePath, runFilePath } from '../../../../mesh/src/p
 import { parseRunJson, reconcileStatus } from '../../../../mesh/src/problemtype/runFile';
 import { isPidAlive } from '../../../../mesh/src/problemtype/runProcess';
 import { latestResultFile } from '../../../../mesh/src/problemtype/runCore';
-import { meshStem, meshExtname, IN_FILE_TIMELINE_EXTENSIONS } from '../../../../mesh/src/parser/meshFormats';
+import { meshStem } from '../../../../mesh/src/parser/meshFormats';
 import { PREPARATION_FILE, parsePreparationReport } from '../../../../mesh/src/problemtype/preparation';
 import { compareRuns } from '../../../../mesh/src/problemtype/runCompare';
 import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
@@ -896,47 +897,6 @@ export class WorkflowService {
     ];
     return lines.join('\n');
   }
-  /** Resolve a chart sample against persisted evidence, never against the
-   * active tab or a client-supplied filesystem path. */
-  private async openSample(store: ProjectStore, run: Run, sample: unknown) {
-    if (!object(sample) || typeof sample.time !== 'number' || !Number.isFinite(sample.time)
-      || typeof sample.path !== 'string' || typeof sample.revision !== 'string') throw new Error('Invalid saved sample.');
-    const time = sample.time;
-    const artifact = run.artifacts.find(a => a.role === 'result' && a.ownerId === run.id
-      && a.reference.path === sample.path && a.reference.revision === sample.revision);
-    if (!artifact || !run.evidence?.quantities.some(q => q.runId === run.id && Number.isFinite(q.value)
-      && q.time === time && fingerprint(q.source) === fingerprint(artifact.reference))) {
-      throw new Error('This sample no longer belongs to the reviewed result. Refresh the review.');
-    }
-    const file = resolveReference(store.root, artifact.reference);
-    if (!IN_FILE_TIMELINE_EXTENSIONS.includes(meshExtname(file))) throw new Error('This result has no supported in-file timeline.');
-    if (!this.deps.frameTimes || !this.deps.openFrame) throw new Error('Frame navigation requires the desktop viewer.');
-    const verify = async () => {
-      if (await fileRevision(file) !== artifact.reference.revision) throw new Error('The saved result has changed.');
-      for (const companion of resultCompanions(file)) {
-        const owned = run.artifacts.find(a => a.role === 'result-companion' && a.ownerId === run.id
-          && resolveReference(store.root, a.reference) === companion);
-        if (!owned || await fileRevision(companion) !== owned.reference.revision) throw new Error('Unverified result companion.');
-      }
-    };
-    await verify();
-    const times = await this.deps.frameTimes(file);
-    if (times.length < 2 || !times.every(Number.isFinite)) throw new Error('No recorded timeline is available.');
-    const frame = times.indexOf(time);
-    if (frame < 0) {
-      let before = -Infinity, after = Infinity;
-      for (const t of times) {
-        if (t < time && t > before) before = t;
-        if (t > time && t < after) after = t;
-      }
-      throw new Error(`No frame at t=${time}. Neighboring frame times: ${[before, after].filter(Number.isFinite).join(', ')}.`);
-    }
-    if (times.lastIndexOf(time) !== frame) throw new Error(`Multiple frames at t=${time}. Select the frame in the viewer.`);
-    await verify();
-    await this.deps.openFrame(file, frame, time);
-    return { opened: file, frame, time };
-  }
-
   private async buildRunReview(studyId: string, runId: string) {    const store = this.store(), project = await store.read(); if (!project) throw new Error('No project.');
     const study = this.study(project, studyId), run = study.runs.find(r => r.id === runId);
     if (!run || run.studyId !== study.id) throw new Error('Run does not belong to this study.');
@@ -3787,7 +3747,7 @@ export class WorkflowService {
         const run = study.runs.find(r => r.id === args.runId);
         if (args.sample !== undefined) {
           if (args.stage !== 'results' || !run || run.studyId !== study.id) throw new Error('Select the owning run for a result sample.');
-          return this.openSample(store, run, args.sample);
+          return openSample(store, run, args.sample, this.deps);
         }
         const ref = args.stage === 'geometry' ? study.source : args.stage === 'mesh' || args.stage === 'case' ? study.mesh : args.stage === 'results' ? run?.artifacts.find(a => a.role === 'result' && a.ownerId === run.id)?.reference : undefined;
         if (!ref) throw new Error('No artifact at this step. Select an owned run for results.');
