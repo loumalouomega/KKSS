@@ -427,8 +427,8 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**21.1.0**, the version both submodules lock
-  and the one KKSS stages; cad 3.47.0 and mesh 5.45.0 declare `^21.0.1`/`^21.1.0`,
+  `@meshioplusplus/wasm` package (**21.2.0**, the version both submodules lock
+  and the one KKSS stages; cad 4.1.1 and mesh 6.2.0 declare `^21.2.0`,
   so the pairing is verified by `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`
   rather than by the pins agreeing — re-run both after either bump, and prefer
   re-aligning CAD over letting the skew grow;
@@ -1881,6 +1881,8 @@ release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
 pdf, plus 75 app-owned tools, 400 policy rows).
+
+**CAD 4.1.1 (`7ba73ce`, v4.1.1) and Mesh 6.2.0 (`2c110c0`, v6.2.0) on kkss.dev — meshio++ 21.1.0 → 21.2.0 — needed no host, protocol, policy or markup change.** Both releases are dependency/build-only: meshio++ 21.2.0 is a runtime-only perf/memory bump (typings, JS wrapper, notices and format lists unchanged — read 100 / write 98, same staged filenames, FULL wasm 44,319,460 → 44,358,792 bytes) and both submodules now declare `^21.2.0`; cad 4.1.1 adds CI-side cad-core rebuild verification (committed `src/wasm/` bytes unchanged) and dev-dependency security bumps; mesh 6.2.0 compiles its Rust core in release CI and makes `esbuild.js` fail on a missing `mdpa-core` output (the committed files are present). KKSS side: `npm run submodules:install` (pulls 21.2.0 into both), `npm run build` re-stages `out/meshio/` at 21.2.0 (eight files + notices), AGENTS/development pin prose updated; routing counts (80/65 readable/writable, 114/74 suffixes, 138 associations), policy rows (400) and screenshots unchanged. Verified: typecheck, `check:packaging`, settings-registry/tool-policy/webview-pages and both staged-runtime MCP tests, full unit suite (2231 passed), `node tools/check-wasm.mjs`, smoke, `docs:build`.
 
 **CAD 4.1.0 (`55fa0ea`) and Mesh 6.1.0 (`759f871`) on kkss.dev.** Manifold 4 uses the existing runtime locations. The mesh viewer supplies isovalue shape history and constraint inspection through its existing fragments. Keep the shared-mesh `thermoMechanical` case in the chooser and the assistant guidance. The three Rust cores still reproduce with Rust 1.100.1. Retain the mesh CSS repair for `.pt-flash`.
 
