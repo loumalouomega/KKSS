@@ -6,6 +6,7 @@
  */
 import type { SettingCategory, SettingEntry, SettingValue } from "./services/settings/registry";
 import type { ProjectTreeEntry } from "./services/projectTreeCore";
+import type { ChatQuota, SessionMetricsSummary } from "../shared/chatMetrics";
 
 export type Mode = "cad" | "mesh";
 
@@ -304,6 +305,10 @@ export interface ChatUsage {
   costUsd?: number;
   /** `contextWindow`/`costUsd` came from Settings ▸ LLM Assistant, not the reviewed table. */
   userSupplied?: boolean;
+  /** Per-turn latency/tool time/model summary; absent on older stored usage. */
+  metrics?: SessionMetricsSummary;
+  /** Latest turn's provider-reported quota windows, or an unavailable reason. */
+  quota?: ChatQuota;
 }
 
 export type ChatWireEntry =

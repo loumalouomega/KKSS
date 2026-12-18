@@ -839,6 +839,22 @@ function renderUsage(usage: ChatUsage | undefined): void {
     t("This conversation: {0} in, {1} out", {0: usage.input.toLocaleString(), 1: usage.output.toLocaleString()}),
     t("Cache: {0} read, {1} written", {0: usage.cacheRead.toLocaleString(), 1: usage.cacheWrite.toLocaleString()}),
   ];
+  if (usage.metrics && usage.metrics.turns > 0) {
+    detail.push(t("Turns: {0} (median {1} ms, tool time {2} ms)", {
+      0: usage.metrics.turns.toLocaleString(),
+      1: usage.metrics.medianLatencyMs === null ? t("unavailable") : Math.round(usage.metrics.medianLatencyMs).toLocaleString(),
+      2: Math.round(usage.metrics.totalToolMs).toLocaleString(),
+    }));
+  }
+  const quota = usage.quota;
+  detail.push(t("Quota: {0}", {
+    0: quota?.available
+      ? quota.windows.map(window => `${window.name} ${[
+        window.remaining !== undefined ? (window.limit !== undefined ? `${window.remaining}/${window.limit}` : `${window.remaining}`) : "",
+        window.resetAt !== undefined ? new Date(window.resetAt).toLocaleTimeString() : "",
+      ].filter(Boolean).join(" ")}`).join("; ")
+      : t("unavailable (provider did not report)"),
+  }));
   if (usage.costUsd === undefined) detail.push(usage.billingMode === "subscription" ? t("Subscription usage; provider limits apply. API prices do not represent your bill.") : usage.billingMode === "mixed" ? t("Mixed providers or billing modes — token counts only.") : t("No pricing on record for this model — token counts only."));
   if (usage.userSupplied) detail.push(t("Price and context window supplied by you (Settings ▸ LLM Assistant)."));
   if (standingTokens > 0) detail.push(t("Standing instructions and skills add about {0} tokens to each request (not cached).", { 0: standingTokens }));

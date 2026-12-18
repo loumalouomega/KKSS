@@ -1,5 +1,6 @@
 /** Provider-neutral surface the chat agent loop drives. */
 import type { ChatEntry } from "../transcript";
+import type { ChatQuota } from "../../../../shared/chatMetrics";
 
 /** A tool as advertised to the model (already namespaced, e.g. "cad__load_model"). */
 export interface ToolDef {
@@ -36,6 +37,8 @@ export interface TurnResult {
   text: string;
   toolCalls: ToolCallRequest[];
   usage?: TurnUsage;
+  /** Provider-reported rate-limit windows; absent when the provider sent none. */
+  quota?: ChatQuota;
 }
 
 /** `context` = the request outgrew the model's window; `rateLimit` = 429. Both

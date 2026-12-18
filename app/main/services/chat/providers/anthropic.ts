@@ -16,6 +16,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { toAnthropicMessages } from "../transcript";
 import { Provider, ProviderError, StreamTurnOptions, TurnResult, TurnUsage } from "./types";
+import { parseRateLimitQuota } from "../quota";
 
 export const DEFAULT_ANTHROPIC_MODEL = "claude-opus-4-8";
 
@@ -71,7 +72,8 @@ export function createAnthropicProvider(apiKey: string): Provider {
     const toolCalls = final.content
       .filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
       .map((b) => ({ id: b.id, name: b.name, argsJson: JSON.stringify(b.input ?? {}) }));
-    return { text, toolCalls, usage: mapAnthropicUsage(final.usage) };
+    const quota = stream.response?.headers ? parseRateLimitQuota(stream.response.headers, { observedAt: Date.now() }) : undefined;
+    return { text, toolCalls, usage: mapAnthropicUsage(final.usage), ...(quota ? { quota } : {}) };
   };
 
   return {

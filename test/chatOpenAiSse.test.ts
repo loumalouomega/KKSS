@@ -193,4 +193,26 @@ describe("optional request fields", () => {
     await expect(provider.streamTurn(opts({ thinking: "low" }))).rejects.toThrow(/Request failed/);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("returns parsed provider quota headers and omits quota when none are reported", async () => {
+    const stream = () => new ReadableStream({ start: (c) => { c.enqueue(new TextEncoder().encode("data: [DONE]\n\n")); c.close(); } });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(stream(), {
+      status: 200,
+      headers: {
+        "x-ratelimit-limit-requests": "50",
+        "x-ratelimit-remaining-requests": "49",
+        "x-ratelimit-reset-requests": "6m",
+      },
+    })));
+    const provider = createOpenAiCompatProvider({ baseUrl: "http://localhost:1/v1" });
+    const result = await provider.streamTurn(opts());
+    expect(result.quota).toMatchObject({
+      available: true,
+      windows: [{ name: "requests", limit: 50, remaining: 49, resetAt: expect.any(Number) }],
+    });
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(stream(), { status: 200 })));
+    const missing = await createOpenAiCompatProvider({ baseUrl: "http://localhost:1/v1" }).streamTurn(opts());
+    expect(missing.quota).toBeUndefined();
+  });
 });

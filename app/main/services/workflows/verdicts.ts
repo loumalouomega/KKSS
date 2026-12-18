@@ -11,9 +11,23 @@
  * are excluded, and the fact a verdict names is a quantity the review
  * already lists (its region rides along so Home can Show it).
  */
-import type { Quantity, StudyLimit } from "./contracts";
+import type { ConservationTerm, Json, Quantity, StudyLimit } from "./contracts";
 
 export type VerdictStatus = "pass" | "marginal" | "fail" | "not-assessed";
+
+export interface ConservationTermResult {
+  label: string;
+  origin: string;
+  sign: 1 | -1;
+  coefficient: number;
+  source: ConservationTerm["source"];
+  value: number | null;
+  contribution: number | null;
+  unit?: string;
+  time?: number;
+  /** Why this term could not contribute (missing selector, null value, missing setting); absent when resolved. */
+  missing?: string;
+}
 
 export interface Verdict {
   label: string;
@@ -32,9 +46,19 @@ export interface Verdict {
   /** Chronological indices into review.evidence.quantities. Event positions
    * index this ordered list, including position zero. */
   history?: { indices: number[]; firstViolation?: number; worst: number; worstMargin: number };
+  /** Conservation terms with their origins, resolved values and signed contributions. */
+  terms?: ConservationTermResult[];
+  residual?: number;
+  reference?: number;
+  imbalancePercent?: number | null;
+  normalization?: StudyLimit["normalization"];
+  signConvention?: string;
+  tolerancePercent?: number;
+  absoluteTolerance?: number;
+  missing?: string[];
 }
 
-const KINDS = new Set(["max", "min", "band", "balance"]);
+const KINDS = new Set(["max", "min", "band", "balance", "conservation"]);
 const num = (v: unknown): number | undefined =>
   typeof v === "number" && Number.isFinite(v) ? v : undefined;
 const str = (v: unknown, max: number): string | undefined => {
@@ -43,9 +67,39 @@ const str = (v: unknown, max: number): string | undefined => {
   return text || undefined;
 };
 
+function parseConservationTerm(raw: unknown): ConservationTerm | undefined {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+  const r = raw as Record<string, unknown>;
+  const label = str(r.label, 80);
+  if (!label) return undefined;
+  if (r.sign !== 1 && r.sign !== -1) return undefined;
+  const coefficient = r.coefficient === undefined ? 1 : num(r.coefficient);
+  if (coefficient === undefined || coefficient === 0) return undefined;
+  if (!r.source || typeof r.source !== "object" || Array.isArray(r.source)) return undefined;
+  const s = r.source as Record<string, unknown>;
+  let source: ConservationTerm["source"];
+  if (s.kind === "quantity") {
+    const field = str(s.field, 80), component = str(s.component, 80);
+    if (!field || !component) return undefined;
+    source = {
+      kind: "quantity", field, component,
+      ...(str(s.region, 120) ? { region: str(s.region, 120) } : {}),
+      ...(str(s.unit, 40) ? { unit: str(s.unit, 40) } : {}),
+    };
+  } else if (s.kind === "setting") {
+    const path = str(s.path, 200);
+    const unit = str(s.unit, 40);
+    if (!path || !unit) return undefined;
+    source = { kind: "setting", path, unit };
+  } else return undefined;
+  const origin = str(r.origin, 200);
+  return { label, sign: r.sign, coefficient, ...(origin ? { origin } : {}), source };
+}
+
 /** Limits as stored, sanitized the same way everywhere they enter. Invalid
  *  entries (unknown kind, missing selector, non-finite numbers, an empty or
- *  inverted band) are dropped, never stored half-valid. */
+ *  inverted band, a conservation term without a numeric sign or source) are
+ *  dropped, never stored half-valid. */
 export function sanitizeStudyLimits(raw: unknown): StudyLimit[] {
   if (!Array.isArray(raw)) return [];
   const out: StudyLimit[] = [];
@@ -53,8 +107,48 @@ export function sanitizeStudyLimits(raw: unknown): StudyLimit[] {
     if (!item || typeof item !== "object" || Array.isArray(item)) continue;
     const r = item as Record<string, unknown>;
     const kind = typeof r.kind === "string" && KINDS.has(r.kind) ? (r.kind as StudyLimit["kind"]) : undefined;
+    if (!kind) continue;
+    if (kind === "conservation") {
+      if (!Array.isArray(r.terms)) continue;
+      const terms: ConservationTerm[] = [];
+      const labels = new Set<string>();
+      for (const itemTerm of r.terms) {
+        const term = parseConservationTerm(itemTerm);
+        if (!term || labels.has(term.label)) continue;
+        labels.add(term.label);
+        terms.push(term);
+        if (terms.length >= 12) break;
+      }
+      if (terms.length < 2) continue;
+      const normalization = r.normalization === undefined ? "maxAbsTerm"
+        : r.normalization === "maxAbsTerm" || r.normalization === "sumAbsTerms" || r.normalization === "fixed"
+          ? r.normalization : undefined;
+      if (!normalization) continue;
+      let reference: number | undefined;
+      if (normalization === "fixed") {
+        reference = num(r.reference);
+        if (reference === undefined || reference <= 0) continue;
+      }
+      const nearZero = num(r.nearZeroReference);
+      const absoluteTolerance = num(r.absoluteTolerance);
+      if (r.nearZeroReference !== undefined && (nearZero === undefined || nearZero < 0)) continue;
+      if (r.absoluteTolerance !== undefined && (absoluteTolerance === undefined || absoluteTolerance < 0)) continue;
+      const tolerance = num(r.tolerancePercent);
+      const limit: StudyLimit = {
+        label: str(r.label, 80) ?? "conservation",
+        kind, terms, normalization,
+        ...(reference !== undefined ? { reference } : {}),
+        ...(nearZero !== undefined ? { nearZeroReference: nearZero } : {}),
+        ...(absoluteTolerance !== undefined ? { absoluteTolerance } : {}),
+        tolerancePercent: tolerance !== undefined && tolerance > 0 ? Math.min(1000, tolerance) : 5,
+        ...(str(r.signConvention, 240) ? { signConvention: str(r.signConvention, 240) } : {}),
+      };
+      out.push(limit);
+      if (out.length >= 20) break;
+      continue;
+    }
     const field = str(r.field, 80), component = str(r.component, 80);
-    if (!kind || !field || !component) continue;
+    if (!field || !component) continue;
     const limit: StudyLimit = {
       label: str(r.label, 80) ?? `${field}/${component}`,
       kind, field, component,
@@ -120,14 +214,145 @@ function sampleHistory(quantities: readonly Quantity[], found: Quantity[], fact:
   };
 }
 
-/** The Verdicts block for one run: one tile per stored limit, in order. */
-export function computeVerdicts(limits: readonly StudyLimit[], quantities: readonly Quantity[]): Verdict[] {
-  return limits.map(limit => assess(limit, quantities));
+/** The Verdicts block for one run: one tile per stored limit, in order.
+ *  `settings` is the run's recorded case settings, used only by conservation
+ *  terms that read numeric inputs; omitting it leaves those terms missing. */
+export function computeVerdicts(limits: readonly StudyLimit[], quantities: readonly Quantity[], settings?: Json): Verdict[] {
+  return limits.map(limit => assess(limit, quantities, settings));
 }
 
-function assess(limit: StudyLimit, quantities: readonly Quantity[]): Verdict {
+function settingAt(settings: Json | undefined, dottedPath: string): number | undefined {
+  if (settings === undefined) return undefined;
+  let current: unknown = settings;
+  for (const part of dottedPath.split(".")) {
+    if (!current || typeof current !== "object" || !Object.prototype.hasOwnProperty.call(current, part)) return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return typeof current === "number" && Number.isFinite(current) ? current : undefined;
+}
+
+function assessConservation(limit: StudyLimit, quantities: readonly Quantity[], settings?: Json): Verdict {
   const base: Pick<Verdict, "label" | "kind"> = { label: limit.label, kind: limit.kind };
-  const sel: Selector = { field: limit.field, component: limit.component, region: limit.region, unit: limit.unit };
+  const definitions = limit.terms ?? [];
+  const tolerance = limit.tolerancePercent ?? 5;
+  const normalization = limit.normalization ?? "maxAbsTerm";
+  const convention = limit.signConvention ?? "Each term's sign is explicit; the residual is the signed sum.";
+  const terms: ConservationTermResult[] = [];
+  for (const term of definitions) {
+    const coefficient = term.coefficient ?? 1;
+    if (term.source.kind === "quantity") {
+      const sel: Selector = {
+        field: term.source.field, component: term.source.component,
+        region: term.source.region, unit: term.source.unit,
+      };
+      const found = matches(quantities, sel);
+      if (!found.length) {
+        const unfiltered = matches(quantities, { field: sel.field, component: sel.component, region: sel.region });
+        const reason = sel.unit && unfiltered.length > 0
+          ? `saved quantities for ${selectorName(sel)} carry unit ${[...new Set(unfiltered.map(q => q.unit))].join(", ")}, not ${sel.unit}`
+          : `no current saved quantity for ${selectorName(sel)}`;
+        const rawRegion = quantities.some(q => q.field.toLowerCase() === sel.field.toLowerCase()
+          && q.component.toLowerCase() === sel.component.toLowerCase()
+          && q.region === sel.region && q.value === null);
+        terms.push({
+          label: term.label, sign: term.sign, coefficient, source: term.source,
+          origin: term.origin ?? `saved quantity ${selectorName(sel)}${sel.unit ? ` [${sel.unit}]` : ""}`,
+          value: null, contribution: null, missing: rawRegion ? `${selectorName(sel)} has a null value (no finite samples)` : reason,
+        });
+        continue;
+      }
+      const latest = found.reduce((a, b) => (b.time > a.time ? b : a));
+      const value = latest.value as number;
+      terms.push({
+        label: term.label, sign: term.sign, coefficient, source: term.source,
+        origin: term.origin ?? `saved quantity ${selectorName(sel)} at t=${latest.time}`,
+        value, contribution: term.sign * coefficient * value,
+        unit: latest.unit, time: latest.time,
+      });
+    } else {
+      const unit = term.source.unit;
+      const value = settingAt(settings, term.source.path);
+      if (value === undefined) {
+        terms.push({
+          label: term.label, sign: term.sign, coefficient, source: term.source,
+          origin: term.origin ?? `case setting ${term.source.path}`,
+          value: null, contribution: null, ...(unit ? { unit } : {}),
+          missing: !unit
+            ? `case setting ${term.source.path} carries no declared unit`
+            : `case setting ${term.source.path} is absent or not a finite number`,
+        });
+        continue;
+      }
+      terms.push({
+        label: term.label, sign: term.sign, coefficient, source: term.source,
+        origin: term.origin ?? `case setting ${term.source.path}`,
+        value, contribution: term.sign * coefficient * value,
+        ...(unit ? { unit } : {}),
+      });
+    }
+  }
+  const missing = terms.filter(term => term.missing).map(term => `${term.label}: ${term.missing}`);
+  const termText = terms.map(term => {
+    const signed = term.value === null ? "missing" : `${term.contribution! >= 0 ? "+" : "−"}${fmt(Math.abs(term.contribution!))} ${term.unit ?? ""}`.trim();
+    const where = term.origin ? ` [${term.origin}]` : "";
+    const detail = term.value !== null && term.coefficient !== 1 ? ` (${term.sign === 1 ? "+" : "−"}${fmt(term.coefficient)} × ${fmt(term.value)}${term.time !== undefined ? ` at t=${term.time}` : ""})` : term.time !== undefined ? ` (t=${term.time})` : "";
+    return `${term.label} = ${signed}${detail}${where}${term.missing ? ` — ${term.missing}` : ""}`;
+  }).join("; ");
+  const sharedUnit = terms.every(term => term.unit === terms[0]?.unit) ? terms[0]?.unit : undefined;
+  if (missing.length > 0) {
+    return {
+      ...base, status: "not-assessed", terms, missing, normalization, signConvention: convention,
+      tolerancePercent: tolerance, ...(sharedUnit ? { unit: sharedUnit } : {}),
+      detail: `Not assessed: ${missing.join("; ")}. Terms: ${termText}. Sign convention: ${convention}`,
+    };
+  }
+  if (!sharedUnit || terms.some(term => !term.unit)) {
+    const units = [...new Set(terms.map(term => term.unit ?? "undeclared"))];
+    return {
+      ...base, status: "not-assessed", terms, normalization, signConvention: convention, tolerancePercent: tolerance,
+      detail: `Not assessed: the terms carry different or undeclared units (${units.join(", ")}). Terms: ${termText}.`,
+    };
+  }
+  const contributions = terms.map(term => term.contribution as number);
+  const residual = contributions.reduce((sum, value) => sum + value, 0);
+  let reference: number;
+  if (normalization === "fixed") reference = limit.reference as number;
+  else if (normalization === "sumAbsTerms") reference = contributions.reduce((sum, value) => sum + Math.abs(value), 0);
+  else reference = Math.max(...contributions.map(Math.abs));
+  const nearZero = limit.nearZeroReference ?? 1e-12;
+  const termSummary = `Terms: ${termText}. Sign convention: ${convention}`;
+  if (!Number.isFinite(reference) || reference <= nearZero) {
+    const absoluteTolerance = limit.absoluteTolerance;
+    if (absoluteTolerance !== undefined) {
+      const magnitude = Math.abs(residual);
+      const status: VerdictStatus = magnitude <= absoluteTolerance ? "pass" : magnitude <= absoluteTolerance * 1.5 ? "marginal" : "fail";
+      return {
+        ...base, status, value: magnitude, unit: sharedUnit, limit: absoluteTolerance,
+        terms, residual, reference, imbalancePercent: null, normalization, signConvention: convention,
+        tolerancePercent: tolerance, absoluteTolerance,
+        detail: `Conservation: ${termSummary} Residual ${fmt(residual)} ${sharedUnit}; reference ${fmt(reference)} ${sharedUnit} is near zero (threshold ${fmt(nearZero)}), so the absolute residual is checked against ${fmt(absoluteTolerance)} ${sharedUnit}.`,
+      };
+    }
+    return {
+      ...base, status: "not-assessed", terms, residual, reference, imbalancePercent: null,
+      normalization, signConvention: convention, tolerancePercent: tolerance,
+      detail: `Not assessed: reference ${fmt(reference)} ${sharedUnit} is at or below the near-zero threshold ${fmt(nearZero)}, so relative imbalance is undefined. Residual ${fmt(residual)} ${sharedUnit}. ${termSummary}. Set absoluteTolerance for an absolute check.`,
+    };
+  }
+  const imbalance = (Math.abs(residual) / reference) * 100;
+  const status: VerdictStatus = imbalance <= tolerance ? "pass" : imbalance <= tolerance * 1.5 ? "marginal" : "fail";
+  return {
+    ...base, status, value: imbalance, unit: "%", limit: tolerance,
+    terms, residual, reference, imbalancePercent: imbalance,
+    normalization, signConvention: convention, tolerancePercent: tolerance,
+    detail: `Conservation: ${termSummary} Residual ${fmt(residual)} ${sharedUnit}; reference ${fmt(reference)} ${sharedUnit} (${normalization}); imbalance ${fmt(imbalance)}% against a ${fmt(tolerance)}% tolerance.`,
+  };
+}
+
+function assess(limit: StudyLimit, quantities: readonly Quantity[], settings?: Json): Verdict {
+  const base: Pick<Verdict, "label" | "kind"> = { label: limit.label, kind: limit.kind };
+  if (limit.kind === "conservation") return assessConservation(limit, quantities, settings);
+  const sel: Selector = { field: limit.field as string, component: limit.component as string, region: limit.region, unit: limit.unit };
   const found = matches(quantities, sel);
   if (found.length === 0) {
     const unfiltered = matches(quantities, { field: sel.field, component: sel.component, region: sel.region });

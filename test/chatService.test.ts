@@ -111,10 +111,10 @@ class FakeProvider {
   }
   /** Finishes the turn, optionally asking for one tool call — or several, and
    *  optionally reporting usage the way a real provider would. */
-  finish(text: string, tool?: ToolReq | ToolReq[], usage?: FakeUsage): void {
+  finish(text: string, tool?: ToolReq | ToolReq[], usage?: FakeUsage, quota?: unknown): void {
     const pending = this.pending!;
     this.pending = null;
-    pending.resolve({ text, toolCalls: tool ? (Array.isArray(tool) ? tool : [tool]) : [], ...(usage ? { usage } : {}) });
+    pending.resolve({ text, toolCalls: tool ? (Array.isArray(tool) ? tool : [tool]) : [], ...(usage ? { usage } : {}), ...(quota ? { quota } : {}) });
   }
 }
 
@@ -1430,6 +1430,97 @@ describe("token, cost and context accounting", () => {
     post({ type: "chatReady" });
     await settle();
     expect(lastState(messages).usage).toMatchObject({ input: 70, output: 7 });
+  });
+
+  it("records per-turn latency, tool time, model and provider-reported quota, and keeps missing quota unavailable", async () => {
+    stateValues.llmProvider = "anthropic";
+    stateValues.llmModelAnthropic = "claude-opus-4-8";
+    const { service, provider, mcp, messages, post } = makeService();
+    post({ type: "chatReady" });
+    await send(post, "top secret prompt");
+    provider.finish("working", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(1_000_000, 0));
+    await settle(4);
+    expect(mcp.inFlight).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 15));
+    mcp.finish("classified tool output");
+    await settle(4);
+    const quota = { available: true, observedAt: 1234, windows: [{ name: "requests", limit: 10, remaining: 9, resetAt: 9999 }] };
+    provider.finish("done", undefined, usage(250, 20), quota);
+    await settle();
+    const latest = latestUsage(messages);
+    expect(latest.quota).toEqual(quota);
+    expect(latest.metrics).toMatchObject({
+      turns: 1, toolCalls: 1,
+      models: [{ provider: "anthropic", model: "claude-opus-4-8", turns: 1 }],
+      mixedProviders: false, mixedModels: false,
+    });
+    expect(latest.metrics!.lastLatencyMs).toBeGreaterThan(0);
+    expect(latest.metrics!.totalToolMs).toBeGreaterThanOrEqual(5);
+    const id = lastState(messages).conversationId;
+    service.flushSync();
+    const saved = stored(id)!;
+    expect(saved.metrics?.quota).toEqual(quota);
+    expect(saved.metrics?.turns[0]).toMatchObject({
+      provider: "anthropic", model: "claude-opus-4-8", toolCalls: 1, billingMode: "api",
+      quota,
+    });
+    expect(saved.metrics?.turns[0].latencyMs).toBeGreaterThan(0);
+    expect(saved.metrics?.turns[0].toolMs).toBeGreaterThanOrEqual(5);
+    const snapshot = service.sessionUsage();
+    expect(snapshot).toMatchObject({
+      conversationId: id,
+      quota: { available: true, windows: quota.windows },
+      notes: { cost: expect.stringMatching(/Estimated cost/) },
+    });
+    expect(snapshot.usage?.costUsd).toBeCloseTo(5.00175, 6);
+    const record = service.sessionRecord();
+    const serialized = JSON.stringify(record.record);
+    expect(serialized).not.toContain("top secret prompt");
+    expect(serialized).not.toContain("classified tool output");
+    expect(serialized).not.toContain("working");
+    expect(record.digest).toHaveLength(64);
+    expect(record.record.actions).toEqual([expect.objectContaining({ server: "cad", tool: "inspect", decision: "not-required", result: { ok: true, chars: "classified tool output".length } })]);
+
+    // A later turn whose provider reports no quota replaces the old windows with an explicit unavailable state.
+    await send(post, "second message");
+    provider.finish("second reply", undefined, usage(50, 5));
+    await settle();
+    const second = latestUsage(messages);
+    expect(second.quota).toMatchObject({ available: false, windows: [], reason: expect.stringMatching(/Provider did not report/) });
+    expect(second.metrics?.turns).toBe(2);
+    expect(second.metrics?.models).toEqual([{ provider: "anthropic", model: "claude-opus-4-8", turns: 2 }]);
+    service.flushSync();
+    const storedAfter = stored(id)!;
+    expect(storedAfter.metrics?.turns).toHaveLength(2);
+    expect(storedAfter.metrics?.turns[1].quota).toMatchObject({ available: false, windows: [] });
+    expect(storedAfter.metrics?.quota).toMatchObject({ available: false, windows: [] });
+  });
+
+  it("keeps per-turn models and unavailable cost after a provider change mid-session", async () => {
+    stateValues.llmProvider = "codex";
+    const { service, provider, messages, post } = makeService();
+    (service as any).deps.agent = () => ({ run: async (options: any) => { options.onUsage({ input: 10, output: 2, cacheRead: 0, cacheWrite: 0 }); } });
+    post({ type: "send", text: "first" });
+    await settle();
+    stateValues.llmProvider = "anthropic";
+    stateValues.llmModelAnthropic = "claude-sonnet-4-6";
+    post({ type: "send", text: "second" });
+    await settle();
+    provider.finish("reply", undefined, { input: 10, output: 2, cacheRead: 0, cacheWrite: 0 });
+    await settle();
+    const latest = latestUsage(messages);
+    expect(latest.billingMode).toBe("mixed");
+    expect(latest.costUsd).toBeUndefined();
+    expect(latest.metrics?.models).toEqual([
+      { provider: "codex", model: "", turns: 1 },
+      { provider: "anthropic", model: "claude-sonnet-4-6", turns: 1 },
+    ]);
+    expect(latest.metrics?.mixedProviders).toBe(true);
+    const snapshot = service.sessionUsage();
+    expect(snapshot.notes.cost).toMatch(/Cost unavailable|Mixed/);
+    expect(snapshot.quota.available).toBe(false);
+    service.flushSync();
+    service.dispose();
   });
 });
 

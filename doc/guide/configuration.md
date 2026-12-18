@@ -207,6 +207,9 @@ Client IDs are stored in `state.json`; client secrets and refresh tokens go thro
 | Cloud client IDs | `state.json` (public by OAuth's design) |
 | Cloud client secrets and refresh tokens | `state.json`, encrypted with the OS keychain like the LLM API key |
 | Cloud staging cache and its manifest | `cloud-cache/` beside `state.json` in the same user-data dir |
+| Studio vault index cache (parsed metadata and file stats only; safe to delete) | `vault-index/<root-digest>.json` beside `state.json` in the same user-data dir |
+| Saved vault queries | `state.json` under `studio.vaultQueries.<root-digest>` |
+| Chat conversations, titles, attachments and optional per-turn usage/timing/quota metrics | `chats/<id>.json` and `chats/index.json` beside `state.json` in the same user-data dir |
 
 Note that the user-data dir is **not** inside your project folder, so syncing a project folder never syncs your settings or your credentials.
 
@@ -474,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 75 | 36 | 39 | 0 |
+| `app` | 79 | 39 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (75)</summary>
+<details><summary><code>app</code> (79)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -509,6 +512,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
 | `app__run_compare` | read | — |
+| `app__run_fatigue_assessment` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_reevaluate` | write | — |
 | `app__run_quantity_table` | read | — |
@@ -516,8 +520,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
 | `app__run_summary` | read | — |
+| `app__run_wake_statistics` | read | — |
 | `app__runs_list` | read | — |
 | `app__session_journal` | read | — |
+| `app__session_record_export` | write | — |
+| `app__session_usage` | read | — |
 | `app__skill_load` | read | — |
 | `app__studio_build` | write | — |
 | `app__studio_selection` | read | — |

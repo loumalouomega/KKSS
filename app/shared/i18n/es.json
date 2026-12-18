@@ -1207,7 +1207,6 @@
   "Goal seek": "Búsqueda de objetivo",
   "Case-settings parameter (dotted path):": "Parámetro de los ajustes del caso (ruta con puntos):",
   "Target value of the quantity": "Valor objetivo de la magnitud",
-  "Relative tolerance": "Tolerancia relativa",
   "Lower bound of the parameter": "Límite inferior del parámetro",
   "Upper bound of the parameter": "Límite superior del parámetro",
   "Maximum step": "Paso máximo",
@@ -1640,5 +1639,14 @@
   "Shared with AI": "Compartido con IA",
   "Selection cleared": "Selección borrada",
   "Update links in editor tabs?": "¿Actualizar los enlaces en las pestañas del editor?",
-  "Save or discard changes before closing": "Guarda o descarta los cambios antes de cerrar"
+  "Save or discard changes before closing": "Guarda o descarta los cambios antes de cerrar",
+  "Turns": "Turnos",
+  "Turns: {0} (median {1} ms, tool time {2} ms)": "Turnos: {0} (mediana {1} ms, tiempo de herramientas {2} ms)",
+  "Quota: {0}": "Cuota: {0}",
+  "unavailable (provider did not report)": "no disponible (el proveedor no lo informó)",
+  "Last turn latency": "Latencia del último turno",
+  "Median turn latency": "Latencia mediana del turno",
+  "Tool time": "Tiempo de herramientas",
+  "Provider quota": "Cuota del proveedor",
+  "Models": "Modelos"
 }

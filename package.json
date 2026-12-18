@@ -2,7 +2,7 @@
   "name": "kkss",
   "displayName": "KKSS — Keep Kratos Simple Stupid",
   "description": "Cross-platform desktop application for pre- and post-processing Kratos Multiphysics simulations, built on the CAD-Preview and VSCode-MDPA-Preview extensions.",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "kkssSignedRelease": false,
   "license": "AGPL-3.0-or-later",
   "author": "Vicente Mataix Ferrándiz",
@@ -50,6 +50,7 @@
     "e2e": "node tools/e2e.mjs",
     "build:kkss-wasm": "node tools/build-kkss-wasm.mjs",
     "bench:wasm": "node tools/bench-wasm.mjs",
+    "bench:vault-index": "node tools/bench-vault-index.mjs",
     "perf": "node tools/perf/run.mjs"
   },
   "devDependencies": {
