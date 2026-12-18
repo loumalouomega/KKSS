@@ -382,17 +382,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review). The Rust/WASM compute cores are shipped and staged (mesh `mdpa-core`, cad-core, KKSS `kkss-core`), so the probe's precondition — a compute core that has left TypeScript — is now met.*
 
 101. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
-    - Build a throwaway Tauri v2 shell with a Node sidecar that runs the existing shim, `MeshHost`, `CadHost` and `McpHub`. Measure it against this file's invariants:
-      - one webview per tab, with hidden tabs keeping their state;
-      - both custom schemes with today's CSP;
-      - the CAD and mesh pages on WebKitGTK, WKWebView and WebView2 (WebGL, `worker-src blob:`, `'wasm-unsafe-eval'`, VTK-wasm's JSPI);
-      - an acceptance harness able to drive it on all three OSes;
-      - file associations, the `kkss` scheme and the updater;
-      - installer size and memory against the Electron build.
-    - **Pass:** every invariant has an equivalent and the harness runs on all three OSes. The port is then planned in phases, host services first: terminal, cloud, workflows and chat moved out of the sidecar.
-    - **Partial:** gaps exist only on one OS's webview. Recorded, and the probe is re-checked yearly.
-    - **Fail:** moves to Non-goals with the measurements.
-    - *Chat parity: none* (probe).
+    - Follow the [Electron to Tauri 2 migration assessment](./tauri-migration.md) to compare a prototype with Electron. Plan a phased port only if the acceptance suite demonstrates equivalent behavior on Linux, macOS and Windows. *Chat parity: none* (probe).
 
 ## Non-goals / known constraints
 
