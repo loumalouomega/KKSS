@@ -462,6 +462,8 @@ export class MeshHost {
   dispose(): void {
     this.cancelCheckpoint();
     void this.recovery?.service.clear(this.checkpointId);
+    this.pendingSeek?.finish("The result tab was closed or replaced.");
+    this.timeline = undefined;
     this.currentPanel?.dispose();
     this.currentPanel = undefined;
     this.currentDocument?.dispose();
@@ -469,6 +471,58 @@ export class MeshHost {
     this.currentProvider = undefined;
     this.historyReport = { canUndo: false, canRedo: false };
     this.pageFocusEditable = false;
+  }
+
+  // vtkGroup precedes the first asynchronous frame. Wait for that frame
+  // before requesting a jump, otherwise discovery can overwrite the seek.
+  private timeline?: { steps: string[]; current?: number };
+  private pendingSeek?: { frame: number; time: number; requested: boolean; finish(error?: string): void };
+
+  seekReviewFrame(frame: number, time: number): Promise<void> {
+    this.pendingSeek?.finish("A newer frame request superseded this one.");
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => finish("Timed out waiting for the result frame."), 60_000);
+      const finish = (error?: string) => {
+        clearTimeout(timer);
+        this.pendingSeek = undefined;
+        if (error) reject(new Error(error)); else resolve();
+      };
+      this.pendingSeek = { frame, time, requested: false, finish };
+      this.advanceSeek();
+    });
+  }
+
+  private advanceSeek(): void {
+    const seek = this.pendingSeek, timeline = this.timeline;
+    if (!seek || !this.currentPanel || !timeline || timeline.current === undefined) return;
+    if (this.isDirty() || timeline.steps[seek.frame] !== String(seek.time)
+      || timeline.steps.indexOf(String(seek.time)) !== timeline.steps.lastIndexOf(String(seek.time))) {
+      return seek.finish("The open timeline differs from the saved result. Reload the result.");
+    }
+    if (timeline.current === seek.frame) return seek.finish();
+    if (seek.requested) return;
+    seek.requested = true;
+    void this.currentPanel.webview.postMessage({ type: "plotPick", origin: { frameIndex: seek.frame } });
+  }
+
+  private observeTimeline(message: unknown): void {
+    const msg = message as { type?: string; group?: { steps: string[] }; resampled?: boolean;
+      frameIndex?: number; stepLabel?: string; stepLabelKind?: string };
+    if (msg.type === "vtkGroup") {
+      this.timeline = { steps: msg.resampled ? [] : msg.group?.steps ?? [] };
+    } else if (msg.type === "vtkFrame") {
+      if (!this.timeline || msg.stepLabelKind !== "time" || msg.frameIndex === undefined
+        || this.timeline.steps[msg.frameIndex] !== msg.stepLabel) {
+        this.timeline = { steps: [], current: -1 };
+        this.pendingSeek?.finish("The viewer has no matching recorded timeline.");
+        return;
+      }
+      this.timeline.current = msg.frameIndex;
+      // The panel forwards this frame to the renderer after onPost returns.
+      queueMicrotask(() => this.advanceSeek());
+    } else if (msg.type === "vtkFrameError" || msg.type === "error") {
+      this.pendingSeek?.finish("The mesh viewer could not load the requested frame.");
+    }
   }
 
   get currentFile(): string | undefined {
@@ -599,6 +653,8 @@ export class MeshHost {
   openPath(fsPath: string): void {
     this.pendingBackup = undefined;
     this.onRestoredApplied = undefined;
+    this.pendingSeek?.finish("The result tab was closed or replaced.");
+    this.timeline = undefined;
     this.currentPanel?.dispose(); // fires the provider's onDidDispose cleanup
     this.currentPanel = undefined;
     this.currentDocument?.dispose();
@@ -744,6 +800,7 @@ export class MeshHost {
    */
   private async resolveProviderFor(fsPath: string): Promise<void> {
     const panel = new FakeWebviewPanel(this.view, fsPath, (message) => {
+      if (this.currentPanel === panel) this.observeTimeline(message);
       // mesh 5.41.0's dot follows the history back to the save point, but the
       // provider expresses the clean half through VS Code's revert command
       // (see vscodeShim's `workbench.action.files.revert`), not through

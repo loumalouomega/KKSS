@@ -201,3 +201,34 @@ await scenario('limit-history', async c => {
   assert.equal(await chart.getByRole('slider').inputValue(), '3');
   if (process.env.KKSS_LIMIT_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_LIMIT_SHOT });
 });
+
+await scenario('limit-frame', async c => {
+  c.seed({ projectRoot: c.dir });
+  const result = c.copy('mesh/src/test/fixtures/transient/two-step.vtkhdf');
+  const source = { kind: 'project', path: path.basename(result), revision: createHash('sha256').update(fs.readFileSync(result)).digest('hex') };
+  const quantity = (time, value) => ({ field: 'TEMP', component: 'scalar', region: 'global', kind: 'Nodal',
+    reduction: 'max', unit: 'K', time, value, source, runId: 'transient' });
+  const run = { id: 'transient', studyId: 'thermal', state: 'succeeded', settings: {}, directory: '.kkss/runs/transient',
+    sourceRevision: 's', meshRevision: 'm', artifacts: [{ role: 'result', ownerId: 'transient', reference: source }],
+    evidence: { quantities: [quantity(0, 30), quantity(1, 60)] } };
+  const study = { id: 'thermal', name: 'Thermal', source, meshing: {}, caseSettings: {}, runs: [run],
+    limits: [{ field: 'TEMP', component: 'scalar', kind: 'max', label: 'Temperature', limit: 50, unit: 'K' }] };
+  fs.mkdirSync(path.join(c.dir, run.directory), { recursive: true });
+  fs.writeFileSync(path.join(c.dir, '.kkss/project.json'), JSON.stringify({ version: 1, revision: 1, id: 'test',
+    activeStudyId: study.id, activeRunId: run.id, studies: [study], queue: { paused: true, tasks: [] } }));
+  const app = await c.launch();
+  const home = await c.page(app, 'home');
+  await home.locator('#study-review-run:enabled').click();
+  const chart = home.locator('.sample-chart');
+  const show = chart.getByRole('button', { name: 'Show frame' });
+  await show.waitFor();
+  if (process.env.KKSS_FRAME_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_FRAME_SHOT });
+  await show.click();
+  const mesh = await c.page(app, 'mesh');
+  const frame = mesh.locator('#sb-count-frame');
+  await until(async () => /frame 2 .*2/.test(await frame.textContent({ timeout: 5000 })), 'worst sample opens frame 2');
+  await (await c.page(app, 'shell')).locator('#home-btn').click();
+  await chart.getByRole('slider').press('Home');
+  await show.click();
+  await until(async () => /frame 1 .*2/.test(await frame.textContent()), 'first sample reuses the result and seeks frame 1');
+});

@@ -96,7 +96,13 @@ With an explicit project folder, **New study** records a geometry reference and 
 
 ![Five saved stress samples with a 250 MPa maximum and the worst margin selected](/screenshots/limit-history.png)
 
-Squares mark violations and the ring marks the selected sample. Use the slider or its arrow keys to step through saved values. **First violation** selects the earliest recorded value outside the limit. **Worst margin** selects the least clearance, with a negative value indicating a violation. In this example the first violation is 265 MPa at t=0.1 and the worst is 290 MPa at t=0.15. Missing samples are omitted. The chart cannot establish the exact crossing time between samples. **Show** opens results separately and does not seek a matching frame.
+Squares mark violations and the ring marks the selected sample. Use the slider or its arrow keys to step through saved values. **First violation** selects the earliest recorded value outside the limit. **Worst margin** selects the least clearance, with a negative value indicating a violation. In this example the first violation is 265 MPa at t=0.1 and the worst is 290 MPa at t=0.15. Missing samples are omitted. The chart cannot establish the exact crossing time between samples.
+
+For a supported result with an in-file timeline, select a sample and choose **Show frame**. KKSS opens the reviewed result or reuses its clean mesh tab and requests the frame at that exact time. For example, the selected 60 K sample below opens the second frame at t=1. Return to Home to choose another sample. The slider alone leaves the viewer untouched.
+
+![Temperature limit with Show frame available at t=1](/screenshots/limit-frame.png)
+
+If there is no exact match, KKSS reports the neighboring times. It refuses duplicate times and changed results. The viewer keeps its field controls, so check the displayed field and component before comparing a contour with a regional or reduced value.
 
 Set **Settings → Kratos → Solver threads** to a positive OpenMP allocation, or leave **Auto** (`0`) to reserve one available CPU for the rest of the desktop. The preview shows and freezes the concrete allocation. KKSS can run one solve alongside one mesh or case-preparation task only when both verified reservations fit the available CPU budget; an interrupted or legacy task with unknown usage holds the budget until reconciled.
 

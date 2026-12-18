@@ -264,7 +264,7 @@ function renderFindings(value: unknown): void {
 const VERDICT_STATUS_TEXT = { pass: "Pass", marginal: "Marginal", fail: "Fail", "not-assessed": "Not assessed" } as const;
 
 /** Discrete saved measurements only. The slider indexes samples, while the
- * plot uses their recorded times. Neither control seeks the mesh viewer. */
+ * plot uses their recorded times. Only Show frame opens the viewer. */
 function sampleChart(history: SampleHistory): HTMLElement {
   const { points, limit, unit, firstViolation, worst, kind } = history;
   const box = document.createElement("div");
@@ -332,6 +332,17 @@ function sampleChart(history: SampleHistory): HTMLElement {
   };
   if (firstViolation !== undefined) jump(t("First violation"), firstViolation);
   jump(t("Worst margin"), worst);
+  if (history.source) {
+    const { studyId, runId, path, revision } = history.source;
+    const show = document.createElement("button");
+    show.type = "button";
+    show.className = "btn btn-sm btn-primary";
+    show.textContent = t("Show frame");
+    show.addEventListener("click", () => workflowCall("study_open", {
+      studyId, runId, stage: "results", sample: { path, revision, time: points[slider.valueAsNumber].time },
+    }, true));
+    box.append(show);
+  }
   select(worst);
   return box;
 }
@@ -354,7 +365,7 @@ function renderVerdicts(value: unknown): void {
     text.append(status, document.createTextNode(` ${row.label}: ${row.detail}`));
     if (row.history) text.append(sampleChart(row.history));
     item.append(text);
-    const args = row.stage ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
+    const args = row.stage && !row.history?.source ? showArgs({ severity: "warning", message: row.detail, stage: row.stage }, selectedStudy?.id, selectedRunId) : undefined;
     if (args) {
       const show = document.createElement("button");
       show.type = "button";

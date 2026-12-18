@@ -1797,3 +1797,52 @@ describe('CAD simulation intent and the project material library', () => {
     expect(packed.files).toBeGreaterThan(2);
   });
 });
+
+describe('review frame navigation', () => {
+  async function fixture(times: number[]) {
+    const root = await temp(), file = path.join(root, 'history.vtkhdf');
+    await fs.writeFile(file, 'recorded result');
+    const source = reference(root, file, await fileRevision(file));
+    const openFrame = vi.fn(async () => {});
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => { throw new Error('unexpected fallback'); }, changed: () => undefined,
+      frameTimes: async () => times, openFrame });
+    const study = makeStudy(), runId = 'thermal';
+    const run: Run = { id: runId, studyId: study.id, sourceRevision: 's', meshRevision: 'm', state: 'succeeded',
+      settings: study.caseSettings, directory: '.kkss/runs/thermal', artifacts: [
+        { role: 'result', ownerId: runId, reference: { ...source, path: 'other.vtkhdf' } },
+        { role: 'result', ownerId: runId, reference: source },
+      ] };
+    run.evidence = buildEvidence(run, undefined, undefined, [{ field: 'TEMP', component: 'scalar', region: 'global',
+      kind: 'Nodal', reduction: 'max', unit: 'K', time: 0.15, value: 60, runId, source }]);
+    study.runs.push(run);
+    await service.store().update(p => { p.studies.push(study); });
+    const tool = service.tools().find(t => t.name === 'app__study_open')!;
+    const sample = { path: source.path, revision: source.revision, time: 0.15 };
+    const seek = (over = {}) => tool.invoke({ studyId: study.id, stage: 'results', runId, sample: { ...sample, ...over } });
+    return { file, openFrame, seek };
+  }
+
+  it('uses the exact saved result and original frame order', async () => {
+    const { file, openFrame, seek } = await fixture([0.2, 0.1, 0.15]);
+    expect(await seek()).toEqual({ opened: file, frame: 2, time: 0.15 });
+    expect(openFrame).toHaveBeenCalledWith(file, 2, 0.15);
+  });
+  it('reports both neighbors without substituting a frame or resolving a duplicate', async () => {
+    const { seek, openFrame } = await fixture([0.2, 0.1, 0.3]);
+    await expect(seek()).rejects.toThrow(/0.1, 0.2/);
+    expect(openFrame).not.toHaveBeenCalled();
+    const duplicate = await fixture([0.15, 0.15]);
+    await expect(duplicate.seek()).rejects.toThrow(/Multiple frames/);
+    expect(duplicate.openFrame).not.toHaveBeenCalled();
+  });
+  it('refuses unsaved times, swapped paths and changed results', async () => {
+    const { file, openFrame, seek } = await fixture([0.15, 0.2]);
+    await expect(seek({ time: 0.2 })).rejects.toThrow(/sample no longer/);
+    await expect(seek({ path: 'other.vtkhdf' })).rejects.toThrow(/sample no longer/);
+    await fs.writeFile(file, 'replacement');
+    await expect(seek()).rejects.toThrow(/result has changed/);
+    expect(openFrame).not.toHaveBeenCalled();
+  });
+});
