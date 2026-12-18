@@ -5,6 +5,10 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.2.0] - 2026-12-18
+
+- chore: update **CAD-Preview to 4.1.1** and **mesh to 6.2.0** (meshio++ 21.1.0 → 21.2.0, a runtime-only performance and memory bump with unchanged API and formats), both on their `kkss.dev` branches.
+
 ## [3.1.0] - 2026-12-17
 
 - **Project Hub** adds simulation starters, versioned study snapshots, local Git controls, shared project files and team chat.
@@ -526,6 +530,7 @@ full auto-generated compare links.
   roadmap, with refreshed Electron screenshots (plot captures now show the
   result field in the 3D view beside each chart).
 
+[3.2.0]: https://github.com/loumalouomega/KKSS/compare/v3.1.0...v3.2.0
 [3.1.0]: https://github.com/loumalouomega/KKSS/compare/v3.0.0...v3.1.0
 [3.0.0]: https://github.com/loumalouomega/KKSS/compare/v2.45.0...v3.0.0
 [2.45.0]: https://github.com/loumalouomega/KKSS/compare/v2.44.0...v2.45.0
