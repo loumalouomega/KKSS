@@ -2310,7 +2310,7 @@ app.whenReady().then(() => {
     }),
     open: async (file) => { await openFile(file); },
     frameTimes: file => readMeshTimeSteps(file),
-    openFrame: async (file, frame, time) => {
+    openFrame: async (file, frame, time, contour) => {
       const existing = [...meshHosts].find(([, host]) => host.currentFile === file);
       if (existing) {
         if (existing[1].isDirty()) throw new Error("Save or discard mesh edits before reviewing a result frame.");
@@ -2319,7 +2319,7 @@ app.whenReady().then(() => {
       } else if (!await openFile(file, "mesh")) throw new Error("Opening the result was cancelled.");
       const host = activeMeshHost();
       if (!host || host.currentFile !== file) throw new Error("The result tab changed during navigation.");
-      await host.seekReviewFrame(frame, time);
+      await host.seekReviewFrame(frame, time, contour);
     },
     captureView: () => captureFocusedView(),
     viewCatalogue: () => focusedViewCatalogue(),

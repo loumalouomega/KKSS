@@ -91,6 +91,7 @@ import { configureDerivedRunner } from "../../../mesh/src/parser/derivedRunner";
 import { runDerivedInWorker } from "../../../mesh/src/derivedWorkerClient";
 import { packSeries } from "../../../mesh/src/sequenceExport";
 import { Uri } from "../vscodeShim";
+import type { ReviewField } from "../services/workflows/sampleOpen";
 import type { RecoveryService } from "../services/recovery";
 import { stateStore } from "../services/stateStore";
 import { showQuickPick } from "../services/quickPick";
@@ -476,9 +477,10 @@ export class MeshHost {
   // vtkGroup precedes the first asynchronous frame. Wait for that frame
   // before requesting a jump, otherwise discovery can overwrite the seek.
   private timeline?: { steps: string[]; current?: number };
-  private pendingSeek?: { frame: number; time: number; requested: boolean; finish(error?: string): void };
+  private reviewSequence = 0;
+  private pendingSeek?: { contour?: ReviewField; requestId?: number; frame: number; time: number; requested: boolean; finish(error?: string): void };
 
-  seekReviewFrame(frame: number, time: number): Promise<void> {
+  seekReviewFrame(frame: number, time: number, contour?: ReviewField): Promise<void> {
     this.pendingSeek?.finish("A newer frame request superseded this one.");
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => finish("Timed out waiting for the result frame."), 60_000);
@@ -487,7 +489,7 @@ export class MeshHost {
         this.pendingSeek = undefined;
         if (error) reject(new Error(error)); else resolve();
       };
-      this.pendingSeek = { frame, time, requested: false, finish };
+      this.pendingSeek = { frame, time, contour, requested: false, finish };
       this.advanceSeek();
     });
   }
@@ -499,7 +501,17 @@ export class MeshHost {
       || timeline.steps.indexOf(String(seek.time)) !== timeline.steps.lastIndexOf(String(seek.time))) {
       return seek.finish("The open timeline differs from the saved result. Reload the result.");
     }
-    if (timeline.current === seek.frame) return seek.finish();
+    if (seek.requestId !== undefined) {
+      if (timeline.current !== seek.frame) seek.finish("The frame changed before the contour was ready.");
+      return;
+    }
+    if (timeline.current === seek.frame) {
+      if (!seek.contour) return seek.finish();
+      seek.requestId = ++this.reviewSequence;
+      void this.currentPanel.webview.postMessage({ type: "reviewContour", version: 1, requestId: seek.requestId,
+        frame: seek.frame, time: seek.time, ...seek.contour });
+      return;
+    }
     if (seek.requested) return;
     seek.requested = true;
     void this.currentPanel.webview.postMessage({ type: "plotPick", origin: { frameIndex: seek.frame } });
@@ -611,6 +623,14 @@ export class MeshHost {
     // The page shim's editable-focus report (app/renderer/view/shim.ts): the
     // one focus change inside a page no webContents event sees. Not a provider
     // message — consumed here, never delivered.
+    if (msg?.type === "reviewContourResult") {
+      const reply = msg as { requestId?: unknown; ok?: unknown; error?: unknown; version?: unknown };
+      const pending = this.pendingSeek;
+      if (pending?.requestId !== undefined && reply.requestId === pending.requestId && reply.version === 1) {
+        pending.finish(reply.ok === true ? undefined : typeof reply.error === "string" ? reply.error : "Contour selection failed.");
+      }
+      return;
+    }
     if (msg?.type === "kkss-focus") {
       const editable = (msg as { editable?: unknown }).editable === true;
       if (this.pageFocusEditable !== editable) {

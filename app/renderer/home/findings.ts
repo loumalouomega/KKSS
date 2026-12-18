@@ -4,6 +4,7 @@
  * `target` on a finding; the renderer re-checks it because the value crosses
  * an IPC boundary, and offers nothing it cannot map.
  */
+import type { ReviewField } from "../../main/services/workflows/sampleOpen";
 import { IN_FILE_TIMELINE_EXTENSIONS, meshExtname } from "../../../mesh/src/parser/meshFormats";
 import { parseFixTarget, type FixTarget } from "../../main/services/workflows/checklist";
 
@@ -80,7 +81,7 @@ export function verdictRows(value: unknown): VerdictRow[] | undefined {
 }
 
 export interface SampleHistory {
-  source?: { studyId: string; runId: string; path: string; revision: string };
+  source?: { studyId: string; runId: string; path: string; revision: string; contour: ReviewField };
   points: { time: number; value: number }[];
   firstViolation?: number;
   worst: number;
@@ -105,12 +106,14 @@ function readHistory(v: Record<string, unknown>, quantities: unknown, studyId: u
   }
   const position = (i: unknown): i is number => typeof i === "number" && Number.isInteger(i) && i >= 0 && i < points.length;
   if (!position(h.worst) || (h.firstViolation !== undefined && !position(h.firstViolation))) return;
-  const ref = quantities[h.indices[0]].source;
+  const { source: ref, field, kind: location, component } = quantities[h.indices[0]];
   const source = typeof studyId === "string" && typeof runId === "string" &&
     typeof ref?.path === "string" && IN_FILE_TIMELINE_EXTENSIONS.includes(meshExtname(ref.path)) &&
-    typeof ref.revision === "string" &&
+    typeof ref.revision === "string" && typeof field === "string" &&
+    ["Nodal", "Elemental", "Conditional"].includes(location) && ["scalar", "magnitude", "x", "y", "z"].includes(component) &&
     h.indices.every(i => quantities[i].runId === runId && quantities[i].source?.path === ref.path &&
-      quantities[i].source.revision === ref.revision)
-    ? { studyId, runId, path: ref.path, revision: ref.revision } : undefined;
+      quantities[i].source.revision === ref.revision && quantities[i].field === field &&
+      quantities[i].kind === location && quantities[i].component === component)
+    ? { studyId, runId, path: ref.path, revision: ref.revision, contour: { field, kind: location, component } } : undefined;
   return { source, points, limit, unit, kind, worst: h.worst, firstViolation: h.firstViolation };
 }

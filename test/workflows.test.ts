@@ -1829,6 +1829,16 @@ describe('review frame navigation', () => {
     expect(await seek()).toEqual({ opened: file, frame: 2, time: 0.15 });
     expect(openFrame).toHaveBeenCalledWith(file, 2, 0.15);
   });
+  it('dispatches only the field, association and component saved at the reviewed time', async () => {
+    const { file, openFrame, seek } = await fixture([0, 0.15]);
+    const contour = { field: 'TEMP', kind: 'Nodal', component: 'scalar' };
+    for (const change of [{ field: 'OTHER' }, { kind: 'Elemental' }, { component: 'y' }]) {
+      await expect(seek({ contour: { ...contour, ...change } })).rejects.toThrow(/not saved/);
+    }
+    expect(openFrame).not.toHaveBeenCalled();
+    expect(await seek({ contour })).toEqual({ opened: file, frame: 1, time: 0.15, contour });
+    expect(openFrame).toHaveBeenCalledWith(file, 1, 0.15, contour);
+  });
   it('reports both neighbors without substituting a frame or resolving a duplicate', async () => {
     const { seek, openFrame } = await fixture([0.2, 0.1, 0.3]);
     await expect(seek()).rejects.toThrow(/0.1, 0.2/);

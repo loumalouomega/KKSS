@@ -14,7 +14,7 @@ import { nextIterate, type SeekSpec, type Iterate } from './goalSeek';
 import { buildArchive, collectProjectReferences, packagedProject, planUnpack, readZip, unresolvedExternal, safeRelative, referencesForRole } from './projectArchive';
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
-import { openSample } from './sampleOpen';
+import { openSample, contourSchema, type FrameDeps } from './sampleOpen';
 import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants, studyInputFingerprint, checklistForStudy, intentFromManifest, readAdjacentIntent } from './project';
 import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
 import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
@@ -105,14 +105,12 @@ import { filterPresentationCommands } from '../viewCommands';
 import { buildProjectTree, PROJECT_TREE_SKIP_DIRS, PROJECT_TREE_MAX_FILES } from '../projectTreeCore';
 import { modeForFile } from '../../router';
 import { modelFormChoices, valueAtPath } from './modelForm';
-export interface WorkflowDeps {
+export interface WorkflowDeps extends FrameDeps {
   root(): string | undefined;
   activeMesh(): string | undefined;
   runtime: Pick<KratosRuntime, 'discover'>;
   environment(): { threads?: number; mpiRanks?: number; python: string; env: NodeJS.ProcessEnv; bundledPython?: string; installPath?: string; extraEnv?: Record<string, string> };
   open(file: string): Promise<void>;
-  frameTimes?(file: string): Promise<number[]>;
-  openFrame?(file: string, frame: number, time: number): Promise<void>;
   /** Capture the focused CAD/mesh view (`app__view_snapshot`, roadmap item
    *  32). Absent (headless, tests) the tool says so instead of guessing. */
   captureView?(): Promise<{ data: string; mimeType: string; mode: "cad" | "mesh"; file?: string }>;
@@ -3736,9 +3734,9 @@ export class WorkflowService {
         p.activeStudyId = study.id; p.activeRunId = typeof args.runId === 'string' ? args.runId : undefined;
         return { studyId: p.activeStudyId, runId: p.activeRunId };
       })),
-      tool('study_open', 'Open a study geometry, mesh/case setup, or owned result in the existing viewer. For results, pass sample with path and revision from a reviewed quantity source and its recorded time to seek an exact frame.', {
+      tool('study_open', 'Open a study geometry, mesh/case setup, or owned result in the existing viewer. For results, pass sample with path and revision from a reviewed quantity source and its recorded time to seek an exact frame. Include sample.contour with the saved field, kind and component to display it.', {
         studyId: str, stage: { enum: ['geometry', 'mesh', 'case', 'results'] }, runId: str,
-        sample: { type: 'object', properties: { path: str, revision: str, time: { type: 'number' } },
+        sample: { type: 'object', properties: { path: str, revision: str, time: { type: 'number' }, contour: contourSchema },
           required: ['path', 'revision', 'time'], additionalProperties: false },
       }, ['studyId', 'stage'], async args => {
         const store = this.store(), project = await store.read();

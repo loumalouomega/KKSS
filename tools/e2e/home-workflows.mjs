@@ -202,9 +202,25 @@ await scenario('limit-history', async c => {
   if (process.env.KKSS_LIMIT_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_LIMIT_SHOT });
 });
 
-await scenario('limit-frame', async c => {
+for (const vector of [false, true]) await scenario(vector ? 'limit-vector' : 'limit-frame', async c => {
   c.seed({ projectRoot: c.dir });
   const result = c.copy('mesh/src/test/fixtures/transient/two-step.vtkhdf');
+  if (vector) {
+    // Two fields at the same times. The chosen Y component differs from magnitude.
+    const { createRequire } = await import('node:module');
+    const { pathToFileURL } = await import('node:url');
+    const requireMesh = createRequire(new URL('../../mesh/package.json', import.meta.url));
+    const { loadMeshioPlusPlus } = await import(pathToFileURL(requireMesh.resolve('@meshioplusplus/wasm')).href);
+    const m = await loadMeshioPlusPlus({}, { variant: 'seq' });
+    for (const i of [0, 1]) m.writeMesh('/s' + i + '.vtu', {
+      points: new Float64Array([0, 0, 0, 1, 0, 0, 0, 1, 0]), dim: 3,
+      cells: [{ type: 'triangle', data: new Int32Array([0, 1, 2]), nodesPerCell: 3 }],
+      point_data_components: { VELOCITY: 3 },
+      point_data: { TEMP: new Float64Array([10, 20, 30 + 30*i]), VELOCITY: new Float64Array([100, 1, 0, 100, 2, 0, 100, 3 + 3*i, 0]) },
+    }, 'vtu');
+    m.sequenceToTimeseries(['/s0.vtu', '/s1.vtu'], '/v.vtkhdf', 'vtkhdf', { times: [0, 1] });
+    fs.writeFileSync(result, m.FS.readFile('/v.vtkhdf'));
+  }
   const source = { kind: 'project', path: path.basename(result), revision: createHash('sha256').update(fs.readFileSync(result)).digest('hex') };
   const quantity = (time, value) => ({ field: 'TEMP', component: 'scalar', region: 'global', kind: 'Nodal',
     reduction: 'max', unit: 'K', time, value, source, runId: 'transient' });
@@ -213,6 +229,10 @@ await scenario('limit-frame', async c => {
     evidence: { quantities: [quantity(0, 30), quantity(1, 60)] } };
   const study = { id: 'thermal', name: 'Thermal', source, meshing: {}, caseSettings: {}, runs: [run],
     limits: [{ field: 'TEMP', component: 'scalar', kind: 'max', label: 'Temperature', limit: 50, unit: 'K' }] };
+  if (vector) {
+    for (const time of [0, 1]) run.evidence.quantities.push({ ...quantity(time, 3 + 3*time), field: 'VELOCITY', component: 'y', unit: 'm/s' });
+    study.limits = [{ field: 'VELOCITY', component: 'y', kind: 'max', label: 'Speed Y', limit: 5, unit: 'm/s' }];
+  }
   fs.mkdirSync(path.join(c.dir, run.directory), { recursive: true });
   fs.writeFileSync(path.join(c.dir, '.kkss/project.json'), JSON.stringify({ version: 1, revision: 1, id: 'test',
     activeStudyId: study.id, activeRunId: run.id, studies: [study], queue: { paused: true, tasks: [] } }));
@@ -222,13 +242,23 @@ await scenario('limit-frame', async c => {
   const chart = home.locator('.sample-chart');
   const show = chart.getByRole('button', { name: 'Show frame' });
   await show.waitFor();
-  if (process.env.KKSS_FRAME_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_FRAME_SHOT });
+  if (!vector && process.env.KKSS_FRAME_SHOT) await home.locator('#run-review-verdicts').screenshot({ path: process.env.KKSS_FRAME_SHOT });
   await show.click();
   const mesh = await c.page(app, 'mesh');
   const frame = mesh.locator('#sb-count-frame');
+  const panel = mesh.locator('#field-panel');
+  const checkContour = async () => {
+    await panel.waitFor();
+    assert.equal(await panel.locator('select.field-select').first().inputValue(), vector ? 'Nodal:VELOCITY' : 'Nodal:TEMP');
+    if (vector) await until(async () => await panel.locator('select:has(option[value="mag"])').inputValue() === '1', 'Y component restored');
+    assert.match(await panel.locator('.field-mode-btn.active').innerText(), /Contour/);
+  };
   await until(async () => /frame 2 .*2/.test(await frame.textContent({ timeout: 5000 })), 'worst sample opens frame 2');
+  await checkContour();
+  if (vector && process.env.KKSS_CONTOUR_SHOT) await panel.screenshot({ path: process.env.KKSS_CONTOUR_SHOT });
   await (await c.page(app, 'shell')).locator('#home-btn').click();
   await chart.getByRole('slider').press('Home');
   await show.click();
   await until(async () => /frame 1 .*2/.test(await frame.textContent()), 'first sample reuses the result and seeks frame 1');
+  await checkContour();
 });

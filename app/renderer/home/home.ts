@@ -333,13 +333,13 @@ function sampleChart(history: SampleHistory): HTMLElement {
   if (firstViolation !== undefined) jump(t("First violation"), firstViolation);
   jump(t("Worst margin"), worst);
   if (history.source) {
-    const { studyId, runId, path, revision } = history.source;
+    const { studyId, runId, path, revision, contour } = history.source;
     const show = document.createElement("button");
     show.type = "button";
     show.className = "btn btn-sm btn-primary";
     show.textContent = t("Show frame");
     show.addEventListener("click", () => workflowCall("study_open", {
-      studyId, runId, stage: "results", sample: { path, revision, time: points[slider.valueAsNumber].time },
+      studyId, runId, stage: "results", sample: { path, revision, contour, time: points[slider.valueAsNumber].time },
     }, true));
     box.append(show);
   }
