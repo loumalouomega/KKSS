@@ -102,7 +102,9 @@ For a supported result with an in-file timeline, select a sample and choose **Sh
 
 ![Temperature limit with Show frame available at t=1](/screenshots/limit-frame.png)
 
-If there is no exact match, KKSS reports the neighboring times. It refuses duplicate times and changed results. The viewer keeps its field controls, so check the displayed field and component before comparing a contour with a regional or reduced value.
+If there is no exact match, KKSS reports the neighboring times. It refuses duplicate times and changed results. The Field panel opens in Contour mode with the saved variable, location and component. For example, a Y velocity sample selects Y even when the previous view showed magnitude. The contour shows values across the mesh. The chart still reports the saved reduction over the selected region.
+
+![Field panel showing the nodal velocity contour with Y selected](/screenshots/limit-contour.png)
 
 Set **Settings → Kratos → Solver threads** to a positive OpenMP allocation, or leave **Auto** (`0`) to reserve one available CPU for the rest of the desktop. The preview shows and freezes the concrete allocation. KKSS can run one solve alongside one mesh or case-preparation task only when both verified reservations fit the available CPU budget; an interrupted or legacy task with unknown usage holds the budget until reconciled.
 
@@ -227,6 +229,8 @@ The **footer** shows the application's memory (every process it runs: windows, t
 The assistant can read the same Messages, Log and Progress tabs (`app__messages_tail`, read-only), so you can ask it what a run reported.
 
 ## AI assistant
+
+Ask the assistant to show the contour for a saved sample, for example “Show the Y velocity at the worst margin in this run.” It can read the run review and request permission to open that frame and component.
 
 The **Chat** toolbar button (or `Ctrl+Shift+L` / **View ▸ Toggle AI Chat**) opens a chat sidebar on the right where an LLM can drive KKSS for you: load and edit CAD models, define sub-model-parts, generate and export meshes, inspect and transform MDPA/VTK files, set up Kratos cases, and run simulations. The assistant works through the same tool servers (MCP) that power the two viewers plus the standalone [kratos-mcp-server](https://pypi.org/project/kratos-mcp-server/); the dots in the sidebar header show each server's status (green = ready, red = unavailable, yellow = waiting for your trust, grey = starting or disabled — hover for details), and the server button beside them opens the **MCP manager**, where you can restart a server, see its tools, and add servers of your own — and the same panel lists your **standing instructions, skills and `/name` prompt templates**, plain text files that guide the assistant without ever changing what a tool may do, plus your **lifecycle hooks**, commands that can refuse a tool call or make it ask first (see [Assistant extensions](./assistant-extensions)). The first two ship with KKSS; the Kratos server and a **PDF reader** ([`pdf-insight-mcp`](https://pypi.org/project/pdf-insight-mcp/), pinned) are fetched with [`uvx`](https://docs.astral.sh/uv/) and share one uv, which KKSS can install into its own data directory when it is missing.
 
