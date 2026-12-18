@@ -5,6 +5,15 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.4.0] - 2026-12-18
+
+- feat: **experimental sensor alignment** (`app__run_experimental_alignment`, read): CSV time/value/uncertainty import with linear calibration, explicit value/time unit conversion and time origin, reviewed exclusion intervals, shared-support linear resampling inside `maxGap` with missing-interval reporting and suggested exclusions, probe rotation/translation and distance, and residual mean offset/RMSE/uncertainty statistics; includes a documented lab-data dictionary, downloadable synthetic CSV and residual plot.
+- feat: **scaling and cost reports** (`app__run_scaling_report`, read): repeated timing medians and spread with warm-up exclusion, separate setup/solve/output phases, total-time/core-hour withholding when incomplete, strong/weak scaling efficiency, workUnits throughput speedup, partition imbalance, queue delay, peak memory, missing/partial metric reasons, bottleneck observations and an explicitly estimated next-size projection.
+- feat: **dimensional audit** (`app__run_dimensional_audit`, read): converts explicit case inputs between `m-N-s` and `mm-N-s` systems and SI with explicit factors, flags untagged values for review, rejects unknown/incompatible units, and evaluates geometry/mesh scale checks including a thousandfold length-scale mismatch; includes a consistent-unit beam worksheet including density.
+- feat: **hydraulic pressure-loss budget** (`app__run_flow_budget`, read): signed inlet/outlet flow, area-weighted pressure and mass-flow-weighted static/kinetic/elevation/total pressures, exact pressure-drop decomposition, pumping power, reversed/near-zero flux findings and an optional laminar Hagen-Poiseuille/Reynolds pipe check with complete pumping-power documentation.
+- feat: **thermal resistance and hotspot budgets** (`app__run_thermal_budget`, read): signed generation/storage/conduction/convection/contact term balance by region and mechanism with area fluxes and contact jumps/resistance, temperature history hotspot location/time above a limit via linear interpolation, and layered/interface resistance networks including two-layer wall comparison and explicit interface resistance.
+- docs: roadmap items closed and renumbered; getting-started engineering guide, known limitations, README, development guide, generated tool reference and `AGENTS.md` updated (409 policy rows, 84 app-owned tools).
+
 ## [3.3.0] - 2026-12-18
 
 - feat: **engineering limits now include conservation balances** (`app__study_limits_set` `kind: "conservation"`): 2–12 signed saved-quantity and numeric case-setting terms with explicit origins, coefficients, shared units, sign convention, `maxAbsTerm`/`sumAbsTerms`/`fixed` normalization, tolerance and near-zero/absolute-tolerance handling; missing or null terms and mixed units stay not-assessed and a near-zero reference never divides by zero. Review verdicts carry every term's value, contribution and origin in the detail and JSON.
@@ -1428,6 +1437,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.4.0]: https://github.com/loumalouomega/KKSS/compare/v3.3.0...v3.4.0
 [3.3.0]: https://github.com/loumalouomega/KKSS/compare/v3.2.0...v3.3.0
 [1.6.0]: https://github.com/loumalouomega/KKSS/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/loumalouomega/KKSS/compare/v1.4.0...v1.5.0

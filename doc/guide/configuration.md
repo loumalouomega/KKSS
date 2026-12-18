@@ -477,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 79 | 39 | 40 | 0 |
+| `app` | 84 | 44 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (79)</summary>
+<details><summary><code>app</code> (84)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -512,14 +512,19 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
 | `app__run_compare` | read | — |
+| `app__run_dimensional_audit` | read | — |
+| `app__run_experimental_alignment` | read | — |
 | `app__run_fatigue_assessment` | read | — |
+| `app__run_flow_budget` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_reevaluate` | write | — |
 | `app__run_quantity_table` | read | — |
 | `app__run_refinement_set` | write | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
+| `app__run_scaling_report` | read | — |
 | `app__run_summary` | read | — |
+| `app__run_thermal_budget` | read | — |
 | `app__run_wake_statistics` | read | — |
 | `app__runs_list` | read | — |
 | `app__session_journal` | read | — |
