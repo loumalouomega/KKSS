@@ -23,7 +23,8 @@ const ALLOWLIST: Record<string, number> = {
   // library carriage) after extracting materialsList/checklistForStudy;
   // +11 reviewed for the limit-sample frame seam (deps + study_open `sample`
   // schema/dispatch) after extracting the resolver to sampleOpen.ts.
-  "app/main/services/workflows/service.ts": 4138,
+  // +18 reviewed for the conservation-balance study_limits_set schema fields.
+  "app/main/services/workflows/service.ts": 4156,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

@@ -5,6 +5,15 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.3.0] - 2026-12-18
+
+- feat: **engineering limits now include conservation balances** (`app__study_limits_set` `kind: "conservation"`): 2–12 signed saved-quantity and numeric case-setting terms with explicit origins, coefficients, shared units, sign convention, `maxAbsTerm`/`sumAbsTerms`/`fixed` normalization, tolerance and near-zero/absolute-tolerance handling; missing or null terms and mixed units stay not-assessed and a near-zero reference never divides by zero. Review verdicts carry every term's value, contribution and origin in the detail and JSON.
+- feat: **uniaxial fatigue assessment** (`app__run_fatigue_assessment`, read): four-point rainflow counting with retained half cycles and sample indices, user-supplied stress-range S–N curves interpolated in log–log with no extrapolation, optional Goodman/Gerber mean-stress correction, Miner damage withheld when any cycle is out of range, and controlling cycles/formula/assumptions/exclusions/findings.
+- feat: **unsteady wake statistics** (`app__run_wake_statistics`, read): inclusive time-window selection with discarded-sample reporting, irregular-sampling detection, equal-count block-mean stationarity, fluctuations, Hann-windowed zero-padded FFT peak frequency/resolution with near-Nyquist aliasing risk, normalized autocorrelation, and Strouhal number only from explicit positive length and velocity.
+- feat: **incremental local vault index** for Studio Research: metadata-only cache of Markdown/BibTeX aliases, tags, front-matter properties, headings, backlinks and attachment references keyed by vault root digest, with mtime/size reuse, corrupt-cache rebuild, bounded walk limits, saved metadata queries in the UI/state store and metadata-filter search through `app__vault_search` under the existing session grant; deletion of the cache/saved queries on removing the vault and a 50,000-note benchmark (`npm run bench:vault-index`).
+- feat: **session usage and reproducible record export** (`app__session_usage`, read; `app__session_record_export`, write preview/apply): per-turn provider/model/latency/tool time, persistent cumulative token/cache/cost totals and provider-reported quota windows from OpenAI-compatible/Anthropic headers (missing data stays unavailable, mixed providers disable pricing), sidebar and Session-panel readouts, and a redacted reviewed JSON record of models, inputs, actions and decisions with length/SHA-256 summaries only, written only after matching the preview digest.
+- docs: roadmap items closed and renumbered; user/development guides, README, known limitations, tool reference and `AGENTS.md` updated (404 policy rows, 79 app-owned tools).
+
 ## [3.2.0] - 2026-12-18
 
 - chore: update **CAD-Preview to 4.1.1** and **mesh to 6.2.0** (meshio++ 21.1.0 → 21.2.0, a runtime-only performance and memory bump with unchanged API and formats), both on their `kkss.dev` branches.
@@ -1419,6 +1428,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.3.0]: https://github.com/loumalouomega/KKSS/compare/v3.2.0...v3.3.0
 [1.6.0]: https://github.com/loumalouomega/KKSS/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/loumalouomega/KKSS/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/loumalouomega/KKSS/compare/v1.3.0...v1.4.0

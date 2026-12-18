@@ -218,7 +218,25 @@ export function setupWorkspace(action: (root: string, request: ProjectAction) =>
           row(t("Input tokens"), (u.input + u.cacheRead + u.cacheWrite).toLocaleString());
           row(t("Output tokens"), u.output.toLocaleString());
           if (u.costUsd !== undefined) row(t("Estimated cost"), "$" + u.costUsd.toFixed(4));
-        } else session.append(node("span", t("No reported usage yet."), "hint"));
+          const metrics = u.metrics;
+          if (metrics && metrics.turns > 0) {
+            row(t("Turns"), metrics.turns.toLocaleString());
+            row(t("Last turn latency"), metrics.lastLatencyMs === null ? t("unavailable") : `${Math.round(metrics.lastLatencyMs)} ms`);
+            row(t("Median turn latency"), metrics.medianLatencyMs === null ? t("unavailable") : `${Math.round(metrics.medianLatencyMs)} ms`);
+            row(t("Tool time"), `${Math.round(metrics.totalToolMs)} ms`);
+            if (metrics.models.length > 1) row(t("Models"), metrics.models.map(model => `${model.provider} · ${model.model || "default"} (${model.turns})`).join(", "));
+          }
+          const quota = u.quota ?? summary.quota;
+          if (quota) row(t("Provider quota"), quota.available
+            ? quota.windows.map(window => `${window.name} ${[
+                window.remaining !== undefined ? (window.limit !== undefined ? `${window.remaining}/${window.limit}` : `${window.remaining}`) : "",
+                window.resetAt !== undefined ? new Date(window.resetAt).toLocaleTimeString() : "",
+              ].filter(Boolean).join(" ")}`).join("; ")
+            : t("unavailable (provider did not report)"));
+        } else {
+          session.append(node("span", t("No reported usage yet."), "hint"));
+          if (summary.quota) row(t("Provider quota"), t("unavailable (provider did not report)"));
+        }
         const ready = summary.servers.filter(s => s.state === "ready").length;
         session.append(node("strong", "MCP · " + ready + " / " + summary.servers.length));
         if (!summary.servers.length) session.append(node("span", t("No servers started."), "hint"));

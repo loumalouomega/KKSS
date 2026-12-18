@@ -236,7 +236,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   // resolved — the run was solved with the case material.
   evidence.findings.push(...materialDivergenceFindings(study.intent, run.settings));
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
-  const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities) : undefined;
+  const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : undefined;
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,

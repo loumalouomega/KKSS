@@ -26,6 +26,7 @@ RUN git clone --depth 1 --branch "v${CADDY_VERSION}" https://github.com/caddyser
       -require=google.golang.org/grpc@v1.83.2 \
       -require=github.com/klauspost/compress@v1.20.2 \
       -require=github.com/go-jose/go-jose/v4@v4.1.6 \
+      -require=github.com/go-chi/chi/v5@v5.3.0 \
  && go mod tidy \
  && CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /usr/bin/caddy ./cmd/caddy
 FROM ghcr.io/astral-sh/uv:0.12.10 AS uv-binary

@@ -15,6 +15,7 @@
  * tool results would change what a resumed conversation means to the model.
  */
 import type { ChatAttachment, ChatErrorKind, ChatToolHook } from "../../ipc";
+import { MAX_TURN_METRICS, type ChatQuota, type ChatQuotaWindow, type ConversationMetrics, type TurnMetric } from "../../../shared/chatMetrics";
 import { parseStoredAttachment } from "./chatAttachments";
 import type { AgentSessionRef } from "./agents/types";
 import type { ChatEntry } from "./transcript";
@@ -83,6 +84,8 @@ export interface StoredConversation {
   usage?: StoredUsage;
   usageBillingMode?: "api" | "subscription" | "mixed";
   usageIdentity?: string;
+  /** Optional per-turn timing/model/quota metrics; absent on older files (no version bump). */
+  metrics?: ConversationMetrics;
   agentSession?: AgentSessionRef;
   /**
    * How many of the oldest successful tool results are cleared from *requests*
@@ -153,6 +156,64 @@ function parseUsage(raw: unknown): StoredUsage | undefined {
   };
   const spent = usage.input + usage.output + usage.cacheRead + usage.cacheWrite;
   return spent > 0 || usage.lastInput > 0 ? usage : undefined;
+}
+
+function parseQuota(raw: unknown): ChatQuota | undefined {
+  if (!isRecord(raw) || typeof raw.available !== "boolean" || !Array.isArray(raw.windows)) return undefined;
+  const windows: ChatQuotaWindow[] = [];
+  for (const item of raw.windows.slice(0, 16)) {
+    if (!isRecord(item) || typeof item.name !== "string" || !item.name) continue;
+    const window: ChatQuotaWindow = { name: item.name };
+    for (const key of ["limit", "remaining", "resetAt"] as const) {
+      if (typeof item[key] === "number" && Number.isFinite(item[key])) window[key] = item[key] as number;
+    }
+    windows.push(window);
+  }
+  return {
+    available: raw.available,
+    windows,
+    ...(typeof raw.observedAt === "number" && Number.isFinite(raw.observedAt) ? { observedAt: raw.observedAt } : {}),
+    ...(raw.reason === undefined ? {} : typeof raw.reason === "string" ? { reason: raw.reason.slice(0, 300) } : {}),
+  };
+}
+
+function parseTurnTokens(raw: unknown): TurnMetric["usage"] {
+  if (!isRecord(raw)) return undefined;
+  const input = num(raw.input, NaN), output = num(raw.output, NaN), cacheRead = num(raw.cacheRead, NaN), cacheWrite = num(raw.cacheWrite, NaN), lastInput = num(raw.lastInput, NaN);
+  if (![input, output, cacheRead, cacheWrite, lastInput].every(Number.isFinite)) return undefined;
+  return { input, output, cacheRead, cacheWrite, lastInput };
+}
+
+function parseTurnMetric(raw: unknown): TurnMetric | undefined {
+  if (!isRecord(raw)) return undefined;
+  if (typeof raw.startedAt !== "number" || !Number.isFinite(raw.startedAt)) return undefined;
+  if (typeof raw.provider !== "string" || typeof raw.model !== "string") return undefined;
+  const toolMs = num(raw.toolMs, 0), toolCalls = num(raw.toolCalls, 0);
+  if (!Number.isFinite(toolMs) || !Number.isFinite(toolCalls)) return undefined;
+  const billingMode = raw.billingMode === "api" || raw.billingMode === "subscription" || raw.billingMode === "mixed" ? raw.billingMode : undefined;
+  const outcome = raw.outcome === "done" || raw.outcome === "error" || raw.outcome === "stopped" ? raw.outcome : undefined;
+  const usage = parseTurnTokens(raw.usage);
+  const quota = parseQuota(raw.quota);
+  return {
+    startedAt: raw.startedAt, toolMs: Math.max(0, toolMs), toolCalls: Math.max(0, Math.floor(toolCalls)),
+    provider: raw.provider, model: raw.model,
+    ...(typeof raw.completedAt === "number" && Number.isFinite(raw.completedAt) ? { completedAt: raw.completedAt } : {}),
+    ...(typeof raw.latencyMs === "number" && Number.isFinite(raw.latencyMs) && raw.latencyMs >= 0 ? { latencyMs: raw.latencyMs } : {}),
+    ...(billingMode ? { billingMode } : {}),
+    ...(usage ? { usage } : {}),
+    ...(quota ? { quota } : {}),
+    ...(outcome ? { outcome } : {}),
+  };
+}
+
+function parseMetrics(raw: unknown): ConversationMetrics | undefined {
+  if (!isRecord(raw) || raw.version !== 1) return undefined;
+  const turns = Array.isArray(raw.turns)
+    ? raw.turns.map(parseTurnMetric).filter((turn): turn is TurnMetric => !!turn).slice(-MAX_TURN_METRICS)
+    : [];
+  const quota = parseQuota(raw.quota);
+  if (!turns.length && !quota) return undefined;
+  return { version: 1, turns, ...(quota ? { quota } : {}) };
 }
 
 /**
@@ -237,6 +298,7 @@ export function parseConversation(raw: unknown): StoredConversation | undefined 
     ? raw.entries.map(parseEntry).filter((e): e is ChatEntry => !!e)
     : [];
   const usage = parseUsage(raw.usage);
+  const metrics = parseMetrics(raw.metrics);
   const compacted = num(raw.compactedResults, 0);
   return {
     version: CHAT_STORE_VERSION,
@@ -248,6 +310,7 @@ export function parseConversation(raw: unknown): StoredConversation | undefined 
     ...(usage ? { usage } : {}),
     ...(["api", "subscription", "mixed"].includes(String(raw.usageBillingMode)) ? { usageBillingMode: raw.usageBillingMode as "api" | "subscription" | "mixed" } : {}),
     ...(typeof raw.usageIdentity === "string" ? { usageIdentity: raw.usageIdentity } : {}),
+    ...(metrics ? { metrics } : {}),
     ...(isRecord(raw.agentSession) && ["codex", "claude-code"].includes(String(raw.agentSession.provider)) && typeof raw.agentSession.id === "string" && typeof raw.agentSession.model === "string" && typeof raw.agentSession.toolSignature === "string"
       ? { agentSession: raw.agentSession as unknown as AgentSessionRef } : {}),
     ...(compacted > 0 ? { compactedResults: compacted } : {}),

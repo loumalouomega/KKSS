@@ -63,22 +63,54 @@ export interface StudyReportDefinition {
   figures?: ReportFigureDef[];
 }
 
+/** One term of a conservation balance (verdicts.ts). A quantity term selects
+ *  a saved scalar quantity; a setting term reads a numeric dotted
+ *  `caseSettings` path from the run. `sign` is the explicit convention (+1
+ *  adds, -1 subtracts) and `coefficient` is an optional unit/factor scale. */
+export interface ConservationTerm {
+  label: string;
+  sign: 1 | -1;
+  coefficient?: number;
+  origin?: string;
+  source:
+    | { kind: 'quantity'; field: string; component: string; region?: string; unit?: string }
+    | { kind: 'setting'; path: string; unit?: string };
+}
+
 /** One user-entered limit for the review's Verdicts block (verdicts.ts).
  *  `max`/`min` compare a limit against the extreme matching saved quantity;
  *  `band` asks whether any matching quantity falls inside [low, high];
  *  `balance` compares the extreme of the main selector with the latest match
- *  of the `other*` selector. `margin` is the fraction of the limit (or of
- *  the band width) that counts as the amber zone. */
+ *  of the `other*` selector; `conservation` (roadmap item *Conservation and
+ *  physical checks*) sums signed terms (saved quantities and numeric case
+ *  settings) against a tolerance, with an explicit sign convention and a
+ *  chosen reference normalization. `margin` is the fraction of the limit (or
+ *  of the band width) that counts as the amber zone. */
 export interface StudyLimit {
   label: string;
-  kind: 'max' | 'min' | 'band' | 'balance';
-  field: string; component: string;
+  kind: 'max' | 'min' | 'band' | 'balance' | 'conservation';
+  field?: string; component?: string;
   region?: string; unit?: string;
   limit?: number;
   low?: number; high?: number;
   margin?: number;
   otherField?: string; otherComponent?: string; otherRegion?: string; otherUnit?: string;
   tolerancePercent?: number;
+  /** Conservation terms; the balance residual is sum(sign * coefficient * value). */
+  terms?: ConservationTerm[];
+  /** How the imbalance is normalized: max |term contribution| (default),
+   *  sum of |term contributions|, or a fixed positive reference. */
+  normalization?: 'maxAbsTerm' | 'sumAbsTerms' | 'fixed';
+  /** Fixed normalization reference (same unit as the terms); required when
+   *  normalization is 'fixed'. */
+  reference?: number;
+  /** Absolute reference scale at or below which relative imbalance is not
+   *  divided by; default 1e-12. */
+  nearZeroReference?: number;
+  /** Optional absolute residual tolerance used when the reference is near zero. */
+  absoluteTolerance?: number;
+  /** Human-readable convention for the signs (e.g. "positive is out of the domain"). */
+  signConvention?: string;
 }
 export interface Evidence {
   version: 1; runId: string; findings: Finding[];

@@ -8,6 +8,8 @@ import { stateStore } from "../stateStore";
 import { writeFileAtomic } from "../atomicWrite";
 import { projectGit, type GitAction } from "../projectGit";
 import { parseProject } from "../workflows/project";
+import { filterVaultNotes, parseVaultQuery, vaultQueryHasFilters } from "../../../shared/vaultQuery";
+import { defaultVaultCacheFile, refreshVaultIndex, vaultNotes, type VaultIndexData } from "./vaultIndex";
 import { document, listing, safe, scan, digest, save } from "./files";
 import { transport } from "./protocol";
 import { commands, settings, strings, TaskRunner } from "./tasks";
@@ -21,8 +23,28 @@ const runner = new TaskRunner();
 const channels = new Map<string, ReturnType<typeof transport>>();
 const trusted = new Set<string>();
 const gitRoots = new Set<string>();
+const vaultIndexes = new Map<string, VaultIndexData>();
 const roots = () => stateStore.get<Root[]>("studio.roots", [])!;
 const profiles = (root: string) => stateStore.get<Profile[]>("studio.profiles." + digest(root), [])!;
+const savedQueryKey = (root: string) => "studio.vaultQueries." + digest(root);
+function savedQueries(root: string) {
+  const raw = stateStore.get<unknown>(savedQueryKey(root));
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap(item => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) return [];
+    const row = item as Record<string, unknown>;
+    if (typeof row.name !== "string" || !row.name.trim() || row.name.length > 80) return [];
+    if (typeof row.query !== "string" || !row.query.trim() || row.query.length > 400) return [];
+    return [{ name: row.name.trim(), query: row.query.trim() }];
+  }).slice(0, 20);
+}
+async function vaultIndexFor(root: string) {
+  const cacheFile = defaultVaultCacheFile(app.getPath("userData"), root);
+  const previous = vaultIndexes.get(root);
+  const result = await refreshVaultIndex(root, { ...(previous ? { previous } : {}), cacheFile });
+  vaultIndexes.set(root, result.index);
+  return result;
+}
 const send = (channel: string, data: string) => win?.webContents.send("studio:event", { channel, data });
 const log = (s: string) => send("output", s);
 function shutdown() {
@@ -33,6 +55,7 @@ function shutdown() {
   runner.stop();
   for (const port of channels.values()) port.stop();
   channels.clear();
+  vaultIndexes.clear();
 }
 export function showStudio(out: string) {
   if (win) {
@@ -134,6 +157,9 @@ async function request(q: StudioRequest) {
     if (runner.child || channels.has("debug")) throw Error("Stop running tasks and debugging before removing a root");
     trusted.delete(root);
     gitRoots.delete(root);
+    vaultIndexes.delete(root);
+    await fs.rm(defaultVaultCacheFile(app.getPath("userData"), root), { force: true }).catch(() => {});
+    await stateStore.update(savedQueryKey(root), undefined);
     if (allowed === root) allowed = undefined;
     if (selected?.root === root) selected = undefined;
     for (const lang of ["python", "cpp"]) channels.get(root + "#" + lang)?.stop();
@@ -149,8 +175,28 @@ async function request(q: StudioRequest) {
       return listing(root, file);
     case "search":
       return scan(root, value);
-    case "notes":
-      return scan(root, "", true);
+    case "queries":
+      return savedQueries(root);
+    case "saveQuery": {
+      const name = typeof q.name === "string" ? q.name.trim() : "";
+      const queryText = typeof q.query === "string" ? q.query.trim() : "";
+      if (!name || name.length > 80) throw Error("Name the saved query in 1–80 characters");
+      if (!queryText || queryText.length > 400) throw Error("Enter a query of 1–400 characters");
+      const next = [...savedQueries(root).filter(item => item.name.toLowerCase() !== name.toLowerCase()), { name, query: queryText }].slice(-20);
+      await stateStore.update(savedQueryKey(root), next);
+      return next;
+    }
+    case "deleteQuery": {
+      const name = typeof q.name === "string" ? q.name.trim() : "";
+      if (!name) throw Error("Choose a saved query to delete");
+      const next = savedQueries(root).filter(item => item.name.toLowerCase() !== name.toLowerCase());
+      await stateStore.update(savedQueryKey(root), next);
+      return next;
+    }
+    case "notes": {
+      const result = await vaultIndexFor(root);
+      return { index: vaultNotes(result.index), truncated: result.index.truncated, stats: result.stats };
+    }
     case "context": {
       selected = undefined;
       if (!value) return;
@@ -396,7 +442,7 @@ export function studioTools(): AppTool[] {
     },
     {
       name: "app__vault_search",
-      description: "Search Markdown excerpts in the vault explicitly enabled for this session.",
+      description: "Search Markdown excerpts in the vault explicitly enabled for this session. Plain text searches note contents; metadata filters use the Studio index: tag:turbulence, status:unread, unread:true|false, property:key=value, alias:text, attachment:text, path:text (combine with free terms). Exclusions apply and revocation is checked before and after every query.",
       inputSchema: { type: "object", properties: { query: { type: "string" } }, required: ["query"] },
       invoke: async (args) => {
         const root = allowed;
@@ -408,9 +454,32 @@ export function studioTools(): AppTool[] {
           args.query.startsWith(">")
         )
           throw Error("Enable vault search in Studio and supply a text query");
-        const result = await scan(root, args.query, false, true);
-        if (allowed !== root) throw Error("Search permission revoked");
-        return result.hits.slice(0, 30);
+        const parsed = parseVaultQuery(args.query);
+        if (!vaultQueryHasFilters(parsed)) {
+          const result = await scan(root, args.query, false, true);
+          if (allowed !== root) throw Error("Search permission revoked");
+          return result.hits.slice(0, 30);
+        }
+        const result = await vaultIndexFor(root);
+        if (allowed !== root || (await fs.realpath(root)) !== root) throw Error("Search permission revoked");
+        const notes = filterVaultNotes(Object.values(result.index.notes), parsed);
+        const term = parsed.text.toLowerCase();
+        const hits: { file: string; line: number; text: string }[] = [];
+        for (const note of notes) {
+          if (hits.length >= 30) break;
+          const file = await safe(root, note.file);
+          const text = await fs.readFile(file, "utf8").catch(() => "");
+          const lines = text.split(/\r?\n/);
+          if (term) {
+            for (let i = 0; i < lines.length && hits.length < 30; i++)
+              if (lines[i].toLowerCase().includes(term)) hits.push({ file: note.file, line: i + 1, text: lines[i].trim().slice(0, 320) });
+          } else {
+            const first = lines.findIndex(line => line.trim().length > 0);
+            hits.push({ file: note.file, line: Math.max(1, first + 1), text: (lines[Math.max(0, first)] ?? "").trim().slice(0, 320) });
+          }
+        }
+        if (allowed !== root || (await fs.realpath(root)) !== root) throw Error("Search permission revoked");
+        return hits;
       },
     },
     {

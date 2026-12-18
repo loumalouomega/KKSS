@@ -3407,16 +3407,18 @@ export class WorkflowService {
     };
   }
 
-  /** Replace a study's user-entered engineering limits (roadmap item 24).
-   *  They judge results, never change one: not fingerprinted, so recording
-   *  limits stales nothing; every later run review assesses them against
-   *  that run's saved quantities. An empty list clears them. */
+  /** Replace a study's user-entered engineering limits and conservation
+   *  balances. They judge results, never change one: not
+   *  fingerprinted, so recording limits stales nothing; every later run review
+   *  assesses them against that run's saved quantities and recorded settings.
+   *  A balance with a missing term is not-assessed, a near-zero reference never
+   *  divides by zero, and every term carries its origin. An empty list clears them. */
   private async setStudyLimits(args: Record<string, unknown>): Promise<Record<string, unknown>> {
     const studyId = text(args, 'studyId');
     if (!Array.isArray(args.limits)) throw new Error('limits must be an array.');
     const limits = sanitizeStudyLimits(args.limits);
     if (args.limits.length > 0 && limits.length === 0) {
-      throw new Error('No valid limit: each needs a kind (max, min, band or balance), a field and component, and its number(s) — limit for max/min, low and high for band, otherField and otherComponent for balance.');
+      throw new Error('No valid limit: max/min/band/balance need a field and component with their number(s); conservation needs at least two signed terms, each with a source (quantity selector or numeric setting path with a unit), and a valid normalization/reference.');
     }
     const updated = await this.change(p => {
       const current = this.study(p, studyId);
@@ -3695,17 +3697,35 @@ export class WorkflowService {
         studyId: str,
         assumptions: { type: 'array', items: str, maxItems: 20 },
       }, ['studyId', 'assumptions'], args => this.setStudyAssumptions(args)),
-      tool('study_limits_set', 'Replace a study\'s user-entered engineering limits. Every run review then assesses them against that run\'s saved quantities as Verdicts tiles (pass, marginal within the margin, fail, or not assessed with the reason when no matching quantity or its unit is missing); a verdict is a comparison against the user\'s own number, never a claim that a design is safe. Each limit: label, kind (max|min|band|balance), field and component of a saved quantity, optional region and unit; limit for max/min, low and high for band, otherField/otherComponent (and optional otherRegion/otherUnit) plus tolerancePercent for balance; margin is the amber-zone fraction (default 0.1). Limits change no solve and stale nothing. An empty list clears them.', {
+      tool('study_limits_set', 'Replace a study\'s user-entered engineering limits. Every run review then assesses them against that run\'s saved quantities as Verdicts tiles (pass, marginal within the margin, fail, or not assessed with the reason when no matching quantity or its unit is missing); a verdict is a comparison against the user\'s own number, never a claim that a design is safe. Each limit: label, kind (max|min|band|balance|conservation), field and component of a saved quantity, optional region and unit; limit for max/min, low and high for band, otherField/otherComponent (and optional otherRegion/otherUnit) plus tolerancePercent for balance; margin is the amber-zone fraction (default 0.1). A conservation limit instead gives 2–12 terms {label, sign (+1|-1), coefficient?, origin?, source}: source is either {kind:"quantity", field, component, region?, unit?} selecting a current saved quantity (latest time) or {kind:"setting", path, unit} reading a numeric dotted caseSettings path from the run; every term must share one unit. It also takes normalization (maxAbsTerm default|sumAbsTerms|fixed with positive reference), tolerancePercent (default 5), nearZeroReference (default 1e-12), optional absoluteTolerance used when the reference is near zero so relative imbalance is never divided by zero, and signConvention (how signs are meant). A missing boundary/term or null quantity makes the balance not-assessed naming what is missing; every term and its origin are included in the verdict detail and JSON. Limits change no solve and stale nothing. An empty list clears them.', {
         studyId: str,
         limits: {
           type: 'array', maxItems: 20,
           items: {
             type: 'object', additionalProperties: false,
             properties: {
-              label: str, kind: { type: 'string', enum: ['max', 'min', 'band', 'balance'] },
+              label: str, kind: { type: 'string', enum: ['max', 'min', 'band', 'balance', 'conservation'] },
               field: str, component: str, region: str, unit: str,
               limit: { type: 'number' }, low: { type: 'number' }, high: { type: 'number' }, margin: { type: 'number' },
               otherField: str, otherComponent: str, otherRegion: str, otherUnit: str, tolerancePercent: { type: 'number' },
+              terms: {
+                type: 'array', minItems: 2, maxItems: 12,
+                items: {
+                  type: 'object', additionalProperties: false,
+                  properties: {
+                    label: str, sign: { type: 'number', enum: [1, -1] }, coefficient: { type: 'number' }, origin: str,
+                    source: {
+                      type: 'object', additionalProperties: false,
+                      properties: { kind: { type: 'string', enum: ['quantity', 'setting'] }, field: str, component: str, region: str, unit: str, path: str },
+                      required: ['kind'],
+                    },
+                  },
+                  required: ['label', 'sign', 'source'],
+                },
+              },
+              normalization: { type: 'string', enum: ['maxAbsTerm', 'sumAbsTerms', 'fixed'] },
+              reference: { type: 'number' }, nearZeroReference: { type: 'number' }, absoluteTolerance: { type: 'number' },
+              signConvention: str,
             },
           },
         },

@@ -1207,7 +1207,6 @@
   "Goal seek": "Goal seek",
   "Case-settings parameter (dotted path):": "Case-settings parameter (dotted path):",
   "Target value of the quantity": "Target value of the quantity",
-  "Relative tolerance": "Relative tolerance",
   "Lower bound of the parameter": "Lower bound of the parameter",
   "Upper bound of the parameter": "Upper bound of the parameter",
   "Maximum step": "Maximum step",
@@ -1640,5 +1639,14 @@
   "Shared with AI": "Shared with AI",
   "Selection cleared": "Selection cleared",
   "Update links in editor tabs?": "Update links in editor tabs?",
-  "Save or discard changes before closing": "Save or discard changes before closing"
+  "Save or discard changes before closing": "Save or discard changes before closing",
+  "Turns": "Turns",
+  "Turns: {0} (median {1} ms, tool time {2} ms)": "Turns: {0} (median {1} ms, tool time {2} ms)",
+  "Quota: {0}": "Quota: {0}",
+  "unavailable (provider did not report)": "unavailable (provider did not report)",
+  "Last turn latency": "Last turn latency",
+  "Median turn latency": "Median turn latency",
+  "Tool time": "Tool time",
+  "Provider quota": "Provider quota",
+  "Models": "Models"
 }

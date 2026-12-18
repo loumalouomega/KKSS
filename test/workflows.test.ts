@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import type { Evidence, Json, Receipt, Run, Study, Task } from '../app/main/services/workflows/contracts';
+import type { Evidence, Json, Receipt, Run, Study, StudyLimit, Task } from '../app/main/services/workflows/contracts';
 import { checkEnvironment, manualLaunchAvailability, PROBE_SCRIPT, type Probe } from '../app/main/services/workflows/environment';
 import { duplicateStudy, fileRevision, fingerprint, previewVariants, ProjectStore, readiness, reference, resolveReference } from '../app/main/services/workflows/project';
 import { ExecutionQueue, planRevision } from '../app/main/services/workflows/queue';
@@ -176,6 +176,40 @@ describe('study model assumptions', () => {
     expect(cleared.userAssumptions).toEqual([]);
     const after = await service.store().read();
     expect(after!.studies.find(s => s.id === study.id)!.assumptions).toBeUndefined();
+  });
+});
+
+describe('conservation balances through app__study_limits_set', () => {
+  it('sanitizes and stores signed terms and refuses a balance with fewer than two valid terms', async () => {
+    const root = await temp();
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Bracket', source: path.join(root, 'beam.step') }) as Study;
+    const result = await invoke('study_limits_set', { studyId: study.id, limits: [{
+      label: 'load balance', kind: 'conservation', normalization: 'maxAbsTerm', tolerancePercent: 5,
+      signConvention: 'Applied load opposes support reaction.',
+      terms: [
+        { label: 'reaction', sign: 1, origin: 'support reaction', source: { kind: 'quantity', field: 'REACTION', component: 'x', region: 'Fixed', unit: 'N' } },
+        { label: 'applied', sign: -1, origin: 'case load', source: { kind: 'setting', path: 'assignments.0.values.load', unit: 'N' } },
+      ],
+    }, { label: 'broken', kind: 'conservation', terms: [{ label: 'only', sign: 1, source: { kind: 'setting', path: 'a', unit: 'N' } }] }] }) as { limits: StudyLimit[] };
+    expect(result.limits).toHaveLength(1);
+    expect(result.limits[0]).toMatchObject({
+      label: 'load balance', kind: 'conservation', normalization: 'maxAbsTerm', tolerancePercent: 5,
+      signConvention: 'Applied load opposes support reaction.',
+    });
+    expect(result.limits[0].terms?.map(term => [term.label, term.sign, term.origin])).toEqual([
+      ['reaction', 1, 'support reaction'], ['applied', -1, 'case load'],
+    ]);
+    const project = await service.store().read();
+    expect(project!.studies.find(row => row.id === study.id)!.limits).toEqual(result.limits);
+    await expect(invoke('study_limits_set', { studyId: study.id, limits: [{ kind: 'conservation', terms: [] }] })).rejects.toThrow(/No valid limit/);
+    const cleared = await invoke('study_limits_set', { studyId: study.id, limits: [] }) as { limits: StudyLimit[] };
+    expect(cleared.limits).toEqual([]);
+    expect((await service.store().read())!.studies.find(row => row.id === study.id)!.limits).toBeUndefined();
   });
 });
 

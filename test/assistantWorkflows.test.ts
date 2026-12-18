@@ -40,6 +40,8 @@ const { AssistantDefsStore } = await import("../app/main/services/chat/assistant
 const { studioTools } = await import("../app/main/services/studio/host");
 const { hubTools } = await import("../app/main/services/projectHub");
 const { outputTools } = await import("../app/main/services/chat/outputTools");
+const { analysisTools } = await import("../app/main/services/workflows/analysisTools");
+const { sessionTools } = await import("../app/main/services/chat/sessionTools");
 
 const root = path.resolve(__dirname, "..");
 
@@ -76,7 +78,7 @@ describe("SYSTEM_PROMPT static tool & parameter check", () => {
       onProjectChange: () => {},
     });
     const liveAppTools = new Set(
-      [...wf.tools(), ...defs.tools(), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
+      [...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
     );
 
     const exactMatches = [...SYSTEM_PROMPT.matchAll(/\b((?:app|cad|mesh|kratos|pdf|mcp)__[a-z0-9_]+)(?![a-z0-9_*])/g)].map(

@@ -3,6 +3,7 @@ import { marked } from "marked";
 import DOMPurify from "dompurify";
 import katex from "katex";
 import { lookup, type Root, type Note } from "../../shared/studio";
+import { queryVaultNotes, resolveWikiTarget } from "../../shared/vaultQuery";
 import { $, el, btn, form, call, ask, report, status, short } from "./ui";
 import { open, current, text } from "./code";
 import type { Run } from "../../main/services/workflows/contracts";
@@ -252,6 +253,42 @@ export async function research(root: Root, allowed: boolean, reload: () => Promi
   tree.replaceChildren();
   const { index: notes, truncated } = await index(root);
   const files = notes.map((n) => n.file);
+  const filter = el("input");
+  filter.placeholder = tr("Title / #tag");
+  const list = el("div");
+  let savedQueries = await call<{ name: string; query: string }[]>("queries", root.path).catch(() => []);
+  const queryButtons = el("div");
+  const renderSavedQueries = () => {
+    queryButtons.replaceChildren();
+    for (const saved of savedQueries) {
+      const button = btn("Query: " + saved.name, () => {
+        filter.value = saved.query;
+        filter.dispatchEvent(new Event("input"));
+      }, "link", true);
+      button.title = saved.query;
+      queryButtons.append(button);
+    }
+    deleteQueryButton.hidden = savedQueries.length === 0;
+  };
+  const saveQueryButton = btn("Save query", async () => {
+    const queryText = filter.value.trim();
+    if (!queryText) return;
+    const name = await ask("Save query", "");
+    if (!name?.trim()) return;
+    savedQueries = await call("saveQuery", root.path, "", "", { name, query: queryText });
+    renderSavedQueries();
+    saveQueryButton.hidden = true;
+    status("Saved query: " + name);
+  }, "link", true);
+  saveQueryButton.hidden = true;
+  const deleteQueryButton = btn("Delete saved query", async () => {
+    if (!savedQueries.length) return;
+    const name = await ask("Delete saved query", savedQueries[0].name);
+    if (!name?.trim()) return;
+    savedQueries = await call("deleteQuery", root.path, "", "", { name });
+    renderSavedQueries();
+  }, "link", true);
+  renderSavedQueries();
   const make = async (name: string, body: string) => {
     const file = await ask("New note", name + ".md");
     if (file) {
@@ -310,6 +347,7 @@ export async function research(root: Root, allowed: boolean, reload: () => Promi
         );
     }),
   );
+  tools.append(queryButtons, saveQueryButton, deleteQueryButton);
   if (root.vault)
     tools.append(
       btn("Copy to project", async () => {
@@ -322,14 +360,12 @@ export async function research(root: Root, allowed: boolean, reload: () => Promi
         await reload();
       }),
     );
-  const filter = el("input");
-  filter.placeholder = tr("Title / #tag");
-  const list = el("div");
   tree.append(filter, list);
   const draw = () => {
     list.replaceChildren();
     const focus = current?.root.path === root.path ? current.file : undefined;
-    const back = notes.filter((n) => n.links.some((l) => focus && lookup(files, l) === focus));
+    const matched = new Set(queryVaultNotes(notes, filter.value).notes.map((n) => n.file));
+    const back = notes.filter((n) => focus && (n.backlinks ? n.backlinks.includes(focus) : n.links.some((l) => lookup(files, l) === focus)));
     list.append(el("h4", tr("Backlinks") + " · " + back.length));
     for (const n of back) list.append(btn(n.file, () => open(root, n.file), "link", true));
     for (const key of notes.flatMap((n) => n.keys))
@@ -342,15 +378,18 @@ export async function research(root: Root, allowed: boolean, reload: () => Promi
         ),
       );
     for (const n of notes) {
+      if (!matched.has(n.file)) continue;
       const label = [n.file, ...n.tags.map((s) => "#" + s)].join(" ");
-      if (!label.toLowerCase().includes(filter.value.toLowerCase())) continue;
       list.append(btn(label, () => open(root, n.file), "", true));
       if (n.file === focus)
         for (const l of n.links)
-          if (!lookup(files, l) && !l.includes(".")) list.append(btn("+ " + l, () => make(l, "# " + l + "\n")));
+          if (!resolveWikiTarget(l, notes) && !l.includes(".")) list.append(btn("+ " + l, () => make(l, "# " + l + "\n")));
     }
   };
-  filter.oninput = draw;
+  filter.oninput = () => {
+    saveQueryButton.hidden = !filter.value.trim();
+    draw();
+  };
   draw();
   if (truncated) status("Index limit reached");
 }

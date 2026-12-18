@@ -79,7 +79,10 @@ export type StudioRequest = {
     | "context"
     | "exportNote"
     | "allow"
-    | "doi";
+    | "doi"
+    | "queries"
+    | "saveQuery"
+    | "deleteQuery";
   driverRoot?: string;
   root?: string;
   file?: string;
@@ -88,10 +91,28 @@ export type StudioRequest = {
   profile?: Profile;
   task?: Task;
   tabs?: string[];
+  name?: string;
+  query?: string;
 };
 export type StudioEvent = { channel: string; data: string };
 export type Hit = { file: string; line: number; text: string };
-export type Note = { file: string; links: string[]; tags: string[]; keys: string[] };
+export type VaultPropertyValue = string | number | boolean | string[];
+export type VaultAttachmentRef = { target: string; kind: "embed" | "link"; resolved?: string; exists?: boolean };
+export type SavedVaultQuery = { name: string; query: string };
+export type Note = {
+  file: string;
+  links: string[];
+  tags: string[];
+  keys: string[];
+  /** Metadata from the incremental vault index; older/scan notes may omit these. */
+  title?: string;
+  aliases?: string[];
+  properties?: Record<string, VaultPropertyValue>;
+  headings?: string[];
+  attachments?: VaultAttachmentRef[];
+  unread?: boolean;
+  backlinks?: string[];
+};
 export function links(text: string) {
   return [...text.matchAll(/\[\[([^\]|#\n]+)(?:[^\]\n]*)\]\]/g)].map((m) => m[1].trim());
 }

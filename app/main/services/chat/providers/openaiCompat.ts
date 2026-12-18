@@ -7,6 +7,7 @@
  */
 import { toOpenAiMessages } from "../transcript";
 import { Provider, ProviderError, StreamTurnOptions, ToolCallRequest, TurnResult, TurnUsage } from "./types";
+import { parseRateLimitQuota } from "../quota";
 
 export const DEFAULT_OPENAI_BASE_URL = "https://api.openai.com/v1";
 export const DEFAULT_OPENAI_MODEL = "gpt-4o";
@@ -224,6 +225,7 @@ export function createOpenAiCompatProvider(config: {
       throw new ProviderError("other", `Request failed (${response.status}): ${body}`);
     }
     if (!response.body) throw new ProviderError("other", "Response had no body");
+    const quota = parseRateLimitQuota(response.headers, { observedAt: Date.now() });
 
     const parser = createSseParser();
     const toolCalls: ToolCallAccumulator = {};
@@ -254,6 +256,6 @@ export function createOpenAiCompatProvider(config: {
         accumulateToolCallDeltas(toolCalls, delta.tool_calls);
       }
     }
-    return { text, toolCalls: finishToolCalls(toolCalls), ...(usage ? { usage } : {}) };
+    return { text, toolCalls: finishToolCalls(toolCalls), ...(usage ? { usage } : {}), ...(quota ? { quota } : {}) };
   }
 }

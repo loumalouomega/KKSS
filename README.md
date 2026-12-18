@@ -43,7 +43,7 @@ Generate a mesh with Gmsh, octrees or meshio++, check element quality and export
 
 [Choose a problemtype](https://loumalouomega.github.io/KKSS/guide/choosing-a-problemtype) to define materials, loads, boundary conditions and solver settings. Generate the input files, inspect them in the editor and run the case. Track progress and review convergence data when the solver provides it.
 
-Use [Project Hub](https://loumalouomega.github.io/KKSS/guide/project-hub) to save study snapshots and share files. [Guided simulations](https://loumalouomega.github.io/KKSS/guide/getting-started#guided-simulation-work) let you queue runs, sweep parameters and compare mesh refinements.
+Use [Project Hub](https://loumalouomega.github.io/KKSS/guide/project-hub) to save study snapshots and share files. [Guided simulations](https://loumalouomega.github.io/KKSS/guide/getting-started#guided-simulation-work) let you queue runs, sweep parameters and compare mesh refinements; run reviews assess user-entered limits, including signed conservation balances with explicit term origins and near-zero handling.
 
 </details>
 
@@ -62,8 +62,8 @@ Probe a line through the model or track values over time. Save plot recipes, exp
 <summary><b>Workspace and automation</b> — remote files, Studio and the optional AI assistant</summary>
 
 - Open a project folder, use the built-in terminal or connect to a [remote host over SSH](https://loumalouomega.github.io/KKSS/guide/remote-sessions). Configure Google Drive, Dropbox or OneDrive in **Settings → Cloud Accounts**.
-- Use [KKSS Studio](https://loumalouomega.github.io/KKSS/guide/studio) to build and debug Kratos, take research notes and compile LaTeX manuscripts.
-- Open the [assistant](https://loumalouomega.github.io/KKSS/guide/getting-started#ai-assistant) with `Ctrl+Shift+L` to [work through a simulation in chat](https://loumalouomega.github.io/KKSS/guide/tutorial-ai-simulation). Review tool arguments before approving file changes or solver runs. You can also [add tools](https://loumalouomega.github.io/KKSS/guide/assistant-extensions) or [connect an external MCP client](https://loumalouomega.github.io/KKSS/guide/getting-started#use-your-own-mcp-client).
+- Use [KKSS Studio](https://loumalouomega.github.io/KKSS/guide/studio) to build and debug Kratos, take research notes (with an incremental local vault index and saved metadata queries) and compile LaTeX manuscripts.
+- Open the [assistant](https://loumalouomega.github.io/KKSS/guide/getting-started#ai-assistant) with `Ctrl+Shift+L` to [work through a simulation in chat](https://loumalouomega.github.io/KKSS/guide/tutorial-ai-simulation). It reports provider-quota/turn metrics, exports a reviewed redacted session record, and runs uniaxial fatigue and unsteady wake-statistics analyses from explicit histories. Review tool arguments before approving file changes or solver runs. You can also [add tools](https://loumalouomega.github.io/KKSS/guide/assistant-extensions) or [connect an external MCP client](https://loumalouomega.github.io/KKSS/guide/getting-started#use-your-own-mcp-client).
 
 </details>
 
