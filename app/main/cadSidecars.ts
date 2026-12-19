@@ -11,7 +11,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { CAD_SIDECAR, MACRO_LIBRARY_NAME, MESH_PRESET_LIBRARY_NAME } from "./services/sidecarSuffixes";
 import { writeFileAtomic } from "./services/atomicWrite";
-import { parsePartsJson, serializePartsJson } from "../../cad/src/partsSidecar";
+import { parsePartsFile, parsePartsJson, serializePartsFile } from "../../cad/src/partsSidecar";
+import type { NamedPose } from "../../cad/src/poseTransforms";
+import type { Joint } from "../../cad/src/joints";
 import { parseLayersFile, serializeLayersJson } from "../../cad/src/layersSidecar";
 import { parseEditsJson, serializeEditsJson, type ParsedEdits } from "../../cad/src/editsSidecar";
 import { parseAnnotationsJson, serializeAnnotationsJson } from "../../cad/src/annotationsSidecar";
@@ -33,6 +35,15 @@ import type { Annotation, ConstructionPlane, Layer, Part, ViewState } from "../.
 
 // ---- The three cad *Store.ts files, re-implemented on node:fs --------------
 
+export const readPartsFile = async (
+  modelPath: string
+): Promise<{ parts: Part[]; poses: NamedPose[]; joints: Joint[] }> => {
+  try {
+    return parsePartsFile(await fs.readFile(`${modelPath}${CAD_SIDECAR.parts}`, "utf8"));
+  } catch {
+    return { parts: [], poses: [], joints: [] };
+  }
+};
 export const readParts = async (modelPath: string): Promise<Part[]> => {
   try {
     return parsePartsJson(await fs.readFile(`${modelPath}${CAD_SIDECAR.parts}`, "utf8"));
@@ -40,11 +51,23 @@ export const readParts = async (modelPath: string): Promise<Part[]> => {
     return [];
   }
 };
-export const writeParts = (modelPath: string, parts: Part[]): Promise<void> =>
-  writeFileAtomic(
+/**
+ * Writes the sidecar beside the model. `poses`/`joints` default to what is
+ * already on disk (cad 4.3/4.4 partsStore rule), so a Parts-panel write never
+ * drops MCP-authored named poses or checking-only joints.
+ */
+export const writeParts = async (
+  modelPath: string,
+  parts: Part[],
+  poses?: readonly NamedPose[],
+  joints?: readonly Joint[]
+): Promise<void> => {
+  const existing = poses === undefined || joints === undefined ? await readPartsFile(modelPath) : undefined;
+  await writeFileAtomic(
     `${modelPath}${CAD_SIDECAR.parts}`,
-    serializePartsJson(path.basename(modelPath), parts)
+    serializePartsFile(path.basename(modelPath), parts, poses ?? existing!.poses, joints ?? existing!.joints)
   );
+};
 
 // Presentation/drawing layers (cad f53c7ed, roadmap "Layers, distinct from
 // Parts") — same node:fs re-implementation shape as readParts/writeParts.

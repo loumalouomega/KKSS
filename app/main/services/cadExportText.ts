@@ -381,8 +381,10 @@ export function geometryMessage(args: {
     edges: args.edges.map((e) => ({
       positions: encodeBuffer(e.positions),
       edgeId: e.edgeId,
-      // cad 1.2.6 classifies patch-seam edges so the viewer can hide them.
+      // cad 1.2.6 classifies patch-seam edges so the viewer can hide them;
+      // cad 4.2.0 adds the small-detail display flag.
       smooth: e.smooth,
+      detail: e.detail,
     })),
     points: args.points.map((p) => ({
       position: encodeBuffer(new Float32Array(p.position)),

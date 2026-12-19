@@ -92,6 +92,22 @@ import { logOutput } from "./services/outputBus";
 
 // ---- Hooks the app injects (avoids import cycles) ---------------------------
 
+/** Terminal options accepted by `window.createTerminal` (string names are normalized first). */
+export interface ShimTerminalOptions {
+  name?: string;
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
+/** The subset of `vscode.Terminal` the mesh RunManager uses. */
+export interface ShimTerminal {
+  name: string;
+  show(preserveFocus?: boolean): void;
+  hide(): void;
+  sendText(text: string, addNewLine?: boolean): void;
+  dispose(): void;
+}
+
 export interface VscodeShimHooks {
   /** Implements the "vscode.openWith" command (routes into cad/mesh views). */
   openWith(fsPath: string, viewType: string, beside?: boolean): void | Promise<void>;
@@ -129,6 +145,12 @@ export interface VscodeShimHooks {
    * already at the save point) and into a real revert otherwise.
    */
   revertMesh(): Promise<void>;
+  /**
+   * Implements `window.createTerminal` for mesh 6.4's tracked terminal launch
+   * mode (`kratos.run.launchMode: "terminal"`), backed by KKSS's embedded
+   * node-pty terminal panel. Absent in tests that never create a terminal.
+   */
+  createTerminal?(options: ShimTerminalOptions): ShimTerminal;
   /**
    * Implements "kratos.materials.previewTables" (mesh 5.15.0): the Materials
    * form's **Preview tables** button and the palette/context-menu command open
@@ -473,16 +495,27 @@ export const window = {
   createOutputChannel: (name: string) => new OutputChannel(name),
 
   /**
-   * Only reachable via `kratos.run.launchMode: "terminal"`, and
-   * `workspace.getConfiguration` always resolves to the schema default
-   * ("output"), so this is dead code in KKSS today. It throws rather than
-   * no-oping so that changing the default surfaces here instead of silently
-   * starting a solver nothing is watching.
+   * `kratos.run.launchMode: "terminal"` (mesh 6.4): create a tracked terminal in
+   * KKSS's embedded bottom-panel terminal. Options accept a string name or a
+   * `{name, cwd, env}` object exactly as VS Code does; env entries merge over
+   * the app's clean child environment inside the pty service.
    */
-  createTerminal: (_options: unknown): never => {
-    throw new Error(
-      'vscodeShim: window.createTerminal is not supported — KKSS runs solvers via kratos.run.launchMode "output"'
-    );
+  createTerminal: (options?: unknown): ShimTerminal => {
+    if (!hooks.createTerminal) throw new Error("vscodeShim: window.createTerminal is not configured");
+    const raw = typeof options === "string"
+      ? { name: options }
+      : options && typeof options === "object" && !Array.isArray(options)
+        ? options as Record<string, unknown>
+        : {};
+    const envRaw = raw.env && typeof raw.env === "object" && !Array.isArray(raw.env) ? raw.env as Record<string, unknown> : undefined;
+    const env = envRaw
+      ? Object.fromEntries(Object.entries(envRaw).filter(([, value]) => typeof value === "string")) as Record<string, string>
+      : undefined;
+    return hooks.createTerminal({
+      ...(typeof raw.name === "string" ? { name: raw.name } : {}),
+      ...(typeof raw.cwd === "string" ? { cwd: raw.cwd } : {}),
+      ...(env ? { env } : {}),
+    });
   },
 };
 

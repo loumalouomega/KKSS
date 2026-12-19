@@ -6,6 +6,7 @@
 // happens in the mesh sidebar or through an approved case-setting tool.
 import type { Finding, Json, SimulationIntent, IntentPart } from './contracts';
 import { fingerprint } from './project';
+import { emptyPartIdentityChanges, matchPartIdentities, type PartIdentityChanges } from '../partIdentity';
 
 const record = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
@@ -24,6 +25,7 @@ export function parseIntentManifest(raw: unknown): IntentPart[] | undefined {
   for (const entry of raw.parts) {
     if (!record(entry) || typeof entry.name !== 'string' || !entry.name) continue;
     const part: IntentPart = { name: entry.name };
+    if (typeof entry.id === 'string' && entry.id.trim()) part.id = entry.id.trim();
     if (record(entry.material) && typeof entry.material.name === 'string' && entry.material.name) {
       part.material = {
         name: entry.material.name,
@@ -146,4 +148,64 @@ export function materialDivergenceFindings(intent: SimulationIntent | undefined,
     }
   }
   return findings;
+}
+
+
+/**
+ * Carry CAD Part identities forward from a study's previous manifest/intent to
+ * a freshly read manifest: renames keep their old name in `formerNames` and
+ * deletions accumulate in `deletedParts`, so later reports can distinguish a
+ * rename from a delete+add. Matching is by stable Part id when both sides carry
+ * ids, else by name (legacy sidecars, where a rename still reads as delete+add).
+ */
+export function carryIntentIdentities(
+  previous: SimulationIntent | undefined,
+  fresh: SimulationIntent | undefined,
+  after: readonly IntentPart[] = fresh?.parts ?? []
+): { intent: SimulationIntent | undefined; events: PartIdentityChanges; basis: 'name-only' | 'part-id' } {
+  if (!fresh) return { intent: undefined, events: emptyPartIdentityChanges(), basis: 'name-only' };
+  const prevParts = previous?.parts ?? [];
+  const match = matchPartIdentities(prevParts, after);
+  const oldForFresh = new Map<number, IntentPart>();
+  for (const pair of match.pairs) oldForFresh.set(pair.after, prevParts[pair.before]);
+  const mergedParts: IntentPart[] = after.map((part, index) => {
+    const old = oldForFresh.get(index);
+    const former: string[] = [];
+    const push = (name: string | undefined) => {
+      if (name && name !== part.name && !former.includes(name)) former.push(name);
+    };
+    for (const name of old?.formerNames ?? []) push(name);
+    if (old && old.name !== part.name) push(old.name);
+    for (const name of part.formerNames ?? []) push(name);
+    return { ...part, ...(former.length ? { formerNames: former } : {}) };
+  });
+  const seenDeleted = new Set<string>();
+  const deletedParts: Array<{ id?: string; name: string }> = [];
+  for (const entry of [...(previous?.deletedParts ?? []), ...match.changes.deleted]) {
+    const key = `${entry.id ?? ''}\0${entry.name}`;
+    if (seenDeleted.has(key)) continue;
+    seenDeleted.add(key);
+    deletedParts.push({ ...(entry.id ? { id: entry.id } : {}), name: entry.name });
+  }
+  const intent: SimulationIntent = {
+    ...fresh,
+    parts: mergedParts,
+    ...(deletedParts.length ? { deletedParts } : {}),
+  };
+  return { intent, events: match.changes, basis: match.idAware ? 'part-id' : 'name-only' };
+}
+
+/** Rename/delete events implied by a stored intent's accumulated history (for
+ *  `app__study_region_references` after an export has already been attached). */
+export function intentHistoryEvents(intent: SimulationIntent | undefined): { events: PartIdentityChanges; basis: 'name-only' | 'part-id' } {
+  const events = emptyPartIdentityChanges();
+  if (!intent) return { events, basis: 'name-only' };
+  for (const part of intent.parts) {
+    for (const old of part.formerNames ?? []) {
+      if (old && old !== part.name) events.renamed.push({ ...(part.id ? { id: part.id } : {}), from: old, to: part.name });
+    }
+  }
+  for (const d of intent.deletedParts ?? []) events.deleted.push({ ...(d.id ? { id: d.id } : {}), name: d.name });
+  const idBacked = events.renamed.some(e => e.id) || events.deleted.some(e => e.id);
+  return { events, basis: idBacked ? 'part-id' : 'name-only' };
 }

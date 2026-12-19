@@ -51,6 +51,11 @@ import * as gltfDecode from "../../cad/src/gltfDecode";
 // binary (convertScadViaWasm). Worker-side for the same reason as the binary
 // path's cwd trick — `use`/`include` resolve relative to the source file.
 import * as scadWasm from "../../cad/src/scadWasmService";
+// cad 4.2–4.4 interactive host ports: B-rep refit, interface detection and
+// small-feature reporting.
+import * as brepRefit from "../../cad/src/brepRefit";
+import * as interfaceDetection from "../../cad/src/interfaceDetection";
+import * as smallFeatureHost from "../../cad/src/smallFeatureHost";
 // The parsed-B-rep cache holds live OCCT handles, so it lives here rather than
 // in the host (see the module's own doc comment).
 import * as brepCache from "./cadBRepCache";
@@ -110,6 +115,9 @@ const modules: Array<[string, object]> = [
   ["flowVolume", flowVolume],
   ["sheetMetal", sheetMetal],
   ["sketchSolver", sketchSolver],
+  ["brepRefit", brepRefit],
+  ["interfaceDetection", interfaceDetection],
+  ["smallFeatureHost", smallFeatureHost],
   ["cadBRepCache", brepCache],
 ];
 

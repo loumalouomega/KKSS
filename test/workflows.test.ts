@@ -1403,6 +1403,109 @@ describe('shared workflow tools', () => {
     expect(after.report.lost).toBe(0);
   });
 
+  it('tracks CAD Part renames/deletes by stable id, reports auxiliary and non-MDPA region references, and previews carry-over before export', async () => {
+    const root = await temp(), geometry = path.join(root, 'plate.step');
+    await fs.writeFile(geometry, 'geometry');
+    const settings = { problemtypeId: 'structural', assignments: [{ conditionId: 'in', smpPath: 'Inlet', values: {} }], materials: [{ smpPath: 'Wall', lawId: 'elastic', values: {} }] };
+    const body = (name: string) => `Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart ${name}\nEnd SubModelPart\n`;
+    const partsSidecar = (parts: Array<{ id: string; name: string }>) => JSON.stringify({
+      version: 1, source: 'plate.step', parts: parts.map((p, i) => ({ id: p.id, name: p.name, color: i ? '#00ff00' : '#ff0000', volumes: [`solid-${i}`], surfaces: [], lines: [], points: [] })),
+    });
+    const handoff = (parts: Array<{ id: string; name: string }>) => JSON.stringify({
+      version: 1, kind: 'cad-preview-handoff', parts: parts.map(p => ({ id: p.id, name: p.name, status: 'resolved' })),
+    });
+    await fs.writeFile(`${geometry}.parts.json`, partsSidecar([{ id: 'p1', name: 'Inlet' }, { id: 'p2', name: 'Wall' }]));
+    const mesh1 = path.join(root, 'plate.mdpa'), mesh2 = path.join(root, 'plate2.mdpa');
+    await fs.writeFile(mesh1, body('Inlet') + body('Wall'));
+    await fs.writeFile(`${mesh1}.handoff.json`, handoff([{ id: 'p1', name: 'Inlet' }, { id: 'p2', name: 'Wall' }]));
+    await fs.writeFile(caseFilePath(mesh1), JSON.stringify(settings));
+    await fs.writeFile(mesh2, body('Inflow'));
+    await fs.writeFile(`${mesh2}.handoff.json`, handoff([{ id: 'p1', name: 'Inflow' }, { id: 'p3', name: 'Outlet' }]));
+    await fs.writeFile(caseFilePath(mesh2), JSON.stringify(settings));
+    await fs.writeFile(path.join(root, 'plate.kratosmonitors.json'), JSON.stringify({
+      version: 1, monitors: [{ id: 'm1', name: 'wall pressure', source: { type: 'region', kind: 'Nodal', variable: 'PRESSURE', operation: 'mean', submodelpart: 'Wall' } }],
+    }));
+    await fs.writeFile(path.join(root, 'plate.kratosview.json'), JSON.stringify({
+      version: 1, layers: [{ id: 'l1', name: 'walls', color: [1, 0, 0], visible: true, locked: false, blocks: [], parts: ['Wall'], ids: { nodes: [], elements: [], conditions: [], geometries: [] } }],
+    }));
+    let meshInfoCalls: string[] = [];
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined,
+      callMcpTool: async (name, args) => {
+        if (name === 'mesh__mesh_info') { meshInfoCalls.push(String(args.path)); return { structuredContent: { subModelParts: [{ name: 'Inlet', path: 'Inlet', children: [] }] } }; }
+        throw new Error(`unexpected ${name}`);
+      } });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    const study = await invoke('study_create', { name: 'Plate', source: geometry }) as Study;
+    const first = await invoke('study_attach_mesh', { studyId: study.id, meshPath: mesh1 }) as {
+      regionCarryOver: { basis: string; current: { basis: string; lost: number; regions: Array<{ path: string; status: string; references: Array<{ owner: string }> }> } };
+    };
+    expect(first.regionCarryOver.basis).toBe('name-only');
+    expect(first.regionCarryOver.current.lost).toBe(0);
+    // A saved quantity of an earlier run is a region reference too.
+    await service.store().update(project => {
+      project.studies[0].runs.push({ id: 'run-old', studyId: study.id, sourceRevision: 's', meshRevision: 'm', settings: {}, directory: '.kkss/runs/run-old', state: 'succeeded', artifacts: [],
+        evidence: { version: 1, runId: 'run-old', findings: [], mesh: {}, convergence: { adapter: 'x', state: 'unavailable', samples: [] },
+          quantities: [{ field: 'PRESSURE', kind: 'Nodal', component: 'scalar', region: 'Wall', time: 0, reduction: 'mean', unit: 'Pa', value: 1, runId: 'run-old', source: { kind: 'external', path: 'r.vtk', revision: 'x' } }] } });
+    });
+    // Before the re-export, the CAD Parts sidecar predicts the new region names;
+    // stable ids tell the rename (Inlet -> Inflow) from the delete (Wall) and add (Outlet).
+    await fs.writeFile(`${geometry}.parts.json`, partsSidecar([{ id: 'p1', name: 'Inflow' }, { id: 'p3', name: 'Outlet' }]));
+    const plan = await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: false }) as { summary: string[]; regionCarryOver: { predicted: boolean; basis: string; lost: number; regions: Array<Record<string, unknown>> } };
+    expect(plan.regionCarryOver).toMatchObject({ predicted: true, basis: 'part-id', lost: 2 });
+    const previewRows = Object.fromEntries(plan.regionCarryOver.regions.map(row => [row.path, row]));
+    expect(previewRows['Inlet']).toMatchObject({ status: 'lost', possibleRename: 'Inflow', possibleRenameBasis: 'part-id', partId: 'p1' });
+    expect(previewRows['Wall']).toMatchObject({ status: 'lost', deletedPart: { id: 'p2', name: 'Wall' } });
+    expect(plan.summary.join('\n')).toContain('Region carry-over before export: 2 referenced region(s) missing');
+    // Attaching the real re-export reports the same id-backed events and keeps the history for later queries.
+    const second = await invoke('study_attach_mesh', { studyId: study.id, meshPath: mesh2 }) as {
+      regionCarryOver: { basis: string; current: { basis: string; lost: number; regions: Array<Record<string, unknown>>; partEvents: { renamed: unknown[]; deleted: unknown[]; added: unknown[] } } };
+    };
+    expect(second.regionCarryOver).toMatchObject({ basis: 'part-id' });
+    expect(second.regionCarryOver.current).toMatchObject({ basis: 'part-id', lost: 2 });
+    const rows = Object.fromEntries(second.regionCarryOver.current.regions.map(row => [String(row.path), row]));
+    expect(rows['Inlet']).toMatchObject({ status: 'lost', possibleRename: 'Inflow', possibleRenameBasis: 'part-id', partId: 'p1' });
+    expect(rows['Wall']).toMatchObject({ status: 'lost', deletedPart: { id: 'p2', name: 'Wall' } });
+    expect(rows['Wall'].possibleRename).toBeUndefined();
+    expect((rows['Wall'].references as Array<{ owner: string }>).map(r => r.owner)).toEqual(expect.arrayContaining(['material', 'monitor', 'viewLayer', 'quantity']));
+    expect(second.regionCarryOver.current.partEvents).toMatchObject({
+      renamed: [{ id: 'p1', from: 'Inlet', to: 'Inflow' }],
+      deleted: [{ id: 'p2', name: 'Wall' }],
+      added: [{ id: 'p3', name: 'Outlet' }],
+    });
+    const refs = await invoke('study_region_references', { studyId: study.id }) as { settingsRevision: string; report: { basis: string; regions: Array<Record<string, unknown>> } };
+    expect(refs.report.basis).toBe('part-id');
+    const refRows = Object.fromEntries(refs.report.regions.map(row => [String(row.path), row]));
+    expect(refRows['Inlet']).toMatchObject({ status: 'lost', possibleRename: 'Inflow', possibleRenameBasis: 'part-id', partId: 'p1' });
+    expect(refRows['Wall']).toMatchObject({ status: 'lost', deletedPart: { id: 'p2', name: 'Wall' } });
+    await invoke('study_region_rename', { studyId: study.id, renames: [{ from: 'Inlet', to: 'Inflow' }], apply: true, expectedSettingsRevision: refs.settingsRevision });
+    const after = await invoke('study_region_references', { studyId: study.id }) as { report: { lost: number; regions: Array<{ path: string; status: string }> } };
+    expect(after.report.lost).toBe(1);
+    expect(after.report.regions).toContainEqual(expect.objectContaining({ path: 'Wall', status: 'lost' }));
+    // The interactive delete guard asks which studies still reference the Part by name.
+    const referenced = await service.referencedPartsForSource(geometry, ['Wall']);
+    expect(referenced).toHaveLength(1);
+    expect(referenced[0]).toMatchObject({ studyId: study.id, studyName: 'Plate' });
+    expect(referenced[0].references.map(r => r.path)).toEqual(expect.arrayContaining(['Wall']));
+    expect(await service.referencedPartsForSource(geometry, ['Outlet'])).toEqual([]);
+    // Non-MDPA meshes: an adjacent handoff manifest names the regions; otherwise mesh__mesh_info does.
+    const med = path.join(root, 'plate.med'); await fs.writeFile(med, 'med');
+    await fs.writeFile(`${med}.handoff.json`, JSON.stringify({ version: 1, parts: [{ name: 'Inlet', status: 'resolved' }] }));
+    const caseFor = async (file: string) => fs.writeFile(caseFilePath(file), JSON.stringify(settings));
+    await caseFor(med);
+    const studyMed = await invoke('study_create', { name: 'Med', source: geometry }) as Study;
+    const attachedMed = await invoke('study_attach_mesh', { studyId: studyMed.id, meshPath: med }) as { regionCarryOver: { current: { available: boolean; lost: number } } };
+    expect(attachedMed.regionCarryOver.current).toMatchObject({ available: true, lost: 1 });
+    const vtk = path.join(root, 'plate3.vtk'); await fs.writeFile(vtk, 'vtk');
+    await caseFor(vtk);
+    const studyVtk = await invoke('study_create', { name: 'Vtk', source: geometry }) as Study;
+    const attachedVtk = await invoke('study_attach_mesh', { studyId: studyVtk.id, meshPath: vtk }) as { regionCarryOver: { current: { available: boolean; lost: number; regions: Array<{ path: string; status: string }> } } };
+    expect(attachedVtk.regionCarryOver.current).toMatchObject({ available: true, lost: 1 });
+    expect(attachedVtk.regionCarryOver.current.regions.find(row => row.path === 'Inlet')?.status).toBe('kept');
+    expect(meshInfoCalls).toContain(vtk);
+  });
+
   it('attaches a mesh, imports a terminal run without its process identity, and exports an honest offline review', async () => {
     const root = await temp(), geometry = path.join(root, 'beam.step'), mesh = path.join(root, 'beam.mdpa');
     await fs.writeFile(geometry, 'geometry');

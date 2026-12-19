@@ -1,32 +1,53 @@
 /**
- * Region (SubModelPart) references carried by a study's case settings, and what
- * happens to them when the attached mesh changes.
+ * Region (SubModelPart) references a study's settings and sidecars point at,
+ * and what happens to them when the attached mesh or its CAD Parts change.
  *
- * Pure: no Electron, no filesystem — `service.ts` supplies the settings and the
- * mesh text. Everything here is **name matching only**: a region that
- * disappears and one that appears may be a rename or a delete plus an add, and
- * names cannot tell them apart (that needs CAD Part events, which do not exist
- * yet). So a suggested rename is only ever *offered*; applying one is a separate,
- * explicit, revision-bound edit.
+ * Pure: no Electron, no filesystem — `service.ts` supplies the settings, mesh
+ * region listings and CAD Part identities. Matching is by name, but when both
+ * sides carry stable CAD Part ids (cad 4.3.0's Part rename/delete contract)
+ * rename vs delete+add is distinguished and the report says which basis it
+ * used. A suggested rename is still only ever *offered*; applying one is a
+ * separate, explicit, revision-bound edit.
  */
 import type { Json } from './contracts';
+import type { PartIdentityChanges } from '../partIdentity';
 
-export type ReferenceOwner = 'assignment' | 'material' | 'collection';
+export type ReferenceOwner = 'assignment' | 'material' | 'collection' | 'monitor' | 'quantity' | 'viewLayer' | 'sweep';
 export interface RegionReference { owner: ReferenceOwner; label: string; path: string }
 export type RegionStatus = 'kept' | 'lost';
-export interface RegionRow { path: string; status: RegionStatus; references: { owner: ReferenceOwner; label: string }[]; possibleRename?: string }
+export interface RegionRow {
+  path: string;
+  status: RegionStatus;
+  references: { owner: ReferenceOwner; label: string }[];
+  possibleRename?: string;
+  possibleRenameBasis?: 'name-only' | 'part-id';
+  /** Stable CAD Part id, when the rename event came from an id-matched Part. */
+  partId?: string;
+  /** Set when an id-backed CAD Part delete (not a rename) explains the lost reference. */
+  deletedPart?: { id?: string; name: string };
+}
 export interface CarryOverReport {
-  /** False when the mesh format has no text region listing; nothing is claimed then. */
+  /** False when the mesh format has no region listing; nothing is claimed then. */
   available: boolean;
   unavailableReason?: string;
-  basis: 'name-only';
+  basis: 'name-only' | 'part-id';
   regions: RegionRow[];
   /** Mesh regions no reference points at. */
   newRegions: string[];
   lost: number;
+  /** CAD Part rename/delete/add facts (when the caller had them). */
+  partEvents?: PartIdentityChanges;
+  /** True when the listing is predicted from a CAD Parts sidecar before an export replaces the attached mesh. */
+  predicted?: true;
+}
+
+export interface CarryOverOptions {
+  basis?: 'name-only' | 'part-id';
+  partEvents?: PartIdentityChanges;
 }
 
 const object = (value: unknown): value is { [key: string]: Json } => typeof value === 'object' && value !== null && !Array.isArray(value);
+const record = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Every SubModelPart path the case settings point at, with the thing that points. */
 export function collectReferences(caseSettings: Json | undefined): RegionReference[] {
@@ -61,6 +82,58 @@ export function collectReferences(caseSettings: Json | undefined): RegionReferen
 }
 
 /**
+ * References held outside the case settings: saved monitors (region sources),
+ * saved quantities of earlier runs, view-layer SubModelPart paths, and sweep
+ * rows/plans (a study's variants and pending queued case states). Shapes are
+ * tolerant JSON so malformed sidecars simply contribute nothing.
+ */
+export interface AuxiliaryReferenceInput {
+  monitors?: unknown;
+  quantities?: unknown;
+  viewLayers?: unknown;
+  sweep?: Array<{ label: string; caseSettings?: Json }>;
+}
+
+export function collectAuxiliaryReferences(input: AuxiliaryReferenceInput): RegionReference[] {
+  const found: RegionReference[] = [];
+  if (Array.isArray(input.monitors)) {
+    for (const raw of input.monitors) {
+      if (!record(raw) || !record(raw.source) || raw.source.type !== 'region') continue;
+      const path = typeof raw.source.submodelpart === 'string' ? raw.source.submodelpart.trim() : '';
+      if (!path) continue;
+      const id = typeof raw.id === 'string' && raw.id ? raw.id : typeof raw.name === 'string' && raw.name ? raw.name : '?';
+      found.push({ owner: 'monitor', label: `monitor ${id}`, path });
+    }
+  }
+  if (Array.isArray(input.quantities)) {
+    for (const raw of input.quantities) {
+      if (!record(raw)) continue;
+      const path = typeof raw.region === 'string' ? raw.region.trim() : '';
+      if (!path || path === 'global') continue;
+      const field = typeof raw.field === 'string' && raw.field ? raw.field : 'quantity';
+      const component = typeof raw.component === 'string' && raw.component ? `/${raw.component}` : '';
+      const run = typeof raw.runId === 'string' && raw.runId ? ` (run ${raw.runId.slice(0, 8)})` : '';
+      found.push({ owner: 'quantity', label: `quantity ${field}${component}${run}`, path });
+    }
+  }
+  if (Array.isArray(input.viewLayers)) {
+    for (const raw of input.viewLayers) {
+      if (!record(raw) || !Array.isArray(raw.parts)) continue;
+      const label = typeof raw.name === 'string' && raw.name ? raw.name : typeof raw.id === 'string' && raw.id ? raw.id : '?';
+      for (const part of raw.parts) {
+        if (typeof part === 'string' && part.trim()) found.push({ owner: 'viewLayer', label: `layer ${label}`, path: part.trim() });
+      }
+    }
+  }
+  for (const entry of input.sweep ?? []) {
+    for (const ref of collectReferences(entry.caseSettings)) {
+      found.push({ owner: 'sweep', label: `${entry.label} / ${ref.label}`, path: ref.path });
+    }
+  }
+  return found;
+}
+
+/**
  * Slash-joined SubModelPart paths of an MDPA text, parents included
  * (`Fluid`, `Fluid/Inlet`). A line scan of Begin/End SubModelPart; the block
  * bodies are never read, so it stays cheap on large meshes.
@@ -79,28 +152,98 @@ export function listMdpaRegions(text: string): string[] {
   return out;
 }
 
+/** Slash-joined SubModelPart paths from mesh__mesh_info's `subModelParts` tree. */
+export function listMeshInfoRegions(info: unknown): string[] | undefined {
+  if (!record(info) || !Array.isArray(info.subModelParts)) return undefined;
+  const out: string[] = [];
+  const visit = (nodes: unknown[], parent: string): void => {
+    for (const node of nodes) {
+      if (!record(node)) continue;
+      const path = typeof node.path === 'string' && node.path
+        ? node.path
+        : typeof node.name === 'string' && node.name
+          ? (parent ? `${parent}/${node.name}` : node.name)
+          : '';
+      if (path) out.push(path);
+      if (Array.isArray(node.children)) visit(node.children, path || parent);
+    }
+  };
+  visit(info.subModelParts, '');
+  return out;
+}
+
+/** Predicted/recorded region names from a CAD handoff manifest's Part list. */
+export function listHandoffManifestRegions(raw: unknown): string[] | undefined {
+  if (!record(raw) || !Array.isArray(raw.parts)) return undefined;
+  const names: string[] = [];
+  for (const entry of raw.parts) {
+    if (!record(entry) || typeof entry.name !== 'string' || !entry.name) continue;
+    if (entry.status === 'empty' || entry.status === 'unresolved') continue;
+    if (!names.includes(entry.name)) names.push(entry.name);
+  }
+  return names.length > 0 ? names : undefined;
+}
+
 const fold = (name: string): string => name.toLowerCase().replace(/[\s_\-.]+/g, '');
 
 /** Compare what the settings reference with the regions the mesh now has. */
-export function carryOverReport(references: RegionReference[], meshRegions: string[] | undefined, unavailableReason?: string): CarryOverReport {
-  if (!meshRegions) return { available: false, unavailableReason: unavailableReason ?? 'The mesh format has no text region listing.', basis: 'name-only', regions: [], newRegions: [], lost: 0 };
+export function carryOverReport(
+  references: RegionReference[],
+  meshRegions: string[] | undefined,
+  unavailableReason?: string,
+  options: CarryOverOptions = {}
+): CarryOverReport {
+  const events = options.partEvents;
+  const idBacked = !!events && (events.renamed.some(e => !!e.id) || events.deleted.some(e => !!e.id));
+  const basis = options.basis ?? (idBacked ? 'part-id' : 'name-only');
+  const withEvents = events ? { partEvents: events } : {};
+  if (!meshRegions) {
+    return { available: false, unavailableReason: unavailableReason ?? 'The mesh format has no text region listing.', basis, regions: [], newRegions: [], lost: 0, ...withEvents };
+  }
   const present = new Set(meshRegions);
   const byPath = new Map<string, RegionReference[]>();
   for (const ref of references) byPath.set(ref.path, [...(byPath.get(ref.path) ?? []), ref]);
   const referenced = new Set(byPath.keys());
   const newRegions = meshRegions.filter(path => !referenced.has(path));
   const claimed = new Set<string>();
+  const renames = events?.renamed ?? [];
+  const deleted = events?.deleted ?? [];
   const regions: RegionRow[] = [...byPath.entries()].map(([path, refs]) => {
     const row: RegionRow = { path, status: present.has(path) ? 'kept' : 'lost', references: refs.map(({ owner, label }) => ({ owner, label })) };
     if (row.status === 'lost') {
-      // Same leaf name under a different parent, or the same name modulo case/separators.
+      // 1) A CAD Part rename event (id-backed when ids were present) whose
+      //    target region exists in the mesh — a definitive rename, not a guess.
+      for (const event of renames) {
+        if (path !== event.from && !path.startsWith(`${event.from}/`)) continue;
+        const candidate = event.to + path.slice(event.from.length);
+        if (!present.has(candidate) || claimed.has(candidate)) continue;
+        row.possibleRename = candidate;
+        row.possibleRenameBasis = event.id ? 'part-id' : 'name-only';
+        if (event.id) row.partId = event.id;
+        claimed.add(candidate);
+        break;
+      }
+      if (row.possibleRename) return row;
+      // 2) A CAD Part delete event explains the orphan — never guess a rename
+      //    onto a same-named new Part when the stable id says it was deleted.
+      const deletedEvent = deleted.find(event => path === event.name || path.startsWith(`${event.name}/`));
+      if (deletedEvent) {
+        row.deletedPart = { ...(deletedEvent.id ? { id: deletedEvent.id } : {}), name: deletedEvent.name };
+        return row;
+      }
+      // 3) Legacy/name-only fuzzy suggestion: same leaf under a different parent
+      //    or same name modulo case/separators.
       const leaf = path.split('/').pop() ?? path;
       const candidates = newRegions.filter(n => !claimed.has(n) && (fold(n) === fold(path) || fold(n.split('/').pop() ?? n) === fold(leaf)));
-      if (candidates.length === 1) { row.possibleRename = candidates[0]; claimed.add(candidates[0]); }
+      if (candidates.length === 1) {
+        row.possibleRename = candidates[0];
+        row.possibleRenameBasis = 'name-only';
+        claimed.add(candidates[0]);
+      }
     }
     return row;
   });
-  return { available: true, basis: 'name-only', regions, newRegions, lost: regions.filter(r => r.status === 'lost').length };
+  return { available: true, basis, regions, newRegions, lost: regions.filter(r => r.status === 'lost').length, ...withEvents };
 }
 
 export interface RenameEntry { from: string; to: string }

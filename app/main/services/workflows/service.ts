@@ -17,7 +17,7 @@ import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type Environm
 import { openSample, contourSchema, type FrameDeps } from './sampleOpen';
 import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, reference, resolveReference, duplicateStudy, previewVariants, studyInputFingerprint, checklistForStudy, intentFromManifest, readAdjacentIntent } from './project';
 import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
-import type { AdaptationProvenance, Evidence, Handoff, Json, Project, Quantity, Run, Study } from './contracts';
+import type { AdaptationProvenance, Evidence, Handoff, IntentPart, Json, Project, Quantity, Run, Study } from './contracts';
 import type { KratosRuntime } from '../chat/kratosRuntime';
 import { ExecutionQueue, planRevision } from './queue';
 import type { Runner } from './queue';
@@ -64,7 +64,9 @@ import { parameterTables } from './parameterTable';
 import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
-import { applyRenames, carryOverReport, collectReferences, parseRenames, type CarryOverReport } from './regionReferences';
+import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
+import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
+import { parsePartsFile } from '../../../../cad/src/partsSidecar';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
 import { buildStudyJournal, expectedPlanKinds, parseStudyJournal, type JournalStep, type JournalStepReport, type StudyJournal } from './studyJournal';
 import { CAD_SIDECAR, CAD_SIDECAR_SUFFIXES } from '../sidecarSuffixes';
@@ -621,11 +623,137 @@ export class WorkflowService {
     if (!study) throw new Error('Unknown study.');
     return study;
   }
-  /** Region paths of a mesh. Only MDPA has a cheap text listing; any other format reports why it cannot (never guesses). */
+  /** Region paths of a mesh: MDPA text fast path, adjacent CAD handoff Part
+   *  list, or mesh__mesh_info for other formats (never a guess). */
   private async meshRegions(file: string): Promise<{ regions?: string[]; reason?: string }> {
-    if (path.extname(file).toLowerCase() !== '.mdpa') return { reason: 'Region listing is only available for MDPA meshes; other formats are not compared.' };
-    try { return { regions: await readMdpaRegions(file) }; }
-    catch (error) { return { reason: `Cannot read the mesh: ${error instanceof Error ? error.message : String(error)}` }; }
+    if (path.extname(file).toLowerCase() === '.mdpa') {
+      try { return { regions: await readMdpaRegions(file) }; }
+      catch (error) { return { reason: `Cannot read the mesh: ${error instanceof Error ? error.message : String(error)}` }; }
+    }
+    try {
+      const raw: unknown = JSON.parse(await fs.readFile(`${file}.handoff.json`, 'utf8'));
+      const manifestRegions = listHandoffManifestRegions(raw);
+      if (manifestRegions) return { regions: manifestRegions };
+    } catch { /* no adjacent handoff manifest */ }
+    if (this.deps.callMcpTool && (!this.deps.toolReady || this.deps.toolReady('mesh'))) {
+      try {
+        const report = await this.invokeMcp('mesh__mesh_info', { path: file });
+        const regions = listMeshInfoRegions(report);
+        if (regions) return { regions };
+      } catch (error) {
+        return { reason: `Region listing unavailable for this mesh: ${error instanceof Error ? error.message : String(error)}` };
+      }
+    }
+    return { reason: 'Region listing is only available for MDPA meshes, non-MDPA meshes with an adjacent CAD handoff manifest, or with the mesh MCP server connected.' };
+  }
+  /** References held outside caseSettings: monitors/view layers beside the mesh,
+   *  saved quantities of earlier runs. */
+  private async studyAuxiliaryReferences(store: ProjectStore, study: Study): Promise<RegionReference[]> {
+    let monitors: unknown;
+    let viewLayers: unknown;
+    if (study.mesh) {
+      try {
+        const meshFile = resolveReference(store.root, study.mesh);
+        const dir = path.dirname(meshFile), stem = meshStem(meshFile);
+        try {
+          const raw: unknown = JSON.parse(await fs.readFile(path.join(dir, `${stem}.kratosmonitors.json`), 'utf8'));
+          if (object(raw)) monitors = raw.monitors;
+        } catch { /* no monitors sidecar */ }
+        try {
+          const raw: unknown = JSON.parse(await fs.readFile(path.join(dir, `${stem}.kratosview.json`), 'utf8'));
+          if (object(raw)) viewLayers = raw.layers;
+        } catch { /* no view sidecar */ }
+      } catch { /* unresolvable mesh reference: no sidecar refs */ }
+    }
+    const quantities = study.runs.flatMap(run => run.evidence?.quantities ?? []);
+    return collectAuxiliaryReferences({ monitors, quantities, viewLayers });
+  }
+  /** Sweep/plan references: child variant studies of a parent and pending
+   *  queued case states frozen for this study. */
+  private sweepReferences(project: Project | undefined, study: Study): Array<{ label: string; caseSettings?: Json }> {
+    if (!project) return [];
+    const entries: Array<{ label: string; caseSettings?: Json }> = [];
+    for (const child of project.studies) {
+      if (child.id !== study.id && child.parentId === study.id) entries.push({ label: `variant "${child.name}"`, caseSettings: child.caseSettings });
+    }
+    for (const task of project.queue.tasks) {
+      if (task.studyId !== study.id) continue;
+      if (!['waiting', 'held', 'dispatching', 'running', 'uncertain'].includes(task.state)) continue;
+      const state = task.args.caseState;
+      if (state !== undefined && state !== null) entries.push({ label: `queued ${task.kind} ${task.id.slice(0, 8)}`, caseSettings: state as Json });
+    }
+    return entries;
+  }
+  private async studyReferences(store: ProjectStore, study: Study, project?: Project): Promise<RegionReference[]> {
+    return [
+      ...collectReferences(study.caseSettings),
+      ...await this.studyAuxiliaryReferences(store, study),
+      ...collectAuxiliaryReferences({ sweep: this.sweepReferences(project, study) }),
+    ];
+  }
+  /**
+   * Predictive carry-over for a plan that will export a new mesh from the CAD
+   * source and replace the study's attached mesh: the current CAD Parts sidecar
+   * supplies the predicted region names, and stable Part ids decide renames vs
+   * deletes before the export runs. Advisory — never blocks the preview.
+   */
+  private async previewRegionCarryOver(store: ProjectStore, study: Study): Promise<CarryOverReport | undefined> {
+    if (!study.mesh) return undefined;
+    const unavailable = (unavailableReason: string): CarryOverReport => ({
+      available: false, unavailableReason, basis: 'name-only', regions: [], newRegions: [], lost: 0, predicted: true,
+    });
+    let previousIntent = study.intent ? structuredClone(study.intent) : undefined;
+    if (!previousIntent?.parts?.length) {
+      try {
+        const raw: unknown = JSON.parse(await fs.readFile(`${resolveReference(store.root, study.mesh)}.handoff.json`, 'utf8'));
+        const parts = parseIntentManifest(raw);
+        if (parts) previousIntent = { parts };
+      } catch { /* no previous manifest snapshot */ }
+    }
+    const sourceFile = resolveReference(store.root, study.source);
+    let text: string;
+    try { text = await fs.readFile(`${sourceFile}${CAD_SIDECAR.parts}`, 'utf8'); }
+    catch {
+      return unavailable('No Parts sidecar beside the CAD source yet, so the exported region names cannot be predicted before export; check app__study_region_references after the export.');
+    }
+    let parsedParts: ReturnType<typeof parsePartsFile>;
+    try {
+      JSON.parse(text);
+      parsedParts = parsePartsFile(text);
+    } catch (error) {
+      return unavailable(`The CAD Parts sidecar could not be read: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    const currentParts: IntentPart[] = parsedParts.parts.map(part => ({ ...(part.id ? { id: part.id } : {}), name: part.name }));
+    const carried = carryIntentIdentities(previousIntent, { parts: currentParts });
+    const project = await store.read();
+    const references = await this.studyReferences(store, study, project);
+    const events = carried.events;
+    const report = carryOverReport(references, currentParts.map(part => part.name), undefined, {
+      basis: carried.basis,
+      ...(events.renamed.length || events.deleted.length || events.added.length ? { partEvents: events } : {}),
+    });
+    return { ...report, predicted: true };
+  }
+  /** Studies whose case settings/sidecars reference any of `partNames` from a
+   *  CAD source about to lose Parts (interactive delete guard). Read-only. */
+  async referencedPartsForSource(sourcePath: string, partNames: string[]): Promise<Array<{ studyId: string; studyName: string; references: RegionReference[] }>> {
+    const names = partNames.filter(name => typeof name === 'string' && name.length > 0);
+    if (!names.length) return [];
+    const store = this.store();
+    let project: Project | undefined;
+    try { project = await store.read(); } catch { return []; }
+    if (!project) return [];
+    const target = path.resolve(sourcePath);
+    const out: Array<{ studyId: string; studyName: string; references: RegionReference[] }> = [];
+    for (const study of project.studies) {
+      let source: string;
+      try { source = path.resolve(resolveReference(store.root, study.source)); } catch { continue; }
+      if (source !== target) continue;
+      const references = (await this.studyReferences(store, study, project)).filter(ref =>
+        names.some(name => ref.path === name || ref.path.startsWith(`${name}/`)));
+      if (references.length) out.push({ studyId: study.id, studyName: study.name, references });
+    }
+    return out;
   }
   private async regionReferences(args: Record<string, unknown>): Promise<unknown> {
     const store = this.store(), project = await store.read();
@@ -637,7 +765,14 @@ export class WorkflowService {
     const { regions, reason } = await this.meshRegions(meshFile);
     // The listing is only trustworthy if the mesh did not change while it was read.
     if (regions && await fileRevision(meshFile) !== before) throw new Error('The mesh changed while its regions were read. Try again.');
-    return { studyId: study.id, meshRevision: before, settingsRevision: fingerprint(study.caseSettings), report: carryOverReport(collectReferences(study.caseSettings), regions, reason) };
+    const references = await this.studyReferences(store, study, project);
+    const history = intentHistoryEvents(study.intent);
+    const events = history.events;
+    const hasEvents = events.renamed.length > 0 || events.deleted.length > 0 || events.added.length > 0;
+    return {
+      studyId: study.id, meshRevision: before, settingsRevision: fingerprint(study.caseSettings),
+      report: carryOverReport(references, regions, reason, { basis: history.basis, ...(hasEvents ? { partEvents: events } : {}) }),
+    };
   }
   private async renameRegions(args: Record<string, unknown>): Promise<unknown> {
     const renames = parseRenames(args.renames);
@@ -665,6 +800,7 @@ export class WorkflowService {
   private async attachMesh(args: Record<string, unknown>): Promise<unknown> {
     const file = path.resolve(text(args, 'meshPath')), revision = await fileRevision(file);
     const listing = await this.meshRegions(file);
+    if (await fileRevision(file) !== revision) throw new Error('The mesh changed while it was read. Try again.');
     let caseState: Json | undefined;
     try {
       const parsed = parseCaseJson(await fs.readFile(caseFilePath(file), 'utf8'));
@@ -672,24 +808,34 @@ export class WorkflowService {
     } catch { /* The mesh can be attached before case setup. */ }
     // CAD intent rides the manifest beside the mesh; absence clears any
     // previous intent — this attach's mesh is the truth.
-    const intent = await readAdjacentIntent(this.store().root, file);
-    return this.change((p, store) => {
+    return this.change(async (p, store) => {
       const study = this.study(p, text(args, 'studyId'));
+      const previousIntent = study.intent ? structuredClone(study.intent) : undefined;
+      const freshIntent = await readAdjacentIntent(store.root, file);
+      const carried = carryIntentIdentities(previousIntent, freshIntent);
+      const previousAux = await this.studyAuxiliaryReferences(store, study);
+      const sweepAux = collectAuxiliaryReferences({ sweep: this.sweepReferences(p, study) });
+      const previousSettings = study.caseSettings;
       study.mesh = reference(store.root, file, revision);
       study.meshSourceRevision = study.source.revision;
       study.meshOptionsRevision = fingerprint(study.meshing);
-      if (intent) study.intent = intent; else delete study.intent;
-      const previousSettings = study.caseSettings;
+      if (carried.intent) study.intent = carried.intent; else delete study.intent;
       study.caseSettings = caseState ?? null;
       study.caseMeshRevision = caseState ? revision : undefined;
       p.activeStudyId = study.id; delete p.activeRunId;
       // Reported, never acted on: the attach above is unchanged. `discarded` covers
       // the settings this attach replaced, which is where a rename would be noticed.
-      const regionCarryOver: { basis: 'name-only'; current: CarryOverReport; discarded?: CarryOverReport } = {
-        basis: 'name-only', current: carryOverReport(collectReferences(study.caseSettings), listing.regions, listing.reason),
+      // CAD Part events (id-matched when both manifests carry ids) distinguish a
+      // rename from a delete+add; old sidecar references are reported too.
+      const events = carried.events;
+      const hasEvents = events.renamed.length > 0 || events.deleted.length > 0 || events.added.length > 0;
+      const options = { basis: carried.basis, ...(hasEvents ? { partEvents: events } : {}) };
+      const currentRefs = [...collectReferences(study.caseSettings), ...previousAux, ...sweepAux];
+      const regionCarryOver: { basis: 'name-only' | 'part-id'; current: CarryOverReport; discarded?: CarryOverReport } = {
+        basis: carried.basis, current: carryOverReport(currentRefs, listing.regions, listing.reason, options),
       };
       if (previousSettings !== null && fingerprint(previousSettings) !== fingerprint(study.caseSettings)) {
-        regionCarryOver.discarded = carryOverReport(collectReferences(previousSettings), listing.regions, listing.reason);
+        regionCarryOver.discarded = carryOverReport([...collectReferences(previousSettings), ...previousAux, ...sweepAux], listing.regions, listing.reason, options);
       }
       return { mesh: study.mesh, caseAvailable: !!caseState, regionCarryOver };
     });
@@ -1474,12 +1620,19 @@ export class WorkflowService {
     }
     const estimate = await this.outputEstimateFor(store, study, built.caseState);
     const estimateLines = this.applyBudget(estimate);
+    const regionCarryOver = !plan.reuseMesh && built.tasks.some(t => t.kind === 'mesh')
+      ? await this.previewRegionCarryOver(store, study)
+      : undefined;
+    const renameCandidates = regionCarryOver?.regions.filter(row => row.possibleRename).length ?? 0;
+    const carryNote = regionCarryOver?.available && regionCarryOver.lost > 0
+      ? `Region carry-over before export: ${regionCarryOver.lost} referenced region(s) missing from the predicted CAD export${renameCandidates ? ` (${renameCandidates} rename candidate(s) — review before applying)` : ''}; check app__study_region_references after the export.`
+      : undefined;
     const previewId = randomUUID();
     const studyRevision = studyInputFingerprint(study);
-    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
+    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate };
+    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, ...(regionCarryOver ? { regionCarryOver } : {}) };
   }
   /**
    * Continue a stopped or finished run from its restart files (roadmap item:
@@ -2731,8 +2884,9 @@ export class WorkflowService {
           catch { return []; }
         });
         const intent = await intentFromManifest(store.root, manifestPath, raw);
+        const carried = carryIntentIdentities(currentStudy?.intent, intent);
         attachments.push({ studyId: task.studyId, source, mesh,
-          ...(intent ? { intent } : {}),
+          ...(carried.intent ? { intent: carried.intent } : {}),
           sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : sourceRevision,
           meshingRevision: fingerprint(task.args.options), handoff: { version: 1, exportId: String(raw.exportId ?? task.id), source,
             replayRevision: String(raw.replayRevision ?? ''), units: { length: typeof raw.units.length === 'string' ? raw.units.length : null, scale: raw.units.scale },
@@ -3777,7 +3931,7 @@ export class WorkflowService {
         p.studies.push(study); p.activeStudyId = study.id; delete p.activeRunId; return study;
       })),
       tool('study_attach_mesh', 'Attach an existing exported mesh to a study and record its content revision. Imports a neighboring case setup when present.', { studyId: str, meshPath: str }, ['studyId', 'meshPath'], args => this.attachMesh(args)),
-      tool('study_region_references', 'Read-only: list the SubModelPart regions a study\'s case settings reference (assignments, materials, collections) and whether the attached MDPA mesh still has each one. Matching is by name only; a suggested rename is a hint, not a fact.', { studyId: str }, ['studyId'], args => this.regionReferences(args)),
+      tool('study_region_references', 'Read-only: list the SubModelPart regions a study references (case settings plus saved monitors, view layers, earlier quantities, child variants and pending queued states) and whether the attached mesh still has each one (MDPA fast path, adjacent CAD handoff manifest, or mesh__mesh_info). Stable CAD Part ids distinguish an id-backed rename from a delete+add when identity history is recorded; otherwise matching falls back to name-only hints. A suggested rename is still only a proposal: preview app__study_region_rename with expectedSettingsRevision before applying.', { studyId: str }, ['studyId'], args => this.regionReferences(args)),
       tool('study_region_rename', 'Move case-setting references from one region path to another (children follow). Without apply=true this only previews. Applying needs expectedSettingsRevision from app__study_region_references and edits the study\'s recorded case settings only.', { studyId: str, renames: { type: 'array', items: { type: 'object', properties: { from: str, to: str }, required: ['from', 'to'] } }, apply: { type: 'boolean' }, expectedSettingsRevision: str }, ['studyId', 'renames'], args => this.renameRegions(args)),
       tool('study_relink_source', 'Explicitly relink a study to a geometry file after verifying it exists. Existing mesh and run artifacts are retained and become stale when their source revision differs.', { studyId: str, sourcePath: str }, ['studyId', 'sourcePath'], args => this.relinkSource(text(args, 'studyId'), text(args, 'sourcePath'))),
       tool('study_relink_reference', 'Repoint a study\'s mesh, base-source (geometry sweep), handoff or run-artifact reference (role: mesh, baseSource, handoff or <runId>:<artifactRole>) at a moved file. Accepted only when the file\'s bytes match the recorded revision, so nothing becomes stale; a different file is refused with both revisions. Pass `from` (the recorded path) when a role holds several references. Use app__study_relink_source for geometry.', { studyId: str, role: str, path: str, from: { type: 'string' } }, ['studyId', 'role', 'path'], args => this.relinkReference(args)),
@@ -3883,7 +4037,7 @@ export class WorkflowService {
         const written = await this.writeReportExport(store.root, run.id, review, reviewHtml(review, figures), args.format);
         return { ...written, findings: review.evidence.findings, ...(figures ? { figures: figures.map(f => ({ label: f.label, status: f.status, ...(f.reason ? { reason: f.reason } : {}) })) } : {}) };
       }),
-      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
+      tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. When the plan will export a new mesh from the CAD source, regionCarryOver predicts the exported region names from the Parts sidecar and reports lost referenced regions and id-backed rename/delete candidates before anything runs (advisory; unavailable with a reason when there is no Parts sidecar). With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
         { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema,
           continueFrom: { type: 'object', properties: { runId: str, label: { type: 'integer' } }, required: ['runId'], additionalProperties: false } }, ['studyId'], async args => {
           const policy = onNotConvergedPolicy(args);

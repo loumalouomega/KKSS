@@ -149,13 +149,27 @@ review reads *stopped by guard*, never *converged*, and dependents hold with
 the guard reason instead of blocking. A guard without its data source never
 fires, and the preview says so before anything runs.
 
-Region references are matched **by name only** (`workflows/regionReferences.ts`):
-a lost region may be a rename or a delete plus an add, and nothing here can tell
-which until CAD emits Part rename/delete events (upstream work, the roadmap item *Region references survive geometry and mesh changes — CAD half*).
-The carry-over report is advisory — attach is unchanged — and a rename is only
-ever an explicit, previewed, `expectedSettingsRevision`-bound edit of the study's
-recorded case settings; never infer or auto-apply one. Non-MDPA meshes report
-`available: false` instead of a guessed listing.
+Region references are compared by name **and, when both sides carry stable CAD
+Part ids, by identity** (`workflows/regionReferences.ts` + `services/partIdentity.ts`, both pure; cad 4.3's Part contract):
+`SimulationIntent` carries `IntentPart.id`/`formerNames` and `deletedParts`,
+`carryIntentIdentities` accumulates rename history across re-exports, and an
+id-backed rename or delete is reported as such (`basis: "part-id"`) instead of a
+name guess. Legacy evidence without ids still offers at most one `possibleRename`
+hint (`basis: "name-only"`) and never claims it. References cover the study's
+case settings plus saved monitor region sources, view-layer parts, saved
+quantity regions of earlier runs, child variant studies and pending queued/task
+case states (`collectAuxiliaryReferences`). Mesh region names come from the MDPA
+text fast path, an adjacent CAD handoff manifest, or read-only
+`mesh__mesh_info` for other formats; when none is available the report says so
+rather than guessing. `previewQueuePlan` predicts the carry-over from the CAD
+Parts sidecar before a plan that will export a new mesh replaces the attached
+one (`predicted: true`, advisory summary note, never blocks); `attachMesh`
+reports the actual current/discarded carry-over; deleting a CAD Part any study
+still references asks **Delete anyway / Cancel** first (`CadHostHooks.confirmPartRemoval`,
+restoring previous Parts on Cancel). The carry-over report is advisory — attach
+is unchanged — and a rename is only ever an explicit, previewed,
+`expectedSettingsRevision`-bound edit of the study's recorded case settings;
+never infer or auto-apply one.
 
 **CAD simulation intent rides the handoff manifest into the study**
 (`workflows/simulationIntent.ts`, pure): Parts' material (name + density
@@ -581,15 +595,28 @@ resubmitted automatically.
   always holds at least one tab. Mesh links **three** stylesheets in order: `design-system.css` (the
   `--ds-*` token layer `style.css` builds on — copy it in `esbuild.mjs` too),
   `style.css`, then `app/renderer/theme/mesh-overrides.css`.
-- **KKSS's own pages share one design layer, and it is cad v3.0.0's.** Every
+- **KKSS's own pages share one design layer, generated from the canonical source
+  both viewers copy.** `design/ui-tokens.json` (29 shared `--ui-*` metric tokens
+  plus high-contrast and light-elevation overrides) and `design/ui-recipes.json`
+  (all eleven shared control recipes incl. spinner keyframes) are **verbatim
+  copies of `cad/design/` and `mesh/design/`**; `scripts/ui-tokens.mjs`
+  (`npm run ui:tokens`, `--write`) renders them into the
+  `GENERATED:UI_TOKENS`/`GENERATED:UI_RECIPES` blocks of
+  `app/renderer/theme/kkss-ui.css`. `test/styleTokens.test.ts` pins the three
+  copies equal, checks rendered CSS drift with the generator's own
+  `checkViewerCss`/`checkRecipeCss`, and enforces the page boundary. Every
   hand-written page (shell, home, editor, terminal, chat, jobs, About, What's
-  New, picker) links `app/renderer/theme/kkss-ui.css` right after
-  `vscode-vars.css` and before its own stylesheet: `--ui-*` metric tokens
-  (never colour) plus the shared `.btn`/`.icon-btn`/`.seg`/`.section-header`/
-  `.card`/`.field`/`.toast`/`.spinner` recipes, the global `[hidden]` rule and
-  the `:focus-visible` ring. The boundary is enforced by `test/styleTokens.test.ts`: outside `theme/`, a literal font size, radius, colour or transition in a page stylesheet fails the suite (custom-property definitions such as Kraty's `--kraty-*` artwork constants, the `50%` circle and `font-size: inherit` are the named exceptions; heading sizes are `--ui-fs-title-sm/title/display`, spinner periods `--ui-spin`/`--ui-spin-tool`). A page's own CSS holds layout only — a
-  hand-rolled button/spinner/uppercase-header recipe means the shared one was
-  missed. Icons come from `app/renderer/glyphs.ts` (`glyph(id)`, cad's
+  New, picker) links `kkss-ui.css` right after `vscode-vars.css` and before its
+  own stylesheet; KKSS-only aliases (`.btn`, `.icon-btn`, `.seg`,
+  `.section-header`, `.card`, `.field`, `.toast`, `.spinner`), the global
+  `[hidden]` rule and `:focus-visible` ring stay around the generated blocks.
+  Outside `theme/`, a literal font size, radius, colour or transition in a page
+  stylesheet fails the suite (custom-property definitions such as Kraty's
+  `--kraty-*` artwork constants, the `50%` circle and `font-size: inherit` are
+  the named exceptions; heading sizes are `--ui-fs-title-sm/title/display`,
+  spinner periods `--ui-spin`/`--ui-spin-tool`). A page's own CSS holds layout
+  only — a hand-rolled button/spinner/uppercase-header recipe means the shared
+  one was missed. Icons come from `app/renderer/glyphs.ts` (`glyph(id)`, cad's
   `uiGlyphs.ts` re-exported + KKSS extras, incl. `SHELL_GLYPHS` for the shell
   toolbar and Home buttons — one stroke weight across the whole chrome since
   the TikZ set was retired from the toolbar (the generated `shellIcons.ts`
@@ -703,16 +730,16 @@ resubmitted automatically.
   mesh 3.17.0 taught the staging to hold that tree, so `.foam` now opens in
   **mesh** mode like every other meshio-strategy format both sides claim —
   `router.ts` needed no code change, since the `cadOk && meshOk` branch already
-  existed for exactly this shape. **cad 3.16.0's `.3mf` and `.dae` are the mirror
-  case**: both route `three`-strategy to CAD and are claimed by neither mesh
-  side, so `router.ts` needed no change and `check:packaging` supplied the two
-  missing `fileAssociations`. They are **display-only on the host** — three's
-  loaders run in the webview and the kernel has no triangle parser — so every
-  triangle-dependent operation (meshing, measure, region fit, Mesh Health,
-  promote, silhouette/drawing exports) must refuse them *by name* through cad's
-  `displayOnlyMeshMessage`, which is why `cadHost.ts` grew
-  `requireComparableMesh`. A generic "requires an STL/OBJ/PLY/glTF" would read
-  as a bug rather than as a designed boundary.
+  existed for exactly this shape. Scene formats route `three`-strategy to CAD
+  and are claimed by neither mesh side: Collada `.dae`, AMF, USD, VRML and FBX
+  are **host-comparable since cad 4.2** (the host runs Three.js's own loaders
+  under Node with the viewer's unit/axis normalization) and accept every
+  triangle operation like STL, though they stay import-only with no same-format
+  writer. **Only `.3mf` remains display-only in Pre-Processing** (Post-Processing
+  reads/writes it through meshio++); triangle-dependent operations refuse it
+  *by name* through cad's `displayOnlyMeshMessage`, which is why `cadHost.ts`
+  grew `requireComparableMesh`. A generic "requires an STL/OBJ/PLY/glTF" would
+  read as a bug rather than as a designed boundary.
 - **Tabs: one `WebContentsView` + one `CadHost`/`MeshHost` instance per open
   document, per mode.** Opening a document into a tab disposes only *that
   tab's* session (`CadHost.dispose()`/`MeshHost.dispose()`) and reloads only
@@ -881,7 +908,14 @@ resubmitted automatically.
   and execute their `Notice.show` after focusing — the toast action's twin. The
   registry only cancels what supplied a `cancel` handler, and a progress item's
   finish must be reached on every path (`finally`), or a row runs forever. Nothing is
-  persisted or transmitted; credential-shaped tokens are scrubbed on entry. The
+  persisted or transmitted; credential-shaped tokens are scrubbed on entry.
+  `kratos.run.launchMode: "terminal"` (mesh 6.4+) reaches this panel through
+  `window.createTerminal` in the shim: `TerminalService.openHostTerminal`
+  creates a shell-backed session with custom title/cwd and an env overlay over
+  `externalProcessEnv(process.env)`, `writeSession` writes input and
+  `disposeHostTerminal` closes it; `index.ts`'s hook shows the Terminal tab via
+  `OutputPanel.showTerminal()` and refuses beyond `MAX_TERMINALS` naming the
+  limit. The run's driver still owns its sidecar/stop sentinel. The
   assistant's view is the read-class `app__messages_tail`. Settings `output.showMemory`
   and `output.autoReveal` live in the Terminal category. Screenshots (`output-*.png`) come
   from `tools/e2e/output-panel.mjs` via `npm run docs:screenshots -- --output-only`.
@@ -1431,7 +1465,7 @@ resubmitted automatically.
   what prevents re-promotion); fresh installs start read-only. Every
   submodule or `KRATOS_MCP_VERSION` bump must re-check the table:
   `unclassifiedTools()` logs the names a bump added, and
-  `test/chatToolPolicy.test.ts` pins the exact 484-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
+  `test/chatToolPolicy.test.ts` pins the exact 499-name key set, including the 113 `kratos__*` rows reviewed against `KRATOS_MCP_VERSION` (`KRATOS_TOOLS_REVIEWED_VERSION` must be moved with the pin — the test fails otherwise) and the 12 `pdf__*` rows reviewed against `PDF_MCP_VERSION` (`PDF_TOOLS_REVIEWED_VERSION`, all `read`).
 - **A dry run is a check for the human, and is the one chat message that
   deliberately does NOT settle the gate.** `dryRunTool` re-issues the blocked
   call with `toolPolicy.ts`'s `DRY_RUN_PARAM` key forced true (`dryRunArgs()` is
@@ -1994,8 +2028,18 @@ CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 workflow changes on the designated branches are recorded below. The recurring
 release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
-discovery (current sets: 123 CAD + 73 mesh + 4 aggregation + 113 kratos + 12
-pdf, plus 159 app-owned tools, 484 policy rows).
+discovery (current sets: 135 CAD + 76 mesh + 4 aggregation + 113 kratos + 12
+pdf, plus 159 app-owned tools, 499 policy rows) and the 3.15.0 notes below.
+
+**CAD 4.2.0–4.4.0 (`f9f4148`, v4.4.0) and Mesh 6.5.0–6.7.0 (local merge `1603d116`, v6.7.0) integrated in KKSS 3.15.0.** meshio++ moves to **21.3.0** (staged by mesh's bundle; the bindings/reader/writer keys are unchanged — 80/65 readable/writable identifiers, 114/74 suffixes, 138 associations; eight staged WASM files unchanged) while cad 4.4.0 still declares `^21.2.0`, reopening the pin skew: the staged tree wins at runtime and both `cadMcpRuntime`/`meshMcpRuntime` tests remain the gate. New settings: `cadPreview.detailEdgeAreaRatio` (default 0.01, mapped to cad's registry key; 0 disables Hide detail edges classification) and `kratos.run.launchMode` (`output` default / `terminal`, mapped to `kratos.run.launchMode`, no longer `NOT_APPLICABLE`); `kratos.preview.autoSave` remains deliberately not applicable (KKSS has no auto-save loop).
+
+- **CAD host port (cad 4.2–4.4) and the new things it reaches.** `cadBRepCache.ts` accepts and `cadHost.ts` passes `detailEdgeAreaRatio` to both the main B-rep load and op previews. `namedPoses`/`joints` hydrate with Parts at `ready` and post on Part sidecar writes (preserving both through `cadSidecars.ts`'s `readPartsFile`/`writeParts` wrappers over cad's `parsePartsFile`/`serializePartsFile`); `sketchState` also carries `curves` for trim/extend; `sketchTrimExtendRequest`, `recommendedSizeRequest`, `sizeMapFileRequest`, `rebuildBrepButtonClicked`, `interfacesRequest` and `smallFeaturesRequest` are ported message-for-message against `provider.ts`; `viewerDefaults` includes `uiLocale`; the recorded turntable flow takes the kind (`turntable`/`explode`/`configuration-sweep`) for its title, slug and default filename. `cadCompute.worker.ts` spreads `brepRefit`, `interfaceDetection` and `smallFeatureHost`; `cadComputeClient.ts` binds `rebuildBrepFromSurface`, `findInterfaces`, `findSmallFeatures` and `readSizeFieldSamples`. `esbuild.mjs` preflights and stages cad 4.4's `dist/fonts/Barlow-Regular.ttf` + `OFL.txt` to `out/cad-runtime/dist/fonts/` (the kernel worker + MCP child's `add_text`/OpenSCAD `text()` render). Policy adds twelve CAD rows (`check_pose_sweep`, `find_interfaces`, `find_small_features`, `show_preview`, `recommended_mesh_size` read; `rebuild_brep_from_surface` write; Parts/sketch writes `add_text`, `delete_joint`, `delete_named_pose`, `set_joint`, `set_named_pose`, `trim_extend_sketch`, scoped in `toolPaths.ts`). Upstream capabilities: host-side Three.js loaders make Collada/AMF/USD/VRML/FBX comparable while only 3MF stays display-only; VRML export for B-reps; Hide detail edges; recommended/acoustic/physics size presets, `recommended_mesh_size`, curvature elements, structured grading, narrow-region sizing, Size map pick; 3D `add_text` (OFL Barlow font, bundled OpenSCAD WASM); sketch trim/extend, arc/circle constraints, plane-local solves and solver drag; named poses and checking-only revolute/slider joints with `set_*`/`delete_*`, `check_pose_sweep` (single-parse batch kernel) and Parts-panel pose/joint preview pickers; `rebuild_brep_from_surface`, `find_interfaces`, `find_small_features`; `show_preview` MCP App inline WebGL page (2 MB / 200 000-triangle ceiling falls back to `render_snapshot` PNGs); explode/configuration-sweep recordings; manifest recommended-size handoff reader; cad localization/UI strings remain mostly English (host quick-picks and notifications now route through `vscode.l10n.t`; webview panels stay English; the app still ships en/es).
+- **Mesh 6.5–6.7 host side needs almost no code.** `mesh__companion_mesh_convert`/`mesh__companion_export_dataset` (write) and `mesh__companion_compare_prediction` (read) are added to the policy (76 mesh tools; 499 rows total). The bundled mesh viewer gains early/block-wise LOD preview for large MDPA files, shared canonical UI recipes/keyframes, resample plot transforms and legacy-evidence run binding, native polyhedral exterior-boundary plotting, persistent plot-cache directory shortcut, local accessibility names and staged-provider/packaged hot-exit checks entirely inside the submodule bundle/providers; `meshBody()` needs no edit (no `webviewChrome.ts` change). The `kratos.pythonCompanionPath` row and `mesh_capabilities.pythonCompanion` remain; nothing is installed or automatically invoked.
+- **Design layer closed (roadmap *One design layer*).** `design/ui-tokens.json`, `design/ui-recipes.json` and `scripts/ui-tokens.mjs` are copied from cad and already matched mesh's canonical files; `app/renderer/theme/kkss-ui.css` now renders its token and all-eleven-recipe blocks from them via `npm run ui:tokens`, with KKSS-only tokens/aliases preserved around the markers and `test/styleTokens.test.ts` pinning verbatim equality across `design/`, `cad/design/` and `mesh/design/` plus generator drift failures. `app/renderer/theme/vscode-vars.css` gained the two `--vscode-*` variables cad 4.2–4.4 consumes (checked by the theme guard).
+- **Stable Part identity and region carry-over closed (roadmap *Region references survive geometry and mesh changes — CAD half*).** See the region-reference invariant above and the details below; `app/main/services/partIdentity.ts` is a small KKSS-side identity matcher because `cad/src/partsDiff.ts` contains NUL bytes and must not be imported by parent glue. `IntentPart.id`/`formerNames`, `SimulationIntent.deletedParts`, `carryIntentIdentities`, `intentHistoryEvents`, `partEvents`, `possibleRenameBasis`/`partId`/`deletedPart`, auxiliary references (monitors/quantities/view layers/sweeps/queued states), non-MDPA listings (handoff manifest or `mesh__mesh_info`), pre-export `regionCarryOver` prediction with summary note, and the interactive delete guard (`CadHostHooks.confirmPartRemoval`, `referencedPartsForSource`) ship; `attachMesh`/`persistTerminalQueueRuns` carry identities forward. Tests: `simulationIntent.test.ts`, `regionReferences.test.ts` and the new end-to-end cases in `workflows.test.ts`.
+- **Terminal launch mode closed (roadmap submodule-features item).** `TerminalService.openHostTerminal/writeSession/disposeHostTerminal` create a shell-backed embedder terminal with title, cwd and an overlay over `externalProcessEnv(process.env)`; `vscodeShim.ts` now implements `window.createTerminal` (string name or `{name,cwd,env}` normalized, throwing when no hook is configured), and `index.ts`'s `createTerminal` hook shows the bottom panel's Terminal tab via `OutputPanel.showTerminal()` (refusing past `MAX_TERMINALS` with the limit named), sends text and disposes with the session. `kratos.run.launchMode` is a registry row (`output`/`terminal`, applies next run) mapped to the submodule's setting; the generated driver still writes its sidecar and stop sentinel, so terminal runs show progress/convergence/Stop and a hand-started run in the same terminal is adopted as a manual run. `kratos.preview.autoSave` remains deliberately not applicable in `NOT_APPLICABLE`.
+- **Two-way thermo-mechanical verification closed.** mesh 6.4's real-solver acceptance (`verify-thermal.json`) verifies the shared-mesh generator: four-element steel bar free expansion αΔT = 1.2e-4 (max relative strain error 3.3e-8, near-zero stress 2.4e-7 Pa), clamped |σ| = EαΔT = 24 MPa with zero relative error, plain elastic law refused naming its missing `THERMAL_EXPANSION_COEFFICIENT`, clean two-way preflight and steady 300→400 K linear field to 9e-5 K with mean tip expansion 0.00068193 m against analytic 0.00068220 m (0.04%). `doc/guide/problemtypes.md` now distinguishes staggered feedback from sequential thermal loading and removes the stale "not yet verified" sentence; roadmap item removed.
+- **Roadmap now has 13 items** (closed items removed: CAD-half region references, shared design layer, two-way thermo-mechanical studies; the submodule-features item narrowed to the 3MF triangle path with launchMode/autoSave notes). `CHANGELOG.md` 3.15.0 records this round; `doc/guide/configuration.md` regenerated from the settings registry (`UPDATE_DOCS_REFERENCE=1`).
 
 **CAD 4.1.1 (`7ba73ce`, v4.1.1) and Mesh 6.2.0 (`2c110c0`, v6.2.0) on kkss.dev — meshio++ 21.1.0 → 21.2.0 — needed no host, protocol, policy or markup change.** Both releases are dependency/build-only: meshio++ 21.2.0 is a runtime-only perf/memory bump (typings, JS wrapper, notices and format lists unchanged — read 100 / write 98, same staged filenames, FULL wasm 44,319,460 → 44,358,792 bytes) and both submodules now declare `^21.2.0`; cad 4.1.1 adds CI-side cad-core rebuild verification (committed `src/wasm/` bytes unchanged) and dev-dependency security bumps; mesh 6.2.0 compiles its Rust core in release CI and makes `esbuild.js` fail on a missing `mdpa-core` output (the committed files are present). KKSS side: `npm run submodules:install` (pulls 21.2.0 into both), `npm run build` re-stages `out/meshio/` at 21.2.0 (eight files + notices), AGENTS/development pin prose updated; routing counts (80/65 readable/writable, 114/74 suffixes, 138 associations), policy rows (400) and screenshots unchanged. Verified: typecheck, `check:packaging`, settings-registry/tool-policy/webview-pages and both staged-runtime MCP tests, full unit suite (2231 passed), `node tools/check-wasm.mjs`, smoke, `docs:build`.
 

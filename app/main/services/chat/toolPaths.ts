@@ -114,6 +114,14 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__solve_sketch: ["path"],
   cad__unfold_sheet_metal: ["path", "outputPath"],
   cad__wing_from_sections: ["path"],
+  // cad 4.2.0–4.4.0: rebuilt STEP, parts-sidecar poses/joints and sketch edits.
+  cad__rebuild_brep_from_surface: ["path", "outputPath"],
+  cad__add_text: ["path"],
+  cad__delete_joint: ["path"],
+  cad__delete_named_pose: ["path"],
+  cad__set_joint: ["path"],
+  cad__set_named_pose: ["path"],
+  cad__trim_extend_sketch: ["path"],
   // ---- kratos-mdpa ------------------------------------------------------
   // mesh 5.46.0–6.0.0: the modes/response tables write a .csv only at
   // outputPath; the adaptive remesh always writes its mesh and can drop a CAD

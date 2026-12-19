@@ -89,6 +89,10 @@ const required = [
   // own esbuild) and is passed explicitly as `wasmBinary`, so the package's
   // own bundled copy is dead weight and is NOT staged (see copyArtifacts).
   ["cad/dist/openscad-core.wasm", "npm run build --prefix cad"],
+  // cad 4.4.0's bundled font (Barlow, SIL OFL) for add_text / OpenSCAD text():
+  // renderScadTextSvg reads <extensionPath>/dist/fonts/Barlow-Regular.ttf.
+  ["cad/dist/fonts/Barlow-Regular.ttf", "npm run build --prefix cad"],
+  ["cad/dist/fonts/OFL.txt", "npm run build --prefix cad"],
   // The OpenSCAD JS glue itself (scadWasmService.ts resolves it at runtime via
   // runtimePackage.ts: installed package, then <bundle dir>/openscad, then two
   // levels up — i.e. out/openscad/ for the interactive worker and
@@ -438,6 +442,9 @@ async function copyArtifacts() {
     // openscad-core.wasm and passes it explicitly as `wasmBinary`, so the
     // binary stays separately replaceable). Needed by both workers, like MMG.
     ["cad/dist/openscad-core.wasm", out("cad-runtime/dist/openscad-core.wasm")],
+    // cad 4.4.0's OFL font for renderScadTextSvg (add_text / text()).
+    ["cad/dist/fonts/Barlow-Regular.ttf", out("cad-runtime/dist/fonts/Barlow-Regular.ttf")],
+    ["cad/dist/fonts/OFL.txt", out("cad-runtime/dist/fonts/OFL.txt")],
     // cad 2.3.0's bundled starter macro library — same <extensionPath>/dist/…
     // convention as the WASM binaries above (bundledMacrosPath/getOcct both
     // join extensionPath the same way).

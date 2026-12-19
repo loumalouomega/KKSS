@@ -1648,5 +1648,12 @@
   "Median turn latency": "Latencia mediana del turno",
   "Tool time": "Tiempo de herramientas",
   "Provider quota": "Cuota del proveedor",
-  "Models": "Modelos"
+  "Models": "Modelos",
+  "Detail Edge Area Ratio": "Proporción de área de aristas de detalle",
+  "Area-ratio threshold for View > Hide detail edges: a straight edge between two small faces is classified as detail when the smaller adjacent face's area divided by the model bounding-box diagonal squared is below this value, and both adjacent faces' bounding-box diagonals are at most 10% of the model diagonal. 0 disables detail flagging. Re-read on the next load/edit.": "Umbral de proporción de área para Ver > Ocultar aristas de detalle: una arista recta entre dos caras pequeñas se clasifica como detalle cuando el área de la cara adyacente más pequeña dividida por el cuadrado de la diagonal del bbox del modelo es menor que este valor, y las diagonales del bbox de ambas caras adyacentes son como máximo el 10 % de la diagonal del modelo. 0 desactiva la marcación de detalles. Se vuelve a leer en la siguiente carga o edición.",
+  "Delete anyway": "Eliminar de todos modos",
+  "Run Launch Mode": "Modo de ejecución",
+  "Tracked output process": "Proceso de salida supervisado",
+  "Embedded terminal": "Terminal integrado",
+  "How the mesh Problemtype Run action launches the solver. Output runs a tracked child process with its output in the Log tab; Terminal opens a tracked shell in KKSS's embedded terminal (interactive prompts, conda activate) whose generated driver writes its run sidecar and stop sentinel — the run still shows progress, convergence and Stop, and a hand-started run there is adopted as a manual run.": "Cómo lanza el solucionador la acción Run del tipo de problema de malla. Output ejecuta un proceso hijo supervisado con la salida en la pestaña Log; Terminal abre un shell supervisado en el terminal integrado de KKSS (prompts interactivos, conda activate) cuyo driver generado escribe su sidecar de ejecución y el centinela de parada — la ejecución sigue mostrando progreso, convergencia y Stop, y una ejecución iniciada a mano allí se adopta como ejecución manual."
 }

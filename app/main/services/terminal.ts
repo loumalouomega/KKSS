@@ -30,6 +30,13 @@ export const MAX_TERMINALS = 8;
 /** Output kept per terminal so a reloaded panel can repaint it. */
 export const MAX_SCROLLBACK_CHARS = 200_000;
 
+/** Embedder terminal options (mesh 6.4's `createTerminal` shim: tracked terminal launchMode). */
+export interface HostTerminalOptions {
+  name?: string;
+  cwd?: string;
+  env?: Record<string, string>;
+}
+
 interface Session {
   id: number;
   title: string;
@@ -39,6 +46,8 @@ interface Session {
   scrollback: string;
   /** The panel's last report for a restart of an exited shell. */
   exitedCode: number | null;
+  /** Programmatic terminal options (custom title/cwd/env); absent for panel shells. */
+  host?: HostTerminalOptions;
 }
 
 /** node-pty's macOS `spawn-helper` must be executable; a packaging copy can drop the bit ("posix_spawnp failed"). */
@@ -138,9 +147,9 @@ export class TerminalService {
   }
 
   /** Creates a session and starts its shell; `remote` makes it `ssh -t <host>`. Undefined at the cap. */
-  private open(remote?: string): Session | undefined {
+  private open(remote?: string, host?: HostTerminalOptions): Session | undefined {
     if (this.sessions.size >= MAX_TERMINALS) return undefined;
-    const session: Session = { id: this.nextId++, title: "", proc: null, exited: null, scrollback: "", exitedCode: null };
+    const session: Session = { id: this.nextId++, title: "", proc: null, exited: null, scrollback: "", exitedCode: null, ...(host ? { host } : {}) };
     this.sessions.set(session.id, session);
     this.spawn(session, remote);
     return session;
@@ -150,17 +159,21 @@ export class TerminalService {
     // The system client keeps ~/.ssh/config, the agent and known-hosts handling
     // authoritative; a local cwd means nothing on the other machine.
     const shell = remote ? "ssh" : configuredShell();
-    session.title = remote ? `ssh ${remote}` : shellName(shell);
+    session.title = remote ? `ssh ${remote}` : (session.host?.name?.trim() || shellName(shell));
     session.exitedCode = null;
     let proc: pty.IPty;
     try {
       ensureSpawnHelperExecutable();
+      const env = externalProcessEnv(process.env) as Record<string, string>;
+      if (!remote && session.host?.env) {
+        for (const [key, value] of Object.entries(session.host.env)) if (typeof value === "string") env[key] = value;
+      }
       proc = pty.spawn(shell, remote ? ["-t", ...sshControlOptionArgs(this.sshControlPath?.(remote)), remote] : [], {
         name: "xterm-256color",
         cols: this.lastCols,
         rows: this.lastRows,
-        cwd: (remote ? undefined : this.cwdProvider()) ?? os.homedir(),
-        env: externalProcessEnv(process.env) as Record<string, string>,
+        cwd: (remote ? undefined : (session.host?.cwd || this.cwdProvider())) ?? os.homedir(),
+        env,
       });
     } catch (error) {
       // A throw here used to escape the IPC handler before the panel was sent its session list, leaving it
@@ -225,6 +238,32 @@ export class TerminalService {
       return;
     }
     this.announce(this.open(host));
+  }
+
+  /**
+   * Creates a shell-backed terminal for an embedder (`window.createTerminal`,
+   * mesh 6.4's tracked terminal launchMode): custom title, working directory
+   * and environment overlay, spawned immediately even before the terminal panel
+   * exists. Returns undefined at the MAX_TERMINALS cap.
+   */
+  openHostTerminal(options: HostTerminalOptions = {}): number | undefined {
+    const session = this.open(undefined, options);
+    if (!session) return undefined;
+    this.announce(session);
+    return session.id;
+  }
+
+  /** Writes input into a terminal session (the shim's Terminal.sendText). */
+  writeSession(id: number, data: string): boolean {
+    const session = this.sessions.get(id);
+    if (!session?.proc) return false;
+    session.proc.write(data);
+    return true;
+  }
+
+  /** Ends one embedder terminal (the shim's Terminal.dispose). */
+  disposeHostTerminal(id: number): void {
+    this.close(id);
   }
 
   /** Whether any shell process is running (its exit has not been observed yet). */

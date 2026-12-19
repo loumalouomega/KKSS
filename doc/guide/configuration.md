@@ -315,6 +315,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
 | Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
 | Show STEP Face Colours | `cadPreview.showStepColors` | boolean | `true` | nextOpen | `cadShowStepColors` |
+| Detail Edge Area Ratio | `cadPreview.detailEdgeAreaRatio` | number | `0.01` | nextOpen | `cadDetailEdgeAreaRatio` |
 | Tessellation Quality | `cadPreview.tessellationQuality` | one of `draft`, `standard`, `fine` | `standard` | nextRun | `cadTessellationQuality` |
 | OpenSCAD Binary | `cadPreview.openscadBinary` | path | `openscad` | nextOpen | `cadOpenscadBinary` |
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
@@ -347,6 +348,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Problemtype Folders | `kratos.problemtypes.extraPaths` | stringList | `[".kratos/problemtypes"]` | nextOpen | `kratos.problemtypes.extraPaths` |
 | Material Library Folders | `kratos.materials.extraPaths` | stringList | `[".kratos/materials"]` | nextOpen | `kratos.materials.extraPaths` |
 | Batch Recipe Folders | `kratos.recipes.extraPaths` | stringList | `[".kratos/recipes"]` | nextOpen | `kratos.recipes.extraPaths` |
+| Run Launch Mode | `kratos.run.launchMode` | one of `output`, `terminal` | `output` | nextRun | `kratos.run.launchMode` |
 | Stop Runs on Quit | `kratos.run.stopOnWindowClose` | boolean | `true` | live | `kratos.run.stopOnWindowClose` |
 | Run Guard: Wall-Clock Limit (s) | `kratos.run.guardWallClockSeconds` | number | `0` | live | `kratos.run.guardWallClockSeconds` |
 | Run Guard: Divergence Factor | `kratos.run.guardDivergenceFactor` | number | `0` | live | `kratos.run.guardDivergenceFactor` |
@@ -478,10 +480,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 159 | 119 | 40 | 0 |
-| `cad` | 123 | 54 | 69 | 65 |
+| `cad` | 135 | 59 | 76 | 72 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 73 | 25 | 48 | 38 |
+| `mesh` | 76 | 26 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (159)</summary>
@@ -650,10 +652,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (123)</summary>
+<details><summary><code>cad</code> (135)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
+| `cad__add_text` | write | paths: `path` |
 | `cad__analyze_deviation` | write | paths: `path`, `referencePath`, `outputPath` |
 | `cad__analyze_passages` | read | — |
 | `cad__analyze_surface_geometry` | read | — |
@@ -671,6 +674,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__check_mesh_conformity` | read | — |
 | `cad__check_mesh_health` | read | — |
 | `cad__check_mesh_quality` | read | — |
+| `cad__check_pose_sweep` | read | — |
 | `cad__check_printability` | read | — |
 | `cad__check_tetrahedra` | read | — |
 | `cad__check_tolerance` | read | — |
@@ -681,6 +685,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__convert_scad` | write | paths: `path`, `outputPath`, `libraryPaths` |
 | `cad__create_wake_region` | write | paths: `path` |
 | `cad__decompose_to_primitives` | write | paths: `path`, `outputPath`, `saveScript.libraryPath` |
+| `cad__delete_joint` | write | paths: `path` |
+| `cad__delete_named_pose` | write | paths: `path` |
 | `cad__describe_capabilities` | read | — |
 | `cad__diagnostics_report` | read | — |
 | `cad__download_standard_part` | write | paths: `outputPath` |
@@ -692,7 +698,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__export_technical_drawing` | write | paths: `path`, `outputPath` |
 | `cad__export_tessellated_stl` | write | paths: `path`, `outputPath`, `libraryPath` |
 | `cad__extract_flow_volume` | write | paths: `path`, `outputPath` |
+| `cad__find_interfaces` | read | — |
 | `cad__find_mesh_intersections` | read | — |
+| `cad__find_small_features` | read | — |
 | `cad__find_symmetry` | read | — |
 | `cad__find_symmetry_plane` | read | — |
 | `cad__fit_cad_iterate` | write | paths: `path`, `outputPath` |
@@ -742,7 +750,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__profile_to_solid` | write | paths: `path`, `outputPath` |
 | `cad__project_to_cad` | write | paths: `path`, `cadPath`, `outputPath` |
 | `cad__promote_mesh_to_brep` | write | paths: `path`, `outputPath` |
+| `cad__rebuild_brep_from_surface` | write | paths: `path`, `outputPath` |
 | `cad__recognize_primitives` | read | — |
+| `cad__recommended_mesh_size` | read | — |
 | `cad__register_landmarks` | write | paths: `path`, `outputPath` |
 | `cad__register_meshes` | write | paths: `path`, `targetPath`, `outputPath` |
 | `cad__remesh_mesh` | write | paths: `path`, `outputPath` |
@@ -766,14 +776,18 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__select_mesh_region` | read | — |
 | `cad__set_configuration` | write | paths: `path` |
 | `cad__set_edit_op_state` | write | paths: `path` |
+| `cad__set_joint` | write | paths: `path` |
 | `cad__set_layer` | write | paths: `path` |
 | `cad__set_mesh_options` | write | paths: `path` |
+| `cad__set_named_pose` | write | paths: `path` |
 | `cad__set_part` | write | paths: `path` |
 | `cad__set_plane` | write | paths: `path` |
 | `cad__set_variables` | write | paths: `path` |
+| `cad__show_preview` | read | — |
 | `cad__solve_sketch` | write | paths: `path` |
 | `cad__synthesize_selector` | read | — |
 | `cad__transform_mesh` | write | paths: `path`, `outputPath` |
+| `cad__trim_extend_sketch` | write | paths: `path` |
 | `cad__unfold_sheet_metal` | write | paths: `path`, `outputPath` |
 | `cad__wing_from_sections` | write | paths: `path` |
 | `cad__write_step_elements` | write | paths: `path`, `outputPath` |
@@ -911,7 +925,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (73)</summary>
+<details><summary><code>mesh</code> (76)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -933,6 +947,9 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__case_stop` | write | — |
 | `mesh__case_validate` | read | — |
 | `mesh__case_write_state` | write | paths: `meshPath` |
+| `mesh__companion_compare_prediction` | read | — |
+| `mesh__companion_export_dataset` | write | — |
+| `mesh__companion_mesh_convert` | write | — |
 | `mesh__material_preset_import` | write | paths: `path` |
 | `mesh__material_preset_list` | read | — |
 | `mesh__mesh_adapt` | write | paths: `path`, `outputPath`, `sizeMapPath` |

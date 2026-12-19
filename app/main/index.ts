@@ -81,7 +81,7 @@ import { configureSettings, refreshSettingsRows, showSettings } from "./services
 import { effective, entryById, registry } from "./services/settings/registry";
 import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
 import { parseHeaderCounts, estimateHeaderBytes, headerBudgetBytes } from "./services/headerEstimate";
-import { TerminalService } from "./services/terminal";
+import { MAX_TERMINALS, TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
 import { outputTools } from "./services/chat/outputTools";
 import { logMessage, messageLog, progress as progressRegistry } from "./services/outputBus";
@@ -1063,6 +1063,27 @@ const cadHostHooks = {
       cancelId: 1,
     });
     return response === 0;
+  },
+  // Deleting a Part with a stable id asks first when any study of this CAD
+  // source still references its SubModelPart path in case settings or sidecars.
+  confirmPartRemoval: async (filePath: string, removed: Array<{ id?: string; name: string }>) => {
+    if (!workflows) return true;
+    try {
+      const affected = await workflows.referencedPartsForSource(filePath, removed.map(part => part.name));
+      if (!affected.length || !main || main.win.isDestroyed()) return true;
+      const names = removed.map(part => `"${part.name}"`).join(", ");
+      const lines = affected.slice(0, 8).map(entry =>
+        `• ${entry.studyName}: ${entry.references.slice(0, 4).map(ref => `${ref.owner} ${ref.label} → ${ref.path}`).join(", ")}${entry.references.length > 4 ? ` (+${entry.references.length - 4} more)` : ""}`);
+      const { response } = await dialog.showMessageBox(main.win, {
+        type: "warning",
+        message: removed.length === 1 ? `Delete Part ${names}?` : `Delete ${removed.length} Parts (${names})?`,
+        detail: `These studies still reference the removed Part(s) in their case settings or sidecars:\n${lines.join("\n")}${affected.length > 8 ? `\n…and ${affected.length - 8} more study(ies)` : ""}\n\nThe deletion is written to the Parts sidecar. Renaming or reassigning the referenced regions stays a separate previewed edit.`,
+        buttons: [t("Delete anyway"), t("Cancel")],
+        defaultId: 1,
+        cancelId: 1,
+      });
+      return response === 0;
+    } catch { return true; }
   },
   // A lost WebGL context leaves the CAD page alive but blank, with no
   // render-process-gone event to key the crash recovery on. Offer the same
@@ -2220,6 +2241,28 @@ app.whenReady().then(() => {
     // one plot panel per table over the plot-builder route the Scientific
     // plots menu entry uses, so it gets the same fake ExtensionContext.
     previewMaterialTables: (arg) => previewMaterialTables(createMeshExtensionContext(__dirname), arg),
+    // mesh 6.4's tracked terminal launchMode: one shell-backed terminal in the
+    // embedded bottom panel, with the run's title, cwd and Kratos env delta.
+    createTerminal: (options) => {
+      if (!terminal) throw new Error("The embedded terminal is not ready yet.");
+      const id = terminal.openHostTerminal(options);
+      if (id === undefined) throw new Error(`KKSS's terminal limit (${MAX_TERMINALS}) is reached — close a terminal and run again.`);
+      return {
+        name: options.name ?? "Terminal",
+        show: () => {
+          if (!main) return;
+          if (!main.terminalVisible()) toggleTerminal();
+          outputPanel?.showTerminal();
+        },
+        hide: () => {
+          if (main?.terminalVisible()) toggleTerminal();
+        },
+        sendText: (text: string, addNewLine = true) => {
+          terminal?.writeSession(id, addNewLine ? `${text}\r` : text);
+        },
+        dispose: () => terminal?.disposeHostTerminal(id),
+      };
+    },
   });
 
   for (const mode of ["cad", "mesh"] as Mode[]) {

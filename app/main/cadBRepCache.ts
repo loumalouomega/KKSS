@@ -37,7 +37,7 @@ export async function loadBRepCachedInWorker(
   // cad 3.14.0 defers the STEP assembly read so geometry posts first; the
   // host follows up with resolveAssemblyTreeForDocument (the provider's
   // `deferAssemblyTree: true` + second `tree{upgrade:true}` post).
-  options?: { deferAssemblyTree?: boolean }
+  options?: { deferAssemblyTree?: boolean; detailEdgeAreaRatio?: number }
 ): Promise<BRepResult> {
   try {
     const { result, cache } = await loadBRepCached(
