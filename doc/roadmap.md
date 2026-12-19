@@ -28,7 +28,7 @@ Extend the [cantilever](./guide/tutorial-structural.md) and [thermal generation]
 | Research question | Start here | Evidence of success |
 | --- | --- | --- |
 | Can another lab run my case? | [Simulation Hub](#simulation-hub) and [Kratos development](#kratos-development) | A clean machine loads the intended build and reproduces a reference quantity. |
-| Why did we choose this method? | [Research vault](#research-vault) and [research assistants](#research-assistants) | A decision links to the source passages, failed trials and contrary evidence. |
+| Why did we choose this method? | [Studio research guide](./guide/studio.md) and [assistant workflows](./guide/getting-started.md) | A decision links to the source passages, failed trials and contrary evidence. |
 | How much confidence can we place in this result? | [Verification and validation](#verification) and [computing campaigns](#campaigns) | A reviewer can inspect discretization error, held-out data, failed samples and cost. |
 | Can a colleague audit the paper? | [Engineering review](#engineering-review) and [publication](#publication) | A reviewer can regenerate a figure and identify which claims a change affects. |
 
@@ -150,9 +150,6 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* A second lab can inspect, acquire and reproduce a complete simulation from a clean machine. Start with local and shared folders so every check works offline.
 
 
-
-
-
 25. **Reusable parametric assemblies** (*needs upstream submodule work*, unestimated). Scope a CAD contract for persistent part identities, editable parameters and placement, and a mesh contract for region, material and sidecar remapping. Insert two copies of a bracket, resize one and check that each support still targets its own instance. *Chat parity:* preview mappings and request confirmation for insertion. *Docs:* specify version compatibility and broken-reference recovery.
 
 <a name="kratos-development"></a>
@@ -162,173 +159,105 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* A researcher can change a Kratos component and establish exactly which compiled code produced a result.
 
 
-
-26. **Navigate from case to implementation** (**L**). Resolve a process or solver setting in ProjectParameters.json through the Python factory, binding and C++ implementation. Derive completion and defaults from the selected build. Test duplicate class names across applications, an unavailable plugin and a changed parameter schema. *Chat parity:* return source locations and label ambiguous matches. *Docs:* trace one boundary condition end to end.
-
-27. **Complete component registration** (**L**). Extend scaffolding with a preview of CMake, application registry, Python binding and test edits. Validate a new process by building it and loading it from a minimal case. Repeating the operation must produce no duplicate registrations. Reject a stale edit to any affected file before applying the set. *Chat parity:* draft the changes and require review. *Docs:* walk through registration and rollback.
-
-
-28. **Debug across Python and native code** (**L**). Coordinate debugpy and LLDB for a Python driver loading a custom C++ extension. Support local attach, pending library breakpoints and source edits that move a breakpoint. Stop first in the driver and then in its bound process. Check symbol identity and detach without killing a user-owned process. *Chat parity:* explain explicitly shared stack frames. Keep attach and expression evaluation under user control. *Docs:* give a symbol and source mapping guide.
-
-29. **Safe multi-file refactors** (**M**). Preview language-server renames across roots, including closed files, dirty buffers and generated sources. Recheck revisions, journal writes and offer undo after restart. Simulate an interrupted rename and an external edit to a header. *Chat parity:* show proposed hunks and require file-level review. *Docs:* cover conflicts and recovery.
-
-<a name="research-vault"></a>
-
-### Tier 12 — Research vault and literature {#research-vault}
-
-*Admission.* Notes, papers and decisions remain usable in Obsidian and in multiple KKSS projects, with explicit control over what leaves the vault.
-
-
-30. **Link repair across projects** (**M**). Preview updates to wiki links, headings, block references, Markdown links and figure embeds when a note or directory moves. Preserve aliases and code fences. Test two projects linking the same vault, duplicate filenames and an attachment renamed externally. *Chat parity:* suggest repairs with per-file diffs and explicit approval. *Docs:* publish an Obsidian round-trip checklist.
-
-31. **Paper library and citation reconciliation** (**M**). Import Zotero or Better BibTeX exports, retain stable citation keys and group preprints, accepted papers, corrections and retractions. Review duplicate DOI matches and conflicting metadata before merging. Round-trip a shared bibliography with accented names and protected keys. *Chat parity:* cite the imported record and preview changes. Require consent for external lookups. *Docs:* cover conflicts and restricted libraries.
-
-32. **PDF evidence and reading queue** (**M**). Anchor highlights to document digest, page, bounding boxes and quoted text. Link them to methods, equations or open questions. Flag anchors for review when a revised PDF moves a paragraph. Test a rotated page and a scanned document with optional local OCR. *Chat parity:* quote only authorized excerpts with page references and distinguish OCR text. *Docs:* show annotation portability and re-anchoring.
-
-33. **Lab notebook and decision history** (**M**). Record hypotheses, expected outcomes, rejected approaches, rationale and follow-up tasks in editable Markdown. Save a study result directly as an experiment note and link it to the decision it changed. Reopen a failed run six months later from its note and recover the original settings or an explicit missing-artifact report. *Chat parity:* draft a dated note for review, preserving the original observation. *Docs:* supply templates for weekly reviews and negative results.
+26. **Debug across Python and native code** (**L**). Coordinate debugpy and LLDB for a Python driver loading a custom C++ extension. Support local attach, pending library breakpoints and source edits that move a breakpoint. Stop first in the driver and then in its bound process. Check symbol identity and detach without killing a user-owned process. *Chat parity:* explain explicitly shared stack frames. Keep attach and expression evaluation under user control. *Docs:* give a symbol and source mapping guide.
 
 
 <a name="verification"></a>
 
-### Tier 13 — Verification, validation and uncertainty {#verification}
+### Tier 12 — Verification, validation and uncertainty {#verification}
 
 *Admission.* Each result has a defined observable, a reference or comparison rule and an explicit account of uncertainty. Start with saved scalar histories and tables.
 
 
-
-
-
-
-
 <a name="campaigns"></a>
 
-### Tier 14 — Computing campaigns and remote development {#campaigns}
+### Tier 13 — Computing campaigns and remote development {#campaigns}
 
 *Admission.* A team can budget, interrupt and resume expensive work while preserving the link between a run and its inputs.
 
-34. **Trusted SSH development roots** (**L**). Map local and remote source paths, discover the remote compiler and run CMake, language servers and debug adapters on the selected host. Compare build identities and a reference result across hosts. Break the connection during a build and reconcile the existing process before offering a retry. *Chat parity:* identify the target host and request separate execution approval. *Docs:* cover SSH configuration, trust and reconnect.
-
-35. **Cluster arrays and restart checkpoints** (**L**). Map campaign rows to SLURM or PBS array indices with per-row logs, checkpoint checksums and restart compatibility checks. Reconcile partially completed arrays after a lost submission response. Restart only failed rows and refuse a checkpoint from an incompatible mesh or solver. *Chat parity:* preview the exact rows and resource request before submission. *Docs:* include scheduler-specific recovery drills.
-
-
+27. **Trusted SSH development roots** (**L**). Map local and remote source paths, discover the remote compiler and run CMake, language servers and debug adapters on the selected host. Compare build identities and a reference result across hosts. Break the connection during a build and reconcile the existing process before offering a retry. *Chat parity:* identify the target host and request separate execution approval. *Docs:* cover SSH configuration, trust and reconnect.
 
 
 <a name="engineering-review"></a>
 
-### Tier 15 — Engineering review and collaboration {#engineering-review}
+### Tier 14 — Engineering review and collaboration {#engineering-review}
 
 *Admission.* Two people can review the same revision, resolve conflicting work and identify who made a decision.
 
-36. **Git remotes and worktrees** (**L**). Use system credential helpers, show the last successful fetch and preview incoming and outgoing commits. Guard branch changes against unsaved tabs and active runs. Add worktrees, a three-way merge editor and large-file storage checks. Test divergent clones, binary conflicts and an interrupted push. *Chat parity:* summarize selected diffs and require explicit confirmation for remote writes. *Docs:* cover credentials, recovery and large files.
+28. **Git remotes and worktrees** (**L**). Use system credential helpers, show the last successful fetch and preview incoming and outgoing commits. Guard branch changes against unsaved tabs and active runs. Add worktrees, a three-way merge editor and large-file storage checks. Test divergent clones, binary conflicts and an interrupted push. *Chat parity:* summarize selected diffs and require explicit confirmation for remote writes. *Docs:* cover credentials, recovery and large files.
 
 
-37. **Authenticated team sessions** (**L**). Add project invitations, roles, revocation, presence, threaded messages linked to revisions and replay after reconnect. Provide file reservations and conflict-aware study edits. Test simultaneous edits, duplicate delivery and a revoked device. *Chat parity:* transfer selected context between partner and agent threads only through a reviewed handoff with attribution. *Docs:* describe identity, retention and sharing boundaries.
+29. **Authenticated team sessions** (**L**). Add project invitations, roles, revocation, presence, threaded messages linked to revisions and replay after reconnect. Provide file reservations and conflict-aware study edits. Test simultaneous edits, duplicate delivery and a revoked device. *Chat parity:* transfer selected context between partner and agent threads only through a reviewed handoff with attribution. *Docs:* describe identity, retention and sharing boundaries.
 
-38. **Remote session companion** (**L**). Pair an installable mobile web client to a self-hosted gateway over TLS. Start with read-only solver and agent progress, reconnect and pending-decision notifications. Add scoped pause, cancel and approval actions with expiring credentials, audit records and immediate revocation. Test stale approvals, replay and cross-project isolation. *Chat parity:* use desktop approval rules and record the acting device. *Docs:* cover deployment, pairing and lost-device recovery.
-
-<a name="research-assistants"></a>
-
-### Tier 16 — Research assistants and reviewed changes {#research-assistants}
-
-*Admission.* A researcher can inspect the evidence, permissions and cost of an assistant action before accepting its effects.
-
-39. **Reviewed vault and source patches** (**M**). Show proposed hunks beside the editor with file paths, revisions and a per-file decision. Keep search grants separate from write approval. Reject a changed file, expired grant or out-of-root link at apply time. Verify that denying one edit leaves its file untouched. *Chat parity:* return the accepted subset and conflicts to the requesting session. *Docs:* explain review, revocation and undo.
-
-40. **Isolated agent experiments** (**L**). Give each task a worktree, output directory, model, tool allowlist and time or cost ceiling. Compare test results and changed quantities with the base revision. Run two agents on the same solver file, cancel one and integrate only the reviewed patch. *Chat parity:* show branch, budget and approvals per thread. *Docs:* document cleanup and human integration.
-
-
+30. **Remote session companion** (**L**). Pair an installable mobile web client to a self-hosted gateway over TLS. Start with read-only solver and agent progress, reconnect and pending-decision notifications. Add scoped pause, cancel and approval actions with expiring credentials, audit records and immediate revocation. Test stale approvals, replay and cross-project isolation. *Chat parity:* use desktop approval rules and record the acting device. *Docs:* cover deployment, pairing and lost-device recovery.
 
 <a name="publication"></a>
 
-### Tier 17 — Manuscripts, figures and open research {#publication}
+### Tier 15 — Manuscripts, figures and open research {#publication}
 
 *Admission.* A reader can trace a published number or figure to its source and reproduce it with the disclosed inputs.
 
-41. **Figure and table recipes** (**M**). Save source run digests, measurement definitions, transformations, axis limits, color scales and annotations beside each figure. Export vector plots, print-resolution raster images and a machine-readable table. Recreate a figure from a relocated project and compare the plotted values and units. *Chat parity:* explain transformations and preview export choices. *Docs:* show a two-column journal figure with accessible colors.
-
-
-
+31. **Figure and table recipes** (**M**). Save source run digests, measurement definitions, transformations, axis limits, color scales and annotations beside each figure. Export vector plots, print-resolution raster images and a machine-readable table. Recreate a figure from a relocated project and compare the plotted values and units. *Chat parity:* explain transformations and preview export choices. *Docs:* show a two-column journal figure with accessible colors.
 
 
 <a name="case-design"></a>
 
-### Tier 18 — Physical model and case preparation {#case-design}
+### Tier 16 — Physical model and case preparation {#case-design}
 
 *Admission.* Catch a physically inconsistent model before spending a solve. Start from the generated Kratos case, assigned regions and recorded geometry revision. A check must distinguish a known violation, a modeling assumption and insufficient information.
 
 
-
-
-
-
-42. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
+32. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
 
 <a name="numerical-controls"></a>
 
-### Tier 19 — Numerical methods and solver diagnostics {#numerical-controls}
+### Tier 17 — Numerical methods and solver diagnostics {#numerical-controls}
 
 *Admission.* Make solver decisions reproducible and explain a failure with measured evidence. A proposed recovery creates a derived run with a visible settings diff.
 
 
-
-
-
-43. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
+33. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
 
 
 <a name="solid-mechanics"></a>
 
-### Tier 20 — Solid mechanics and structural dynamics {#solid-mechanics}
+### Tier 18 — Solid mechanics and structural dynamics {#solid-mechanics}
 
 *Admission.* Each workflow needs a reference response, a range of validity and a failure case. Gate every solver option on the installed Kratos applications and the selected element formulation.
 
 
-
-44. **Contact, friction and joint verification** (**L**, gated on mesh item 55 for the relevant contact formulation). Track initial gap, penetration, contact pressure, stick/slip state, resultant reaction and frictional dissipation as load changes. Check a block on an inclined plane around the Coulomb slip threshold and repeat with a refined interface. *Chat parity:* identify affected contact pairs and balance errors. *Docs:* distinguish tied, frictionless and frictional interfaces.
-
-
+34. **Contact, friction and joint verification** (**L**, gated on mesh item 55 for the relevant contact formulation). Track initial gap, penetration, contact pressure, stick/slip state, resultant reaction and frictional dissipation as load changes. Check a block on an inclined plane around the Coulomb slip threshold and repeat with a refined interface. *Chat parity:* identify affected contact pairs and balance errors. *Docs:* distinguish tied, frictionless and frictional interfaces.
 
 
 <a name="fluids-thermal"></a>
 
-### Tier 21 — Fluid mechanics, heat transfer and transport {#fluids-thermal}
+### Tier 19 — Fluid mechanics, heat transfer and transport {#fluids-thermal}
 
 *Admission.* Connect local field behavior to integral engineering quantities and show sensitivity to boundaries, mesh and averaging windows.
 
 
-
-
-
-
-
 <a name="coupled-simulation"></a>
 
-### Tier 22 — Coupled fields, particles and reduced models {#coupled-simulation}
+### Tier 20 — Coupled fields, particles and reduced models {#coupled-simulation}
 
 *Admission.* Verify each participant independently, then quantify transfer error, coupling stability and the limits of any approximation.
 
 
-
-45. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
-
-
+35. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
 
 
 <a name="field-review"></a>
 
-### Tier 23 — Engineering interpretation of results {#field-review}
+### Tier 21 — Engineering interpretation of results {#field-review}
 
 *Admission.* A decision must remain traceable to a field, time, location, evaluation convention and model revision.
 
 
-
-
-
-### Tier 24 — Long-term platform: Rust
+### Tier 22 — Long-term platform: Rust
 
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review). The Rust/WASM compute cores are shipped and staged (mesh `mdpa-core`, cad-core, KKSS `kkss-core`), so the probe's precondition — a compute core that has left TypeScript — is now met.*
 
-46. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
+36. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
     - Follow the [Electron to Tauri 2 migration assessment](./tauri-migration.md) to compare a prototype with Electron. Plan a phased port only if the acceptance suite demonstrates equivalent behavior on Linux, macOS and Windows. *Chat parity: none* (probe).
 
 ## Non-goals / known constraints
@@ -343,7 +272,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 - **A second native module** — node-pty is deliberately the only one, and the only `node_modules` entry that ships. It is N-API, so it needs no electron-rebuild; anything requiring a rebuild step would change the release matrix for every platform at once. The 3D mouse reaches the CAD viewer through Electron's WebHID (shipped), which needs no native module. A Rust crate compiled to WebAssembly (shipped, staged beside the bundles) is not a native module either; a `napi-rs` addon would be one.
 - **Model-enabled extensions** — the assistant may draft a skill, template or hook for the user to review and save, but it never trusts a folder, enables a server or turns a hook on. A hook runs before every approval, and a tool result that could switch one on would let the model approve its own calls. Enabling is a user action in the manager. The view-driving tools (shipped; item 15 is their remaining presentation-only slice) pass the same gate, so they do not weaken this.
 - **Vendor CLI extensions on the subscription runtimes** — the Claude Code and Codex plugin, hook, skill and MCP systems stay off (`settingSources: []`, `plugins: []`, `strictMcpConfig`, `CODEX_RESTRICTIONS`). Each would be a second gate the approval flow cannot see, so KKSS definitions reach those runtimes only through `executeTool`.
-- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 46 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 46 (a measured Tauri probe with a Node sidecar).
+- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 36 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 36 (a measured Tauri probe with a Node sidecar).
 - **Alternative solver backends** — ElmerStudio runs selected models through OpenFOAM or NASTRAN-95 and refuses the rest with a reason; KKSS generates and verifies Kratos cases only, and its review, convergence and output-discovery contracts are Kratos-specific. A second solver would be a second copy of every one of them. What already exists instead: the mesh writers export to the other solvers' mesh formats, and the queue can run any command a user's own case script starts, without KKSS claiming its results. Revisit only for a concrete solver whose case and result contracts can be verified as strictly as the Kratos ones. Every guided-workflow item leans on those contracts, so the cost of a second backend stays high. What did move upstream is breadth inside Kratos: the mesh roadmap tracks contact verification (55), two-way thermo-mechanical generation (68), and DEM and MPM solver acceptance (69).
 
 ## Dependencies
@@ -360,9 +289,8 @@ A few items must land in order, and getting it wrong means rework:
 - **Cross-mode split → 12(b).** The within-mode split shipped (drag reorder, pair persistence, halved body bounds are its foundation); linking a camera across modes additionally needs the screen model to show CAD and mesh at once, which is the remaining layout change.
 - **19 → 24.** The remaining sharing and resize validation must be settled before the container and hardware acceptance checks can close.
 - **Upstream Kratos wake-assembly fix → 17.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
-- **Staged Rust/WASM cores → 46.** The probe can measure the remaining cost of hosting the shim and UI glue in a Node sidecar.
-- **4 → 35.** Verify a single scheduler job before reconciling job arrays. Local sampling can proceed independently.
-- **36 → 40 and 37 → 38.** Agent experiments need isolated worktrees. Remote control needs revocable identities and the desktop approval policy.
+- **Staged Rust/WASM cores → 36.** The probe can measure the remaining cost of hosting the shim and UI glue in a Node sidecar.
+- **29 → 30.** Remote control needs revocable identities and the desktop approval policy.
 
 <a name="review-history"></a>
 

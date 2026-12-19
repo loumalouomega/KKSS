@@ -477,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 129 | 89 | 40 | 0 |
+| `app` | 139 | 99 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (129)</summary>
+<details><summary><code>app</code> (139)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -495,6 +495,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__hub_list` | read | — |
 | `app__materials_list` | read | — |
 | `app__messages_tail` | read | — |
+| `app__plan_cluster_arrays` | read | — |
+| `app__plan_component_registration` | read | — |
+| `app__plan_link_repair` | read | — |
+| `app__plan_multi_file_refactor` | read | — |
 | `app__plan_selective_transfer` | read | — |
 | `app__project_pack` | write | — |
 | `app__project_tree` | read | — |
@@ -513,11 +517,13 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
 | `app__run_adjoint_gradient` | read | — |
+| `app__run_agent_experiments` | read | — |
 | `app__run_archival_package` | read | — |
 | `app__run_benchmark_card_check` | read | — |
 | `app__run_buckling_path` | read | — |
 | `app__run_build_identity_check` | read | — |
 | `app__run_calibration_validation` | read | — |
+| `app__run_case_implementation_trace` | read | — |
 | `app__run_change_review` | read | — |
 | `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
@@ -532,6 +538,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_flow_budget` | read | — |
 | `app__run_fracture_benchmark` | read | — |
 | `app__run_free_surface_benchmark` | read | — |
+| `app__run_lab_notebook` | read | — |
 | `app__run_literature_review` | read | — |
 | `app__run_load_combinations` | read | — |
 | `app__run_load_resultants` | read | — |
@@ -543,8 +550,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_near_wall_audit` | read | — |
 | `app__run_nonlinear_iteration_inspector` | read | — |
 | `app__run_nonmatching_interface` | read | — |
+| `app__run_paper_library_reconcile` | read | — |
 | `app__run_particle_validation` | read | — |
 | `app__run_partitioned_coupling` | read | — |
+| `app__run_patch_review` | read | — |
+| `app__run_pdf_evidence_audit` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_interest` | read | — |
 | `app__run_quantity_reevaluate` | write | — |
