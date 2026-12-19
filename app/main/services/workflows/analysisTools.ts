@@ -52,6 +52,16 @@ import { literatureReviewTool } from "./literatureReview";
 import { manuscriptDiagnosticsTool } from "./manuscriptDiagnostics";
 import { reviewerResponseTool } from "./reviewerResponse";
 import { archivalPackageTool } from "./archivalPackage";
+import { caseImplementationTool } from "./caseImplementation";
+import { componentRegistrationTool } from "./componentRegistration";
+import { multiFileRefactorTool } from "./multiFileRefactor";
+import { linkRepairTool } from "./linkRepair";
+import { paperLibraryTool } from "./paperLibrary";
+import { pdfEvidenceTool } from "./pdfEvidence";
+import { labNotebookTool } from "./labNotebook";
+import { clusterArraysTool } from "./clusterArrays";
+import { patchReviewTool } from "./patchReview";
+import { agentExperimentsTool } from "./agentExperiments";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -67,5 +77,7 @@ export function analysisTools(): AppTool[] {
     dependencyLockTool(), selectiveTransferTool(), buildIdentityTool(), workspaceProfileTool(),
     regressionBisectionTool(), storageRetentionTool(), literatureReviewTool(), manuscriptDiagnosticsTool(),
     reviewerResponseTool(), archivalPackageTool(),
+    caseImplementationTool(), componentRegistrationTool(), multiFileRefactorTool(), linkRepairTool(), paperLibraryTool(),
+    pdfEvidenceTool(), labNotebookTool(), clusterArraysTool(), patchReviewTool(), agentExperimentsTool(),
   ];
 }
