@@ -5,6 +5,16 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.7.0] - 2026-12-19
+
+- feat: **material point test bench** (`app__run_material_point_bench`, read): runs explicit 1D strain/temperature histories through linear-elastic, bilinear-hardening (radial return with hardening modulus `H = E·Et/(E−Et)`) and elastic-perfectly-plastic laws with thermal strain, stress/plastic/internal-variable/energy states, stress/plastic/energy curves and inline SVG, measured elastic slope/post-yield tangent/yield stress/permanent strain with explicit null reasons, and a strain-controlled coupon interpretation example.
+- feat: **nonlinear iteration inspector** (`app__run_nonlinear_iteration_inspector`, read): aligns residual norms, increment norms, line-search factors, tangent rebuilds and active contact counts by step/attempt/iteration with missing fields kept null and availability flags, classifies residual traces as decreasing/increasing/oscillating/stagnating/diverging/flat/unavailable under explicit tolerances, preserves every rejected/diverged/incomplete attempt, and replays cutbacks with recovery and preservation checks.
+- feat: **time-step selection and cutback policy** (`app__run_time_step_policy`, read): combines user bounds, temporal-accuracy maximum, Courant stability, nonlinear-iteration targets, output times and load discontinuities, names every candidate's kind and selected constraint, lands exactly on events (short load pulse between outputs), consumes accepted/rejected feedback with state rollback, nonlinear caps, growth and retry-limit/min-step/awaiting-feedback/max-attempts stops preserving the last accepted state and attempt history.
+- feat: **mode tracking and harmonic response** (`app__run_mode_tracking`, read): pairs modes across design changes by mass-weighted MAC on compatible DOFs, treats frequency-degenerate repeated modes as subspaces with principal cosines/subspace MAC and dimension-mismatch flags, detects frequency-order mode crossings, flags ambiguous pairings/unmatched modes, computes influence-vector participation/effective modal mass with truncated-modal-mass findings and inline SVG plots, and evaluates an analytical damped oscillator or modal receptance with Hz frequencies, amplitude, wrapped/unwrapped phase and explicit conventions.
+- feat: **design limits and governing events** (`app__run_design_limits`, read): evaluates signed max/min, absMax, band, duration-excursion and conservative combined acceptance rules with units and applicability ranges, traces every verdict to sampled evidence (first crossing, worst margin, governing case/time/location/source, violating samples), marks missing fields/incomplete runs indeterminate unless a violation is sampled, and compares additional higher-frequency probe samples against saved frames with bracketing saved frames kept distinct.
+- feat: **section cuts and free-body equilibrium** (`app__run_section_cuts`, read): integrates stress-facet traction (`σ·n`) and internal point forces across cuts, transforms force/moment about a reference point into right-handed local axes and axial/shear/torque/bending components, compares against explicit isolated-side applied/reaction/inertia terms with residual scales/tolerances, lists every included term and unresolved contribution, marks equilibrium indeterminate for unresolved/omitted external evidence, and checks cantilever shear/bending plus reversed-normal sign balance.
+- docs: roadmap items closed and renumbered (75 remaining); getting-started engineering guide, known limitations, README, landing page, development guide, generated tool reference and `AGENTS.md` updated (425 policy rows, 100 app-owned tools).
+
 ## [3.6.0] - 2026-12-19
 
 - feat: **restraint and constraint audit** (`app__run_restraint_audit`, read): projects prescribed displacement directions onto each connected component's six rigid-body modes about its centroid, reports free/coupled/constrained canonical DOFs (Tx,Ty,Tz,Rx,Ry,Rz), surviving mode basis, implicated regions and constraint ids, detects contradictory values on the same nodal direction over overlapping closed time intervals (with direction sign folding), reports contact-dependent restraint as unresolved and excluded from rank, and distinguishes free-free modal components from floating static ones; includes a roller-beam, disconnected-body and free-free modal worked guide.
@@ -1455,6 +1465,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.7.0]: https://github.com/loumalouomega/KKSS/compare/v3.6.0...v3.7.0
 [3.6.0]: https://github.com/loumalouomega/KKSS/compare/v3.5.0...v3.6.0
 [3.5.0]: https://github.com/loumalouomega/KKSS/compare/v3.4.0...v3.5.0
 [3.4.0]: https://github.com/loumalouomega/KKSS/compare/v3.3.0...v3.4.0
