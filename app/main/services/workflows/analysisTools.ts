@@ -17,6 +17,12 @@ import { errorBudgetTool } from "./errorBudget";
 import { nearWallAuditTool } from "./nearWallAudit";
 import { adjointGradientTool } from "./adjointGradient";
 import { stressRecoveryTool } from "./stressRecovery";
+import { materialPointBenchTool } from "./materialPointBench";
+import { nonlinearIterationTool } from "./nonlinearIteration";
+import { timeStepPolicyTool } from "./timeStepPolicy";
+import { modeTrackingTool } from "./modeTracking";
+import { designLimitsTool } from "./designLimits";
+import { sectionCutsTool } from "./sectionCuts";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -24,5 +30,6 @@ export function analysisTools(): AppTool[] {
     dimensionalAuditTool(), flowBudgetTool(), thermalBudgetTool(),
     refinementStudyTool(), changeReviewTool(), loadResultantsTool(), solverComparisonTool(), scalarTransportTool(),
     restraintAuditTool(), errorBudgetTool(), nearWallAuditTool(), adjointGradientTool(), stressRecoveryTool(),
+    materialPointBenchTool(), nonlinearIterationTool(), timeStepPolicyTool(), modeTrackingTool(), designLimitsTool(), sectionCutsTool(),
   ];
 }
