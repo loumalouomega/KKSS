@@ -477,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 149 | 109 | 40 | 0 |
+| `app` | 159 | 119 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (149)</summary>
+<details><summary><code>app</code> (159)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -504,6 +504,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__plan_remote_companion` | read | — |
 | `app__plan_selective_transfer` | read | — |
 | `app__plan_ssh_dev_roots` | read | — |
+| `app__plan_update_channels` | read | — |
 | `app__project_pack` | write | — |
 | `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
@@ -520,6 +521,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_resume_row` | write | — |
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
+| `app__run_accessibility_acceptance_audit` | read | — |
 | `app__run_adjoint_gradient` | read | — |
 | `app__run_agent_experiments` | read | — |
 | `app__run_archival_package` | read | — |
@@ -533,9 +535,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
 | `app__run_contact_verification` | read | — |
+| `app__run_container_gpu_acceptance` | read | — |
 | `app__run_dependency_lock` | read | — |
 | `app__run_design_limits` | read | — |
 | `app__run_dimensional_audit` | read | — |
+| `app__run_display_scaling_acceptance` | read | — |
 | `app__run_error_budget` | read | — |
 | `app__run_experiment_selection` | read | — |
 | `app__run_experimental_alignment` | read | — |
@@ -549,11 +553,13 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_literature_review` | read | — |
 | `app__run_load_combinations` | read | — |
 | `app__run_load_resultants` | read | — |
+| `app__run_macos_signing_audit` | read | — |
 | `app__run_manufactured_solution` | read | — |
 | `app__run_manuscript_diagnostics` | read | — |
 | `app__run_manuscript_staleness` | read | — |
 | `app__run_material_point_bench` | read | — |
 | `app__run_mode_tracking` | read | — |
+| `app__run_mpi_verification_audit` | read | — |
 | `app__run_near_wall_audit` | read | — |
 | `app__run_nonlinear_iteration_inspector` | read | — |
 | `app__run_nonmatching_interface` | read | — |
@@ -570,6 +576,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_refinement_study` | read | — |
 | `app__run_regression_bisection` | read | — |
 | `app__run_release_self_test_audit` | read | — |
+| `app__run_remote_client_acceptance` | read | — |
 | `app__run_restraint_audit` | read | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
@@ -578,12 +585,15 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_runtime_installer_audit` | read | — |
 | `app__run_scalar_transport` | read | — |
 | `app__run_scaling_report` | read | — |
+| `app__run_scheduler_verification_audit` | read | — |
 | `app__run_section_cuts` | read | — |
 | `app__run_solver_comparison` | read | — |
 | `app__run_staged_loading` | read | — |
 | `app__run_storage_retention_audit` | read | — |
+| `app__run_streamed_desktop_acceptance` | read | — |
 | `app__run_stress_recovery` | read | — |
 | `app__run_summary` | read | — |
+| `app__run_tauri_feasibility_probe` | read | — |
 | `app__run_team_session_audit` | read | — |
 | `app__run_thermal_budget` | read | — |
 | `app__run_time_step_policy` | read | — |

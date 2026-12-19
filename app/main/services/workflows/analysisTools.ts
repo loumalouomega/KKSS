@@ -72,6 +72,16 @@ import { teamSessionsTool } from "./teamSessions";
 import { remoteCompanionTool } from "./remoteCompanion";
 import { figureRecipesTool } from "./figureRecipes";
 import { contactVerificationTool } from "./contactVerification";
+import { mpiVerificationTool } from "./mpiVerification";
+import { schedulerVerificationTool } from "./schedulerVerification";
+import { accessibilityAuditTool } from "./accessibilityAudit";
+import { displayScalingAcceptanceTool } from "./displayScalingAcceptance";
+import { remoteClientVerificationTool } from "./remoteClientVerification";
+import { macosSigningTool } from "./macosSigning";
+import { streamedDesktopAcceptanceTool } from "./streamedDesktopAcceptance";
+import { updateChannelsTool } from "./updateChannels";
+import { containerGpuAcceptanceTool } from "./containerGpuAcceptance";
+import { tauriProbeTool } from "./tauriProbe";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -91,5 +101,8 @@ export function analysisTools(): AppTool[] {
     pdfEvidenceTool(), labNotebookTool(), clusterArraysTool(), patchReviewTool(), agentExperimentsTool(),
     runtimeInstallerTool(), releaseSelfTestTool(), childEnvAuditTool(), debugSessionTool(), sshDevRootsTool(),
     gitWorktreesTool(), teamSessionsTool(), remoteCompanionTool(), figureRecipesTool(), contactVerificationTool(),
+    mpiVerificationTool(), schedulerVerificationTool(), accessibilityAuditTool(), displayScalingAcceptanceTool(),
+    remoteClientVerificationTool(), macosSigningTool(), streamedDesktopAcceptanceTool(), updateChannelsTool(),
+    containerGpuAcceptanceTool(), tauriProbeTool(),
   ];
 }
