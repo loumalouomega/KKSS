@@ -1,4 +1,4 @@
-/** Pure engineering analysis tools over explicit histories and curves. */
+/** Pure read-only engineering and research analysis tools over explicit histories, records and curves. */
 import type { AppTool } from "../chat/appTools";
 import { fatigueTool } from "./fatigue";
 import { wakeStatisticsTool } from "./wakeStatistics";
@@ -42,6 +42,16 @@ import { benchmarkCardTool } from "./benchmarkCard";
 import { manuscriptStalenessTool } from "./manuscriptStaleness";
 import { manifestSearchTool } from "./manifestSearch";
 import { claimEvidenceTool } from "./claimEvidence";
+import { dependencyLockTool } from "./dependencyLock";
+import { selectiveTransferTool } from "./selectiveTransfer";
+import { buildIdentityTool } from "./buildIdentity";
+import { workspaceProfileTool } from "./workspaceProfiles";
+import { regressionBisectionTool } from "./regressionBisection";
+import { storageRetentionTool } from "./storageRetention";
+import { literatureReviewTool } from "./literatureReview";
+import { manuscriptDiagnosticsTool } from "./manuscriptDiagnostics";
+import { reviewerResponseTool } from "./reviewerResponse";
+import { archivalPackageTool } from "./archivalPackage";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -54,5 +64,8 @@ export function analysisTools(): AppTool[] {
     stagedLoadingTool(), fractureBenchmarkTool(), freeSurfaceBenchmarkTool(), particleValidationTool(), romValidityTool(),
     uncertaintySensitivityTool(), calibrationValidationTool(), experimentSelectionTool(), quantityInterestTool(),
     benchmarkCardTool(), manuscriptStalenessTool(), manifestSearchTool(), claimEvidenceTool(),
+    dependencyLockTool(), selectiveTransferTool(), buildIdentityTool(), workspaceProfileTool(),
+    regressionBisectionTool(), storageRetentionTool(), literatureReviewTool(), manuscriptDiagnosticsTool(),
+    reviewerResponseTool(), archivalPackageTool(),
   ];
 }
