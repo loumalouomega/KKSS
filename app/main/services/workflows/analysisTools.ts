@@ -7,7 +7,22 @@ import { scalingReportTool } from "./scalingReport";
 import { dimensionalAuditTool } from "./dimensionalAudit";
 import { flowBudgetTool } from "./flowBudget";
 import { thermalBudgetTool } from "./thermalBudget";
+import { refinementStudyTool } from "./refinementStudy";
+import { changeReviewTool } from "./changeReview";
+import { loadResultantsTool } from "./loadResultants";
+import { solverComparisonTool } from "./solverComparison";
+import { scalarTransportTool } from "./scalarTransport";
+import { restraintAuditTool } from "./restraintAudit";
+import { errorBudgetTool } from "./errorBudget";
+import { nearWallAuditTool } from "./nearWallAudit";
+import { adjointGradientTool } from "./adjointGradient";
+import { stressRecoveryTool } from "./stressRecovery";
 
 export function analysisTools(): AppTool[] {
-  return [fatigueTool(), wakeStatisticsTool(), experimentalAlignmentTool(), scalingReportTool(), dimensionalAuditTool(), flowBudgetTool(), thermalBudgetTool()];
+  return [
+    fatigueTool(), wakeStatisticsTool(), experimentalAlignmentTool(), scalingReportTool(),
+    dimensionalAuditTool(), flowBudgetTool(), thermalBudgetTool(),
+    refinementStudyTool(), changeReviewTool(), loadResultantsTool(), solverComparisonTool(), scalarTransportTool(),
+    restraintAuditTool(), errorBudgetTool(), nearWallAuditTool(), adjointGradientTool(), stressRecoveryTool(),
+  ];
 }
