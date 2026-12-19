@@ -277,10 +277,9 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 
 
-60. **Load cases, combinations and envelopes** (**L**). Separate permanent, variable and accidental actions. Let users enter factors, exclusivity groups and sign rules. Superpose compatible linear responses and retain the governing combination per extremum. Require dedicated solves for changing contact, plasticity or geometric nonlinearity. Compare a linear combination with a direct solve and reject a mismatched stiffness revision. *Chat parity:* preview factors, exclusions and solve counts. *Docs:* show a user-defined combination table and its limits.
 
 
-61. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
+60. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
 
 <a name="numerical-controls"></a>
 
@@ -292,9 +291,8 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 
 
-62. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
+61. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
 
-63. **Manufactured-solution verification suite** (**M**). Generate source terms and boundary values from a declared exact field for supported diffusion and elasticity cases. Report integrated L2 and energy errors with quadrature order, mesh size and observed rates. Recover the expected rate on a smooth problem and expose a sign error in the forcing term. *Chat parity:* display the governing equation, substitutions and measured rates. *Docs:* supply the derivation and a pinned executable example.
 
 <a name="solid-mechanics"></a>
 
@@ -302,15 +300,12 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission.* Each workflow needs a reference response, a range of validity and a failure case. Gate every solver option on the installed Kratos applications and the selected element formulation.
 
-64. **Staged loading and prestress** (**L**). Carry deformation, stress and supported history variables through gravity, preload, unloading and service stages. Show which restraints and loads activate or expire. Compare a split elastic loading path with a continuous solve and verify irreversible strain survives unloading in a plastic coupon. *Chat parity:* preview stage transitions and unsupported state transfers. *Docs:* give a preload sequence with restart checks.
 
-65. **Buckling and post-buckling paths** (**L**). Separate linearized critical load factors from nonlinear equilibrium paths. Scale a selected imperfection in physical units and compare both signs. Recover Euler’s pinned-column load under refinement, then follow a shallow arch through a limit point with a supported continuation method. *Chat parity:* report the reference load, imperfection and branch followed. *Docs:* explain why an eigenvalue alone cannot establish ultimate capacity.
 
-66. **Contact, friction and joint verification** (**L**, gated on mesh item 55 for the relevant contact formulation). Track initial gap, penetration, contact pressure, stick/slip state, resultant reaction and frictional dissipation as load changes. Check a block on an inclined plane around the Coulomb slip threshold and repeat with a refined interface. *Chat parity:* identify affected contact pairs and balance errors. *Docs:* distinguish tied, frictionless and frictional interfaces.
+62. **Contact, friction and joint verification** (**L**, gated on mesh item 55 for the relevant contact formulation). Track initial gap, penetration, contact pressure, stick/slip state, resultant reaction and frictional dissipation as load changes. Check a block on an inclined plane around the Coulomb slip threshold and repeat with a refined interface. *Chat parity:* identify affected contact pairs and balance errors. *Docs:* distinguish tied, frictionless and frictional interfaces.
 
 
 
-67. **Fracture mechanics benchmark studies** (**L**). Begin with a stationary crack and supported contour-integral output. Compare the energy release rate over successive contours and refinement levels. Recover a reference mode-I solution with the correct plane stress or plane strain modulus. Flag contours intersecting other boundaries or material discontinuities. *Chat parity:* explain rejected contours and residual spread. *Docs:* give a cracked-plate reference and convergence plot.
 
 <a name="fluids-thermal"></a>
 
@@ -322,7 +317,6 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 
 
-68. **Free-surface and inundation benchmarks** (**L**). Compare water-level gauges, front arrival, wet area and volume drift for supported shallow-water and two-fluid cases. State the wetting threshold and reconstruction method for each formulation. Preserve a lake at rest and compare a dam-break front with the applicable analytical interval before reflected waves return. *Chat parity:* explain threshold sensitivity and excluded times. *Docs:* show gauge placement and mesh dependence.
 
 
 <a name="coupled-simulation"></a>
@@ -331,15 +325,11 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission.* Verify each participant independently, then quantify transfer error, coupling stability and the limits of any approximation.
 
-69. **Nonmatching interface verification** (**L**). Inspect source and target coverage, normals, units and unmapped faces before solving. Test constant and linear field reproduction and conservation of resultant force, moment and interface work for the selected mapping pair. Deliberately offset one patch and report uncovered area. *Chat parity:* explain failed tests and their tolerances. *Docs:* compare consistent and conservative transfer.
 
-70. **Partitioned coupling convergence** (**L**). Compare fixed relaxation and supported acceleration schemes at equal time steps. Plot interface residuals and subiterations alongside work imbalance. Reuse the flexible-wall FSI tutorial, induce a difficult step and verify that both participants return to the same accepted time after rollback. *Chat parity:* identify the first inconsistent exchange and propose a reviewed retry. *Docs:* provide a coupling timeline and termination rules.
 
-71. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
+63. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
 
-72. **Particle and large-deformation validation** (**L**, gated on relevant mesh item 69 solver runs). Track particle loss, kinetic and potential energy, wall impulses and material-point mass across output frames. Check DEM restitution against rebound height and MPM column collapse against normalized runout at successive resolutions. Keep method-specific assumptions with each comparison. *Chat parity:* report balance errors and unresolved losses. *Docs:* publish the two reference setups and tolerances.
 
-73. **Reduced-order model validity maps** (**L**). Partition full-order snapshots by parameter region and trajectory before training. Compare held-out field norms, peak responses and speedup including offline cost. Detect queries outside the sampled envelope and offer a full-order solve. Test a deliberately unseen loading regime and a changed mesh. *Chat parity:* disclose training coverage and request a confirmed fallback run. *Docs:* show the break-even query count and failure cases.
 
 
 <a name="field-review"></a>
@@ -348,7 +338,6 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission.* A decision must remain traceable to a field, time, location, evaluation convention and model revision.
 
-74. **Field differences on dissimilar meshes** (**L**). Compare runs in a common reference frame at matched physical times. Report overlap, unmapped samples and interpolation error separately from the field difference. Recover zero difference for the same linear field on two discretizations and mask a region removed from one model. *Chat parity:* quote coverage alongside error norms. *Docs:* show reference versus deformed coordinates.
 
 
 
@@ -357,7 +346,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review). The Rust/WASM compute cores are shipped and staged (mesh `mdpa-core`, cad-core, KKSS `kkss-core`), so the probe's precondition — a compute core that has left TypeScript — is now met.*
 
-75. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
+64. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
     - Follow the [Electron to Tauri 2 migration assessment](./tauri-migration.md) to compare a prototype with Electron. Plan a phased port only if the acceptance suite demonstrates equivalent behavior on Linux, macOS and Windows. *Chat parity: none* (probe).
 
 ## Non-goals / known constraints
@@ -372,7 +361,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 - **A second native module** — node-pty is deliberately the only one, and the only `node_modules` entry that ships. It is N-API, so it needs no electron-rebuild; anything requiring a rebuild step would change the release matrix for every platform at once. The 3D mouse reaches the CAD viewer through Electron's WebHID (shipped), which needs no native module. A Rust crate compiled to WebAssembly (shipped, staged beside the bundles) is not a native module either; a `napi-rs` addon would be one.
 - **Model-enabled extensions** — the assistant may draft a skill, template or hook for the user to review and save, but it never trusts a folder, enables a server or turns a hook on. A hook runs before every approval, and a tool result that could switch one on would let the model approve its own calls. Enabling is a user action in the manager. The view-driving tools (shipped; item 15 is their remaining presentation-only slice) pass the same gate, so they do not weaken this.
 - **Vendor CLI extensions on the subscription runtimes** — the Claude Code and Codex plugin, hook, skill and MCP systems stay off (`settingSources: []`, `plugins: []`, `strictMcpConfig`, `CODEX_RESTRICTIONS`). Each would be a second gate the approval flow cannot see, so KKSS definitions reach those runtimes only through `executeTool`.
-- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 75 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 75 (a measured Tauri probe with a Node sidecar).
+- **A full Rust rewrite, or porting the viewers' webview stacks** — the [Rust port review](#rust-port-review) measured about 310k lines of TypeScript. VS Code extension hosts and webviews run only JavaScript, and three.js, vtk.js and Plotly have no Rust equivalent at their maturity. *Would change our mind:* item 64 passing *and* the compute core having moved (it has — the Rust/WASM cores are shipped and staged; that alone did not reopen the rewrite, which is why the probe, not the port, is queued). Narrower version, queued: item 64 (a measured Tauri probe with a Node sidecar).
 - **Alternative solver backends** — ElmerStudio runs selected models through OpenFOAM or NASTRAN-95 and refuses the rest with a reason; KKSS generates and verifies Kratos cases only, and its review, convergence and output-discovery contracts are Kratos-specific. A second solver would be a second copy of every one of them. What already exists instead: the mesh writers export to the other solvers' mesh formats, and the queue can run any command a user's own case script starts, without KKSS claiming its results. Revisit only for a concrete solver whose case and result contracts can be verified as strictly as the Kratos ones. Every guided-workflow item leans on those contracts, so the cost of a second backend stays high. What did move upstream is breadth inside Kratos: the mesh roadmap tracks contact verification (55), two-way thermo-mechanical generation (68), and DEM and MPM solver acceptance (69).
 
 ## Dependencies
@@ -389,14 +378,13 @@ A few items must land in order, and getting it wrong means rework:
 - **Cross-mode split → 12(b).** The within-mode split shipped (drag reorder, pair persistence, halved body bounds are its foundation); linking a camera across modes additionally needs the screen model to show CAD and mesh at once, which is the remaining layout change.
 - **19 → 24.** The remaining sharing and resize validation must be settled before the container and hardware acceptance checks can close.
 - **Upstream Kratos wake-assembly fix → 17.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
-- **Staged Rust/WASM cores → 75.** The probe can measure the remaining cost of hosting the shim and UI glue in a Node sidecar.
+- **Staged Rust/WASM cores → 64.** The probe can measure the remaining cost of hosting the shim and UI glue in a Node sidecar.
 - **25 + 30 → 26 → 28.** Agree on manifest and build identities before locking dependencies and recording an independent replay. Discovery can ship with incomplete metadata.
 - **30 → 33, 35, 45.** Use the same loaded-library check for generated components, mixed debugging and SSH execution.
 - **42 → 43–44, 55.** Share measurement definitions across convergence, validation, uncertainty and publication. Adaptive sampling (47) also needs the budget and sample records from 43.
 - **4 → 46.** Verify a single scheduler job before reconciling job arrays. Local sampling can proceed independently.
 - **49 → 53 and 50 → 51.** Agent experiments need isolated worktrees. Remote control needs revocable identities and the desktop approval policy.
 - **55 → 56 → 59.** Pin the plotted data before checking manuscript freshness. Verify those links again after archive extraction.
-- **69 → 70, 71.** Check interface transfer before interpreting convergence of a partitioned solve. Two-way thermal feedback also requires mesh item 68.
 
 <a name="review-history"></a>
 
