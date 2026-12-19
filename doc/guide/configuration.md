@@ -477,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 111 | 71 | 40 | 0 |
+| `app` | 119 | 79 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (111)</summary>
+<details><summary><code>app</code> (119)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -512,12 +512,16 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
 | `app__run_adjoint_gradient` | read | — |
+| `app__run_benchmark_card_check` | read | — |
 | `app__run_buckling_path` | read | — |
+| `app__run_calibration_validation` | read | — |
 | `app__run_change_review` | read | — |
+| `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
 | `app__run_design_limits` | read | — |
 | `app__run_dimensional_audit` | read | — |
 | `app__run_error_budget` | read | — |
+| `app__run_experiment_selection` | read | — |
 | `app__run_experimental_alignment` | read | — |
 | `app__run_fatigue_assessment` | read | — |
 | `app__run_field_differences` | read | — |
@@ -527,6 +531,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_load_combinations` | read | — |
 | `app__run_load_resultants` | read | — |
 | `app__run_manufactured_solution` | read | — |
+| `app__run_manuscript_staleness` | read | — |
 | `app__run_material_point_bench` | read | — |
 | `app__run_mode_tracking` | read | — |
 | `app__run_near_wall_audit` | read | — |
@@ -535,6 +540,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_particle_validation` | read | — |
 | `app__run_partitioned_coupling` | read | — |
 | `app__run_quantity_evaluate` | write | — |
+| `app__run_quantity_interest` | read | — |
 | `app__run_quantity_reevaluate` | write | — |
 | `app__run_quantity_table` | read | — |
 | `app__run_refinement_set` | write | — |
@@ -552,8 +558,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_summary` | read | — |
 | `app__run_thermal_budget` | read | — |
 | `app__run_time_step_policy` | read | — |
+| `app__run_uncertainty_sensitivity` | read | — |
 | `app__run_wake_statistics` | read | — |
 | `app__runs_list` | read | — |
+| `app__search_simulation_manifests` | read | — |
 | `app__session_journal` | read | — |
 | `app__session_record_export` | write | — |
 | `app__session_usage` | read | — |

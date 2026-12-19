@@ -34,6 +34,14 @@ import { fractureBenchmarkTool } from "./fractureBenchmark";
 import { freeSurfaceBenchmarkTool } from "./freeSurfaceBenchmark";
 import { particleValidationTool } from "./particleValidation";
 import { romValidityTool } from "./romValidity";
+import { uncertaintySensitivityTool } from "./uncertaintySensitivity";
+import { calibrationValidationTool } from "./calibrationValidation";
+import { experimentSelectionTool } from "./experimentSelection";
+import { quantityInterestTool } from "./quantityInterest";
+import { benchmarkCardTool } from "./benchmarkCard";
+import { manuscriptStalenessTool } from "./manuscriptStaleness";
+import { manifestSearchTool } from "./manifestSearch";
+import { claimEvidenceTool } from "./claimEvidence";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -44,5 +52,7 @@ export function analysisTools(): AppTool[] {
     materialPointBenchTool(), nonlinearIterationTool(), timeStepPolicyTool(), modeTrackingTool(), designLimitsTool(), sectionCutsTool(),
     loadCombinationsTool(), manufacturedSolutionTool(), bucklingPathTool(), nonmatchingInterfaceTool(), partitionedCouplingTool(), fieldDifferencesTool(),
     stagedLoadingTool(), fractureBenchmarkTool(), freeSurfaceBenchmarkTool(), particleValidationTool(), romValidityTool(),
+    uncertaintySensitivityTool(), calibrationValidationTool(), experimentSelectionTool(), quantityInterestTool(),
+    benchmarkCardTool(), manuscriptStalenessTool(), manifestSearchTool(), claimEvidenceTool(),
   ];
 }
