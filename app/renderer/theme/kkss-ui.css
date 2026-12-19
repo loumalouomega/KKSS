@@ -371,6 +371,14 @@ textarea {
 }
 /* GENERATED:UI_RECIPES:END */
 
+/* KKSS places the unsaved-changes dot inline inside a text span (shell file
+   title, editor path, tab); the shared recipe sizes a flex child, so give the
+   span an inline box here. */
+span.ui-dot {
+  display: inline-block;
+  vertical-align: middle;
+}
+
 /* App-specific glyph size variants on top of the generated `.ui-glyph` recipe. */
 .ui-glyph.lg svg {
   width: 15px;
