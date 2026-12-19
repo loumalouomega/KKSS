@@ -129,19 +129,13 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 19. **Streamed-desktop sharing and resize validation** (**S**, remaining). The x11vnc and TigerVNC policies now reject additional viewers while preserving the first connection. Validate both display backends on native amd64 and arm64 runners, including second-client rejection, reconnect, CAD/mesh rendering and TigerVNC resize; Xvfb remains the default. Keep the entrypoint's Electron flags synchronized with `tools/smoke.e2e.mjs`/`tools/e2eShared.mjs`. *Chat parity: none* (deployment).
 
-20. **Verify the Kratos runtime installers on real Windows and macOS** (**S**). The app-local uv bootstrap and the managed solver runtime (**Install Kratos solver…**, which installs unhashed pins off x86-64 Linux) are verified live on Linux only; Windows and macOS have mocked command coverage (`development.md`). Run `tools/kratosStartup.e2e.mjs` and `KKSS_LIVE_SOLVER=1 npx vitest run test/solverRuntimeLive.test.ts` on native Windows and macOS runners (x64 and arm64) and close the gap recorded in `AGENTS.md`. *Chat parity: none* (the recovery UI already exists).
-
-21. **Release-artifact self-test — installers, AppImage gate, solve** (**S**). Shipped: `tools/e2e/packaged.mjs` launches the packaged app on every `release.yml` runner after packaging and gates `publish` (both modes open a fixture, native menu complete with reasons, no clipped or unnamed controls on Home/shell/chat at 720/1280/1920 px, a clean natural quit); verified locally on Linux x64 against `release/linux-unpacked`, with the layout audit proven by an injected off-page control. Remaining: the installers themselves are never run (NSIS install, DMG mount, deb/rpm install); the AppImage run is `continue-on-error` until it passes on a tag; nothing has been seen green on Windows, macOS or arm64 runners; and on the `-kratos` image it should also solve one tutorial case. *Chat parity: none* (CI).
-
-22. **Child-process environment — Windows and the live solve** (**S**, remaining). Shipped: `services/childEnv.ts` strips packager loader/home variables and Electron switches from the terminal, uv/uvx and Kratos MCP children, runtime commands and solver runs, and the packaged self-test injects the variables a real AppImage sets, requires that an embedded-terminal shell lacks them and records the surviving names per platform (`test-results/packaged-env-<platform>-<arch>.json`); the local solve shell (`runLocalSh`), the ssh client, the uv installer and the vendor CLIs (`subscriptionEnv`) are covered by unit tests, and hooks/project MCP files start from the SDK's minimal environment, which carries no loader variables. Remaining: the Windows half (no POSIX `env` to assert absence with), and asserting in the packaged self-test what a live *solve* is handed rather than the terminal shell. *Chat parity: none.*
-
-23. **An update path for deb, rpm and unsigned macOS installs** (**S–M**, remaining: user-level manager packages, and the signed-repository key decision). Shipped: About downloads the deb/rpm matching the running distribution (dpkg/rpm presence) and architecture, verifies it against the sha512 in the release's `latest-linux.yml`, and opens it with the system installer; unverified downloads are deleted, never opened. Remaining: (c) packages for the user-level managers (a Homebrew cask, a winget manifest, an AUR recipe), generated from the release metadata; (b) a signed apt and dnf repository published from the release workflow — recorded here as needing a signing-key decision before it can be estimated. The Flatpak probe (`npm run flatpak:probe`) stays a probe until its sandbox contract for node-pty and solver execution is written. *Chat parity: none.* *Docs:* `download.md`, `known-limitations.md`.
+20. **An update path for deb, rpm and unsigned macOS installs** (**S–M**, remaining: user-level manager packages, and the signed-repository key decision). Shipped: About downloads the deb/rpm matching the running distribution (dpkg/rpm presence) and architecture, verifies it against the sha512 in the release's `latest-linux.yml`, and opens it with the system installer; unverified downloads are deleted, never opened. Remaining: (c) packages for the user-level managers (a Homebrew cask, a winget manifest, an AUR recipe), generated from the release metadata; (b) a signed apt and dnf repository published from the release workflow — recorded here as needing a signing-key decision before it can be estimated. The Flatpak probe (`npm run flatpak:probe`) stays a probe until its sandbox contract for node-pty and solver execution is written. *Chat parity: none.* *Docs:* `download.md`, `known-limitations.md`.
 
 ### Tier 9 — Deployment validation
 
 *Admission: the authenticated, persistent browser-session implementation is shipped; only acceptance that requires Docker or graphics hardware remains here.*
 
-24. **Container and GPU acceptance validation** (**S**, needs Docker CI and an Intel/AMD hardware runner). The compose, gateway, file browser, broker, Kratos image variant and CI checks are implemented and covered by local type, unit, Go, YAML and documentation checks. Run the Docker boot/login/stop/reconnect checks, offline Kratos import and MCP simulation, and the hardware-renderer/CAD/mesh/TigerVNC resize checks on the appropriate runners before closing this item. Keep Xvfb plus SwiftShader as the tested default, and fail clearly when `/dev/dri` or graphics initialization is unavailable. *Chat parity: none* (deployment/test infrastructure).
+21. **Container and GPU acceptance validation** (**S**, needs Docker CI and an Intel/AMD hardware runner). The compose, gateway, file browser, broker, Kratos image variant and CI checks are implemented and covered by local type, unit, Go, YAML and documentation checks. Run the Docker boot/login/stop/reconnect checks, offline Kratos import and MCP simulation, and the hardware-renderer/CAD/mesh/TigerVNC resize checks on the appropriate runners before closing this item. Keep Xvfb plus SwiftShader as the tested default, and fail clearly when `/dev/dri` or graphics initialization is unavailable. *Chat parity: none* (deployment/test infrastructure).
 
 <a name="simulation-hub"></a>
 
@@ -150,16 +144,13 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* A second lab can inspect, acquire and reproduce a complete simulation from a clean machine. Start with local and shared folders so every check works offline.
 
 
-25. **Reusable parametric assemblies** (*needs upstream submodule work*, unestimated). Scope a CAD contract for persistent part identities, editable parameters and placement, and a mesh contract for region, material and sidecar remapping. Insert two copies of a bracket, resize one and check that each support still targets its own instance. *Chat parity:* preview mappings and request confirmation for insertion. *Docs:* specify version compatibility and broken-reference recovery.
+22. **Reusable parametric assemblies** (*needs upstream submodule work*, unestimated). Scope a CAD contract for persistent part identities, editable parameters and placement, and a mesh contract for region, material and sidecar remapping. Insert two copies of a bracket, resize one and check that each support still targets its own instance. *Chat parity:* preview mappings and request confirmation for insertion. *Docs:* specify version compatibility and broken-reference recovery.
 
 <a name="kratos-development"></a>
 
 ### Tier 11 — Kratos development in Studio {#kratos-development}
 
 *Admission.* A researcher can change a Kratos component and establish exactly which compiled code produced a result.
-
-
-26. **Debug across Python and native code** (**L**). Coordinate debugpy and LLDB for a Python driver loading a custom C++ extension. Support local attach, pending library breakpoints and source edits that move a breakpoint. Stop first in the driver and then in its bound process. Check symbol identity and detach without killing a user-owned process. *Chat parity:* explain explicitly shared stack frames. Keep attach and expression evaluation under user control. *Docs:* give a symbol and source mapping guide.
 
 
 <a name="verification"></a>
@@ -175,8 +166,6 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission.* A team can budget, interrupt and resume expensive work while preserving the link between a run and its inputs.
 
-27. **Trusted SSH development roots** (**L**). Map local and remote source paths, discover the remote compiler and run CMake, language servers and debug adapters on the selected host. Compare build identities and a reference result across hosts. Break the connection during a build and reconcile the existing process before offering a retry. *Chat parity:* identify the target host and request separate execution approval. *Docs:* cover SSH configuration, trust and reconnect.
-
 
 <a name="engineering-review"></a>
 
@@ -184,20 +173,12 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission.* Two people can review the same revision, resolve conflicting work and identify who made a decision.
 
-28. **Git remotes and worktrees** (**L**). Use system credential helpers, show the last successful fetch and preview incoming and outgoing commits. Guard branch changes against unsaved tabs and active runs. Add worktrees, a three-way merge editor and large-file storage checks. Test divergent clones, binary conflicts and an interrupted push. *Chat parity:* summarize selected diffs and require explicit confirmation for remote writes. *Docs:* cover credentials, recovery and large files.
-
-
-29. **Authenticated team sessions** (**L**). Add project invitations, roles, revocation, presence, threaded messages linked to revisions and replay after reconnect. Provide file reservations and conflict-aware study edits. Test simultaneous edits, duplicate delivery and a revoked device. *Chat parity:* transfer selected context between partner and agent threads only through a reviewed handoff with attribution. *Docs:* describe identity, retention and sharing boundaries.
-
-30. **Remote session companion** (**L**). Pair an installable mobile web client to a self-hosted gateway over TLS. Start with read-only solver and agent progress, reconnect and pending-decision notifications. Add scoped pause, cancel and approval actions with expiring credentials, audit records and immediate revocation. Test stale approvals, replay and cross-project isolation. *Chat parity:* use desktop approval rules and record the acting device. *Docs:* cover deployment, pairing and lost-device recovery.
 
 <a name="publication"></a>
 
 ### Tier 15 — Manuscripts, figures and open research {#publication}
 
 *Admission.* A reader can trace a published number or figure to its source and reproduce it with the disclosed inputs.
-
-31. **Figure and table recipes** (**M**). Save source run digests, measurement definitions, transformations, axis limits, color scales and annotations beside each figure. Export vector plots, print-resolution raster images and a machine-readable table. Recreate a figure from a relocated project and compare the plotted values and units. *Chat parity:* explain transformations and preview export choices. *Docs:* show a two-column journal figure with accessible colors.
 
 
 <a name="case-design"></a>
@@ -207,7 +188,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* Catch a physically inconsistent model before spending a solve. Start from the generated Kratos case, assigned regions and recorded geometry revision. A check must distinguish a known violation, a modeling assumption and insufficient information.
 
 
-32. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
+23. **Mesh fitness for the requested physics** (*needs upstream submodule work*, unestimated). Agree on CAD and mesh metric definitions with mesh item 63. Bind checks to named regions, element order and analysis type. Inspect elements through thin sections, clearance resolution, wall layers and distorted high-order cells. Check an inverted curved cell missed by a corner-only test and a narrow gap with one layer. *Chat parity:* report worst locations and distinguish empirical guidance from invalid mappings. *Docs:* publish the sampling rules and limitations.
 
 <a name="numerical-controls"></a>
 
@@ -216,7 +197,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* Make solver decisions reproducible and explain a failure with measured evidence. A proposed recovery creates a derived run with a visible settings diff.
 
 
-33. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
+24. **Solution-driven remeshing with state transfer** (*needs upstream submodule work*, unestimated). Scope mesh contracts for parent-to-child mapping, field location, transfer weights and supported history variables. Preserve region assignments and report conservation error at each remesh. Transfer a constant field and a localized pulse, then block continuation when required plastic history cannot be transferred. *Chat parity:* preview transfer losses and request confirmation for a new mesh revision. *Docs:* list supported fields and restart restrictions.
 
 
 <a name="solid-mechanics"></a>
@@ -224,9 +205,6 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 ### Tier 18 — Solid mechanics and structural dynamics {#solid-mechanics}
 
 *Admission.* Each workflow needs a reference response, a range of validity and a failure case. Gate every solver option on the installed Kratos applications and the selected element formulation.
-
-
-34. **Contact, friction and joint verification** (**L**, gated on mesh item 55 for the relevant contact formulation). Track initial gap, penetration, contact pressure, stick/slip state, resultant reaction and frictional dissipation as load changes. Check a block on an inclined plane around the Coulomb slip threshold and repeat with a refined interface. *Chat parity:* identify affected contact pairs and balance errors. *Docs:* distinguish tied, frictionless and frictional interfaces.
 
 
 <a name="fluids-thermal"></a>
@@ -243,7 +221,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 *Admission.* Verify each participant independently, then quantify transfer error, coupling stability and the limits of any approximation.
 
 
-35. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
+25. **Two-way thermo-mechanical studies** (*needs upstream submodule work*, mesh item 68, unestimated). Specify a feedback case where deformation or dissipation changes the thermal solution. Establish the free and clamped expansion limits first, then compare one-way and two-way results with a documented heat source and energy balance. *Chat parity:* report which variables travel in each direction and where coupling stops. *Docs:* contrast staggered feedback with sequential thermal loading.
 
 
 <a name="field-review"></a>
@@ -257,7 +235,7 @@ Use the structural cantilever as a small acceptance case across these tiers. Del
 
 *Admission: an L-sized change to how the app is built rather than what it does, with its own probe and decision gate. Nothing here is estimated until its probe reports, and nothing here may displace a lower-numbered tier. Basis: the [Rust port review](#rust-port-review). The Rust/WASM compute cores are shipped and staged (mesh `mdpa-core`, cad-core, KKSS `kkss-core`), so the probe's precondition — a compute core that has left TypeScript — is now met.*
 
-36. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
+26. **Tauri host feasibility probe** (**M** probe, **L+** if admitted).
     - Follow the [Electron to Tauri 2 migration assessment](./tauri-migration.md) to compare a prototype with Electron. Plan a phased port only if the acceptance suite demonstrates equivalent behavior on Linux, macOS and Windows. *Chat parity: none* (probe).
 
 ## Non-goals / known constraints
