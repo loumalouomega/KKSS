@@ -477,14 +477,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 139 | 99 | 40 | 0 |
+| `app` | 149 | 109 | 40 | 0 |
 | `cad` | 123 | 54 | 69 | 65 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 73 | 25 | 48 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (139)</summary>
+<details><summary><code>app</code> (149)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -497,9 +497,13 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__messages_tail` | read | — |
 | `app__plan_cluster_arrays` | read | — |
 | `app__plan_component_registration` | read | — |
+| `app__plan_debug_session` | read | — |
+| `app__plan_git_worktrees` | read | — |
 | `app__plan_link_repair` | read | — |
 | `app__plan_multi_file_refactor` | read | — |
+| `app__plan_remote_companion` | read | — |
 | `app__plan_selective_transfer` | read | — |
+| `app__plan_ssh_dev_roots` | read | — |
 | `app__project_pack` | write | — |
 | `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
@@ -525,8 +529,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_calibration_validation` | read | — |
 | `app__run_case_implementation_trace` | read | — |
 | `app__run_change_review` | read | — |
+| `app__run_child_env_audit` | read | — |
 | `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
+| `app__run_contact_verification` | read | — |
 | `app__run_dependency_lock` | read | — |
 | `app__run_design_limits` | read | — |
 | `app__run_dimensional_audit` | read | — |
@@ -535,6 +541,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_experimental_alignment` | read | — |
 | `app__run_fatigue_assessment` | read | — |
 | `app__run_field_differences` | read | — |
+| `app__run_figure_recipes` | read | — |
 | `app__run_flow_budget` | read | — |
 | `app__run_fracture_benchmark` | read | — |
 | `app__run_free_surface_benchmark` | read | — |
@@ -562,11 +569,13 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_refinement_set` | write | — |
 | `app__run_refinement_study` | read | — |
 | `app__run_regression_bisection` | read | — |
+| `app__run_release_self_test_audit` | read | — |
 | `app__run_restraint_audit` | read | — |
 | `app__run_review` | read | — |
 | `app__run_review_export` | write | — |
 | `app__run_reviewer_response` | read | — |
 | `app__run_rom_validity` | read | — |
+| `app__run_runtime_installer_audit` | read | — |
 | `app__run_scalar_transport` | read | — |
 | `app__run_scaling_report` | read | — |
 | `app__run_section_cuts` | read | — |
@@ -575,6 +584,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_storage_retention_audit` | read | — |
 | `app__run_stress_recovery` | read | — |
 | `app__run_summary` | read | — |
+| `app__run_team_session_audit` | read | — |
 | `app__run_thermal_budget` | read | — |
 | `app__run_time_step_policy` | read | — |
 | `app__run_uncertainty_sensitivity` | read | — |

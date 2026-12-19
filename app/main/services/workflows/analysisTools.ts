@@ -62,6 +62,16 @@ import { labNotebookTool } from "./labNotebook";
 import { clusterArraysTool } from "./clusterArrays";
 import { patchReviewTool } from "./patchReview";
 import { agentExperimentsTool } from "./agentExperiments";
+import { runtimeInstallerTool } from "./runtimeInstaller";
+import { releaseSelfTestTool } from "./releaseSelfTest";
+import { childEnvAuditTool } from "./childEnvAudit";
+import { debugSessionTool } from "./debugSession";
+import { sshDevRootsTool } from "./sshDevRoots";
+import { gitWorktreesTool } from "./gitWorktrees";
+import { teamSessionsTool } from "./teamSessions";
+import { remoteCompanionTool } from "./remoteCompanion";
+import { figureRecipesTool } from "./figureRecipes";
+import { contactVerificationTool } from "./contactVerification";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -79,5 +89,7 @@ export function analysisTools(): AppTool[] {
     reviewerResponseTool(), archivalPackageTool(),
     caseImplementationTool(), componentRegistrationTool(), multiFileRefactorTool(), linkRepairTool(), paperLibraryTool(),
     pdfEvidenceTool(), labNotebookTool(), clusterArraysTool(), patchReviewTool(), agentExperimentsTool(),
+    runtimeInstallerTool(), releaseSelfTestTool(), childEnvAuditTool(), debugSessionTool(), sshDevRootsTool(),
+    gitWorktreesTool(), teamSessionsTool(), remoteCompanionTool(), figureRecipesTool(), contactVerificationTool(),
   ];
 }
