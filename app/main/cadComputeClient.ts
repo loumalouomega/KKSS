@@ -39,6 +39,9 @@ import type * as meshProjectCad from "../../cad/src/meshProjectCad";
 import type * as prismLayers from "../../cad/src/prismLayers";
 import type * as gltfDecode from "../../cad/src/gltfDecode";
 import type * as scadWasm from "../../cad/src/scadWasmService";
+import type * as brepRefit from "../../cad/src/brepRefit";
+import type * as interfaceDetection from "../../cad/src/interfaceDetection";
+import type * as smallFeatureHost from "../../cad/src/smallFeatureHost";
 // cad 4.0.0: the B-rep panel kernels (provider ports in cadHost.ts). The two
 // STEP fact reads bind their *ForBytes entry points under the
 // DocumentPipeline keys, mirroring kernelWorker.ts.
@@ -286,6 +289,11 @@ export const cadCompute = {
   unfoldSheetMetal: rpc<typeof sheetMetal.unfoldSheetMetal>("unfoldSheetMetal"),
   extractFlowVolumeModel: rpc<typeof flowVolume.extractFlowVolumeModel>("extractFlowVolumeModel"),
   solveSketch: rpc<typeof sketchSolver.solveSketch>("solveSketch"),
+  // cad 4.3/4.4 interactive panel ports: B-rep refit, interface detection,
+  // small features and the FE mesh panel's size-map reader.
+  rebuildBrepFromSurface: rpc<typeof brepRefit.rebuildBrepFromSurface>("rebuildBrepFromSurface"),
+  findInterfaces: rpc<typeof interfaceDetection.findInterfaces>("findInterfaces"),
+  findSmallFeatures: rpc<typeof smallFeatureHost.findSmallFeatures>("findSmallFeatures"),
   // cad 3.14.0 compressed glTF: Draco/meshopt expansion in the worker.
   decodeGltfGeometry: rpc<typeof gltfDecode.decodeGltfGeometry>("decodeGltfGeometry"),
 
@@ -366,6 +374,7 @@ export const cadCompute = {
   readMeshioMetadata: rpc<typeof meshio.readMeshioMetadata>("readMeshioMetadata"),
   readMeshioDataInfo: rpc<typeof meshio.readMeshioDataInfo>("readMeshioDataInfo"),
   readMeshioFieldValues: rpc<typeof meshio.readMeshioFieldValues>("readMeshioFieldValues"),
+  readSizeFieldSamples: rpc<typeof meshio.readSizeFieldSamples>("readSizeFieldSamples"),
   readMeshioProvenance: rpc<typeof meshio.readMeshioProvenance>("readMeshioProvenance"),
   // cad 3.22.0: mmgs coarsening under a Hausdorff bound replaced meshio++'s
   // quadric decimate (mmgCoarsen.ts — the worker spreads that module too).

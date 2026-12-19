@@ -306,7 +306,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__queue_resume: "write",
   app__queue_resume_row: "write",
   app__queue_cancel: "write",
-  // ---- cad-preview (123) --------------------------------------------------
+  // ---- cad-preview (135) --------------------------------------------------
   cad__describe_capabilities: "read",
   cad__load_model: "read",
   cad__get_mass_properties: "read",
@@ -477,7 +477,24 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__extract_flow_volume: "write",
   cad__unfold_sheet_metal: "write",
 
-  // ---- kratos-mdpa (73) ---------------------------------------------------
+  // ---- cad 4.2.0–4.4.0 ----------------------------------------------------
+  // Facts-only readers: coexisting interfaces, small-feature inventory, pose
+  // sweeps, inline MCP App preview data and handoff-manifest recommended size.
+  cad__check_pose_sweep: "read",
+  cad__find_interfaces: "read",
+  cad__find_small_features: "read",
+  cad__rebuild_brep_from_surface: "write",
+  cad__recommended_mesh_size: "read",
+  cad__show_preview: "read",
+  // Sidecar-persisting CAD tools (parts poses/joints and sketch edits).
+  cad__add_text: "write",
+  cad__delete_joint: "write",
+  cad__delete_named_pose: "write",
+  cad__set_joint: "write",
+  cad__set_named_pose: "write",
+  cad__trim_extend_sketch: "write",
+
+  // ---- kratos-mdpa (76) ---------------------------------------------------
   mesh__mesh_resample: "write",
   mesh__mesh_periodic: "write",
   mesh__mesh_info: "read",
@@ -598,6 +615,13 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   mesh__case_modes: "write",
   mesh__mesh_frequency_response: "write",
   mesh__mesh_adapt: "write",
+
+  // ---- mesh 6.6.0 companion operations ------------------------------------
+  // Optional Python companion: export/convert write their output files;
+  // compare_prediction only reads a solver result and a prediction.
+  mesh__companion_export_dataset: "write",
+  mesh__companion_mesh_convert: "write",
+  mesh__companion_compare_prediction: "read",
 
   // ---- the aggregation layer's own synthetic tools (4) --------------------
   // Served in-process by McpManager.callMetaTool; they only ever list or read.

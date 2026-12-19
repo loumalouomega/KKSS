@@ -1233,6 +1233,7 @@ export function opPreviewMessage(
       positions: encodeBuffer(e.positions),
       edgeId: e.edgeId,
       smooth: e.smooth,
+      detail: e.detail,
     })),
     points: result.points.map((p) => ({
       position: encodeBuffer(new Float32Array(p.position)),
@@ -1274,21 +1275,35 @@ export async function runOpPreview(
 }
 
 
-/** The turntable movie extension from the webview-encoded mime. */
+export type RecordTurntableKind = "turntable" | "explode" | "configuration-sweep";
+
+/** The presentation movie extension from the webview-encoded mime. */
 export function turntableExtensionOf(mime: string): "mp4" | "webm" {
   return mime.includes("mp4") ? "mp4" : "webm";
 }
 
-/** The save dialog's default: `<stem>-turntable.<ext>` beside the source. */
-export function turntableDefaultPath(docPath: string, ext: "mp4" | "webm"): string {
-  return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-turntable.${ext}`);
+/** Human title/slug for the three presentation capture kinds (cad 4.3.0). */
+export function recordTurntableTitle(kind: RecordTurntableKind = "turntable"): string {
+  return kind === "explode" ? "Explode" : kind === "configuration-sweep" ? "Configuration sweep" : "Turntable";
+}
+export function recordTurntableSlug(kind: RecordTurntableKind = "turntable"): string {
+  return kind === "explode" ? "explode" : kind === "configuration-sweep" ? "config-sweep" : "turntable";
 }
 
-export const TURNTABLE_DISCARDED_MESSAGE = "Turntable recording discarded (no save path chosen).";
+/** The save dialog's default: `<stem>-<slug>.<ext>` beside the source. */
+export function turntableDefaultPath(docPath: string, ext: "mp4" | "webm", kind: RecordTurntableKind = "turntable"): string {
+  return path.join(path.dirname(docPath), `${baseStemOf(docPath)}-${recordTurntableSlug(kind)}.${ext}`);
+}
+
+export const turntableDiscardedText = (kind: RecordTurntableKind = "turntable"): string =>
+  `${recordTurntableTitle(kind)} recording discarded (no save path chosen).`;
+export const TURNTABLE_DISCARDED_MESSAGE = turntableDiscardedText("turntable");
 export const TURNTABLE_SAME_PATH_MESSAGE =
   "Choose a different name — the recording is a new file, never over the source.";
-export const turntableSavedText = (savePath: string): string => `Turntable saved to ${savePath}`;
-export const turntableFailedText = (message: string): string => `Turntable save failed: ${message}`;
+export const turntableSavedText = (savePath: string, kind: RecordTurntableKind = "turntable"): string =>
+  `${recordTurntableTitle(kind)} saved to ${savePath}`;
+export const turntableFailedText = (message: string, kind: RecordTurntableKind = "turntable"): string =>
+  `${recordTurntableTitle(kind)} save failed: ${message}`;
 
 /** Effects of a turntable save, injected. */
 export interface RecordTurntableDeps {
@@ -1299,19 +1314,20 @@ export interface RecordTurntableDeps {
 }
 
 /**
- * One turntable recording save (extracted from cadHost's branch): the
- * webview encoded the orbit; the host only picks the path and writes the
- * bytes. Every outcome is a status post — nothing throws to the caller.
+ * One turntable/explode/configuration-sweep recording save (extracted from
+ * cadHost's branch): the webview encoded the movie; the host only picks the
+ * path and writes the bytes. Every outcome is a status post — nothing throws.
  */
 export async function runRecordTurntable(
   deps: RecordTurntableDeps,
-  args: { docPath: string; mime: string; dataB64: string },
+  args: { docPath: string; mime: string; dataB64: string; kind?: RecordTurntableKind },
 ): Promise<void> {
+  const kind: RecordTurntableKind = args.kind === "explode" || args.kind === "configuration-sweep" ? args.kind : "turntable";
   try {
     const ext = turntableExtensionOf(args.mime);
-    const savePath = await deps.showSaveDialog(turntableDefaultPath(args.docPath, ext), ext);
+    const savePath = await deps.showSaveDialog(turntableDefaultPath(args.docPath, ext, kind), ext);
     if (!savePath) {
-      deps.post({ type: "status", text: TURNTABLE_DISCARDED_MESSAGE });
+      deps.post({ type: "status", text: turntableDiscardedText(kind) });
       return;
     }
     if (savePath === args.docPath) {
@@ -1319,9 +1335,9 @@ export async function runRecordTurntable(
       return;
     }
     await deps.writeFile(savePath, deps.decodeBase64(args.dataB64));
-    deps.post({ type: "status", text: turntableSavedText(savePath) });
+    deps.post({ type: "status", text: turntableSavedText(savePath, kind) });
   } catch (err) {
-    deps.post({ type: "status", text: turntableFailedText((err as Error).message) });
+    deps.post({ type: "status", text: turntableFailedText((err as Error).message, kind) });
   }
 }
 

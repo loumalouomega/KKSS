@@ -1,5 +1,6 @@
 import { finishOpen } from "./services/performance";
 import { sanitizeSelection, type SelectionSummary } from "./services/selectionSummary";
+import { diffPartIdentities } from "./services/partIdentity";
 /**
  * CAD mode host adapter — a 1:1 port of cad/src/provider.ts's
  * resolveCustomEditor message loop onto Electron primitives.
@@ -73,10 +74,11 @@ import { sanitizeSelection, type SelectionSummary } from "./services/selectionSu
  *     the provider's own guards (edit-free tail, no existing Parts).
  *   - `documentInfo.relativePath` for Copy reference — relative to the EXPLICIT
  *     project root only (see `relativePath`), never an invented path.
- *   - `.3mf`, `.dae` and `.amf` join the router as display-only mesh formats,
- *     so every operation that needs triangles refuses them by name through
- *     cad's own `displayOnlyMeshMessage` (see `requireComparableMesh`) instead
- *     of the generic STL/OBJ/PLY/glTF sentence.
+ *   - Scene formats (Collada/AMF/USD/VRML/FBX/3MF) route through the three
+ *     strategy; since cad 4.2 the host runs Three.js's own loaders under Node
+ *     for Collada/AMF/USD/VRML/FBX so those five are host-comparable mesh
+ *     sources. Only `.3mf` remains display-only, refused by name through
+ *     cad's own `displayOnlyMeshMessage` (see `requireComparableMesh`).
  *   - The Printability panel (`printabilityRequest` → `printabilityResult` /
  *     `printabilityError` over `docPipeline.checkPrintability`), including the
  *     tolerant read of the bundled starter limits
@@ -111,7 +113,7 @@ import * as fsSync from "node:fs";
 import { toast } from "./services/notifications";
 import * as path from "node:path";
 import * as os from "node:os";
-import { t } from "../shared/i18n";
+import { currentLocale, t } from "../shared/i18n";
 import {
   routeFile,
   COMPARABLE_MESH_FORMATS,
@@ -140,6 +142,12 @@ import { PALETTE } from "../../cad/src/webview/partsModel";
 import { describeSketchConstraint, type SketchConstraint } from "../../cad/src/sketchConstraints";
 import type { SketchSolveReport } from "../../cad/src/sketchSolver";
 import { DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage } from "../../cad/src/fileRouter";
+import { normalizeDetailEdgeAreaRatio } from "../../cad/src/detailEdges";
+import { trimSketchOp, extendSketchOp } from "../../cad/src/sketchTrimExtend";
+import { resolveSizeFieldFile } from "../../cad/src/sizeFieldFile";
+import { recommendedSizeFromHandoffJson, recommendedSizeInMm } from "../../cad/src/physicsSizeLadder";
+import type { NamedPose } from "../../cad/src/poseTransforms";
+import type { Joint } from "../../cad/src/joints";
 import { SVG_VIEWS } from "../../cad/src/svgSilhouette";
 import type { CompareSource } from "../../cad/src/modelDiffHost";
 import type { Axis } from "../../cad/src/printability";
@@ -300,6 +308,7 @@ export const CAD_DEFAULT_KEYS = {
   ribbon: "cadRibbon",
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
+  detailEdgeAreaRatio: cadKey("detailEdgeAreaRatio"),
   showStepColors: cadKey("showStepColors"),
   openscadBinary: cadKey("openscadBinary"),
   openscadBackend: cadKey("openscadBackend"),
@@ -359,7 +368,7 @@ const thumbsCache = new ThumbCache();
 let camerasLinked = false;
 
 import {
-  readParts, writeParts, readLayers, writeLayers, readEdits, writeEdits,
+  readParts, readPartsFile, writeParts, readLayers, writeLayers, readEdits, writeEdits,
   readAnnotations, writeAnnotations, readViewState, writeViewState,
   readPlanes, writePlanes, readScadOverrides, writeScadOverrides,
   readMacros, writeMacros, readBundledMacros,
@@ -388,6 +397,10 @@ export interface CadHostHooks {
    *  is alive but blank. `sessionId` is this host's tab id, because the hooks
    *  object is shared across tabs. */
   onContextLost(sessionId: string): void;
+  /** Before an interactive Part deletion is written to the Parts sidecar:
+   *  return false to cancel and restore the previous Parts panel (studies may
+   *  reference the Part, item *Region references survive...*). */
+  confirmPartRemoval?(filePath: string, removed: Array<{ id?: string; name: string }>): Promise<boolean>;
 }
 
 /** The real filesystem, shaped for `cadSaveInPlace`. */
@@ -533,6 +546,10 @@ export class CadHost {
   /** A File ▸ Save bake committed in this session (reset with the document). */
   private bakedThisSession = false;
   private currentParts: Part[] = [];
+  /** Named poses / checking-only joints stored in `<model>.parts.json` (cad
+   *  4.3/4.4): hydrated with the parts and posted so the viewer pickers work. */
+  private currentNamedPoses: NamedPose[] = [];
+  private currentJoints: Joint[] = [];
   private currentLayers: Layer[] = [];
   /** Never-recycled `layer-N` allocation counter, persisted in the sidecar. */
   private currentLayersNextId = 0;
@@ -794,11 +811,16 @@ export class CadHost {
    *  list described by name, the last solve report and any skipped constraints.
    *  Posted with every edits post and after a solve; an empty list hides the panel. */
   private postSketchState(message?: string): void {
+    const curves = this.currentEdits
+      .map((op, index) => ({ op, index }))
+      .filter(({ op }) => op.op === "addLine" || op.op === "addArc" || op.op === "addCircleProfile")
+      .map(({ op, index }) => ({ op: index, kind: op.op }));
     this.post({
       type: "sketchState",
       constraints: this.currentSketchConstraints.map((c, index) => ({ index, description: describeSketchConstraint(c) })),
       report: this.lastSketchReport,
       skipped: this.lastSketchSkipped,
+      curves,
       ...(message !== undefined ? { message } : {}),
     });
   }
@@ -1155,6 +1177,8 @@ export class CadHost {
     this.currentBakedThrough = 0;
     this.bakedThisSession = false;
     this.currentParts = [];
+    this.currentNamedPoses = [];
+    this.currentJoints = [];
     this.currentLayers = [];
     this.currentLayersNextId = 0;
     this.currentAnnotations = [];
@@ -1376,8 +1400,10 @@ export class CadHost {
       // The meshio route's own handleMeshio (in loadModel) owns the parts
       // round trip for that route — calling both would double-post "parts".
       if (this.doc.route.strategy !== "meshio") {
-        void this.sendParts().then(async (parts) => {
+        void this.sendParts().then(async ({ parts, poses, joints }) => {
           this.currentParts = parts;
+          this.currentNamedPoses = poses;
+          this.currentJoints = joints;
           // Heal a stale selector cache on open: a part whose query still hits
           // keeps its stored ids, anything else freezes with a status line —
           // the same terms as the edit-driven path in rebindPartsOnChange
@@ -1431,10 +1457,36 @@ export class CadHost {
 
     if (msg.type === "partsChanged") {
       // Debounced autosave; the CAD file itself is never written, only the sidecar.
-      this.currentParts = msg.parts;
-      if (this.partsSaveTimer) clearTimeout(this.partsSaveTimer);
+      // A Part delete with stable ids first asks the host (a study may still
+      // reference that Part in its case settings/sidecars); Cancel restores
+      // the previous Parts list without writing.
+      const previous = this.currentParts;
+      const next = msg.parts;
+      this.currentParts = next;
+      if (this.partsSaveTimer) { clearTimeout(this.partsSaveTimer); this.partsSaveTimer = undefined; }
+      const removed = diffPartIdentities(previous, next).deleted;
+      if (removed.length > 0 && this.hooks.confirmPartRemoval) {
+        const epoch = this.epoch;
+        void (async () => {
+          let allow = true;
+          try { allow = await this.hooks.confirmPartRemoval!(doc.path, removed); }
+          catch { allow = true; }
+          if (epoch !== this.epoch || this.doc?.path !== doc.path) return;
+          if (!allow) {
+            if (this.currentParts === next) {
+              this.currentParts = previous;
+              this.post({ type: "parts", parts: previous });
+            }
+            return;
+          }
+          if (this.currentParts !== next) return; // a newer parts change owns the write
+          try { await writeParts(doc.path, next); }
+          catch (err) { this.post({ type: "error", message: `Could not save parts: ${(err as Error).message}` }); }
+        })();
+        return;
+      }
       this.partsSaveTimer = setTimeout(() => {
-        void writeParts(doc.path, msg.parts).then(undefined, (err) =>
+        void writeParts(doc.path, next).then(undefined, (err) =>
           this.post({ type: "error", message: `Could not save parts: ${(err as Error).message}` })
         );
       }, PARTS_SAVE_DEBOUNCE_MS);
@@ -1568,6 +1620,114 @@ export class CadHost {
           this.post({ type: "error", message: `Could not save view state: ${(err as Error).message}` })
         );
       }, PARTS_SAVE_DEBOUNCE_MS);
+      return;
+    }
+
+    if (msg.type === "recommendedSizeRequest") {
+      // FE Mesh panel's "Manifest…" (cad 4.3.0, physics-calibrated size
+      // presets): read the sibling-written handoff's recommendedElementSize /
+      // recommendedSizeRule and return native mm for Apply (sets Size max only).
+      void (async () => {
+        try {
+          const picked = await showOpenDialog({
+            canSelectMany: false,
+            openLabel: "Use recommended size",
+            title: "Choose a handoff manifest carrying recommendedElementSize (VSCode-MDPA-Preview)",
+            filters: [{ name: "Handoff manifest", extensions: ["json"] }, { name: "All files", extensions: ["*"] }],
+          });
+          const filePath = picked?.[0];
+          if (!filePath) {
+            this.post({ type: "recommendedSizeResult", requestId: msg.requestId, ok: false, cancelled: true, message: "No handoff manifest chosen." });
+            return;
+          }
+          const text = await fs.readFile(filePath, "utf8");
+          const rec = recommendedSizeFromHandoffJson(text);
+          if (!rec) {
+            this.post({
+              type: "recommendedSizeResult",
+              requestId: msg.requestId,
+              ok: false,
+              message: `No positive recommendedElementSize (or nested recommendedSize.value) found in ${path.basename(filePath)}.`,
+            });
+            return;
+          }
+          this.post({
+            type: "recommendedSizeResult",
+            requestId: msg.requestId,
+            ok: true,
+            path: filePath,
+            value: recommendedSizeInMm(rec),
+            rawValue: rec.value,
+            rule: rec.rule,
+            ...(rec.source ? { source: rec.source } : {}),
+            ...(rec.unit ? { unit: rec.unit } : {}),
+            ...(rec.scaleFactor !== undefined ? { scaleFactor: rec.scaleFactor } : {}),
+          });
+        } catch (err) {
+          this.post({ type: "recommendedSizeResult", requestId: msg.requestId, ok: false, message: (err as Error).message });
+        }
+      })();
+      return;
+    }
+
+    if (msg.type === "sizeMapFileRequest") {
+      // FE Mesh panel's "Choose size map…" (cad 4.3.0): the host owns the
+      // dialog and reads one scalar point_data array through meshio++.
+      void (async () => {
+        try {
+          const picked = await showOpenDialog({
+            canSelectMany: false,
+            openLabel: "Use size map",
+            title: "Choose a size-map mesh file (one scalar point_data array)",
+            filters: [
+              {
+                name: "Mesh files",
+                extensions: [
+                  "vtk", "vtu", "med", "cgns", "exo", "e", "xdmf", "mdpa",
+                  "msh", "msh2", "inp", "unv", "su2", "mesh", "bdf",
+                  "xda", "xdr", "plt", "xplt", "meshb", "t19", "fil", "rst", "d3plot", "op2",
+                ],
+              },
+              { name: "All files", extensions: ["*"] },
+            ],
+          });
+          const filePath = picked?.[0];
+          if (!filePath) {
+            this.post({ type: "sizeMapFileResult", requestId: msg.requestId, ok: false, cancelled: true, message: "No size map file chosen." });
+            return;
+          }
+          const warnings: string[] = [];
+          const sizeMin = Number.isFinite(msg.sizeMin) && msg.sizeMin > 0 ? msg.sizeMin : 0;
+          const sizeMax = Number.isFinite(msg.sizeMax) && msg.sizeMax > 0 ? msg.sizeMax : SIZE_MAX_SENTINEL;
+          const meshOptions = this.currentMeshOptions ?? (await readMeshOptions(doc.path));
+          const bounds = {
+            sizeMin,
+            sizeMax,
+            ...(meshOptions.sizeField && meshOptions.sizeField.length > 0 ? { sizeField: meshOptions.sizeField } : {}),
+          };
+          const resolved = await resolveSizeFieldFile(
+            {
+              readBytes: async (p) => new Uint8Array(await fs.readFile(p)),
+              resolveCompanions: (p, format, bytes) => this.resolveMeshioCompanions(p, format, bytes),
+              readSizeFieldSamples: (bytes, format, fieldName, sourceName, companions) =>
+                cadCompute.readSizeFieldSamples(bytes, format, fieldName, sourceName, companions),
+            },
+            { path: filePath },
+            bounds,
+            warnings
+          );
+          this.post({
+            type: "sizeMapFileResult",
+            requestId: msg.requestId,
+            ok: true,
+            ...resolved.facts,
+            sizeField: resolved.samples,
+            warnings,
+          });
+        } catch (err) {
+          this.post({ type: "sizeMapFileResult", requestId: msg.requestId, ok: false, message: (err as Error).message });
+        }
+      })();
       return;
     }
 
@@ -1829,7 +1989,7 @@ export class CadHost {
         decodeBase64: (dataB64) => Buffer.from(dataB64, "base64"),
         writeFile: (file, bytes) => fs.writeFile(file, bytes),
         post: (message) => this.post(message),
-      }, { docPath: doc.path, mime: msg.mime, dataB64: msg.dataB64 }).catch(() => {});
+      }, { docPath: doc.path, mime: msg.mime, dataB64: msg.dataB64, kind: msg.kind }).catch(() => {});
       return;
     }
 
@@ -1982,6 +2142,54 @@ export class CadHost {
         });
       } catch (err) {
         this.post({ type: "clashCheckAllError", requestId: msg.requestId, message: (err as Error).message });
+      }
+      return;
+    }
+
+    if (msg.type === "interfacesRequest") {
+      // Clash panel Interfaces table (cad 4.2.0): classified face-pair
+      // contacts over every Part with solids, ported from provider.ts.
+      const epoch = this.epoch;
+      try {
+        if (!doc.route || doc.route.strategy !== "occt") {
+          throw new Error("Contact/interface detection needs a B-rep source; mesh sources have no exact B-rep face geometry.");
+        }
+        if (!(Number.isFinite(msg.tolerance) && msg.tolerance >= 0)) {
+          throw new Error("Interface tolerance must be a number >= 0 (mm).");
+        }
+        const parts = await readParts(doc.path);
+        const usable = parts.filter((p) => p.volumes.length > 0);
+        if (usable.length < 2) {
+          throw new Error(
+            usable.length === 0
+              ? "No Parts with assigned solids — assign solids to at least two Parts first."
+              : "Only one Part has assigned solids — at least two are needed to find interfaces."
+          );
+        }
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        if (epoch !== this.epoch) return;
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const report = await cadCompute.findInterfaces(
+          this.runtimePath,
+          src.bytes,
+          src.format as OcctSourceFormat,
+          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          usable.map((p) => p.volumes),
+          msg.maxFacePairs !== undefined
+            ? { tolerance: msg.tolerance, maxFacePairs: msg.maxFacePairs }
+            : { tolerance: msg.tolerance }
+        );
+        if (epoch !== this.epoch) return;
+        for (const w of report.warnings) this.post({ type: "status", text: w });
+        this.post({
+          type: "interfacesResult",
+          requestId: msg.requestId,
+          report,
+          parts: usable.map((p) => p.name),
+        });
+      } catch (err) {
+        if (epoch === this.epoch) this.post({ type: "interfacesError", requestId: msg.requestId, message: (err as Error).message });
       }
       return;
     }
@@ -2398,7 +2606,8 @@ export class CadHost {
             bytes,
             format,
             ops,
-            tessellationParamsFor(this.tessellationQuality())
+            tessellationParamsFor(this.tessellationQuality()),
+            { detailEdgeAreaRatio: normalizeDetailEdgeAreaRatio(stateStore.get(CAD_DEFAULT_KEYS.detailEdgeAreaRatio)) }
           ),
           post: (message) => this.post(message),
         }, { requestId: msg.requestId, op: msg.op });
@@ -2528,8 +2737,43 @@ export class CadHost {
       return;
     }
 
+    if (msg.type === "rebuildBrepButtonClicked") {
+      await this.handleRebuildBrep();
+      return;
+    }
+
     if (msg.type === "surfaceToolRequest") {
       if (doc.route) void this.handleSurfaceTool(doc.path, doc.route, msg);
+      return;
+    }
+
+    if (msg.type === "smallFeaturesRequest") {
+      // B-rep Health / Analysis small-features panel (cad 4.2.0), ported from
+      // provider.ts: read-only ranked small faces/holes/fillets/short edges.
+      const epoch = this.epoch;
+      try {
+        if (!doc.route || doc.route.strategy !== "occt") {
+          throw new Error("Small-feature detection needs a B-rep source; a mesh has no analytic B-rep faces to rank.");
+        }
+        if (msg.sizeMax !== undefined && !(Number.isFinite(msg.sizeMax) && msg.sizeMax > 0)) {
+          throw new Error("Requested size must be a positive number (model units).");
+        }
+        const scadWarnings: string[] = [];
+        const src = await this.readOcctSource(doc.path, doc.route.format, scadWarnings);
+        if (epoch !== this.epoch) return;
+        for (const w of scadWarnings) this.post({ type: "status", text: w });
+        const result = await cadCompute.findSmallFeatures(
+          this.runtimePath,
+          src.bytes,
+          src.format as OcctSourceFormat,
+          replayTail(this.effectiveEdits(), this.currentBakedThrough),
+          msg.sizeMax !== undefined ? { sizeMax: msg.sizeMax } : undefined
+        );
+        if (epoch !== this.epoch) return;
+        this.post({ type: "smallFeaturesResult", requestId: msg.requestId, report: result.report });
+      } catch (err) {
+        if (epoch === this.epoch) this.post({ type: "smallFeaturesError", requestId: msg.requestId, message: (err as Error).message });
+      }
       return;
     }
 
@@ -2582,6 +2826,31 @@ export class CadHost {
         });
       } catch (err) {
         if (epoch === this.epoch) this.postSketchState(`Solve failed: ${(err as Error).message}`);
+      }
+      return;
+    }
+
+    if (msg.type === "sketchTrimExtendRequest") {
+      // Sketch panel Trim/Extend (cad 4.4.0): pure intersection maths changes
+      // only the target op's numeric fields, then replays like any edit.
+      try {
+        const result = msg.action === "trim"
+          ? trimSketchOp(this.currentEdits, msg.targetOp, msg.cutterOps, undefined, msg.end)
+          : extendSketchOp(this.currentEdits, msg.targetOp, msg.cutterOps, { end: msg.end });
+        if (!result.ok) {
+          this.postSketchState(result.reason);
+          this.post({ type: "status", text: `Sketch ${msg.action} refused — ${result.reason}` });
+        } else {
+          this.currentEdits = result.ops;
+          this.lastSketchReport = null;
+          this.lastSketchSkipped = [];
+          await writeEdits(doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints);
+          this.postEdits();
+          if (doc.route?.strategy === "occt") this.loadModel();
+          this.post({ type: "status", text: result.message });
+        }
+      } catch (err) {
+        this.postSketchState(`Trim/extend failed: ${(err as Error).message}`);
       }
       return;
     }
@@ -2807,13 +3076,14 @@ export class CadHost {
 
   /**
    * The mesh-source gate for an operation the kernel needs triangles for
-   * (cad 3.16.0). `.3mf` and `.dae` route here too, but cad classifies them as
-   * display-only: three's loaders live in the webview and the host has no
-   * triangle parser for them, so the provider refuses them *by name* through
-   * cad's own `displayOnlyMeshMessage` builder (one accurate sentence that says
-   * to export to STL/OBJ/PLY/glTF first) instead of the generic "requires an
-   * STL/OBJ/PLY/glTF source". `what` is the operation, in the provider's own
-   * phrasing; `fallback` is the message for every other non-three route.
+   * (cad 3.16.0). Since cad 4.2 the five scene formats (Collada/AMF/USD/VRML/
+   * FBX) have host-side Three.js loaders and are comparable; only `.3mf`
+   * remains display-only — the host has no triangle parser for it, so the
+   * provider refuses it *by name* through cad's own `displayOnlyMeshMessage`
+   * builder (one accurate sentence saying to export to STL/OBJ/PLY/glTF first)
+   * instead of the generic "requires an STL/OBJ/PLY/glTF source". `what` is
+   * the operation, in the provider's own phrasing; `fallback` is the message
+   * for every other non-three route.
    */
   private requireComparableMesh(what: string, fallback: string): MeshParseFormat {
     return requireComparableMeshFormat(this.doc?.route, what, fallback);
@@ -2875,7 +3145,10 @@ export class CadHost {
           // (SIGSEGV) on the reload after a second File > Save, so the read
           // is synchronous until that is fixed upstream. The
           // `assemblyPending` upgrade stays wired and dormant while false.
-          { deferAssemblyTree: false }
+          {
+            deferAssemblyTree: false,
+            detailEdgeAreaRatio: normalizeDetailEdgeAreaRatio(stateStore.get(CAD_DEFAULT_KEYS.detailEdgeAreaRatio)),
+          }
         ),
       bakedThrough: () => this.currentBakedThrough,
       bakedPrefixKinds: () => this.currentEdits.slice(0, this.currentBakedThrough).map((o) => o.op),
@@ -2929,15 +3202,19 @@ export class CadHost {
    * can keep `currentParts` in sync — without that, a Save right after load
    * flushes a stale `[]` over the sidecar.
    */
-  private async sendParts(): Promise<Part[]> {
-    if (!this.doc) return [];
+  private async sendParts(): Promise<{ parts: Part[]; poses: NamedPose[]; joints: Joint[] }> {
+    if (!this.doc) return { parts: [], poses: [], joints: [] };
     try {
-      const parts = await readParts(this.doc.path);
+      const { parts, poses, joints } = await readPartsFile(this.doc.path);
       this.post({ type: "parts", parts });
-      return parts;
+      this.post({ type: "namedPoses", poses });
+      this.post({ type: "joints", joints });
+      return { parts, poses, joints };
     } catch {
       this.post({ type: "parts", parts: [] });
-      return [];
+      this.post({ type: "namedPoses", poses: [] });
+      this.post({ type: "joints", joints: [] });
+      return { parts: [], poses: [], joints: [] };
     }
   }
 
@@ -2946,6 +3223,7 @@ export class CadHost {
     // cad 3.33.0 (provider.sendMeshOptions): fields the stored sidecar predates
     // are reported as status lines, not silently defaulted.
     const { options, legacyNotes } = await readMeshOptionsWithNotes(this.doc.path);
+    this.currentMeshOptions = options;
     this.post({ type: "meshingOptions", options });
     for (const note of legacyNotes) this.post({ type: "status", text: `Mesh options: ${note}` });
   }
@@ -2961,6 +3239,7 @@ export class CadHost {
   private sendViewerDefaults(): void {
     this.post({
       type: "viewerDefaults",
+      uiLocale: currentLocale(),
       ...normalizeViewerDefaults({
         background: stateStore.get(CAD_DEFAULT_KEYS.background),
         meshSizePreset: stateStore.get(CAD_DEFAULT_KEYS.meshSizePreset),
@@ -3350,6 +3629,60 @@ export class CadHost {
       repair: (bytes, format, external) => cadCompute.repairMesh(this.runtimePath, bytes, format, external),
       postError: (message) => this.post({ type: "error", message }),
     }, { route: doc.route });
+  }
+
+  /**
+   * B-rep Health panel's **Rebuild valid solid…** button (cad 4.3.0):
+   * one-shot export of the edited B-rep as a NEW valid STEP via fine skin →
+   * fTetWild → meshio++ fitCad. The source is never overwritten, and the
+   * final message carries fitCad's own validity/deviation facts.
+   */
+  private async handleRebuildBrep(): Promise<void> {
+    const doc = this.doc;
+    if (!doc) return;
+    const route = doc.route;
+    if (!route || route.strategy !== "occt") {
+      this.post({ type: "error", message: "Rebuild valid solid needs a B-rep source (STEP/IGES/BREP/CSG/SCAD)." });
+      return;
+    }
+    const baseName = path.basename(doc.path).replace(/\.[^.]+$/, "");
+    const savePath = await showSaveDialog({
+      defaultPath: path.join(path.dirname(doc.path), `${baseName}-rebuilt.step`),
+      filters: [{ name: "STEP", extensions: ["step"] }],
+    });
+    if (!savePath) return;
+    if (savePath === doc.path) {
+      this.post({ type: "error", message: "Choose a new file — rebuild never overwrites the CAD source." });
+      return;
+    }
+    try {
+      const scadWarnings: string[] = [];
+      const src = await this.readOcctSource(doc.path, route.format, scadWarnings);
+      for (const w of scadWarnings) this.post({ type: "status", text: w });
+      const result = await cadCompute.rebuildBrepFromSurface(
+        this.runtimePath,
+        src.bytes,
+        src.format as OcctSourceFormat,
+        replayTail(this.effectiveEdits(), this.currentBakedThrough),
+        {}
+      );
+      await fs.writeFile(savePath, result.stepBytes);
+      const r = result.report;
+      const summary =
+        `${r.fit.numFaces} faces (${r.fit.numFacetedFaces} faceted), ` +
+        `volume ratio ${r.fit.volumeRatio === null ? "n/a" : r.fit.volumeRatio.toFixed(4)}, ` +
+        `max deviation ${r.fit.maxDeviation.toExponential(2)}, ${r.rebuilt.valid ? "valid" : "invalid"}`;
+      if (r.fit.valid && r.rebuilt.valid) {
+        this.post({ type: "status", text: `Rebuilt solid: ${summary} — saved to ${savePath}` });
+      } else {
+        this.post({
+          type: "error",
+          message: `The rebuilt solid failed OpenCASCADE's B-rep check (${summary}) — written to ${savePath}, but inspect it before relying on it.`,
+        });
+      }
+    } catch (err) {
+      this.post({ type: "error", message: `Rebuild solid failed: ${(err as Error).message}` });
+    }
   }
 
   /**

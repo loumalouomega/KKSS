@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyRenames, carryOverReport, collectReferences, listMdpaRegions, parseRenames, renamePath } from "../app/main/services/workflows/regionReferences";
+import { applyRenames, carryOverReport, collectAuxiliaryReferences, collectReferences, listHandoffManifestRegions, listMdpaRegions, listMeshInfoRegions, parseRenames, renamePath } from "../app/main/services/workflows/regionReferences";
 
 const settings = {
   assignments: [{ conditionId: "fixed", smpPath: "Structure/Fixed", values: {} }, { conditionId: "load", smpPath: "Structure/Load", values: {} }],
@@ -47,6 +47,72 @@ describe("carryOverReport", () => {
   });
   it("claims nothing when the mesh has no region listing", () => {
     expect(carryOverReport(refs, undefined, "no listing")).toMatchObject({ available: false, unavailableReason: "no listing", regions: [], lost: 0 });
+  });
+
+  it("distinguishes an id-backed CAD Part rename from a delete plus an add", () => {
+    const rename = carryOverReport(
+      collectReferences({ assignments: [{ conditionId: "inlet", smpPath: "Inlet" }], materials: [{ smpPath: "Wall", lawId: "steel" }] }),
+      ["Inflow"],
+      undefined,
+      { basis: "part-id", partEvents: {
+        renamed: [{ id: "p1", from: "Inlet", to: "Inflow" }],
+        deleted: [{ id: "p2", name: "Wall" }],
+        added: [{ id: "p3", name: "Inflow" }],
+      } },
+    );
+    expect(rename).toMatchObject({ available: true, basis: "part-id", lost: 2 });
+    const rows = Object.fromEntries(rename.regions.map(r => [r.path, r]));
+    expect(rows["Inlet"]).toMatchObject({ status: "lost", possibleRename: "Inflow", possibleRenameBasis: "part-id", partId: "p1" });
+    expect(rows["Wall"]).toMatchObject({ status: "lost", deletedPart: { id: "p2", name: "Wall" } });
+    expect(rows["Wall"].possibleRename).toBeUndefined();
+    // A nested reference under a renamed Part follows its parent path.
+    const nested = carryOverReport(
+      collectReferences({ assignments: [{ conditionId: "x", smpPath: "Body/Fixed" }] }),
+      ["Frame/Fixed"],
+      undefined,
+      { basis: "part-id", partEvents: { renamed: [{ id: "b1", from: "Body", to: "Frame" }], deleted: [], added: [] } },
+    );
+    expect(nested.regions[0]).toMatchObject({ status: "lost", possibleRename: "Frame/Fixed", possibleRenameBasis: "part-id", partId: "b1" });
+  });
+});
+
+describe("auxiliary references and non-MDPA listings", () => {
+  it("collects monitor, quantity, view-layer and sweep case references", () => {
+    const refs = collectAuxiliaryReferences({
+      monitors: [
+        { id: "m1", source: { type: "region", submodelpart: "Wall" } },
+        { id: "m2", source: { type: "point", coordinates: [0, 0, 0] } },
+        { id: "m3", source: { type: "region", submodelpart: "" } },
+      ],
+      quantities: [
+        { field: "PRESSURE", component: "scalar", region: "Outlet", runId: "abcdef123456" },
+        { field: "PRESSURE", component: "scalar", region: "global", runId: "abcdef123456" },
+      ],
+      viewLayers: [{ id: "l1", name: "Walls", parts: ["Wall", "Body/Fixed"] }, { name: "empty", parts: [] }],
+      sweep: [{ label: 'variant "fine"', caseSettings: { assignments: [{ conditionId: "load", smpPath: "Body/Load" }] } }],
+    });
+    expect(refs.map(r => `${r.owner}:${r.label}:${r.path}`)).toEqual([
+      "monitor:monitor m1:Wall",
+      "quantity:quantity PRESSURE/scalar (run abcdef12):Outlet",
+      "viewLayer:layer Walls:Wall",
+      "viewLayer:layer Walls:Body/Fixed",
+      "sweep:variant \"fine\" / load:Body/Load",
+    ]);
+  });
+
+  it("reads non-MDPA regions from a handoff Part list or mesh_info tree", () => {
+    expect(listHandoffManifestRegions({ version: 1, parts: [
+      { id: "p1", name: "Inlet", status: "resolved" },
+      { id: "p2", name: "Empty", status: "empty" },
+      { id: "p3", name: "Broken", status: "unresolved" },
+    ] })).toEqual(["Inlet"]);
+    expect(listHandoffManifestRegions({ parts: [] })).toBeUndefined();
+    expect(listHandoffManifestRegions({})).toBeUndefined();
+    expect(listMeshInfoRegions({ subModelParts: [
+      { name: "Fluid", path: "Fluid", children: [{ name: "Inlet", path: "Fluid/Inlet", children: [] }] },
+      { name: "Solid", children: [] },
+    ] })).toEqual(["Fluid", "Fluid/Inlet", "Solid"]);
+    expect(listMeshInfoRegions({})).toBeUndefined();
   });
 });
 

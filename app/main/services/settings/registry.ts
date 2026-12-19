@@ -110,8 +110,6 @@ export const NOT_APPLICABLE: Readonly<Record<string, string>> = {
     "Only relevant with VS Code's files.autoSave on; KKSS has no auto-save loop, so no automatic save is ever attempted.",
   "kratos.preview.ribbon":
     "VS Code's default is off; KKSS owns the default (on) through its own `meshRibbon` row, injected into the page as data-ribbon by app/main/mesh/rendererPage.ts.",
-  "kratos.run.launchMode":
-    "The `terminal` mode needs window.createTerminal, which the shim deliberately refuses; runs always use the tracked child process.",
 };
 
 /** Terminal shell choices for this platform. `""` = platform default. */
@@ -382,6 +380,19 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "nextOpen",
       vscode: { section: "cadPreview", key: "showStepColors" },
       description: t("Show the per-face colours a STEP file carries. Display-only and lowest priority: a Part colour always wins, and nothing is written to the file or a sidecar. Only an unedited document shows them, because a topology-changing edit renumbers faces. Takes effect when a document is (re)loaded."),
+    },
+    {
+      id: "cadPreview.detailEdgeAreaRatio",
+      label: t("Detail Edge Area Ratio"),
+      category: "CAD Viewer",
+      type: "number",
+      storeKey: "cadDetailEdgeAreaRatio",
+      default: 0.01,
+      min: 0,
+      max: 1,
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "detailEdgeAreaRatio" },
+      description: t("Area-ratio threshold for View > Hide detail edges: a straight edge between two small faces is classified as detail when the smaller adjacent face's area divided by the model bounding-box diagonal squared is below this value, and both adjacent faces' bounding-box diagonals are at most 10% of the model diagonal. 0 disables detail flagging. Re-read on the next load/edit."),
     },
     {
       id: "cadPreview.tessellationQuality",
@@ -657,6 +668,19 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "nextOpen",
       vscode: { section: "kratos", key: "recipes.extraPaths" },
       description: t("Folders (relative to the project folder) scanned for batch recipe presets. The batch command and mesh_batch_transform resolve named presets against these directories."),
+    },
+    {
+      id: "kratos.run.launchMode",
+      label: t("Run Launch Mode"),
+      category: "Kratos",
+      type: "enum",
+      storeKey: "kratos.run.launchMode",
+      default: "output",
+      enum: ["output", "terminal"],
+      enumLabels: [t("Tracked output process"), t("Embedded terminal")],
+      applies: "nextRun",
+      vscode: { section: "kratos", key: "run.launchMode" },
+      description: t("How the mesh Problemtype Run action launches the solver. Output runs a tracked child process with its output in the Log tab; Terminal opens a tracked shell in KKSS's embedded terminal (interactive prompts, conda activate) whose generated driver writes its run sidecar and stop sentinel — the run still shows progress, convergence and Stop, and a hand-started run there is adopted as a manual run."),
     },
     {
       id: "kratos.run.stopOnWindowClose",

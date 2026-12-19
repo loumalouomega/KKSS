@@ -79,6 +79,13 @@ export class OutputPanel {
     else this.flushTab();
   }
 
+  /** Brings the Terminal tab forward (an embedder terminal was shown). */
+  showTerminal(): void {
+    this.pendingTab = { type: "tab", tab: "terminal" };
+    if (!this.deps.panelVisible()) this.deps.reveal();
+    else this.flushTab();
+  }
+
   /** Messages tab with the warnings+errors filter on (the shell bell). */
   showWarnings(): void {
     this.pendingTab = { type: "showWarnings" };

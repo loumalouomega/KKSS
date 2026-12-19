@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  diffIntent, materialDivergenceFindings, parseIntentManifest, pendingIntentParts, suggestIntentFamily,
+  carryIntentIdentities, diffIntent, intentHistoryEvents, materialDivergenceFindings, parseIntentManifest, pendingIntentParts, suggestIntentFamily,
 } from "../app/main/services/workflows/simulationIntent";
 import { buildProjectTree, isMaterialPresetPath } from "../app/main/services/projectTreeCore";
 import { withMaterialWorkspaceDirs } from "../app/main/services/chat/mcpManager";
@@ -24,6 +24,60 @@ describe("parseIntentManifest", () => {
     expect(parseIntentManifest(augmented)).toEqual([{ name: "FixedEnd", role: "fixed" }]);
     expect(parseIntentManifest({ version: 1 })).toBeUndefined();
     expect(parseIntentManifest(null)).toBeUndefined();
+  });
+
+  it("keeps the stable CAD Part id through parse and manifest reads", () => {
+    expect(parseIntentManifest({ parts: [{ id: "part-7", name: "Inlet", role: "inlet" }, { id: "  ", name: "NoId" }] })).toEqual([
+      { id: "part-7", name: "Inlet", role: "inlet" },
+      { name: "NoId" },
+    ]);
+  });
+});
+
+describe("Part identity carry-over", () => {
+  it("keeps former names for id-matched renames and records deleted parts", () => {
+    const previous = {
+      manifest: { kind: "project" as const, path: "old.handoff.json", revision: "r1" },
+      parts: [{ id: "p1", name: "Inlet", role: "inlet" }, { id: "p2", name: "Wall", role: "wall" }],
+    };
+    const fresh = {
+      manifest: { kind: "project" as const, path: "new.handoff.json", revision: "r2" },
+      parts: [{ id: "p1", name: "Inflow", role: "inlet" }, { id: "p3", name: "Outlet", role: "outlet" }],
+    };
+    const carried = carryIntentIdentities(previous, fresh);
+    expect(carried.basis).toBe("part-id");
+    expect(carried.events).toEqual({
+      renamed: [{ id: "p1", from: "Inlet", to: "Inflow" }],
+      deleted: [{ id: "p2", name: "Wall" }],
+      added: [{ id: "p3", name: "Outlet" }],
+    });
+    expect(carried.intent?.parts).toEqual([
+      { id: "p1", name: "Inflow", role: "inlet", formerNames: ["Inlet"] },
+      { id: "p3", name: "Outlet", role: "outlet" },
+    ]);
+    expect(carried.intent?.deletedParts).toEqual([{ id: "p2", name: "Wall" }]);
+    let second = carryIntentIdentities(carried.intent, {
+      manifest: fresh.manifest,
+      parts: [{ id: "p1", name: "Inflow2", role: "inlet" }, { id: "p3", name: "Outlet", role: "outlet" }],
+    });
+    expect(second.intent?.parts[0].formerNames).toEqual(["Inlet", "Inflow"]);
+    expect(second.intent?.deletedParts).toEqual([{ id: "p2", name: "Wall" }]);
+    second = { ...second };
+    expect(intentHistoryEvents(carried.intent)).toMatchObject({
+      basis: "part-id",
+      events: { renamed: [{ id: "p1", from: "Inlet", to: "Inflow" }], deleted: [{ id: "p2", name: "Wall" }] },
+    });
+  });
+
+  it("falls back to name matching for legacy sidecars without ids", () => {
+    const carried = carryIntentIdentities(
+      { parts: [{ name: "A", role: "inlet" }, { name: "B", role: "wall" }] },
+      { parts: [{ name: "A", role: "inlet" }, { name: "C", role: "outlet" }] },
+    );
+    expect(carried.basis).toBe("name-only");
+    expect(carried.events.renamed).toEqual([]);
+    expect(carried.events.deleted).toEqual([{ name: "B" }]);
+    expect(carried.events.added).toEqual([{ name: "C" }]);
   });
 });
 

@@ -16,7 +16,11 @@ const CEILING = 2000;
 const ALLOWLIST: Record<string, number> = {
   // A 1:1 port of cad's provider.ts: shrinks only by roadmap-36 seams
   // (5,317 when pinned; every handler/flow seam has since been extracted).
-  "app/main/cadHost.ts": 3601,
+  // +333 reviewed for the cad 4.2–4.4 host ports (named poses/joints,
+  // sketch trim/extend, size-map/recommended-size, B-rep refit, interfaces,
+  // small features, pose sweep/joint sweeps, scene-format comparability and
+  // the Part delete confirmation hook) — message-for-message handlers.
+  "app/main/cadHost.ts": 3934,
   // The workflow service hub (queue, previews, reviews over the store).
   // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
   // (attach/import/queue intent capture, materials_list delegate, archive
@@ -24,7 +28,10 @@ const ALLOWLIST: Record<string, number> = {
   // +11 reviewed for the limit-sample frame seam (deps + study_open `sample`
   // schema/dispatch) after extracting the resolver to sampleOpen.ts.
   // +18 reviewed for the conservation-balance study_limits_set schema fields.
-  "app/main/services/workflows/service.ts": 4156,
+  // +154 reviewed for the stable CAD Part-identity region carry-over (auxiliary
+  // references, non-MDPA mesh listings, previewQueuePlan prediction and the
+  // interactive delete-guard lookup) plus the updated tool descriptions.
+  "app/main/services/workflows/service.ts": 4310,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

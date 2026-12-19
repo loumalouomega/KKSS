@@ -189,7 +189,7 @@ describe("geometryMessage / rebaseSketchEntities", () => {
       opBuckets: [],
       guideIds: ["face-9"],
       groups,
-      edges: [{ edgeId: "edge-1", positions: new Float32Array([4, 5, 6]), smooth: true }],
+      edges: [{ edgeId: "edge-1", positions: new Float32Array([4, 5, 6]), smooth: true, detail: false }],
       points: [{ pointId: "point-1", position: [7, 8, 9] }],
       sketchEntities: [],
     });
@@ -201,7 +201,7 @@ describe("geometryMessage / rebaseSketchEntities", () => {
     expect(msg.meshes[0]).toMatchObject({ groupId: "solid-0", faceId: "face-1" });
     expect(decode(msg.meshes[0]!.positions)).toEqual(floatBytes([1, 2, 3]));
     expect(decode(msg.meshes[0]!.indices)).toEqual(uintBytes([0, 1, 2]));
-    expect(msg.edges).toEqual([{ positions: expect.any(String), edgeId: "edge-1", smooth: true }]);
+    expect(msg.edges).toEqual([{ positions: expect.any(String), edgeId: "edge-1", smooth: true, detail: false }]);
     expect(decode(msg.points[0].position)).toEqual(floatBytes([7, 8, 9]));
     expect(msg.points[0].pointId).toBe("point-1");
   });
@@ -1766,7 +1766,7 @@ describe("meshio ops + standard parts + text import", () => {
 describe("op preview + macro run + mesh preset apply", () => {
   const brepResult = {
     groups: [{ id: "g1", faces: [{ faceId: "face-0", buffers: { positions: new Float32Array([0]), indices: new Uint32Array([0]) } }] }],
-    edges: [{ edgeId: "edge-0", positions: new Float32Array([1]), smooth: true }],
+    edges: [{ edgeId: "edge-0", positions: new Float32Array([1]), smooth: true, detail: false }],
     points: [{ pointId: "pt-0", position: [1, 2, 3] }],
     opOutcomes: [{ op: "addBox", applied: true }],
     opBuckets: [{ op: 0, bucket: "solid" }],
@@ -1777,7 +1777,7 @@ describe("op preview + macro run + mesh preset apply", () => {
     expect(msg.type).toBe("opPreviewResult");
     expect(msg.meshes).toHaveLength(1);
     expect(msg.meshes[0]).toMatchObject({ groupId: "g1", faceId: "face-0" });
-    expect(msg.edges[0]).toMatchObject({ edgeId: "edge-0", smooth: true });
+    expect(msg.edges[0]).toMatchObject({ edgeId: "edge-0", smooth: true, detail: false });
     expect(msg.points[0].pointId).toBe("pt-0");
     expect(msg.opOutcomes).toHaveLength(1);
     expect(msg.opBuckets).toHaveLength(1);
@@ -1961,6 +1961,8 @@ describe("turntable + draft + curvature", () => {
     expect(turntableExtensionOf("video/mp4")).toBe("mp4");
     expect(turntableExtensionOf("video/webm")).toBe("webm");
     expect(turntableDefaultPath("/m/case.stp", "webm")).toBe("/m/case-turntable.webm");
+    expect(turntableDefaultPath("/m/case.stp", "mp4", "explode")).toBe("/m/case-explode.mp4");
+    expect(turntableDefaultPath("/m/case.stp", "webm", "configuration-sweep")).toBe("/m/case-config-sweep.webm");
     expect(turntableSavedText("/o.webm")).toBe("Turntable saved to /o.webm");
     expect(turntableFailedText("disk full")).toBe("Turntable save failed: disk full");
   });
@@ -1990,6 +1992,16 @@ describe("turntable + draft + curvature", () => {
     const failing = { ...base, writeFile: async () => { throw new Error("disk full"); } };
     await runRecordTurntable(failing as never, args);
     expect(posts[posts.length - 1].text).toBe("Turntable save failed: disk full");
+
+    posts.length = 0; events.length = 0;
+    const explodeDeps = { ...base, showSaveDialog: async (p: string) => p };
+    await runRecordTurntable(explodeDeps as never, { ...args, kind: "explode" });
+    expect(events).toEqual(["write:/m/case-explode.webm"]);
+    expect(posts[0].text).toBe("Explode saved to /m/case-explode.webm");
+    posts.length = 0;
+    const sweepDeps = { ...base, showSaveDialog: async () => undefined };
+    await runRecordTurntable(sweepDeps as never, { ...args, kind: "configuration-sweep" });
+    expect(posts[0].text).toBe("Configuration sweep recording discarded (no save path chosen).");
   });
 
   function fakeDraftDeps(over: Record<string, unknown> = {}) {

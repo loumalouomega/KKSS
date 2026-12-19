@@ -71,9 +71,11 @@ describe("workspace.getConfiguration", () => {
     expect(workspace.getConfiguration("kratos.flowgraph").get("splitOrientation", "horizontal")).toBe("horizontal");
   });
 
-  it("leaves unmapped keys at their default", () => {
+  it("leaves unmapped keys at their default and serves mapped launch mode", () => {
     expect(workspace.getConfiguration("files").get("autoSave", "off")).toBe("off");
     expect(workspace.getConfiguration("kratos").get("run.launchMode", "output")).toBe("output");
+    store["kratos.run.launchMode"] = "terminal";
+    expect(workspace.getConfiguration("kratos").get("run.launchMode", "output")).toBe("terminal");
   });
 
   it("writes through update() and notifies onDidChangeConfiguration", async () => {
@@ -84,6 +86,32 @@ describe("workspace.getConfiguration", () => {
     expect(seen).toEqual([true]);
     await expect(workspace.getConfiguration("kratos").update("nope", 1)).rejects.toThrow();
     sub.dispose();
+  });
+});
+
+describe("createTerminal shim", () => {
+  it("routes terminal options and methods to the configured embedded-terminal hook", () => {
+    const sent: string[] = [];
+    const shown: boolean[] = [];
+    let disposed = 0;
+    const createTerminal = vi.fn((options: unknown) => ({
+      name: (options as { name?: string }).name ?? "Terminal",
+      show: (preserveFocus?: boolean) => { shown.push(Boolean(preserveFocus)); },
+      hide: () => { shown.push(false); },
+      sendText: (text: string, addNewLine?: boolean) => { sent.push(`${text}${addNewLine === false ? "" : "\n"}`); },
+      dispose: () => { disposed++; },
+    }));
+    __configureVscodeShim({ openWith: vi.fn(), openTextDocument() {}, openLatestResults() {}, projectRoot: () => undefined, saveMesh: async () => {}, revertMesh: async () => {}, previewMaterialTables() {}, createTerminal });
+    const terminal = window.createTerminal({ name: "Kratos: beam", cwd: "/case", env: { A: "1", B: 2 } });
+    expect(createTerminal).toHaveBeenCalledWith({ name: "Kratos: beam", cwd: "/case", env: { A: "1" } });
+    terminal.show(true);
+    terminal.sendText("python3 MainKratos.py");
+    expect(shown).toEqual([true]);
+    expect(sent).toEqual(["python3 MainKratos.py\n"]);
+    terminal.dispose();
+    expect(disposed).toBe(1);
+    expect(window.createTerminal("plain").name).toBe("plain");
+    expect(createTerminal).toHaveBeenLastCalledWith({ name: "plain" });
   });
 });
 

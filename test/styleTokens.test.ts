@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as path from "node:path";
 
 /**
- * The app-side half of the one-design-layer rule (roadmap item 11): page
+ * The app-side half of the one-design-layer rule: page
  * stylesheets consume metrics and colours from the theme layer, never
  * literals of their own. `app/renderer/theme/` is where literals may live
  * (the two token sheets); everywhere else a font size or radius must be a
@@ -72,5 +73,34 @@ describe("page stylesheet tokens", () => {
     for (const token of ["--ui-fs-title-sm:", "--ui-fs-title:", "--ui-fs-display:", "--ui-r-base:", "--ui-spin:", "--ui-spin-tool:"]) {
       expect(ui.includes(token), token).toBe(true);
     }
+  });
+});
+
+describe("canonical shared design layer", () => {
+  it("copies the canonical token/recipe files verbatim from both viewers", () => {
+    const root = path.resolve(__dirname, "..");
+    for (const name of ["ui-tokens.json", "ui-recipes.json"]) {
+      const ours = fs.readFileSync(path.join(root, "design", name), "utf8");
+      expect(ours, `cad/design/${name}`).toBe(fs.readFileSync(path.join(root, "cad", "design", name), "utf8"));
+      expect(ours, `mesh/design/${name}`).toBe(fs.readFileSync(path.join(root, "mesh", "design", name), "utf8"));
+    }
+  });
+
+  it("renders kkss-ui.css from the canonical files and rejects local drift", async () => {
+    const root = path.resolve(__dirname, "..");
+    const script = path.join(root, "scripts", "ui-tokens.mjs");
+    execFileSync(process.execPath, [script], { cwd: root, stdio: "pipe" });
+    // @ts-expect-error - plain ESM generator shared verbatim with the viewers
+    const uiTokens = await import("../scripts/ui-tokens.mjs");
+    const tokens = JSON.parse(fs.readFileSync(path.join(root, "design", "ui-tokens.json"), "utf8"));
+    const recipes = JSON.parse(fs.readFileSync(path.join(root, "design", "ui-recipes.json"), "utf8"));
+    const css = fs.readFileSync(path.join(ROOT, "theme", "kkss-ui.css"), "utf8");
+    expect(uiTokens.checkViewerCss(css, tokens).ok).toBe(true);
+    expect(uiTokens.checkRecipeCss(css, recipes).ok).toBe(true);
+    const driftedTokens = css.replace("--ui-r-sm: 5px;", "--ui-r-sm: 9px;");
+    expect(driftedTokens).not.toBe(css);
+    expect(uiTokens.checkViewerCss(driftedTokens, tokens).ok).toBe(false);
+    const driftedRecipes = css.replace(".ui-spinner {", ".ui-spinner {\n  opacity: 0.5;");
+    expect(uiTokens.checkRecipeCss(driftedRecipes, recipes).ok).toBe(false);
   });
 });

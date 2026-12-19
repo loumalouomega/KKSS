@@ -130,19 +130,21 @@ describe("modeForFile", () => {
     expect(modeForFile("a.foam", "mesh")).toBe("mesh");
   });
 
-  it("routes .amf to cad mode as a display-only three-strategy mesh", () => {
-    // cad 3.18.0 adds AMF beside 3MF/Collada: cad's three preview displays it,
-    // while every operation that needs triangles refuses it by name. mesh
-    // never claims the extension, so cad mode wins outright.
+  it("routes .amf to cad mode as a three-strategy mesh", () => {
+    // cad 3.18.0 adds AMF beside 3MF/Collada; since cad 4.2 the host runs
+    // Three.js's own loaders under Node so the five scene formats are
+    // host-comparable like STL (only .3mf remains display-only). mesh never
+    // claims the extension, so cad mode wins outright.
     expect(routeFile("a.amf")?.strategy).toBe("three");
     expect(modeForFile("a.amf", "cad")).toBe("cad");
     expect(modeForFile("a.amf", "mesh")).toBe("cad");
   });
 
-  it("routes the cad 3.29.0 display-only formats to cad mode", () => {
-    // USD, VRML and FBX join the three.js display-only set with the same
-    // contract as 3MF/Collada/AMF: visible in CAD mode, refused by every host
-    // path that needs source triangles. Mesh never claims these extensions.
+  it("routes the cad 3.29.0 scene formats to cad mode", () => {
+    // USD, VRML and FBX join the three.js preview set with the same routing
+    // contract as 3MF/Collada/AMF; since cad 4.2 they are host-comparable
+    // mesh sources (host Three.js loaders), leaving only .3mf display-only.
+    // Mesh never claims these extensions.
     for (const f of ["a.usd", "a.usda", "a.usdc", "a.usdz", "a.wrl", "a.fbx"]) {
       expect(routeFile(f)?.strategy).toBe("three");
       expect(modeForFile(f, "cad")).toBe("cad");

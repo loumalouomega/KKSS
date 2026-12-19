@@ -121,6 +121,10 @@ describe("scope table", () => {
       "mesh__case_run",
       "mesh__case_run_quantity",
       "mesh__case_stop",
+      // mesh 6.6.0: companion operations launch an optional Python interpreter
+      // and take arbitrary source/output patterns, so no project-folder row.
+      "mesh__companion_export_dataset",
+      "mesh__companion_mesh_convert",
       // mesh 5.43.0: its source meshes are nested objects, so no row accounts for them.
       "mesh__mesh_combine",
       // mesh 5.39.0: its `options` can carry a stepPath, so no row accounts for every path.

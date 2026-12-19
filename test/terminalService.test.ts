@@ -225,6 +225,61 @@ describe("TerminalService sessions", () => {
   });
 });
 
+describe("TerminalService host terminals (createTerminal shim)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("spawns an embedder terminal with custom title, cwd and env overlay, and writes input", () => {
+    const proc = fakePty();
+    vi.mocked(pty.spawn).mockReturnValue(proc as unknown as pty.IPty);
+    const service = new TerminalService(() => "/fallback", () => undefined);
+    const calls = vi.mocked(ipcMain.on).mock.calls;
+    const handler = calls[calls.length - 1][1] as (event: unknown, raw: unknown) => void;
+    const webContents = { isDestroyed: () => false, send: vi.fn() };
+    service.attach(webContents as never);
+    handler({ sender: webContents }, { type: "termReady", cols: 80, rows: 24 });
+    webContents.send.mockClear();
+    vi.mocked(pty.spawn).mockReturnValue(fakePty() as unknown as pty.IPty);
+
+    const id = service.openHostTerminal({ name: "Kratos: beam", cwd: "/case/dir", env: { PYTHONPATH: "/opt/kratos", KKSS_TEST: "yes" } });
+    expect(id).toBe(2);
+    const call = last(vi.mocked(pty.spawn).mock.calls);
+    expect(call[0]).not.toBe("ssh");
+    expect(call[1]).toEqual([]);
+    expect(call[2]).toMatchObject({ cwd: "/case/dir", env: expect.objectContaining({ PYTHONPATH: "/opt/kratos", KKSS_TEST: "yes" }) });
+    expect(webContents.send).toHaveBeenCalledWith("term:toWebview", {
+      type: "created",
+      session: expect.objectContaining({ id: 2, title: "Kratos: beam", exited: false }),
+    });
+    expect(service.writeSession(2, "python3 MainKratos.py\r")).toBe(true);
+    const spawned = vi.mocked(pty.spawn).mock.results[vi.mocked(pty.spawn).mock.results.length - 1].value as unknown as ReturnType<typeof fakePty>;
+    expect(spawned.write).toHaveBeenCalledWith("python3 MainKratos.py\r");
+    expect(service.writeSession(999, "nope")).toBe(false);
+  });
+
+  it("shows a host terminal created before the panel is ready and disposes it by id", async () => {
+    vi.mocked(pty.spawn).mockReturnValue(fakePty() as unknown as pty.IPty);
+    const service = new TerminalService(() => undefined, () => undefined);
+    const handler = last(vi.mocked(ipcMain.on).mock.calls)[1] as (e: unknown, r: unknown) => void;
+    const webContents = { isDestroyed: () => false, send: vi.fn() };
+    service.attach(webContents as never);
+
+    expect(service.openHostTerminal({ name: "Kratos: beam", cwd: "/case" })).toBe(1);
+    expect(pty.spawn).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(pty.spawn).mock.calls[0][0]).not.toBe("ssh");
+    handler({ sender: webContents }, { type: "termReady", cols: 80, rows: 24 });
+    expect(webContents.send).toHaveBeenCalledWith("term:toWebview", {
+      type: "sessions",
+      sessions: [expect.objectContaining({ id: 1, title: "Kratos: beam" })],
+    });
+    const proc = vi.mocked(pty.spawn).mock.results[0].value as unknown as ReturnType<typeof fakePty>;
+    service.disposeHostTerminal(1);
+    expect(proc.kill).toHaveBeenCalledWith("SIGHUP");
+    expect(webContents.send).toHaveBeenCalledWith("term:toWebview", { type: "closed", id: 1 });
+  });
+});
+
 describe("TerminalService remote shells", () => {
   beforeEach(() => {
     vi.clearAllMocks();

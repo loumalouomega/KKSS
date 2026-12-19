@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 123 cad + 73 mesh tools + 4 in-process mcp__ tools + 159 app__ tools
+    // 135 cad + 76 mesh tools + 4 in-process mcp__ tools + 159 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(484);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(499);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -241,7 +241,7 @@ describe("the table itself", () => {
     const mesh = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mesh__"));
     const meta = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mcp__"));
     const app = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("app__"));
-    expect(cad).toHaveLength(123)
+    expect(cad).toHaveLength(135)
     expect(TOOL_ACCESS.cad__select_entities).toBe("read");
     expect(TOOL_ACCESS.cad__move_edit_op).toBe("write");
     expect(TOOL_ACCESS.cad__mesh_cad_surface).toBe("write");
@@ -249,7 +249,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(73);
+    expect(mesh).toHaveLength(76);
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
@@ -497,6 +497,7 @@ describe("the table itself", () => {
       "app__variants_compare_export",
       "app__variants_create",
       "app__vault_note",
+      "cad__add_text",
       "cad__analyze_deviation",
       "cad__apply_edit_ops",
       "cad__apply_mesh_preset",
@@ -509,6 +510,8 @@ describe("the table itself", () => {
       "cad__convert_scad",
       "cad__create_wake_region",
       "cad__decompose_to_primitives",
+      "cad__delete_joint",
+      "cad__delete_named_pose",
       "cad__download_standard_part",
       "cad__export_brep",
       "cad__export_drawing_sheet",
@@ -541,6 +544,7 @@ describe("the table itself", () => {
       "cad__profile_to_solid",
       "cad__project_to_cad",
       "cad__promote_mesh_to_brep",
+      "cad__rebuild_brep_from_surface",
       "cad__register_landmarks",
       "cad__register_meshes",
       "cad__remesh_mesh",
@@ -556,13 +560,16 @@ describe("the table itself", () => {
       "cad__save_sheet_template",
       "cad__set_configuration",
       "cad__set_edit_op_state",
+      "cad__set_joint",
       "cad__set_layer",
       "cad__set_mesh_options",
+      "cad__set_named_pose",
       "cad__set_part",
       "cad__set_plane",
       "cad__set_variables",
       "cad__solve_sketch",
       "cad__transform_mesh",
+      "cad__trim_extend_sketch",
       "cad__unfold_sheet_metal",
       "cad__wing_from_sections",
       "cad__write_step_elements",
@@ -578,6 +585,8 @@ describe("the table itself", () => {
       "mesh__case_run_quantity",
       "mesh__case_stop",
       "mesh__case_write_state",
+      "mesh__companion_export_dataset",
+      "mesh__companion_mesh_convert",
       "mesh__material_preset_import",
       "mesh__mesh_adapt",
       "mesh__mesh_ale_quality",

@@ -26,6 +26,10 @@ export interface Handoff {
  *  action in the mesh sidebar or an approved case-setting tool. */
 export interface IntentPart {
   name: string;
+  /** Stable CAD Part id (cad 4.3.0 Part rename/delete contract), when the manifest carries one. */
+  id?: string;
+  /** Previous names of this same Part id, accumulated across re-exports so a later report can tell a rename from a delete+add. */
+  formerNames?: string[];
   material?: { name: string; density?: number };
   role?: string;
   axes?: string;
@@ -36,6 +40,8 @@ export interface IntentPart {
 export interface SimulationIntent {
   manifest?: Reference;
   parts: IntentPart[];
+  /** Part names deleted between two manifests (id-backed when ids were present), kept so lost references can be reported as orphans rather than rename guesses. */
+  deletedParts?: Array<{ id?: string; name: string }>;
 }
 export interface Quantity {
   field: string; kind: 'Nodal' | 'Elemental' | 'Conditional'; component: string;

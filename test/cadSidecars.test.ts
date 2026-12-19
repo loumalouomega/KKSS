@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
-  readAnnotations, readEdits, readLayers, readMeshOptions, readParts, readPlanes,
+  readAnnotations, readEdits, readLayers, readMeshOptions, readParts, readPartsFile, readPlanes,
   readScadOverrides, readViewState, writeAnnotations, writeEdits, writeLayers,
   writeMeshOptions, writeParts, writePlanes, writeScadOverrides, writeViewState,
 } from "../app/main/cadSidecars";
@@ -78,6 +78,20 @@ describe("cadSidecars", () => {
     const third = await readEdits(model);
     expect(third.sketchConstraints).toBeUndefined();
     expect(third.configurations?.map((c) => c.name)).toEqual(["Fine"]);
+  });
+
+  it("preserves named poses and checking-only joints across a Parts-only write", async () => {
+    const parts = [{ id: "p1", name: "Body", color: "#ff0000", volumes: ["solid-0"], surfaces: [], lines: [], points: [] }];
+    const poses = [{ name: "open", pose: { Body: { translate: [1, 0, 0] } }, partIds: { Body: "p1" } }];
+    const joints = [{ name: "hinge", type: "revolute", part: "Body", partId: "p1", axisPoint: [0, 0, 0], axisDir: [0, 0, 1], min: 0, max: 90 }];
+    await writeParts(model, parts as never, poses as never, joints as never);
+    expect(await readPartsFile(model)).toEqual({ parts, poses, joints });
+    expect(await readParts(model)).toEqual(parts);
+    // A Parts-panel write omitting poses/joints (provider writeParts rule) keeps them.
+    await writeParts(model, [{ ...parts[0], name: "Frame" }] as never);
+    expect(await readPartsFile(model)).toMatchObject({ poses, joints, parts: [{ id: "p1", name: "Frame" }] });
+    await writeParts(model, parts as never, [], []);
+    expect(await readPartsFile(model)).toEqual({ parts, poses: [], joints: [] });
   });
 
   it("tolerates corrupt sidecar text as empty, never throws", async () => {
