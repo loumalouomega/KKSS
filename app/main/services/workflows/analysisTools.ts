@@ -23,6 +23,17 @@ import { timeStepPolicyTool } from "./timeStepPolicy";
 import { modeTrackingTool } from "./modeTracking";
 import { designLimitsTool } from "./designLimits";
 import { sectionCutsTool } from "./sectionCuts";
+import { loadCombinationsTool } from "./loadCombinations";
+import { manufacturedSolutionTool } from "./manufacturedSolution";
+import { bucklingPathTool } from "./bucklingPath";
+import { nonmatchingInterfaceTool } from "./nonmatchingInterface";
+import { partitionedCouplingTool } from "./partitionedCoupling";
+import { fieldDifferencesTool } from "./fieldDifferences";
+import { stagedLoadingTool } from "./stagedLoading";
+import { fractureBenchmarkTool } from "./fractureBenchmark";
+import { freeSurfaceBenchmarkTool } from "./freeSurfaceBenchmark";
+import { particleValidationTool } from "./particleValidation";
+import { romValidityTool } from "./romValidity";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -31,5 +42,7 @@ export function analysisTools(): AppTool[] {
     refinementStudyTool(), changeReviewTool(), loadResultantsTool(), solverComparisonTool(), scalarTransportTool(),
     restraintAuditTool(), errorBudgetTool(), nearWallAuditTool(), adjointGradientTool(), stressRecoveryTool(),
     materialPointBenchTool(), nonlinearIterationTool(), timeStepPolicyTool(), modeTrackingTool(), designLimitsTool(), sectionCutsTool(),
+    loadCombinationsTool(), manufacturedSolutionTool(), bucklingPathTool(), nonmatchingInterfaceTool(), partitionedCouplingTool(), fieldDifferencesTool(),
+    stagedLoadingTool(), fractureBenchmarkTool(), freeSurfaceBenchmarkTool(), particleValidationTool(), romValidityTool(),
   ];
 }
