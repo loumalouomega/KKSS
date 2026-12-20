@@ -20,4 +20,4 @@ iga_refine       { "path": ".../large-sphere.cad.json",
                    "outputPath": ".../large-sphere-refined.cad.json", "subdivisions": 2 }
 ```
 
-Licensing: KKSS's GPL-3.0 applies; see `LICENSE`. The source STL is the CAD-Preview project's own `examples/STL/large-sphere-100k.stl`.
+Licensing: KKSS and these example assets are distributed under AGPL-3.0-or-later; see `LICENSE`. The source STL is the CAD-Preview project's own `examples/STL/large-sphere-100k.stl`.

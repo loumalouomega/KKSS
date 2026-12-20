@@ -3,6 +3,8 @@
 Eleven tutorials follow one workflow from geometry toward a solver result in KKSS. Each has its own page, a downloadable case and a verification record. All eleven were solved with Kratos 10.4.3 and checked against those tolerances. The dam-break case needs a one-file alias for the stock serial solver wrapper, because that release does not ship the module the wrapper imports; its page says how to create it.
 > **In the app:** every case below is built in — use **Help → Examples → (case)** to unpack it into a folder of your choice and open its geometry, no download needed.
 
+The workflow now covers additional solver-verified cases too — heat conduction with a convective end or uniform generation, natural convection in a cavity, conjugate heat transfer, the plate with a hole, adaptive refinement, the shake-table sweep, three thermal-stress cases and the cantilever mesh-convergence companions. The complete collection of 24 cases, with payloads, verification records and screenshots, is published in the [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples); the newer and companion cases are downloadable from their documentation pages.
+
 ## The eleven tutorials
 
 Every case below follows the same short path when you build your own version: name Parts and give them materials/roles in Pre-Processing, export the mesh with its handoff manifest, then let the checklist's CAD-intent step carry those decisions into the case instead of assigning every boundary twice.
@@ -54,4 +56,4 @@ Start in Pre-Processing if you need to make the geometry, using the [CAD mode](c
 5. Click **Generate case files** and check the input it writes (`ProjectParameters.json`, or `ProjectParametersCoSim.json` for the coupled CoSimulation case) and its warnings. Then click **Run case**, which runs `MainKratos.py` in the embedded terminal.
 6. Click **Open results**, choose a field in the Field panel, and check its range and time steps. A successful process exit does not establish numerical correctness: each case has its own check on its page, and the [reading guide](tutorial-reading-results) explains the controls.
 
-Download all eleven solver-verified cases from [tutorial-cases.zip](/examples/tutorials/tutorial-cases.zip), or one case from its page. Downloaded cases are starting points, and rerunning one overwrites its generated outputs. These are tutorial checks with documented tolerances, not formal solver certification.
+Download all eleven solver-verified cases from [tutorial-cases.zip](/examples/tutorials/tutorial-cases.zip), or one case from its page. Downloaded cases are starting points, and rerunning one overwrites its generated outputs. These are tutorial checks with documented tolerances, not formal solver certification. The complete set of 24 tutorial cases, including the newer and companion cases, is also available in the [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples).

@@ -33,22 +33,32 @@ async function values(container, entries) {
 }
 
 async function valueRow(container, key, value) {
-  {
-    const row = container.locator(`[data-field="${key}"]`);
-    if (Array.isArray(value)) {
-      for (let i = 0; i < value.length; i++) {
-        await row.locator('input').nth(i).fill(String(value[i]));
-        await row.locator('input').nth(i).press('Tab');
-      }
-    } else if (typeof value === 'boolean') await row.locator('input').setChecked(value);
-    else if (await row.locator('select').count()) await row.locator('select').selectOption(String(value));
-    else {
-      // A read-only input already holds the form default; typing into it would wait forever.
-      const input = row.locator('input').first();
-      if (!(await input.isEditable().catch(() => false))) return;
-      await input.fill(String(value));
-      await input.press('Tab');
+  const row = container.locator(`[data-field="${key}"]`);
+  // A field hidden by visibleWhen (e.g. dynamic-only inputs on a harmonic case) is not on screen; Playwright would wait forever.
+  if ((await row.count()) === 0 || !(await row.first().isVisible().catch(() => false))) return;
+  if (Array.isArray(value)) {
+    const checks = row.locator('input[type="checkbox"]');
+    const checkCount = await checks.count();
+    if (checkCount > 0) {
+      // Per-component constraint arrays (symmetry planes fix one direction only) meet a single "Fixed" checkbox in the
+      // form: tick it when any component is fixed, or each box individually when the row has one per component.
+      if (checkCount === value.length) {
+        for (let i = 0; i < value.length; i++) await checks.nth(i).setChecked(Boolean(value[i]));
+      } else await checks.first().setChecked(value.some(Boolean));
+      return;
     }
+    for (let i = 0; i < value.length; i++) {
+      await row.locator('input').nth(i).fill(String(value[i]));
+      await row.locator('input').nth(i).press('Tab');
+    }
+  } else if (typeof value === 'boolean') await row.locator('input').setChecked(value);
+  else if (await row.locator('select').count()) await row.locator('select').selectOption(String(value));
+  else {
+    // A read-only input already holds the form default; typing into it would wait forever.
+    const input = row.locator('input').first();
+    if (!(await input.isEditable().catch(() => false))) return;
+    await input.fill(String(value));
+    await input.press('Tab');
   }
 }
 
@@ -248,7 +258,9 @@ async function setupCase(c, shots, log) {
         // Fit leaves no margin on a wide model; the nav dock's zoom-out gives the ends room.
         for (let i = 0; i < (shot.zoomOut ?? 0); i++) await mesh.locator('#nav-zoom-out').click();
         if (shot.zoomOut) await sleep(600);
-        log(`${c.id}: ${shot.file} ${await canvasShot(mesh, file, { minBytes: 30_000 })} bytes`);
+        // A dense 2x wireframe (the fine hole mesh, the cavity's graded triangles) can legitimately pass the 1.5 MB
+        // field-render cap; the 4 MB ceiling still rejects a runaway frame.
+        log(`${c.id}: ${shot.file} ${await canvasShot(mesh, file, { minBytes: 30_000, maxBytes: 4_000_000 })} bytes`);
       }
     }
     const errors = output().split('\n').filter((l) => /Uncaught|TypeError/.test(l));

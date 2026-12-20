@@ -30,6 +30,7 @@ npm run flatpak:probe   # inspect Flatpak feasibility without publishing an arti
 npm run build:icons    # TikZ → SVG/PNG icons (needs pdflatex + pdftocairo)
 npm run bench:vault-index # 50,000-note multilingual vault cold/cache/incremental/query benchmark
 npm run docs:screenshots  # regenerate doc screenshots from the live app (see below)
+npm run examples:export -- --out ../KKSS-Examples  # refresh the standalone examples repo (--check validates)
 npm run docs:dev / docs:build  # VitePress site in doc/ (first: npm ci --prefix doc)
 ```
 

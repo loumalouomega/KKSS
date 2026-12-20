@@ -1,5 +1,5 @@
 // Types for the screenshot catalog (shots.mjs), so the TypeScript tests can import it.
-export type Producer = 'manual' | 'gallery' | 'plot' | 'animation' | 'legacy';
+export type Producer = 'manual' | 'gallery' | 'plot' | 'animation' | 'legacy' | 'eigen' | 'fe-mesh' | 'parts' | 'wizard';
 
 export interface Shot {
   file: string;
