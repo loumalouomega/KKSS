@@ -1,0 +1,100 @@
+{
+  "version": 1,
+  "source": "press-fit-2d.brep",
+  "ops": [
+    {
+      "op": "addPolyline",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          0.25,
+          0
+        ],
+        [
+          0.8,
+          0.25,
+          0
+        ],
+        [
+          0.8666666667,
+          0.2666666667,
+          0
+        ],
+        [
+          0.9333333333,
+          0.2833333333,
+          0
+        ],
+        [
+          1,
+          0.3,
+          0
+        ],
+        [
+          1.9,
+          0.3,
+          0
+        ],
+        [
+          1.9,
+          0,
+          0
+        ]
+      ],
+      "closed": true
+    },
+    {
+      "op": "addPolyline",
+      "points": [
+        [
+          0,
+          0.25,
+          0
+        ],
+        [
+          0,
+          0.45,
+          0
+        ],
+        [
+          0.45,
+          0.45,
+          0
+        ],
+        [
+          0.45,
+          0.25,
+          0
+        ]
+      ],
+      "closed": true
+    },
+    {
+      "op": "addSurfaceFromLines",
+      "edges": [
+        "edge-0",
+        "edge-1",
+        "edge-2",
+        "edge-3",
+        "edge-4",
+        "edge-5",
+        "edge-6",
+        "edge-7"
+      ]
+    },
+    {
+      "op": "addSurfaceFromLines",
+      "edges": [
+        "edge-8",
+        "edge-9",
+        "edge-10",
+        "edge-11"
+      ]
+    }
+  ]
+}

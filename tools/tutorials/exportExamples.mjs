@@ -720,7 +720,7 @@ function renderUpstreamReadme(manifest, filesByCase) {
   const lines = [
     '# Cases from the Kratos Examples repository',
     '',
-    `Twelve self-contained cases imported unmodified from [KratosMultiphysics/Examples](${manifest.upstream}) (commit \`${manifest.commit.slice(0, 7)}\`). Each folder holds the upstream README, the \`source/\` case (MDPA mesh, \`ProjectParameters.json\`, materials, \`MainKratos.py\`) and any small still images. Animations and large images are not copied; their README links point to the upstream repository.`,
+    `Twelve self-contained cases imported unmodified from [KratosMultiphysics/Examples](${manifest.upstream}) (commit \`${manifest.commit.slice(0, 7)}\`). Each folder holds the upstream README, the \`source/\` case (MDPA mesh, \`ProjectParameters.json\`, materials, \`MainKratos.py\`) any small still images and, for the planar and beam cases, a \`geometry/\` folder with CAD reconstructed from the mesh outline by \`tools/tutorials/upstreamGeometry.mjs\` (STEP plus an editable BREP and its edits sidecar; curved boundaries are polylines, and the 3D press-fit and self-contact cases stay mesh-only). Animations and large images are not copied; their README links point to the upstream repository.`,
     '',
     'They ship **inputs only**: no solver was run for this repository, so there are no result files. Open the \`.mdpa\` mesh in KKSS **Post-Processing** to inspect the mesh and regions, or rerun the case with a matching Kratos installation (see each README for the required applications; the upstream cases target current Kratos and may need adjustments for 10.4.3).',
     '',
