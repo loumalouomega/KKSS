@@ -10,6 +10,7 @@
  * reviewed exclusion intervals are reported, never hidden.
  */
 import type { AppTool } from "../chat/appTools";
+import { sensorCsvKernel } from "./kkssCore";
 
 export interface SensorCsvRow {
   time: number;
@@ -190,8 +191,8 @@ function csvCells(line: string): string[] {
   return cells;
 }
 
-/** Parse a sensor CSV with header columns time,value and optional uncertainty. */
-export function parseSensorCsv(csv: string): SensorCsvRow[] {
+/** TypeScript oracle/fallback for the sensor CSV parser. */
+export function parseSensorCsvTs(csv: string): SensorCsvRow[] {
   if (typeof csv !== "string" || !csv.trim()) throw new Error("sensor.csv must be a non-empty CSV string.");
   const lines = csv.replace(/^\uFEFF/, "").split(/\r?\n/).filter(line => line.trim().length > 0);
   if (lines.length < 2) throw new Error("Sensor CSV needs a header row and at least one data row.");
@@ -221,6 +222,26 @@ export function parseSensorCsv(csv: string): SensorCsvRow[] {
     if (rows[i].time <= rows[i - 1].time) throw new Error("Sensor CSV times must be distinct after sorting.");
   }
   return rows;
+}
+
+function parseSensorCsvWasm(csv: string): SensorCsvRow[] | undefined {
+  const out = sensorCsvKernel(csv);
+  if (!out || out.length === 0 || out.length % 3 !== 0) return undefined;
+  const rows: SensorCsvRow[] = [];
+  for (let i = 0; i < out.length; i += 3) {
+    const time = out[i], value = out[i + 1], uncertainty = out[i + 2];
+    rows.push(uncertainty < 0 ? { time, value } : { time, value, uncertainty });
+  }
+  return rows;
+}
+
+/** Parse a sensor CSV with header columns time,value and optional uncertainty. */
+export function parseSensorCsv(csv: string): SensorCsvRow[] {
+  if (typeof csv === "string" && csv.trim()) {
+    const parsed = parseSensorCsvWasm(csv);
+    if (parsed) return parsed;
+  }
+  return parseSensorCsvTs(csv);
 }
 
 /** Convert a value between compatible known units; identical unknown labels pass through with factor 1. */
@@ -308,9 +329,12 @@ function missingIntervals(times: number[], source: "sensor" | "simulation", maxG
   return out;
 }
 
-export function assessExperimentalAlignment(options: ExperimentalAlignmentOptions): ExperimentalAlignment {
+function assessExperimentalAlignmentWith(
+  options: ExperimentalAlignmentOptions,
+  parseCsv: (csv: string) => SensorCsvRow[],
+): ExperimentalAlignment {
   if (!options || typeof options !== "object" || !options.sensor || !options.simulation) throw new Error("sensor and simulation options are required.");
-  const rawRows = parseSensorCsv(options.sensor.csv);
+  const rawRows = parseCsv(options.sensor.csv);
   if (typeof options.sensor.unit !== "string" || !options.sensor.unit.trim()) throw new Error("sensor.unit must be a non-empty unit label.");
   if (typeof options.simulation.unit !== "string" || !options.simulation.unit.trim()) throw new Error("simulation.unit must be a non-empty unit label.");
   const sensorTimeUnit = options.sensor.timeUnit ?? "s";
@@ -542,6 +566,15 @@ export function assessExperimentalAlignment(options: ExperimentalAlignmentOption
     findings,
     suggestedExclusions,
   };
+}
+
+export function assessExperimentalAlignment(options: ExperimentalAlignmentOptions): ExperimentalAlignment {
+  return assessExperimentalAlignmentWith(options, parseSensorCsv);
+}
+
+/** Oracle/fallback path using only the TypeScript CSV parser. */
+export function assessExperimentalAlignmentTs(options: ExperimentalAlignmentOptions): ExperimentalAlignment {
+  return assessExperimentalAlignmentWith(options, parseSensorCsvTs);
 }
 
 export function experimentalAlignmentTool(): AppTool {

@@ -11,6 +11,7 @@
  * variable is a stress RANGE, matching the cycle range |peak - valley|.
  */
 import type { AppTool } from "../chat/appTools";
+import { fatigueKernel } from "./kkssCore";
 
 export interface StressSample { time?: number; value: number }
 export type StressInput = number | StressSample;
@@ -224,7 +225,139 @@ export function trueStressRange(range: number, mean: number, method: MeanStressC
   return 2 * (amplitude / denominator);
 }
 
-export function assessFatigue(samples: unknown, snRaw: unknown, options: FatigueOptions = {}): FatigueAssessment {
+export interface FatigueKernelResult {
+  fullCycles: number;
+  halfCycles: number;
+  totalCycleCount: number;
+  zeroRangeCycles: number;
+  complete: boolean;
+  partialDamage: number;
+  rangeMin: number;
+  rangeMax: number;
+  cycles: RainflowCycle[];
+  outOfRange: Array<RainflowCycle & { effectiveRange: number; code: 1 | 2 | 3 }>;
+  controlling: ControllingCycle[];
+}
+
+function fatigueKernelTs(
+  values: readonly number[],
+  sn: readonly SnPoint[],
+  method: MeanStressCorrection,
+  ultimateStrength: number | undefined,
+  limit: number,
+): FatigueKernelResult {
+  const rawCycles = rainflowCount(values);
+  const nonzero = rawCycles.filter(cycle => cycle.range > 0);
+  const fullCycles = nonzero.filter(cycle => cycle.count === 1).length;
+  const halfCycles = nonzero.filter(cycle => cycle.count === 0.5).length;
+  const outOfRange: FatigueKernelResult["outOfRange"] = [];
+  const scored: ControllingCycle[] = [];
+  let partialDamage = 0;
+  for (const cycle of nonzero) {
+    let effectiveRange: number;
+    try {
+      effectiveRange = trueStressRange(cycle.range, cycle.mean, method, ultimateStrength);
+    } catch (error) {
+      throw error instanceof Error ? error : new Error(String(error));
+    }
+    if (!Number.isFinite(effectiveRange)) {
+      outOfRange.push({ ...cycle, effectiveRange: 0, code: 3 });
+      continue;
+    }
+    const life = cyclesToFailure(sn, effectiveRange);
+    if (life === undefined) {
+      outOfRange.push({ ...cycle, effectiveRange, code: effectiveRange < sn[0].stressRange ? 1 : 2 });
+      continue;
+    }
+    const damage = cycle.count / life;
+    partialDamage += damage;
+    scored.push({ ...cycle, effectiveRange, cyclesToFailure: life, damage });
+  }
+  scored.sort((a, b) => b.damage - a.damage || b.range - a.range || a.startIndex - b.startIndex);
+  let rangeMin = values[0], rangeMax = values[0];
+  for (const value of values) { if (value < rangeMin) rangeMin = value; if (value > rangeMax) rangeMax = value; }
+  return {
+    fullCycles, halfCycles, totalCycleCount: nonzero.length,
+    zeroRangeCycles: rawCycles.length - nonzero.length,
+    complete: outOfRange.length === 0, partialDamage, rangeMin, rangeMax,
+    cycles: nonzero.slice(0, limit), outOfRange, controlling: scored.slice(0, limit),
+  };
+}
+
+function fatigueKernelWasm(
+  values: readonly number[],
+  sn: readonly SnPoint[],
+  method: MeanStressCorrection,
+  ultimateStrength: number | undefined,
+  limit: number,
+): FatigueKernelResult | undefined {
+  const methodCode = method === "none" ? 0 : method === "goodman" ? 1 : 2;
+  const snRanges = Float64Array.from(sn, point => point.stressRange);
+  const snCycles = Float64Array.from(sn, point => point.cycles);
+  const out = fatigueKernel(values, snRanges, snCycles, limit, methodCode, ultimateStrength ?? 0);
+  if (!out || out.length < 12) return undefined;
+  const totalCycleCount = out[2];
+  const outCount = out[4];
+  const returnedCycles = out[9];
+  const returnedControlling = out[10];
+  const expected = 12 + returnedCycles * 5 + outCount * 7 + returnedControlling * 8;
+  if (!Number.isInteger(totalCycleCount) || !Number.isInteger(outCount) || !Number.isInteger(returnedCycles) || !Number.isInteger(returnedControlling)
+    || returnedCycles < 0 || returnedControlling < 0 || outCount < 0 || out.length !== expected) return undefined;
+  const cycles: RainflowCycle[] = [];
+  let offset = 12;
+  for (let i = 0; i < returnedCycles; i++) {
+    cycles.push({
+      range: out[offset], mean: out[offset + 1], count: out[offset + 2] === 1 ? 1 : 0.5,
+      startIndex: out[offset + 3], endIndex: out[offset + 4],
+    });
+    offset += 5;
+  }
+  const outOfRange: FatigueKernelResult["outOfRange"] = [];
+  for (let i = 0; i < outCount; i++) {
+    outOfRange.push({
+      range: out[offset], mean: out[offset + 1], count: out[offset + 2] === 1 ? 1 : 0.5,
+      startIndex: out[offset + 3], endIndex: out[offset + 4],
+      effectiveRange: out[offset + 5], code: out[offset + 6] as 1 | 2 | 3,
+    });
+    offset += 7;
+  }
+  const controlling: ControllingCycle[] = [];
+  for (let i = 0; i < returnedControlling; i++) {
+    controlling.push({
+      range: out[offset], mean: out[offset + 1], count: out[offset + 2] === 1 ? 1 : 0.5,
+      startIndex: out[offset + 3], endIndex: out[offset + 4],
+      effectiveRange: out[offset + 5], cyclesToFailure: out[offset + 6], damage: out[offset + 7],
+    });
+    offset += 8;
+  }
+  return {
+    fullCycles: out[0], halfCycles: out[1], totalCycleCount,
+    zeroRangeCycles: out[3], complete: out[5] !== 0, partialDamage: out[6],
+    rangeMin: out[7], rangeMax: out[8], cycles, outOfRange, controlling,
+  };
+}
+
+function outOfRangeReason(
+  entry: FatigueKernelResult["outOfRange"][number],
+  method: MeanStressCorrection,
+  ultimateStrength: number | undefined,
+  sn: readonly SnPoint[],
+): string {
+  if (entry.code === 3) {
+    return `${method} correction denominator is non-positive (mean ${entry.mean} against ultimate strength ${ultimateStrength}).`;
+  }
+  if (entry.code === 1) {
+    return `effective stress range ${entry.effectiveRange} is below the supplied S-N minimum ${sn[0].stressRange}; no extrapolation is made.`;
+  }
+  return `effective stress range ${entry.effectiveRange} is above the supplied S-N maximum ${sn[sn.length - 1].stressRange}; no extrapolation is made.`;
+}
+
+function analyzeFatigue(
+  samples: unknown,
+  snRaw: unknown,
+  options: FatigueOptions,
+  kernel: (values: readonly number[], sn: readonly SnPoint[], method: MeanStressCorrection, ultimateStrength: number | undefined, limit: number) => FatigueKernelResult,
+): FatigueAssessment {
   const { values, times } = parseStressSamples(samples);
   const sn = parseSnCurve(snRaw);
   const method = options.meanStressCorrection ?? "none";
@@ -235,44 +368,17 @@ export function assessFatigue(samples: unknown, snRaw: unknown, options: Fatigue
   }
   if (options.unit !== undefined && (typeof options.unit !== "string" || !options.unit.trim())) throw new Error("unit must be a non-empty label when given.");
   const unit = options.unit?.trim();
-  const rawCycles = rainflowCount(values);
-  const cycles: RainflowCycle[] = rawCycles.filter(cycle => cycle.range > 0);
-  const zeroRangeCycles = rawCycles.length - cycles.length;
-  const fullCycles = cycles.filter(cycle => cycle.count === 1).length;
-  const halfCycles = cycles.filter(cycle => cycle.count === 0.5).length;
-  const outOfRange: OutOfRangeCycle[] = [];
-  const scored: ControllingCycle[] = [];
-  let partialDamage = 0;
-  for (const cycle of cycles) {
-    let effectiveRange: number;
-    try {
-      effectiveRange = trueStressRange(cycle.range, cycle.mean, method, ultimateStrength);
-    } catch (error) {
-      throw error instanceof Error ? error : new Error(String(error));
-    }
-    if (!Number.isFinite(effectiveRange)) {
-      outOfRange.push({
-        ...cycle, effectiveRange: 0,
-        reason: `${method} correction denominator is non-positive (mean ${cycle.mean} against ultimate strength ${ultimateStrength}).`,
-      });
-      continue;
-    }
-    const life = cyclesToFailure(sn, effectiveRange);
-    if (life === undefined) {
-      const reason = effectiveRange < sn[0].stressRange
-        ? `effective stress range ${effectiveRange} is below the supplied S-N minimum ${sn[0].stressRange}; no extrapolation is made.`
-        : `effective stress range ${effectiveRange} is above the supplied S-N maximum ${sn[sn.length - 1].stressRange}; no extrapolation is made.`;
-      outOfRange.push({ ...cycle, effectiveRange, reason });
-      continue;
-    }
-    const damage = cycle.count / life;
-    partialDamage += damage;
-    scored.push({ ...cycle, effectiveRange, cyclesToFailure: life, damage });
-  }
-  const complete = outOfRange.length === 0;
-  const damage = complete ? partialDamage : null;
-  scored.sort((a, b) => b.damage - a.damage || b.range - a.range || a.startIndex - b.startIndex);
   const limit = outputLimit(options.cycleLimit);
+  const result = kernel(values, sn, method, ultimateStrength, limit);
+  const { fullCycles, halfCycles, totalCycleCount, zeroRangeCycles, complete, partialDamage } = result;
+  const cycles = result.cycles;
+  const damage = complete ? partialDamage : null;
+  const outOfRange: OutOfRangeCycle[] = result.outOfRange.map(entry => ({
+    range: entry.range, mean: entry.mean, count: entry.count,
+    startIndex: entry.startIndex, endIndex: entry.endIndex,
+    effectiveRange: entry.effectiveRange,
+    reason: outOfRangeReason(entry, method, ultimateStrength, sn),
+  }));
   const findings: string[] = [];
   if (!complete) findings.push(`${outOfRange.length} out-of-range cycle(s) fall outside the supplied S-N range or valid mean-stress range; total damage is withheld (partialDamage covers only in-range cycles).`);
   if (zeroRangeCycles > 0) findings.push(`${zeroRangeCycles} constant-value zero-range cycle(s) carry no stress range and contribute zero damage.`);
@@ -290,14 +396,14 @@ export function assessFatigue(samples: unknown, snRaw: unknown, options: Fatigue
     sampleCount: values.length,
     ...(times?.length ? { startTime: times[0], endTime: times[times.length - 1] } : {}),
     ...(unit ? { unit } : {}),
-    range: { min: Math.min(...values), max: Math.max(...values) },
+    range: { min: result.rangeMin, max: result.rangeMax },
     fullCycles, halfCycles,
-    cycles: cycles.slice(0, limit), totalCycleCount: cycles.length, cyclesTruncated: cycles.length > limit,
+    cycles, totalCycleCount, cyclesTruncated: totalCycleCount > cycles.length,
     meanStressCorrection: method,
     ...(method !== "none" ? { ultimateStrength } : {}),
     snCurve: sn.map(point => ({ ...point, log10Range: Math.log10(point.stressRange), log10Cycles: Math.log10(point.cycles) })),
     interpolation: "log-log",
-    damage, partialDamage, complete, outOfRange, controllingCycles: scored.slice(0, limit),
+    damage, partialDamage, complete, outOfRange, controllingCycles: result.controlling,
     formula: "For each rainflow cycle i: effectiveRange_i = meanStressCorrection(range_i, mean_i); damage = sum(count_i / N(effectiveRange_i)), where log10(N) interpolates the supplied S-N points and out-of-range cycles withhold the total.",
     inputs: {
       sampleCount: values.length, fullCycles, halfCycles, meanStressCorrection: method,
@@ -309,6 +415,16 @@ export function assessFatigue(samples: unknown, snRaw: unknown, options: Fatigue
     ],
     findings,
   };
+}
+
+export function assessFatigue(samples: unknown, snRaw: unknown, options: FatigueOptions = {}): FatigueAssessment {
+  return analyzeFatigue(samples, snRaw, options, (values, sn, method, ultimateStrength, limit) =>
+    fatigueKernelWasm(values, sn, method, ultimateStrength, limit) ?? fatigueKernelTs(values, sn, method, ultimateStrength, limit));
+}
+
+/** Oracle/fallback path using only the TypeScript numeric kernel. */
+export function assessFatigueTs(samples: unknown, snRaw: unknown, options: FatigueOptions = {}): FatigueAssessment {
+  return analyzeFatigue(samples, snRaw, options, fatigueKernelTs);
 }
 
 export function fatigueTool(): AppTool {

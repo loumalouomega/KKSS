@@ -12,6 +12,7 @@
  * signal filtering is performed.
  */
 import type { AppTool } from "../chat/appTools";
+import { wakeKernel } from "./kkssCore";
 
 export interface WakeSample { time: number; value: number }
 export interface WakeWindow { start?: number; end?: number }
@@ -298,55 +299,137 @@ export function selectWakeWindow(samples: readonly WakeSample[], window?: WakeWi
   };
 }
 
-export function assessWakeStatistics(rawSamples: unknown, options: WakeOptions = {}): WakeStatistics {
-  const samples = parseWakeSamples(rawSamples);
-  const { selected, info } = selectWakeWindow(samples, options.window);
-  const n = selected.length;
-  const values = selected.map(sample => sample.value);
-  const times = selected.map(sample => sample.time);
+export interface WakeKernelResult {
+  mean: number;
+  std: number;
+  rms: number;
+  min: number;
+  max: number;
+  medianDt: number;
+  meanDt: number;
+  jitterFraction: number;
+  blockMeans: number[];
+  spectrum?: { frequencyHz: number; amplitude: number; samplesPerCycle: number };
+  autocorrelation?: {
+    available: boolean;
+    values: number[];
+    firstZeroCrossingSeconds: number | null;
+    firstMinimumSeconds: number | null;
+    integralTimeSeconds: number | null;
+  };
+}
+
+/** TypeScript oracle/fallback for the numeric wake kernel. */
+export function wakeKernelTs(times: readonly number[], values: readonly number[], blockCount: number, lagLimit: number): WakeKernelResult {
+  const n = values.length;
   const mean = values.reduce((sum, value) => sum + value, 0) / n;
   const centered = values.map(value => value - mean);
   const std = Math.sqrt(centered.reduce((sum, value) => sum + value * value, 0) / n);
   const rms = Math.sqrt(values.reduce((sum, value) => sum + value * value, 0) / n);
-  const min = Math.min(...values), max = Math.max(...values);
-  const intensityScale = Math.max(Math.abs(mean), Math.abs(rms), Number.MIN_VALUE);
-  const fluctuationIntensity = Math.abs(mean) > 1e-12 * intensityScale ? std / Math.abs(mean) : null;
-
+  let min = values[0], max = values[0];
+  for (const value of values) { if (value < min) min = value; if (value > max) max = value; }
   const dts: number[] = [];
   for (let i = 1; i < n; i++) dts.push(times[i] - times[i - 1]);
   const sortedDts = [...dts].sort((a, b) => a - b);
   const medianDt = sortedDts[Math.floor(sortedDts.length / 2)];
   const meanDt = (times[n - 1] - times[0]) / (n - 1);
-  const toleranceFraction = 0.02;
   const jitterFraction = medianDt > 0 ? Math.max(...dts.map(dt => Math.abs(dt - medianDt) / medianDt)) : Number.POSITIVE_INFINITY;
-  const uniform = medianDt > 0 && jitterFraction <= toleranceFraction;
+  const uniform = medianDt > 0 && jitterFraction <= 0.02;
+  const blockMeans: number[] = [];
+  for (let b = 0; b < blockCount; b++) {
+    const from = Math.floor((b * n) / blockCount), to = Math.floor(((b + 1) * n) / blockCount);
+    blockMeans.push(values.slice(from, to).reduce((sum, value) => sum + value, 0) / (to - from));
+  }
   const fs = uniform ? 1 / meanDt : null;
+  const spec = uniform && std > 0 && n >= 8 && fs !== null ? dominantFrequency(centered, fs) : undefined;
+  let autocorrelationResult: WakeKernelResult["autocorrelation"];
+  if (spec) {
+    const ac = autocorrelation(centered, fs!, lagLimit);
+    autocorrelationResult = {
+      available: ac.available,
+      values: ac.values,
+      firstZeroCrossingSeconds: ac.firstZeroCrossingSeconds,
+      firstMinimumSeconds: ac.firstMinimumSeconds,
+      integralTimeSeconds: ac.integralTimeSeconds,
+    };
+  }
+  return {
+    mean, std, rms, min, max, medianDt, meanDt, jitterFraction, blockMeans,
+    ...(spec ? { spectrum: { frequencyHz: spec.frequencyHz, amplitude: spec.amplitude, samplesPerCycle: spec.samplesPerCycle } } : {}),
+    ...(autocorrelationResult ? { autocorrelation: autocorrelationResult } : {}),
+  };
+}
+
+function wakeKernelWasm(times: readonly number[], values: readonly number[], blockCount: number, lagLimit: number): WakeKernelResult | undefined {
+  const out = wakeKernel(times, values, blockCount, lagLimit);
+  if (!out || out.length < 17) return undefined;
+  const hasSpectrum = out[8] !== 0;
+  const hasAutocorrelation = out[12] !== 0;
+  const shown = hasAutocorrelation ? out[16] : 0;
+  const expected = 17 + blockCount + (hasAutocorrelation ? shown : 0);
+  if (out.length !== expected) return undefined;
+  const blockMeans = Array.from(out.subarray(17, 17 + blockCount));
+  const nullIfNaN = (value: number): number | null => Number.isNaN(value) ? null : value;
+  const spectrum = hasSpectrum ? { frequencyHz: out[9], amplitude: out[10], samplesPerCycle: out[11] } : undefined;
+  const autocorrelationResult = hasAutocorrelation ? {
+    available: true,
+    values: Array.from(out.subarray(17 + blockCount, 17 + blockCount + shown)),
+    firstZeroCrossingSeconds: nullIfNaN(out[13]),
+    firstMinimumSeconds: nullIfNaN(out[14]),
+    integralTimeSeconds: nullIfNaN(out[15]),
+  } : undefined;
+  return {
+    mean: out[0], std: out[1], rms: out[2], min: out[3], max: out[4],
+    medianDt: out[5], meanDt: out[6], jitterFraction: out[7], blockMeans,
+    ...(spectrum ? { spectrum } : {}),
+    ...(autocorrelationResult ? { autocorrelation: autocorrelationResult } : {}),
+  };
+}
+
+function analyzeWakeStatistics(
+  rawSamples: unknown,
+  options: WakeOptions,
+  kernel: (times: readonly number[], values: readonly number[], blockCount: number, lagLimit: number) => WakeKernelResult,
+): WakeStatistics {
+  const samples = parseWakeSamples(rawSamples);
+  const { selected, info } = selectWakeWindow(samples, options.window);
+  const n = selected.length;
+  const values = selected.map(sample => sample.value);
+  const times = selected.map(sample => sample.time);
 
   const blockCountOption = options.blockCount ?? 4;
   if (!Number.isInteger(blockCountOption) || blockCountOption < 2 || blockCountOption > 20) throw new Error("blockCount must be an integer from 2 to 20.");
   const blockCount = Math.min(blockCountOption, n);
-  const blocks: WakeBlockMean[] = [];
-  for (let b = 0; b < blockCount; b++) {
-    const from = Math.floor((b * n) / blockCount), to = Math.floor(((b + 1) * n) / blockCount);
-    const slice = values.slice(from, to);
-    blocks.push({
-      index: b,
-      count: slice.length,
-      startTime: times[from],
-      endTime: times[Math.max(from, to - 1)],
-      mean: slice.reduce((sum, value) => sum + value, 0) / slice.length,
-    });
-  }
-  const blockMeans = blocks.map(block => block.mean);
-  const blockMeanRange = Math.max(...blockMeans) - Math.min(...blockMeans);
   const stationarityTolerance = options.stationarityTolerance ?? 0.2;
   if (!finite(stationarityTolerance) || stationarityTolerance < 0) throw new Error("stationarityTolerance must be a finite non-negative number.");
-  const relativeBlockMeanDrift = rms > 0 ? blockMeanRange / rms : 0;
-  const stationary = relativeBlockMeanDrift <= stationarityTolerance;
-
   const lagLimitOption = options.lagLimit ?? 100;
   if (!Number.isInteger(lagLimitOption) || lagLimitOption < 1 || lagLimitOption > 1000) throw new Error("lagLimit must be an integer from 1 to 1000.");
   const lagLimit = lagLimitOption;
+
+  const numeric = kernel(times, values, blockCount, lagLimit);
+  const { mean, std, rms, min, max, medianDt, meanDt, jitterFraction, blockMeans } = numeric;
+  const intensityScale = Math.max(Math.abs(mean), Math.abs(rms), Number.MIN_VALUE);
+  const fluctuationIntensity = Math.abs(mean) > 1e-12 * intensityScale ? std / Math.abs(mean) : null;
+  const toleranceFraction = 0.02;
+  const uniform = medianDt > 0 && jitterFraction <= toleranceFraction;
+  const fs = uniform ? 1 / meanDt : null;
+
+  const blocks: WakeBlockMean[] = [];
+  for (let b = 0; b < blockCount; b++) {
+    const from = Math.floor((b * n) / blockCount), to = Math.floor(((b + 1) * n) / blockCount);
+    blocks.push({
+      index: b,
+      count: to - from,
+      startTime: times[from],
+      endTime: times[Math.max(from, to - 1)],
+      mean: blockMeans[b],
+    });
+  }
+  let blockMeanMin = blockMeans[0], blockMeanMax = blockMeans[0];
+  for (const value of blockMeans) { if (value < blockMeanMin) blockMeanMin = value; if (value > blockMeanMax) blockMeanMax = value; }
+  const blockMeanRange = blockMeanMax - blockMeanMin;
+  const relativeBlockMeanDrift = rms > 0 ? blockMeanRange / rms : 0;
+  const stationary = relativeBlockMeanDrift <= stationarityTolerance;
 
   const findings: string[] = [];
   if (!stationary) findings.push(`Block means vary by ${relativeBlockMeanDrift.toPrecision(4)} of the RMS signal (tolerance ${stationarityTolerance}); the selected window may contain a transient or non-stationary trend.`);
@@ -360,14 +443,45 @@ export function assessWakeStatistics(rawSamples: unknown, options: WakeOptions =
   if (!uniform) spectralReason = "sampling is irregular; resampling is not performed, so spectral estimates are unavailable.";
   else if (std === 0) spectralReason = "the signal is constant over the window, so there is no dominant shedding frequency.";
   else if (n < 8) spectralReason = "fewer than eight samples are available in the window for a spectral estimate.";
-  const spectrumResult = uniform && std > 0 && n >= 8 ? dominantFrequency(centered, fs!) : undefined;
+  const spectrumResult: SpectrumResult | undefined = numeric.spectrum && uniform && fs !== null ? (() => {
+    const zeroPaddedResolutionHz = fs / nextPow2(Math.max(256, n * 8));
+    const resolutionHz = fs / n;
+    const nyquistHz = fs / 2;
+    const frequencyHz = numeric.spectrum!.frequencyHz;
+    const nearNyquist = frequencyHz / nyquistHz >= 0.8 - 1e-3;
+    const aliasingReason = nearNyquist
+      ? `dominant frequency ${frequencyHz.toPrecision(5)} Hz is at or above 0.8 of the Nyquist frequency ${nyquistHz.toPrecision(5)} Hz; verify the output cadence, aliasing is possible.`
+      : `dominant frequency ${frequencyHz.toPrecision(5)} Hz is below 0.8 of the Nyquist frequency ${nyquistHz.toPrecision(5)} Hz.`;
+    return {
+      frequencyHz,
+      amplitude: numeric.spectrum!.amplitude,
+      resolutionHz,
+      zeroPaddedResolutionHz,
+      nyquistHz,
+      aliasingRisk: nearNyquist,
+      aliasingReason,
+      samplesPerCycle: numeric.spectrum!.samplesPerCycle,
+    };
+  })() : undefined;
   if (!spectrumResult && spectralReason === undefined) spectralReason = "no non-zero spectral peak was found.";
   const spectralAvailable = spectrumResult !== undefined;
-  const autocorr = spectralAvailable ? autocorrelation(centered, fs!, lagLimit) : {
-    available: false,
-    ...(spectralReason ? { reason: spectralReason } : {}),
-    lagSeconds: [], values: [], firstZeroCrossingSeconds: null, firstMinimumSeconds: null, integralTimeSeconds: null,
-  };
+  const ac = numeric.autocorrelation;
+  const autocorr: WakeStatistics["autocorrelation"] = spectralAvailable
+    ? ac && ac.available
+      ? {
+          available: true,
+          lagSeconds: Array.from({ length: ac.values.length }, (_, i) => i / fs!),
+          values: ac.values,
+          firstZeroCrossingSeconds: ac.firstZeroCrossingSeconds,
+          firstMinimumSeconds: ac.firstMinimumSeconds,
+          integralTimeSeconds: ac.integralTimeSeconds,
+        }
+      : { available: false, lagSeconds: [], values: [], firstZeroCrossingSeconds: null, firstMinimumSeconds: null, integralTimeSeconds: null }
+    : {
+        available: false,
+        ...(spectralReason ? { reason: spectralReason } : {}),
+        lagSeconds: [], values: [], firstZeroCrossingSeconds: null, firstMinimumSeconds: null, integralTimeSeconds: null,
+      };
   if (!spectralAvailable && autocorr.reason) findings.push(`Autocorrelation unavailable: ${autocorr.reason}`);
 
   let strouhal: WakeStatistics["strouhal"];
@@ -427,6 +541,16 @@ export function assessWakeStatistics(rawSamples: unknown, options: WakeOptions =
     ],
     findings,
   };
+}
+
+export function assessWakeStatistics(rawSamples: unknown, options: WakeOptions = {}): WakeStatistics {
+  return analyzeWakeStatistics(rawSamples, options, (times, values, blockCount, lagLimit) =>
+    wakeKernelWasm(times, values, blockCount, lagLimit) ?? wakeKernelTs(times, values, blockCount, lagLimit));
+}
+
+/** Oracle/fallback path using only the TypeScript numeric kernel. */
+export function assessWakeStatisticsTs(rawSamples: unknown, options: WakeOptions = {}): WakeStatistics {
+  return analyzeWakeStatistics(rawSamples, options, wakeKernelTs);
 }
 
 export function wakeStatisticsTool(): AppTool {

@@ -15,6 +15,7 @@
  * Nothing is solved or written.
  */
 import type { AppTool } from "../chat/appTools";
+import { interfaceOverlapKernel } from "./kkssCore";
 
 type Vec3 = [number, number, number];
 type Vec2 = [number, number];
@@ -348,6 +349,79 @@ function facetOverlapArea(source: ParsedFacet, target: ParsedFacet, basis: { e1:
   return area;
 }
 
+export interface InterfaceOverlapResult {
+  overlapArea: number;
+  sourceFacetOverlap: number[];
+  targetFacetOverlap: number[];
+}
+
+type InterfaceTriangles = ReadonlyArray<ReadonlyArray<[Vec3, Vec3, Vec3]>>;
+
+/** TypeScript oracle/fallback for the interface overlap sweep. */
+export function interfaceOverlapTs(
+  sourceTriangles: InterfaceTriangles,
+  targetTriangles: InterfaceTriangles,
+  basis: { e1: Vec3; e2: Vec3; origin: Vec3 },
+): InterfaceOverlapResult {
+  const sourceFacetOverlap = new Array<number>(sourceTriangles.length).fill(0);
+  const targetFacetOverlap = new Array<number>(targetTriangles.length).fill(0);
+  let overlapArea = 0;
+  for (let f = 0; f < sourceTriangles.length; f++) {
+    let facetTotal = 0;
+    for (let g = 0; g < targetTriangles.length; g++) {
+      let area = 0;
+      for (const st of sourceTriangles[f]) for (const tt of targetTriangles[g]) area += triangleIntersectionArea(st, tt, basis);
+      facetTotal += area;
+      targetFacetOverlap[g] += area;
+      overlapArea += area;
+    }
+    sourceFacetOverlap[f] = facetTotal;
+  }
+  return { overlapArea, sourceFacetOverlap, targetFacetOverlap };
+}
+
+function interfaceOverlapWasm(
+  sourceTriangles: InterfaceTriangles,
+  targetTriangles: InterfaceTriangles,
+  basis: { e1: Vec3; e2: Vec3; origin: Vec3 },
+): InterfaceOverlapResult | undefined {
+  const ns = sourceTriangles.length, nt = targetTriangles.length;
+  const sourceCounts = sourceTriangles.map(triangles => triangles.length);
+  const targetCounts = targetTriangles.map(triangles => triangles.length);
+  const nst = sourceCounts.reduce((sum, count) => sum + count, 0);
+  const ntt = targetCounts.reduce((sum, count) => sum + count, 0);
+  const input = new Float64Array(9 + (ns + 1) + (nt + 1) + (nst + ntt) * 9);
+  let offset = 0;
+  input.set([...basis.e1, ...basis.e2, ...basis.origin], offset); offset += 9;
+  let running = 0;
+  input[offset++] = 0;
+  for (const count of sourceCounts) { running += count; input[offset++] = running; }
+  running = 0;
+  input[offset++] = 0;
+  for (const count of targetCounts) { running += count; input[offset++] = running; }
+  for (const triangles of sourceTriangles) for (const triangle of triangles) for (const point of triangle) {
+    input[offset++] = point[0]; input[offset++] = point[1]; input[offset++] = point[2];
+  }
+  for (const triangles of targetTriangles) for (const triangle of triangles) for (const point of triangle) {
+    input[offset++] = point[0]; input[offset++] = point[1]; input[offset++] = point[2];
+  }
+  const out = interfaceOverlapKernel(input, ns, nt, nst, ntt);
+  if (!out || out.length !== 1 + ns + nt) return undefined;
+  return {
+    overlapArea: out[0],
+    sourceFacetOverlap: Array.from(out.subarray(1, 1 + ns)),
+    targetFacetOverlap: Array.from(out.subarray(1 + ns, 1 + ns + nt)),
+  };
+}
+
+export function interfaceOverlap(
+  sourceTriangles: InterfaceTriangles,
+  targetTriangles: InterfaceTriangles,
+  basis: { e1: Vec3; e2: Vec3; origin: Vec3 },
+): InterfaceOverlapResult {
+  return interfaceOverlapWasm(sourceTriangles, targetTriangles, basis) ?? interfaceOverlapTs(sourceTriangles, targetTriangles, basis);
+}
+
 function unavailableVector(reason: string): VectorConservation {
   return {
     available: false, reason, source: null, target: null, residual: null,
@@ -432,19 +506,10 @@ export function verifyNonmatchingInterface(options: NonmatchingInterfaceOptions)
 
   // Coverage by projected triangle intersection in source patch plane.
   const basis = source.localBasis;
-  const sourceOverlap = new Map<string, number>();
-  const targetOverlap = new Map<string, number>();
-  let overlapArea = 0;
-  for (const sourceFacet of source.facets) {
-    let facetOverlap = 0;
-    for (const targetFacet of target.facets) {
-      const area = facetOverlapArea(sourceFacet, targetFacet, basis);
-      facetOverlap += area;
-      targetOverlap.set(targetFacet.id, (targetOverlap.get(targetFacet.id) ?? 0) + area);
-      overlapArea += area;
-    }
-    sourceOverlap.set(sourceFacet.id, facetOverlap);
-  }
+  const coverage = interfaceOverlap(source.facets.map(facet => facet.triangles), target.facets.map(facet => facet.triangles), basis);
+  const sourceOverlap = new Map<string, number>(source.facets.map((facet, index) => [facet.id, coverage.sourceFacetOverlap[index]]));
+  const targetOverlap = new Map<string, number>(target.facets.map((facet, index) => [facet.id, coverage.targetFacetOverlap[index]]));
+  let overlapArea = coverage.overlapArea;
   const sourceArea = source.totalArea, targetArea = target.totalArea;
   overlapArea = Math.min(overlapArea, sourceArea, targetArea);
   const uncoveredSourceArea = Math.max(0, sourceArea - overlapArea);

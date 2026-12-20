@@ -3,12 +3,37 @@
 use serde::Deserialize;
 use std::cell::RefCell;
 
+mod fatigue;
+mod experimental;
+mod field_diff;
+mod geometry;
+mod load_resultants;
+mod mode_tracking;
+mod scalar;
+mod wake;
+
 #[derive(Default)]
 struct Scratch {
     input: Vec<f64>,
     output: Vec<f64>,
 }
 thread_local! { static BUFFERS: RefCell<Scratch> = RefCell::default(); }
+
+/// Shared entry point for numeric kernels: clears output, lends the host's
+/// input buffer and output Vec to `f`, and reports its length (-1 on invalid
+/// input). The host always validates the full payload shape before calling.
+pub(crate) fn run_kernel(
+    f: impl FnOnce(&[f64], &mut Vec<f64>) -> Option<usize>,
+) -> i32 {
+    BUFFERS.with_borrow_mut(|s| {
+        s.output.clear();
+        let Scratch { input, output } = s;
+        match f(input, output) {
+            Some(n) => n as i32,
+            None => -1,
+        }
+    })
+}
 
 #[no_mangle]
 pub extern "C" fn reserve(doubles: usize) -> *mut f64 {

@@ -18,6 +18,7 @@
  * peak rows, plus inline SVG plots. Nothing is solved or written.
  */
 import type { AppTool } from "../chat/appTools";
+import { macMatrixKernel } from "./kkssCore";
 
 export interface ModeInput {
   id?: string;
@@ -644,7 +645,35 @@ function renderResponseSvg(response: HarmonicResponse): string {
     + `<text x="${padLeft}" y="${height - 8}" font-family="sans-serif" font-size="11" fill="#555">frequency [${round(minF)} … ${round(maxF)}] Hz</text></svg>`;
 }
 
-export function analyzeModeTracking(options: ModeTrackingOptions): ModeTrackingReport {
+/** TypeScript oracle/fallback for the mass-weighted MAC matrix. */
+export function macMatrixTs(refShapes: number[][], candShapes: number[][], weights: number[]): number[][] {
+  return refShapes.map(refShape => {
+    const refNorm = weightedInner(refShape, refShape, weights);
+    return candShapes.map(candShape => {
+      const candNorm = weightedInner(candShape, candShape, weights);
+      const dot = weightedInner(refShape, candShape, weights);
+      return Math.min(1, Math.max(0, (dot * dot) / (refNorm * candNorm)));
+    });
+  });
+}
+
+function macMatrixWasm(refShapes: number[][], candShapes: number[][], weights: number[]): number[][] | undefined {
+  const nr = refShapes.length, nc = candShapes.length;
+  const out = macMatrixKernel(weights, refShapes, candShapes);
+  if (!out || out.length !== nr * nc) return undefined;
+  const matrix: number[][] = [];
+  for (let r = 0; r < nr; r++) matrix.push(Array.from(out.subarray(r * nc, (r + 1) * nc)));
+  return matrix;
+}
+
+function macMatrix(refShapes: number[][], candShapes: number[][], weights: number[]): number[][] {
+  return macMatrixWasm(refShapes, candShapes, weights) ?? macMatrixTs(refShapes, candShapes, weights);
+}
+
+function analyzeModeTrackingWith(
+  options: ModeTrackingOptions,
+  matrixFn: (refShapes: number[][], candShapes: number[][], weights: number[]) => number[][],
+): ModeTrackingReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Mode tracking arguments must be an object.");
   const matchThreshold = options.matchThreshold === undefined ? 0.8 : options.matchThreshold;
   const ambiguityMargin = options.ambiguityMargin === undefined ? 0.05 : options.ambiguityMargin;
@@ -789,12 +818,11 @@ export function analyzeModeTracking(options: ModeTrackingOptions): ModeTrackingR
 
   const refSingletons = reference.map((mode, index) => ({ mode, index })).filter(entry => !usedRef.has(entry.index));
   const candSingletons = candidate.map((mode, index) => ({ mode, index })).filter(entry => !usedCand.has(entry.index));
-  const macMatrix: number[][] = refSingletons.map(refEntry => candSingletons.map(candEntry => {
-    const refNorm = weightedInner(refEntry.mode.shape, refEntry.mode.shape, weights);
-    const candNorm = weightedInner(candEntry.mode.shape, candEntry.mode.shape, weights);
-    const dot = weightedInner(refEntry.mode.shape, candEntry.mode.shape, weights);
-    return Math.min(1, Math.max(0, (dot * dot) / (refNorm * candNorm)));
-  }));
+  const macMatrix: number[][] = matrixFn(
+    refSingletons.map(entry => entry.mode.shape),
+    candSingletons.map(entry => entry.mode.shape),
+    weights,
+  );
   const pairCandidates: Array<{ refPos: number; candPos: number; mac: number }> = [];
   for (let refPos = 0; refPos < refSingletons.length; refPos++) {
     for (let candPos = 0; candPos < candSingletons.length; candPos++) {
@@ -946,6 +974,15 @@ export function analyzeModeTracking(options: ModeTrackingOptions): ModeTrackingR
       "Harmonic response magnitudes are linear steady-state receptances at the supplied frequencies; logarithmic peaks between samples, nonlinear damping, transient response and phase unwrapping through null resonance rows are not interpolated or extrapolated.",
     ],
   };
+}
+
+export function analyzeModeTracking(options: ModeTrackingOptions): ModeTrackingReport {
+  return analyzeModeTrackingWith(options, macMatrix);
+}
+
+/** Oracle/fallback path using only the TypeScript numeric core. */
+export function analyzeModeTrackingTs(options: ModeTrackingOptions): ModeTrackingReport {
+  return analyzeModeTrackingWith(options, macMatrixTs);
 }
 
 export function modeTrackingTool(): AppTool {

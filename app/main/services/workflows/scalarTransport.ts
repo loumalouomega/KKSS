@@ -15,6 +15,7 @@
  * resampled or written.
  */
 import type { AppTool } from "../chat/appTools";
+import { scalarProfileKernel } from "./kkssCore";
 
 export interface ScalarProfileInput {
   time: number;
@@ -194,7 +195,6 @@ const parseValues = (raw: unknown, count: number, name: string): number[] => {
   }
   return raw as number[];
 };
-const massOf = (values: number[], dx: number): number => dx * values.reduce((sum, value) => sum + value, 0);
 const wrapSigned = (delta: number, length: number): number => {
   let remainder = ((delta % length) + length) % length;
   if (remainder > length / 2) remainder -= length;
@@ -202,59 +202,113 @@ const wrapSigned = (delta: number, length: number): number => {
 };
 const close = (a: number, b: number, tolerance: number): boolean => Math.abs(a - b) <= tolerance * Math.max(1, Math.abs(a), Math.abs(b));
 
-function circularCentroid(values: number[], length: number): { value: number | null; reason?: string } {
+export interface ScalarProfileMetrics {
+  sum: number;
+  min: number;
+  max: number;
+  peakIndex: number;
+  centroidReal: number;
+  centroidImag: number;
+  centroidAbsSum: number;
+  leftLowDistance: number | null;
+  leftHighDistance: number | null;
+  rightHighDistance: number | null;
+  rightLowDistance: number | null;
+  failedCrossing: number;
+}
+
+/** TypeScript oracle/fallback for the scalar-profile numeric kernel. */
+export function scalarProfileMetricsTs(values: readonly number[], dx: number, domainLength: number, lowFraction: number, highFraction: number): ScalarProfileMetrics {
   const n = values.length;
+  let sum = 0, min = values[0], max = values[0], peakIndex = 0;
   let real = 0, imag = 0, sumAbs = 0;
   for (let j = 0; j < n; j++) {
-    const angle = (2 * Math.PI * j) / n;
     const value = values[j];
+    sum += value;
+    if (value < min) min = value;
+    if (value > max) { max = value; peakIndex = j; }
+    const angle = (2 * Math.PI * j) / n;
     real += value * Math.cos(angle);
     imag += value * Math.sin(angle);
     sumAbs += Math.abs(value);
   }
-  if (!(sumAbs > 0)) return { value: null, reason: "Profile is identically zero; circular centroid is undefined." };
-  if (Math.hypot(real, imag) <= 1e-12 * sumAbs) {
+  const findCrossing = (direction: 1 | -1, level: number): number | null => {
+    let previous = max;
+    for (let step = 1; step < n; step++) {
+      const index = ((peakIndex + direction * step) % n + n) % n;
+      const value = values[index];
+      if (previous >= level && value < level) {
+        const fraction = (previous - level) / (previous - value);
+        return ((step - 1) + fraction) * dx;
+      }
+      previous = value;
+    }
+    return null;
+  };
+  let leftLowDistance: number | null = null;
+  let leftHighDistance: number | null = null;
+  let rightHighDistance: number | null = null;
+  let rightLowDistance: number | null = null;
+  let failedCrossing = 0;
+  if (max > 0) {
+    leftLowDistance = findCrossing(-1, lowFraction * max);
+    leftHighDistance = findCrossing(-1, highFraction * max);
+    rightHighDistance = findCrossing(1, highFraction * max);
+    rightLowDistance = findCrossing(1, lowFraction * max);
+    const crossings = [leftLowDistance, leftHighDistance, rightHighDistance, rightLowDistance];
+    const missing = crossings.findIndex(crossing => crossing === null);
+    if (missing >= 0) failedCrossing = missing + 1;
+  }
+  void domainLength;
+  return {
+    sum, min, max, peakIndex, centroidReal: real, centroidImag: imag, centroidAbsSum: sumAbs,
+    leftLowDistance, leftHighDistance, rightHighDistance, rightLowDistance, failedCrossing,
+  };
+}
+
+function scalarProfileMetricsWasm(values: readonly number[], dx: number, domainLength: number, lowFraction: number, highFraction: number): ScalarProfileMetrics | undefined {
+  const out = scalarProfileKernel(values, dx, domainLength, lowFraction, highFraction);
+  if (!out || out.length !== 12) return undefined;
+  const nullable = (value: number): number | null => Number.isNaN(value) ? null : value;
+  return {
+    sum: out[0], min: out[1], max: out[2], peakIndex: out[3],
+    centroidReal: out[4], centroidImag: out[5], centroidAbsSum: out[6],
+    leftLowDistance: nullable(out[7]), leftHighDistance: nullable(out[8]),
+    rightHighDistance: nullable(out[9]), rightLowDistance: nullable(out[10]),
+    failedCrossing: out[11],
+  };
+}
+
+function circularCentroidFromMetrics(metrics: ScalarProfileMetrics, length: number): { value: number | null; reason?: string } {
+  if (!(metrics.centroidAbsSum > 0)) return { value: null, reason: "Profile is identically zero; circular centroid is undefined." };
+  if (Math.hypot(metrics.centroidReal, metrics.centroidImag) <= 1e-12 * metrics.centroidAbsSum) {
     return { value: null, reason: "Profile has no single circular first moment (cancellation); circular centroid is undefined." };
   }
-  let angle = Math.atan2(imag, real);
+  let angle = Math.atan2(metrics.centroidImag, metrics.centroidReal);
   if (angle < 0) angle += 2 * Math.PI;
   return { value: (angle / (2 * Math.PI)) * length };
 }
 
-function frontWidth(values: number[], dx: number, lowFraction: number, highFraction: number): FrontWidthResult {
-  const n = values.length;
-  const peakValue = Math.max(...values);
-  const peakIndex = values.indexOf(peakValue);
+function frontWidthFromMetrics(metrics: ScalarProfileMetrics, dx: number, lowFraction: number, highFraction: number): FrontWidthResult {
+  const peakValue = metrics.max;
+  const peakIndex = metrics.peakIndex;
   const unavailable = (reason: string): FrontWidthResult => ({
     available: false, reason, lowFraction, highFraction,
     peakIndex: null, peakValue: null, leftWidth: null, rightWidth: null, meanFrontWidth: null,
     pulseWidthAtLow: null, pulseWidthAtHigh: null, crossings: null,
   });
   if (!(peakValue > 0)) return unavailable("Peak value is not positive; front widths relative to the peak are undefined.");
-
-  const findCrossing = (direction: 1 | -1, level: number): { distance?: number; reason?: string } => {
-    let previous = peakValue;
-    for (let step = 1; step < n; step++) {
-      const index = ((peakIndex + direction * step) % n + n) % n;
-      const value = values[index];
-      if (previous >= level && value < level) {
-        const fraction = (previous - level) / (previous - value);
-        return { distance: ((step - 1) + fraction) * dx };
-      }
-      previous = value;
-    }
-    return { reason: `Profile never falls below ${round(level)} (${round((level / peakValue) * 100)}% of peak) on the ${direction < 0 ? "left" : "right"} side of its peak.` };
-  };
-  const leftLow = findCrossing(-1, lowFraction * peakValue);
-  const leftHigh = findCrossing(-1, highFraction * peakValue);
-  const rightHigh = findCrossing(1, highFraction * peakValue);
-  const rightLow = findCrossing(1, lowFraction * peakValue);
-  const failed = [leftLow, leftHigh, rightHigh, rightLow].find(crossing => crossing.distance === undefined);
-  if (failed || leftLow.distance === undefined || leftHigh.distance === undefined || rightHigh.distance === undefined || rightLow.distance === undefined) {
-    return { ...unavailable(failed?.reason ?? "Front crossings are unavailable."), peakIndex, peakValue: round(peakValue) };
+  const crossings = [metrics.leftLowDistance, metrics.leftHighDistance, metrics.rightHighDistance, metrics.rightLowDistance];
+  if (metrics.failedCrossing !== 0 || crossings.some(distance => distance === null)) {
+    const index = metrics.failedCrossing > 0 ? metrics.failedCrossing - 1 : crossings.findIndex(distance => distance === null);
+    const level = ((index === 0 || index === 3) ? lowFraction : highFraction) * peakValue;
+    const direction = index <= 1 ? "left" : "right";
+    const reason = `Profile never falls below ${round(level)} (${round((level / peakValue) * 100)}% of peak) on the ${direction} side of its peak.`;
+    return { ...unavailable(reason), peakIndex, peakValue: round(peakValue) };
   }
-  const leftWidth = Math.max(0, leftLow.distance - leftHigh.distance);
-  const rightWidth = Math.max(0, rightLow.distance - rightHigh.distance);
+  const [leftLow, leftHigh, rightHigh, rightLow] = crossings as [number, number, number, number];
+  const leftWidth = Math.max(0, leftLow - leftHigh);
+  const rightWidth = Math.max(0, rightLow - rightHigh);
   return {
     available: true,
     lowFraction, highFraction,
@@ -262,17 +316,17 @@ function frontWidth(values: number[], dx: number, lowFraction: number, highFract
     leftWidth: round(leftWidth),
     rightWidth: round(rightWidth),
     meanFrontWidth: round((leftWidth + rightWidth) / 2),
-    pulseWidthAtLow: round(leftLow.distance + rightLow.distance),
-    pulseWidthAtHigh: round(leftHigh.distance + rightHigh.distance),
+    pulseWidthAtLow: round(leftLow + rightLow),
+    pulseWidthAtHigh: round(leftHigh + rightHigh),
     crossings: {
-      leftLow: round(leftLow.distance), leftHigh: round(leftHigh.distance),
-      rightHigh: round(rightHigh.distance), rightLow: round(rightLow.distance),
+      leftLow: round(leftLow), leftHigh: round(leftHigh),
+      rightHigh: round(rightHigh), rightLow: round(rightLow),
     },
   };
 }
 
 function evaluateProfile(
-  values: number[],
+  metrics: ScalarProfileMetrics,
   time: number,
   courant: number,
   dx: number,
@@ -296,7 +350,7 @@ function evaluateProfile(
   }
 ): ProfileAnalysis {
   const findings: string[] = [];
-  const retainedMass = massOf(values, dx);
+  const retainedMass = dx * metrics.sum;
   if (!Number.isFinite(retainedMass)) throw new Error(`Profile mass at time ${time} is not finite.`);
   const expectedMass = initial.mass + options.injected - options.discharged;
   const massError = retainedMass - expectedMass;
@@ -314,15 +368,15 @@ function evaluateProfile(
     withinTolerance = Math.abs(relativeDriftPercent) <= options.massTolerancePercent;
   }
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = metrics.min;
+  const max = metrics.max;
   const overshoot = Math.max(0, max - options.allowedMax);
   const undershoot = Math.max(0, options.allowedMin - min);
   const boundsViolated = overshoot > 1e-15 || undershoot > 1e-15;
   if (overshoot > 1e-15) findings.push(`At time ${time}, profile exceeds the upper bound ${options.allowedMax} by ${round(overshoot)}.`);
   if (undershoot > 1e-15) findings.push(`At time ${time}, profile falls below the lower bound ${options.allowedMin} by ${round(undershoot)}.`);
 
-  const centroid = circularCentroid(values, options.domainLength);
+  const centroid = circularCentroidFromMetrics(metrics, options.domainLength);
   let phase: PhaseResult;
   if (initial.centroid === null || initial.centroidReason) {
     phase = {
@@ -352,7 +406,7 @@ function evaluateProfile(
     }
   }
 
-  const peak = Math.max(...values);
+  const peak = metrics.max;
   let amplitude: AmplitudeResult;
   if (!(initial.peak > 0)) {
     amplitude = { initialPeak: round(initial.peak), peak: round(peak), retention: null, loss: null, reason: "Initial profile peak is not positive; amplitude retention is undefined." };
@@ -361,7 +415,7 @@ function evaluateProfile(
     amplitude = { initialPeak: round(initial.peak), peak: round(peak), retention: round(retention), loss: round(1 - retention) };
   }
 
-  const front = frontWidth(values, dx, options.lowFraction, options.highFraction);
+  const front = frontWidthFromMetrics(metrics, dx, options.lowFraction, options.highFraction);
 
   if (relativeDriftPercent === null) {
     if (!withinTolerance) findings.push(`At time ${time}, absolute mass error ${round(massError)} exceeds the near-zero absolute threshold ${round(nearZeroThreshold)} (relative drift is undefined).`);
@@ -439,7 +493,10 @@ function parseRuns(raw: unknown, gridPoints: number): ScalarTransportRunInput[] 
   });
 }
 
-export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarTransportReport {
+function analyzeScalarTransportWith(
+  options: ScalarTransportOptions,
+  metricsFor: (values: readonly number[], dx: number, domainLength: number, lowFraction: number, highFraction: number) => ScalarProfileMetrics,
+): ScalarTransportReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Scalar transport arguments must be an object.");
   if (!finite(options.domainLength) || !(options.domainLength > 0)) throw new Error("domainLength must be a positive finite number.");
   if (!finite(options.velocity)) throw new Error("velocity must be a finite number.");
@@ -456,8 +513,8 @@ export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarT
   if (!finite(courantTolerance) || courantTolerance < 0) throw new Error("courantTolerance must be a non-negative finite number.");
   if (!finite(massTolerancePercent) || massTolerancePercent < 0) throw new Error("massTolerancePercent must be a non-negative finite number.");
 
-  let allowedMin = Math.min(...initialProfile);
-  let allowedMax = Math.max(...initialProfile);
+  let allowedMin = initialProfile[0], allowedMax = initialProfile[0];
+  for (const value of initialProfile) { if (value < allowedMin) allowedMin = value; if (value > allowedMax) allowedMax = value; }
   if (options.bounds !== undefined) {
     if (!options.bounds || typeof options.bounds !== "object" || Array.isArray(options.bounds)) throw new Error("bounds must be an object when given.");
     if (options.bounds.min !== undefined) {
@@ -477,10 +534,11 @@ export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarT
   if (!finite(highFraction) || !(highFraction > lowFraction && highFraction < 1)) throw new Error("thresholds.highFraction must be between lowFraction and 1.");
 
   const runsInput = parseRuns(options.runs, points);
-  const initialMass = massOf(initialProfile, dx);
+  const initialMetrics = metricsFor(initialProfile, dx, options.domainLength, lowFraction, highFraction);
+  const initialMass = dx * initialMetrics.sum;
   if (!Number.isFinite(initialMass)) throw new Error("initialProfile mass is not finite.");
-  const initialPeak = Math.max(...initialProfile);
-  const initialCentroid = circularCentroid(initialProfile, options.domainLength);
+  const initialPeak = initialMetrics.max;
+  const initialCentroid = circularCentroidFromMetrics(initialMetrics, options.domainLength);
   const initialInfo = {
     profile: initialProfile, mass: initialMass, peak: initialPeak,
     centroid: initialCentroid.value, ...(initialCentroid.reason ? { centroidReason: initialCentroid.reason } : {}),
@@ -491,7 +549,8 @@ export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarT
     const courant = (Math.abs(options.velocity) * run.timeStep) / dx;
     const runFindings: string[] = [];
     const profiles = run.profiles.map(profile => {
-      const analysis = evaluateProfile(profile.values, profile.time, courant, dx, initialInfo, {
+      const metrics = metricsFor(profile.values, dx, options.domainLength, lowFraction, highFraction);
+      const analysis = evaluateProfile(metrics, profile.time, courant, dx, initialInfo, {
         domainLength: options.domainLength,
         velocity: options.velocity,
         allowedMin, allowedMax,
@@ -580,7 +639,7 @@ export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarT
     velocity: options.velocity,
     initial: {
       mass: round(initialMass),
-      min: round(Math.min(...initialProfile)),
+      min: round(initialMetrics.min),
       max: round(initialPeak),
       peak: round(initialPeak),
       centroid: initialCentroid.value === null ? null : round(initialCentroid.value),
@@ -611,6 +670,18 @@ export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarT
       "A single run can still report mass drift, bounds violations, phase and front widths, but no discretization comparison is produced without another run at the same physical time and Courant number.",
     ],
   };
+}
+
+
+export function analyzeScalarTransport(options: ScalarTransportOptions): ScalarTransportReport {
+  return analyzeScalarTransportWith(options, (values, dx, domainLength, lowFraction, highFraction) =>
+    scalarProfileMetricsWasm(values, dx, domainLength, lowFraction, highFraction)
+    ?? scalarProfileMetricsTs(values, dx, domainLength, lowFraction, highFraction));
+}
+
+/** Oracle/fallback path using only the TypeScript numeric kernel. */
+export function analyzeScalarTransportTs(options: ScalarTransportOptions): ScalarTransportReport {
+  return analyzeScalarTransportWith(options, scalarProfileMetricsTs);
 }
 
 export function scalarTransportTool(): AppTool {

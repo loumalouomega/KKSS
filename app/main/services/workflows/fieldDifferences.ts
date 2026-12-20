@@ -14,6 +14,7 @@
  * overlap and unmapped samples remain separately visible. Nothing is written.
  */
 import type { AppTool } from "../chat/appTools";
+import { fieldDifferencesKernel } from "./kkssCore";
 
 type Vec2 = [number, number];
 export interface FieldElementInput {
@@ -371,19 +372,44 @@ function samplePoint(element: ParsedElement, weights: [number, number, number]):
   ];
 }
 
-function directionStats(
+interface FieldDirectionCore {
+  mappedSamples: number;
+  unmappedSamples: number;
+  mappedWeight: number;
+  unmappedWeight: number;
+  sumWDiff: number;
+  sumWAbs: number;
+  sumWDiff2: number;
+  sumWInterp2: number;
+  maxAbs: number;
+  interpMax: number;
+  fromInterpSum2: number;
+  fromInterpWeight: number;
+  toInterpSum2: number;
+  toInterpWeight: number;
+  maxInfo: { point: Vec2; valueFrom: number; valueTo: number; difference: number } | null;
+  unmappedExamples: Array<{ point: Vec2; fromElement: number }>;
+}
+
+interface FieldDifferenceCore {
+  overlapArea: number;
+  aToB: FieldDirectionCore;
+  bToA: FieldDirectionCore;
+}
+
+function directionCoreTs(
   from: ParsedRun, fromValues: number[], to: ParsedRun, toValues: number[],
-  direction: "A->B" | "B->A",
-): { stats: DirectionStats; sumWDiff: number; sumWAbs: number; sumWDiff2: number; sumWInterp2: number; maxAbs: number; maxInfo: { point: Vec2; valueFrom: number; valueTo: number; difference: number } | null; unmappedExamples: Array<{ point: Vec2; region: string | null }>; interpMax: number; fromInterpSum2: number; fromInterpWeight: number; toInterpSum2: number; toInterpWeight: number } {
+): FieldDirectionCore {
   let mappedSamples = 0, unmappedSamples = 0;
   let mappedWeight = 0, unmappedWeight = 0;
   let sumWDiff = 0, sumWAbs = 0, sumWDiff2 = 0, sumWInterp2 = 0;
   let maxAbs = -1;
-  let maxInfo: { point: Vec2; valueFrom: number; valueTo: number; difference: number } | null = null;
-  const unmappedExamples: Array<{ point: Vec2; region: string | null }> = [];
+  let maxInfo: FieldDirectionCore["maxInfo"] = null;
+  const unmappedExamples: FieldDirectionCore["unmappedExamples"] = [];
   let interpMax = 0;
   let fromInterpSum2 = 0, fromInterpWeight = 0, toInterpSum2 = 0, toInterpWeight = 0;
-  for (const element of from.elements) {
+  for (let fromIndex = 0; fromIndex < from.elements.length; fromIndex++) {
+    const element = from.elements[fromIndex];
     for (let sampleIndex = 0; sampleIndex < SAMPLE_WEIGHTS.length; sampleIndex++) {
       const weights = SAMPLE_WEIGHTS[sampleIndex];
       const point = samplePoint(element, weights);
@@ -393,7 +419,7 @@ function directionStats(
       if (!located) {
         unmappedSamples++;
         unmappedWeight += sampleWeight;
-        if (unmappedExamples.length < 10) unmappedExamples.push({ point: round2(point), region: element.region });
+        if (unmappedExamples.length < 10) unmappedExamples.push({ point, fromElement: fromIndex });
         continue;
       }
       const toValue = located.value;
@@ -406,7 +432,7 @@ function directionStats(
       sumWDiff2 += sampleWeight * difference * difference;
       if (absDiff > maxAbs) {
         maxAbs = absDiff;
-        maxInfo = { point: round2(point), valueFrom: round(fromValue), valueTo: round(toValue), difference: round(difference) };
+        maxInfo = { point, valueFrom: fromValue, valueTo: toValue, difference };
       }
       const toElement = to.elements[located.elementIndex];
       const eFrom = element.gradientJumpEstimate;
@@ -420,19 +446,119 @@ function directionStats(
       toInterpWeight += sampleWeight;
     }
   }
-  const stats: DirectionStats = {
-    direction, samplesTotal: mappedSamples + unmappedSamples, mappedSamples, unmappedSamples,
-    mappedWeight: round(mappedWeight), unmappedWeight: round(unmappedWeight),
-    rmsDifference: mappedWeight > 0 ? round(Math.sqrt(sumWDiff2 / mappedWeight)) : null,
-    meanAbsoluteDifference: mappedWeight > 0 ? round(sumWAbs / mappedWeight) : null,
-    maxAbsoluteDifference: mappedSamples > 0 ? round(maxAbs) : null,
-    interpolationErrorRms: mappedWeight > 0 ? round(Math.sqrt(sumWInterp2 / mappedWeight)) : null,
-    interpolationErrorMax: mappedSamples > 0 ? round(interpMax) : null,
+  return {
+    mappedSamples, unmappedSamples, mappedWeight, unmappedWeight,
+    sumWDiff, sumWAbs, sumWDiff2, sumWInterp2, maxAbs, interpMax,
+    fromInterpSum2, fromInterpWeight, toInterpSum2, toInterpWeight, maxInfo, unmappedExamples,
   };
-  return { stats, sumWDiff, sumWAbs, sumWDiff2, sumWInterp2, maxAbs, maxInfo, unmappedExamples, interpMax, fromInterpSum2, fromInterpWeight, toInterpSum2, toInterpWeight };
 }
 
-export function compareFieldDifferences(options: FieldDifferencesOptions): FieldDifferencesReport {
+function fieldDifferenceCoreTs(
+  runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number,
+): FieldDifferenceCore {
+  let overlapArea = 0;
+  for (const elementA of runA.elements) {
+    for (const elementB of runB.elements) {
+      if (!boundingBoxesOverlap(elementA.vertices, elementB.vertices, bboxTolerance)) continue;
+      const area = triangleIntersectionArea(elementA.vertices, elementB.vertices);
+      if (area <= 0) continue;
+      overlapArea += area;
+    }
+  }
+  return {
+    overlapArea,
+    aToB: directionCoreTs(runA, valuesA, runB, valuesB),
+    bToA: directionCoreTs(runB, valuesB, runA, valuesA),
+  };
+}
+
+function decodeDirectionCore(out: Float64Array, offset: number): FieldDirectionCore | undefined {
+  if (offset + 51 > out.length) return undefined;
+  const hasMax = out[offset + 14] !== 0;
+  const exampleCount = out[offset + 20];
+  if (!Number.isInteger(exampleCount) || exampleCount < 0 || exampleCount > 10) return undefined;
+  const unmappedExamples: FieldDirectionCore["unmappedExamples"] = [];
+  for (let i = 0; i < exampleCount; i++) {
+    const base = offset + 21 + i * 3;
+    unmappedExamples.push({ point: [out[base], out[base + 1]], fromElement: out[base + 2] });
+  }
+  return {
+    mappedSamples: out[offset], unmappedSamples: out[offset + 1],
+    mappedWeight: out[offset + 2], unmappedWeight: out[offset + 3],
+    sumWDiff: out[offset + 4], sumWAbs: out[offset + 5], sumWDiff2: out[offset + 6], sumWInterp2: out[offset + 7],
+    maxAbs: out[offset + 8], interpMax: out[offset + 9],
+    fromInterpSum2: out[offset + 10], fromInterpWeight: out[offset + 11],
+    toInterpSum2: out[offset + 12], toInterpWeight: out[offset + 13],
+    maxInfo: hasMax ? {
+      point: [out[offset + 15], out[offset + 16]],
+      valueFrom: out[offset + 17], valueTo: out[offset + 18], difference: out[offset + 19],
+    } : null,
+    unmappedExamples,
+  };
+}
+
+function fieldDifferenceCoreWasm(
+  runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number,
+): FieldDifferenceCore | undefined {
+  const na = runA.coordinates.length, nb = runB.coordinates.length;
+  const ea = runA.elements.length, eb = runB.elements.length;
+  if (valuesA.length !== na || valuesB.length !== nb) return undefined;
+  const input = new Float64Array(na * 3 + ea * 5 + nb * 3 + eb * 5);
+  let offset = 0;
+  // Layout matches the kernel: coords, values, ids, areas, jumps per run.
+  for (const node of runA.coordinates) { input[offset++] = node[0]; input[offset++] = node[1]; }
+  for (const value of valuesA) input[offset++] = value;
+  for (const element of runA.elements) { input[offset++] = element.nodeIds[0]; input[offset++] = element.nodeIds[1]; input[offset++] = element.nodeIds[2]; }
+  for (const element of runA.elements) input[offset++] = element.area;
+  for (const element of runA.elements) input[offset++] = element.gradientJumpEstimate;
+  for (const node of runB.coordinates) { input[offset++] = node[0]; input[offset++] = node[1]; }
+  for (const value of valuesB) input[offset++] = value;
+  for (const element of runB.elements) { input[offset++] = element.nodeIds[0]; input[offset++] = element.nodeIds[1]; input[offset++] = element.nodeIds[2]; }
+  for (const element of runB.elements) input[offset++] = element.area;
+  for (const element of runB.elements) input[offset++] = element.gradientJumpEstimate;
+  const out = fieldDifferencesKernel(input, na, nb, ea, eb, bboxTolerance);
+  if (!out || out.length !== 103) return undefined;
+  const aToB = decodeDirectionCore(out, 1);
+  const bToA = decodeDirectionCore(out, 52);
+  if (!aToB || !bToA) return undefined;
+  for (const example of aToB.unmappedExamples) if (example.fromElement >= ea) return undefined;
+  for (const example of bToA.unmappedExamples) if (example.fromElement >= eb) return undefined;
+  return { overlapArea: out[0], aToB, bToA };
+}
+
+function fieldDifferenceCoreDispatch(
+  runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number,
+): FieldDifferenceCore {
+  return fieldDifferenceCoreWasm(runA, valuesA, runB, valuesB, bboxTolerance)
+    ?? fieldDifferenceCoreTs(runA, valuesA, runB, valuesB, bboxTolerance);
+}
+
+function directionStatsFromCore(direction: "A->B" | "B->A", core: FieldDirectionCore): DirectionStats {
+  return {
+    direction, samplesTotal: core.mappedSamples + core.unmappedSamples,
+    mappedSamples: core.mappedSamples, unmappedSamples: core.unmappedSamples,
+    mappedWeight: round(core.mappedWeight), unmappedWeight: round(core.unmappedWeight),
+    rmsDifference: core.mappedWeight > 0 ? round(Math.sqrt(core.sumWDiff2 / core.mappedWeight)) : null,
+    meanAbsoluteDifference: core.mappedWeight > 0 ? round(core.sumWAbs / core.mappedWeight) : null,
+    maxAbsoluteDifference: core.mappedSamples > 0 ? round(core.maxAbs) : null,
+    interpolationErrorRms: core.mappedWeight > 0 ? round(Math.sqrt(core.sumWInterp2 / core.mappedWeight)) : null,
+    interpolationErrorMax: core.mappedSamples > 0 ? round(core.interpMax) : null,
+  };
+}
+
+function roundedMaxInfo(core: FieldDirectionCore): { point: Vec2; valueFrom: number; valueTo: number; difference: number } | null {
+  if (!core.maxInfo) return null;
+  return {
+    point: round2(core.maxInfo.point),
+    valueFrom: round(core.maxInfo.valueFrom), valueTo: round(core.maxInfo.valueTo),
+    difference: round(core.maxInfo.difference),
+  };
+}
+
+function compareFieldDifferencesWith(
+  options: FieldDifferencesOptions,
+  coreFn: (runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number) => FieldDifferenceCore,
+): FieldDifferencesReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Field-difference arguments must be an object.");
   const frame = options.frame === undefined ? "reference" : options.frame;
   if (frame !== "reference" && frame !== "deformed") throw new Error("frame must be reference or deformed.");
@@ -468,47 +594,38 @@ export function compareFieldDifferences(options: FieldDifferencesOptions): Field
   const valuesA = options.runA.field.values;
   const valuesB = options.runB.field.values;
 
-  // Geometric overlap by triangle clipping.
-  const elementOverlapA = new Map<number, number>();
-  const elementOverlapB = new Map<number, number>();
-  let overlapArea = 0;
+  // Geometric overlap by triangle clipping and both interior-sample sweeps.
   const areaScale = Math.max(1, runA.totalArea, runB.totalArea);
   const bboxTolerance = 1e-9 * Math.sqrt(areaScale);
-  for (const elementA of runA.elements) {
-    for (const elementB of runB.elements) {
-      if (!boundingBoxesOverlap(elementA.vertices, elementB.vertices, bboxTolerance)) continue;
-      const area = triangleIntersectionArea(elementA.vertices, elementB.vertices);
-      if (area <= 0) continue;
-      elementOverlapA.set(elementA.index, (elementOverlapA.get(elementA.index) ?? 0) + area);
-      elementOverlapB.set(elementB.index, (elementOverlapB.get(elementB.index) ?? 0) + area);
-      overlapArea += area;
-    }
-  }
-  overlapArea = Math.min(overlapArea, runA.totalArea, runB.totalArea);
+  const core = coreFn(runA, valuesA, runB, valuesB, bboxTolerance);
+  const aCore = core.aToB, bCore = core.bToA;
+  const aStats = directionStatsFromCore("A->B", aCore);
+  const bStats = directionStatsFromCore("B->A", bCore);
+  let overlapArea = Math.min(core.overlapArea, runA.totalArea, runB.totalArea);
   const uncoveredAreaA = Math.max(0, runA.totalArea - overlapArea);
   const uncoveredAreaB = Math.max(0, runB.totalArea - overlapArea);
   const coveredFractionA = runA.totalArea > 0 ? Math.min(1, overlapArea / runA.totalArea) : 0;
   const coveredFractionB = runB.totalArea > 0 ? Math.min(1, overlapArea / runB.totalArea) : 0;
 
-  const aToB = directionStats(runA, valuesA, runB, valuesB, "A->B");
-  const bToA = directionStats(runB, valuesB, runA, valuesA, "B->A");
-  const totalMappedWeight = aToB.stats.mappedWeight + bToA.stats.mappedWeight;
-  const totalUnmappedWeight = aToB.stats.unmappedWeight + bToA.stats.unmappedWeight;
-  const totalMappedSamples = aToB.stats.mappedSamples + bToA.stats.mappedSamples;
-  const totalUnmappedSamples = aToB.stats.unmappedSamples + bToA.stats.unmappedSamples;
+  const totalMappedWeight = aStats.mappedWeight + bStats.mappedWeight;
+  const totalUnmappedWeight = aStats.unmappedWeight + bStats.unmappedWeight;
+  const totalMappedSamples = aStats.mappedSamples + bStats.mappedSamples;
+  const totalUnmappedSamples = aStats.unmappedSamples + bStats.unmappedSamples;
   const totalSamples = totalMappedSamples + totalUnmappedSamples;
-  const combinedSumWDiff2 = aToB.sumWDiff2 + bToA.sumWDiff2;
-  const combinedSumWAbs = aToB.sumWAbs + bToA.sumWAbs;
-  const combinedSumWInterp2 = aToB.sumWInterp2 + bToA.sumWInterp2;
-  const combinedMaxAbs = Math.max(aToB.maxAbs, bToA.maxAbs);
+  const combinedSumWDiff2 = aCore.sumWDiff2 + bCore.sumWDiff2;
+  const combinedSumWAbs = aCore.sumWAbs + bCore.sumWAbs;
+  const combinedSumWInterp2 = aCore.sumWInterp2 + bCore.sumWInterp2;
+  const combinedMaxAbs = Math.max(aCore.maxAbs, bCore.maxAbs);
   const fieldDifferenceAvailable = totalMappedSamples > 0 && totalMappedWeight > 0;
   const fieldDifferenceReason = fieldDifferenceAvailable ? undefined : "No mapped interior sample points exist between the two meshes; overlap is empty.";
   let maxDifferenceAt: FieldDifferencesReport["fieldDifference"]["maxDifferenceAt"] = null;
+  const aMaxInfo = roundedMaxInfo(aCore);
+  const bMaxInfo = roundedMaxInfo(bCore);
   if (fieldDifferenceAvailable) {
-    if (aToB.maxInfo && (bToA.maxInfo === null || aToB.maxAbs >= bToA.maxAbs)) {
-      maxDifferenceAt = { direction: "A->B", point: aToB.maxInfo.point, valueA: aToB.maxInfo.valueFrom, valueB: aToB.maxInfo.valueTo, difference: aToB.maxInfo.difference };
-    } else if (bToA.maxInfo) {
-      maxDifferenceAt = { direction: "B->A", point: bToA.maxInfo.point, valueA: bToA.maxInfo.valueFrom, valueB: bToA.maxInfo.valueTo, difference: bToA.maxInfo.difference };
+    if (aMaxInfo && (bMaxInfo === null || aCore.maxAbs >= bCore.maxAbs)) {
+      maxDifferenceAt = { direction: "A->B", point: aMaxInfo.point, valueA: aMaxInfo.valueFrom, valueB: aMaxInfo.valueTo, difference: aMaxInfo.difference };
+    } else if (bMaxInfo) {
+      maxDifferenceAt = { direction: "B->A", point: bMaxInfo.point, valueA: bMaxInfo.valueFrom, valueB: bMaxInfo.valueTo, difference: bMaxInfo.difference };
     }
   }
   // For B->A direction, valueFrom is runB value and valueTo runA; maxDifferenceAt normalizes valueA/valueB as run order.
@@ -519,7 +636,7 @@ export function compareFieldDifferences(options: FieldDifferencesOptions): Field
     maxDifferenceAt.difference = round(maxDifferenceAt.valueA - maxDifferenceAt.valueB);
   }
   const interpolationEstimateRms = totalMappedWeight > 0 ? round(Math.sqrt(combinedSumWInterp2 / totalMappedWeight)) : null;
-  const interpolationEstimateMax = totalMappedSamples > 0 ? round(Math.max(aToB.interpMax, bToA.interpMax)) : null;
+  const interpolationEstimateMax = totalMappedSamples > 0 ? round(Math.max(aCore.interpMax, bCore.interpMax)) : null;
   const rmsDifference = fieldDifferenceAvailable ? round(Math.sqrt(combinedSumWDiff2 / totalMappedWeight)) : null;
   const meanAbsoluteDifference = fieldDifferenceAvailable ? round(combinedSumWAbs / totalMappedWeight) : null;
   const maxAbsoluteDifference = fieldDifferenceAvailable ? round(combinedMaxAbs) : null;
@@ -548,8 +665,8 @@ export function compareFieldDifferences(options: FieldDifferencesOptions): Field
   findings.push(`Coverage summary: covered A ${round(coveredFractionA)} (${round(runA.totalArea)} area), covered B ${round(coveredFractionB)} (${round(runB.totalArea)} area), overlap ${round(overlapArea)}, unmapped samples ${totalUnmappedSamples}, mapped samples ${totalMappedSamples}.`);
 
   const unmappedExamples = [
-    ...aToB.unmappedExamples.map(item => ({ direction: "A->B" as const, point: item.point, region: item.region })),
-    ...bToA.unmappedExamples.map(item => ({ direction: "B->A" as const, point: item.point, region: item.region })),
+    ...aCore.unmappedExamples.map(item => ({ direction: "A->B" as const, point: round2(item.point), region: runA.elements[item.fromElement]?.region ?? null })),
+    ...bCore.unmappedExamples.map(item => ({ direction: "B->A" as const, point: round2(item.point), region: runB.elements[item.fromElement]?.region ?? null })),
   ].slice(0, 10);
 
   return {
@@ -579,14 +696,14 @@ export function compareFieldDifferences(options: FieldDifferencesOptions): Field
       method: "gradient-jump P1 estimate",
       estimateRms: interpolationEstimateRms, estimateMax: interpolationEstimateMax,
       ...(interpolationEstimateRms === null ? { reason: "No mapped samples are available to estimate interpolation error." } : {}),
-      A: { estimateRms: aToB.stats.interpolationErrorRms, estimateMax: aToB.stats.interpolationErrorMax, mappedSamples: aToB.stats.mappedSamples },
-      B: { estimateRms: bToA.stats.interpolationErrorRms, estimateMax: bToA.stats.interpolationErrorMax, mappedSamples: bToA.stats.mappedSamples },
+      A: { estimateRms: aStats.interpolationErrorRms, estimateMax: aStats.interpolationErrorMax, mappedSamples: aStats.mappedSamples },
+      B: { estimateRms: bStats.interpolationErrorRms, estimateMax: bStats.interpolationErrorMax, mappedSamples: bStats.mappedSamples },
     },
     fieldDifference: {
       available: fieldDifferenceAvailable, ...(fieldDifferenceReason ? { reason: fieldDifferenceReason } : {}),
       mappedSamples: totalMappedSamples,
       rmsDifference, meanAbsoluteDifference, maxAbsoluteDifference, maxDifferenceAt,
-      byDirection: { aToB: aToB.stats, bToA: bToA.stats },
+      byDirection: { aToB: aStats, bToA: bStats },
     },
     coverageSummary: `covered A ${round(coveredFractionA)}, covered B ${round(coveredFractionB)}, overlap ${round(overlapArea)}, mapped samples ${totalMappedSamples}, unmapped samples ${totalUnmappedSamples}, RMS difference ${rmsDifference ?? "null"}, interpolation error estimate ${interpolationEstimateRms ?? "null"}`,
     findings: [...new Set(findings)],
@@ -609,6 +726,15 @@ export function compareFieldDifferences(options: FieldDifferencesOptions): Field
       "No files, project state or result readers are touched; coordinates, times, region labels and field values are caller-supplied and must share consistent units.",
     ],
   };
+}
+
+export function compareFieldDifferences(options: FieldDifferencesOptions): FieldDifferencesReport {
+  return compareFieldDifferencesWith(options, fieldDifferenceCoreDispatch);
+}
+
+/** Oracle/fallback path using only the TypeScript numeric core. */
+export function compareFieldDifferencesTs(options: FieldDifferencesOptions): FieldDifferencesReport {
+  return compareFieldDifferencesWith(options, fieldDifferenceCoreTs);
 }
 
 export function fieldDifferencesTool(): AppTool {
