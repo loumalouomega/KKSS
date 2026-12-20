@@ -6,6 +6,26 @@ import { appendFileSync, cpSync, mkdtempSync, rmSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+function assertClose(actual, expected, path) {
+  if (typeof actual === 'number' && typeof expected === 'number') {
+    if (Object.is(actual, expected) || (Number.isNaN(actual) && Number.isNaN(expected))) return;
+    const scale = Math.max(1, Math.abs(actual), Math.abs(expected));
+    assert.ok(Math.abs(actual - expected) <= 1e-8 * scale, `${path}: ${actual} vs ${expected}`);
+    return;
+  }
+  if (Array.isArray(actual) && Array.isArray(expected)) {
+    assert.equal(actual.length, expected.length, `${path}.length`);
+    actual.forEach((item, index) => assertClose(item, expected[index], `${path}[${index}]`));
+    return;
+  }
+  if (actual && expected && typeof actual === 'object' && typeof expected === 'object') {
+    assert.deepEqual(Object.keys(actual).sort(), Object.keys(expected).sort(), `${path}.keys`);
+    for (const key of Object.keys(expected)) assertClose(actual[key], expected[key], `${path}.${key}`);
+    return;
+  }
+  assert.deepEqual(actual, expected, path);
+}
+
 const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
 try {
   cpSync('app/main/services/workflows/kkss_core.wasm', join(dir, 'kkss_core.wasm'));
@@ -48,6 +68,16 @@ try {
       if (backend === 'text') expected = result;
       else assert.deepEqual(result, expected);
       rows.push({ steps: task === 'envelope' ? 150_000 : 10_000, task, backend, ...metrics });
+    }
+  }
+  for (const workload of ['wake', 'fatigue', 'scalar', 'interface', 'field', 'load', 'modes', 'alignment']) {
+    const task = `bench:${workload}`;
+    let expected;
+    for (const backend of ['text', 'wasm']) {
+      const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, backend], { encoding: 'utf8' }));
+      if (backend === 'text') expected = result;
+      else assertClose(result, expected, task);
+      rows.push({ suite: 'workflow-wasm-parity', task: workload, backend, ...metrics });
     }
   }
   console.table(rows);

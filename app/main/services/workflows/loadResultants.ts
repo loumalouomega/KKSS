@@ -15,6 +15,7 @@
  * disk, solved or written.
  */
 import type { AppTool } from "../chat/appTools";
+import { closedSurfaceKernel } from "./kkssCore";
 
 export type NodeId = string | number;
 export type Vec3 = [number, number, number];
@@ -152,7 +153,7 @@ interface ParsedFacet {
   index: number;
   region: string;
   side: ShellSide;
-  nodeKeys: string[];
+  nodeIndices: number[];
   triangles: ParsedTriangle[];
   area: number;
   areaVec: Vec3;
@@ -201,24 +202,24 @@ const parseVec3 = (value: unknown, name: string): Vec3 => {
   if (!Array.isArray(value) || value.length !== 3 || !value.every(finite)) throw new Error(`${name} must be an array of three finite numbers.`);
   return [value[0], value[1], value[2]];
 };
-const nodeKey = (id: NodeId): string => `${typeof id}:${String(id)}`;
-
-function parseNodes(raw: unknown): Map<string, Vec3> {
+function parseNodes(raw: unknown): { coords: Vec3[]; indicesById: Map<NodeId, number> } {
   if (!Array.isArray(raw) || raw.length < 3) throw new Error("nodes needs at least three nodes.");
   if (raw.length > 100000) throw new Error("nodes is limited to 100000 entries.");
-  const nodes = new Map<string, Vec3>();
+  const coords: Vec3[] = [];
+  const indicesById = new Map<NodeId, number>();
   for (let i = 0; i < raw.length; i++) {
     const item = raw[i];
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error(`nodes[${i}] must be an object.`);
     const row = item as Record<string, unknown>;
     if (typeof row.id !== "string" && typeof row.id !== "number") throw new Error(`nodes[${i}].id must be a string or number.`);
     if (typeof row.id === "string" && !row.id.trim()) throw new Error(`nodes[${i}].id must be non-empty.`);
-    const key = nodeKey(row.id);
-    if (nodes.has(key)) throw new Error(`Duplicate node id "${String(row.id)}".`);
+    const id = row.id as NodeId;
+    if (indicesById.has(id)) throw new Error(`Duplicate node id "${String(row.id)}".`);
     if (!finite(row.x) || !finite(row.y) || !finite(row.z)) throw new Error(`nodes[${i}] coordinates must be finite numbers.`);
-    nodes.set(key, [row.x, row.y, row.z]);
+    indicesById.set(id, coords.length);
+    coords.push([row.x, row.y, row.z]);
   }
-  return nodes;
+  return { coords, indicesById };
 }
 
 function parseLocalFrame(raw: unknown): [Vec3, Vec3, Vec3] {
@@ -321,7 +322,7 @@ function triangleFromPoints(p0: Vec3, p1: Vec3, p2: Vec3): { triangle?: ParsedTr
   };
 }
 
-function parseFacets(raw: unknown, nodes: Map<string, Vec3>, findings: string[]): ParsedFacet[] {
+function parseFacets(raw: unknown, coords: Vec3[], indicesById: Map<NodeId, number>, findings: string[]): ParsedFacet[] {
   if (!Array.isArray(raw) || raw.length < 1) throw new Error("facets needs at least one facet.");
   if (raw.length > 100000) throw new Error("facets is limited to 100000 entries.");
   const facets: ParsedFacet[] = [];
@@ -330,23 +331,31 @@ function parseFacets(raw: unknown, nodes: Map<string, Vec3>, findings: string[])
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error(`facets[${index}] must be an object.`);
     const row = item as Record<string, unknown>;
     if (!Array.isArray(row.nodes) || row.nodes.length < 3 || row.nodes.length > 4) throw new Error(`facets[${index}].nodes must list three or four node ids.`);
-    const keys = row.nodes.map((id: unknown, i: number) => {
+    const rawNodes = row.nodes;
+    const nodeIds = new Array<number>(rawNodes.length);
+    for (let i = 0; i < rawNodes.length; i++) {
+      const id = rawNodes[i];
       if (typeof id !== "string" && typeof id !== "number") throw new Error(`facets[${index}].nodes[${i}] must be a string or number.`);
-      const key = nodeKey(id as NodeId);
-      if (!nodes.has(key)) throw new Error(`facets[${index}] references unknown node id "${String(id)}".`);
-      return key;
-    });
-    if (new Set(keys).size !== keys.length) throw new Error(`facets[${index}] repeats a node id.`);
+      const nodeIndex = indicesById.get(id as NodeId);
+      if (nodeIndex === undefined) throw new Error(`facets[${index}] references unknown node id "${String(id)}".`);
+      nodeIds[i] = nodeIndex;
+    }
+    const repeated = nodeIds.length === 3
+      ? nodeIds[0] === nodeIds[1] || nodeIds[1] === nodeIds[2] || nodeIds[0] === nodeIds[2]
+      : nodeIds[0] === nodeIds[1] || nodeIds[0] === nodeIds[2] || nodeIds[0] === nodeIds[3]
+        || nodeIds[1] === nodeIds[2] || nodeIds[1] === nodeIds[3] || nodeIds[2] === nodeIds[3];
+    if (repeated) throw new Error(`facets[${index}] repeats a node id.`);
     const region = row.region === undefined ? "default" : nonEmpty(row.region, `facets[${index}].region`);
     const side = row.side === undefined ? "positive" : row.side;
     if (side !== "positive" && side !== "negative") throw new Error(`facets[${index}].side must be positive or negative.`);
-    const points = keys.map(key => nodes.get(key)!);
     const triangles: ParsedTriangle[] = [];
     let degenerateCount = 0;
-    for (let i = 1; i + 1 < points.length; i++) {
-      const parsed = triangleFromPoints(points[0], points[i], points[i + 1]);
-      if (parsed.triangle) triangles.push(parsed.triangle);
-      else degenerateCount++;
+    const p0 = coords[nodeIds[0]];
+    const first = triangleFromPoints(p0, coords[nodeIds[1]], coords[nodeIds[2]]);
+    if (first.triangle) triangles.push(first.triangle); else degenerateCount++;
+    if (nodeIds.length === 4) {
+      const second = triangleFromPoints(p0, coords[nodeIds[2]], coords[nodeIds[3]]);
+      if (second.triangle) triangles.push(second.triangle); else degenerateCount++;
     }
     if (!triangles.length) {
       findings.push(`Facet ${index} in region "${region}" has zero area and was skipped.`);
@@ -355,9 +364,13 @@ function parseFacets(raw: unknown, nodes: Map<string, Vec3>, findings: string[])
     if (degenerateCount > 0) {
       findings.push(`Facet ${index} in region "${region}" had ${degenerateCount} degenerate triangle(s) skipped.`);
     }
-    const areaVec = triangles.reduce((sum, triangle) => add(sum, triangle.areaVec), [0, 0, 0] as Vec3);
-    const area = triangles.reduce((sum, triangle) => sum + triangle.area, 0);
-    facets.push({ index, region, side, nodeKeys: keys, triangles, area, areaVec });
+    let areaVec: Vec3 = triangles[0].areaVec;
+    let area = triangles[0].area;
+    if (triangles.length > 1) {
+      areaVec = add(areaVec, triangles[1].areaVec);
+      area += triangles[1].area;
+    }
+    facets.push({ index, region, side, nodeIndices: nodeIds, triangles, area, areaVec });
   }
   return facets;
 }
@@ -366,25 +379,28 @@ function toLocal(value: Vec3, axes: [Vec3, Vec3, Vec3]): Vec3 {
   return [round(dot(axes[0], value)), round(dot(axes[1], value)), round(dot(axes[2], value))];
 }
 
-function checkClosedSurface(facets: ParsedFacet[], findings: string[]): ClosedSurfaceCheck {
-  const edges = new Map<string, { count: number; forward: number; backward: number }>();
+interface ClosedSurfaceCore {
+  edgeCount: number;
+  unpairedEdgeCount: number;
+  windingMismatchEdgeCount: number;
+  signedVolume: number;
+}
+
+/** TypeScript oracle/fallback for the closed-surface edge, winding and volume audit. */
+export function closedSurfaceCoreTs(facets: Pick<ParsedFacet, "nodeIndices" | "triangles">[]): ClosedSurfaceCore {
+  const edges = new Map<number, { count: number; forward: number; backward: number }>();
   for (const facet of facets) {
-    for (let i = 0; i < facet.nodeKeys.length; i++) {
-      const a = facet.nodeKeys[i];
-      const b = facet.nodeKeys[(i + 1) % facet.nodeKeys.length];
+    for (let i = 0; i < facet.nodeIndices.length; i++) {
+      const a = facet.nodeIndices[i];
+      const b = facet.nodeIndices[(i + 1) % facet.nodeIndices.length];
       if (a === b) continue;
       const forward = a < b;
-      const key = forward ? `${a}|${b}` : `${b}|${a}`;
+      const key = forward ? a * 1000000 + b : b * 1000000 + a;
       const entry = edges.get(key) ?? { count: 0, forward: 0, backward: 0 };
       entry.count++;
       if (forward) entry.forward++; else entry.backward++;
       edges.set(key, entry);
     }
-  }
-  const edgeCount = edges.size;
-  if (!edgeCount) {
-    const reason = "No surface edges were available for a closed-surface check.";
-    return { closed: false, edgeCount: 0, unpairedEdgeCount: 0, windingMismatchEdgeCount: 0, consistentOrientation: null, signedVolume: null, outwardOrientation: null, reason };
   }
   let unpairedEdgeCount = 0;
   let windingMismatchEdgeCount = 0;
@@ -392,15 +408,62 @@ function checkClosedSurface(facets: ParsedFacet[], findings: string[]): ClosedSu
     if (edge.count !== 2) unpairedEdgeCount++;
     else if (edge.forward !== 1 || edge.backward !== 1) windingMismatchEdgeCount++;
   }
+  let signedVolume = 0;
+  for (const facet of facets) for (const triangle of facet.triangles) {
+    const [p0, p1, p2] = triangle.points;
+    signedVolume += dot(p0, cross(p1, p2)) / 6;
+  }
+  return { edgeCount: edges.size, unpairedEdgeCount, windingMismatchEdgeCount, signedVolume };
+}
+
+function closedSurfaceCoreWasm(
+  facets: ParsedFacet[],
+  coords: Vec3[],
+): ClosedSurfaceCore | undefined {
+  const nodeCount = coords.length;
+  const facetCount = facets.length;
+  if (nodeCount < 3 || nodeCount > 100000 || facetCount < 1 || facetCount > 100000) return undefined;
+  const input = new Float64Array(nodeCount * 3 + facetCount * 5);
+  let offset = 0;
+  for (const point of coords) {
+    input[offset++] = point[0]; input[offset++] = point[1]; input[offset++] = point[2];
+  }
+  for (const facet of facets) {
+    const count = facet.nodeIndices.length;
+    if (count !== 3 && count !== 4) return undefined;
+    input[offset++] = count;
+    for (let i = 0; i < count; i++) input[offset++] = facet.nodeIndices[i];
+    if (count === 3) input[offset++] = 0;
+  }
+  const out = closedSurfaceKernel(input, nodeCount, facetCount);
+  if (!out || out.length !== 4) return undefined;
+  return {
+    edgeCount: out[0], unpairedEdgeCount: out[1], windingMismatchEdgeCount: out[2], signedVolume: out[3],
+  };
+}
+
+function closedSurfaceCore(facets: ParsedFacet[], coords: Vec3[]): ClosedSurfaceCore {
+  return closedSurfaceCoreWasm(facets, coords) ?? closedSurfaceCoreTs(facets);
+}
+
+function checkClosedSurface(
+  facets: ParsedFacet[],
+  coords: Vec3[],
+  findings: string[],
+  coreFn: (facets: ParsedFacet[], coords: Vec3[]) => ClosedSurfaceCore = closedSurfaceCore,
+): ClosedSurfaceCheck {
+  const core = coreFn(facets, coords);
+  const { edgeCount, unpairedEdgeCount, windingMismatchEdgeCount } = core;
+  if (!edgeCount) {
+    const reason = "No surface edges were available for a closed-surface check.";
+    return { closed: false, edgeCount: 0, unpairedEdgeCount: 0, windingMismatchEdgeCount: 0, consistentOrientation: null, signedVolume: null, outwardOrientation: null, reason };
+  }
   const closed = unpairedEdgeCount === 0;
   if (!closed) {
     const reason = `Mesh is not a closed two-manifold: ${unpairedEdgeCount} of ${edgeCount} edges are not shared by exactly two facets.`;
     return { closed: false, edgeCount, unpairedEdgeCount, windingMismatchEdgeCount, consistentOrientation: null, signedVolume: null, outwardOrientation: null, reason };
   }
-  const signedVolume = facets.reduce((sum, facet) => sum + facet.triangles.reduce((triSum, triangle) => {
-    const [p0, p1, p2] = triangle.points;
-    return triSum + dot(p0, cross(p1, p2)) / 6;
-  }, 0), 0);
+  const signedVolume = core.signedVolume;
   const consistentOrientation = windingMismatchEdgeCount === 0;
   if (!consistentOrientation) {
     const reason = `Closed surface has inconsistent face winding on ${windingMismatchEdgeCount} of ${edgeCount} edges; face orientation cannot be inferred as outward.`;
@@ -415,15 +478,18 @@ function checkClosedSurface(facets: ParsedFacet[], findings: string[]): ClosedSu
   return { closed: true, edgeCount, unpairedEdgeCount, windingMismatchEdgeCount, consistentOrientation, signedVolume: round(signedVolume), outwardOrientation, ...(outwardOrientation ? {} : { reason: `Closed surface faces are oriented inward (signed volume ${round(signedVolume)} <= 0).` }) };
 }
 
-export function computeLoadResultants(options: LoadResultantsOptions): LoadResultantReport {
+function computeLoadResultantsWith(
+  options: LoadResultantsOptions,
+  closedCoreFn: (facets: ParsedFacet[], coords: Vec3[]) => ClosedSurfaceCore,
+): LoadResultantReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Load resultant arguments must be an object.");
-  const nodes = parseNodes(options.nodes);
+  const { coords, indicesById } = parseNodes(options.nodes);
   const axes = options.localFrame ? parseLocalFrame(options.localFrame) : null;
   const origin = options.origin === undefined ? [0, 0, 0] as Vec3 : parseVec3(options.origin, "origin");
   const loads = parseLoads(options.loads, axes);
   const coverageInputs = parseCoverage(options.coverage);
   const findings: string[] = [];
-  const facets = parseFacets(options.facets, nodes, findings);
+  const facets = parseFacets(options.facets, coords, indicesById, findings);
   if (!facets.length) throw new Error("No facet has a positive area; there is nothing to integrate.");
 
   const forceUnit = options.forceUnit === undefined ? undefined : nonEmpty(options.forceUnit, "forceUnit", 40);
@@ -558,7 +624,7 @@ export function computeLoadResultants(options: LoadResultantsOptions): LoadResul
     };
   });
 
-  const closedSurface = checkClosedSurface(facets, findings);
+  const closedSurface = checkClosedSurface(facets, coords, findings, closedCoreFn);
 
   return {
     version: 1,
@@ -589,6 +655,15 @@ export function computeLoadResultants(options: LoadResultantsOptions): LoadResul
       "Moment is about the supplied origin only; translating the origin changes M by (origin_new - origin_old) × F, which this tool does not silently apply.",
     ],
   };
+}
+
+export function computeLoadResultants(options: LoadResultantsOptions): LoadResultantReport {
+  return computeLoadResultantsWith(options, closedSurfaceCore);
+}
+
+/** Oracle/fallback path using only the TypeScript numeric core. */
+export function computeLoadResultantsTs(options: LoadResultantsOptions): LoadResultantReport {
+  return computeLoadResultantsWith(options, (facets) => closedSurfaceCoreTs(facets));
 }
 
 export function loadResultantsTool(): AppTool {
