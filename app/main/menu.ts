@@ -135,7 +135,7 @@ export interface MenuDeps {
   openSettings(): void;
   /** Help ▸ Examples ▸ <case> — unpack a shipped tutorial case and open it. */
   openExample(id: string): void;
-  /** F1 — the manual page for whatever screen has focus. */
+  /** Shift+F1 — the manual page for whatever screen has focus. */
   contextHelp(): void;
   exportProjectArchive(): void;
   importProjectArchive(): void;
@@ -1005,9 +1005,10 @@ export function installMenu(deps: MenuDeps): void {
     {
       label: t("&Help"),
       submenu: [
-        { label: t("KKSS Manual…"), click: () => showManual() },
+        { label: t("Manual"), id: "help.manual",
+          accelerator: accel("help.manual", "F1"), click: () => showManual() },
         { label: t("Help for This Screen"), id: "help.contextHelp",
-          accelerator: accel("help.contextHelp", "F1"), click: () => deps.contextHelp() },
+          accelerator: accel("help.contextHelp", "Shift+F1"), click: () => deps.contextHelp() },
         { label: t("Keyboard Shortcuts…"), click: () => showShortcuts() },
         {
           label: t("Examples"),

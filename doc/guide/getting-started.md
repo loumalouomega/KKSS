@@ -206,7 +206,7 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 
 ## About & updates
 
-The **Help** menu holds, besides About and What's New below: **KKSS Manual…** (this documentation, built into the app and readable offline in its own window — links that leave it open in your browser), **License…** (the AGPL-3.0-or-later text KKSS ships under), **KKSS Documentation** (the same site online), and links to the two embedded engines' repositories, CAD-Preview and VSCode-MDPA-Preview.
+The **Help** menu holds, besides About and What's New below: **Manual** (`F1`; this documentation, built into the app and readable offline in its own window — links that leave it open in your browser), **Help for This Screen** (`Shift+F1`), **License…** (the AGPL-3.0-or-later text KKSS ships under), **KKSS Documentation** (the same site online), and links to the two embedded engines' repositories, CAD-Preview and VSCode-MDPA-Preview.
 
 **Help** on the home screen (or **Help ▸ About KKSS…**) shows the app version and checks GitHub for a newer release. **Include prerelease updates** in Settings controls whether stable-only or prerelease releases are selected. When an update exists, **Update now** downloads and installs it in place on Windows and on the Linux AppImage — restart when prompted. `.deb` and `.rpm` installs get a **Download package…** button instead: the package for your distribution and architecture downloads from the release, is verified against the checksum in the release metadata, and opens with your system installer for you to confirm (unsigned macOS installs still get the releases page). No network? The dialog still shows your version and offers a Retry.
 
@@ -955,7 +955,8 @@ The customisable menu accelerators (rebindable in `keybindings.json`; this table
 | `Ctrl+Shift+Y` | Toggle Study Panel | View |
 | `Ctrl+Shift+E` | Toggle Project Panel | View |
 | `Ctrl+,` | Open Settings… | Settings |
-| `F1` | Help for This Screen | Help |
+| `F1` | Manual | Help |
+| `Shift+F1` | Help for This Screen | Help |
 
 <!-- reference:shortcuts-table:end -->
 

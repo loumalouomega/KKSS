@@ -39,7 +39,8 @@ export const SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
   { id: "view.toggleStudy", label: "Toggle Study Panel", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+Y" },
   { id: "view.toggleProject", label: "Toggle Project Panel", group: "View", defaultAccelerator: "CmdOrCtrl+Shift+E" },
   { id: "settings.open", label: "Open Settings…", group: "Settings", defaultAccelerator: "CmdOrCtrl+," },
-  { id: "help.contextHelp", label: "Help for This Screen", group: "Help", defaultAccelerator: "F1" },
+  { id: "help.manual", label: "Manual", group: "Help", defaultAccelerator: "F1" },
+  { id: "help.contextHelp", label: "Help for This Screen", group: "Help", defaultAccelerator: "Shift+F1" },
 ];
 
 export interface KeybindingProblem {

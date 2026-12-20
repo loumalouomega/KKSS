@@ -124,9 +124,9 @@ Content comes straight from the repo's `CHANGELOG.md` — `esbuild.mjs`'s `copyA
 
 **Help ▸ License…** (`app/main/services/license.ts`) is the About pattern at its smallest: a frameless singleton over `app/renderer/license/` whose one message back is `{type: "close"}` (`license:toHost`, `app/preload/licensePreload.ts`). The first tab shows the repo's `LICENSE` — `copyArtifacts()` copies it to `out/LICENSE` beside `CHANGELOG.md`, the service reads it via `__dirname` and sends the whole file inside one `license:init` message (`{version, text, notices}`), and the renderer puts it in a selectable `<pre>`. The **Third-party notices** tab lists every staged `LICENSE*`/`NOTICE*`/`THIRD_PARTY_NOTICES*` file collected by `collectThirdPartyNotices(outDir)` with its component and version. `tools/check-licenses.mjs` walks the root and both submodules' lockfiles against AGPL-3.0-or-later-compatible SPDX identifiers, checks staged notice files, and generates a CycloneDX 1.5 SBOM (`--sbom`) in CI and release workflows.
 
-### The in-app manual (KKSS Manual…)
+### The in-app manual (Manual)
 
-**Help ▸ KKSS Manual…** (`app/main/services/manual.ts`) opens the documentation site **inside the app**: a resizable window on `kkss://docs`, the protocol branch in `app/main/protocol.ts` that serves the built site from `out/docs/` — `doc/.vitepress/dist`, staged by `esbuild.mjs`'s `copyArtifacts()` on every build (optional like the VTK-wasm runtime: without it the handler serves `manualFallbackHtml()`, whose one line is "run `npm run docs:build`"; packaged installs always ship a built manual because the build stages it).
+**Help ▸ Manual** (`F1`, `app/main/services/manual.ts`) opens the documentation site **inside the app**: a resizable window on `kkss://docs`, the protocol branch in `app/main/protocol.ts` that serves the built site from `out/docs/` — `doc/.vitepress/dist`, staged by `esbuild.mjs`'s `copyArtifacts()` on every build (optional like the VTK-wasm runtime: without it the handler serves `manualFallbackHtml()`, whose one line is "run `npm run docs:build`"; packaged installs always ship a built manual because the build stages it). **Help ▸ Help for This Screen** (`Shift+F1`) stays the screen-specific page; `F1` always lands on the site index.
 
 Three rules make the site work served rather than hosted:
 

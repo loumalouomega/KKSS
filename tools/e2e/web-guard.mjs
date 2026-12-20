@@ -110,7 +110,7 @@ await scenario('web-guard', async (c) => {
   await checkGuard(app, settingsPage, 'settings', getOutput);
   await settingsPage.close();
 
-  await menu(app, 'KKSS Manual…');
+  await menu(app, 'Manual');
   const manualPage = await appWindow(app, 'kkss://docs/', Date.now() + 30_000);
   // manual.ts uses setWindowOpenHandler? No, webGuard's setWindowOpenHandler handles file:,
   // and manual.ts's will-navigate calls shell.openExternal on non-docs URLs while webGuard logs it.

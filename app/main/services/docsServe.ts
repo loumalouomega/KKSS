@@ -1,5 +1,5 @@
 /**
- * Serving the in-app manual (Help ▸ KKSS Manual…) — the pure half of the
+ * Serving the in-app manual (Help ▸ Manual) — the pure half of the
  * `kkss://docs/*` host branch in protocol.ts, Electron-free so `test/` can
  * exercise it directly.
  *

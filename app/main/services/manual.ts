@@ -1,9 +1,10 @@
 /**
- * The full-window in-app manual — Help ▸ KKSS Manual… opens the documentation
+ * The full-window in-app manual — Help ▸ Manual (F1) opens the documentation
  * site served from `out/docs` (services/docsServe.ts, the pure half; the
  * `kkss://docs/*` branch in protocol.ts serves the built pages) in its own
- * window. Singleton like every other Help window: a second menu click only
- * focuses the existing one.
+ * window. Singleton like every other Help window: a second menu click loads
+ * the requested page in the existing one — with no page, the site index — and
+ * focuses it.
  *
  * The manual is the app's own content, but it still behaves like a hosted
  * site in one way: navigations away from `kkss://docs` (the VitePress spa
@@ -31,7 +32,7 @@ export const MANUAL_ROOT_URL = `kkss://docs${SITE_BASE}/index.html`;
 export function showManual(path?: string): void {
   const url = path ? `kkss://docs${SITE_BASE}/${path}` : MANUAL_ROOT_URL;
   if (manualWin && !manualWin.isDestroyed()) {
-    if (path) void manualWin.loadURL(url);
+    void manualWin.loadURL(url);
     manualWin.focus();
     return;
   }
