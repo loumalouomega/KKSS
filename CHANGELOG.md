@@ -5,6 +5,10 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.16.0] - 2026-12-20
+
+- feat: **Workflow numeric kernels ported to Rust/Wasm** in `crates/kkss-core` and dispatched through `workflows/kkssCore.ts`: wake FFT/Hann-spectrum/autocorrelation statistics, fatigue turning-point/rainflow/S-N damage, periodic scalar-transport profile metrics, nonmatching-interface triangle-clipping overlap, field-differences overlap/interior-sample mapping, load-resultant closed-surface edge/winding/volume audit, mode-tracking mass-weighted MAC matrices and the experimental-alignment sensor CSV parser. Every caller keeps a TypeScript `*Ts` oracle/fallback, `test/workflowWasmParity.test.ts` pins Wasm-vs-TypeScript parity, and `npm run bench:wasm` adds `workflow-wasm-parity` benchmark rows; the committed `kkss_core.wasm` was rebuilt and documentation updated.
+
 ## [3.15.0] - 2026-12-19
 
 - feat: **CAD-Preview 4.2–4.4 and VSCode-MDPA-Preview 6.5–6.7 integrated** (meshio++ 21.3.0 staged; cad pin skew reopened at `^21.2.0`, runtime parity tests remain the gate). New CAD settings/tools reach the app: `cadPreview.detailEdgeAreaRatio` (Hide detail edges), VRML export for B-reps, host-comparable Collada/AMF/USD/VRML/FBX (`.3mf` is the one remaining display-only Pre-Processing format), recommended/acoustic/physics size presets (`recommended_mesh_size`, narrow-region sizing, curvature elements, structured grading, Size map pick), 3-D `add_text` with the staged OFL Barlow font, sketch trim/extend with arc/circle constraints and solver drag, named poses and checking-only revolute/slider joints (`set_named_pose`/`delete_named_pose`/`set_joint`/`delete_joint`, `check_pose_sweep`, Parts-panel pickers), B-rep refit (`rebuild_brep_from_surface`), `find_interfaces`, `find_small_features`, `show_preview` and explode/configuration-sweep recordings; mesh adds `companion_mesh_convert`, `companion_export_dataset`, `companion_compare_prediction`, early/block-wise large-MDPA LOD previews, gap-aware `resample` plots, persistent plot-cache directory shortcut, `.kkss-legacy-evidence.json` run binding verification and native polyhedral exterior-boundary plotting. Tool policy now covers 499 tools (135 CAD, 76 mesh; 159 app-owned) with scoped path rows for the new sidecar-writing Tools.
@@ -1560,6 +1564,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.16.0]: https://github.com/loumalouomega/KKSS/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/loumalouomega/KKSS/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/loumalouomega/KKSS/compare/v3.13.0...v3.14.0
 [3.13.0]: https://github.com/loumalouomega/KKSS/compare/v3.12.0...v3.13.0
