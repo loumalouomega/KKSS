@@ -635,6 +635,7 @@ The geometry-to-results tutorials are illustrated from the real app. Solver outp
 | `npm run tutorials:gallery` | Field and plot shots from the recovered frames. Plot shots load each case's restored recipe and check the drawn traces against the CSV it was published with. |
 | `npm run tutorials:animations` | The animated GIFs listed in the catalog. |
 | `npm run tutorials:docs` | Renders the generated sections of each tutorial page from its verification record. `tutorials:docs:check` fails if any is stale. |
+| `node tools/tutorials/manual.mjs --geometry-only` | Only the CAD geometry capture for each case (`tutorial-<id>-geometry.png`), skipping the MDPA export and Problemtype replay. Use after a CAD viewer UI change; no solver runs. |
 | `node tools/tutorials/manual.mjs --wizard wind-tunnel` | The six virtual wind tunnel wizard steps, shot in the mesh viewer on the published body. |
 | `node tools/tutorials/manual.mjs --fe-mesh` | The CAD window after FE Mesh Generate for each case (`tutorial-<id>-fe-mesh.png`). |
 | `node tools/tutorials/manual.mjs --fit-cad` | The mesh → CAD example's two CAD shots: the STL skin (`fit-cad-source.png`) and the fitted STEP reopened (`fit-cad-fitted.png`). Both run inside `npm run docs:screenshots` (with a `--fit-cad-only` shortcut); the files already exist, so no fit runs at capture time. |
