@@ -320,6 +320,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | OpenSCAD Binary | `cadPreview.openscadBinary` | path | `openscad` | nextOpen | `cadOpenscadBinary` |
 | OpenSCAD Backend | `cadPreview.openscadBackend` | one of `auto`, `cgal`, `manifold` | `auto` | nextOpen | `cadOpenscadBackend` |
 | OpenSCAD Library Folders | `cadPreview.openscadLibraryPaths` | stringList | empty | nextOpen | `cadOpenscadLibraryPaths` |
+| Frame Profile Library Files | `cadPreview.frameProfileLibraryPaths` | stringList | empty | nextOpen | `cadFrameProfileLibraryPaths` |
 | Kernel Job Timeout (minutes) | `cadPreview.kernelTimeoutMinutes` | number | `5` | nextOpen | `cadKernelTimeoutMinutes` |
 | Kernel Memory Ceiling (% of RAM) | `cadPreview.kernelMemoryLimitPercent` | number | `0` | nextOpen | `cadKernelMemoryLimitPercent` |
 
@@ -480,7 +481,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 159 | 119 | 40 | 0 |
-| `cad` | 135 | 59 | 76 | 72 |
+| `cad` | 141 | 60 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 76 | 26 | 50 | 38 |
@@ -652,7 +653,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (135)</summary>
+<details><summary><code>cad</code> (141)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -684,6 +685,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__constrain_primitives` | write | paths: `path`, `outputPath` |
 | `cad__convert_scad` | write | paths: `path`, `outputPath`, `libraryPaths` |
 | `cad__create_wake_region` | write | paths: `path` |
+| `cad__cut_to_symmetry_half` | write | paths: `path` |
 | `cad__decompose_to_primitives` | write | paths: `path`, `outputPath`, `saveScript.libraryPath` |
 | `cad__delete_joint` | write | paths: `path` |
 | `cad__delete_named_pose` | write | paths: `path` |
@@ -708,6 +710,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__fit_mesh_region` | write | paths: `path` |
 | `cad__fit_mesh_to_cad` | write | paths: `path`, `outputPath`, `cadJsonPath` |
 | `cad__flip_mesh_normals` | write | paths: `path`, `outputPath` |
+| `cad__frame_cut_list` | write | paths: `path`, `outputPath` |
 | `cad__generate_bom` | read | — |
 | `cad__generate_hole_table` | read | — |
 | `cad__generate_mesh` | read | — |
@@ -719,12 +722,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__iga_evaluate` | read | — |
 | `cad__iga_refine` | write | paths: `path`, `outputPath` |
 | `cad__iga_sample` | read | — |
+| `cad__import_dxf` | write | paths: `path`, `dxfPath` |
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
 | `cad__inspect` | read | — |
 | `cad__inspect_meshio_fields` | read | — |
 | `cad__inspect_step_pmi` | read | — |
 | `cad__job_cancel` | write | — |
 | `cad__job_status` | read | — |
+| `cad__list_frame_profiles` | read | — |
 | `cad__list_layers` | read | — |
 | `cad__list_mesh_presets` | read | — |
 | `cad__list_parametric_scripts` | read | — |
@@ -784,6 +789,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__set_plane` | write | paths: `path` |
 | `cad__set_variables` | write | paths: `path` |
 | `cad__show_preview` | read | — |
+| `cad__shrinkwrap_mesh` | write | paths: `path`, `targetPath`, `outputPath` |
+| `cad__sketch_dimension` | write | paths: `path` |
 | `cad__solve_sketch` | write | paths: `path` |
 | `cad__synthesize_selector` | read | — |
 | `cad__transform_mesh` | write | paths: `path`, `outputPath` |

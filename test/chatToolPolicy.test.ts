@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 135 cad + 76 mesh tools + 4 in-process mcp__ tools + 159 app__ tools
+    // 141 cad + 76 mesh tools + 4 in-process mcp__ tools + 159 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(499);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(505);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -241,10 +241,16 @@ describe("the table itself", () => {
     const mesh = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mesh__"));
     const meta = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mcp__"));
     const app = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("app__"));
-    expect(cad).toHaveLength(135)
+    expect(cad).toHaveLength(141)
     expect(TOOL_ACCESS.cad__select_entities).toBe("read");
     expect(TOOL_ACCESS.cad__move_edit_op).toBe("write");
     expect(TOOL_ACCESS.cad__mesh_cad_surface).toBe("write");
+    // cad 4.5.0–4.8.0: frame-profile listing is facts-only; the other five
+    // either persist edits/sidecars or can write a new file at outputPath.
+    expect(TOOL_ACCESS.cad__list_frame_profiles).toBe("read");
+    for (const n of ["cad__cut_to_symmetry_half", "cad__frame_cut_list", "cad__import_dxf", "cad__shrinkwrap_mesh", "cad__sketch_dimension"]) {
+      expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
+    }
     // cad 3.34.0 / mesh 5.29.0 surface analyses are facts-only reads.
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
@@ -509,6 +515,7 @@ describe("the table itself", () => {
       "cad__constrain_primitives",
       "cad__convert_scad",
       "cad__create_wake_region",
+      "cad__cut_to_symmetry_half",
       "cad__decompose_to_primitives",
       "cad__delete_joint",
       "cad__delete_named_pose",
@@ -525,9 +532,11 @@ describe("the table itself", () => {
       "cad__fit_mesh_region",
       "cad__fit_mesh_to_cad",
       "cad__flip_mesh_normals",
+      "cad__frame_cut_list",
       "cad__generate_prep_report",
       "cad__grow_prism_layers",
       "cad__iga_refine",
+      "cad__import_dxf",
       "cad__import_svg",
       "cad__job_cancel",
       "cad__load_preprocess",
@@ -567,6 +576,8 @@ describe("the table itself", () => {
       "cad__set_part",
       "cad__set_plane",
       "cad__set_variables",
+      "cad__shrinkwrap_mesh",
+      "cad__sketch_dimension",
       "cad__solve_sketch",
       "cad__transform_mesh",
       "cad__trim_extend_sketch",

@@ -444,6 +444,17 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       description: t("Extra OpenSCAD library folders prepended to OPENSCADPATH for the conversion only. Absolute paths."),
     },
     {
+      id: "cadPreview.frameProfileLibraryPaths",
+      label: t("Frame Profile Library Files"),
+      category: "CAD Viewer",
+      type: "stringList",
+      storeKey: "cadFrameProfileLibraryPaths",
+      default: [],
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "frameProfileLibraryPaths" },
+      description: t("Extra frame-profile library JSON files merged over the bundled starter table for the Frame form's Profile select. Paths may be absolute or relative to the model folder; later files win same-name collisions and unreadable or empty files warn and are skipped. Read when a viewer opens."),
+    },
+    {
       id: "cadPreview.kernelTimeoutMinutes",
       label: t("Kernel Job Timeout (minutes)"),
       category: "CAD Viewer",

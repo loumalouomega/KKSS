@@ -5,6 +5,12 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.18.0] - 2026-12-20
+
+- feat: **CAD-Preview 4.5–4.8 and VSCode-MDPA-Preview 6.8–6.9 integrated** (both now declare meshio++ `^21.3.0`, closing the pin skew; staged 21.3.0 tree and format counts unchanged). Policy grows to 505 rows (141 CAD + 76 mesh + 4 mcp + 159 app + 113 kratos + 12 pdf) by classifying the six new CAD tools `list_frame_profiles` (read) and `cut_to_symmetry_half`, `frame_cut_list`, `import_dxf`, `shrinkwrap_mesh`, `sketch_dimension` (write, scoped path rows added).
+- feat: **CAD host seams for the new release.** `cadPreview.frameProfileLibraryPaths` (new CAD Viewer setting) feeds the merged frame-profile table posted on viewer open; the Sketch panel's click-to-place creation, drag-to-move, reference-image underlay and Dimension tool are ported (`sketchCreateRequest`, `sketchUnderlayRequest`, `sketchDimensionRequest`, `sketchSolveRequest.drag`/variable values, `sketchState.canDraw`); mid-surface ops auto-create `thicknessMm` Parts into an empty Parts sidecar and post re-based `midSurfaceFacts`; Part `thicknessMm`/`symmetryFraction`, handoff sections/symmetry fraction, placement-aware STEP reads and deterministic named-Part STEP colours ride the submodule protocol. Upstream adds scan-cleanup Mesh Ops, mesh-format `show_preview`, expanded sketch constraints, expanded Rust/WASM cores (CAD `cad-core` and mesh `mdpa-core`) and the English/Spanish CAD webview string catalogue following the app language. Mesh 6.8–6.9 needs no host or markup change and fixes WASM parse-abort stream closing.
+- docs: `cad-mode.md`, `getting-started.md`, `development.md`, `roadmap.md`, `README.md`, `doc/index.md`, configured settings reference and `AGENTS.md` updated for the integration.
+
 ## [3.17.0] - 2026-12-20
 
 - feat: **Help ▸ Manual bound to `F1`, context help moved to `Shift+F1`.** The Help menu's manual entry is now labelled **Manual** (window title unchanged) and opens the documentation site index; reopening the manual window without a page navigates back to the index before focusing. **Help for This Screen** moves to `Shift+F1`, with the keybinding table, shortcut documentation, docs prose, e2e harness and task-state fixtures updated.
@@ -1568,6 +1574,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.18.0]: https://github.com/loumalouomega/KKSS/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/loumalouomega/KKSS/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/loumalouomega/KKSS/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/loumalouomega/KKSS/compare/v3.14.0...v3.15.0
