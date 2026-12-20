@@ -130,6 +130,18 @@ describe("examples exporter", () => {
     expect(page).not.toContain("](/guide/");
   });
 
+  it("exports the upstream Kratos Examples cases with BSD-4-Clause license and notice", () => {
+    const dir = path.join(out, "examples/kratos-upstream");
+    expect(fs.readFileSync(path.join(dir, "LICENSE"), "utf8")).toContain("All advertising materials mentioning features");
+    expect(fs.readFileSync(path.join(dir, "NOTICE.md"), "utf8")).toContain("BSD-4-Clause");
+    const readme = fs.readFileSync(path.join(dir, "README.md"), "utf8");
+    expect(readme).toContain("inputs only");
+    for (const id of ["beam_eigenvalue_analysis", "press_fit", "solitary_wave"]) {
+      expect(fs.existsSync(path.join(dir, id, "README.md"))).toBe(true);
+      expect(fs.existsSync(path.join(dir, id, "source", "ProjectParameters.json")) || fs.existsSync(path.join(dir, id, "source", "2D", "ProjectParameters.json"))).toBe(true);
+    }
+  });
+
   it("exports the AGPL repository license and the MIT kratos/ license + notice", () => {
     const license = fs.readFileSync(path.join(out, "LICENSE"), "utf8");
     expect(license).toContain("GNU AFFERO GENERAL PUBLIC LICENSE");

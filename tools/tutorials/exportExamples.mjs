@@ -136,6 +136,7 @@ function pathsFor(rootDir) {
     shots: path.join(rootDir, 'doc/public/screenshots'),
     guide: path.join(rootDir, 'doc/guide'),
     kratos: path.join(rootDir, 'doc/public/examples/kratos'),
+    upstream: path.join(rootDir, 'doc/public/examples/kratos-upstream'),
     fitCad: path.join(rootDir, 'doc/public/examples/fit-cad'),
     openscad: path.join(rootDir, 'doc/public/examples/openscad'),
   };
@@ -546,6 +547,7 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '| Example | What it is | Guide |',
     '|---|---|---|',
     `| [Worked Kratos reference cases](examples/kratos/README.md) | Three small MDPA cases with completed VTK results: a 2-D cantilever, a lid-driven cavity and a two-stage structural load. Input cases are MIT-licensed; see \`examples/kratos/LICENSE\` and \`NOTICE.md\`. | [Worked Kratos Cases](${KKSS_SITE}/guide/tutorial-kratos-examples) |`,
+    '| [Kratos Examples cases](examples/kratos-upstream/README.md) | Twelve input-only cases (structural, contact, fluid, potential flow, poromechanics, shallow water) imported from KratosMultiphysics/Examples; Kratos BSD-4-Clause, no results shipped. | — |',
     `| [Mesh → CAD (Fit to CAD)](examples/fit-cad/README.md) | A 100,000-triangle sphere skin fitted to one exact spherical face, plus its \`.cad.json\` IGA side-channel and a refined NURBS version. | [Mesh to CAD](${KKSS_SITE}/guide/tutorial-mesh-to-cad) |`,
     `| [OpenSCAD](examples/openscad/README.md) | A parametric L-bracket evaluated and customised by KKSS's bundled OpenSCAD build; no OpenSCAD install needed. | [OpenSCAD, with No Install](${KKSS_SITE}/guide/tutorial-openscad) |`,
     '',
@@ -593,6 +595,7 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     'LICENSE',
     'examples/<tutorial-case>/README.md   one folder per tutorial case',
     'examples/kratos/README.md            three MIT reference cases with VTK results',
+    'examples/kratos-upstream/README.md   twelve input-only cases from KratosMultiphysics/Examples',
     'examples/fit-cad/README.md           mesh → analytic CAD example',
     'examples/openscad/README.md          parametric OpenSCAD example',
     'screenshots/                         every embedded screenshot',
@@ -711,6 +714,43 @@ function renderKratosReadme(rootDir, filesByCase) {
     `For the full CAD-to-solver workflow, see [Geometry to results](${KKSS_SITE}/guide/tutorial-geometry-to-results) and the [complete example collection](../../README.md).`,
   );
   return lines.join('\n');
+}
+
+function renderUpstreamReadme(manifest, filesByCase) {
+  const lines = [
+    '# Cases from the Kratos Examples repository',
+    '',
+    `Twelve self-contained cases imported unmodified from [KratosMultiphysics/Examples](${manifest.upstream}) (commit \`${manifest.commit.slice(0, 7)}\`). Each folder holds the upstream README, the \`source/\` case (MDPA mesh, \`ProjectParameters.json\`, materials, \`MainKratos.py\`) and any small still images. Animations and large images are not copied; their README links point to the upstream repository.`,
+    '',
+    'They ship **inputs only**: no solver was run for this repository, so there are no result files. Open the \`.mdpa\` mesh in KKSS **Post-Processing** to inspect the mesh and regions, or rerun the case with a matching Kratos installation (see each README for the required applications; the upstream cases target current Kratos and may need adjustments for 10.4.3).',
+    '',
+    '## Cases',
+    '',
+    '| Case | Area | Source files |',
+    '|---|---|---|',
+  ];
+  for (const c of manifest.cases) {
+    const mdpas = (filesByCase.get(c.id) ?? []).filter((f) => f.endsWith('.mdpa'));
+    lines.push(`| [${cell(c.title)}](${c.id}/README.md) | ${cell(c.area)} | ${mdpas.map((f) => `[\`${cell(f.replace(/^source\//, ''))}\`](${c.id}/${f})`).join(', ')} |`);
+  }
+  lines.push(
+    '',
+    '## Provenance and license',
+    '',
+    'These cases are copied from KratosMultiphysics/Examples, which carries no license file of its own; by Kratos convention the Kratos core license (**BSD-4-Clause**, Copyright (c) 2016 Pooyan Dadvand, Riccardo Rossi, CIMNE) applies and is reproduced in [`LICENSE`](LICENSE) with attribution in [`NOTICE.md`](NOTICE.md). That license applies only to the files in this directory; the repository as a whole is AGPL-3.0-or-later. The BSD-4-Clause advertising clause applies: *This product includes Kratos Multi-Physics technology.*',
+  );
+  return lines.join('\n');
+}
+
+function renderUpstreamNotice(manifest) {
+  return [
+    '# Notice',
+    '',
+    `The cases in this directory are copied unmodified (README links to uncopied images aside) from ${manifest.upstream} at commit \`${manifest.commit}\`.`,
+    '',
+    'They are Kratos Multiphysics example cases by the Kratos contributors and CIMNE and are redistributed under the Kratos BSD-4-Clause license in [`LICENSE`](LICENSE). This product includes Kratos Multi-Physics technology.',
+    '',
+  ].join('\n');
 }
 
 function renderFitCadReadme() {
@@ -895,6 +935,20 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
   addCopy('examples/kratos/LICENSE', path.join(p.kratos, 'LICENSE'));
   addCopy('examples/kratos/NOTICE.md', path.join(p.kratos, 'NOTICE.md'));
   addText('examples/kratos/README.md', renderKratosReadme(rootDir, kratosFiles));
+
+  const upstreamManifest = JSON.parse(fs.readFileSync(path.join(p.upstream, 'manifest.json'), 'utf8'));
+  const upstreamFiles = new Map();
+  for (const c of upstreamManifest.cases) {
+    const dir = path.join(p.upstream, c.id);
+    if (!fs.existsSync(dir)) throw new Error(`missing upstream example ${dir}`);
+    const files = walkFiles(dir);
+    upstreamFiles.set(c.id, files.map((f) => f.rel));
+    for (const file of files) if (file.rel !== 'README.md') addCopy(`examples/kratos-upstream/${c.id}/${file.rel}`, file.abs);
+    addCopy(`examples/kratos-upstream/${c.id}/README.md`, path.join(dir, 'README.md'));
+  }
+  addCopy('examples/kratos-upstream/LICENSE', path.join(p.upstream, 'LICENSE'));
+  addText('examples/kratos-upstream/NOTICE.md', renderUpstreamNotice(upstreamManifest));
+  addText('examples/kratos-upstream/README.md', renderUpstreamReadme(upstreamManifest, upstreamFiles));
 
   for (const file of walkFiles(p.fitCad)) {
     if (file.rel === 'README.md') continue;
