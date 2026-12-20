@@ -6,6 +6,7 @@
 // come from tools/tutorials/gallery.mjs, which reads the recovered output.
 //
 //   node tools/tutorials/manual.mjs [case ...]
+//   node tools/tutorials/manual.mjs --geometry-only   (CAD geometry shots only; skips export/setup/mesh)
 //   node tools/tutorials/manual.mjs --fit-cad   (the mesh → CAD example's two CAD shots)
 //   node tools/tutorials/manual.mjs --openscad   (the OpenSCAD example's two CAD shots)
 import fs from 'node:fs';
@@ -113,6 +114,8 @@ async function expandAll(mesh) {
 
 /** Set by --shot=<file>: only that catalog shot is written (the setup still runs to reach it). */
 let onlyShot = null;
+/** Set by --geometry-only: capture each case's geometry shot and return before the MDPA export/setup replay. */
+let geometryOnly = false;
 
 /**
  * Grows the window until every card's bottom edge is inside the sidebar, so a capture of the stack is not cut
@@ -179,7 +182,7 @@ async function setupCase(c, shots, log) {
     const geometry = shots.find((s) => s.producer === 'manual' && s.file.endsWith('-geometry.png'));
     if (geometry && (!onlyShot || geometry.file === onlyShot)) await cad.screenshot({ path: path.join(screenshots, geometry.file) });
     log(`${c.id}: geometry`);
-    if (c.manual === 'geometry') return;
+    if (c.manual === 'geometry' || geometryOnly) return;
 
     await cad.locator('#meshing-toggle').click();
     await cad.selectOption('#meshing-export-format', 'mdpaElements');
@@ -569,6 +572,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const args = process.argv.slice(2);
   const only = args.find((a) => a.startsWith('--shot='));
   if (only) onlyShot = only.slice('--shot='.length);
+  if (args.includes('--geometry-only')) geometryOnly = true;
   const names = args.filter((a) => !a.startsWith('--'));
   if (args.includes('--fe-mesh')) await cadTutorials('fe-mesh', screenshots, names);
   else if (args.includes('--parts')) await cadTutorials('parts', screenshots, names);
