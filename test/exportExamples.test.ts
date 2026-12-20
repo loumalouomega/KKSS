@@ -111,6 +111,10 @@ describe("examples exporter", () => {
     for (const family of ["Structural mechanics", "Thermal stress and thermo-elasticity", "Heat transfer and convection", "Fluid dynamics", "Potential flow and shallow water", "Coupled and free-surface multiphysics"]) {
       expect(readme).toContain(`### ${family}`);
     }
+    expect(readme).toContain("### Pre-run captures of the newer tutorial cases");
+    for (const id of preOnlyCases) {
+      expect(readme, `root README misses the gallery capture for ${id}`).toContain(`](screenshots/tutorial-${id}-geometry.png)`);
+    }
   });
 
   it("exports VERIFICATION.md with the full table and convergence evidence", () => {

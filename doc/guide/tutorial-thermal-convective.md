@@ -38,6 +38,10 @@ The case uses the block supplied with the CAD examples, `cad/examples/STP/block.
 1. Open `block.stp` with **File ▸ Open…**, or open `body.stp` from the downloaded case.
 2. In Pre-Processing, scale `solid-0` by `[6, 1, 1]` about the origin (the Edits panel's Scale operation), giving the 18 × 4 × 5 mm bar.
 
+![The scaled bar in CAD with its named Parts](/screenshots/tutorial-thermal-convective-geometry.png)
+
+*The 18 × 4 × 5 mm bar in CAD with the Parts panel open: Domain, ConvectiveEnd and HotEnd.*
+
 ## Name the Parts
 
 In the **Parts** panel, create three Parts:
@@ -50,6 +54,10 @@ In the **Parts** panel, create three Parts:
 
 In **FE Mesh**, use the Gmsh mesher. Set **Dimension** to 3D, **Element order** to first order, **Element shape** to simplex, and **Size min** and **Size max** to 0.8 (millimetres). Click **Generate**, then set **Export format** to **Kratos MDPA — Elements + Conditions (.mdpa)** and **Export unit** to **m**, and **Export** `mesh.mdpa`. The CAD geometry is in millimetres and the solver reads metres, so the unit matters.
 
+![The tetrahedral bar mesh in Post-Processing](/screenshots/tutorial-thermal-convective-mesh.png)
+
+*The exported 0.8 mm tetrahedral mesh of the bar.*
+
 ## Configure the problemtype
 
 Open `mesh.mdpa` in **Post-Processing**, and select **Convection-Diffusion (thermal)**:
@@ -60,6 +68,18 @@ Open `mesh.mdpa` in **Post-Processing**, and select **Convection-Diffusion (ther
 - **Thermal face (radiation / convection)** on **ConvectiveEnd**: ambient temperature 300 K, **Add ambient convection** on, convection coefficient 50. Leave radiation off.
 
 Add no condition to the other four faces; their absence is the insulated boundary the physics assumes.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-thermal-convective-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the convective-end case](/screenshots/tutorial-thermal-convective-setup-conditions.png)
+
+*The Conditions card: fixed 400 K on HotEnd and ambient convection at 300 K with h = 50 W/(m²·K) on ConvectiveEnd.*
+
+![The Problem data card for the convective-end case](/screenshots/tutorial-thermal-convective-setup-solver.png)
+
+*The Problem data card for the stationary conduction analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

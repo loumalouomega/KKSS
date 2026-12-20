@@ -573,6 +573,18 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '',
     `All ${CATALOG.length + EXTRA_SCREENSHOTS.length} images live in [\`screenshots/\`](screenshots) and are embedded in the case and CAD-example READMEs. Pre-run captures were taken in KKSS (CAD geometry, Problemtype setup, exported mesh and wizard steps); result screenshots were captured from recorded Kratos runs. ${preOnly.length} newer tutorial cases include pre-run captures only, with no result screenshot or solver output shipped${companions.length ? `; the ${companions.length} eigen companions link to the base case’s screenshots` : ''}.`,
     '',
+    '### Pre-run captures of the newer tutorial cases',
+    '',
+    'The geometry captures added for those cases; every case README below embeds its full set of pre-run captures.',
+    '',
+    '| Case | CAD geometry capture |',
+    '|---|---|',
+    ...preOnly.flatMap((id) => {
+      const entry = cases.find((c) => c.id === id);
+      const shot = (shotsByCase.get(id) ?? []).find((candidate) => PRE_RUN_PRODUCERS.has(candidate.producer) && candidate.file.endsWith('-geometry.png'));
+      return shot ? [`| [${cell(entry.title)}](examples/${id}/README.md) | ![${shotCaption(shot, entry)}](screenshots/${shot.file}) |`] : [];
+    }),
+    '',
     '## Repository layout',
     '',
     '```text',

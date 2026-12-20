@@ -39,6 +39,10 @@ Two boxes in Pre-Processing (the downloaded case holds them as `bimetal.brep`):
 
 They touch along the `y = 0` plane; the mesh export fragments the shared face so the interface meshes conformally.
 
+![The bonded bimetal layers in CAD with their named Parts](/screenshots/tutorial-thermal-stress-bimetal-geometry.png)
+
+*The steel and aluminium layers in CAD with the Parts panel open: Steel, Alu and Fixed.*
+
 ## Name the Parts
 
 - **Steel**: the lower volume. **Alu**: the upper volume.
@@ -48,6 +52,10 @@ They touch along the `y = 0` plane; the mesh export fragments the shared face so
 
 Gmsh, 3D, first order, simplex, size min/max 1.0 mm. Export **Kratos MDPA — Elements + Conditions (.mdpa)** in **metres**.
 
+![The conforming bimetal mesh in Post-Processing](/screenshots/tutorial-thermal-stress-bimetal-mesh.png)
+
+*The exported 1.0 mm mesh, with the steel and aluminium layers sharing a conforming face.*
+
 ## Configure the problemtype
 
 In **Post-Processing** with **Structural Mechanics**:
@@ -55,6 +63,18 @@ In **Post-Processing** with **Structural Mechanics**:
 - **Thermal body** on **Steel** and on **Alu**, each with the thermal-elastic law: steel `E = 210 GPa, ν = 0.3, α = 12·10⁻⁶ /K`; aluminium `E = 70 GPa, ν = 0.33, α = 23·10⁻⁶ /K`; reference temperature **293.15 K** on both.
 - **Displacement** `[0, 0, 0]` fixed on **Fixed**.
 - **Temperature** 343.15 K on both **Steel** and **Alu**.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-thermal-stress-bimetal-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the bimetal strip](/screenshots/tutorial-thermal-stress-bimetal-setup-conditions.png)
+
+*The Conditions card: fixed Displacement on Fixed and 343.15 K temperature on Steel and Alu.*
+
+![The Problem data card for the bimetal strip](/screenshots/tutorial-thermal-stress-bimetal-setup-solver.png)
+
+*The Problem data card for the static linear analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

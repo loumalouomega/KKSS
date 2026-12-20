@@ -34,6 +34,10 @@ Near the fixed ends the constraint is triaxial (the ends also block lateral Pois
 
 The case uses `cad/examples/STP/block.stp` (the downloaded case holds it as `body.stp`), scaled sixfold along X about the origin — the Edits panel's Scale operation with factors `[6, 1, 1]` — giving the 18 × 4 × 5 mm bar.
 
+![The scaled bar in CAD with its named Parts](/screenshots/tutorial-thermal-stress-clamped-geometry.png)
+
+*The 18 × 4 × 5 mm bar in CAD with the Parts panel open: Domain, EndA and EndB.*
+
 ## Name the Parts
 
 In the **Parts** panel, create three Parts:
@@ -46,6 +50,10 @@ In the **Parts** panel, create three Parts:
 
 In **FE Mesh**, use the Gmsh mesher, 3D, first order, simplex, size min/max 0.8 mm. Export **Kratos MDPA — Elements + Conditions (.mdpa)** in **metres** as `mesh.mdpa`.
 
+![The tetrahedral bar mesh in Post-Processing](/screenshots/tutorial-thermal-stress-clamped-mesh.png)
+
+*The exported 0.8 mm tetrahedral mesh of the clamped bar.*
+
 ## Configure the problemtype
 
 Open `mesh.mdpa` in **Post-Processing**, and select **Structural Mechanics**:
@@ -55,6 +63,18 @@ Open `mesh.mdpa` in **Post-Processing**, and select **Structural Mechanics**:
 - **Displacement** on **EndA** and on **EndB**: `[0, 0, 0]`, fixed.
 - **Temperature** on **Domain**: 343.15 K (the condition is an initial/constant nodal temperature the thermal law reads at the Gauss points).
 - **Materials** on **Domain**: Density 7850, Young modulus 210 GPa, Poisson ratio 0.3, **Thermal expansion coefficient** 12·10⁻⁶ /K, **Reference temperature** 293.15 K. The temperature rise that matters is the difference between the applied temperature and this reference: 50 K.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-thermal-stress-clamped-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the clamped bar](/screenshots/tutorial-thermal-stress-clamped-setup-conditions.png)
+
+*The Conditions card: fixed Displacement on EndA and EndB and 343.15 K on Domain.*
+
+![The Problem data card for the clamped bar](/screenshots/tutorial-thermal-stress-clamped-setup-solver.png)
+
+*The Problem data card for the static linear analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 
