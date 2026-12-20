@@ -5,6 +5,10 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.17.0] - 2026-12-20
+
+- feat: **Help ▸ Manual bound to `F1`, context help moved to `Shift+F1`.** The Help menu's manual entry is now labelled **Manual** (window title unchanged) and opens the documentation site index; reopening the manual window without a page navigates back to the index before focusing. **Help for This Screen** moves to `Shift+F1`, with the keybinding table, shortcut documentation, docs prose, e2e harness and task-state fixtures updated.
+
 ## [3.16.0] - 2026-12-20
 
 - feat: **Workflow numeric kernels ported to Rust/Wasm** in `crates/kkss-core` and dispatched through `workflows/kkssCore.ts`: wake FFT/Hann-spectrum/autocorrelation statistics, fatigue turning-point/rainflow/S-N damage, periodic scalar-transport profile metrics, nonmatching-interface triangle-clipping overlap, field-differences overlap/interior-sample mapping, load-resultant closed-surface edge/winding/volume audit, mode-tracking mass-weighted MAC matrices and the experimental-alignment sensor CSV parser. Every caller keeps a TypeScript `*Ts` oracle/fallback, `test/workflowWasmParity.test.ts` pins Wasm-vs-TypeScript parity, and `npm run bench:wasm` adds `workflow-wasm-parity` benchmark rows; the committed `kkss_core.wasm` was rebuilt and documentation updated.
@@ -1564,6 +1568,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.17.0]: https://github.com/loumalouomega/KKSS/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/loumalouomega/KKSS/compare/v3.15.0...v3.16.0
 [3.15.0]: https://github.com/loumalouomega/KKSS/compare/v3.14.0...v3.15.0
 [3.14.0]: https://github.com/loumalouomega/KKSS/compare/v3.13.0...v3.14.0
