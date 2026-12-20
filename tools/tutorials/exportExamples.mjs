@@ -944,7 +944,8 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
     const files = walkFiles(dir);
     upstreamFiles.set(c.id, files.map((f) => f.rel));
     for (const file of files) if (file.rel !== 'README.md') addCopy(`examples/kratos-upstream/${c.id}/${file.rel}`, file.abs);
-    addCopy(`examples/kratos-upstream/${c.id}/README.md`, path.join(dir, 'README.md'));
+    const upstreamReadme = fs.readFileSync(path.join(dir, 'README.md'), 'utf8').replace(/\s*$/, '\n');
+    addText(`examples/kratos-upstream/${c.id}/README.md`, c.todo ? `${upstreamReadme}\n## TODO (KKSS)\n\n${c.todo}\n` : upstreamReadme);
   }
   addCopy('examples/kratos-upstream/LICENSE', path.join(p.upstream, 'LICENSE'));
   addText('examples/kratos-upstream/NOTICE.md', renderUpstreamNotice(upstreamManifest));

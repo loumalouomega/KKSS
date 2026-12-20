@@ -18,19 +18,21 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const OUT = path.join(ROOT, 'doc/public/examples/kratos-upstream');
 const UPSTREAM = 'https://github.com/KratosMultiphysics/Examples/blob/master';
 
+const TODO_APPROX = 'The `geometry/` CAD is only approximated from the mesh outline (curves are polylines; no exact arcs, named boundary regions or Parts). Fully reconstruct the CAD input in the future, once the original model or a faithful reconstruction is possible.';
+const TODO_NONE = 'No CAD geometry could be reconstructed: the 3D mesh has no flat outline to rebuild. Fully reconstruct the CAD input in the future, once that is possible.';
 export const CASES = [
-  { id: 'beam_eigenvalue_analysis', area: 'Structural mechanics', title: 'Beam eigenvalue analysis', from: 'structural_mechanics/validation/beam_eigenvalue_analysis' },
-  { id: 'beam_nonlinear_cantilever', area: 'Structural mechanics', title: 'Nonlinear beam cantilever', from: 'structural_mechanics/validation/beam_nonlinear_cantilever' },
-  { id: 'beam_roll_up', area: 'Structural mechanics', title: 'Beam roll-up', from: 'structural_mechanics/validation/beam_roll_up' },
-  { id: 'press_fit', area: 'Contact structural mechanics', title: 'Press fit (2D and 3D)', from: 'contact_structural_mechanics/validation/press_fit' },
-  { id: 'self_contact', area: 'Contact structural mechanics', title: 'Self contact', from: 'contact_structural_mechanics/use_cases/self_contact' },
-  { id: 'body_fitted_cylinder_100Re', area: 'Fluid dynamics', title: 'Body-fitted cylinder, Re 100', from: 'fluid_dynamics/validation/body_fitted_cylinder_100Re' },
-  { id: 'low_mach_thermally_driven_cavity', area: 'Fluid dynamics', title: 'Low-Mach thermally driven cavity', from: 'fluid_dynamics/validation/low_mach_thermally_driven_cavity' },
-  { id: 'naca0012_potential_incompressible_flow', area: 'Potential flow', title: 'NACA 0012, incompressible potential flow', from: 'potential_flow/validation/naca0012_potential_incompressible_flow' },
-  { id: 'naca0012_transonic_scheme', area: 'Potential flow', title: 'NACA 0012, transonic potential flow', from: 'potential_flow/validation/naca0012_transonic_scheme' },
-  { id: 'consolidation_2D', area: 'Poromechanics', title: '2D soil consolidation', from: 'poromechanics/validation/consolidation_2D' },
-  { id: 'undrained_soil_column_2D', area: 'Poromechanics', title: '2D undrained soil column', from: 'poromechanics/validation/undrained_soil_column_2D' },
-  { id: 'solitary_wave', area: 'Shallow water', title: 'Solitary wave', from: 'shallow_water/validation/solitary_wave' },
+  { id: 'beam_eigenvalue_analysis', area: 'Structural mechanics', title: 'Beam eigenvalue analysis', from: 'structural_mechanics/validation/beam_eigenvalue_analysis', todo: TODO_APPROX },
+  { id: 'beam_nonlinear_cantilever', area: 'Structural mechanics', title: 'Nonlinear beam cantilever', from: 'structural_mechanics/validation/beam_nonlinear_cantilever', todo: TODO_APPROX },
+  { id: 'beam_roll_up', area: 'Structural mechanics', title: 'Beam roll-up', from: 'structural_mechanics/validation/beam_roll_up', todo: TODO_APPROX },
+  { id: 'press_fit', area: 'Contact structural mechanics', title: 'Press fit (2D and 3D)', from: 'contact_structural_mechanics/validation/press_fit', todo: `${TODO_APPROX} The 3D variant has no reconstructed geometry at all.` },
+  { id: 'self_contact', area: 'Contact structural mechanics', title: 'Self contact', from: 'contact_structural_mechanics/use_cases/self_contact', todo: TODO_NONE },
+  { id: 'body_fitted_cylinder_100Re', area: 'Fluid dynamics', title: 'Body-fitted cylinder, Re 100', from: 'fluid_dynamics/validation/body_fitted_cylinder_100Re', todo: TODO_APPROX },
+  { id: 'low_mach_thermally_driven_cavity', area: 'Fluid dynamics', title: 'Low-Mach thermally driven cavity', from: 'fluid_dynamics/validation/low_mach_thermally_driven_cavity', todo: TODO_APPROX },
+  { id: 'naca0012_potential_incompressible_flow', area: 'Potential flow', title: 'NACA 0012, incompressible potential flow', from: 'potential_flow/validation/naca0012_potential_incompressible_flow', todo: TODO_APPROX },
+  { id: 'naca0012_transonic_scheme', area: 'Potential flow', title: 'NACA 0012, transonic potential flow', from: 'potential_flow/validation/naca0012_transonic_scheme', todo: TODO_APPROX },
+  { id: 'consolidation_2D', area: 'Poromechanics', title: '2D soil consolidation', from: 'poromechanics/validation/consolidation_2D', todo: TODO_APPROX },
+  { id: 'undrained_soil_column_2D', area: 'Poromechanics', title: '2D undrained soil column', from: 'poromechanics/validation/undrained_soil_column_2D', todo: TODO_APPROX },
+  { id: 'solitary_wave', area: 'Shallow water', title: 'Solitary wave', from: 'shallow_water/validation/solitary_wave', todo: TODO_APPROX },
 ];
 
 const MAX_IMAGE = 500 * 1024;
@@ -49,8 +51,13 @@ function main() {
   const fi = process.argv.indexOf('--from');
   const from = path.resolve(fi >= 0 ? process.argv[fi + 1] : path.join(os.homedir(), 'src/Examples'));
   const commit = execFileSync('git', ['-C', from, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
-  fs.rmSync(OUT, { recursive: true, force: true });
+  // Keep geometry/ (written by upstreamGeometry.mjs); everything else is re-imported.
   fs.mkdirSync(OUT, { recursive: true });
+  for (const e of fs.readdirSync(OUT, { withFileTypes: true })) {
+    if (e.isDirectory()) {
+      for (const sub of fs.readdirSync(path.join(OUT, e.name))) if (sub !== 'geometry') fs.rmSync(path.join(OUT, e.name, sub), { recursive: true, force: true });
+    } else fs.rmSync(path.join(OUT, e.name), { force: true });
+  }
   const license = fs.readFileSync(process.env.KRATOS_LICENSE ?? path.join(from, '..', 'Kratos/kratos/license.txt'), 'utf8');
   fs.writeFileSync(path.join(OUT, 'LICENSE'), license.endsWith('\n') ? license : `${license}\n`);
   for (const c of CASES) {
