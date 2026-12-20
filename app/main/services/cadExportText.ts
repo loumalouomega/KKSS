@@ -14,6 +14,7 @@ import type { BRepResult } from "../../../cad/src/occtService";
 import { validateEditOp, type EditOp, type OpOutcome } from "../../../cad/src/editOps";
 import { resolvePlaneRefs } from "../../../cad/src/planeRefs";
 import type { ConstructionPlane } from "../../../cad/src/protocol";
+import type { MidSurfaceOpFact } from "../../../cad/src/midSurface";
 import { mergeScriptLibraries } from "../../../cad/src/starterMacros";
 import { mergeScriptOverrides, type ScriptLibrary, type ScriptLibraryEntry } from "../../../cad/src/scriptLibrary";
 import { compileParametricScript } from "../../../cad/src/parametricScript";
@@ -346,6 +347,16 @@ export function rebaseSketchEntities(
     : entities;
 }
 
+/** Re-base per-op mid-surface facts from replay-tail indices to full-history rows (cad 4.5.0). */
+export function rebaseMidSurfaceFacts(
+  facts: MidSurfaceOpFact[] | undefined,
+  bakedThrough: number,
+): MidSurfaceOpFact[] | undefined {
+  return bakedThrough > 0 && facts
+    ? facts.map((f) => ({ ...f, op: f.op + bakedThrough }))
+    : facts;
+}
+
 /**
  * The `geometry` post after a B-rep load: tessellation buffers encoded,
  * patch-seam edge classification forwarded, per-op outcomes/buckets and
@@ -362,6 +373,7 @@ export function geometryMessage(args: {
   edges: BRepResult["edges"];
   points: BRepResult["points"];
   sketchEntities?: SketchOpEntities[];
+  midSurfaceFacts?: MidSurfaceOpFact[];
 }): Extract<HostToWebview, { type: "geometry" }> {
   return {
     type: "geometry",
@@ -369,6 +381,7 @@ export function geometryMessage(args: {
     opOutcomes: args.opOutcomes,
     guideIds: args.guideIds,
     opBuckets: args.opBuckets,
+    ...(args.midSurfaceFacts && args.midSurfaceFacts.length > 0 ? { midSurfaceFacts: args.midSurfaceFacts } : {}),
     ...(args.sketchEntities && args.sketchEntities.length > 0 ? { sketchEntities: args.sketchEntities } : {}),
     meshes: args.groups.flatMap((g) =>
       g.faces.map((f) => ({

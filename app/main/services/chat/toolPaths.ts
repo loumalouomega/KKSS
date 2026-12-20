@@ -122,6 +122,14 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__set_joint: ["path"],
   cad__set_named_pose: ["path"],
   cad__trim_extend_sketch: ["path"],
+  // cad 4.5.0–4.8.0: symmetry half-cut and sketch dimension persist sidecar ops,
+  // frame_cut_list writes an optional DXF, import_dxf reads the DXF and writes
+  // edits, and shrinkwrap_mesh reads a target and writes an optional output.
+  cad__cut_to_symmetry_half: ["path"],
+  cad__frame_cut_list: ["path", "outputPath"],
+  cad__import_dxf: ["path", "dxfPath"],
+  cad__shrinkwrap_mesh: ["path", "targetPath", "outputPath"],
+  cad__sketch_dimension: ["path"],
   // ---- kratos-mdpa ------------------------------------------------------
   // mesh 5.46.0–6.0.0: the modes/response tables write a .csv only at
   // outputPath; the adaptive remesh always writes its mesh and can drop a CAD

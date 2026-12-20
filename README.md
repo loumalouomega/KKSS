@@ -32,7 +32,7 @@ Switch between **Pre-Processing** and **Post-Processing** without losing your fi
 
 Open a STEP, IGES or BREP model, [evaluate an OpenSCAD design](https://loumalouomega.github.io/KKSS/guide/tutorial-openscad) or start with a sketch. Edit dimensions, inspect surfaces and name the Parts that will become regions in your simulation.
 
-Generate a mesh with Gmsh, octrees or meshio++, check element quality and export to MDPA. To work in the other direction, [fit a CAD solid to a closed surface mesh](https://loumalouomega.github.io/KKSS/guide/tutorial-mesh-to-cad).
+Sketch with click-to-place tools, dimensions, reference images and trim/extend; import DXF; manage frame-profile libraries and cut lists; cut to a symmetry half; extract mid-surface thickness Parts; shrinkwrap a mesh onto a target; or generate a mesh with Gmsh, octrees or meshio++, check element quality and export to MDPA. To work in the other direction, [fit a CAD solid to a closed surface mesh](https://loumalouomega.github.io/KKSS/guide/tutorial-mesh-to-cad).
 
 [CAD guide](https://loumalouomega.github.io/KKSS/guide/cad-mode) · [Supported file formats](https://loumalouomega.github.io/KKSS/guide/file-formats)
 

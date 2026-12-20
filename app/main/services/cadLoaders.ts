@@ -7,7 +7,10 @@
  * epoch. cadExportText.ts re-exports this module so existing imports keep
  * working.
  */
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
 import { dropInterfaceFacets, parseMdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
+import { mergeFrameProfileLibraries } from "../../../cad/src/frameMembers";
 import type { CadFormat, FileRoute } from "../../../cad/src/fileRouter";
 import type { HostToWebview, Part } from "../../../cad/src/protocol";
 import type { EditOp } from "../../../cad/src/editOps";
@@ -19,7 +22,7 @@ import type { cadCompute } from "../cadComputeClient";
 import { rebaseOpOutcomes } from "../cadOpOutcomes";
 import {
   applyInterfaceDrop, geometryMessage, loadMeshBytesMessage, meshioPartsOutcome, partsEqualByJson,
-  rebaseSketchEntities, stepFaceColoursAction, stepPmiMessage,
+  rebaseMidSurfaceFacts, rebaseSketchEntities, stepFaceColoursAction, stepPmiMessage,
 } from "./cadExportText";
 import {
   buildPartsFromCsgColors, csgColorPartsNote,
@@ -30,13 +33,15 @@ import {
   type XcafLayerFactsReport,
 } from "../../../cad/src/xcafLayerParts";
 import { PALETTE } from "../../../cad/src/webview/partsModel";
+import { midSurfacePartsFromFact, midSurfacePartsNote, type MidSurfaceOpFact } from "../../../cad/src/midSurface";
+import { randomUUID } from "node:crypto";
 import { replayTail } from "../../../cad/src/editsSidecar";
 import { loadRouteKind } from "./cadConfigState";
 import {
   shouldConsiderCsgColorParts, shouldConsiderStepLayerParts,
 } from "./cadExportText";
 
-/** What the B-rep load hands back: base-shape colour groups + STEP layer facts. */
+/** What the B-rep load hands back: base-shape colour groups, STEP layer facts and the latest mid-surface fact. */
 /** Set once the session's single STEP layer/material read has been attempted. */
 let layerReadDone = false;
 /** Test hook: forget that the layer read has run. */
@@ -45,6 +50,7 @@ export function resetLayerReadForTests(): void { layerReadDone = false; }
 export interface HandleBRepFacts {
   csgColors: CsgColorGroup[] | undefined;
   stepLayerFacts: XcafLayerFactsReport | null;
+  midSurfaceFact: MidSurfaceOpFact | undefined;
 }
 
 type BRepLoadResult = Awaited<ReturnType<typeof cadCompute.loadBRepCachedInWorker>>;
@@ -100,6 +106,7 @@ export async function runHandleBRep(
     const {
       groups, edges, points, tree, opOutcomes, opBuckets, guideIds,
       sketchEntities: rawSketchEntities, queryWarnings, warnings, assemblyPending, csgColors,
+      midSurfaceFacts: rawMidSurfaceFacts,
     } = await deps.loadBRep(bytes, effectiveFormat, args.ops);
     if (!deps.isCurrent()) return undefined; // document changed while tessellating
     // A frozen operand query replays on its cached ids — the user has to know
@@ -120,6 +127,12 @@ export async function runHandleBRep(
     // the prefix. An empty list is omitted rather than posted as `[]` — the
     // webview treats absent and empty alike, and the provider does the same.
     const sketchEntities = rebaseSketchEntities(rawSketchEntities, deps.bakedThrough());
+    // cad 4.5.0: mid-surface thickness groups are keyed by the kernel's tail
+    // op index too, so they re-base the same way. The auto-create fact uses
+    // the tail-relative op and runs only when the mid-surface op is the last
+    // replayed tail op (provider.handleBRep).
+    const midSurfaceFacts = rebaseMidSurfaceFacts(rawMidSurfaceFacts, deps.bakedThrough());
+    const latestMidFact = rawMidSurfaceFacts?.find((f) => f.op === args.ops.length - 1);
     deps.post(geometryMessage({
       autoFit: args.autoFit ?? true,
       opOutcomes: rebased.opOutcomes,
@@ -129,6 +142,7 @@ export async function runHandleBRep(
       edges,
       points,
       sketchEntities,
+      midSurfaceFacts,
     }));
     // The file's own declared length unit, so the view-controls Units
     // dropdown opens on it. Both detectors are plain text scans — they stay
@@ -223,7 +237,7 @@ export async function runHandleBRep(
     }
     // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
     // other source): the caller decides whether they become Parts.
-    return { csgColors, stepLayerFacts };
+    return { csgColors, stepLayerFacts, midSurfaceFact: latestMidFact };
   } catch (err) {
     if (!deps.isCurrent()) return undefined; // superseded — the catch posts nothing
     deps.post({ type: "error", message: `${args.format.toUpperCase()} error: ${(err as Error).message}` });
@@ -327,6 +341,7 @@ export interface LoadModelDeps {
   planeResolvedTailOps: () => EditOp[];
   autoCreateCsg: (groups: readonly CsgColorGroup[] | undefined) => Promise<void>;
   autoCreateStepLayer: (facts: XcafLayerFactsReport | null | undefined) => Promise<void>;
+  autoCreateMidSurface: (fact: MidSurfaceOpFact | undefined) => Promise<void>;
 }
 
 /**
@@ -353,6 +368,7 @@ export function runLoadModel(
     void deps.handleBRep(deps.planeResolvedTailOps(), args.autoFit ?? true).then(async (outcome) => {
       await deps.autoCreateCsg(outcome?.csgColors);
       await deps.autoCreateStepLayer(outcome?.stepLayerFacts);
+      await deps.autoCreateMidSurface(outcome?.midSurfaceFact);
     });
   }
 }
@@ -412,6 +428,74 @@ export async function runAutoCreateStepLayerParts(
   } catch (err) {
     deps.postStatus(`Could not create Parts from STEP layers/materials: ${(err as Error).message}`);
   }
+}
+
+/**
+ * Mid-surface extraction → Parts (cad 4.5.0, provider.autoCreateMidSurfaceParts):
+ * one Part per distinct wall thickness, carrying `thicknessMm`, only into a
+ * still-empty Parts sidecar. The caller passes only the fact whose op was the
+ * LAST replayed tail op — its recorded face ids are valid at that step, while
+ * a later op may renumber them. Failures post a status line, never fail the load.
+ */
+export async function runAutoCreateMidSurfaceParts(
+  deps: AutoCreatePartsDeps,
+  args: { fact: MidSurfaceOpFact | undefined },
+): Promise<void> {
+  if (!args.fact) return;
+  try {
+    if (deps.currentPartsCount() > 0) return;
+    if ((await deps.readPartsOnDisk()).length > 0) return;
+    const specs = midSurfacePartsFromFact(args.fact);
+    if (specs.length === 0) return;
+    const parts: Part[] = specs.map((s, i) => ({
+      id: randomUUID(),
+      name: s.name,
+      color: PALETTE[i % PALETTE.length],
+      volumes: [],
+      surfaces: s.surfaces,
+      lines: [],
+      points: [],
+      thicknessMm: s.thicknessMm,
+    }));
+    await deps.applyParts(parts);
+    deps.postStatus(midSurfacePartsNote(parts.length));
+  } catch (err) {
+    deps.postStatus(`Could not create mid-surface Parts: ${(err as Error).message}`);
+  }
+}
+
+/**
+ * Posts the merged frame-profile table for the current document (cad 4.5.0):
+ * bundled starters unioned with configured JSON libraries (relative paths
+ * resolve beside the model, later files win same-name collisions). Unreadable
+ * or empty files warn and are skipped; read when a viewer opens.
+ */
+export async function sendFrameProfilesTo(
+  configured: unknown,
+  docPath: string,
+  post: (msg: HostToWebview) => void,
+): Promise<void> {
+  const paths = Array.isArray(configured)
+    ? configured.filter((p): p is string => typeof p === "string" && p.trim() !== "")
+    : [];
+  if (paths.length === 0) {
+    post({ type: "frameProfiles", profiles: mergeFrameProfileLibraries([]).profiles });
+    return;
+  }
+  const baseDir = path.dirname(docPath);
+  const sources = await Promise.all(
+    paths.map(async (raw) => {
+      const resolved = path.isAbsolute(raw) ? raw : path.resolve(baseDir, raw);
+      try {
+        return { path: resolved, text: await fs.readFile(resolved, "utf8") };
+      } catch {
+        return { path: resolved, text: null };
+      }
+    })
+  );
+  const { profiles, warnings } = mergeFrameProfileLibraries(sources);
+  post({ type: "frameProfiles", profiles, ...(warnings.length > 0 ? { warnings } : {}) });
+  for (const w of warnings) post({ type: "status", text: w });
 }
 
 /** Whether a rebind stats block reports any movement (rebound or dropped ids). */

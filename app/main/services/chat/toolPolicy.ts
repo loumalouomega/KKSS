@@ -494,6 +494,17 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__set_named_pose: "write",
   cad__trim_extend_sketch: "write",
 
+  // ---- cad 4.5.0–4.8.0 ----------------------------------------------------
+  // Facts-only frame-profile listing; the cut list writes a DXF only at
+  // outputPath, while the symmetry half-cut, DXF import, shrinkwrap output and
+  // sketch dimension persist sidecar/op changes (or a new mesh at outputPath).
+  cad__list_frame_profiles: "read",
+  cad__cut_to_symmetry_half: "write",
+  cad__frame_cut_list: "write",
+  cad__import_dxf: "write",
+  cad__shrinkwrap_mesh: "write",
+  cad__sketch_dimension: "write",
+
   // ---- kratos-mdpa (76) ---------------------------------------------------
   mesh__mesh_resample: "write",
   mesh__mesh_periodic: "write",

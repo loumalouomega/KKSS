@@ -140,10 +140,10 @@ import {
 import { formatPmiDimension } from "../../cad/src/xcafPmi";
 import { PALETTE } from "../../cad/src/webview/partsModel";
 import { describeSketchConstraint, type SketchConstraint } from "../../cad/src/sketchConstraints";
+import { handleSketchHostMessage } from "./services/cadSketchHost";
 import type { SketchSolveReport } from "../../cad/src/sketchSolver";
 import { DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage } from "../../cad/src/fileRouter";
 import { normalizeDetailEdgeAreaRatio } from "../../cad/src/detailEdges";
-import { trimSketchOp, extendSketchOp } from "../../cad/src/sketchTrimExtend";
 import { resolveSizeFieldFile } from "../../cad/src/sizeFieldFile";
 import { recommendedSizeFromHandoffJson, recommendedSizeInMm } from "../../cad/src/physicsSizeLadder";
 import type { NamedPose } from "../../cad/src/poseTransforms";
@@ -275,7 +275,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runRebindPartsOnChange, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runRebindPartsOnChange, sendFrameProfilesTo, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -313,6 +313,7 @@ export const CAD_DEFAULT_KEYS = {
   openscadBinary: cadKey("openscadBinary"),
   openscadBackend: cadKey("openscadBackend"),
   openscadLibraryPaths: cadKey("openscadLibraryPaths"),
+  frameProfileLibraryPaths: cadKey("frameProfileLibraryPaths"),
 } as const;
 
 /** Debounce window for autosaving the parts/edits/mesh-options sidecars (provider.ts). */
@@ -821,6 +822,7 @@ export class CadHost {
       report: this.lastSketchReport,
       skipped: this.lastSketchSkipped,
       curves,
+      canDraw: this.doc?.route?.strategy === "occt",
       ...(message !== undefined ? { message } : {}),
     });
   }
@@ -1225,6 +1227,21 @@ export class CadHost {
         resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
       autoCreateCsg: (groups) => this.autoCreateCsgColorParts(groups),
       autoCreateStepLayer: (facts) => this.autoCreateStepLayerParts(facts),
+      autoCreateMidSurface: (fact) => {
+        if (!this.doc) return Promise.resolve();
+        const docPath = this.doc.path;
+        return runAutoCreateMidSurfaceParts({
+          tailLength: () => 0,
+          currentPartsCount: () => this.currentParts.length,
+          readPartsOnDisk: () => readParts(docPath),
+          applyParts: async (parts) => {
+            this.currentParts = parts;
+            await writeParts(docPath, parts);
+            this.post({ type: "parts", parts });
+          },
+          postStatus: (text) => this.post({ type: "status", text }),
+        }, { fact });
+      },
     }, { route: this.doc.route, docPath: this.doc.path, autoFit });
   }
 
@@ -1449,6 +1466,7 @@ export class CadHost {
       // A view opened while linking is on must learn about it (provider.ready).
       if (camerasLinked) this.post({ type: "camerasLinked", enabled: true });
       this.sendViewerDefaults();
+      void this.sendFrameProfiles();
       return;
     }
 
@@ -2804,54 +2822,27 @@ export class CadHost {
     // cad 4.0.0's sketch/curvature/sheet/symmetry panels, ported from
     // provider.ts branch for branch (compute worker RPCs instead of the
     // forked kernel child).
-    if (msg.type === "sketchSolveRequest") {
+    if (
+      msg.type === "sketchSolveRequest" ||
+      msg.type === "sketchCreateRequest" ||
+      msg.type === "sketchUnderlayRequest" ||
+      msg.type === "sketchDimensionRequest" ||
+      msg.type === "sketchTrimExtendRequest"
+    ) {
       const epoch = this.epoch;
-      try {
-        await runSketchSolve({
-          solveSketch: () => cadCompute.solveSketch({ ops: this.currentEdits, constraints: this.currentSketchConstraints }),
-          rememberReport: (result) => {
-            this.lastSketchReport = result.report;
-            this.lastSketchSkipped = result.skipped;
-          },
-          persistCleanSolve: async (result) => {
-            this.currentEdits = result.ops;
-            await writeEdits(doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints);
-            this.postEdits();
-            if (doc.route?.strategy === "occt") this.loadModel();
-          },
-          describeConstraint: (index) => describeSketchConstraint(this.currentSketchConstraints[index]),
-          isCurrent: () => epoch === this.epoch,
-          postSketchState: (message) => this.postSketchState(message),
-          post: (message) => this.post(message),
-        });
-      } catch (err) {
-        if (epoch === this.epoch) this.postSketchState(`Solve failed: ${(err as Error).message}`);
-      }
-      return;
-    }
-
-    if (msg.type === "sketchTrimExtendRequest") {
-      // Sketch panel Trim/Extend (cad 4.4.0): pure intersection maths changes
-      // only the target op's numeric fields, then replays like any edit.
-      try {
-        const result = msg.action === "trim"
-          ? trimSketchOp(this.currentEdits, msg.targetOp, msg.cutterOps, undefined, msg.end)
-          : extendSketchOp(this.currentEdits, msg.targetOp, msg.cutterOps, { end: msg.end });
-        if (!result.ok) {
-          this.postSketchState(result.reason);
-          this.post({ type: "status", text: `Sketch ${msg.action} refused — ${result.reason}` });
-        } else {
-          this.currentEdits = result.ops;
-          this.lastSketchReport = null;
-          this.lastSketchSkipped = [];
-          await writeEdits(doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints);
-          this.postEdits();
-          if (doc.route?.strategy === "occt") this.loadModel();
-          this.post({ type: "status", text: result.message });
-        }
-      } catch (err) {
-        this.postSketchState(`Trim/extend failed: ${(err as Error).message}`);
-      }
+      await handleSketchHostMessage({
+        isOcct: doc.route?.strategy === "occt",
+        edits: () => this.currentEdits, setEdits: (ops) => { this.currentEdits = ops; },
+        variables: () => this.currentVariables, setVariables: (v) => { this.currentVariables = v; },
+        constraints: () => this.currentSketchConstraints, setConstraints: (c) => { this.currentSketchConstraints = c; },
+        configState: () => this.configState(),
+        writeEdits: (ops, variables, constraints) => writeEdits(doc.path, ops, variables, this.currentBakedThrough, this.configState(), constraints),
+        postEdits: () => this.postEdits(), loadModel: () => this.loadModel(),
+        postSketchState: (message) => this.postSketchState(message), post: (message) => this.post(message),
+        rememberReport: (result) => { this.lastSketchReport = result.report; this.lastSketchSkipped = result.skipped; },
+        clearReport: () => { this.lastSketchReport = null; this.lastSketchSkipped = []; },
+        solveSketch: (input) => cadCompute.solveSketch(input), isCurrent: () => epoch === this.epoch,
+      }, msg);
       return;
     }
 
@@ -3226,6 +3217,15 @@ export class CadHost {
     this.currentMeshOptions = options;
     this.post({ type: "meshingOptions", options });
     for (const note of legacyNotes) this.post({ type: "status", text: `Mesh options: ${note}` });
+  }
+
+  /** Posts the merged frame-profile table for the current document (cad 4.5.0). */
+  private async sendFrameProfiles(): Promise<void> {
+    const doc = this.doc;
+    if (!doc) return;
+    await sendFrameProfilesTo(stateStore.get<unknown>(CAD_DEFAULT_KEYS.frameProfileLibraryPaths, []), doc.path, (m) => {
+      if (this.doc?.path === doc.path) this.post(m);
+    });
   }
 
   /**
