@@ -10,7 +10,7 @@
  *                               bakes in while building a preview's HTML and
  *                               KKSS — whose page is a build artifact — makes
  *                               per load here. See mesh/rendererPage.ts.
- *  kkss://docs/<path>         — the in-app manual (Help ▸ KKSS Manual…): the
+ *  kkss://docs/<path>         — the in-app manual (Help ▸ Manual): the
  *                               documentation site built into out/docs/
  *                               (doc/.vitepress/dist, staged by esbuild —
  *                               the ~28 MB examples tree stays an

@@ -304,7 +304,7 @@ export class MeshHost {
   private historyReport: { canUndo: boolean; canRedo: boolean; undoLabel?: string; redoLabel?: string } = { canUndo: false, canRedo: false };
   private pageFocusEditable = false;
   /** The dock panel the webview last reported focused (`panelFocused`, mesh
-   *  item 73's embedder contract) — what F1's context help opens on. */
+   *  item 73's embedder contract) — what Shift+F1's context help opens on. */
   private focusedPanelId: string | undefined;
   /** The focused panel's id, for Help ▸ Help for This Screen. */
   focusedPanel(): string | undefined {
@@ -851,7 +851,7 @@ export class MeshHost {
         this.hooks.onHistoryChanged();
       }
       // mesh item 73's `panelFocused` embedder event (dock panels and the
-      // Field panel): kept for Help ▸ Help for This Screen (F1).
+      // Field panel): kept for Help ▸ Help for This Screen (Shift+F1).
       else if (msg?.type === "panelFocused" && typeof (msg as { panelId?: unknown }).panelId === "string") {
         this.focusedPanelId = (msg as { panelId: string }).panelId;
       }

@@ -18,7 +18,7 @@ const licenseHtml = fs.readFileSync(
 );
 
 describe("the Help menu entries", () => {
-  const menuKeys = ["&Help", "KKSS Manual…", "KKSS Documentation", "License…", "What's New…", "About KKSS…"];
+  const menuKeys = ["&Help", "Manual", "KKSS Documentation", "License…", "What's New…", "About KKSS…"];
 
   it("has its labels in both locales", () => {
     for (const key of menuKeys) {
@@ -28,13 +28,15 @@ describe("the Help menu entries", () => {
   });
 
   it("wires the two windows and the external links, separator last", () => {
-    expect(menuSource).toContain('t("KKSS Manual…"), click: () => showManual()');
+    expect(menuSource).toContain('t("Manual"), id: "help.manual"');
+    expect(menuSource).toContain('accel("help.manual", "F1")');
+    expect(menuSource).toContain('accel("help.contextHelp", "Shift+F1")');
     expect(menuSource).toContain('label: t("License…"), click: () => showLicense()');
     expect(menuSource).toContain('t("KKSS Documentation"), click: () => void shell.openExternal(DOCS_URL)');
     expect(menuSource).toContain('t("What\'s New…"), click: () => showChangelog()');
     expect(menuSource).toContain('t("About KKSS…"), click: () => showAbout()');
     expect(menuSource.indexOf("License…")).toBeLessThan(menuSource.indexOf("What's New…"));
-    expect(menuSource.indexOf("KKSS Manual…")).toBeLessThan(menuSource.indexOf("KKSS Documentation"));
+    expect(menuSource.indexOf("help.manual")).toBeLessThan(menuSource.indexOf("KKSS Documentation"));
   });
 
   it("uses the window titles the i18n keys name", () => {

@@ -449,7 +449,7 @@ export class CadHost {
   private lastSketchReport: SketchSolveReport | null = null;
   private lastSketchSkipped: Array<{ index: number; reason: string }> = [];
   /** The sidebar panel the webview last reported focused (`panelFocused`, cad
-   *  3.45.0's embedder contract) — what F1's context help opens on. */
+   *  3.45.0's embedder contract) — what Shift+F1's context help opens on. */
   private focusedPanelId: string | undefined;
   /** The focused panel's DOM id, for Help ▸ Help for This Screen. */
   focusedPanel(): string | undefined {
@@ -1331,7 +1331,7 @@ export class CadHost {
     }
     if (msg.type === "panelFocused") {
       // cad 3.45.0's embedder contract: remember which sidebar panel has
-      // focus so Help ▸ Help for This Screen (F1) opens its guide section.
+      // focus so Help ▸ Help for This Screen (Shift+F1) opens its guide section.
       if (typeof msg.panelId === "string") this.focusedPanelId = msg.panelId;
       return;
     }
