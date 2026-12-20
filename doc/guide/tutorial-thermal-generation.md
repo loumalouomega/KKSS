@@ -37,6 +37,10 @@ The case uses the block supplied with the CAD examples, `cad/examples/STP/block.
 1. Open `block.stp` with **File ▸ Open…**, or open `body.stp` from the downloaded case.
 2. In Pre-Processing, scale `solid-0` by `[6, 1, 1]` about the origin (the Edits panel's Scale operation), giving the 18 × 4 × 5 mm bar.
 
+![The scaled bar in CAD with its named Parts](/screenshots/tutorial-thermal-generation-geometry.png)
+
+*The 18 × 4 × 5 mm bar in CAD with the Parts panel open: Domain, ColdEnd and HotEnd.*
+
 ## Name the Parts
 
 In the **Parts** panel, create three Parts:
@@ -49,6 +53,10 @@ In the **Parts** panel, create three Parts:
 
 In **FE Mesh**, use the Gmsh mesher. Set **Dimension** to 3D, **Element order** to first order, **Element shape** to simplex, and **Size min** and **Size max** to 0.8 (millimetres). Click **Generate**, then set **Export format** to **Kratos MDPA — Elements + Conditions (.mdpa)** and **Export unit** to **m**, and **Export** `mesh.mdpa`. The CAD geometry is in millimetres and the solver reads metres, so the unit matters.
 
+![The tetrahedral bar mesh in Post-Processing](/screenshots/tutorial-thermal-generation-mesh.png)
+
+*The exported 0.8 mm tetrahedral mesh of the bar.*
+
 ## Configure the problemtype
 
 Open `mesh.mdpa` in **Post-Processing**, and select **Convection-Diffusion (thermal)**:
@@ -59,6 +67,18 @@ Open `mesh.mdpa` in **Post-Processing**, and select **Convection-Diffusion (ther
 - **Heat flux (volume)** on **Domain**: 800000 W/m³.
 
 Add no condition to the other four faces; their absence is the insulated boundary the physics assumes.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-thermal-generation-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the heat-generation case](/screenshots/tutorial-thermal-generation-setup-conditions.png)
+
+*The Conditions card: fixed 300 K on ColdEnd and HotEnd and an 800000 W/m³ volume heat flux on Domain.*
+
+![The Problem data card for the heat-generation case](/screenshots/tutorial-thermal-generation-setup-solver.png)
+
+*The Problem data card for the stationary conduction analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

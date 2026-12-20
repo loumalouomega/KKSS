@@ -44,6 +44,10 @@ Two boxes and one boolean make the L:
 3. **Add Box**: centre `(50, 70, 5)`, size `(80, 20, 10)` — the horizontal arm.
 4. **Boolean ▸ Union** the two solids.
 
+![The L-bracket in CAD with its named Parts](/screenshots/tutorial-adaptive-l-geometry.png)
+
+*The L-bracket with the Parts panel open and Solid, Support and Load named.*
+
 ## Name the Parts
 
 - **Solid**: the whole bracket volume.
@@ -54,6 +58,10 @@ Two boxes and one boolean make the L:
 
 In **FE Mesh**, a deliberately coarse 3D mesh: **Size min**/**Size max** 1.5/5 mm. Export Kratos MDPA, unit **m**. This coarse solve is the point of the exercise — its tip deflection is still far from converged.
 
+![The cycle-0 coarse mesh in Post-Processing](/screenshots/tutorial-adaptive-l-mesh.png)
+
+*The exported cycle-0 mesh (size 1.5–5 mm); later cycles adapt it from the solved result.*
+
 ## Configure the problemtype
 
 Open the mesh in **Post-Processing**, select **Structural Mechanics**, static linear:
@@ -61,6 +69,18 @@ Open the mesh in **Post-Processing**, select **Structural Mechanics**, static li
 - **Displacement on Support**: `[0, 0, 0]`, all components constrained.
 - **Surface load on Load**: modulus 2000 N, direction `(0, −1, 0)`, *Total force* (not distributed traction).
 - **Materials**: linear elastic 3D on **Solid**, `E = 210 GPa`, `ν = 0.3`, density 7850 kg/m³.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-adaptive-l-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the L-bracket case](/screenshots/tutorial-adaptive-l-setup-conditions.png)
+
+*The Conditions card: fixed Displacement on Support and a 2000 N total Surface load on Load, directed −Y.*
+
+![The Problem data card for the L-bracket case](/screenshots/tutorial-adaptive-l-setup-solver.png)
+
+*The Problem data card for the static linear analysis, with the preflight notes and Generate controls.*
 
 ## Run cycle 0, then adapt
 

@@ -32,6 +32,10 @@ The run is a 60 s transient, deliberately not a steady-state claim: the heat wav
 
 Two boxes (`channel.brep` in the downloaded case): the air volume centred at (500, 150, 50) mm sized 1000 × 300 × 100 mm, the slab centred at (500, −50, 50) mm sized 1000 × 100 × 100 mm. They share the y = 0 face exactly — the mesh must be conforming there for the mortar mappers to pair nodes.
 
+![The channel and slab in CAD with their named Parts](/screenshots/tutorial-conjugate-channel-geometry.png)
+
+*The air channel and solid slab with the fluid and solid Parts named in CAD.*
+
 ## Name the Parts
 
 - **Fluid**: the air volume. **Solid**: the slab volume.
@@ -44,6 +48,10 @@ Two boxes (`channel.brep` in the downloaded case): the air volume centred at (50
 
 3-D, 25 mm maximum size, exported in metres. The resolution is not cosmetic: the solid needs several elements through its 100 mm thickness, and the interface faces on both sides must resolve the exchanged flux. Coarser interface meshes undershoot at the interface nodes and the redistribution amplifies the undershoot into divergence (see Troubleshooting).
 
+![The conforming channel and slab mesh in Post-Processing](/screenshots/tutorial-conjugate-channel-mesh.png)
+
+*The exported 25 mm mesh, with the fluid and solid sharing a conforming interface.*
+
 ## Configure the problemtype
 
 Open the mesh in **Post-Processing**, select **Conjugate Heat Transfer**, and set:
@@ -55,6 +63,18 @@ Open the mesh in **Post-Processing**, select **Conjugate Heat Transfer**, and se
 - **Materials**: Newtonian (3D) air on **Fluid** (including conductivity and specific heat — the thermal copy reads them from `BuoyancyMaterials.json` automatically); solid thermal aluminium on **Solid**.
 
 Solver settings worth knowing: coupled (fluid thermal + solid thermal) iteration cap is the problemtype's default 10 with a 1e-5 relative temperature tolerance; Δt = 0.02 s to t = 60 s (3000 steps) — the coupling converges in 2–4 iterations per step when published, and needs the small step while the thermal wave crosses the slab.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-conjugate-channel-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions cards for the conjugate heat transfer case](/screenshots/tutorial-conjugate-channel-setup-conditions.png)
+
+*The Conditions cards: inlet velocity 0.1 m/s and outlet pressure 0, fluid thermal interface and 300 K inlet, solid thermal interface and 350 K base, and zero gravity.*
+
+![The Problem data card for the conjugate heat transfer case](/screenshots/tutorial-conjugate-channel-setup-solver.png)
+
+*The Problem data card for the coupled fluid–solid thermal analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

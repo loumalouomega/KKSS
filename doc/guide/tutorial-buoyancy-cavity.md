@@ -34,6 +34,10 @@ The reference value is the de Vahl Davis square-cavity benchmark (Nu = 8.82 at R
 
 A single rectangle profile, 50 × 50 mm, centred at (25, 25) mm (`cavity.brep` in the downloaded case).
 
+![The cavity in CAD with its named Parts](/screenshots/tutorial-buoyancy-cavity-geometry.png)
+
+*The 50 × 50 mm cavity with the Parts panel open: Domain, Hot, Cold, Walls and Datum.*
+
 ## Name the Parts
 
 - **Domain**: the square face.
@@ -45,6 +49,10 @@ A single rectangle profile, 50 × 50 mm, centred at (25, 25) mm (`cavity.brep` i
 ## Mesh
 
 2-D triangles, 1–2.5 mm, with wall grading on Hot and Cold (0.5 mm at the wall growing to 2.5 mm within 6–20 mm) so the ~2 mm thermal boundary layers carry a few elements. Exported in metres.
+
+![The graded 2-D cavity mesh in Post-Processing](/screenshots/tutorial-buoyancy-cavity-mesh.png)
+
+*The exported 2-D mesh, graded from 0.5 mm at the hot and cold walls to 2.5 mm in the interior.*
 
 ## Configure the problemtype
 
@@ -58,6 +66,18 @@ Open the mesh in **Post-Processing**, select **Buoyancy (natural convection)**, 
 - **Materials**: Newtonian (2D) on Domain with air values above, including thermal conductivity 0.024 W/m·K and specific heat 1006 J/kg·K — the thermal copy of the material is written to `BuoyancyMaterials.json` automatically.
 
 Solver settings worth knowing: strategy **Monolithic**, element **Quasi-static VMS**, Δt = 0.25 s to t = 150 s (600 steps) so the plume develops without the fluid Newton iteration diverging; the thermal solver shares the fluid time stepping.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-buoyancy-cavity-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the cavity case](/screenshots/tutorial-buoyancy-cavity-setup-conditions.png)
+
+*The Conditions card: no-slip on Hot, Cold and Walls, 350 K on Hot, 293.15 K on Cold, initial 293.15 K on Domain and a 0 Pa pressure datum on Datum.*
+
+![The Problem data card for the cavity case](/screenshots/tutorial-buoyancy-cavity-setup-solver.png)
+
+*The Problem data card for the buoyant monolithic solver, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

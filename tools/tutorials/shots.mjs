@@ -172,6 +172,18 @@ export const CATALOG = [
   fieldShot('two-fluids', 'pressure', 'PRESSURE', { frame: 'last', range: [0, 8000], view: 'front', bar: true, zoomOut: 1 }),
   gif('two-fluids', 'interface', 'DISTANCE', { range: [-0.5, 0.5], stride: 1, zoomOut: 1 }),
 
+  // ---- Additional tutorial cases (pre-run captures; no recovered solver output shipped) ----
+  ...setupShots('thermal-convective'),
+  ...setupShots('thermal-generation'),
+  ...setupShots('buoyancy-cavity'),
+  ...setupShots('conjugate-channel'),
+  ...setupShots('plate-hole'),
+  ...setupShots('adaptive-l'),
+  ...setupShots('shake-table'),
+  ...setupShots('thermal-stress-clamped'),
+  ...setupShots('thermal-stress-free'),
+  ...setupShots('thermal-stress-bimetal'),
+
   // ---- CAD-side FE mesh of every case (the geometry shots already show the Parts panel, so no separate parts shots) ----
   ...['structural', 'fluid', 'thermal', 'potential-flow', 'shallow-water', 'fsi', 'cosim', 'rans', 'eigen', 'two-fluids', 'wind-tunnel'].map(feMeshShot),
   ...['structural', 'fluid', 'thermal', 'potential-flow', 'shallow-water', 'fsi', 'cosim', 'rans', 'eigen', 'two-fluids', 'wind-tunnel'].map(partsShot),

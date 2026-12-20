@@ -58,7 +58,7 @@ This structural case has two stages on the same 55-node, 40-element mesh. The se
 - [Stage one result](/examples/kratos/multistage_load_steps/vtk_stage_1/Structure_0_1.vtk)
 - [Stage two result](/examples/kratos/multistage_load_steps/vtk_stage_2/Structure_0_1.vtk)
 
-The case inputs are from `kratos-mcp-server` 0.3.0; its MIT license and attribution are included in `doc/public/examples/kratos/`. The reported results are generated output, not analytical references or a claim of formal solver validation.
+The case inputs are from `kratos-mcp-server` 0.3.0; its MIT license and attribution are included in `doc/public/examples/kratos/`. The three cases, with their VTK results and provenance, are also published in the [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples/tree/master/examples/kratos). The reported results are generated output, not analytical references or a claim of formal solver validation.
 
 ## Batch recipes, preflight and post-run review
 

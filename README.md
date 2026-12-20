@@ -6,6 +6,7 @@
     <a href="https://loumalouomega.github.io/KKSS/download"><strong>Download KKSS</strong></a> ·
     <a href="https://loumalouomega.github.io/KKSS/">Documentation</a> ·
     <a href="https://loumalouomega.github.io/KKSS/guide/tutorial-geometry-to-results">Tutorials</a> ·
+    <a href="https://github.com/loumalouomega/KKSS-Examples">Examples</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
 </div>
@@ -22,6 +23,7 @@
 
 - **Explore a solved case.** Open a VTK file from the [worked examples](https://loumalouomega.github.io/KKSS/guide/tutorial-kratos-examples) in **Post-Processing**. Choose a field and step through the [results timeline](https://loumalouomega.github.io/KKSS/guide/tutorial-reading-results).
 - **Run your own case.** Set the Kratos Python interpreter in **Settings → Simulation**, then select **Check environment** on Home. Follow the [cantilever](https://loumalouomega.github.io/KKSS/guide/tutorial-structural), [heat transfer](https://loumalouomega.github.io/KKSS/guide/tutorial-thermal) or [fluid flow](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid) tutorial.
+- **Browse every example.** The [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples) collects all 24 solver-verified tutorial cases with their inputs, verification records and screenshots, plus the worked Kratos reference cases, the mesh → CAD example and the OpenSCAD example.
 
 Switch between **Pre-Processing** and **Post-Processing** without losing your files, camera positions or edit history. Press `Ctrl+0` to return Home.
 

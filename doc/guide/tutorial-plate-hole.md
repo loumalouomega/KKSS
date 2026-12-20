@@ -39,6 +39,10 @@ The quarter outline is drawn directly: from `(10, 0)` along the bottom symmetry 
 1. Open `blank.brep` from the CAD examples (the downloaded case holds it as `plate-hole.brep` with the outline already drawn).
 2. Add the closed polyline above and make a surface from its lines.
 
+![The quarter plate with its hole in CAD and its named Parts](/screenshots/tutorial-plate-hole-geometry.png)
+
+*The quarter plate in CAD with the Parts panel open: Domain, SymLeft, SymBottom, Load and Hole.*
+
 ## Name the Parts
 
 In the **Parts** panel, create five Parts:
@@ -53,6 +57,10 @@ In the **Parts** panel, create five Parts:
 
 In **FE Mesh**, use the Gmsh mesher. Set **Dimension** to 2D, and **Size min**/**Size max** to 0.5/2.0 (millimetres) so the hole region is resolved and the far field stays coarse. Click **Generate**, then set **Export format** to **Kratos MDPA — Elements + Conditions (.mdpa)** and **Export unit** to **m**, and **Export** `mesh.mdpa`.
 
+![The 2-D plate mesh in Post-Processing](/screenshots/tutorial-plate-hole-mesh.png)
+
+*The exported 2-D mesh: 0.5 mm at the hole, growing to 2.0 mm in the far field.*
+
 ## Configure the problemtype
 
 Open `mesh.mdpa` in **Post-Processing**, and select **Structural Mechanics**:
@@ -63,6 +71,18 @@ Open `mesh.mdpa` in **Post-Processing**, and select **Structural Mechanics**:
 - **Materials**: on **Domain**, the plane-stress linear elastic law with `E = 210 GPa`, `ν = 0.3`, density 7850 kg/m³.
 
 Nothing is fixed at the hole or the top edge: the top edge is the symmetry counterpart of the bottom in the full plate's other half, and in the quarter model it is a free edge.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-plate-hole-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the plate with a hole](/screenshots/tutorial-plate-hole-setup-conditions.png)
+
+*The Conditions card: symmetry Displacements on SymLeft (X fixed) and SymBottom (Y fixed), and 100 MPa pressure on Load.*
+
+![The Problem data card for the plate with a hole](/screenshots/tutorial-plate-hole-setup-solver.png)
+
+*The Problem data card for the static linear analysis, with the preflight notes and Generate controls.*
 
 ## Generate and inspect the case files
 

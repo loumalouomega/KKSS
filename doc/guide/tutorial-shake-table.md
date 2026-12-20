@@ -30,6 +30,10 @@ Damping is stiffness-proportional Rayleigh (`β = 4.961×10⁻⁷ s`), chosen fo
 
 Identical to the eigen tutorial: scale `block.stp` (3 × 4 × 5 mm) by 6 in X to get the 18 × 4 × 5 mm cantilever (`cantilever-shake.stp` in the downloaded case).
 
+![The 18 × 4 × 5 mm cantilever in CAD](/screenshots/tutorial-shake-table-geometry.png)
+
+*The scaled cantilever in CAD with the Parts panel open: Solid and Support.*
+
 ## Name the Parts
 
 - **Solid**: the whole beam volume.
@@ -38,6 +42,10 @@ Identical to the eigen tutorial: scale `block.stp` (3 × 4 × 5 mm) by 6 in X to
 ## Mesh
 
 The same mesh settings as the eigen tutorial: 3D, size min/max 0.8 mm, exported in metres. That mesh's eigenvalues are the reference (see Verify).
+
+![The tetrahedral cantilever mesh in Post-Processing](/screenshots/tutorial-shake-table-mesh.png)
+
+*The exported 0.8 mm tetrahedral mesh of the cantilever.*
 
 ## Configure the problemtype
 
@@ -48,6 +56,18 @@ Open the mesh in **Post-Processing**, select **Structural Mechanics**, and set:
 - **Base excitation on Support**: axis **Z**, amplitude **1 g**, frequency range **1070–16049 Hz**, **30 points**. A density is required for the lumped masses: the mesh's Properties carry none, so set the density override to 7850 kg/m³ (or rely on the material's density — see the troubleshooting note).
 - **Damping**: stiffness-proportional Rayleigh β for ζ = 2 % at the mode you are sweeping through — the form's α/β helper computes it from two frequencies and a damping ratio.
 - **Materials**: linear elastic 3D on **Solid**, `E = 210 GPa`, `ν = 0.3`, density 7850 kg/m³.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-shake-table-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the shake-table case](/screenshots/tutorial-shake-table-setup-conditions.png)
+
+*The Conditions card: fixed Displacement on Support and a 1 g Base excitation along Z from 1070 to 16049 Hz at 30 points.*
+
+![The Problem data card for the shake-table case](/screenshots/tutorial-shake-table-setup-solver.png)
+
+*The Problem data card for the modal harmonic sweep, showing the Rayleigh β damping, harmonic options and preflight.*
 
 ## Generate and inspect the case files
 

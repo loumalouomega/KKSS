@@ -22,9 +22,29 @@ Steel bar 18 × 4 × 5 mm, `α = 12·10⁻⁶ /K`, reference 293.15 K, heated un
 
 Identical to the clamped case: `block.stp` scaled sixfold along X, exported in metres at 0.8 mm. The downloaded case holds the result as `body.stp` and `mesh.mdpa`.
 
+![The scaled bar in CAD with its named Parts](/screenshots/tutorial-thermal-stress-free-geometry.png)
+
+*The 18 × 4 × 5 mm bar in CAD with the Parts panel open: Domain and EndA.*
+
+![The tetrahedral bar mesh in Post-Processing](/screenshots/tutorial-thermal-stress-free-mesh.png)
+
+*The exported 0.8 mm tetrahedral mesh of the bar.*
+
 ## Configure the problemtype
 
 In **Post-Processing** with **Structural Mechanics**: the thermal-elastic law on **Domain** (same values as the clamped case), **Temperature** 343.15 K on **Domain**, and **Displacement** `[0, 0, 0]` on the −X end (**EndA**) only. No condition on the far end.
+
+![The Parts and Materials cards for the case](/screenshots/tutorial-thermal-stress-free-setup.png)
+
+*The Parts and Materials cards with the case configured.*
+
+![The Conditions card for the free-expansion bar](/screenshots/tutorial-thermal-stress-free-setup-conditions.png)
+
+*The Conditions card: fixed Displacement on EndA only and 343.15 K on Domain.*
+
+![The Problem data card for the free-expansion bar](/screenshots/tutorial-thermal-stress-free-setup-solver.png)
+
+*The Problem data card for the static linear analysis, with the preflight notes and Generate controls.*
 
 ## Run
 

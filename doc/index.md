@@ -13,6 +13,9 @@ hero:
       text: Download
       link: /download
     - theme: alt
+      text: Examples
+      link: https://github.com/loumalouomega/KKSS-Examples
+    - theme: alt
       text: View on GitHub
       link: https://github.com/loumalouomega/KKSS
 
