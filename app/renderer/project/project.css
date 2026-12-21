@@ -99,7 +99,7 @@ main {
   background: var(--page); color: var(--ink);
 }
 .gallery-open.vscode-light {
-  --page: #f4f6f9; --ink: #1c2633; --muted: #566578; --line: #d7dfe9; --accent: #235ceb;
+  --page: #f4f6f9; --stage: #ffffff; --ink: #1c2633; --muted: #566578; --line: #d7dfe9; --accent: #235ceb;
 }
 .gallery-open.vscode-dark {
   --page: #14181e; --stage: #202630; --ink: #e4e9f1; --muted: #a6b2c2; --line: #343e4c; --accent: #3668e8;
