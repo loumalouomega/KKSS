@@ -29,7 +29,6 @@ export async function media(host: HTMLElement, file: string, data: string, root:
   pdf.GlobalWorkerOptions.workerSrc = new URL("./pdf.worker.js", location.href).href;
   const doc = await pdf.getDocument({
     data: Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
-    isEvalSupported: false,
   }).promise;
   const canvas = el("canvas"),
     page = el("input"),
