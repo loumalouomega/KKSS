@@ -15,6 +15,9 @@ export default defineConfig({
   cleanUrls: true,
   lastUpdated: true,
 
+  // Preserve upstream READMEs as static downloads. Their Markdown may contain non-Vue HTML.
+  srcExclude: ['public/examples/kratos-upstream/**'],
+
   // localhost URLs (e.g. the Docker/noVNC quickstart) are runtime endpoints,
   // not site pages — don't fail the build on them.
   ignoreDeadLinks: [/^https?:\/\/localhost/, /^\/examples\/kratos\/.*\.(?:mdpa|py|vtk)$/, /^\/examples\/fit-cad\//, /^\/examples\/openscad\//],
@@ -38,6 +41,7 @@ export default defineConfig({
           { text: 'Reading a Kratos Result', link: '/guide/tutorial-reading-results' },
           { text: 'AI Simulation Walkthrough', link: '/guide/tutorial-ai-simulation' },
           { text: 'Worked Kratos Cases', link: '/guide/tutorial-kratos-examples' },
+          { text: 'Kratos Example Downloads', link: '/guide/kratos-upstream' },
           { text: 'Mesh to CAD (Fit to CAD)', link: '/guide/tutorial-mesh-to-cad' },
           { text: 'OpenSCAD, with No Install', link: '/guide/tutorial-openscad' },
           { text: 'Assistant Extensions', link: '/guide/assistant-extensions' },
@@ -103,6 +107,7 @@ export default defineConfig({
           },
           { text: 'AI Simulation Walkthrough', link: '/guide/tutorial-ai-simulation' },
           { text: 'Worked Kratos Cases', link: '/guide/tutorial-kratos-examples' },
+          { text: 'Kratos Example Downloads', link: '/guide/kratos-upstream' },
           { text: 'Assistant Extensions', link: '/guide/assistant-extensions' },
           { text: 'File Formats', link: '/guide/file-formats' },
           { text: 'Configuration', link: '/guide/configuration' },
