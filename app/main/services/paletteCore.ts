@@ -229,6 +229,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Two-Fluid Dam Break", path: "guide/tutorial-two-fluids.html" },
   { title: "AI Simulation Walkthrough", path: "guide/tutorial-ai-simulation.html" },
   { title: "Worked Kratos Cases", path: "guide/tutorial-kratos-examples.html" },
+  { title: "Kratos Example Downloads", path: "guide/kratos-upstream.html" },
   { title: "Assistant Extensions", path: "guide/assistant-extensions.html" },
   { title: "File Formats", path: "guide/file-formats.html" },
   { title: "Configuration", path: "guide/configuration.html" },
@@ -237,5 +238,6 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Troubleshooting", path: "guide/troubleshooting.html" },
   { title: "Remote Sessions (SSH)", path: "guide/remote-sessions.html" },
   { title: "Architecture & Building", path: "guide/development.html" },
+  { title: "Roadmap", path: "roadmap.html" },
   { title: "Web Deployment (Docker)", path: "guide/web-deployment.html" },
 ];
