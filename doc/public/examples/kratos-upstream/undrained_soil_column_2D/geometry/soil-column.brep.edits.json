@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "source": "soil-column.brep",
+  "ops": [
+    {
+      "op": "addPolyline",
+      "points": [
+        [
+          1,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          0,
+          30,
+          0
+        ],
+        [
+          1,
+          30,
+          0
+        ]
+      ],
+      "closed": true
+    },
+    {
+      "op": "addSurfaceFromLines",
+      "edges": [
+        "edge-0",
+        "edge-1",
+        "edge-2",
+        "edge-3"
+      ]
+    }
+  ]
+}
