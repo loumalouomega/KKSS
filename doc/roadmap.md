@@ -177,6 +177,18 @@ conversion used. Test equivalent stresses stored in Pa and MPa, then remove a ti
 from one run. Require an explicit match before computing a difference. A missing value
 must never appear as zero.
 
+### Download an example from KKSS-Examples as a live tutorial
+
+Let the user pick a case from the [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples)
+inside KKSS (for instance from **Help ▸ Examples** or the New simulation wizard) and
+download it into a chosen folder. The app then opens the geometry or mesh and guides
+the user through the case with its saved verification record, so the example works as
+a tutorial on the user’s own machine rather than a page to read.
+
+- **Contract to agree on.** A versioned index of cases (id, title, physics family, size, SHA-256 and `verification.json`) published by `npm run examples:export`, and a fetch path that never runs or opens a downloaded file automatically. Bundled examples must keep working offline.
+- **First test.** Download the cantilever case, open it and reach a solved run. Compare the result with its recorded baseline and tolerance. Repeat with the network disabled, a truncated download and a file whose hash does not match the index. Each failure must name the case and leave the target folder unchanged.
+- **Done when** an interrupted or tampered download is refused with the failing file named, an existing destination is never overwritten without confirmation, and the download asks for network access explicitly (no background fetching, no telemetry). The assistant should be able to list and fetch cases through the usual approval flow; update the tool policy, prompt and manual together.
+
 ### Check downloadable examples on every documentation build
 
 Use the example manifest to verify each case, its downloadable inputs and its upstream
