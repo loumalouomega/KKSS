@@ -7,6 +7,11 @@ full auto-generated compare links.
 
 ## [4.0.0] - 2026-12-21
 
+- feat: **Pre-solve preflight** (`app__study_preflight`, read-only) — checks a study's case settings against its MDPA mesh for missing or empty regions, missing or non-positive materials, floating or under-constrained bodies, reversed pressure faces and suspected mixed units; a check that cannot run reads `incomplete`, never `ready`.
+- feat: **Solver diagnosis and derived retry** (`app__run_diagnose`, `app__queue_derived_retry_preview`, Home's **Diagnose** and **Derived retry** buttons) — classifies a finished run from its receipt and convergence monitor and previews a retry as a new study with a settings diff; nothing is enqueued or retried automatically.
+- feat: **Three-mesh analytical verification cases** with passed/failed/indeterminate status, stale-input and raw-result checks; the new static cantilever and heated-slab series are not yet solver-verified, so their convergence is withheld.
+- feat: **Viewer sidebars** (cad/mesh submodules) — panel-tab navigation updates, a panel-tabs toggle in the menu bar, an eased orientation-cube camera, and hidden scrollbars with edge fades marking clipped content.
+- fix: the mesh viewer's **Use panel tabs** button can be clicked; KKSS's floating menu bar let the click fall through to the ribbon tabs.
 - feat: **Upstream Kratos examples imported** — 12 input-only cases from KratosMultiphysics/Examples, with CAD geometry reconstructed for the planar and beam cases; a standalone KKSS-Examples repository can be exported (`npm run examples:export`), tutorial pages and the index embed pre-run captures, and imported Kratos READMEs stay static with all case downloads listed in the guide.
 - feat: **Unified viewer styling** — shared KKSS viewer styling with live interface palettes, both navigation-cube updates pinned, FE Mesh quality-gate and Variables toolbar styling refreshed (cad/mesh submodules updated); the Parts picker hides Part Role and 1D Axes by default and the mesh submodule points at the Python harmonic Rayleigh mirror.
 - fix: Project Hub light gallery stage matches the simulation previews.
