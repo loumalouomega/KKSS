@@ -107,13 +107,13 @@ and `app__materials_list`. The CAD picker and `set_part` still use the bundled d
 
 ### Work across CAD and Mesh {#viewer-work}
 
-| Open item | Dependency and effort | Acceptance check |
-| --- | --- | --- |
-| Mesh keyboard shortcuts | Mesh shortcut catalog · S | The Shortcuts window and generated guide list the same Mesh commands. Compare them with the effective viewer bindings. |
-| One language across the window | CAD and Mesh translations · M | Add French, German and Brazilian Portuguese to the shell. Pass the selected locale to both viewers. Check interpolation, clipping and keyboard access with a pseudo-locale and the longest translation. Require native review before dropping the preview label. |
-| Shared up-axis and linked cameras | Mesh up-axis input and a cross-mode split · M in KKSS | Open CAD beside its exported mesh. Orbit either view and verify orientation and scale using the handoff manifest. Refuse an unrelated mesh with a similar filename. |
-| Assistant control of the displayed field, component and range | Viewer display command · S | Ask for a specific component and range. The assistant reports the actual display or explains which field is missing. Check the allowlist and scripted-provider test. Solver data stays unchanged. |
-| Host-side 3MF triangle operations | CAD or meshio++ parser · S | Compare the same 3MF model in both modes and exercise every host triangle operation. Remove the [display-only warning](./guide/file-formats.md) only after those checks pass. |
+| Open item and dependency | Acceptance check |
+| --- | --- |
+| **Mesh keyboard shortcuts**<br>Mesh shortcut catalog · S | The Shortcuts window and generated guide list the same Mesh commands. Compare them with the effective viewer bindings. |
+| **One language across the window**<br>CAD and Mesh translations · M | Add French, German and Brazilian Portuguese to the shell. Pass the selected locale to both viewers. Check interpolation, clipping and keyboard access with a pseudo-locale and the longest translation. Require native review before dropping the preview label. |
+| **Shared up-axis and linked cameras**<br>Mesh up-axis input and a cross-mode split · M in KKSS | Open CAD beside its exported mesh. Orbit either view and verify orientation and scale using the handoff manifest. Refuse an unrelated mesh with a similar filename. |
+| **Assistant control of the displayed field, component and range**<br>Viewer display command · S | Ask for a specific component and range. The assistant reports the actual display or explains which field is missing. Check the allowlist and scripted-provider test. Solver data stays unchanged. |
+| **Host-side 3MF triangle operations**<br>CAD or meshio++ parser · S | Compare the same 3MF model in both modes and exercise every host triangle operation. Remove the [display-only warning](./guide/file-formats.md) only after those checks pass. |
 
 The shortcut and camera changes affect the interface only. Keep tool identifiers and file
 formats untranslated. Existing assistant tools should use the same 3MF parser as the host.
@@ -151,7 +151,7 @@ These ideas are open for discussion. Each has a small first test before a larger
 
 ### Keep critical commands reachable on small screens
 
-Run the obstacle-flow tutorial through CAD, meshing and results at 1280 and 800 CSS
+Run the [obstacle-flow tutorial](./guide/tutorial-fluid.md) through CAD, meshing and results at 1280 and 800 CSS
 pixels. Use a long case name and test light, dark and both high-contrast themes.
 The run state and **Stop** must stay visible. Secondary tools can move into a
 keyboard-accessible menu. Switch tabs and check that focus returns to the same control.
@@ -193,14 +193,19 @@ Use the [cantilever](./guide/tutorial-structural.md) and
 path from inputs to a decision. Declare the units, sampling locations, signs and
 tolerances **before** solving. Repeat each case on three meshes.
 
-| Case | Expected response | Deliberate failure |
-| --- | --- | --- |
-| Slender elastic cantilever of length L with end load F | Reaction magnitude F, fixed-end moment FL and tip displacement FL³/(3EI), where EI is the bending stiffness | Change Young’s modulus. The old displacement reference must become stale. |
-| Steady slab of thickness L and conductivity k with uniform volumetric heating q, one insulated face and one fixed temperature | Peak temperature rise qL²/(2k) and outward heat flux qL at the fixed-temperature face | Reverse the reporting normal. The signed flux must reverse. |
+**Cantilever.** Apply a distributed end traction with resultant F to a slender elastic
+beam of length L and bending stiffness EI. Expect a reaction of magnitude F, a fixed-end
+moment of magnitude FL and a tip displacement of FL³/(3EI). Record how shear and
+clamping affect the solid model. Change Young’s modulus and check that KKSS flags
+the old displacement reference as stale.
 
-For the solid beam, distribute the end traction to give the same resultant and report
-the influence of shear and clamp effects. For both cases, keep the full history and
-failed checks. If a reaction or flux is missing, report **indeterminate**.
+**Heated slab.** Use thickness L, conductivity k and uniform volumetric heating q.
+Insulate one face and hold the other at a fixed temperature. Expect a peak temperature
+rise of qL²/(2k) and an outward heat flux of qL at the fixed-temperature face.
+Reverse the reporting normal and check that the signed flux reverses.
+
+Keep the full history and failed checks. If a reaction or flux is missing, report
+**indeterminate**.
 
 ### What to test next
 
