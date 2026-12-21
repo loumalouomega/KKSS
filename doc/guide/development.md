@@ -523,9 +523,10 @@ Three consumers read it:
 **UI theme.** `services/appearance.ts` (with the pure `appearanceCore.ts`) resolves `uiTheme` through Electron's `nativeTheme` to one of VS Code's four theme kinds (`vscode-dark`, `vscode-light`, `vscode-high-contrast`, `vscode-high-contrast-light`).
 - **First paint.** Every preload imports `app/preload/appearance.ts`, which fetches the snapshot synchronously (`kkss:appearance`). It puts the kind as a class plus `data-vscode-theme-kind` on `<html>` and `<body>`, and sets the UI font as CSSOM custom properties.
 - **Live changes.** Main re-broadcasts to every `webContents` when a relevant key or the OS theme changes.
+- **Interface colors.** The preload uses `app/shared/colorSchemes.ts` to apply the selected accent and contrasting text on the root and body. Classic and both high contrast modes bypass the accent overrides. Both viewers share the navigation cube drawing and hit areas, checked by `test/styleTokens.test.ts`. CAD uses a texture in the existing scissor pass. Mesh composites the overlay into captures for both VTK backends.
 - **Palettes.** `vscode-vars.css` has a `:root` (Dark+) block plus one block per other kind. `check-theme-vars.mjs` fails the build if a block does not redefine exactly `:root`'s colour variables.
 - **CAD viewer.** It restyles itself: its `viewer.css` keys on the same body classes, and a MutationObserver re-reads the palette.
-- **Mesh viewer.** Its *auto* scene samples the body background only when a theme is applied. The view shim therefore re-fires mesh's hidden `#theme-select` change on each appearance change while it is `auto`.
+- **Mesh viewer.** Its *auto* scene samples the body background only when a theme is applied. The view shim therefore re-fires mesh's hidden `#theme-select` change when the theme kind changes while it is `auto`.
 - **Editor and terminal.** They read the same snapshot for their own options: CodeMirror through a `Compartment`, xterm through `term.options`.
 
 **Kratos environment.** `services/settings/kratosEnv.ts` builds the delta that `McpManager` spreads over the Kratos MCP server's environment on every (re)start. It uses mesh's vscode-free `problemtype/kratosEnv.ts`, the same code the Run button uses. `McpManager.restartKratos()` backs the page's restart button.

@@ -355,6 +355,13 @@ function controlFor(entry: SettingEntry): Control {
 
 // ---- Rows and layout -----------------------------------------------------------
 
+const appearanceIcons: Partial<Record<string, KkssGlyphId>> = {
+  "appearance.uiTheme": "contrast",
+  "appearance.colorScheme": "palette",
+  "appearance.sceneTheme": "cube",
+  "appearance.accentColor": "target",
+};
+
 function buildRow(entry: SettingEntry): Row {
   const row = el("section", "row");
   row.dataset.id = entry.id;
@@ -367,6 +374,8 @@ function buildRow(entry: SettingEntry): Row {
   reset.title = t("Reset to default");
   reset.setAttribute("aria-label", t("Reset {0} to default", {0: entry.label}));
   reset.addEventListener("click", () => post({ type: "reset", id: entry.id }));
+  const icon = appearanceIcons[entry.id];
+  if (icon) head.insertAdjacentHTML("afterbegin", glyph(icon));
   head.append(label, id, managedBadge, reset);
 
   const desc = el("p", "row-desc", entry.description);

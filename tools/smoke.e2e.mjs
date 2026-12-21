@@ -287,6 +287,14 @@ async function attempt(c) {
     await settingsPage.waitForSelector('.row[data-id="appearance.uiTheme"]', { timeout: 15_000 });
     const theme = await settingsPage.$eval('.row[data-id="appearance.uiTheme"] select', (s) => s.value);
     if (theme !== "light") throw new Error(`Settings page shows UI theme "${theme}", expected "light"`);
+    // Change the already mounted viewer without reopening the document.
+    const scheme = settingsPage.locator('.row[data-id="appearance.colorScheme"] select');
+    await scheme.selectOption("jade");
+    await page.waitForFunction(() => document.body.dataset.kkssScheme === "jade" &&
+      getComputedStyle(document.body).getPropertyValue("--vscode-button-background").trim() === "#007459");
+    await scheme.selectOption("classic");
+    await page.waitForFunction(() => !document.body.hasAttribute("data-kkss-scheme") &&
+      document.body.classList.contains("vscode-light"));
   } catch (error) {
     await diagnostics(app, output, c.name).catch(() => {});
     throw error;

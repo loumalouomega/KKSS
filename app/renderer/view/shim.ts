@@ -60,7 +60,10 @@ if (kind) {
 // picker, but it still exists and its change handler re-runs applyTheme — so
 // re-firing it with "auto" re-samples the new palette live, without touching
 // mesh. Only for "auto": an explicit scene theme is independent of the UI one.
-window.kkssAppearance?.onChange(() => {
+let lastKind = kind;
+window.kkssAppearance?.onChange(({ kind: next }) => {
+  if (next === lastKind) return;
+  lastKind = next;
   const select = document.getElementById("theme-select") as HTMLSelectElement | null;
   if (select?.value === "auto") select.dispatchEvent(new Event("change"));
 });

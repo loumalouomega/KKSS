@@ -122,7 +122,7 @@ body {
 /* Keep the mode visible even when the accent is hard to distinguish. */
 #mode-toggle {
   border: 0;
-  background: transparent;
+  background: var(--vscode-input-background);
 }
 #mode-toggle > button {
   height: var(--ui-h-btn);
@@ -131,8 +131,8 @@ body {
 }
 #mode-toggle > button[aria-selected="true"] {
   border-bottom-color: var(--vscode-focusBorder);
-  background: var(--vscode-list-inactiveSelectionBackground);
-  color: var(--vscode-foreground);
+  background: var(--kkss-selected, var(--vscode-list-inactiveSelectionBackground));
+  color: var(--vscode-textLink-foreground);
 }
 
 #panel-tools {
@@ -147,8 +147,8 @@ body {
   height: var(--ui-h-ctl);
 }
 #shell .btn[aria-pressed="true"] {
-  background: var(--vscode-list-inactiveSelectionBackground);
-  color: var(--vscode-foreground);
+  background: var(--kkss-selected, var(--vscode-list-inactiveSelectionBackground));
+  color: var(--vscode-textLink-foreground);
   border-color: var(--vscode-focusBorder);
 }
 

@@ -46,7 +46,7 @@ body {
   color: var(--vscode-foreground);
 }
 .tab.active {
-  background: var(--vscode-list-inactiveSelectionBackground);
+  background: var(--kkss-selected, var(--vscode-list-inactiveSelectionBackground));
   border-bottom-color: var(--vscode-focusBorder);
   color: var(--vscode-foreground);
 }

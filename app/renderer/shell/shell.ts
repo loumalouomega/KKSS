@@ -62,7 +62,7 @@ function setZoomValue(factor: number): void {
   zoomSelect.value = String(nearest);
 }
 
-// TikZ-generated, currentColor-based glyphs (icons/tikz-ui — see icons/README.md).
+// Line icons share the viewers’ currentColor glyphs.
 homeBtn.innerHTML = withLabel(icon("home"), t("Home"));
 btnCad.innerHTML = withLabel(icon("preMode"), t("Pre-Processing"));
 btnMesh.innerHTML = withLabel(icon("postMode"), t("Post-Processing"));

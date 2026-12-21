@@ -541,10 +541,10 @@ span.ui-dot {
   border-bottom: 1px solid var(--vscode-sideBar-border, var(--vscode-panel-border));
   background: var(--vscode-sideBarSectionHeader-background);
   color: var(--vscode-sideBarSectionHeader-foreground);
-  font-size: var(--ui-fs-sm);
+  font-size: var(--ui-fs-md);
   font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  text-transform: none;
+  letter-spacing: normal;
 }
 .section-header .title {
   flex: 1 1 auto;
@@ -572,7 +572,8 @@ span.ui-dot {
   height: 22px;
   flex: 0 0 auto;
   border-radius: var(--ui-r-sm);
-  background: var(--vscode-input-background);
+  background: color-mix(in srgb, var(--vscode-textLink-foreground) 10%, transparent);
+  color: var(--vscode-textLink-foreground);
 }
 
 /* A quiet uppercase label above a group of rows. */

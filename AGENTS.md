@@ -1875,8 +1875,8 @@ resubmitted automatically.
   only `isSet`. `stateStore.onDidChange` is the one change event (page rows,
   menu rebuild — registry keys only, since mesh's globalState and the session
   also write the store — appearance broadcast, `onDidChangeConfiguration`).
-- **The UI theme is VS Code's four body classes, and that is the whole contract
-  with the viewers.** `services/appearance.ts` resolves `uiTheme` via
+- **Interface color schemes.** `appearance.colorScheme` and `appearance.accentColor` use the existing snapshot and preload. The palette overrides in `vscode-vars.css` apply on both html and body outside Classic and high contrast. An accent change must not reinitialize a 3D scene. The standalone viewer copies of `navigationCube.ts` must stay identical (checked in `test/styleTokens.test.ts`).
+- **The UI theme uses VS Code's four body classes.** `services/appearance.ts` resolves `uiTheme` via
   `nativeTheme` to `vscode-dark`/`-light`/`-high-contrast`/`-high-contrast-light`;
   every preload imports `app/preload/appearance.ts`, which fetches it
   synchronously (first paint is right) and applies it as a class +

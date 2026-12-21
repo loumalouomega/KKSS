@@ -104,3 +104,8 @@ describe("canonical shared design layer", () => {
     expect(uiTokens.checkRecipeCss(driftedRecipes, recipes).ok).toBe(false);
   });
 });
+
+it("shares the navigation cube drawing and hit areas across both standalone viewers", () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8").replace(/\r\n/g, "\n");
+  expect(read("cad/src/webview/navigationCube.ts")).toEqual(read("mesh/webview/render/navigationCube.ts"));
+});

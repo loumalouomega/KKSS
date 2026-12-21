@@ -7,6 +7,7 @@ import {
   themeSourceFor,
   WINDOW_BACKGROUND,
 } from "../app/main/services/appearanceCore";
+import { chromePalette, COLOR_SCHEMES } from "../app/shared/colorSchemes";
 import { UI_THEMES } from "../app/main/services/settings/registry";
 
 describe("resolveThemeKind", () => {
@@ -47,6 +48,8 @@ describe("buildAppearance", () => {
     const a = buildAppearance(() => undefined, dark);
     expect(a).toEqual({
       kind: "vscode-dark",
+      colorScheme: "ocean",
+      accentColor: "#1565c8",
       fontFamily: "",
       fontSize: 13,
       editor: { fontSize: 13, fontFamily: "", tabSize: 4, wordWrap: false, lineNumbers: true },
@@ -74,7 +77,38 @@ describe("buildAppearance", () => {
   it("re-broadcasts on exactly its own keys", () => {
     const keys = appearanceStoreKeys();
     expect(keys.has("uiTheme")).toBe(true);
+    expect(keys.has("uiColorScheme")).toBe(true);
+    expect(keys.has("uiAccentColor")).toBe(true);
     expect(keys.has("terminal.fontSize")).toBe(true);
     expect(keys.has("sceneTheme")).toBe(false);
+  });
+});
+
+describe("Interface color schemes", () => {
+  it("keeps scene preferences independent and validates stored values", () => {
+    const store: Record<string, unknown> = { uiColorScheme: "jade", uiAccentColor: "#AbC123", sceneTheme: "scientific" };
+    const read = () => buildAppearance(key => store[key], { dark: false, highContrast: false });
+    expect(read()).toMatchObject({ kind: "vscode-light", colorScheme: "jade", accentColor: "#abc123" });
+    store.uiColorScheme = "obsolete";
+    store.uiAccentColor = "invalid";
+    expect(read()).toMatchObject({ colorScheme: "ocean", accentColor: "#1565c8" });
+  });
+
+  it("keeps the original and high contrast palettes intact", () => {
+    for (const scheme of COLOR_SCHEMES) {
+      for (const kind of ["vscode-high-contrast", "vscode-high-contrast-light"]) {
+        expect(chromePalette(scheme, kind, "#123456")).toBeUndefined();
+      }
+    }
+    expect(chromePalette("classic", "vscode-dark", "#112233")).toBeUndefined();
+  });
+
+  it("keeps custom button text and focus rings visible on extreme choices", () => {
+    expect(chromePalette("custom", "vscode-dark", "#000000")).toEqual({
+      accent: "#000000", onAccent: "#ffffff", link: "#e5ebf5",
+    });
+    expect(chromePalette("custom", "vscode-light", "#ffffff")).toEqual({
+      accent: "#ffffff", onAccent: "#000000", link: "#172335",
+    });
   });
 });

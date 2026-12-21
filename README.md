@@ -25,6 +25,8 @@
 - **Run your own case.** Set the Kratos Python interpreter in **Settings → Simulation**, then select **Check environment** on Home. Follow the [cantilever](https://loumalouomega.github.io/KKSS/guide/tutorial-structural), [heat transfer](https://loumalouomega.github.io/KKSS/guide/tutorial-thermal) or [fluid flow](https://loumalouomega.github.io/KKSS/guide/tutorial-fluid) tutorial.
 - **Browse every example.** The [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples) collects all 24 solver-verified tutorial cases with their inputs, verification records and screenshots, plus the worked Kratos reference cases, the mesh → CAD example and the OpenSCAD example.
 
+Choose **Settings → Open Settings → Appearance** to change the interface colors across both viewers. Use the navigation cube to switch views or roll the camera.
+
 Switch between **Pre-Processing** and **Post-Processing** without losing your files, camera positions or edit history. Press `Ctrl+0` to return Home.
 
 ## Explore KKSS
