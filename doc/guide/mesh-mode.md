@@ -12,6 +12,8 @@ Click the icons on the left to open several sections together. Each highlighted 
 
 When space runs out, the oldest section closes first. The most recently opened section always stays visible and scrolls internally if needed. Pin a section to keep it alongside the newest one whenever both fit. **Toggle focus mode** hides the panels until you pick one again.
 
+![Several sections open together in the sidebar](/screenshots/mesh-multi.png)
+
 Drag the divider to set a width. Double-click it to resume automatic sizing. **Stack panels** returns to the original layout. Select **Use panel tabs** to switch back.
 
 The ribbon opens by default in KKSS. The VS Code extension starts with the ribbon off. With the ribbon enabled, use the magnifying glass in the panel rail to find a command. Star a command to put it first in search results. **Customize** lets you hide or reorder groups within a tab. Hidden commands remain searchable.
