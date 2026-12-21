@@ -380,7 +380,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -961,6 +961,20 @@ function renderWorkflow(raw: unknown): void {
             workflowCall("queue_plan_preview", { studyId: study.id, reuseMesh: true, continueFrom: { runId, label } }));
         });
         actions.append(cont);
+      }
+      // Why did it stop? Read-only diagnosis, and a derived retry that is only a
+      // previewed plan over a new study (original run untouched).
+      if (runId && selectedRun && ["failed", "cancelled"].includes(selectedRun.state ?? "")) {
+        const diag = document.createElement("button"); diag.type = "button"; diag.className = "btn-link"; diag.textContent = t("Diagnose");
+        diag.addEventListener("click", () => workflowCall("run_diagnose", { studyId: study.id, runId }));
+        actions.append(diag);
+        if (manualRuntimeAvailable !== false) {
+          const derived = document.createElement("button"); derived.type = "button"; derived.className = "btn-link"; derived.textContent = t("Derived retry");
+          derived.addEventListener("click", () =>
+            confirmAction(t("Derived retry"), t("Preview a retry of run {0} as a new study with the diagnosed settings changes? The original run is untouched and nothing runs before you approve the plan.", { 0: runId.slice(0, 8) }), () =>
+              workflowCall("queue_derived_retry_preview", { studyId: study.id, runId })));
+          actions.append(derived);
+        }
       }
       row.append(actions); variantContainer.append(row);
     }

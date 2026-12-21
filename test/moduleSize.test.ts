@@ -32,8 +32,8 @@ const ALLOWLIST: Record<string, number> = {
   // references, non-MDPA mesh listings, previewQueuePlan prediction and the
   // interactive delete-guard lookup) plus the updated tool descriptions.
   // +7 reviewed for the app__study_preflight registration (logic lives in
-  // preflight.ts / preflightMesh.ts).
-  "app/main/services/workflows/service.ts": 4317,
+  // preflight.ts / preflightMesh.ts); +9 for app__run_diagnose (logic in solverDiagnosis.ts); +40 for app__queue_derived_retry_preview (derived-study diff preview).
+  "app/main/services/workflows/service.ts": 4366,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };
