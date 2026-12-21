@@ -139,7 +139,7 @@ Before launching Kratos, run a fast, deterministic pre-flight check directly aga
 
 - **First test.** Open the [structural cantilever](./guide/tutorial-structural.md), remove the fixed-support SubModelPart or set Young’s modulus to `0`, and verify the checklist blocks launch with the exact region or key named. Restore the support, trigger an advisory warning only, and confirm an explicit **Run anyway** override works.
 - **Failure case.** If a case references an external or unreadable mesh, report the check as **incomplete** with the missing file named rather than marking the case ready.
-- **Assistant parity.** Expose the same check as a read-only `app__study_preflight` tool so the assistant can run and explain it before proposing a solve.
+- **Assistant parity.** Shipped: the read-only `app__study_preflight` tool runs the missing-region, missing-material, floating-body, reversed-pressure-face and mixed-unit checks and reports unrunnable checks as incomplete. Remaining: show the findings in the Home checklist, block launch on blocking findings with an explicit **Run anyway** override, and add checks for missing convergence monitor, coarse mesh, non-MDPA meshes and a handoff-manifest comparison.
 
 ### Live residual and probe-history chart during a solve
 
@@ -227,7 +227,7 @@ For current solver coverage, see the [problemtype chooser](./guide/choosing-a-pr
 
 ### First simulation milestone
 
-The [verification table](./guide/verification.md) already demonstrates three-mesh convergence for cantilever eigenmodes (`eigen-coarse`, `eigen`, `eigen-fine`). Next, extend the [cantilever](./guide/tutorial-structural.md) and [thermal generation](./guide/tutorial-thermal-generation.md) cases before adding larger models, using the same input definitions for preflight, solver checks and result review. Declare the units, sampling locations, signs and tolerances **before** solving, and repeat each case on three meshes.
+The [verification table](./guide/verification.md) already demonstrates three-mesh convergence for cantilever eigenmodes (`eigen-coarse`, `eigen`, `eigen-fine`). The tutorial pipeline now has coarse/base/fine static-cantilever and insulated heated-slab recipes plus force/moment, signed-flux and stale-input checks. Their solver records are **not yet published**, so the verification page explicitly withholds their convergence results. Next, run and review all six cases against the pinned Kratos runtime; do not treat recipe generation or synthetic verifier tests as solver evidence. Declare units, sampling locations, signs and tolerances **before** solving.
 
 - **Cantilever (mechanics).** Apply a distributed end traction with resultant F to a slender elastic beam of length L and bending stiffness EI. Check the reaction magnitude against F, the fixed-end moment against FL and tip displacement against FL³/(3EI). Record how shear and clamping affect the solid model. Change Young’s modulus and verify KKSS flags the old displacement reference as stale.
 - **Heated slab (heat).** Use thickness L, conductivity k and uniform volumetric heating q, with one face insulated and the other at a fixed temperature. Check peak temperature rise against qL²/(2k) and outward heat flux against qL at the fixed-temperature face. Reverse the reporting normal and confirm the signed flux reverses.

@@ -65,6 +65,7 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
+import { studyPreflight } from './preflightMesh';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
@@ -4298,6 +4299,12 @@ export class WorkflowService {
           }
           return { start: await valueAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
+      tool('study_preflight', 'Read-only pre-solve sanity check of a study\'s recorded case settings against its attached MDPA mesh: blocking findings for a region missing from the mesh or empty, a missing or non-positive material, a floating or under-constrained body and a reversed pressure face; advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, non-MDPA or unreadable mesh, mesh too large) is listed as incomplete and the status is never ready. It never solves, writes or changes the study.', { studyId: str }, ['studyId'], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project studies.');
+        const study = this.study(project, text(args, 'studyId'));
+        return studyPreflight(store.root, study);
+      }),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');

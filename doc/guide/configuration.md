@@ -482,14 +482,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 159 | 119 | 40 | 0 |
+| `app` | 160 | 120 | 40 | 0 |
 | `cad` | 141 | 60 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 76 | 26 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (159)</summary>
+<details><summary><code>app</code> (160)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -628,6 +628,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_open` | write | — |
 | `app__study_parameters` | read | — |
 | `app__study_parameters_set` | write | — |
+| `app__study_preflight` | read | — |
 | `app__study_region_references` | read | — |
 | `app__study_region_rename` | write | — |
 | `app__study_relink_reference` | write | — |

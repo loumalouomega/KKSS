@@ -31,7 +31,9 @@ const ALLOWLIST: Record<string, number> = {
   // +154 reviewed for the stable CAD Part-identity region carry-over (auxiliary
   // references, non-MDPA mesh listings, previewQueuePlan prediction and the
   // interactive delete-guard lookup) plus the updated tool descriptions.
-  "app/main/services/workflows/service.ts": 4310,
+  // +7 reviewed for the app__study_preflight registration (logic lives in
+  // preflight.ts / preflightMesh.ts).
+  "app/main/services/workflows/service.ts": 4317,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };
