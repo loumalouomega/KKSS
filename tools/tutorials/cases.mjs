@@ -36,18 +36,64 @@ const plateHolePoints = (() => {
   return pts;
 })();
 
+const cantileverStatic = (id, title, size) => ({
+  id, title: id === 'structural' ? 'Structural cantilever' : title, problemtype: 'structural',
+  publicationPending: id !== 'structural',
+  verificationFamily: 'cantilever-three-mesh',
+  verificationLevel: id.endsWith('coarse') ? 'coarse' : id.endsWith('fine') ? 'fine' : 'base',
+  source: 'cad/examples/STP/block.stp', geometry: `${id}.stp`,
+  ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+  parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }, { name: 'Load', surfaces: ['face-1'] }],
+  options: { dimension: 3, sizeMin: size, sizeMax: size },
+  problem: { analysisType: 'non_linear', endTime: 1, timeStep: 0.125 },
+  assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }), assignment('surfacePressure', 'Load', { value: 100000 })],
+  materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
+  field: 'DISPLACEMENT',
+});
+
+const generatedHeatBar = (id, title, size) => ({
+  id, title: id === 'thermal-generation' ? 'Uniform heat generation between fixed ends' : title, problemtype: 'convectionDiffusion',
+  publicationPending: id !== 'thermal-generation',
+  verificationFamily: 'generated-heat-three-mesh',
+  verificationLevel: id.endsWith('coarse') ? 'coarse' : id.endsWith('fine') ? 'fine' : 'base',
+  source: 'cad/examples/STP/block.stp', geometry: `${id}.stp`,
+  ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+  parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ColdEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
+  options: { dimension: 3, sizeMin: size, sizeMax: size },
+  problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+  assignments: [
+    assignment('parts', 'Domain'),
+    assignment('temperature', 'ColdEnd', { value: 300 }),
+    assignment('temperature', 'HotEnd', { value: 300 }),
+    assignment('heatFlux', 'Domain', { value: 800000 }),
+  ],
+  materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })],
+  field: 'TEMPERATURE',
+});
+
+const heatedSlab = (id, title, size) => ({
+  id, title, problemtype: 'convectionDiffusion',
+  publicationPending: true,
+  verificationFamily: 'heated-slab-three-mesh',
+  verificationLevel: id.endsWith('coarse') ? 'coarse' : id.endsWith('fine') ? 'fine' : 'base',
+  source: 'cad/examples/STP/block.stp', geometry: `${id}.stp`,
+  ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
+  parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'HotFace', surfaces: ['face-5'] }],
+  options: { dimension: 3, sizeMin: size, sizeMax: size },
+  problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
+  assignments: [
+    assignment('parts', 'Domain'),
+    assignment('temperature', 'HotFace', { value: 300 }),
+    assignment('heatFlux', 'Domain', { value: 800000 }),
+  ],
+  materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })],
+  field: 'TEMPERATURE',
+});
+
 export const cases = [
-  {
-    id: 'structural', title: 'Structural cantilever', problemtype: 'structural',
-    source: 'cad/examples/STP/block.stp', geometry: 'cantilever.stp',
-    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
-    parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }, { name: 'Load', surfaces: ['face-1'] }],
-    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
-    problem: { analysisType: 'non_linear', endTime: 1, timeStep: 0.125 },
-    assignments: [assignment('parts', 'Solid'), assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }), assignment('surfacePressure', 'Load', { value: 100000 })],
-    materials: [material('Solid', 'linear_elastic_3d', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
-    field: 'DISPLACEMENT',
-  },
+  cantileverStatic('structural-coarse', 'Structural cantilever (coarse mesh)', 1.6),
+  cantileverStatic('structural', 'Structural cantilever (base mesh)', 0.8),
+  cantileverStatic('structural-fine', 'Structural cantilever (fine mesh)', 0.4),
   {
     id: 'fluid', title: 'Laminar flow around an obstacle', problemtype: 'fluid', planar: true, planarGeometry: 'obstacle',
     obstacle: { widthMm: 2000, heightMm: 600, centerMm: [500, 300], radiusMm: 60, sides: 32 },
@@ -86,23 +132,13 @@ export const cases = [
     ],
     materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
   },
-  {
-    // Item 43 (c): both ends fixed, uniform volumetric generation. Exact
-    // solution: the parabola T0 + q/(2k) (x-xmin)(xmax-x), peak T0 + qL²/(8k).
-    id: 'thermal-generation', title: 'Uniform heat generation between fixed ends', problemtype: 'convectionDiffusion',
-    source: 'cad/examples/STP/block.stp', geometry: 'generation-bar.stp',
-    ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [6, 1, 1] }],
-    parts: [{ name: 'Domain', volumes: ['solid-0'] }, { name: 'ColdEnd', surfaces: ['face-3'] }, { name: 'HotEnd', surfaces: ['face-5'] }],
-    options: { dimension: 3, sizeMin: 0.8, sizeMax: 0.8 },
-    problem: { solverType: 'stationary', timeStep: 1, endTime: 1 },
-    assignments: [
-      assignment('parts', 'Domain'),
-      assignment('temperature', 'ColdEnd', { value: 300 }),
-      assignment('temperature', 'HotEnd', { value: 300 }),
-      assignment('heatFlux', 'Domain', { value: 800000 }),
-    ],
-    materials: [material('Domain', 'thermal', { DENSITY: 1000, CONDUCTIVITY: 1, SPECIFIC_HEAT: 1000 })], field: 'TEMPERATURE',
-  },
+  // Uniform generation between fixed ends: exact parabola in verify.py.
+  generatedHeatBar('thermal-generation-coarse', 'Generated heat (coarse mesh)', 1.6),
+  generatedHeatBar('thermal-generation', 'Generated heat (base mesh)', 0.8),
+  generatedHeatBar('thermal-generation-fine', 'Generated heat (fine mesh)', 0.4),
+  heatedSlab('heated-slab-coarse', 'Insulated heated slab (coarse mesh)', 1.6),
+  heatedSlab('heated-slab', 'Insulated heated slab (base mesh)', 0.8),
+  heatedSlab('heated-slab-fine', 'Insulated heated slab (fine mesh)', 0.4),
   {
     // Natural convection in a 50 x 50 mm cavity (roadmap item *Natural
     // convection from a heated vertical plate*): hot left wall (350 K), cold

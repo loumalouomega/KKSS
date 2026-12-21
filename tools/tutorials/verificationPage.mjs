@@ -16,12 +16,12 @@ export function loadReports(dir) {
 }
 
 export function renderTable(reports) {
-  const lines = ['| Case | Check | Measured | Limit | Kratos | Mesh |', '|---|---|---|---|---|---|'];
+  const lines = ['| Case | Check | Status | Measured | Limit | Reason | Kratos | Mesh |', '|---|---|---|---|---|---|---|---|'];
   for (const r of reports) {
     const mesh = `${r.nodes ?? '?'} nodes${r.elements ? ` / ${r.elements} cells` : ''}`;
     const rows = checkRows(r.checks).filter((row) => row.limit);
-    if (!rows.length) lines.push(`| ${cell(r.case)} | — (no asserted limit recorded) | | | ${cell(r.kratos)} | ${cell(mesh)} |`);
-    for (const row of rows) lines.push(`| ${cell(r.case)} | \`${cell(row.name)}\` | ${cell(row.measured)} | ${cell(row.limit)} | ${cell(r.kratos)} | ${cell(mesh)} |`);
+    if (!rows.length) lines.push(`| ${cell(r.case)} | — (no asserted limit recorded) | — | | | | ${cell(r.kratos)} | ${cell(mesh)} |`);
+    for (const row of rows) lines.push(`| ${cell(r.case)} | \`${cell(row.name)}\` | ${cell(row.status)} | ${cell(row.measured)} | ${cell(row.limit)} | ${cell(row.reason)} | ${cell(r.kratos)} | ${cell(mesh)} |`);
   }
   return lines.join('\n');
 }
@@ -80,7 +80,12 @@ export function renderConvergence(reports) {
   // most = fine, the remaining middle record = base.
   const candidates = reports.filter((r) => r.case === 'eigen' && Number.isFinite(r.elements)).sort((a, b) => a.elements - b.elements);
   const levels = candidates.length >= 3 ? [candidates[0], candidates[Math.floor(candidates.length / 2)], candidates[candidates.length - 1]] : [];
-  if (levels.length < 3) return 'Mesh-convergence evidence is unavailable: the eigen coarse/base/fine records are not all published.';
+  if (levels.length < 3) {
+    return [
+      'Mesh-convergence evidence is unavailable: the eigen coarse/base/fine records are not all published.',
+      renderAnalyticalConvergence(reports),
+    ].join('\n\n');
+  }
   const intro = 'The cantilever eigenfrequency cases (`eigen-coarse`, `eigen`, `eigen-fine`) solve the same geometry with the same solver settings family at three resolutions, so their characteristic size scales as elements^(−1/3). Errors below are measured against each record\u2019s Timoshenko (first-order shear) reference — convergence toward that theory, not toward an exact solution — and with only three levels the asymptotic range is an assumption, stated rather than proven. Observed order and the fine-level grid-convergence index use the same unequal-ratio Richardson extrapolation as study refinement in run review (safety factor 1.25).';
   const blocks = [intro];
   for (const mode of EIGEN_MODES) {
@@ -102,7 +107,68 @@ export function renderConvergence(reports) {
     }
     blocks.push(lines.join('\n'));
   }
+  blocks.push(renderAnalyticalConvergence(reports));
   return blocks.join('\n\n');
+}
+
+function renderAnalyticalConvergence(reports) {
+  const families = [
+    {
+      id: 'cantilever-three-mesh',
+      title: 'Three-mesh structural cantilever',
+      quantity: 'max_abs_z_displacement_mm',
+      reference: 'beam_reference_mm',
+      unit: 'mm',
+      extra: ['support_force_balance_relative', 'support_moment_balance_relative'],
+    },
+    {
+      id: 'heated-slab-three-mesh',
+      title: 'Three-mesh insulated heated slab',
+      quantity: 'peak_temperature_K',
+      reference: 'peak_temperature_expected_K',
+      unit: 'K',
+      extra: ['insulated_face_flux_relative', 'fixed_face_heat_balance_relative'],
+    },
+  ];
+  return families.map((family) => {
+    const levels = reports
+      .filter((report) => report.verificationFamily === family.id)
+      .sort((a, b) => ['coarse', 'base', 'fine'].indexOf(a.verificationLevel) -
+        ['coarse', 'base', 'fine'].indexOf(b.verificationLevel));
+    const lines = [`### ${family.title}`, '', 'Checks use the declared analytical reference and signed equilibrium/boundary evidence; solver histories remain in each run’s `verification.json`.'];
+    if (levels.length !== 3 || levels.some((row) => !Number.isFinite(row.checks?.[family.quantity]) ||
+        !Number.isFinite(row.checks?.[family.reference]) || !Number.isFinite(row.elements) || row.elements <= 0)) {
+      lines.push('', '**Not assessed:** all three solver-verified coarse/base/fine records are required. No result or convergence order is inferred from incomplete evidence.');
+      return lines.join('\n');
+    }
+    lines.push('', `| Level | Nodes / cells | ${family.quantity.replaceAll('_', ' ')} (${family.unit}) | Analytical error | Balance checks |`,
+      '|---|---:|---:|---:|---|');
+    const rows = levels.map((report) => {
+      const observed = report.checks[family.quantity];
+      const reference = report.checks[family.reference];
+      const errors = family.extra.map((key) => {
+        const check = report.checks[key];
+        return check?.status ? `${key}: ${check.status}` : `${key}: indeterminate`;
+      });
+      return {
+        id: report.verificationLevel,
+        elements: report.elements,
+        nodes: report.nodes,
+        h: Math.pow(report.elements, -1 / 3),
+        value: observed,
+        error: Math.abs(observed - reference) / Math.max(Math.abs(reference), 1e-12),
+        balances: errors.join('; '),
+      };
+    });
+    for (const row of rows) {
+      lines.push(`| ${row.id} | ${row.nodes} / ${row.elements} | ${num(row.value, 6)} | ${num(row.error * 100, 2)} % | ${cell(row.balances)} |`);
+    }
+    const fit = richardson([...rows].reverse().map((row) => row.h), [...rows].reverse().map((row) => row.value));
+    lines.push('', fit
+      ? `Observed order **${num(fit.observedOrder, 2)}**, extrapolated ${family.quantity.replaceAll('_', ' ')} **${num(fit.extrapolatedValue, 6)} ${family.unit}**, fine-level GCI **${fit.gciPercent == null ? 'unavailable (zero finest value)' : `${num(fit.gciPercent, 2)} %`}**. Three levels do not prove an asymptotic range.`
+      : 'Observed order and GCI are **unavailable**: the values are not monotone enough for a Richardson fit.');
+    return lines.join('\n');
+  }).join('\n\n');
 }
 
 function fillIsland(markdown, begin, end, body) {

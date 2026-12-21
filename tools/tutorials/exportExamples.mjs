@@ -869,7 +869,10 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
     .filter((e) => e.isDirectory() && fs.existsSync(path.join(p.published, e.name, 'verification.json')))
     .map((e) => e.name)
     .sort();
-  const caseIds = cases.map((c) => c.id);
+  // New analytical refinement candidates enter generation before they are
+  // publishable. Keep the standalone examples export pinned to solver-verified
+  // records until their real runs and verification.json files are reviewed.
+  const caseIds = cases.filter((c) => c.publicationPending !== true).map((c) => c.id);
   const missingCases = caseIds.filter((id) => !publishedIds.includes(id));
   const extraCases = publishedIds.filter((id) => !caseIds.includes(id));
   if (missingCases.length || extraCases.length) {

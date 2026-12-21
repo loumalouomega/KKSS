@@ -119,7 +119,7 @@ describe("examples exporter", () => {
 
   it("exports VERIFICATION.md with the full table and convergence evidence", () => {
     const page = fs.readFileSync(path.join(out, "VERIFICATION.md"), "utf8");
-    expect(page).toContain("| Case | Check | Measured | Limit | Kratos | Mesh |");
+    expect(page).toContain("| Case | Check | Status | Measured | Limit | Reason | Kratos | Mesh |");
     expect(page).toContain("| structural | `beam_displacement_relative_error` |");
     expect(page).toContain("| eigen-coarse | `first_lateral_frequency_relative_error` |");
     expect(page).toContain("| eigen-fine | `first_lateral_frequency_relative_error` |");

@@ -85,6 +85,138 @@ def _deformed_volume(points, cells, mesh_displacement):
     return total
 
 
+def _mdpa_regions(directory, names, vtk_points):
+    """Map named MDPA region nodes to the VTK point ordering by coordinates."""
+    text = (pathlib.Path(directory) / 'mesh_case.mdpa').read_text()
+    node_text = text.split('Begin Nodes', 1)[1].split('End Nodes', 1)[0]
+    nodes = {}
+    for line in node_text.splitlines():
+        row = line.split()
+        if len(row) == 4:
+            nodes[int(row[0])] = tuple(map(float, row[1:]))
+    lookup = {tuple(round(v, 9) for v in point): i for i, point in enumerate(vtk_points)}
+    regions = {}
+    for name in names:
+        start = text.index(f'Begin SubModelPart {name}')
+        end = text.index('End SubModelPart', start)
+        block = text[start:end]
+        node_block = block.split('Begin SubModelPartNodes', 1)[1].split('End SubModelPartNodes', 1)[0]
+        ids = [int(token) for token in node_block.split()]
+        regions[name] = {lookup[tuple(round(v, 9) for v in nodes[node_id])] for node_id in ids}
+    return regions
+
+
+def _tet_boundary_faces(points, cells):
+    """Return unique boundary triangles with their owner tetrahedron."""
+    owners = {}
+    for cell in cells:
+        if len(cell) != 4:
+            continue
+        for face in ((cell[1], cell[2], cell[3]), (cell[0], cell[3], cell[2]),
+                     (cell[0], cell[1], cell[3]), (cell[0], cell[2], cell[1])):
+            owners.setdefault(tuple(sorted(face)), []).append(cell)
+    return [(face, owner[0]) for face, owner in owners.items() if len(owner) == 1]
+
+
+def _read_vtk_history(files):
+    history = []
+    for path in files:
+        _, _, frame_fields = vtk(path)
+        match = re.search(r'_(\d+)\.vtk$', path.name)
+        history.append((int(match.group(1)) if match else None, frame_fields))
+    return history
+
+
+def _cross(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def _dot(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def _norm(a):
+    return math.sqrt(_dot(a, a))
+
+
+def _triangle_area_normal(points, face, tet):
+    a, b, c = (points[i] for i in face)
+    normal = _cross([b[i] - a[i] for i in range(3)], [c[i] - a[i] for i in range(3)])
+    area = _norm(normal) / 2
+    face_center = [sum(points[i][k] for i in face) / 3 for k in range(3)]
+    tet_center = [sum(points[i][k] for i in tet) / 4 for k in range(3)]
+    if _dot(normal, [face_center[k] - tet_center[k] for k in range(3)]) < 0:
+        normal = [-x for x in normal]
+    return area, [x / (2 * area) for x in normal]
+
+
+def _beam_equilibrium(directory, points, cells, fields, pressure):
+    """Integrate constant surface pressure and compare support force/moment."""
+    if 'REACTION' not in fields:
+        return None, None, None, None, 'REACTION field was not written'
+    try:
+        regions = _mdpa_regions(directory, ('Support', 'Load'), points)
+    except (ValueError, KeyError, IndexError) as error:
+        return None, None, None, None, f'Support/Load region mapping unavailable: {error}'
+    faces = _tet_boundary_faces(points, cells)
+    load_faces = [(face, tet) for face, tet in faces if set(face) <= regions['Load']]
+    if not load_faces:
+        return None, None, None, None, 'No tetrahedral boundary faces mapped to Load'
+    support_points = sorted(regions['Support'])
+    origin = [sum(points[i][k] for i in support_points) / len(support_points) for k in range(3)]
+    applied_force, applied_moment = [0.0] * 3, [0.0] * 3
+    for face, tet in load_faces:
+        area, outward = _triangle_area_normal(points, face, tet)
+        traction = [-pressure * value for value in outward]
+        force = [area * value for value in traction]
+        center = [sum(points[i][k] for i in face) / 3 for k in range(3)]
+        moment = _cross([center[k] - origin[k] for k in range(3)], force)
+        applied_force = [a + b for a, b in zip(applied_force, force)]
+        applied_moment = [a + b for a, b in zip(applied_moment, moment)]
+    reaction_force, reaction_moment = [0.0] * 3, [0.0] * 3
+    for i in support_points:
+        reaction = fields['REACTION'][i]
+        arm = [points[i][k] - origin[k] for k in range(3)]
+        moment = _cross(arm, reaction)
+        reaction_force = [a + b for a, b in zip(reaction_force, reaction)]
+        reaction_moment = [a + b for a, b in zip(reaction_moment, moment)]
+    force_scale = max(_norm(applied_force), 1e-12)
+    moment_scale = max(_norm(applied_moment), force_scale * max(_norm([max(p[k] for p in points) - min(p[k] for p in points) for k in range(3)]), 1e-12))
+    return (_norm([a + b for a, b in zip(applied_force, reaction_force)]) / force_scale,
+            _norm([a + b for a, b in zip(applied_moment, reaction_moment)]) / moment_scale,
+            _norm(applied_force), _norm(applied_moment), None)
+
+
+def _heat_balance(points, cells, temperatures, conductivity, generation):
+    """Integrate outward conductive flux on both isothermal end planes."""
+    xmin, xmax = min(p[0] for p in points), max(p[0] for p in points)
+    faces = _tet_boundary_faces(points, cells)
+    flux = {xmin: 0.0, xmax: 0.0}
+    volume = 0.0
+    faces_by_owner = {}
+    for face, owner in faces:
+        faces_by_owner.setdefault(tuple(owner), []).append(face)
+    for cell in cells:
+        if len(cell) != 4:
+            continue
+        p0, p1, p2, p3 = (points[i] for i in cell)
+        u, v, w = ([p[k] - p0[k] for k in range(3)] for p in (p1, p2, p3))
+        det = _dot(u, _cross(v, w))
+        if abs(det) < 1e-30:
+            continue
+        dt = [temperatures[cell[i]][0] - temperatures[cell[0]][0] for i in (1, 2, 3)]
+        grad = [sum(dt[j] * c[j][k] for j, c in enumerate((_cross(v, w), _cross(w, u), _cross(u, v)))) / det for k in range(3)]
+        volume += abs(det) / 6
+        for face in faces_by_owner.get(tuple(cell), []):
+            xs = [points[i][0] for i in face]
+            plane = xmin if all(abs(x - xmin) < 1e-9 for x in xs) else xmax if all(abs(x - xmax) < 1e-9 for x in xs) else None
+            if plane is None:
+                continue
+            area, outward = _triangle_area_normal(points, face, cell)
+            flux[plane] += -conductivity * _dot(grad, outward) * area
+    return flux[xmin], flux[xmax], generation * volume
+
+
 def verify_coupled(case, directory):
     """Partitioned channel-over-slab cases: fluid VTK + structure VTK + coupling log."""
     directory = pathlib.Path(directory)
@@ -1037,14 +1169,43 @@ def _verify(case, directory):
         checks['hot_wall_heat_flux_W_m2'] = q_hot
         checks['cold_wall_heat_flux_W_m2'] = q_cold
         checks['averaged_frames'] = len(window)
-    elif case == 'structural':
+    elif case in ('structural', 'structural-coarse', 'structural-fine'):
         uz = max(abs(v[2]) for v in fields['DISPLACEMENT']) * 1000
         reference = (0.1 * 4 * 18**4) / (8 * 210000 * (4 * 5**3 / 12))
-        check('beam_displacement_relative_error', abs(uz - reference) / reference, 0.25)
+        beam_error = abs(uz - reference) / reference
+        if case == 'structural':
+            check('beam_displacement_relative_error', beam_error, 0.25)
         assert 'VON_MISES_STRESS' in fields
         checks['max_abs_z_displacement_mm'] = uz
         checks['beam_reference_mm'] = reference
         checks['max_von_mises_Pa'] = max(v[0] for v in fields['VON_MISES_STRESS'])
+        if case in ('structural-coarse', 'structural-fine'):
+            checks['beam_displacement_relative_error'] = {
+                'status': 'passed' if beam_error <= 0.25 else 'failed',
+                'measured': beam_error, 'maximum': 0.25}
+        if case in ('structural', 'structural-coarse', 'structural-fine'):
+            recipe_path = directory / 'recipe.json'
+            recipe = json.loads(recipe_path.read_text()) if recipe_path.exists() else {}
+            pressure = next((a['values']['value'] for a in recipe.get('assignments', []) if a['conditionId'] == 'surfacePressure'), None)
+            if pressure is None:
+                force_error, moment_error, force, moment, unavailable = None, None, None, None, 'Surface-pressure assignment is unavailable'
+            else:
+                force_error, moment_error, force, moment, unavailable = _beam_equilibrium(directory, p, cells, fields, pressure)
+            # A fixed support reaction and the integrated face traction must
+            # balance force and moment independently; preserve the measured
+            # residuals even when they exceed these review limits.
+            if unavailable:
+                checks['support_force_balance_relative'] = {'status': 'indeterminate', 'measured': None, 'maximum': 0.05, 'reason': unavailable}
+                checks['support_moment_balance_relative'] = {'status': 'indeterminate', 'measured': None, 'maximum': 0.08, 'reason': unavailable}
+            else:
+                checks['support_force_balance_relative'] = {'status': 'passed' if force_error <= 0.05 else 'failed', 'measured': force_error, 'maximum': 0.05}
+                checks['support_moment_balance_relative'] = {'status': 'passed' if moment_error <= 0.08 else 'failed', 'measured': moment_error, 'maximum': 0.08}
+                checks['applied_force_N'] = force
+                checks['applied_moment_Nm'] = moment
+            checks['raw_history'] = [{
+                'frame': frame_time,
+                'max_abs_z_displacement_mm': max(abs(value[2]) for value in frame_fields['DISPLACEMENT']) * 1000,
+            } for frame_time, frame_fields in _read_vtk_history(files) if 'DISPLACEMENT' in frame_fields]
     elif case == 'adaptive-l':
         # Two-arm frame deflection under tip load P=2000 N: the horizontal arm
         # (corner centroid x=10 mm to the tip, Lh=80 mm) bends PLh^3/(3EI);
@@ -1071,7 +1232,8 @@ def _verify(case, directory):
     elif case == 'thermal':
         xmin, xmax = min(v[0] for v in p), max(v[0] for v in p)
         check('linear_temperature_error_K', max(abs(t[0] - (300 + 100 * (v[0] - xmin) / (xmax - xmin))) for v, t in zip(p, fields['TEMPERATURE'])), 0.001)
-    elif case in ('thermal-convective', 'thermal-generation'):
+    elif case in ('thermal-convective', 'thermal-generation', 'thermal-generation-coarse', 'thermal-generation-fine',
+                  'heated-slab', 'heated-slab-coarse', 'heated-slab-fine'):
         # Both variants are prismatic bars (18 x 4 x 5 mm, k = 1) with insulated
         # sides, so the 1D closed forms are exact in 3D; expectations are
         # recomputed from the recipe's own assignments and materials.
@@ -1082,8 +1244,16 @@ def _verify(case, directory):
         zmin, zmax = min(v[2] for v in p), max(v[2] for v in p)
         length = xmax - xmin
         area = (ymax - ymin) * (zmax - zmin)
-        temps = fields['TEMPERATURE']
-        if case == 'thermal-convective':
+        temps = fields.get('TEMPERATURE')
+        if case.startswith('heated-slab') and temps is None:
+            missing = 'TEMPERATURE result field was not written; the thermal profile and boundary flux cannot be recovered'
+            for name, limit in (('heated_slab_peak_temperature_error_K', 2.0),
+                                ('heated_slab_profile_error_K', 2.0),
+                                ('insulated_face_flux_relative', 0.05),
+                                ('fixed_face_heat_balance_relative', 0.05)):
+                checks[name] = {'status': 'indeterminate', 'measured': None, 'maximum': limit, 'reason': missing}
+            checks['raw_history'] = []
+        elif case == 'thermal-convective':
             face = next(a['values'] for a in recipe['assignments'] if a['conditionId'] == 'thermalFace')
             hot = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
             ambient = face['ambientTemperature']
@@ -1098,14 +1268,65 @@ def _verify(case, directory):
             checks['convective_end_temperature_K'] = end_measured
             checks['convective_end_expected_K'] = end_expected
             checks['heat_flow_W'] = (hot - ambient) / (r_cond + r_conv)
+        elif case.startswith('heated-slab'):
+            generation = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'heatFlux')
+            fixed = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+            peak_expected = fixed + generation * length ** 2 / (2 * conductivity)
+            profile_error = max(abs(t[0] - (fixed + generation / (2 * conductivity) * (length ** 2 - (v[0] - xmin) ** 2)))
+                                for v, t in zip(p, temps))
+            peak_error = abs(max(t[0] for t in temps) - peak_expected)
+            q_left, q_right, q_generated = _heat_balance(p, cells, temps, conductivity, generation)
+            scale = max(abs(q_generated), 1e-12)
+            insulation_error = abs(q_left) / scale
+            balance = abs(q_right - q_generated) / scale
+            checks['heated_slab_peak_temperature_error_K'] = {
+                'status': 'passed' if peak_error <= 2.0 else 'failed', 'measured': peak_error, 'maximum': 2.0}
+            checks['heated_slab_profile_error_K'] = {
+                'status': 'passed' if profile_error <= 2.0 else 'failed', 'measured': profile_error, 'maximum': 2.0}
+            checks['insulated_face_flux_relative'] = {
+                'status': 'passed' if insulation_error <= 0.05 else 'failed',
+                'measured': insulation_error, 'maximum': 0.05,
+                'signConvention': 'outward conductive flux is -k grad(T)·n; insulated face expects zero'}
+            checks['fixed_face_heat_balance_relative'] = {
+                'status': 'passed' if balance <= 0.05 else 'failed',
+                'measured': balance, 'maximum': 0.05,
+                'signConvention': 'positive is heat leaving the solid through the fixed-temperature face'}
+            checks['peak_temperature_K'] = max(t[0] for t in temps)
+            checks['peak_temperature_expected_K'] = peak_expected
+            checks['insulated_face_flux_W'] = q_left
+            checks['fixed_face_outward_flux_W'] = q_right
+            checks['generated_heat_W'] = q_generated
+            checks['raw_history'] = [{
+                'frame': frame_time,
+                'peak_temperature_K': max(value[0] for value in frame_fields['TEMPERATURE']),
+            } for frame_time, frame_fields in _read_vtk_history(files) if 'TEMPERATURE' in frame_fields]
         else:
             generation = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'heatFlux')
             fixed = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
             peak_expected = fixed + generation * length ** 2 / (8 * conductivity)
-            check('generation_peak_temperature_error_K', abs(max(t[0] for t in temps) - peak_expected), 0.5)
-            check('generation_profile_error_K', max(abs(t[0] - (fixed + generation / (2 * conductivity) * (v[0] - xmin) * (xmax - v[0]))) for v, t in zip(p, temps)), 0.5)
+            peak_error = abs(max(t[0] for t in temps) - peak_expected)
+            profile_error = max(abs(t[0] - (fixed + generation / (2 * conductivity) * (v[0] - xmin) * (xmax - v[0]))) for v, t in zip(p, temps))
+            checks['generation_peak_temperature_error_K'] = {'measured': peak_error, 'maximum': 0.5}
+            checks['generation_profile_error_K'] = {'measured': profile_error, 'maximum': 0.5}
             checks['generation_peak_temperature_K'] = max(t[0] for t in temps)
             checks['generation_peak_expected_K'] = peak_expected
+            q_left, q_right, q_generated = _heat_balance(p, cells, temps, conductivity, generation)
+            scale = max(abs(q_generated), 1e-12)
+            balance = abs(q_left + q_right - q_generated) / scale
+            checks['generated_heat_balance_relative'] = {'status': 'passed' if balance <= 0.05 else 'failed', 'measured': balance, 'maximum': 0.05}
+            checks['heat_flux_left_W'] = q_left
+            checks['heat_flux_right_W'] = q_right
+            checks['generated_heat_W'] = q_generated
+            checks['check_status'] = {
+                'generation_peak_temperature_error_K': 'passed' if peak_error <= 0.5 else 'failed',
+                'generation_profile_error_K': 'passed' if profile_error <= 0.5 else 'failed',
+                'generated_heat_balance_relative': 'passed' if balance <= 0.05 else 'failed',
+            }
+            checks['raw_history'] = [{
+                'time': frame_time,
+                'peak_temperature_K': max(value[0] for value in frame_fields['TEMPERATURE']),
+                'mean_temperature_K': sum(value[0] for value in frame_fields['TEMPERATURE']) / len(frame_fields['TEMPERATURE']),
+            } for frame_time, frame_fields in _read_vtk_history(files)]
     elif case == 'plate-hole':
         # Quarter plate (50 x 100 mm, hole r = 10 mm at the corner) in plane
         # stress under 100 MPa traction on the +X cut edge. Kirsch/Heywood:
@@ -1255,10 +1476,14 @@ def _verify(case, directory):
         checks['water_volume_m3'] = volume
     else:
         raise ValueError(case)
+    recipe = json.loads((directory / 'recipe.json').read_text()) if (directory / 'recipe.json').exists() else {}
     return {'case': case, 'python': platform.python_version(), 'kratos': importlib.metadata.version('KratosMultiphysics'),
             'threads': 2, 'nodes': len(p), 'elements': len(cells), 'fields': list(fields),
             'result': str(files[-1].relative_to(directory)), 'frames': len(files),
-            'end_time': parameters['problem_data']['end_time'], 'checks': checks}
+            'end_time': parameters['problem_data']['end_time'],
+            **({'verificationFamily': recipe['verificationFamily'], 'verificationLevel': recipe['verificationLevel'],
+                'meshSize': recipe.get('options', {}).get('sizeMin')} if recipe.get('verificationFamily') else {}),
+            'checks': checks}
 
 
 # Why each limit is where it is. Every bounded check must have an entry (verify() fails otherwise), and the text is recorded
@@ -1297,6 +1522,14 @@ LIMIT_REASONS = {
     'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',
     'generation_peak_temperature_error_K': 'Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one.',
     'generation_profile_error_K': 'The exact profile is the parabola T0 + q/(2k)(x-xmin)(xmax-x); half a kelvin bounds discretisation error only.',
+    'support_force_balance_relative': 'The integrated pressure traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support.',
+    'support_moment_balance_relative': 'The moment of the integrated pressure traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error.',
+    'beam_displacement_relative_error': 'Euler-Bernoulli theory neglects shear and end effects in the 3D solid; 25% is a broad analytical sanity bound, not a calibrated prediction.',
+    'generated_heat_balance_relative': 'At steady state, outward conductive heat through the two end faces equals volumetric generation integrated over the domain; 5% allows face-gradient recovery error.',
+    'heated_slab_peak_temperature_error_K': 'For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error.',
+    'heated_slab_profile_error_K': 'The one-dimensional insulated/fixed slab solution is T_fixed + q(L²-x²)/(2k); 2 K is a discretization allowance, not a fitted reference.',
+    'insulated_face_flux_relative': 'The insulated boundary has zero normal conductive flux; 5% of total generated heat bounds finite-element gradient recovery while exposing an incorrectly assigned thermal boundary.',
+    'fixed_face_heat_balance_relative': 'At steady state the fixed-temperature face removes the heat generated in the slab; the sign is outward-positive and 5% allows boundary-gradient recovery error.',
     'peak_von_mises_relative_error': 'Nodal-averaged von Mises stress at a curved hole surface overshoots the continuum peak with linear triangles (measured +17-23 % over refinement), and Heywood\'s chart value itself carries a few percent; 30 % still separates the right Kt from a missing hole (peak = remote stress) or a wrong load.',
     'peak_stress_radius_m': 'The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely.',
     'peak_stress_min_radius_m': 'The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely.',

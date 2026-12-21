@@ -516,7 +516,15 @@ try {
       }
       const inputs = {};
       for (const name of await fs.readdir(dir)) if (/\.(mdpa|json|py|stp|brep|svg)$/.test(name) && !name.includes('preparation') && name !== 'recipe.json') inputs[name] = createHash('sha256').update(await fs.readFile(path.join(dir, name))).digest('hex');
-      await fs.writeFile(path.join(dir, 'verification.json'), JSON.stringify({ ...report, ...(controls ? { controls } : {}), inputs }, null, 2) + '\n');
+      const results = {};
+      const outputDir = path.join(dir, 'vtk_output');
+      try {
+        for (const name of await fs.readdir(outputDir)) if (name.endsWith('.vtk')) {
+          const relative = path.posix.join('vtk_output', name);
+          results[relative] = createHash('sha256').update(await fs.readFile(path.join(dir, relative))).digest('hex');
+        }
+      } catch { /* cases without VTK output retain their own result contract */ }
+      await fs.writeFile(path.join(dir, 'verification.json'), JSON.stringify({ ...report, ...(controls ? { controls } : {}), inputs, results }, null, 2) + '\n');
       console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
     } catch (e) {
       failed = true;
