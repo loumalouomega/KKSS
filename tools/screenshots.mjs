@@ -205,22 +205,22 @@ async function sessionCad() {
     await shootViewer(page, "cad-viewer.png");
     await shoot(page, "cad-toolbar.png", "#toolbar");
     await shoot(page, "cad-view-controls.png", "#view-controls");
-    await page.locator('.panel-rail [data-panel="edits-panel"]').click();
+    await page.locator('.panel-tools select').selectOption('edits-panel');
     await shoot(page, "cad-edits-panel.png", "#edits-panel");
-    await page.locator('.panel-rail [data-panel="parts-panel"]').click();
+    await page.locator('.panel-tools select').selectOption('parts-panel');
     await shoot(page, "cad-parts-panel.png", "#parts-panel");
-    await page.locator('.panel-rail [data-panel="meshing-panel"]').click();
+    await page.locator('.panel-tools select').selectOption('meshing-panel');
     await shoot(page, "cad-fe-mesh-panel.png", "#meshing-panel");
 
     // The components tree (#tree-panel) is open by default for B-rep sources —
     // don't "helpfully" click #tree-toggle first, that closes it.
-    await page.locator('.panel-rail [data-panel="tree-panel"]').click();
+    await page.locator('.panel-tools select').selectOption('tree-panel');
     await shoot(page, "cad-components-tree.png", "#tree-panel");
 
     // cad 3.32.0's Surface Tools panel lives inside the collapsed Advanced
     // group and only shows for a STEP/IGES source (bull.stp qualifies). The
     // actions need native dialogs, so this is the panel as it opens.
-    await page.locator('.panel-rail [data-panel="advanced-group"]').click();
+    await page.locator('.panel-tools select').selectOption('advanced-group');
     if (await page.evaluate(() => document.getElementById("advanced-group")?.classList.contains("collapsed") ?? false)) {
       await click(page, "#advanced-header > .panel-chevron");
       await sleep(300);
@@ -255,7 +255,7 @@ async function sessionCadMeshiopp() {
     // target size (8 mm coarse at the default two levels), so the shot shows
     // the engine's own facts rather than a staged response. Size max lives in
     // the collapsed Advanced settings group.
-    await page.locator('.panel-rail [data-panel="meshing-panel"]').click();
+    await page.locator('.panel-tools select').selectOption('meshing-panel');
     await page.locator(".meshing-section-header", { hasText: "Advanced settings" }).click();
     await sleep(250);
     const sizeMax = page.locator('#meshing-panel label.ui-field', { hasText: 'Size max' }).locator('input');
@@ -301,7 +301,7 @@ async function sessionMdpa() {
     prepared = await prepareWindow(app, deadline);
     await settleMesh(page);
 
-    await page.locator('.panel-rail [data-panel="layers"]').click();
+    await page.locator('.panel-tools select').selectOption('layers');
     await page.mouse.move(0, 0);
     await sleep(350);
     await shootViewer(page, "mesh-viewer.png");
@@ -322,7 +322,7 @@ async function sessionMdpa() {
 
     // mesh 5.40.0: Adapt tetrahedra (size field) is the second form in the
     // collapsed Remeshing subsection; open both for the element shot.
-    await page.locator('.panel-rail [data-panel="mesh-mod"]').click();
+    await page.locator('.panel-tools select').selectOption('mesh-mod');
     await click(page, '[data-subsection="remeshing"] > .sb-subsection-header');
     await sleep(250);
     await click(page, "#av-form > .edit-form-title");
@@ -406,7 +406,7 @@ async function shotProblemtypeStage(name, problemtypeId, caseStateFile) {
     // The first `progress` message hides `#app` behind the loading overlay
     // until the model is applied to the scene; the selects live inside it.
     await page.waitForFunction(() => getComputedStyle(document.querySelector("#app")).display !== "none", null, { timeout: 60_000 });
-    await page.locator('.panel-rail [data-panel="problemtype"]').click();
+    await page.locator('.panel-tools select').selectOption('problemtype');
     await page.waitForSelector("#pt-select", { state: "visible", timeout: 20_000 });
     await sleep(1_200);
     // Resolution: a larger frame just for these captures — at the shared 2×

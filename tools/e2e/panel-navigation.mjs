@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { scenario, assert } from './context.mjs';
+import { scenario, assert, until } from './context.mjs';
 
 const mesh = `Begin Nodes
 1 0 0 0
@@ -30,6 +30,7 @@ for (const mode of ['mesh', 'cad']) await scenario(mode + '-navigation', async c
   const file = mode === 'cad' ? c.copy('cad/examples/STP/bull.stp') : path.join(c.dir, 'parts.mdpa');
   if (mode === 'mesh') fs.writeFileSync(file, mesh);
   const app = await c.launch(file);
+  await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1300, 1400));
   const page = await c.page(app, mode);
   page.setDefaultTimeout(10000);
   const tabs = page.locator('.panel-rail button[data-panel]:visible');
@@ -59,6 +60,34 @@ for (const mode of ['mesh', 'cad']) await scenario(mode + '-navigation', async c
   assert.equal(await page.locator('.panel-tabs > :is(.side-section,.browser-section,.sb-section):visible').count(), 2);
   await tabs.first().click();
   await page.getByLabel('Pin this panel while switching').click();
+  // Select out of document order so hiding the first DOM node cannot pass.
+  const sidebar = page.locator('.panel-tabs');
+  const pressed = () => page.locator('.panel-rail [data-panel][aria-pressed=true]:visible')
+    .evaluateAll(buttons => buttons.map(b => b.dataset.panel));
+  const keys = await tabs.evaluateAll(buttons => buttons.map(b => b.dataset.panel));
+  await tabs.nth(1).click(); // release the second panel
+  assert.deepEqual(await pressed(), [keys[0]]);
+  await tabs.nth(2).click();
+  await tabs.nth(1).click();
+  assert.deepEqual(await pressed(), keys.slice(0, 3));
+  // Constrain the column to exactly two panels, then one. ResizeObserver
+  // should retire the oldest selection without another click.
+  const height = await sidebar.evaluate(side => {
+    const sections = [...side.querySelectorAll(':scope > :is(.side-section,.browser-section,.sb-section)')]
+      .filter(el => el.offsetHeight);
+    return side.querySelector('.panel-tools').offsetHeight +
+      sections.slice(1).reduce((sum, el) => sum + el.offsetHeight, 0) + 4;
+  });
+  await sidebar.evaluate((el, h) => { el.style.height = h + 'px'; }, height);
+  await until(async () => (await pressed()).length === 2, 'two sections fit');
+  assert.deepEqual(await pressed(), keys.slice(1, 3));
+  await sidebar.evaluate(el => { el.style.removeProperty('height'); });
+  await tabs.nth(3).click();
+  assert.equal((await pressed()).length, 3);
+  await sidebar.evaluate(el => { el.style.height = '180px'; });
+  await until(async () => (await pressed()).length === 1, 'only newest section remains');
+  assert.deepEqual(await pressed(), [keys[3]]);
+  await sidebar.evaluate(el => { el.style.removeProperty('height'); });
   for (const tab of await tabs.all()) {
     await tab.click();
     assert.ok(await page.locator('.panel-tabs').evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
