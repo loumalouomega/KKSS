@@ -121,6 +121,7 @@ export default defineConfig({
         text: 'Development',
         items: [
           { text: 'Architecture & Building', link: '/guide/development' },
+          { text: 'Roadmap', link: '/roadmap' },
           { text: 'Web Deployment (Docker)', link: '/guide/web-deployment' }
         ]
       }
