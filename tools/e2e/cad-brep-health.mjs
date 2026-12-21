@@ -8,9 +8,7 @@ await scenario('cad-brep-health', async c => {
   const app = await c.launch(torus);
   const cad = await c.page(app, 'cad');
   await cad.locator('#doc-chip-name').getByText('self-torus.stp', { exact: true }).waitFor();
-  // The panel lives in the collapsed Advanced group of the side column; this
-  // scenario is about the host round trip, so expand the group directly.
-  await cad.evaluate(() => { document.getElementById('advanced-group').classList.remove('collapsed'); });
+  await cad.locator('.panel-rail [data-panel="advanced-group"]').click();
   const body = cad.locator('#brep-health-body');
   await cad.locator('#brep-health-check').click();
   await until(async () => /Healthy|issue|valid/i.test(await body.textContent()), 'the plain B-rep Health run reports', 120_000);

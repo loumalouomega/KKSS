@@ -105,7 +105,10 @@ describe("canonical shared design layer", () => {
   });
 });
 
-it("shares the navigation cube drawing and hit areas across both standalone viewers", () => {
+it("shares navigation, command customization and the navigation cube across both standalone viewers", () => {
   const read = (file: string) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8").replace(/\r\n/g, "\n");
+  for (const file of ["panelNavigation.ts", "ribbonTools.ts"]) {
+    expect(read("cad/src/webview/" + file)).toEqual(read("mesh/webview/" + file));
+  }
   expect(read("cad/src/webview/navigationCube.ts")).toEqual(read("mesh/webview/render/navigationCube.ts"));
 });
