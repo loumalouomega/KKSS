@@ -5,6 +5,13 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [3.19.0] - 2026-12-21
+
+- feat: **Upstream Kratos examples imported** — 12 input-only cases from KratosMultiphysics/Examples, with CAD geometry reconstructed for the planar and beam cases; a standalone KKSS-Examples repository can be exported (`npm run examples:export`), tutorial pages and the index embed pre-run captures, and imported Kratos READMEs stay static with all case downloads listed in the guide.
+- feat: **Unified viewer styling** — shared KKSS viewer styling with live interface palettes, both navigation-cube updates pinned, FE Mesh quality-gate and Variables toolbar styling refreshed (cad/mesh submodules updated); the Parts picker hides Part Role and 1D Axes by default and the mesh submodule points at the Python harmonic Rayleigh mirror.
+- fix: Project Hub light gallery stage matches the simulation previews.
+- docs: CAD geometry screenshots refreshed; roadmap reorganized around engineering outcomes, dependency gates and testable proposals, with tables readable on narrow screens.
+
 ## [3.18.0] - 2026-12-20
 
 - feat: **CAD-Preview 4.5–4.8 and VSCode-MDPA-Preview 6.8–6.9 integrated** (both now declare meshio++ `^21.3.0`, closing the pin skew; staged 21.3.0 tree and format counts unchanged). Policy grows to 505 rows (141 CAD + 76 mesh + 4 mcp + 159 app + 113 kratos + 12 pdf) by classifying the six new CAD tools `list_frame_profiles` (read) and `cut_to_symmetry_half`, `frame_cut_list`, `import_dxf`, `shrinkwrap_mesh`, `sketch_dimension` (write, scoped path rows added).
@@ -1574,6 +1581,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[3.19.0]: https://github.com/loumalouomega/KKSS/compare/v3.18.0...v3.19.0
 [3.18.0]: https://github.com/loumalouomega/KKSS/compare/v3.17.0...v3.18.0
 [3.17.0]: https://github.com/loumalouomega/KKSS/compare/v3.16.0...v3.17.0
 [3.16.0]: https://github.com/loumalouomega/KKSS/compare/v3.15.0...v3.16.0
