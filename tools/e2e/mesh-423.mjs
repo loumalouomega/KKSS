@@ -171,6 +171,7 @@ internalField uniform ${value};
   // Undo/Redo moved to the Edit menu (routed by focus) — the mesh page's own
   // history buttons are the mouse route here; the app-menu route is asserted
   // in the field-conversion undo below.
+  await mesh.locator('.panel-rail [data-panel="edit"]').click();
   await mesh.locator('#edit-undo').click();
   await until(async () => await mesh.locator('#sb-count-model').textContent() === originalCounts, 'one undo removes both imports');
   await mesh.locator('#edit-redo').click();
@@ -197,10 +198,15 @@ internalField uniform ${value};
   await rowInput('To').fill('0.5 0.8 0.5');
   await streams.getByTitle('Equidistant seeds, both ends included').fill('1000');
   await streams.getByTitle('Step as a fraction of the containing cell (blank = 0.25)').fill('0.001');
-  await streams.getByRole('button', { name: 'Trace', exact: true }).click();
-  // Per-seed progress rebuilds the panel faster than Playwright's two-frame
-  // stability check. Dispatch the click to the current real control/handler.
-  await streams.getByRole('button', { name: 'Cancel', exact: true }).dispatchEvent('click');
+  // The trace can finish before a second Playwright round trip. Click the
+  // newly rendered Cancel button in the same task as the real Trace handler.
+  await streams.getByRole('button', { name: 'Trace', exact: true }).evaluate(trace => {
+    const panel = trace.closest('#streamline-panel');
+    trace.click();
+    const cancel = [...panel.querySelectorAll('button')].find(b => b.textContent === 'Cancel');
+    if (!cancel) throw new Error('Trace did not expose Cancel');
+    cancel.click();
+  });
   await until(async () => /cancelled; partial result/.test(await streams.textContent()), 'cancellation keeps an honest partial trace');
   await streams.getByTitle('Close', { exact: true }).click();
 
@@ -220,6 +226,7 @@ internalField uniform ${value};
   await report.getByRole('button', { name: 'Close export report' }).click();
 
   // Fluid validation runs before publication and does not need a solver install.
+  await mesh.locator('.panel-rail [data-panel="problemtype"]').click();
   await mesh.locator('#pt-select').selectOption('fluid');
   const dt = mesh.locator('[data-field="timeStep"] input');
   await dt.fill('0'); await dt.blur();
@@ -302,6 +309,7 @@ internalField uniform ${value};
   await capture(units, 'mesh-field-units.png', '#field-panel');
   await unit.selectOption('m²/s²');
   await until(async () => near(await rangeMid(), 1), 'display switching leaves stored samples unchanged');
+  await units.locator('.panel-rail [data-panel="mesh-mod"]').click();
   await units.locator('[data-subsection="fields"] > .sb-subsection-header').click();
   await units.locator('#cvt-form .edit-form-title').click();
   await units.locator('#cvt-field').selectOption('Elemental:p');

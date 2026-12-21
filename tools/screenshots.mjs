@@ -149,16 +149,8 @@ async function click(page, sel) {
  * zoomed-out view paints into only that fraction of its bounds and the shot
  * comes back framed in dead space.
  *
- * Height grew again with cad 2.x: `#side` is a fixed-height flex column with
- * `overflow: hidden` (no scrollbar), and its panels — three new ones (Clash,
- * Primitives, plus Region Fit/Mesh Health's own growth) on top of the bundled
- * starter macro library making the Macros panel non-empty by default — now
- * total more height than 1000px holds. Flexbox's answer to that overflow is
- * to silently squeeze SOME panels (Tree/Parts/Edits, at this width) to 0px
- * rather than clipping evenly, so `cad-edits-panel.png`/`cad-parts-panel.png`
- * timed out screenshotting an invisible element instead of looking merely
- * cropped. 1600 was measured against the running app to fit every section's
- * default-expanded state with room to spare.
+ * Use the same dimensions for both viewer captures. Open each panel from
+ * the rail before taking its element screenshot, including Advanced tools.
  */
 const SHOT_SIZE = { width: 1760, height: 1600 };
 
@@ -213,17 +205,22 @@ async function sessionCad() {
     await shootViewer(page, "cad-viewer.png");
     await shoot(page, "cad-toolbar.png", "#toolbar");
     await shoot(page, "cad-view-controls.png", "#view-controls");
+    await page.locator('.panel-tools select').selectOption('edits-panel');
     await shoot(page, "cad-edits-panel.png", "#edits-panel");
+    await page.locator('.panel-tools select').selectOption('parts-panel');
     await shoot(page, "cad-parts-panel.png", "#parts-panel");
+    await page.locator('.panel-tools select').selectOption('meshing-panel');
     await shoot(page, "cad-fe-mesh-panel.png", "#meshing-panel");
 
     // The components tree (#tree-panel) is open by default for B-rep sources —
     // don't "helpfully" click #tree-toggle first, that closes it.
+    await page.locator('.panel-tools select').selectOption('tree-panel');
     await shoot(page, "cad-components-tree.png", "#tree-panel");
 
     // cad 3.32.0's Surface Tools panel lives inside the collapsed Advanced
     // group and only shows for a STEP/IGES source (bull.stp qualifies). The
     // actions need native dialogs, so this is the panel as it opens.
+    await page.locator('.panel-tools select').selectOption('advanced-group');
     if (await page.evaluate(() => document.getElementById("advanced-group")?.classList.contains("collapsed") ?? false)) {
       await click(page, "#advanced-header > .panel-chevron");
       await sleep(300);
@@ -258,6 +255,7 @@ async function sessionCadMeshiopp() {
     // target size (8 mm coarse at the default two levels), so the shot shows
     // the engine's own facts rather than a staged response. Size max lives in
     // the collapsed Advanced settings group.
+    await page.locator('.panel-tools select').selectOption('meshing-panel');
     await page.locator(".meshing-section-header", { hasText: "Advanced settings" }).click();
     await sleep(250);
     const sizeMax = page.locator('#meshing-panel label.ui-field', { hasText: 'Size max' }).locator('input');
@@ -279,12 +277,9 @@ async function sessionCadMeshiopp() {
       undefined,
       { timeout: 150_000 },
     );
-    // Collapse the Advanced group so the shot frames the engine choice and the
-    // engine's own readout, then relax the panel's height cap as upstream does.
+    // Collapse Advanced so the shot frames the engine choice and its readout.
     await page.locator(".meshing-section-header", { hasText: "Advanced settings" }).click();
-    await sleep(250);
-    await click(page, "#edits-header > .panel-chevron");
-    await sleep(400);
+    await sleep(650);
     await shoot(page, "cad-fe-mesh-meshiopp.png", "#meshing-panel");
   } finally {
     await restoreWindow(prepared);
@@ -306,6 +301,9 @@ async function sessionMdpa() {
     prepared = await prepareWindow(app, deadline);
     await settleMesh(page);
 
+    await page.locator('.panel-tools select').selectOption('layers');
+    await page.mouse.move(0, 0);
+    await sleep(350);
     await shootViewer(page, "mesh-viewer.png");
     await shoot(page, "mesh-outline.png", "#sidebar");
     await shoot(page, "mesh-toolbar.png", "#toolbar");
@@ -324,6 +322,7 @@ async function sessionMdpa() {
 
     // mesh 5.40.0: Adapt tetrahedra (size field) is the second form in the
     // collapsed Remeshing subsection; open both for the element shot.
+    await page.locator('.panel-tools select').selectOption('mesh-mod');
     await click(page, '[data-subsection="remeshing"] > .sb-subsection-header');
     await sleep(250);
     await click(page, "#av-form > .edit-form-title");
@@ -407,6 +406,7 @@ async function shotProblemtypeStage(name, problemtypeId, caseStateFile) {
     // The first `progress` message hides `#app` behind the loading overlay
     // until the model is applied to the scene; the selects live inside it.
     await page.waitForFunction(() => getComputedStyle(document.querySelector("#app")).display !== "none", null, { timeout: 60_000 });
+    await page.locator('.panel-tools select').selectOption('problemtype');
     await page.waitForSelector("#pt-select", { state: "visible", timeout: 20_000 });
     await sleep(1_200);
     // Resolution: a larger frame just for these captures — at the shared 2×

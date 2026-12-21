@@ -4,14 +4,32 @@ To follow a mesh from its CAD source through a generated case and solver results
 
 Post-Processing mode embeds the full [VSCode-MDPA-Preview](https://loumalouomega.github.io/VSCode-MDPA-Preview/) viewer — KKSS drives the extension's own host code, so behavior matches the extension exactly. This page summarizes the highlights; see the [extension documentation](https://loumalouomega.github.io/VSCode-MDPA-Preview/) for the complete guide.
 
-![Mesh mode: an MDPA model with the outline, edit history and mesh-modification sidebar](/screenshots/mesh-viewer.png)
+![Mesh mode: an MDPA model with the Layers panel and ribbon](/screenshots/mesh-viewer.png)
+
+## Panels and commands
+
+Click the icons on the left to open several sections together. Each highlighted icon marks an open section. Click it again to close that section while others are open. **Go to panel** also opens a section.
+
+When space runs out, the oldest section closes first. The most recently opened section always stays visible and scrolls internally if needed. Pin a section to keep it alongside the newest one whenever both fit. **Toggle focus mode** hides the panels until you pick one again.
+
+![Several sections open together in the sidebar](/screenshots/mesh-multi.png)
+
+Drag the divider to set a width. Double-click it to resume automatic sizing. **Stack panels** returns to the original layout. Select **Use panel tabs** to switch back.
+
+The ribbon opens by default in KKSS. The VS Code extension starts with the ribbon off. With the ribbon enabled, use the magnifying glass in the panel rail to find a command. Star a command to put it first in search results. **Customize** lets you hide or reorder groups within a tab. Hidden commands remain searchable.
+
+### Reading layer icons
+
+The colored icons show what each SubModelPart contains, including its children. A cube means elements, a triangle means conditions and the combined shape means both. Dots mark node-only groups, a curve marks geometry and a folder marks an empty group.
+
+Filter by name or entity type without changing visibility. Click an icon to isolate its layer. Click it again or choose **Restore** to return to the previous view. **Save visibility** keeps one snapshot for **Recall** until the scene is rebuilt. For reusable groups, use **View Layers**.
 
 ## Reading the window at a glance
 
 Post-Processing uses the same layout as [Pre-Processing](/guide/cad-mode#reading-the-window-at-a-glance), so switching modes never changes where things are:
 
 - **Menubar** — a **document chip** on the right with the file name, a format badge (`MDPA`, `VTK`, …) and, once you have applied operations that are not saved, a dot and `N unsaved edits`. It clears when you save, and again if you undo back to the last save.
-- **Sidebar** — sections have an icon and a chevron; **Layers**, **Edit**, **Variables**, **Mesh Modification**, the view-only **View Layers** section, and (when a problemtype is active) **Problemtype** are at the top, with the read-only **Information** section folded into a collapsed **Advanced** group. Drag the edge, or focus it and press `←`/`→`, to resize.
+- **Sidebar** — select a section directly from the panel rail. Open **Advanced** for additional tools.
 - **Toolbar and dock** — a floating toolbar at the top right (**View** and **Advanced** hold the menus), and a one-row dock along the bottom with reset/fit/zoom, Shaded/Wire, the **clip plane** and Persp/Ortho; the **⋯** button holds rotate and pan steppers, the free clip normal, opacity and *Center on model*.
 - **Status bar** — the engine line (`meshio++ ready · MMG loading…`), the model counts (`13,368 nodes · 62,980 elements`), the timeline frame (`frame 3 / 12 · step 6`) and your last **Inspect** pick. **Engines idle** is normal for a plain `.mdpa`: it only reports an engine after a call that needed it has succeeded, so a model that needs neither meshio++ nor MMG never shows one.
 

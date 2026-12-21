@@ -213,6 +213,7 @@ export async function optimizationRunScenario(out) {
     await waitForMarkers(output, ["[mesh] host → webview: model"], deadline);
     const page = await appWindow(app, MESH_URL, deadline);
     await page.waitForFunction(() => getComputedStyle(document.querySelector("#app")).display !== "none", null, { timeout: 90_000 });
+    await page.locator('.panel-rail [data-panel="problemtype"]').click();
     await page.waitForSelector("#pt-select", { state: "visible", timeout: 30_000 });
     await sleep(2_000); // scene settle (a 10 MB tetra mesh) before touching the sidebar
 

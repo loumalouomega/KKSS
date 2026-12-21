@@ -3247,7 +3247,7 @@ export class CadHost {
         upAxis: stateStore.get(CAD_DEFAULT_KEYS.upAxis),
         singleKeyCommands: stateStore.get(CAD_DEFAULT_KEYS.singleKeyCommands),
         navigationPreset: stateStore.get(CAD_DEFAULT_KEYS.navigationPreset),
-        ribbon: stateStore.get(CAD_DEFAULT_KEYS.ribbon),
+        ribbon: stateStore.get(CAD_DEFAULT_KEYS.ribbon) ?? true,
         // cad 3.44.0: the Browser's Document group shows the tessellation
         // quality and re-reads it from `viewerDefaults` on every geometry post.
         tessellationQuality: stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality),

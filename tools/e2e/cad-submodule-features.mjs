@@ -11,6 +11,7 @@ await scenario('cad-submodule-features', async c => {
   let cad = await c.page(app, 'cad');
   await cad.locator('#doc-chip-name').getByText('hose-fitting.stp', { exact: true }).waitFor();
 
+  await cad.locator('.panel-rail [data-panel="parts-panel"]').click();
   await cad.locator('#parts-copy-holes').click();
   await until(async () => (await cad.locator('#status').textContent()).includes('Hole table copied'), 'hole table copied from the B-rep host');
 
