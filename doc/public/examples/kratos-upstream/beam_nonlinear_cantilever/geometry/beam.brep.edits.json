@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "source": "beam.brep",
+  "ops": [
+    {
+      "op": "addPolyline",
+      "points": [
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          2,
+          0,
+          0
+        ]
+      ],
+      "closed": false
+    }
+  ]
+}
