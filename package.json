@@ -83,7 +83,7 @@
     "katex": "^0.19.1",
     "marked": "^18.4.2",
     "mermaid": "^13.0.0",
-    "pdfjs-dist": "^5.4.624",
+    "pdfjs-dist": "^6.5.438",
     "playwright-core": "^1.66.0",
     "semver": "^7.8.6",
     "typescript": "^7.0.2",
