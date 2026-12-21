@@ -1,4 +1,5 @@
 import "./locale";
+import { chromePalette } from "../shared/colorSchemes";
 import "./focus";
 /**
  * Shared by every preload (side-effect import): applies the app appearance —
@@ -32,9 +33,21 @@ let current: Appearance | undefined = (() => {
 const handlers = new Set<(a: Appearance) => void>();
 
 function applyTo(el: HTMLElement, a: Appearance): void {
-  el.classList.remove(...KINDS);
-  el.classList.add(a.kind);
-  el.dataset.vscodeThemeKind = a.kind;
+  if (el.dataset.vscodeThemeKind !== a.kind || !el.classList.contains(a.kind)) {
+    el.classList.remove(...KINDS);
+    el.classList.add(a.kind);
+    el.dataset.vscodeThemeKind = a.kind;
+  }
+  const palette = chromePalette(a.colorScheme, a.kind, a.accentColor);
+  if (palette) {
+    el.dataset.kkssScheme = a.colorScheme;
+    el.style.setProperty("--kkss-accent", palette.accent);
+    el.style.setProperty("--kkss-on-accent", palette.onAccent);
+    el.style.setProperty("--kkss-link", palette.link);
+  } else {
+    delete el.dataset.kkssScheme;
+    for (const key of ["--kkss-accent", "--kkss-on-accent", "--kkss-link"]) el.style.removeProperty(key);
+  }
 }
 
 function apply(a: Appearance): void {

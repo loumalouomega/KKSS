@@ -113,6 +113,10 @@ body {
   gap: var(--ui-s-3);
   min-height: var(--ui-h-ctl);
 }
+.row-head > .ui-glyph {
+  color: var(--vscode-textLink-foreground);
+  flex-shrink: 0;
+}
 .row-label {
   font-weight: 600;
 }

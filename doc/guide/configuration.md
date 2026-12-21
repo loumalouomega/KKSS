@@ -10,7 +10,7 @@ KKSS deliberately keeps configuration minimal ("Keep Kratos Simple Stupid"). Eve
 - the CAD scene;
 - the mesh scene, while its **3D Scene Theme** is *Auto*.
 
-The four kinds are VS Code's own, so both viewers restyle exactly as they would inside VS Code.
+**Appearance ▸ Interface color scheme** changes the controls, menus and panels in open viewers immediately. Choose Ocean (default), Jade, Violet, Copper or Graphite. For your own color, select Custom and use **Custom accent**. Classic restores the original interface colors. High contrast takes precedence over these schemes and keeps your choice for when you switch back. Changing the accent leaves material colors and scientific result scales alone.
 
 ![The home screen in the Light theme](/screenshots/home-screen-light.png)
 
@@ -285,6 +285,8 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Setting | Id | Type | Default | Applies | Store key |
 | --- | --- | --- | --- | --- | --- |
 | UI Theme | `appearance.uiTheme` | one of `system`, `dark`, `light`, `hcDark`, `hcLight` | `system` | live | `uiTheme` |
+| Interface color scheme | `appearance.colorScheme` | one of `ocean`, `jade`, `violet`, `copper`, `graphite`, `custom`, `classic` | `ocean` | live | `uiColorScheme` |
+| Custom accent | `appearance.accentColor` | color | `#1565c8` | live | `uiAccentColor` |
 | 3D Scene Theme | `appearance.sceneTheme` | one of `auto`, `dark`, `light`, `scientific` | `auto` | nextOpen | `sceneTheme` |
 | UI Font Family | `appearance.fontFamily` | string | empty | live | `uiFontFamily` |
 | UI Font Size | `appearance.fontSize` | number | `13` | live | `uiFontSize` |

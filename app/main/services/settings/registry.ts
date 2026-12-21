@@ -1,3 +1,4 @@
+import { COLOR_SCHEMES } from "../../../shared/colorSchemes";
 import { t } from "../../../shared/i18n";
 /**
  * The settings registry — the single source of truth for every user setting
@@ -153,6 +154,28 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       applies: "live",
       description:
         t("Colour theme of the whole application — menus, panels, both viewers' chrome and both 3D scenes (the mesh scene when its 3D Scene Theme is Auto)."),
+    },
+    {
+      id: "appearance.colorScheme",
+      label: t("Interface color scheme"),
+      category: "Appearance",
+      type: "enum",
+      storeKey: "uiColorScheme",
+      default: "ocean",
+      enum: COLOR_SCHEMES,
+      enumLabels: [t("Ocean"), t("Jade"), t("Violet"), t("Copper"), t("Graphite"), t("Custom"), t("Classic")],
+      applies: "live",
+      description: t("Applies to panels and controls in both viewers. Classic restores the original colors. High contrast takes priority."),
+    },
+    {
+      id: "appearance.accentColor",
+      label: t("Custom accent"),
+      category: "Appearance",
+      type: "color",
+      storeKey: "uiAccentColor",
+      default: "#1565c8",
+      applies: "live",
+      description: t("Choose Custom as the interface color scheme to use this accent."),
     },
     {
       id: "appearance.sceneTheme",

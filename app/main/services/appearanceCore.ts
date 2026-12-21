@@ -9,6 +9,7 @@
  * mesh's design-system.css keys its elevation shadows on the same classes — so
  * applying the class is all a viewer needs, and neither is patched.
  */
+import type { ColorScheme } from "../../shared/colorSchemes";
 import { effective, entryById, type UiThemeSetting } from "./settings/registry";
 
 export type ThemeKind = "vscode-dark" | "vscode-light" | "vscode-high-contrast" | "vscode-high-contrast-light";
@@ -57,6 +58,8 @@ export const WINDOW_BACKGROUND: Record<ThemeKind, string> = {
 
 export interface Appearance {
   kind: ThemeKind;
+  colorScheme: ColorScheme;
+  accentColor: string;
   /** Empty = keep vscode-vars.css's default stack. */
   fontFamily: string;
   fontSize: number;
@@ -73,6 +76,8 @@ export interface Appearance {
 /** stateStore keys whose change means the snapshot must be re-broadcast. */
 export const APPEARANCE_IDS = [
   "appearance.uiTheme",
+  "appearance.colorScheme",
+  "appearance.accentColor",
   "appearance.fontFamily",
   "appearance.fontSize",
   "editor.fontSize",
@@ -99,6 +104,8 @@ export function buildAppearance(read: (key: string) => unknown, system: SystemTh
   };
   return {
     kind: resolveThemeKind(v<UiThemeSetting>("appearance.uiTheme"), system),
+    colorScheme: v<ColorScheme>("appearance.colorScheme"),
+    accentColor: v<string>("appearance.accentColor"),
     fontFamily: v<string>("appearance.fontFamily"),
     fontSize: v<number>("appearance.fontSize"),
     editor: {

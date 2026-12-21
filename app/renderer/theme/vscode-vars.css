@@ -367,3 +367,142 @@ body {
   font-family: var(--vscode-font-family);
   font-size: var(--vscode-font-size);
 }
+
+/* Accent palettes are applied to the same two elements as VS Code theme
+ * classes. Keep the four complete base palettes above as the fallback for
+ * Classic, forced contrast and pages without the shared preload. */
+[data-kkss-scheme].vscode-dark {
+  color-scheme: dark;
+  --kkss-base: #161a21;
+  --kkss-panel: #20252d;
+  --kkss-raised: #282e38;
+  --kkss-line: #3a424e;
+  --kkss-ink: #e6ebf2;
+  --kkss-muted: #aeb8c7;
+  --vscode-editor-background: #161a21;
+  --vscode-list-inactiveSelectionBackground: #353f50;
+}
+[data-kkss-scheme].vscode-light {
+  color-scheme: light;
+  --kkss-base: #f3f5f8;
+  --kkss-panel: #fafbfd;
+  --kkss-raised: #ffffff;
+  --kkss-line: #ccd3de;
+  --kkss-ink: #1c2636;
+  --kkss-muted: #536179;
+  --vscode-editor-background: #f3f5f8;
+  --vscode-list-inactiveSelectionBackground: #dce5f2;
+}
+/* Give each preset its own surfaces. The editor background stays neutral
+ * so a mesh using the automatic scene theme does not take on the tint. */
+[data-kkss-scheme="jade"].vscode-light {
+  --kkss-base: #e1f0eb;
+  --kkss-panel: #eff8f5;
+  --kkss-raised: #fbfffd;
+  --kkss-line: #b6d5ca;
+  --kkss-ink: #132d26;
+  --kkss-muted: #3a635a;
+}
+[data-kkss-scheme="jade"].vscode-dark {
+  --kkss-base: #0c1e1b;
+  --kkss-panel: #152925;
+  --kkss-raised: #1c3430;
+  --kkss-line: #36534b;
+  --kkss-ink: #e0f6ee;
+  --kkss-muted: #a5c9bf;
+}
+[data-kkss-scheme="violet"].vscode-light {
+  --kkss-base: #eeeaf8;
+  --kkss-panel: #f7f5fc;
+  --kkss-raised: #fefcff;
+  --kkss-line: #d5cde5;
+  --kkss-ink: #271c43;
+  --kkss-muted: #625376;
+}
+[data-kkss-scheme="violet"].vscode-dark {
+  --kkss-base: #191627;
+  --kkss-panel: #262137;
+  --kkss-raised: #302943;
+  --kkss-line: #504562;
+  --kkss-ink: #f2ecff;
+  --kkss-muted: #c3b9dd;
+}
+[data-kkss-scheme="copper"].vscode-light {
+  --kkss-base: #f2e9df;
+  --kkss-panel: #faf6f1;
+  --kkss-raised: #fffcf8;
+  --kkss-line: #ddcdbf;
+  --kkss-ink: #39251b;
+  --kkss-muted: #6f584b;
+}
+[data-kkss-scheme="copper"].vscode-dark {
+  --kkss-base: #211b18;
+  --kkss-panel: #2f2520;
+  --kkss-raised: #382e28;
+  --kkss-line: #58483d;
+  --kkss-ink: #fff1e5;
+  --kkss-muted: #d3bcac;
+}
+[data-kkss-scheme="graphite"].vscode-light {
+  --kkss-base: #e6e7ea;
+  --kkss-panel: #f4f4f5;
+  --kkss-raised: #fdfdfd;
+  --kkss-line: #c8c9cd;
+  --kkss-ink: #1a1b1f;
+  --kkss-muted: #555860;
+}
+[data-kkss-scheme="graphite"].vscode-dark {
+  --kkss-base: #18191b;
+  --kkss-panel: #232427;
+  --kkss-raised: #2c2d30;
+  --kkss-line: #48494e;
+  --kkss-ink: #eeeef0;
+  --kkss-muted: #bec0c7;
+}
+[data-kkss-scheme]:is(.vscode-dark, .vscode-light) {
+  --kkss-sidebar: color-mix(in srgb, var(--kkss-accent) 4%, var(--kkss-panel));
+  --kkss-widget: color-mix(in srgb, var(--kkss-accent) 3%, var(--kkss-raised));
+  --kkss-border: color-mix(in srgb, var(--kkss-accent) 7%, var(--kkss-line));
+  --kkss-hover: color-mix(in srgb, var(--kkss-link) 10%, var(--kkss-sidebar));
+  --kkss-selected: color-mix(in srgb, var(--kkss-link) 15%, var(--kkss-sidebar));
+  --vscode-foreground: var(--kkss-ink);
+  --vscode-editor-foreground: var(--kkss-ink);
+  --vscode-descriptionForeground: var(--kkss-muted);
+  --vscode-textLink-foreground: var(--kkss-link);
+  --vscode-focusBorder: var(--kkss-link);
+  --vscode-sash-hoverBorder: var(--kkss-link);
+  --vscode-progressBar-foreground: var(--kkss-link);
+  --vscode-progressBar-background: var(--kkss-link);
+  --vscode-panel-border: var(--kkss-border);
+  --vscode-sideBar-border: var(--kkss-border);
+  --vscode-sideBar-background: var(--kkss-sidebar);
+  --vscode-sideBarSectionHeader-foreground: var(--kkss-ink);
+  --vscode-editorGroupHeader-tabsBackground: var(--kkss-sidebar);
+  --vscode-editorWidget-background: var(--kkss-widget);
+  --vscode-editorWidget-foreground: var(--kkss-ink);
+  --vscode-editorWidget-border: var(--kkss-border);
+  --vscode-widget-border: var(--kkss-border);
+  --vscode-dropdown-background: var(--kkss-base);
+  --vscode-dropdown-foreground: var(--kkss-ink);
+  --vscode-dropdown-border: var(--kkss-border);
+  --vscode-input-background: var(--kkss-base);
+  --vscode-input-foreground: var(--kkss-ink);
+  --vscode-input-border: var(--kkss-border);
+  --vscode-menu-background: var(--kkss-widget);
+  --vscode-menu-border: var(--kkss-border);
+  --vscode-menu-foreground: var(--kkss-ink);
+  --vscode-menu-selectionBackground: var(--kkss-selected);
+  --vscode-menu-selectionForeground: var(--kkss-ink);
+  --vscode-list-activeSelectionBackground: var(--kkss-selected);
+  --vscode-list-activeSelectionForeground: var(--kkss-ink);
+  --vscode-list-hoverBackground: var(--kkss-hover);
+  --vscode-toolbar-hoverBackground: var(--kkss-hover);
+  --vscode-button-background: var(--kkss-accent);
+  --vscode-button-foreground: var(--kkss-on-accent);
+  --vscode-button-hoverBackground: color-mix(in srgb, var(--kkss-accent) 92%, var(--kkss-on-accent));
+  --vscode-button-secondaryBackground: var(--kkss-widget);
+  --vscode-button-secondaryForeground: var(--kkss-ink);
+  --vscode-button-secondaryHoverBackground: var(--kkss-hover);
+  accent-color: var(--kkss-link);
+  scrollbar-color: var(--vscode-scrollbarSlider-background) transparent;
+}
