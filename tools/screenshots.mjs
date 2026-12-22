@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
+import { menu, launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
 
 import { jobsScenario } from "./jobs.e2e.mjs";
 import { paletteScenario } from "./e2e/palette.mjs";
@@ -677,6 +677,27 @@ async function sessionHomeWorkflow() {
   } finally { await closeApp(app); }
 }
 
+async function sessionTutorialPicker() {
+  const { app } = await launchApp(undefined, { extraArgs: EXTRA_ARGS, userDataDir: profileDir });
+  try {
+    const deadline = Date.now() + 60000;
+    await appWindow(app, "/renderer/shell/", deadline);
+    await menu(app, "Download a tutorial…");
+    const page = await appWindow(app, "/renderer/picker/", deadline);
+    await page.getByText("Structural cantilever", {exact: true}).first().waitFor();
+    await shoot(page, "tutorial-picker.png");
+    await page.locator("#picker-input").fill("NACA 0012");
+    await page.getByText("Transonic NACA 0012", { exact: true }).waitFor();
+    await page.getByText("Structural cantilever", {exact: true}).first().waitFor({ state: "detached" });
+    await Promise.race([page.waitForEvent("close"), page.keyboard.press("Escape")]);
+  } finally { await closeApp(app); }
+}
+
+if (process.argv.includes("--tutorial-picker-only")) {
+  try { await sessionTutorialPicker(); }
+  finally { cleanupDirs(); }
+  process.exit(0);
+}
 if (process.argv.includes("--home-workflow-only")) {
   try { await sessionHomeWorkflow(); }
   finally { cleanupDirs(); }
@@ -751,6 +772,7 @@ if (process.argv.includes("--base-only")) {
     await mesh423Scenario(OUT);
     await sessionHome();
     await sessionHomeWorkflow();
+    await sessionTutorialPicker();
   } finally { cleanupDirs(); }
   console.log("done");
   process.exit(0);
@@ -770,6 +792,7 @@ await optimizationRunScenario(OUT);
 if (!meshOnly) {
   await sessionHome();
   await sessionHomeWorkflow();
+  await sessionTutorialPicker();
   await kratosStartupScenario(path.join(OUT, "chat-kratos-setup.png"));
   await jobsScenario(path.join(OUT, "kratos-jobs.png"));
   await paletteScenario(path.join(OUT, "command-palette.png"));

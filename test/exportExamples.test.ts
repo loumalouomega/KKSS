@@ -86,6 +86,27 @@ describe("examples exporter", () => {
     expect(() => verifyPayloadHashes(dir, { case: "demo", files: { "../escape.txt": good } })).toThrow(/unsafe path/);
   });
 
+  it("publishes byte counts and hashes for every downloadable tutorial file", () => {
+    const index = JSON.parse(fs.readFileSync(path.join(out, "tutorials-v1.json"), "utf8"));
+    expect(index.version).toBe(1);
+    expect(index.cases).toHaveLength(24);
+    for (const entry of index.cases) {
+      const dir = path.join(out, entry.folder, entry.id);
+      expect(entry.title && entry.family).toBeTruthy();
+      const names = entry.files.map((file: {name: string}) => file.name).sort();
+      expect(names).toEqual(walkFiles(dir).sort());
+      expect(names).toEqual(expect.arrayContaining([entry.mesh, "verification.json"]));
+      let total = 0;
+      for (const file of entry.files) {
+        const data = fs.readFileSync(path.join(dir, file.name));
+        expect(file.sha256).toBe(sha256(data));
+        expect(file.bytes).toBe(data.length);
+        total += data.length;
+      }
+      expect(entry.bytes).toBe(total);
+    }
+  });
+
   it("exports the root README with the collection index and built-in-example caveats", () => {
     const readme = fs.readFileSync(path.join(out, "README.md"), "utf8");
     expect(readme).toContain(`**${caseIds.length} solver-verified tutorial cases**`);

@@ -482,14 +482,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 162 | 122 | 40 | 0 |
+| `app` | 164 | 123 | 41 | 0 |
 | `cad` | 141 | 60 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 76 | 26 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (162)</summary>
+<details><summary><code>app</code> (164)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -645,6 +645,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_template_apply` | write | — |
 | `app__study_template_save` | write | — |
 | `app__study_templates` | read | — |
+| `app__tutorial_fetch` | write | — |
+| `app__tutorial_list` | read | — |
 | `app__variants_compare` | read | — |
 | `app__variants_compare_export` | write | — |
 | `app__variants_create` | write | — |

@@ -37,7 +37,7 @@ export function verifyPayloadHashes(
 
 export function sha256Text(text: string): string;
 
-export function buildExamplesPlan(rootDir?: string): {
+export function buildExamplesPlan(rootDir?: string, nativeRoot?: string): {
   entries: unknown[];
   ownedRoots: string[];
   ownedFiles: string[];
