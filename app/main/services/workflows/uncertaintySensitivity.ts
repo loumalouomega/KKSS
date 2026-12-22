@@ -12,6 +12,7 @@
  * indices. Nothing is solved or written.
  */
 import { createHash } from "node:crypto";
+import { rankStatsKernel } from "./kkssCore";
 import type { AppTool } from "../chat/appTools";
 
 export type UncertaintyDistributionType = "uniform" | "normal" | "lognormal" | "triangular";
@@ -254,44 +255,73 @@ function cholesky(matrix: number[][]): number[][] {
   return l;
 }
 
-function averageRanks(values: number[]): number[] {
-  const order = values.map((value, index) => ({ value, index })).sort((a, b) => a.value - b.value || a.index - b.index);
-  const ranks = new Array<number>(values.length).fill(0);
-  let i = 0;
-  while (i < order.length) {
+interface RankStats {
+  /** Spearman rho by [y][x]; null when a column is constant. */
+  spearman: (number | null)[][];
+  /** Variance of the y bin means over equal-count bins of x, by [y][x]. Empty without bins. */
+  between: number[][];
+}
+
+/** Ascending order and mean-centred average ranks of one column. */
+function rankColumn(values: number[]): { order: number[]; centered: Float64Array; squares: number } {
+  const n = values.length;
+  const order = Array.from({ length: n }, (_, i) => i).sort((a, b) => values[a] - values[b] || a - b);
+  const centered = new Float64Array(n);
+  for (let i = 0; i < n;) {
     let j = i + 1;
-    while (j < order.length && order[j].value === order[i].value) j++;
-    const avg = (i + j - 1) / 2 + 1;
-    for (let k = i; k < j; k++) ranks[order[k].index] = avg;
+    while (j < n && values[order[j]] === values[order[i]]) j++;
+    const average = (i + j - 1) / 2 + 1;
+    for (let k = i; k < j; k++) centered[order[k]] = average;
     i = j;
   }
-  return ranks;
+  let mean = 0;
+  for (const rank of centered) mean += rank;
+  mean /= n;
+  let squares = 0;
+  for (let i = 0; i < n; i++) { centered[i] -= mean; squares += centered[i] * centered[i]; }
+  return { order, centered, squares };
 }
 
-function pearson(x: number[], y: number[]): number | null {
-  const n = x.length;
-  if (n < 2) return null;
-  let mx = 0;
-  let my = 0;
-  for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; }
-  mx /= n; my /= n;
-  let sxx = 0;
-  let syy = 0;
-  let sxy = 0;
-  for (let i = 0; i < n; i++) {
-    const dx = x[i] - mx;
-    const dy = y[i] - my;
-    sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
-  }
-  if (sxx <= 1e-24 || syy <= 1e-24) return null;
-  const value = sxy / Math.sqrt(sxx * syy);
-  return Number.isFinite(value) ? Math.max(-1, Math.min(1, value)) : null;
+/** TypeScript oracle/fallback. Each column is ranked once, not once per pair. */
+export function rankStatsTs(x: number[][], y: number[][], bins: number): RankStats {
+  const n = x[0].length;
+  const xRanks = x.map(rankColumn);
+  const binOf = bins > 0 ? xRanks.map(({ order }) => {
+    const out = new Uint8Array(n);
+    order.forEach((index, position) => { out[index] = Math.floor((position * bins) / n); });
+    return out;
+  }) : [];
+  const spearman = y.map(column => {
+    const ranked = rankColumn(column);
+    return xRanks.map(({ centered, squares }) => {
+      if (n < 2 || squares <= 1e-24 || ranked.squares <= 1e-24) return null;
+      let products = 0;
+      for (let i = 0; i < n; i++) products += centered[i] * ranked.centered[i];
+      return Math.max(-1, Math.min(1, products / Math.sqrt(squares * ranked.squares)));
+    });
+  });
+  const between = bins > 0 ? y.map(column => {
+    const mean = column.reduce((sum, value) => sum + value, 0) / n;
+    return binOf.map(binIndex => {
+      const sums = new Float64Array(bins), counts = new Uint32Array(bins);
+      for (let i = 0; i < n; i++) { sums[binIndex[i]] += column[i]; counts[binIndex[i]]++; }
+      let total = 0;
+      for (let b = 0; b < bins; b++) if (counts[b] > 0) total += (counts[b] / n) * (sums[b] / counts[b] - mean) ** 2;
+      return total;
+    });
+  }) : [];
+  return { spearman, between };
 }
 
-function spearman(x: number[], y: number[]): number | null {
-  const rx = averageRanks(x);
-  const ry = averageRanks(y);
-  return pearson(rx, ry);
+export function rankStats(x: number[][], y: number[][], bins: number): RankStats {
+  // Small studies are not worth a cold Wasm start.
+  const out = x[0].length * (x.length + y.length) > 5000 ? rankStatsKernel(x, y, bins) : undefined;
+  if (!out) return rankStatsTs(x, y, bins);
+  const rows = (from: number) => y.map((_, o) => Array.from(out.subarray(from + o * x.length, from + (o + 1) * x.length)));
+  return {
+    spearman: rows(0).map(row => row.map(rho => Number.isNaN(rho) ? null : rho)),
+    between: bins > 0 ? rows(x.length * y.length) : [],
+  };
 }
 
 function generateDesign(inputs: DistributionSpec[], correlations: UncertaintyCorrelationDef[], method: "monteCarlo" | "latinHypercube", samples: number, seed: number): GeneratedDesign {
@@ -352,6 +382,14 @@ function generateDesign(inputs: DistributionSpec[], correlations: UncertaintyCor
 }
 
 export function evaluateUncertaintySensitivity(options: UncertaintyOptions): UncertaintySensitivityReport {
+  return evaluateWith(options, rankStats);
+}
+
+export function evaluateUncertaintySensitivityTs(options: UncertaintyOptions): UncertaintySensitivityReport {
+  return evaluateWith(options, rankStatsTs);
+}
+
+function evaluateWith(options: UncertaintyOptions, stats: typeof rankStats): UncertaintySensitivityReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Uncertainty/sensitivity arguments must be an object.");
   if (!Array.isArray(options.inputs) || options.inputs.length < 1) throw new Error("inputs needs at least one input distribution.");
   if (options.inputs.length > 20) throw new Error("inputs is limited to 20 distributions.");
@@ -465,12 +503,14 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
   }));
   // Note: replay-safe preview keys/values use input order and rounded values.
 
+  const correlatedNames = [...new Set(correlations.flatMap(corr => [corr.a, corr.b]))];
+  const correlatedColumns = correlatedNames.map(name => {
+    const dim = inputs.findIndex(input => input.name === name);
+    return generated.values.map(row => row[dim]);
+  });
+  const observedMatrix = correlations.length > 0 ? stats(correlatedColumns, correlatedColumns, 0).spearman : [];
   const sampleRankCorrelations = correlations.map(corr => {
-    const ai = inputs.findIndex(input => input.name === corr.a);
-    const bi = inputs.findIndex(input => input.name === corr.b);
-    const xs = generated.values.map(row => row[ai]);
-    const ys = generated.values.map(row => row[bi]);
-    const observed = spearman(xs, ys);
+    const observed = observedMatrix[correlatedNames.indexOf(corr.b)][correlatedNames.indexOf(corr.a)];
     if (observed === null) {
       return {
         a: corr.a, b: corr.b, targetRho: corr.rho, observedRankCorrelation: null,
@@ -571,6 +611,12 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
   const pendingTruncated = pendingIndices.length > pendingSampleIndices.length;
 
   const obsByIndex = new Map(parsedObs.map(obs => [obs.sampleIndex, obs]));
+  const outputColumns = declaredOutputs.map(output => successfulIndices.map(index => obsByIndex.get(index)?.outputs[output] as number));
+  const inputColumns = inputs.map((_, dim) => successfulIndices.map(index => generated.values[index][dim]));
+  // Variance bins are only used for independent inputs with enough samples.
+  const hasCorrelatedInputs = correlations.some(corr => Math.abs(corr.rho) > 1e-12);
+  const statBins = varianceIndicesEnabled && !hasCorrelatedInputs && successfulIndices.length >= 2 * varianceBins ? varianceBins : 0;
+  const columnStats = successfulIndices.length > 0 ? stats(inputColumns, outputColumns, statBins) : undefined;
   const outputStatistics: UncertaintySensitivityReport["analysis"]["outputStatistics"] = [];
   const rankCorrelations: UncertaintySensitivityReport["analysis"]["rankCorrelations"] = [];
   const z = inverseNormalCdf((1 + confidenceLevel) / 2);
@@ -582,8 +628,8 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
     analysisReason = "No successful samples are available; uncertainty propagation and sensitivity analysis are unavailable.";
   } else {
     analysisAvailable = true;
-    for (const output of declaredOutputs) {
-      const values = successfulIndices.map(index => obsByIndex.get(index)?.outputs[output] as number);
+    for (const [outputIndex, output] of declaredOutputs.entries()) {
+      const values = outputColumns[outputIndex];
       const n = values.length;
       const mean = values.reduce((sum, value) => sum + value, 0) / n;
       const min = Math.min(...values);
@@ -612,8 +658,7 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
         });
       }
       for (const input of inputs) {
-        const inputValues = successfulIndices.map(index => generated.values[index][inputs.indexOf(input)]);
-        const rho = spearman(inputValues, values);
+        const rho = columnStats!.spearman[outputIndex][inputs.indexOf(input)];
         rankCorrelations.push({
           input: input.name, output, spearman: rho === null ? null : round(rho),
           absoluteSpearman: rho === null ? null : round(Math.abs(rho)),
@@ -645,7 +690,6 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
   if (!analysisAvailable && analysisReason) findings.push(analysisReason);
 
   // Variance-based first-order indices for independent inputs.
-  const hasCorrelatedInputs = correlations.some(corr => Math.abs(corr.rho) > 1e-12);
   let varianceBased: UncertaintySensitivityReport["analysis"]["varianceBased"];
   if (!varianceIndicesEnabled) {
     varianceBased = { available: false, reason: "Variance-based indices were not requested (varianceIndices: false).", method: "binned-conditional-mean", bins: varianceBins, outputs: [] };
@@ -661,8 +705,8 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
     };
   } else {
     const outputs: UncertaintySensitivityReport["analysis"]["varianceBased"]["outputs"] = [];
-    for (const output of declaredOutputs) {
-      const values = successfulIndices.map(index => obsByIndex.get(index)?.outputs[output] as number);
+    for (const [outputIndex, output] of declaredOutputs.entries()) {
+      const values = outputColumns[outputIndex];
       const n = values.length;
       const mean = values.reduce((sum, value) => sum + value, 0) / n;
       const totalVariance = values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / n;
@@ -678,30 +722,14 @@ export function evaluateUncertaintySensitivity(options: UncertaintyOptions): Unc
       const indices: Array<{ input: string; firstOrder: number | null; rank: number | null; available: boolean; reason?: string }> = [];
       for (let d = 0; d < inputs.length; d++) {
         const inputName = inputs[d].name;
-        const inputValues = successfulIndices.map(index => generated.values[index][d]);
+        const inputValues = inputColumns[d];
         const min = Math.min(...inputValues);
         const max = Math.max(...inputValues);
         if (max - min <= 1e-24) {
           indices.push({ input: inputName, firstOrder: 0, rank: null, available: true, reason: "Input has zero variance; first-order index is zero." });
           continue;
         }
-        const sortedPositions = Array.from({ length: n }, (_, i) => i)
-          .sort((a, b) => inputValues[a] - inputValues[b] || a - b);
-        const binOfPosition = new Array<number>(n).fill(0);
-        for (let pos = 0; pos < n; pos++) binOfPosition[sortedPositions[pos]] = Math.min(varianceBins - 1, Math.floor((pos * varianceBins) / n));
-        const sums = new Array<number>(varianceBins).fill(0);
-        const counts = new Array<number>(varianceBins).fill(0);
-        for (let i = 0; i < n; i++) {
-          const bin = binOfPosition[i];
-          sums[bin] += values[i];
-          counts[bin]++;
-        }
-        let between = 0;
-        for (let b = 0; b < varianceBins; b++) {
-          if (counts[b] === 0) continue;
-          const binMean = sums[b] / counts[b];
-          between += (counts[b] / n) * (binMean - mean) ** 2;
-        }
+        const between = columnStats!.between[outputIndex][d];
         const firstOrder = Math.max(0, Math.min(1, between / totalVariance));
         indices.push({ input: inputName, firstOrder: round(firstOrder), rank: null, available: true });
       }

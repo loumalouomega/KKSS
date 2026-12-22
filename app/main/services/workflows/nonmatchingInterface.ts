@@ -338,16 +338,6 @@ function polygonIntersectionArea(subject: Vec2[], clipInput: Vec2[]): number {
   }
   return Math.abs(area2) / 2;
 }
-function triangleIntersectionArea(a: [Vec3, Vec3, Vec3], b: [Vec3, Vec3, Vec3], basis: { e1: Vec3; e2: Vec3; origin: Vec3 }): number {
-  const subject = a.map(point => project2d(point, basis)) as Vec2[];
-  const clip = b.map(point => project2d(point, basis)) as Vec2[];
-  return polygonIntersectionArea(subject, clip);
-}
-function facetOverlapArea(source: ParsedFacet, target: ParsedFacet, basis: { e1: Vec3; e2: Vec3; origin: Vec3 }): number {
-  let area = 0;
-  for (const st of source.triangles) for (const tt of target.triangles) area += triangleIntersectionArea(st, tt, basis);
-  return area;
-}
 
 export interface InterfaceOverlapResult {
   overlapArea: number;
@@ -365,12 +355,21 @@ export function interfaceOverlapTs(
 ): InterfaceOverlapResult {
   const sourceFacetOverlap = new Array<number>(sourceTriangles.length).fill(0);
   const targetFacetOverlap = new Array<number>(targetTriangles.length).fill(0);
+  const project = (triangles: ReadonlyArray<[Vec3, Vec3, Vec3]>) => triangles.map(triangle => {
+    const points = triangle.map(point => project2d(point, basis)) as Vec2[];
+    const xs = points.map(point => point[0]), ys = points.map(point => point[1]);
+    return { points, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
+  });
+  const sources = sourceTriangles.map(project), targets = targetTriangles.map(project);
   let overlapArea = 0;
   for (let f = 0; f < sourceTriangles.length; f++) {
     let facetTotal = 0;
     for (let g = 0; g < targetTriangles.length; g++) {
       let area = 0;
-      for (const st of sourceTriangles[f]) for (const tt of targetTriangles[g]) area += triangleIntersectionArea(st, tt, basis);
+      for (const st of sources[f]) for (const tt of targets[g]) {
+        const a = st.box, b = tt.box;
+        if (a[2] >= b[0] && b[2] >= a[0] && a[3] >= b[1] && b[3] >= a[1]) area += polygonIntersectionArea(st.points, tt.points);
+      }
       facetTotal += area;
       targetFacetOverlap[g] += area;
       overlapArea += area;

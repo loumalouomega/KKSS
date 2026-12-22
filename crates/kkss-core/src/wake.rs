@@ -26,114 +26,160 @@ fn next_pow2(n: usize) -> usize {
     p
 }
 
-fn fft(re: &mut [f64], im: &mut [f64], inverse: bool) {
-    let n = re.len();
-    let mut j = 0usize;
-    for i in 1..n {
-        let mut bit = n >> 1;
-        while j & bit != 0 {
-            j ^= bit;
-            bit >>= 1;
-        }
-        j ^= bit;
-        if i < j {
-            re.swap(i, j);
-            im.swap(i, j);
-        }
-    }
-    if n <= 1 {
-        return;
-    }
-    // Indices are bounded by the power-of-two transform length: every
-    // butterfly addresses i and i + len/2 below n. Raw pointers keep the
-    // release build free of per-store bounds checks in the hot loop.
-    let rp = re.as_mut_ptr();
-    let ip = im.as_mut_ptr();
-    let mut len = 2usize;
-    while len <= n {
-        let angle = (2.0 * std::f64::consts::PI / len as f64) * if inverse { 1.0 } else { -1.0 };
-        let w_len_r = angle.cos();
-        let w_len_i = angle.sin();
-        let half = len >> 1;
-        let mut start = 0usize;
-        while start < n {
-            let mut w_r = 1.0f64;
-            let mut w_i = 0.0f64;
+type Complex = [f64; 2];
+
+fn mul(a: Complex, b: Complex) -> Complex {
+    [a[0] * b[0] - a[1] * b[1], a[0] * b[1] + a[1] * b[0]]
+}
+fn add(a: Complex, b: Complex) -> Complex {
+    [a[0] + b[0], a[1] + b[1]]
+}
+fn sub(a: Complex, b: Complex) -> Complex {
+    [a[0] - b[0], a[1] - b[1]]
+}
+
+/// `exp(-2 pi i k / n)` for `k < n / 2`. Built by doubling, so rounding grows
+/// with log2(n) rather than n.
+struct Twiddles {
+    n: usize,
+    values: Vec<Complex>,
+}
+
+impl Twiddles {
+    fn new(n: usize) -> Self {
+        let mut values = Vec::with_capacity(n / 2);
+        values.push([1.0, 0.0]);
+        while values.len() < n / 2 {
+            let half = values.len();
+            let angle = -2.0 * std::f64::consts::PI * half as f64 / n as f64;
+            let step = [angle.cos(), angle.sin()];
             for k in 0..half {
-                let i = start + k;
-                let i2 = i + half;
-                unsafe {
-                    let u_r = *rp.add(i);
-                    let u_i = *ip.add(i);
-                    let r2 = *rp.add(i2);
-                    let i_2 = *ip.add(i2);
-                    let v_r = r2 * w_r - i_2 * w_i;
-                    let v_i = r2 * w_i + i_2 * w_r;
-                    *rp.add(i) = u_r + v_r;
-                    *ip.add(i) = u_i + v_i;
-                    *rp.add(i2) = u_r - v_r;
-                    *ip.add(i2) = u_i - v_i;
-                }
-                let next_wr = w_r * w_len_r - w_i * w_len_i;
-                w_i = w_r * w_len_i + w_i * w_len_r;
-                w_r = next_wr;
+                values.push(mul(values[k], step));
             }
-            start += len;
         }
-        len <<= 1;
-    }
-    if inverse {
-        for i in 0..n {
-            re[i] /= n as f64;
-            im[i] /= n as f64;
-        }
+        Twiddles { n, values }
     }
 }
 
-fn dominant_frequency(centered: &[f64], fs: f64) -> Option<(f64, f64, f64)> {
-    let n = centered.len();
-    if n < 8 {
-        return None;
+/// Forward DFT of `m` real values given in `z` as `x[2k] + i x[2k + 1]` for the
+/// first entries; the rest of the input is zero. Returns bins `0..m / 2`.
+/// `m` is a power of two, at least 4, that divides the table size.
+fn real_fft(z: &[Complex], m: usize, tw: &Twiddles) -> Vec<Complex> {
+    let h = m / 2;
+    let bits = h.trailing_zeros();
+    // Zero padding leaves one nonzero entry in each bit-reversed run of
+    // `run` values, so the first stages only copy it.
+    let run = h / next_pow2(z.len());
+    let mut out = vec![[0.0f64; 2]; h];
+    for (k, &value) in z.iter().enumerate() {
+        let start = if bits == 0 { 0 } else { ((k as u32).reverse_bits() >> (32 - bits)) as usize };
+        out[start..start + run].fill(value);
     }
-    let m = next_pow2((n * 8).max(256));
-    let mut re = vec![0.0f64; m];
-    let mut im = vec![0.0f64; m];
-    let mut window_sum = 0.0f64;
-    for (i, &value) in centered.iter().enumerate() {
-        let w = if n > 1 {
-            0.5 * (1.0 - (2.0 * std::f64::consts::PI * i as f64 / (n - 1) as f64).cos())
+    let mut len = run;
+    // One radix-2 stage when an odd number remain, then radix-4 stages.
+    if (h / len).trailing_zeros() % 2 == 1 {
+        let stride = tw.n / (2 * len);
+        for block in out.chunks_exact_mut(2 * len) {
+            let (a, b) = block.split_at_mut(len);
+            for (k, (a, b)) in a.iter_mut().zip(b).enumerate() {
+                let v = mul(*b, tw.values[k * stride]);
+                (*a, *b) = (add(*a, v), sub(*a, v));
+            }
+        }
+        len *= 2;
+    }
+    while len < h {
+        let stride = tw.n / (4 * len);
+        for block in out.chunks_exact_mut(4 * len) {
+            let (a, rest) = block.split_at_mut(len);
+            let (b, rest) = rest.split_at_mut(len);
+            let (c, d) = rest.split_at_mut(len);
+            for (k, (((a, b), c), d)) in a.iter_mut().zip(b).zip(c).zip(d).enumerate() {
+                let w1 = tw.values[k * stride];
+                let w2 = tw.values[2 * k * stride];
+                let (vb, vd) = (mul(*b, w2), mul(*d, w2));
+                let (a0, a1) = (add(*a, vb), sub(*a, vb));
+                let c0 = mul(add(*c, vd), w1);
+                let t = mul(sub(*c, vd), w1);
+                let c1 = [t[1], -t[0]];
+                (*a, *c) = (add(a0, c0), sub(a0, c0));
+                (*b, *d) = (add(a1, c1), sub(a1, c1));
+            }
+        }
+        len *= 4;
+    }
+    // Split the packed transform into the bins of the real signal.
+    let stride = tw.n / m;
+    let first = out[0];
+    out[0] = [first[0] + first[1], 0.0];
+    for k in 1..=h / 2 {
+        let (p, q) = (out[k], out[h - k]);
+        let even = [(p[0] + q[0]) / 2.0, (p[1] - q[1]) / 2.0];
+        let odd = [(p[1] + q[1]) / 2.0, (q[0] - p[0]) / 2.0];
+        let t = mul(odd, tw.values[k * stride]);
+        out[k] = add(even, t);
+        out[h - k] = [even[0] - t[0], t[1] - even[1]];
+    }
+    out
+}
+
+/// Pack a real signal for `real_fft`.
+fn pack(values: impl Iterator<Item = f64>) -> Vec<Complex> {
+    let mut z = Vec::with_capacity(values.size_hint().0 / 2 + 1);
+    for (i, value) in values.enumerate() {
+        if i % 2 == 0 {
+            z.push([value, 0.0]);
         } else {
-            1.0
-        };
-        window_sum += w;
-        re[i] = value * w;
+            z[i / 2][1] = value;
+        }
     }
-    fft(&mut re, &mut im, false);
+    z
+}
+
+fn spectrum_size(n: usize) -> usize {
+    next_pow2((n * 8).max(256))
+}
+
+fn dominant_frequency(centered: &[f64], fs: f64, tw: &Twiddles) -> Option<(f64, f64, f64)> {
+    let n = centered.len();
+    let m = spectrum_size(n);
+    let mut window = vec![0.0f64; n];
+    for i in 0..n.div_ceil(2) {
+        let w = 0.5 * (1.0 - (2.0 * std::f64::consts::PI * i as f64 / (n - 1) as f64).cos());
+        window[i] = w;
+        window[n - 1 - i] = w;
+    }
+    let window_sum = window.iter().fold(0.0, |sum, w| sum + w);
+    let bins = real_fft(&pack(centered.iter().zip(&window).map(|(v, w)| v * w)), m, tw);
+    let at = |k: usize| magnitude(bins[k][0], bins[k][1]);
     let half = m >> 1;
     let mut best = 1usize;
-    let mut best_mag = 0.0f64;
-    for k in 1..half {
-        let mag = magnitude(re[k], im[k]);
-        if mag > best_mag {
-            best_mag = mag;
+    let mut best_square = 0.0f64;
+    for (k, bin) in bins.iter().enumerate().skip(1) {
+        let square = bin[0] * bin[0] + bin[1] * bin[1];
+        if square > best_square {
+            best_square = square;
             best = k;
         }
     }
+    if !(1e-280..=1e280).contains(&best_square) {
+        // The squares left the safe range: compare scaled magnitudes instead.
+        best = (1..half).fold(1, |best, k| if at(k) > at(best) { k } else { best });
+    }
+    let best_mag = at(best);
     if !(best_mag > 0.0) {
         return None;
     }
     let mut delta = 0.0f64;
     if best > 1 && best < half - 1 {
-        let a = magnitude(re[best - 1], im[best - 1]).max(f64::MIN_POSITIVE).ln();
-        let b = magnitude(re[best], im[best]).max(f64::MIN_POSITIVE).ln();
-        let c = magnitude(re[best + 1], im[best + 1]).max(f64::MIN_POSITIVE).ln();
+        let log = |k: usize| at(k).max(f64::MIN_POSITIVE).ln();
+        let (a, b, c) = (log(best - 1), log(best), log(best + 1));
         let denom = a - 2.0 * b + c;
         if denom.is_finite() && denom.abs() > 1e-18 {
             delta = (0.5 * (a - c) / denom).clamp(-0.5, 0.5);
         }
     }
-    let zero_padded_resolution_hz = fs / m as f64;
-    let frequency_hz = (best as f64 + delta) * zero_padded_resolution_hz;
+    let frequency_hz = (best as f64 + delta) * (fs / m as f64);
     let amplitude = (2.0 * best_mag) / window_sum.max(f64::MIN_POSITIVE);
     let samples_per_cycle = if frequency_hz > 0.0 { fs / frequency_hz } else { 0.0 };
     Some((frequency_hz, amplitude, samples_per_cycle))
@@ -147,26 +193,23 @@ struct Autocorrelation {
     integral_time: Option<f64>,
 }
 
-fn autocorrelation(centered: &[f64], fs: f64, lag_limit: usize) -> Option<Autocorrelation> {
+fn autocorrelation(centered: &[f64], fs: f64, lag_limit: usize, tw: &Twiddles) -> Option<Autocorrelation> {
     let n = centered.len();
     let m = next_pow2((n * 2).max(2));
-    let mut re = vec![0.0f64; m];
-    let mut im = vec![0.0f64; m];
-    re[..n].copy_from_slice(centered);
-    fft(&mut re, &mut im, false);
-    for i in 0..m {
-        re[i] = re[i] * re[i] + im[i] * im[i];
-        im[i] = 0.0;
-    }
-    fft(&mut re, &mut im, true);
-    let zero = re[0];
+    let bins = real_fft(&pack(centered.iter().copied()), m, tw);
+    // The Nyquist bin is the alternating sum; the transform does not return it.
+    let nyquist = centered.iter().enumerate().fold(0.0, |sum, (i, v)| if i % 2 == 0 { sum + v } else { sum - v });
+    let power = |k: usize| {
+        let k = k.min(m - k);
+        if k == m / 2 { nyquist * nyquist } else { bins[k][0] * bins[k][0] + bins[k][1] * bins[k][1] }
+    };
+    // The power spectrum is real and even, so a forward transform inverts it.
+    let correlation = real_fft(&pack((0..m).map(power)), m, tw);
+    let zero = correlation[0][0];
     if !(zero > 0.0) {
         return None;
     }
-    let mut values = vec![0.0f64; n];
-    for (lag, value) in values.iter_mut().enumerate() {
-        *value = re[lag] / zero;
-    }
+    let values: Vec<f64> = correlation[..n].iter().map(|c| c[0] / zero).collect();
     let mut first_zero = None;
     for lag in 1..n {
         if values[lag] <= 0.0 && values[lag - 1] > 0.0 {
@@ -243,9 +286,8 @@ pub extern "C" fn wake_kernel(n: usize, block_count: usize, lag_limit: usize) ->
         for i in 1..n {
             dts.push(times[i] - times[i - 1]);
         }
-        let mut sorted_dts = dts.clone();
-        sorted_dts.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
-        let median_dt = sorted_dts[(n - 1) / 2];
+        let mut unsorted = dts.clone();
+        let median_dt = *unsorted.select_nth_unstable_by((n - 1) / 2, f64::total_cmp).1;
         let mean_dt = (times[n - 1] - times[0]) / (n - 1) as f64;
         let tolerance_fraction = 0.02f64;
         let jitter_fraction = if median_dt > 0.0 {
@@ -269,16 +311,14 @@ pub extern "C" fn wake_kernel(n: usize, block_count: usize, lag_limit: usize) ->
         }
 
         let fs = if uniform { 1.0 / mean_dt } else { f64::NAN };
-        let spectrum = if uniform && std > 0.0 && n >= 8 {
-            dominant_frequency(&centered, fs)
-        } else {
-            None
-        };
-        let autocorr = if spectrum.is_some() {
-            autocorrelation(&centered, fs, lag_limit)
-        } else {
-            None
-        };
+        let (mut spectrum, mut autocorr) = (None, None);
+        if uniform && std > 0.0 && n >= 8 {
+            let tw = Twiddles::new(spectrum_size(n));
+            spectrum = dominant_frequency(&centered, fs, &tw);
+            if spectrum.is_some() {
+                autocorr = autocorrelation(&centered, fs, lag_limit, &tw);
+            }
+        }
 
         // Header: 17 scalars, then block means, then the displayed autocorrelation values.
         output.push(mean);
@@ -331,14 +371,30 @@ pub extern "C" fn wake_kernel(n: usize, block_count: usize, lag_limit: usize) ->
 mod tests {
     use super::*;
     #[test]
-    fn next_pow2_and_fft_inverse() {
+    fn real_fft_matches_direct_dft() {
         assert_eq!(next_pow2(1), 1);
         assert_eq!(next_pow2(9), 16);
-        let mut re = vec![1.0, 2.0, 3.0, 4.0];
-        let mut im = vec![0.0; 4];
-        fft(&mut re, &mut im, false);
-        fft(&mut re, &mut im, true);
-        assert!((re[0] - 1.0).abs() < 1e-12);
-        assert!((re[3] - 4.0).abs() < 1e-12);
+        let mut seed = 7;
+        for m in [4usize, 8, 16, 64, 128, 512] {
+            for n in [1, 3, m / 8, m / 2, m - 1, m] {
+                if n < 1 || n > m {
+                    continue;
+                }
+                let x: Vec<f64> = (0..n).map(|_| crate::grid::tests::random(&mut seed) - 0.5).collect();
+                // A table for a larger size must work too.
+                for table in [m, 4 * m] {
+                    let bins = real_fft(&pack(x.iter().copied()), m, &Twiddles::new(table));
+                    assert_eq!(bins.len(), m / 2);
+                    for (k, bin) in bins.iter().enumerate() {
+                        let mut expected = [0.0, 0.0];
+                        for (i, v) in x.iter().enumerate() {
+                            let angle = -2.0 * std::f64::consts::PI * ((k * i) % m) as f64 / m as f64;
+                            expected = add(expected, [v * angle.cos(), v * angle.sin()]);
+                        }
+                        assert!((bin[0] - expected[0]).abs() < 1e-12 && (bin[1] - expected[1]).abs() < 1e-12, "m={m} n={n} k={k}");
+                    }
+                }
+            }
+        }
     }
 }

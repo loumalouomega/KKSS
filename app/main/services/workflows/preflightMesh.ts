@@ -2,7 +2,8 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileRevision, fingerprint, resolveReference } from './project';
-import { runPreflight } from './preflight';
+import { runPreflight, type PreflightReport } from './preflight';
+import { analysisPool } from './analysisPool';
 import type { Study } from './contracts';
 
 export async function readPreflightMesh(meshFile: string | undefined): Promise<{ mdpaText?: string; meshUnavailableReason?: string }> {
@@ -21,5 +22,10 @@ export async function readPreflightMesh(meshFile: string | undefined): Promise<{
 export async function studyPreflight(root: string, study: Study): Promise<unknown> {
   if (study.caseSettings === null) throw new Error('This study has no case settings to check.');
   const mesh = await readPreflightMesh(study.mesh ? resolveReference(root, study.mesh) : undefined);
-  return { studyId: study.id, name: study.name, settingsRevision: fingerprint(study.caseSettings), ...runPreflight({ caseSettings: study.caseSettings, ...mesh }) };
+  const input = { caseSettings: study.caseSettings, ...mesh };
+  // Parsing a large mesh and checking its bodies would freeze the app.
+  const report = (mesh.mdpaText?.length ?? 0) > 256 * 1024
+    ? JSON.parse(await analysisPool().run('preflight', input, () => runPreflight(input))) as PreflightReport
+    : runPreflight(input);
+  return { studyId: study.id, name: study.name, settingsRevision: fingerprint(study.caseSettings), ...report };
 }

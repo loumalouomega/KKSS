@@ -26,11 +26,6 @@ fn magnitude(a: [f64; 3]) -> f64 {
     (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]).sqrt()
 }
 
-struct EdgeStat {
-    forward: u32,
-    backward: u32,
-}
-
 /// Input: `[coords(3*nodeCount), facetInfos(facetCount*5)]`, where each facet
 /// info is `[nodeCount, id0, id1, id2, id3]`. Output: `[edgeCount,
 /// unpairedEdgeCount, windingMismatchEdgeCount, signedVolume]`.
@@ -48,7 +43,7 @@ pub extern "C" fn closed_surface_kernel(node_count: usize, facet_count: usize) -
         let coords = &input[..coord_len];
         let infos = &input[coord_len..coord_len + info_len];
 
-        let mut edges: Vec<(u64, bool)> = Vec::with_capacity(facet_count * 4);
+        let mut edges: Vec<u64> = Vec::with_capacity(facet_count * 4);
         let mut signed_volume = 0.0f64;
         for f in 0..facet_count {
             let base = f * 5;
@@ -73,7 +68,8 @@ pub extern "C" fn closed_surface_kernel(node_count: usize, facet_count: usize) -
                 }
                 let forward = a < b;
                 let (lo, hi) = if forward { (a, b) } else { (b, a) };
-                edges.push((((lo as u64) << 32) | hi as u64, forward));
+                // Direction sits in the low bit, so equal edges sort together.
+                edges.push((lo as u64) << 33 | (hi as u64) << 1 | forward as u64);
             }
             let mut facet_volume = 0.0f64;
             for i in 1..count - 1 {
@@ -107,27 +103,15 @@ pub extern "C" fn closed_surface_kernel(node_count: usize, facet_count: usize) -
             }
             signed_volume += facet_volume;
         }
-        edges.sort_unstable_by(|a, b| a.0.cmp(&b.0));
+        edges.sort_unstable();
         let mut edge_count = 0usize;
         let mut unpaired = 0usize;
         let mut mismatch = 0usize;
-        let mut i = 0usize;
-        while i < edges.len() {
-            let key = edges[i].0;
-            let mut stats = EdgeStat { forward: 0, backward: 0 };
-            while i < edges.len() && edges[i].0 == key {
-                if edges[i].1 {
-                    stats.forward += 1;
-                } else {
-                    stats.backward += 1;
-                }
-                i += 1;
-            }
+        for edge in edges.chunk_by(|a, b| a >> 1 == b >> 1) {
             edge_count += 1;
-            let count = stats.forward + stats.backward;
-            if count != 2 {
+            if edge.len() != 2 {
                 unpaired += 1;
-            } else if stats.forward != 1 || stats.backward != 1 {
+            } else if edge[0] == edge[1] {
                 mismatch += 1;
             }
         }

@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## Unreleased
 
+- Large analyses and preflight checks run in background workers, so the app stays responsive and several can run at once.
+- Faster analysis kernels: interface overlap, field differences, mode comparison, wake spectra, edge audits and sensor CSV parsing now do much less work at large sizes. Uncertainty statistics and manufactured-solution levels moved to the Rust core. Uncertainty studies rank each column once, and restraint audits reduce their matrix in place.
 - Linked six Kratos 10.4.3 benchmark downloads in KKSS-Examples and three-mesh comparisons for transverse end loading and insulated slab heating. Scheduled verification now checks both families.
 - Fixed the tetrahedral temperature gradient calculation. Incomplete equilibrium evidence now blocks benchmark publication and convergence estimates.
 

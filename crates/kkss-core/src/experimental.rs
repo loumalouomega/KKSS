@@ -88,28 +88,32 @@ pub extern "C" fn sensor_csv_kernel(bytes: usize) -> i32 {
         let time_index = header.iter().position(|cell| cell == "time")?;
         let value_index = header.iter().position(|cell| cell == "value")?;
         let uncertainty_index = header.iter().position(|cell| cell == "uncertainty");
-        let required = time_index.max(value_index);
         let mut rows: Vec<(f64, f64, f64)> = Vec::with_capacity(lines.len() - 1);
         for line in lines.iter().skip(1) {
-            let cells = parse_cells(line)?;
-            if cells.len() <= required {
-                // The host must raise the row-specific missing-column error.
-                return None;
-            }
-            let time = parse_number(&cells[time_index])?;
-            let value = parse_number(&cells[value_index])?;
-            let uncertainty = match uncertainty_index {
-                Some(index) => {
-                    let cell = cells.get(index)?;
-                    if cell.is_empty() {
-                        return None;
-                    }
-                    let parsed = parse_number(cell)?;
-                    if parsed < 0.0 {
-                        return None;
-                    }
-                    parsed
+            let mut picked = [None; 3];
+            let mut pick = |i: usize, cell: &'_ str| -> Option<()> {
+                if i == time_index {
+                    picked[0] = Some(parse_number(cell)?);
+                } else if i == value_index {
+                    picked[1] = Some(parse_number(cell)?);
+                } else if Some(i) == uncertainty_index && !cell.is_empty() {
+                    picked[2] = Some(parse_number(cell)?);
                 }
+                Some(())
+            };
+            if line.contains('"') {
+                for (i, cell) in parse_cells(line)?.iter().enumerate() {
+                    pick(i, cell)?;
+                }
+            } else {
+                for (i, cell) in line.split(',').enumerate() {
+                    pick(i, cell.trim())?;
+                }
+            }
+            // The host must raise the row-specific missing-column error.
+            let (time, value) = (picked[0]?, picked[1]?);
+            let uncertainty = match uncertainty_index {
+                Some(_) => picked[2].filter(|u| *u >= 0.0)?,
                 None => -1.0,
             };
             rows.push((time, value, uncertainty));
