@@ -380,11 +380,55 @@ def eigen_freefree(root):
     return d
 
 
+def benchmark_controls(root):
+    d = case_dir(root, 'end-loaded')
+    recipe = {'assignments': [{'conditionId': 'surfaceLoad', 'values': {'modulus': 10}}],
+              'materials': [{'values': {'YOUNG_MODULUS': 210e9}}]}
+    (d / 'recipe.json').write_text(json.dumps(recipe))
+    points = [[-0.018, 0, 0], [0.018, 0, 0]]
+    output = d / 'vtk_output' / 'beam_1.vtk'
+    fields = {'DISPLACEMENT': [[0, 0, 0], [0, 0, -0.000017774]]}
+    write_vtk(output, points, [], fields)
+    checks = verify.verify('end-loaded', d)['checks']
+    assert checks['end_deflection_relative_error']['status'] == 'passed'
+    for key in ('support_force_balance_relative', 'support_moment_balance_relative'):
+        assert checks[key]['status'] == 'indeterminate' and 'REACTION' in checks[key]['reason']
+    fields['REACTION'] = [[0, 0, 5], [0, 0, 0]]
+    write_vtk(output, points, [], fields)
+    checks = verify.verify('end-loaded', d)['checks']
+    assert checks['support_force_balance_relative']['status'] == 'failed'
+    assert checks['raw_history'][0]['reaction_N'][2] == 5
+
+    # A tetrahedron whose right face has area 1/2 and T = 2 - x.
+    points = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 0, 1]]
+    cells = [[0, 1, 2, 3]]
+    temps = [[2], [1], [1], [1]]
+    left, right, power = verify._heat_balance(points, cells, temps, 2, 6)
+    assert left is None and right == power == 1
+    assert verify._heat_balance(points, cells, temps, 2, 6, normal_sign=-1)[1] == -right
+
+    d = case_dir(root, 'heated-slab')
+    recipe = {'materials': [{'values': {'CONDUCTIVITY': 1}}],
+              'assignments': [{'conditionId': 'heatFlux', 'values': {'value': 800000}},
+                              {'conditionId': 'temperature', 'values': {'value': 300}}]}
+    (d / 'recipe.json').write_text(json.dumps(recipe))
+    output = d / 'vtk_output' / 'slab_1.vtk'
+    write_vtk(output, points, cells, {})
+    checks = verify.verify('heated-slab', d)['checks']
+    assert checks['fixed_face_heat_balance_relative']['status'] == 'indeterminate'
+    assert 'TEMPERATURE' in checks['fixed_face_heat_balance_relative']['reason']
+    write_vtk(output, points, cells, {'TEMPERATURE': temps})
+    checks = verify.verify('heated-slab', d)['checks']
+    assert checks['insulated_face_flux_relative']['status'] == 'indeterminate'
+    assert checks['heated_slab_profile_error_K']['status'] == 'failed'
+
+
 def main():
     built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids, 'eigen-free-free': eigen_freefree}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
+        benchmark_controls(root)
         for case, build in built.items():
             d = build(root)
             verify_case = 'fsi' if case == 'fsi-mok' else case    # mok dispatches on recipe, like the pipeline

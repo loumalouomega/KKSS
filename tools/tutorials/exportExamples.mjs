@@ -16,6 +16,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { cases } from './cases.mjs';
+import { benchmarkChecks } from './verificationInputs.mjs';
 import { PAGES } from './writeDocs.mjs';
 import { CATALOG } from './shots.mjs';
 import { loadReports, renderTable, renderConvergence } from './verificationPage.mjs';
@@ -62,6 +63,7 @@ const EIGEN_VARIANTS = {
 };
 
 /** Physics families for the root index. Every tutorial case appears exactly once. */
+const benchmarks = cases.filter(c => benchmarkChecks[c.verificationFamily] && !c.publicationPending);
 const FAMILIES = [
   {
     title: 'Structural mechanics',
@@ -525,13 +527,17 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '',
     `${shotsSentence} No tutorial case ships solver output files; rerun a case to regenerate them.`,
     '',
+    '## Three-mesh benchmarks', '',
+    'These packages are maintained separately under `benchmarks/`. See the [verification guide](https://loumalouomega.github.io/KKSS/guide/verification) for the analytical references.', '',
+    ...benchmarks.map(({id, title}) => `- [${title}](https://github.com/loumalouomega/KKSS-Examples/tree/master/benchmarks/${id}) · [Download ZIP](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/${id}.zip)`),
+    '',
     '## Tutorial cases',
     '',
   ];
   for (const family of FAMILIES) {
     lines.push(`### ${family.title}`, '', '| Case | Tutorial | Mesh | Headline verified check |', '|---|---|---|---|');
     for (const id of family.ids) {
-      const entry = cases.find((c) => c.id === id);
+      const entry = JSON.parse(fs.readFileSync(path.join(pathsFor(rootDir).published, id, 'recipe.json'), 'utf8'));
       if (!entry) throw new Error(`FAMILIES names unknown case ${id}`);
       const report = reportById.get(id);
       const mesh = `${report.nodes} nodes${report.elements ? ` / ${report.elements} cells` : ''}`;
@@ -582,7 +588,7 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '| Case | CAD geometry capture |',
     '|---|---|',
     ...preOnly.flatMap((id) => {
-      const entry = cases.find((c) => c.id === id);
+      const entry = JSON.parse(fs.readFileSync(path.join(pathsFor(rootDir).published, id, 'recipe.json'), 'utf8'));
       const shot = (shotsByCase.get(id) ?? []).find((candidate) => PRE_RUN_PRODUCERS.has(candidate.producer) && candidate.file.endsWith('-geometry.png'));
       return shot ? [`| [${cell(entry.title)}](examples/${id}/README.md) | ![${shotCaption(shot, entry)}](screenshots/${shot.file}) |`] : [];
     }),
@@ -607,7 +613,8 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '',
     '## Regenerating this repository',
     '',
-    'The content is generated from a KKSS checkout (shared tutorial metadata, published cases, verification records and the screenshot catalog):',
+    'The benchmark folders and ZIPs are published separately by KKSS’s `tools/tutorials/publish.mjs --examples-out=../KKSS-Examples`. The exporter checks their records and payload hashes when the directory is present and leaves the packages in place.', '',
+    'The remaining content is generated from a KKSS checkout (shared tutorial metadata, published cases, verification records and the screenshot catalog):',
     '',
     '```sh',
     'npm run examples:export -- --out ../KKSS-Examples',
@@ -628,7 +635,7 @@ function renderVerificationMarkdown(rootDir, rawReports, dirReports) {
     '',
     shaSource,
     '',
-    `All tutorial records were produced with Python 3.12.14, Kratos Multiphysics ${KRATOS_VERSION} and two OpenMP threads unless their own record says otherwise. The downloadable archives are not duplicated here — each case folder is the published case itself. Every \`verification.json\` also carries the SHA-256 of each payload file in its folder, and the exporter verifies those hashes before copying.`,
+    `All tutorial records were produced with Python 3.12.14, Kratos Multiphysics ${KRATOS_VERSION} and two OpenMP threads unless their own record says otherwise. The separate three-mesh benchmarks include downloadable archives in \`benchmarks/\`. Every \`verification.json\` also carries the SHA-256 of each payload file in its folder, and the exporter verifies those hashes before copying.`,
     '',
     '## Recorded checks',
     '',
@@ -872,9 +879,10 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
   // New analytical refinement candidates enter generation before they are
   // publishable. Keep the standalone examples export pinned to solver-verified
   // records until their real runs and verification.json files are reviewed.
-  const caseIds = cases.filter((c) => c.publicationPending !== true).map((c) => c.id);
-  const missingCases = caseIds.filter((id) => !publishedIds.includes(id));
-  const extraCases = publishedIds.filter((id) => !caseIds.includes(id));
+  const expected = cases.filter(c => !c.publicationPending);
+  const caseIds = expected.filter(c => !benchmarkChecks[c.verificationFamily]).map(c => c.id);
+  const missingCases = expected.map(c => c.id).filter((id) => !publishedIds.includes(id));
+  const extraCases = publishedIds.filter(id => !expected.some(c => c.id === id));
   if (missingCases.length || extraCases.length) {
     throw new Error(`published tutorial cases do not match cases.mjs (missing: ${missingCases.join(', ') || 'none'}; unexpected: ${extraCases.join(', ') || 'none'})`);
   }
@@ -900,7 +908,7 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
     shotsByCase.set(id, shots);
     const packages = kratosPackagesFor(rootDir, id);
     packagesById.set(id, packages);
-    const caseEntry = cases.find((c) => c.id === id);
+    const caseEntry = JSON.parse(fs.readFileSync(path.join(dir, 'recipe.json'), 'utf8'));
     const readme = renderCaseReadme(rootDir, id, { caseEntry, report, payloadNames, shots, packages });
     for (const name of payloadNames) {
       const rel = safeRelative(name, `${id}: payload`);
@@ -1092,6 +1100,19 @@ export function exportExamples({ rootDir = DEFAULT_ROOT, outDir, check = false }
   const sourceRoot = path.resolve(rootDir);
   if (out === sourceRoot || out.startsWith(`${sourceRoot}${path.sep}`)) {
     throw new Error(`refusing to export into the KKSS checkout (${out})`);
+  }
+  // The publisher owns benchmarks/. Never copy or prune those inputs during an export.
+  // Fresh exports can link to the public packages without a local benchmark checkout.
+  if (fs.existsSync(path.join(out, 'benchmarks'))) {
+    for (const { id } of benchmarks) {
+      const dir = path.join(out, 'benchmarks', id);
+      const record = path.join(pathsFor(sourceRoot).published, id, 'verification.json');
+      if (sha256File(record) !== sha256File(path.join(dir, 'verification.json'))) {
+        throw Error(id + ': benchmark verification record differs from KKSS');
+      }
+      verifyPayloadHashes(dir, JSON.parse(fs.readFileSync(record, 'utf8')));
+      if (!fs.statSync(dir + '.zip').isFile()) throw Error(id + ': missing benchmark archive');
+    }
   }
   const plan = buildExamplesPlan(sourceRoot);
   if (check) {

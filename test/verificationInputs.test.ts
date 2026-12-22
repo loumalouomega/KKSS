@@ -32,3 +32,21 @@ describe("tutorial verification input revisions", () => {
       .toEqual(["../external (unsafe path)"]);
   });
 });
+
+it("invalidates the original displacement evidence after a material, recipe or raw frame edit", async () => {
+  directory = await fs.mkdtemp(path.join(os.tmpdir(), "kkss-beam-"));
+  const material = "StructuralMaterials.json";
+  const recipe = "recipe.json";
+  const frame = "vtk_output/Structure_0_1.vtk";
+  const source = path.resolve("doc/public/examples/tutorials/end-loaded");
+  const report = JSON.parse(await fs.readFile(path.join(source, "verification.json"), "utf8"));
+  const original = JSON.stringify({ YOUNG_MODULUS: 210000000000 });
+  await fs.mkdir(path.join(directory, "vtk_output"));
+  await fs.writeFile(path.join(directory, material), original.replace("210000000000", "105000000000"));
+  await fs.writeFile(path.join(directory, recipe), "{}");
+  await fs.writeFile(path.join(directory, frame), "changed");
+  const changes = await changedVerificationInputs(directory, {
+    [material]: digest(original), [recipe]: report.files[recipe], [frame]: report.results[frame],
+  });
+  expect(changes).toEqual([material, recipe, frame].map(name => name + " (revision changed)"));
+});

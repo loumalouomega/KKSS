@@ -5,6 +5,11 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## Unreleased
+
+- Linked six Kratos 10.4.3 benchmark downloads in KKSS-Examples and three-mesh comparisons for transverse end loading and insulated slab heating. Scheduled verification now checks both families.
+- Fixed the tetrahedral temperature gradient calculation. Incomplete equilibrium evidence now blocks benchmark publication and convergence estimates.
+
 ## [4.0.0] - 2026-12-21
 
 - feat: **Pre-solve preflight** (`app__study_preflight`, read-only) — checks a study's case settings against its MDPA mesh for missing or empty regions, missing or non-positive materials, floating or under-constrained bodies, reversed pressure faces and suspected mixed units; a check that cannot run reads `incomplete`, never `ready`.
