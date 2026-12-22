@@ -107,6 +107,7 @@ import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { analysisTools } from "./services/workflows/analysisTools";
+import { disposeAnalysisPool } from "./services/workflows/analysisPool";
 import { sessionTools } from "./services/chat/sessionTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
 import { kratosEnvDelta, kratosRemoteHost, schedulerConfig } from "./services/settings/kratosEnv";
@@ -3150,6 +3151,7 @@ app.on("will-quit", () => {
     disposeRecovery: () => recovery?.dispose(),
   });
   disposeCadWorker();
+  disposeAnalysisPool();
 });
 
 app.on("window-all-closed", () => {

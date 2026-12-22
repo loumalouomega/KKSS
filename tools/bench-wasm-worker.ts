@@ -210,6 +210,41 @@ async function run() {
   return samples.length;
 }
 
+/** Longest event-loop stall and total time for `copies` identical analyses. */
+async function comparePool() {
+  const { AnalysisPool, pooled } = await import('../app/main/services/workflows/analysisPool');
+  const { analysisArguments } = await import('./bench-pool-arguments');
+  const pool = new AnalysisPool();
+  const rows = [];
+  for (const { name, tool, args } of analysisArguments()) {
+    const direct = tool.invoke;
+    const offloaded = pooled(tool, 'always', () => pool).invoke;
+    for (const [mode, invoke] of [['inline', direct], ['pooled', offloaded]] as const) {
+      await invoke(args); // warm
+      for (const copies of [1, 4]) {
+        // Gap between timer ticks: monitorEventLoopDelay can miss a stall.
+        let last = performance.now(), stall = 0;
+        const tick = () => { const now = performance.now(); stall = Math.max(stall, now - last); last = now; };
+        const timer = setInterval(tick, 1);
+        const start = performance.now();
+        // Inline calls end up as JSON too, in callAppTool.
+        await Promise.all(Array.from({ length: copies }, async () => {
+          await new Promise(setImmediate);
+          const value = await invoke(args);
+          if (mode === 'inline') JSON.stringify(value);
+        }));
+        const totalMs = performance.now() - start;
+        await new Promise(done => setTimeout(done, 30));
+        clearInterval(timer);
+        tick();
+        rows.push({ task: name, mode, copies, totalMs: +totalMs.toFixed(1), longestStallMs: +stall.toFixed(1) });
+      }
+    }
+  }
+  pool.dispose();
+  console.log(JSON.stringify(rows));
+}
+
 async function measure() {
   if (task.startsWith('guard')) history = await readFile(file, 'utf8');
   if (task.startsWith('bench:')) {
@@ -236,4 +271,5 @@ async function measure() {
   const peakMiB = Math.round(process.resourceUsage().maxRSS / 1024);
   console.log(JSON.stringify({ result, coldMs, medianMs, peakMiB }));
 }
-void measure();
+if (task !== 'pool') void measure();
+else void comparePool();

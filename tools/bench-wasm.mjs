@@ -28,6 +28,7 @@ function assertClose(actual, expected, path) {
 
 // `--workflows` runs only the workflow kernels and needs no mesh benchmark files.
 const workflowsOnly = process.argv.includes('--workflows');
+// `--pool` compares main-thread stalls with and without the analysis workers.
 const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
 try {
   cpSync('app/main/services/workflows/kkss_core.wasm', join(dir, 'kkss_core.wasm'));
@@ -36,6 +37,14 @@ try {
   buildSync({
     entryPoints: ['tools/bench-wasm-worker.ts'], bundle: true, platform: 'node', outfile: bundle,
   });
+  if (process.argv.includes('--pool')) {
+    buildSync({
+      entryPoints: ['app/main/services/workflows/workflowAnalysis.worker.ts'], bundle: true, platform: 'node',
+      outfile: join(dir, 'workflowAnalysis.worker.js'),
+    });
+    console.table(JSON.parse(execFileSync(process.execPath, [bundle, '-', 'pool'], { encoding: 'utf8' })));
+    process.exitCode = 0;
+  } else {
   const rows = [];
   for (const nodes of workflowsOnly ? [] : [1_000, 100_000, 1_000_000]) {
     const mesh = join(dir, 'mesh.mdpa');
@@ -85,6 +94,7 @@ try {
     }
   }
   console.table(rows);
+  }
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

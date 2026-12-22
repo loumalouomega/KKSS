@@ -273,6 +273,19 @@ const cadWorkerConfig = {
   logLevel: "info",
 };
 
+/** Heavy workflow analyses; reads kkss_core.wasm beside itself. */
+/** @type {import('esbuild').BuildOptions} */
+const analysisWorkerConfig = {
+  entryPoints: ["app/main/services/workflows/workflowAnalysis.worker.ts"],
+  bundle: true,
+  platform: "node",
+  format: "cjs",
+  target: "node20",
+  outfile: "out/workflowAnalysis.worker.js",
+  sourcemap: true,
+  logLevel: "info",
+};
+
 // The upstream worker leaves its WASM packages external for VS Code's
 // node_modules. Bundle the unchanged entry with the same loaders as the UI
 // worker; the MCP server forks it beside the OCCT/Gmsh binaries.
@@ -754,6 +767,7 @@ const configs = [
   mainConfig,
   cadWorkerConfig,
   cadMcpWorkerConfig,
+  analysisWorkerConfig,
   preloadConfig,
   shellRendererConfig,
   ...shimConfigs,
