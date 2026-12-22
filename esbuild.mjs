@@ -516,7 +516,7 @@ async function copyArtifacts() {
     ["node_modules/@xterm/xterm/css/xterm.css", out("renderer/terminal/xterm.css")],
     ["app/renderer/studio/index.html", out("renderer/studio/index.html")],
     ["app/renderer/studio/studio.css", out("renderer/studio/studio.css")],
-    ...["mermaid/LICENSE","pdfjs-dist/LICENSE","katex/LICENSE"].map(file => ["node_modules/"+file, out("renderer/studio/notices/"+file)]),
+    ...["mermaid/LICENSE","mermaid/THIRD_PARTY_NOTICES","pdfjs-dist/LICENSE","katex/LICENSE"].map(file => ["node_modules/"+file, out("renderer/studio/notices/"+file)]),
     ["node_modules/mermaid/dist/mermaid.min.js", out("renderer/studio/mermaid.js")],
     ["node_modules/katex/dist/katex.min.css", out("renderer/studio/katex.min.css")],
     ["node_modules/pdfjs-dist/build/pdf.min.mjs", out("renderer/studio/pdf.js")],
