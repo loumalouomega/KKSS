@@ -357,38 +357,46 @@ function buildComponents(nodes: ParsedNode[], elements: ParsedElement[]): { comp
   return { components };
 }
 
-function rrefNullspace(rows: number[][], rankTolerance: number): { rank: number; basis: number[][] } {
-  const matrix = rows.map(row => [...row]);
-  const maxAbs = matrix.reduce((max, row) => Math.max(max, ...row.map(value => Math.abs(value))), 0);
+/** Row reduction of a flat N x 6 matrix, in place. Rows can number in the 100,000s, so nothing is allocated per row. */
+function rref6(m: Float64Array, rankTolerance: number): { pivotColumns: number[]; pivotRows: number[][] } {
+  const rows = m.length / 6;
+  let maxAbs = 0;
+  for (const value of m) maxAbs = Math.max(maxAbs, Math.abs(value));
   const threshold = rankTolerance * Math.max(1, maxAbs);
-  const columns = 6;
   const pivotColumns: number[] = [];
-  let rowIndex = 0;
-  for (let col = 0; col < columns && rowIndex < matrix.length; col++) {
-    let pivotRow = rowIndex;
-    for (let r = rowIndex + 1; r < matrix.length; r++) {
-      if (Math.abs(matrix[r][col]) > Math.abs(matrix[pivotRow][col])) pivotRow = r;
+  for (let col = 0; col < 6 && pivotColumns.length < rows; col++) {
+    const row = pivotColumns.length * 6;
+    let best = row;
+    for (let r = row + 6; r < m.length; r += 6) if (Math.abs(m[r + col]) > Math.abs(m[best + col])) best = r;
+    const pivot = m[best + col];
+    if (Math.abs(pivot) <= threshold) continue;
+    for (let c = 0; c < 6; c++) {
+      const value = m[best + c];
+      m[best + c] = m[row + c];
+      m[row + c] = value / pivot;
     }
-    if (Math.abs(matrix[pivotRow][col]) <= threshold) continue;
-    [matrix[rowIndex], matrix[pivotRow]] = [matrix[pivotRow], matrix[rowIndex]];
-    const pivot = matrix[rowIndex][col];
-    matrix[rowIndex] = matrix[rowIndex].map(value => value / pivot);
-    for (let r = 0; r < matrix.length; r++) {
-      if (r === rowIndex) continue;
-      const factor = matrix[r][col];
-      if (Math.abs(factor) <= threshold) continue;
-      matrix[r] = matrix[r].map((value, c) => value - factor * matrix[rowIndex][c]);
+    for (let r = 0; r < m.length; r += 6) {
+      const factor = m[r + col];
+      if (r === row || Math.abs(factor) <= threshold) continue;
+      for (let c = 0; c < 6; c++) m[r + c] -= factor * m[row + c];
     }
     pivotColumns.push(col);
-    rowIndex++;
   }
+  return { pivotColumns, pivotRows: pivotColumns.map((_, r) => Array.from(m.subarray(r * 6, r * 6 + 6))) };
+}
+
+function nullspace(rows: number[][], rankTolerance: number): { rank: number; basis: number[][] } {
+  const flat = new Float64Array(rows.length * 6);
+  rows.forEach((row, index) => flat.set(row, index * 6));
+  const { pivotColumns, pivotRows } = rref6(flat, rankTolerance);
+  const columns = 6;
   const rank = pivotColumns.length;
   const freeColumns = Array.from({ length: columns }, (_, col) => col).filter(col => !pivotColumns.includes(col));
   const basis: number[][] = [];
   for (const free of freeColumns) {
     const vector = new Array(columns).fill(0);
     vector[free] = 1;
-    for (let r = 0; r < pivotColumns.length; r++) vector[pivotColumns[r]] = -matrix[r][free];
+    for (let r = 0; r < pivotColumns.length; r++) vector[pivotColumns[r]] = -pivotRows[r][free];
     basis.push(vector);
   }
   return { rank, basis };
@@ -522,7 +530,7 @@ export function auditRestraints(options: RestraintAuditOptions): RestraintAuditR
       ...component.nodeIndices.map(index => nodes[index].region).filter((region): region is string => !!region),
       ...component.elementIndices.map(index => elements[index].region).filter((region): region is string => !!region),
     ])].sort();
-    const { rank, basis } = rrefNullspace(rowsByComponent[componentIndex], rankTolerance);
+    const { rank, basis } = nullspace(rowsByComponent[componentIndex], rankTolerance);
     const orthonormal = orthonormalize(basis);
     const nullity = 6 - rank;
     const componentContradictions = topContradictions.filter(contradiction => contradiction.componentId === component.id);

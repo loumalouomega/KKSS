@@ -1,9 +1,10 @@
 //! Field-differences kernel on dissimilar 2D P1 triangle meshes: overlap by
 //! triangle clipping plus the two direction sweeps (three interior samples per
-//! element, linear search for containment in the other mesh, weighted norms and
+//! element, grid lookup of the lowest containing element in the other mesh, weighted norms and
 //! gradient-jump interpolation error).
 
 use crate::geometry::{triangle_intersection_area2, Tri2};
+use crate::grid::{boxes_overlap, triangle_box, Box2, Grid};
 use crate::run_kernel;
 
 #[derive(Clone, Copy)]
@@ -66,21 +67,6 @@ fn locate_point(point: [f64; 2], vertices: &Tri2) -> Option<[f64; 3]> {
     Some([l0, l1, l2])
 }
 
-fn bbox_overlap(a: &Tri2, b: &Tri2, tolerance: f64) -> bool {
-    let a_x_min = a[0][0].min(a[1][0]).min(a[2][0]);
-    let a_x_max = a[0][0].max(a[1][0]).max(a[2][0]);
-    let a_y_min = a[0][1].min(a[1][1]).min(a[2][1]);
-    let a_y_max = a[0][1].max(a[1][1]).max(a[2][1]);
-    let b_x_min = b[0][0].min(b[1][0]).min(b[2][0]);
-    let b_x_max = b[0][0].max(b[1][0]).max(b[2][0]);
-    let b_y_min = b[0][1].min(b[1][1]).min(b[2][1]);
-    let b_y_max = b[0][1].max(b[1][1]).max(b[2][1]);
-    a_x_max + tolerance >= b_x_min
-        && b_x_max + tolerance >= a_x_min
-        && a_y_max + tolerance >= b_y_min
-        && b_y_max + tolerance >= a_y_min
-}
-
 const SAMPLE_WEIGHTS: [[f64; 3]; 3] = [
     [2.0 / 3.0, 1.0 / 6.0, 1.0 / 6.0],
     [1.0 / 6.0, 2.0 / 3.0, 1.0 / 6.0],
@@ -94,7 +80,16 @@ fn sample_point(element: &Elem, weights: [f64; 3]) -> [f64; 2] {
     ]
 }
 
-fn direction(from: &[Elem], to: &[Elem], out: &mut Vec<f64>) {
+/// `locate_point` accepts points a hair outside an element, so its box needs a
+/// margin before point lookups.
+fn padded_box(element: &Elem) -> Box2 {
+    let b = triangle_box(&element.tri);
+    let scale = b.iter().fold(0.0f64, |m, v| m.max(v.abs()));
+    let margin = 1e-9 * (b[2] - b[0]).max(b[3] - b[1]) + 1e-12 * scale;
+    [b[0] - margin, b[1] - margin, b[2] + margin, b[3] + margin]
+}
+
+fn direction(from: &[Elem], to: &[Elem], to_grid: &Grid, out: &mut Vec<f64>) {
     let mut mapped_samples = 0.0f64;
     let mut unmapped_samples = 0.0f64;
     let mut mapped_weight = 0.0f64;
@@ -124,7 +119,9 @@ fn direction(from: &[Elem], to: &[Elem], out: &mut Vec<f64>) {
                 + weights[1] * element.values[1]
                 + weights[2] * element.values[2];
             let mut located: Option<(usize, f64)> = None;
-            for (to_index, to_element) in to.iter().enumerate() {
+            for &to_index in to_grid.at(point) {
+                let to_index = to_index as usize;
+                let to_element = &to[to_index];
                 if let Some(lambdas) = locate_point(point, &to_element.tri) {
                     let value = lambdas[0] * to_element.values[0]
                         + lambdas[1] * to_element.values[1]
@@ -227,22 +224,24 @@ pub extern "C" fn field_differences_kernel(
         let a_elems = a.elems()?;
         let b_elems = b.elems()?;
 
+        let a_grid = Grid::new(&a_elems.iter().map(padded_box).collect::<Vec<_>>());
+        let mut b_grid = Grid::new(&b_elems.iter().map(padded_box).collect::<Vec<_>>());
+        let b_boxes: Vec<Box2> = b_elems.iter().map(|e| triangle_box(&e.tri)).collect();
+        let mut candidates = Vec::new();
         let mut overlap_area = 0.0f64;
-        for element_a in &a_elems {
-            for element_b in &b_elems {
-                if !bbox_overlap(&element_a.tri, &element_b.tri, bbox_tolerance) {
-                    continue;
+        for element in &a_elems {
+            let b = triangle_box(&element.tri);
+            let grown = [b[0] - bbox_tolerance, b[1] - bbox_tolerance, b[2] + bbox_tolerance, b[3] + bbox_tolerance];
+            b_grid.query(&grown, &mut candidates);
+            for &i in &candidates {
+                if boxes_overlap(&grown, &b_boxes[i as usize]) {
+                    overlap_area += triangle_intersection_area2(&element.tri, &b_elems[i as usize].tri);
                 }
-                let area = triangle_intersection_area2(&element_a.tri, &element_b.tri);
-                if area <= 0.0 {
-                    continue;
-                }
-                overlap_area += area;
             }
         }
         output.push(overlap_area);
-        direction(&a_elems, &b_elems, output);
-        direction(&b_elems, &a_elems, output);
+        direction(&a_elems, &b_elems, &b_grid, output);
+        direction(&b_elems, &a_elems, &a_grid, output);
         Some(output.len())
     })
 }

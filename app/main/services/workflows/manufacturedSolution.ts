@@ -11,6 +11,7 @@
  * opposite-sign solution with an explicit sign-error finding. Nothing is
  * written or solved by Kratos.
  */
+import { manufacturedLevelKernel } from "./kkssCore";
 import type { AppTool } from "../chat/appTools";
 
 export type ManufacturedCaseKind = "diffusion" | "elasticity";
@@ -168,15 +169,11 @@ function evaluateExact(terms: ParsedTerm[], x: number): { u: number; uPrime: num
     } else {
       const k = term.waveNumber!;
       const arg = k * x;
-      if (term.kind === "sin") {
-        u += term.coefficient * Math.sin(arg);
-        uPrime += term.coefficient * k * Math.cos(arg);
-        uDoublePrime += -term.coefficient * k * k * Math.sin(arg);
-      } else {
-        u += term.coefficient * Math.cos(arg);
-        uPrime += -term.coefficient * k * Math.sin(arg);
-        uDoublePrime += -term.coefficient * k * k * Math.cos(arg);
-      }
+      const sin = Math.sin(arg), cos = Math.cos(arg);
+      const value = term.kind === "sin" ? sin : cos;
+      u += term.coefficient * value;
+      uPrime += term.coefficient * k * (term.kind === "sin" ? cos : -sin);
+      uDoublePrime += -term.coefficient * k * k * value;
     }
   }
   return { u, uPrime, uDoublePrime };
@@ -241,7 +238,84 @@ function formatNumber(value: number): string {
   return Number(value.toPrecision(10)).toString();
 }
 
+type LevelIntegrals = [l2Sq: number, energySq: number, exactL2Sq: number, exactEnergySq: number, cross: number, solutionL2Sq: number];
+type LevelSpec = { elements: number; quadratureOrder: ManufacturedQuadratureOrder; forcingSign: 1 | -1 };
+
+/** TypeScript oracle/fallback: assemble, solve and integrate one mesh level. */
+function integrateLevelTs(terms: ParsedTerm[], level: LevelSpec, length: number, coefficient: number): LevelIntegrals {
+  const N = level.elements;
+  const h = length / N;
+  const nodeCount = N + 1;
+  const quadrature = QUADRATURE[level.quadratureOrder];
+  const load = new Array<number>(nodeCount).fill(0);
+  for (let element = 0; element < N; element++) {
+    const x0 = element * h;
+    for (let q = 0; q < quadrature.nodes.length; q++) {
+      const xi = quadrature.nodes[q];
+      const x = x0 + xi * h;
+      const source = level.forcingSign * (-coefficient * evaluateExact(terms, x).uDoublePrime);
+      load[element] += source * (1 - xi) * h * quadrature.weights[q];
+      load[element + 1] += source * xi * h * quadrature.weights[q];
+    }
+  }
+  const nodes = new Array<number>(nodeCount).fill(0);
+  nodes[0] = evaluateExact(terms, 0).u;
+  nodes[N] = evaluateExact(terms, length).u;
+  if (N >= 2) {
+    const m = N - 1;
+    const lower = new Array<number>(Math.max(0, m - 1)).fill(-coefficient / h);
+    const upper = new Array<number>(Math.max(0, m - 1)).fill(-coefficient / h);
+    const diagonal = new Array<number>(m).fill((2 * coefficient) / h);
+    const rhs = new Array<number>(m).fill(0);
+    for (let i = 1; i <= N - 1; i++) rhs[i - 1] = load[i];
+    rhs[0] += (coefficient / h) * nodes[0];
+    rhs[m - 1] += (coefficient / h) * nodes[N];
+    const interior = solveTridiagonal(lower, diagonal, upper, rhs);
+    for (let i = 1; i <= N - 1; i++) nodes[i] = interior[i - 1];
+  }
+  let l2Sq = 0, energySq = 0, exactL2Sq = 0, exactEnergySq = 0, cross = 0, solutionL2Sq = 0;
+  for (let element = 0; element < N; element++) {
+    const x0 = element * h;
+    for (let q = 0; q < ERROR_QUADRATURE.nodes.length; q++) {
+      const xi = ERROR_QUADRATURE.nodes[q];
+      const w = ERROR_QUADRATURE.weights[q] * h;
+      const x = x0 + xi * h;
+      const exact = evaluateExact(terms, x);
+      const uH = nodes[element] * (1 - xi) + nodes[element + 1] * xi;
+      const uPrimeH = (nodes[element + 1] - nodes[element]) / h;
+      const error = uH - exact.u;
+      const gradientError = uPrimeH - exact.uPrime;
+      l2Sq += w * error * error;
+      energySq += w * coefficient * gradientError * gradientError;
+      exactL2Sq += w * exact.u * exact.u;
+      exactEnergySq += w * coefficient * exact.uPrime * exact.uPrime;
+      cross += w * uH * exact.u;
+      solutionL2Sq += w * uH * uH;
+    }
+  }
+  return [l2Sq, energySq, exactL2Sq, exactEnergySq, cross, solutionL2Sq];
+}
+
+function integrateLevel(terms: ParsedTerm[], level: LevelSpec, length: number, coefficient: number): LevelIntegrals {
+  const { nodes, weights } = QUADRATURE[level.quadratureOrder];
+  // Coarse levels are cheaper than a cold Wasm start.
+  const out = level.elements < 500 ? undefined : manufacturedLevelKernel(
+    terms.map(term => [term.kind === "poly" ? 0 : term.kind === "sin" ? 1 : 2, term.coefficient, term.kind === "poly" ? term.power! : term.waveNumber!] as const),
+    nodes.map((node, index) => [node, weights[index]] as const),
+    level.elements, length, coefficient, level.forcingSign,
+  );
+  return out ? Array.from(out) as LevelIntegrals : integrateLevelTs(terms, level, length, coefficient);
+}
+
 export function runManufacturedSolution(options: ManufacturedSolutionOptions): ManufacturedSolutionReport {
+  return runManufacturedSolutionWith(options, integrateLevel);
+}
+
+export function runManufacturedSolutionTs(options: ManufacturedSolutionOptions): ManufacturedSolutionReport {
+  return runManufacturedSolutionWith(options, integrateLevelTs);
+}
+
+function runManufacturedSolutionWith(options: ManufacturedSolutionOptions, integrate: typeof integrateLevel): ManufacturedSolutionReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Manufactured-solution arguments must be an object.");
   const caseKind = options.caseKind;
   if (caseKind !== "diffusion" && caseKind !== "elasticity") throw new Error("caseKind must be diffusion or elasticity.");
@@ -322,52 +396,7 @@ export function runManufacturedSolution(options: ManufacturedSolutionOptions): M
     const h = length / N;
     const nodeCount = N + 1;
     const quadrature = QUADRATURE[level.quadratureOrder];
-    const load = new Array<number>(nodeCount).fill(0);
-    for (let element = 0; element < N; element++) {
-      const x0 = element * h;
-      for (let q = 0; q < quadrature.nodes.length; q++) {
-        const xi = quadrature.nodes[q];
-        const x = x0 + xi * h;
-        const source = level.forcingSign * exactAt(x).source;
-        load[element] += source * (1 - xi) * h * quadrature.weights[q];
-        load[element + 1] += source * xi * h * quadrature.weights[q];
-      }
-    }
-    const nodes = new Array<number>(nodeCount).fill(0);
-    nodes[0] = evaluateExact(terms, 0).u;
-    nodes[N] = evaluateExact(terms, length).u;
-    if (N >= 2) {
-      const m = N - 1;
-      const lower = new Array<number>(Math.max(0, m - 1)).fill(-coefficient / h);
-      const upper = new Array<number>(Math.max(0, m - 1)).fill(-coefficient / h);
-      const diagonal = new Array<number>(m).fill((2 * coefficient) / h);
-      const rhs = new Array<number>(m).fill(0);
-      for (let i = 1; i <= N - 1; i++) rhs[i - 1] = load[i];
-      rhs[0] += (coefficient / h) * nodes[0];
-      rhs[m - 1] += (coefficient / h) * nodes[N];
-      const interior = solveTridiagonal(lower, diagonal, upper, rhs);
-      for (let i = 1; i <= N - 1; i++) nodes[i] = interior[i - 1];
-    }
-    let l2Sq = 0, energySq = 0, exactL2Sq = 0, exactEnergySq = 0, cross = 0, solutionL2Sq = 0;
-    for (let element = 0; element < N; element++) {
-      const x0 = element * h;
-      for (let q = 0; q < ERROR_QUADRATURE.nodes.length; q++) {
-        const xi = ERROR_QUADRATURE.nodes[q];
-        const w = ERROR_QUADRATURE.weights[q] * h;
-        const x = x0 + xi * h;
-        const exact = evaluateExact(terms, x);
-        const uH = nodes[element] * (1 - xi) + nodes[element + 1] * xi;
-        const uPrimeH = (nodes[element + 1] - nodes[element]) / h;
-        const error = uH - exact.u;
-        const gradientError = uPrimeH - exact.uPrime;
-        l2Sq += w * error * error;
-        energySq += w * coefficient * gradientError * gradientError;
-        exactL2Sq += w * exact.u * exact.u;
-        exactEnergySq += w * coefficient * exact.uPrime * exact.uPrime;
-        cross += w * uH * exact.u;
-        solutionL2Sq += w * uH * uH;
-      }
-    }
+    const [l2Sq, energySq, exactL2Sq, exactEnergySq, cross, solutionL2Sq] = integrate(terms, level, length, coefficient);
     const l2ErrorSquared = Math.max(0, l2Sq);
     const energyErrorSquared = Math.max(0, energySq);
     const l2Error = Math.sqrt(l2ErrorSquared);

@@ -26,6 +26,8 @@ function assertClose(actual, expected, path) {
   assert.deepEqual(actual, expected, path);
 }
 
+// `--workflows` runs only the workflow kernels and needs no mesh benchmark files.
+const workflowsOnly = process.argv.includes('--workflows');
 const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
 try {
   cpSync('app/main/services/workflows/kkss_core.wasm', join(dir, 'kkss_core.wasm'));
@@ -35,7 +37,7 @@ try {
     entryPoints: ['tools/bench-wasm-worker.ts'], bundle: true, platform: 'node', outfile: bundle,
   });
   const rows = [];
-  for (const nodes of [1_000, 100_000, 1_000_000]) {
+  for (const nodes of workflowsOnly ? [] : [1_000, 100_000, 1_000_000]) {
     const mesh = join(dir, 'mesh.mdpa');
     writeFileSync(mesh, 'Begin Nodes\n');
     for (let start = 1; start <= nodes; start += 10_000) {
@@ -56,12 +58,12 @@ try {
   const log = join(dir, 'convergence.jsonl');
   const step = { adapter: 'kkss.structural-convergence', version: 2, event: 'step', converged: true, residual: 0.001, criterion: 'residual_criterion', runtime: { rank: 0 }, solverStepResult: true };
   writeFileSync(log, Array.from({ length: 10_000 }, (_, i) => JSON.stringify({ ...step, iteration: i, time: i, residual: i === 9999 ? 1 : step.residual })).join('\n') + '\n');
-  for (const task of ['parse', 'parse+plots']) {
+  for (const task of workflowsOnly ? [] : ['parse', 'parse+plots']) {
     const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, 'text'], { encoding: 'utf8' }));
     assert.equal(result, 10_000);
     rows.push({ steps: result, task, backend: 'text', ...metrics });
   }
-  for (const task of ['guard', 'guard-append', 'envelope']) {
+  for (const task of workflowsOnly ? [] : ['guard', 'guard-append', 'envelope']) {
     let expected;
     for (const backend of ['text', 'wasm']) {
       const { result, ...metrics } = JSON.parse(execFileSync(process.execPath, [bundle, log, task, backend], { encoding: 'utf8' }));
@@ -70,7 +72,9 @@ try {
       rows.push({ steps: task === 'envelope' ? 150_000 : 10_000, task, backend, ...metrics });
     }
   }
-  for (const workload of ['wake', 'fatigue', 'scalar', 'interface', 'field', 'load', 'modes', 'alignment']) {
+  const workloads = ['wake', 'fatigue', 'scalar', 'interface', 'field', 'load', 'modes', 'alignment',
+    'fatigue-cap', 'interface-cap', 'field-cap', 'modes-cap', 'uncertainty', 'manufactured'];
+  for (const workload of workloads) {
     const task = `bench:${workload}`;
     let expected;
     for (const backend of ['text', 'wasm']) {
