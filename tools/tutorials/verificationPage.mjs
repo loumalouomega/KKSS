@@ -1,5 +1,6 @@
 // One table of every tutorial's recorded verification. Pure:
 // reads the published verification.json records, never runs a solver.
+import { benchmarkChecks, completeLevels, passedChecks } from './verificationInputs.mjs';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { checkRows } from './docIslands.mjs';
@@ -122,10 +123,18 @@ function renderAnalyticalConvergence(reports) {
       extra: ['support_force_balance_relative', 'support_moment_balance_relative'],
     },
     {
+      id: 'end-loaded-three-mesh',
+      title: 'Three-mesh end-loaded cantilever',
+      quantity: 'tip_down_mm', label: 'downward tip displacement',
+      reference: 'beam_reference_mm',
+      unit: 'mm',
+      extra: ['support_force_balance_relative', 'support_moment_balance_relative'],
+    },
+    {
       id: 'heated-slab-three-mesh',
       title: 'Three-mesh insulated heated slab',
-      quantity: 'peak_temperature_K',
-      reference: 'peak_temperature_expected_K',
+      quantity: 'peak_rise_K', label: 'peak temperature rise',
+      reference: 'peak_rise_expected_K',
       unit: 'K',
       extra: ['insulated_face_flux_relative', 'fixed_face_heat_balance_relative'],
     },
@@ -136,12 +145,12 @@ function renderAnalyticalConvergence(reports) {
       .sort((a, b) => ['coarse', 'base', 'fine'].indexOf(a.verificationLevel) -
         ['coarse', 'base', 'fine'].indexOf(b.verificationLevel));
     const lines = [`### ${family.title}`, '', 'Checks use the declared analytical reference and signed equilibrium/boundary evidence; solver histories remain in each run’s `verification.json`.'];
-    if (levels.length !== 3 || levels.some((row) => !Number.isFinite(row.checks?.[family.quantity]) ||
-        !Number.isFinite(row.checks?.[family.reference]) || !Number.isFinite(row.elements) || row.elements <= 0)) {
+    if (!completeLevels(levels) || levels.some((row) => !Number.isFinite(row.checks?.[family.quantity]) ||
+        !Number.isFinite(row.checks?.[family.reference]) || row.checks[family.reference] !== levels[0].checks[family.reference])) {
       lines.push('', '**Not assessed:** all three solver-verified coarse/base/fine records are required. No result or convergence order is inferred from incomplete evidence.');
       return lines.join('\n');
     }
-    lines.push('', `| Level | Nodes / cells | ${family.quantity.replaceAll('_', ' ')} (${family.unit}) | Analytical error | Balance checks |`,
+    lines.push('', `| Level | Nodes / cells | ${family.label ?? family.quantity.replaceAll('_', ' ')} (${family.unit}) | Analytical error | Balance checks |`,
       '|---|---:|---:|---:|---|');
     const rows = levels.map((report) => {
       const observed = report.checks[family.quantity];
@@ -163,9 +172,13 @@ function renderAnalyticalConvergence(reports) {
     for (const row of rows) {
       lines.push(`| ${row.id} | ${row.nodes} / ${row.elements} | ${num(row.value, 6)} | ${num(row.error * 100, 2)} % | ${cell(row.balances)} |`);
     }
+    if (levels.some(row => !passedChecks(row, benchmarkChecks[family.id] ?? family.extra))) {
+      lines.push('', 'Observed order and GCI are **unavailable** because required checks failed or are indeterminate.');
+      return lines.join('\n');
+    }
     const fit = richardson([...rows].reverse().map((row) => row.h), [...rows].reverse().map((row) => row.value));
     lines.push('', fit
-      ? `Observed order **${num(fit.observedOrder, 2)}**, extrapolated ${family.quantity.replaceAll('_', ' ')} **${num(fit.extrapolatedValue, 6)} ${family.unit}**, fine-level GCI **${fit.gciPercent == null ? 'unavailable (zero finest value)' : `${num(fit.gciPercent, 2)} %`}**. Three levels do not prove an asymptotic range.`
+      ? `Observed order **${num(fit.observedOrder, 2)}**, extrapolated ${family.label ?? family.quantity.replaceAll('_', ' ')} **${num(fit.extrapolatedValue, 6)} ${family.unit}**, fine-level GCI **${fit.gciPercent == null ? 'unavailable (zero finest value)' : `${num(fit.gciPercent, 2)} %`}**. Three levels do not prove an asymptotic range.`
       : 'Observed order and GCI are **unavailable**: the values are not monotone enough for a Richardson fit.');
     return lines.join('\n');
   }).join('\n\n');

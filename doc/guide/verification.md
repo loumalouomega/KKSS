@@ -2,7 +2,24 @@
 
 Every geometry-to-results [tutorial](/guide/tutorial-geometry-to-results) records what was checked against what when its case was generated and solved. This page collects bounded checks in one table, including an explicit **passed**, **failed**, or **indeterminate** status and the reason for the tolerance. Missing reactions or flux data remain indeterminate; they are never replaced with zero. These are tutorial checks with the tolerances shown, not formal solver certification.
 
-The table is generated from each case's published `verification.json` (`tools/tutorials/verificationPage.mjs`; `test/verificationPage.test.ts` fails when it drifts). The cantilever eigenmode convergence below is solver-recorded. The new static cantilever and insulated heated-slab series are not yet solver-verified or published; their section explicitly withholds convergence until all coarse/base/fine records exist. Re-running the solves after a submodule bump is still manual: see `doc/roadmap.md`.
+The table comes from the published `verification.json` records. The verification workflow repeats the analytical runs weekly and on demand. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
+
+## Three-mesh benchmarks
+
+| Study | Coarse | Base | Fine |
+| --- | --- | --- | --- |
+| End-loaded cantilever | [1 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/end-loaded-coarse.zip) | [0.7 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/end-loaded.zip) | [0.45 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/end-loaded-fine.zip) |
+| Insulated heated slab | [1.6 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/heated-slab-coarse.zip) | [0.8 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/heated-slab.zip) | [0.4 mm](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/heated-slab-fine.zip) |
+
+**Cantilever.** Clamp the negative X end of a 36 × 4 × 5 mm solid (Young’s modulus 210 GPa, Poisson ratio 0.3). Distribute 10 N in negative Z over the opposite face. The mean downward displacement of the end nodes should approach FL³/(3EI) = 0.017774 mm, with I = bh³/12. Allow 25% for the solid model and linear tetrahedra. Sum support reactions and their moments about the clamp center. The targets are +10 N along Z (5% tolerance) and −0.36 N·m about Y (8%). This load differs from the [pressure tutorial](./tutorial-structural.md).
+
+The displacement error drops from 10.21% to 2.05%. Coarse linear tetrahedra can be too stiff in bending. Transverse shear adds compliance, while fixing the entire end face constrains local deformation. The beam formula omits both effects.
+
+**Slab.** Heat an 18 × 4 × 5 mm solid uniformly at q = 800,000 W/m³ with conductivity k = 1 W/(m·K). Hold the positive X face at 300 K and insulate the other faces. At distance x from the insulated end, the expected rise is q(L² − x²)/(2k), peaking at 129.6 K. Check the peak and every nodal temperature within 2 K. Integrate outward flux −k∇T·n over each end, using the temperature gradient in each adjacent tetrahedron. The insulated end should carry zero and the fixed end should discharge qL = 14,400 W/m², or 0.288 W total. Allow 5% of generated power at each end.
+
+The fine mesh gives a 129.617 K rise. The low observed order (0.23) makes extrapolation sensitive to small changes. Three levels alone cannot establish asymptotic convergence.
+
+## Recorded checks
 
 <!-- verification:table:begin -->
 
@@ -48,6 +65,15 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | eigen-free-free | `freefree_first_bending_relative_error` | passed | 0.0797273 | ≤ 0.15 | Free-free first bending (beta*L = 4.7300) with the Timoshenko correction, large at this 6:1 aspect; 15 % separates the right mode identification from a wrong one. | 10.4.3 | 1048 nodes / 3896 cells |
 | eigen-free-free | `freefree_second_bending_relative_error` | passed | 0.06929567 | ≤ 0.15 | Free-free strong-axis first bending (beta*L = 4.7300) with the Timoshenko correction; 15 % separates the right mode identification from a wrong one. | 10.4.3 | 1048 nodes / 3896 cells |
 | eigen-free-free | `freefree_axial_relative_error` | passed | 0.003950066 | ≤ 0.05 | The first axial rod mode (1/(2L))sqrt(E/rho) must appear in the returned set; lateral-inertia (Rayleigh-Love) corrections at this aspect are a few percent, hence 5 %. | 10.4.3 | 1048 nodes / 3896 cells |
+| end-loaded | `end_deflection_relative_error` | passed | 0.05401686 | ≤ 0.25 | Mean downward end displacement versus FL³/(3EI). The 25% allowance covers tetrahedral stiffness, transverse shear and clamp effects. | 10.4.3 | 2689 nodes / 10762 cells |
+| end-loaded | `support_force_balance_relative` | passed | 6.130912e-8 | ≤ 0.05 | The integrated traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support. | 10.4.3 | 2689 nodes / 10762 cells |
+| end-loaded | `support_moment_balance_relative` | passed | 4.884659e-9 | ≤ 0.08 | The moment of the integrated traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error. | 10.4.3 | 2689 nodes / 10762 cells |
+| end-loaded-coarse | `end_deflection_relative_error` | passed | 0.1020513 | ≤ 0.25 | Mean downward end displacement versus FL³/(3EI). The 25% allowance covers tetrahedral stiffness, transverse shear and clamp effects. | 10.4.3 | 1105 nodes / 3810 cells |
+| end-loaded-coarse | `support_force_balance_relative` | passed | 1.559411e-7 | ≤ 0.05 | The integrated traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support. | 10.4.3 | 1105 nodes / 3810 cells |
+| end-loaded-coarse | `support_moment_balance_relative` | passed | 1.385773e-8 | ≤ 0.08 | The moment of the integrated traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error. | 10.4.3 | 1105 nodes / 3810 cells |
+| end-loaded-fine | `end_deflection_relative_error` | passed | 0.02049453 | ≤ 0.25 | Mean downward end displacement versus FL³/(3EI). The 25% allowance covers tetrahedral stiffness, transverse shear and clamp effects. | 10.4.3 | 8219 nodes / 37912 cells |
+| end-loaded-fine | `support_force_balance_relative` | passed | 6.732207e-8 | ≤ 0.05 | The integrated traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support. | 10.4.3 | 8219 nodes / 37912 cells |
+| end-loaded-fine | `support_moment_balance_relative` | passed | 6.154085e-9 | ≤ 0.08 | The moment of the integrated traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error. | 10.4.3 | 8219 nodes / 37912 cells |
 | fluid | `inlet_velocity_error_m_per_s` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 945 nodes / 1766 cells |
 | fluid | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 945 nodes / 1766 cells |
 | fluid | `flux_imbalance_m2_per_s` | passed | 2.399739e-10 | ≤ 0.001 |  | 10.4.3 | 945 nodes / 1766 cells |
@@ -60,6 +86,18 @@ The table is generated from each case's published `verification.json` (`tools/tu
 | fsi | `tip_ux_peak_m_minimum` | passed | 0.0779333 | ≥ 0.03 |  | 10.4.3 | 5632 nodes / 10569 cells |
 | fsi | `tip_ux_peak_vs_published_error_m` | passed | 0.005066696 | ≤ 0.02 |  | 10.4.3 | 5632 nodes / 10569 cells |
 | fsi | `tip_ux_final_vs_published_error_m` | passed | 0.003946894 | ≤ 0.015 |  | 10.4.3 | 5632 nodes / 10569 cells |
+| heated-slab | `heated_slab_peak_temperature_error_K` | passed | 0.05961 | ≤ 2 | For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error. | 10.4.3 | 1048 nodes / 3896 cells |
+| heated-slab | `heated_slab_profile_error_K` | passed | 0.09003042 | ≤ 2 | The one-dimensional insulated/fixed slab solution is T_fixed + q(L²-x²)/(2k); 2 K is a discretization allowance, not a fitted reference. | 10.4.3 | 1048 nodes / 3896 cells |
+| heated-slab | `insulated_face_flux_relative` | passed | 0.02035433 | ≤ 0.05 | The insulated boundary has zero normal conductive flux; 5% of total generated heat bounds finite-element gradient recovery while exposing an incorrectly assigned thermal boundary. | 10.4.3 | 1048 nodes / 3896 cells |
+| heated-slab | `fixed_face_heat_balance_relative` | passed | 0.02288567 | ≤ 0.05 | At steady state the fixed-temperature face removes the heat generated in the slab; the sign is outward-positive and 5% allows boundary-gradient recovery error. | 10.4.3 | 1048 nodes / 3896 cells |
+| heated-slab-coarse | `heated_slab_peak_temperature_error_K` | passed | 0.10584 | ≤ 2 | For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error. | 10.4.3 | 240 nodes / 646 cells |
+| heated-slab-coarse | `heated_slab_profile_error_K` | passed | 0.2733096 | ≤ 2 | The one-dimensional insulated/fixed slab solution is T_fixed + q(L²-x²)/(2k); 2 K is a discretization allowance, not a fitted reference. | 10.4.3 | 240 nodes / 646 cells |
+| heated-slab-coarse | `insulated_face_flux_relative` | passed | 0.03310024 | ≤ 0.05 | The insulated boundary has zero normal conductive flux; 5% of total generated heat bounds finite-element gradient recovery while exposing an incorrectly assigned thermal boundary. | 10.4.3 | 240 nodes / 646 cells |
+| heated-slab-coarse | `fixed_face_heat_balance_relative` | passed | 0.03622521 | ≤ 0.05 | At steady state the fixed-temperature face removes the heat generated in the slab; the sign is outward-positive and 5% allows boundary-gradient recovery error. | 10.4.3 | 240 nodes / 646 cells |
+| heated-slab-fine | `heated_slab_peak_temperature_error_K` | passed | 0.01673 | ≤ 2 | For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error. | 10.4.3 | 5721 nodes / 26718 cells |
+| heated-slab-fine | `heated_slab_profile_error_K` | passed | 0.02354168 | ≤ 2 | The one-dimensional insulated/fixed slab solution is T_fixed + q(L²-x²)/(2k); 2 K is a discretization allowance, not a fitted reference. | 10.4.3 | 5721 nodes / 26718 cells |
+| heated-slab-fine | `insulated_face_flux_relative` | passed | 0.0119728 | ≤ 0.05 | The insulated boundary has zero normal conductive flux; 5% of total generated heat bounds finite-element gradient recovery while exposing an incorrectly assigned thermal boundary. | 10.4.3 | 5721 nodes / 26718 cells |
+| heated-slab-fine | `fixed_face_heat_balance_relative` | passed | 0.0126383 | ≤ 0.05 | At steady state the fixed-temperature face removes the heat generated in the slab; the sign is outward-positive and 5% allows boundary-gradient recovery error. | 10.4.3 | 5721 nodes / 26718 cells |
 | plate-hole | `peak_von_mises_relative_error` | passed | 0.2336675 | ≤ 0.3 | Nodal-averaged von Mises stress at a curved hole surface overshoots the continuum peak with linear triangles (measured +17-23 % over refinement), and Heywood's chart value itself carries a few percent; 30 % still separates the right Kt from a missing hole (peak = remote stress) or a wrong load. | 10.4.3 | 1769 nodes / 3361 cells |
 | plate-hole | `peak_stress_radius_m` | passed | 0.009987954 | ≤ 0.013 | The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely. | 10.4.3 | 1769 nodes / 3361 cells |
 | plate-hole | `peak_stress_min_radius_m` | passed | 0.009987954 | ≥ 0.009 | The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely. | 10.4.3 | 1769 nodes / 3361 cells |
@@ -145,11 +183,29 @@ Checks use the declared analytical reference and signed equilibrium/boundary evi
 
 **Not assessed:** all three solver-verified coarse/base/fine records are required. No result or convergence order is inferred from incomplete evidence.
 
+### Three-mesh end-loaded cantilever
+
+Checks use the declared analytical reference and signed equilibrium/boundary evidence; solver histories remain in each run’s `verification.json`.
+
+| Level | Nodes / cells | downward tip displacement (mm) | Analytical error | Balance checks |
+|---|---:|---:|---:|---|
+| coarse | 1105 / 3810 | 0.01596 | 10.21 % | support_force_balance_relative: passed; support_moment_balance_relative: passed |
+| base | 2689 / 10762 | 0.016814 | 5.4 % | support_force_balance_relative: passed; support_moment_balance_relative: passed |
+| fine | 8219 / 37912 | 0.017409 | 2.05 % | support_force_balance_relative: passed; support_moment_balance_relative: passed |
+
+Observed order **1.46**, extrapolated downward tip displacement **0.018117 mm**, fine-level GCI **5.08 %**. Three levels do not prove an asymptotic range.
+
 ### Three-mesh insulated heated slab
 
 Checks use the declared analytical reference and signed equilibrium/boundary evidence; solver histories remain in each run’s `verification.json`.
 
-**Not assessed:** all three solver-verified coarse/base/fine records are required. No result or convergence order is inferred from incomplete evidence.
+| Level | Nodes / cells | peak temperature rise (K) | Analytical error | Balance checks |
+|---|---:|---:|---:|---|
+| coarse | 240 / 646 | 129.70584 | 0.08 % | insulated_face_flux_relative: passed; fixed_face_heat_balance_relative: passed |
+| base | 1048 / 3896 | 129.65961 | 0.05 % | insulated_face_flux_relative: passed; fixed_face_heat_balance_relative: passed |
+| fine | 5721 / 26718 | 129.61673 | 0.01 % | insulated_face_flux_relative: passed; fixed_face_heat_balance_relative: passed |
+
+Observed order **0.23**, extrapolated peak temperature rise **129.350599 K**, fine-level GCI **0.26 %**. Three levels do not prove an asymptotic range.
 
 <!-- verification:convergence:end -->
 

@@ -1,0 +1,82 @@
+{
+  "case": "heated-slab",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1048,
+  "elements": 3896,
+  "fields": [
+    "TEMPERATURE"
+  ],
+  "result": "vtk_output/ThermalModelPart_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "verificationFamily": "heated-slab-three-mesh",
+  "verificationLevel": "base",
+  "meshSize": 0.8,
+  "checks": {
+    "heated_slab_peak_temperature_error_K": {
+      "status": "passed",
+      "measured": 0.05960999999996375,
+      "maximum": 2,
+      "reason": "For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error."
+    },
+    "heated_slab_profile_error_K": {
+      "status": "passed",
+      "measured": 0.09003042314236609,
+      "maximum": 2,
+      "reason": "The one-dimensional insulated/fixed slab solution is T_fixed + q(L²-x²)/(2k); 2 K is a discretization allowance, not a fitted reference."
+    },
+    "insulated_face_flux_relative": {
+      "status": "passed",
+      "measured": 0.020354334382126655,
+      "maximum": 0.05,
+      "signConvention": "outward conductive flux is -k grad(T)·n; insulated face expects zero",
+      "reason": "The insulated boundary has zero normal conductive flux; 5% of total generated heat bounds finite-element gradient recovery while exposing an incorrectly assigned thermal boundary."
+    },
+    "fixed_face_heat_balance_relative": {
+      "status": "passed",
+      "measured": 0.022885672086400303,
+      "maximum": 0.05,
+      "signConvention": "positive is heat leaving the solid through the fixed-temperature face",
+      "reason": "At steady state the fixed-temperature face removes the heat generated in the slab; the sign is outward-positive and 5% allows boundary-gradient recovery error."
+    },
+    "fixed_face_flux_W_m2": 14070.4461812514,
+    "expected_flux_W_m2": 14399.999999999998,
+    "peak_rise_K": 129.65961,
+    "peak_rise_expected_K": 129.60000000000002,
+    "peak_temperature_K": 429.65961,
+    "peak_temperature_expected_K": 429.6,
+    "insulated_face_flux_W": -0.005862048302052476,
+    "fixed_face_outward_flux_W": 0.2814089264391167,
+    "generated_heat_W": 0.2879999900799995,
+    "raw_history": [
+      {
+        "frame": 1,
+        "peak_temperature_K": 429.65961
+      }
+    ]
+  },
+  "results": {
+    "vtk_output/ThermalModelPart_0_1.vtk": "52623f919d2263e103a1b5b403360c9dd0f1bb671095905d6fbbcfc998e1b07d"
+  },
+  "files": {
+    "ConvectionDiffusionMaterials.json": "938d22b6599e7fc215743ae09f015bcb636e21fd0ce4be43dd0986fa458749e2",
+    "heated-slab.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "heated-slab.stp.edits.json": "a546275dd66bcad487134517083bd5ee738fb367446cbb4dc39d8795cf0dd9ba",
+    "heated-slab.stp.mesh.json": "b1b85f6218595aa296289b2f800641f89d46ef8929849b6ac329add71ab75044",
+    "heated-slab.stp.parts.json": "14e86500746d77021013edbf19929aea40b07f752e527b21d4a9c7947de82de2",
+    "kkss-convergence-v2.jsonl": "b1b09655c234372132ba60d56e0ca823ec51ceaef987c2a65ed777a98e312d52",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "b61ded910e7ff96dccfeb99c14db3d6d977b479f0b0e3c06192bd454e93f8d50",
+    "mesh.kratoscase.json": "841fc954a880916a344294e41fe438327e90a5defcfc5a34068407cf9291b70c",
+    "mesh.mdpa": "b35c09f453c03d961a8ce97c7b7b69e1dac3210394fe8a98198c6eb8b6c82dec",
+    "ProjectParameters.json": "b5518682a1fb79c3f6b37b05a1020b0d3c795dede4c9967794c7636fbbd0d5e2",
+    "recipe.json": "cabfe652c21912654afd0fe8df05d5da37740e958c3b6c6efd83f472f80ca150"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "847107cb11af05442a5936196c64129ec4fe31a6",
+    "mesh": "7ace221f2eb213458b188be14ea9aa8130f17c94"
+  }
+}

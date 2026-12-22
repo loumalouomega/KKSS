@@ -187,11 +187,56 @@ def _beam_equilibrium(directory, points, cells, fields, pressure):
             _norm(applied_force), _norm(applied_moment), None)
 
 
-def _heat_balance(points, cells, temperatures, conductivity, generation):
-    """Integrate outward conductive flux on both isothermal end planes."""
+def _bounded(value, limit, missing):
+    if value is None:
+        return {'status': 'indeterminate', 'measured': None, 'maximum': limit, 'reason': missing}
+    return {'status': 'passed' if value <= limit else 'failed', 'measured': value, 'maximum': limit}
+
+
+def _end_loaded(files, recipe):
+    """Fixed reference planes in SI. Measure transverse displacement and support resultants."""
+    force = next(a['values']['modulus'] for a in recipe['assignments'] if a['conditionId'] == 'surfaceLoad')
+    young = recipe['materials'][0]['values']['YOUNG_MODULUS']
+    length, width, height = 0.036, 0.004, 0.005
+    inertia = width * height ** 3 / 12
+    reference = force * length ** 3 / (3 * young * inertia) * 1000
+    history = []
+    for file in files:
+        points, _, fields = vtk(file)
+        tip = [i for i, p in enumerate(points) if abs(p[0] - length / 2) < 1e-9]
+        support = [i for i, p in enumerate(points) if abs(p[0] + length / 2) < 1e-9]
+        row = {'frame': int(file.stem.rsplit('_', 1)[1])}
+        if tip and 'DISPLACEMENT' in fields:
+            row['tip_down_mm'] = -1000 * sum(fields['DISPLACEMENT'][i][2] for i in tip) / len(tip)
+        if support and 'REACTION' in fields:
+            reactions = fields['REACTION']
+            moments = [_cross([points[i][0] + length / 2, *points[i][1:]], reactions[i]) for i in support]
+            row['reaction_N'] = [sum(reactions[i][k] for i in support) for k in range(3)]
+            row['reaction_moment_Nm'] = [sum(m[k] for m in moments) for k in range(3)]
+        history.append(row)
+    tip_value = row.get('tip_down_mm')
+    displacement_error = None if tip_value is None else abs(tip_value - reference) / reference
+    force_error = moment_error = None
+    if 'reaction_N' in row:
+        fx, fy, fz = row['reaction_N']
+        mx, my, mz = row['reaction_moment_Nm']
+        force_error = _norm([fx, fy, fz - force]) / force
+        moment_error = _norm([mx, my + force * length, mz]) / (force * length)
+    missing = 'REACTION or fixed-end nodes unavailable'
+    return {
+        'raw_history': history, 'tip_down_mm': tip_value, 'beam_reference_mm': reference,
+        'applied_force_N': force, 'applied_moment_Nm': force * length,
+        'end_deflection_relative_error': _bounded(displacement_error, 0.25, 'DISPLACEMENT or tip nodes unavailable'),
+        'support_force_balance_relative': _bounded(force_error, 0.05, missing),
+        'support_moment_balance_relative': _bounded(moment_error, 0.08, missing),
+    }
+
+
+def _heat_balance(points, cells, temperatures, conductivity, generation, normal_sign=1):
+    """Integrate outward conductive flux on both end planes. Missing faces have no measurement."""
     xmin, xmax = min(p[0] for p in points), max(p[0] for p in points)
     faces = _tet_boundary_faces(points, cells)
-    flux = {xmin: 0.0, xmax: 0.0}
+    flux = {}
     volume = 0.0
     faces_by_owner = {}
     for face, owner in faces:
@@ -205,7 +250,8 @@ def _heat_balance(points, cells, temperatures, conductivity, generation):
         if abs(det) < 1e-30:
             continue
         dt = [temperatures[cell[i]][0] - temperatures[cell[0]][0] for i in (1, 2, 3)]
-        grad = [sum(dt[j] * c[j][k] for j, c in enumerate((_cross(v, w), _cross(w, u), _cross(u, v)))) / det for k in range(3)]
+        cofactors = (_cross(v, w), _cross(w, u), _cross(u, v))
+        grad = [sum(delta * c[k] for delta, c in zip(dt, cofactors)) / det for k in range(3)]
         volume += abs(det) / 6
         for face in faces_by_owner.get(tuple(cell), []):
             xs = [points[i][0] for i in face]
@@ -213,8 +259,8 @@ def _heat_balance(points, cells, temperatures, conductivity, generation):
             if plane is None:
                 continue
             area, outward = _triangle_area_normal(points, face, cell)
-            flux[plane] += -conductivity * _dot(grad, outward) * area
-    return flux[xmin], flux[xmax], generation * volume
+            flux[plane] = flux.get(plane, 0.0) - normal_sign * conductivity * _dot(grad, outward) * area
+    return flux.get(xmin), flux.get(xmax), generation * volume
 
 
 def verify_coupled(case, directory):
@@ -1169,6 +1215,8 @@ def _verify(case, directory):
         checks['hot_wall_heat_flux_W_m2'] = q_hot
         checks['cold_wall_heat_flux_W_m2'] = q_cold
         checks['averaged_frames'] = len(window)
+    elif case in ('end-loaded', 'end-loaded-coarse', 'end-loaded-fine'):
+        checks = _end_loaded(files, recipe)
     elif case in ('structural', 'structural-coarse', 'structural-fine'):
         uz = max(abs(v[2]) for v in fields['DISPLACEMENT']) * 1000
         reference = (0.1 * 4 * 18**4) / (8 * 210000 * (4 * 5**3 / 12))
@@ -1271,26 +1319,29 @@ def _verify(case, directory):
         elif case.startswith('heated-slab'):
             generation = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'heatFlux')
             fixed = next(a['values']['value'] for a in recipe['assignments'] if a['conditionId'] == 'temperature')
+            # Use the declared dimensions, independent of rounded VTK coordinates.
+            length = 0.018
             peak_expected = fixed + generation * length ** 2 / (2 * conductivity)
             profile_error = max(abs(t[0] - (fixed + generation / (2 * conductivity) * (length ** 2 - (v[0] - xmin) ** 2)))
                                 for v, t in zip(p, temps))
             peak_error = abs(max(t[0] for t in temps) - peak_expected)
             q_left, q_right, q_generated = _heat_balance(p, cells, temps, conductivity, generation)
-            scale = max(abs(q_generated), 1e-12)
-            insulation_error = abs(q_left) / scale
-            balance = abs(q_right - q_generated) / scale
-            checks['heated_slab_peak_temperature_error_K'] = {
-                'status': 'passed' if peak_error <= 2.0 else 'failed', 'measured': peak_error, 'maximum': 2.0}
-            checks['heated_slab_profile_error_K'] = {
-                'status': 'passed' if profile_error <= 2.0 else 'failed', 'measured': profile_error, 'maximum': 2.0}
+            expected_power = generation * length * 0.004 * 0.005
+            scale = abs(expected_power)
+            insulation_error = None if q_left is None else abs(q_left) / scale
+            balance = None if q_right is None else abs(q_right - expected_power) / scale
+            checks['heated_slab_peak_temperature_error_K'] = _bounded(peak_error, 2.0, 'Missing peak')
+            checks['heated_slab_profile_error_K'] = _bounded(profile_error, 2.0, 'Missing profile')
             checks['insulated_face_flux_relative'] = {
-                'status': 'passed' if insulation_error <= 0.05 else 'failed',
-                'measured': insulation_error, 'maximum': 0.05,
+                **_bounded(insulation_error, 0.05, 'No insulated boundary triangles'),
                 'signConvention': 'outward conductive flux is -k grad(T)·n; insulated face expects zero'}
             checks['fixed_face_heat_balance_relative'] = {
-                'status': 'passed' if balance <= 0.05 else 'failed',
-                'measured': balance, 'maximum': 0.05,
+                **_bounded(balance, 0.05, 'No fixed-temperature boundary triangles'),
                 'signConvention': 'positive is heat leaving the solid through the fixed-temperature face'}
+            checks['fixed_face_flux_W_m2'] = None if q_right is None else q_right / area
+            checks['expected_flux_W_m2'] = generation * length
+            checks['peak_rise_K'] = max(t[0] for t in temps) - fixed
+            checks['peak_rise_expected_K'] = peak_expected - fixed
             checks['peak_temperature_K'] = max(t[0] for t in temps)
             checks['peak_temperature_expected_K'] = peak_expected
             checks['insulated_face_flux_W'] = q_left
@@ -1312,15 +1363,15 @@ def _verify(case, directory):
             checks['generation_peak_expected_K'] = peak_expected
             q_left, q_right, q_generated = _heat_balance(p, cells, temps, conductivity, generation)
             scale = max(abs(q_generated), 1e-12)
-            balance = abs(q_left + q_right - q_generated) / scale
-            checks['generated_heat_balance_relative'] = {'status': 'passed' if balance <= 0.05 else 'failed', 'measured': balance, 'maximum': 0.05}
+            balance = None if q_left is None or q_right is None else abs(q_left + q_right - q_generated) / scale
+            checks['generated_heat_balance_relative'] = _bounded(balance, 0.05, 'Missing end-face triangles')
             checks['heat_flux_left_W'] = q_left
             checks['heat_flux_right_W'] = q_right
             checks['generated_heat_W'] = q_generated
             checks['check_status'] = {
                 'generation_peak_temperature_error_K': 'passed' if peak_error <= 0.5 else 'failed',
                 'generation_profile_error_K': 'passed' if profile_error <= 0.5 else 'failed',
-                'generated_heat_balance_relative': 'passed' if balance <= 0.05 else 'failed',
+                'generated_heat_balance_relative': checks['generated_heat_balance_relative']['status'],
             }
             checks['raw_history'] = [{
                 'time': frame_time,
@@ -1522,8 +1573,9 @@ LIMIT_REASONS = {
     'convective_profile_error_K': 'With uniform h and insulated sides the exact profile is linear between the fixed end and the series-resistance surface temperature; half a kelvin bounds discretisation error only.',
     'generation_peak_temperature_error_K': 'Uniform generation between isothermal ends has the exact peak T0 + qL²/(8k); half a kelvin separates the right source strength from a missing or mis-scaled one.',
     'generation_profile_error_K': 'The exact profile is the parabola T0 + q/(2k)(x-xmin)(xmax-x); half a kelvin bounds discretisation error only.',
-    'support_force_balance_relative': 'The integrated pressure traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support.',
-    'support_moment_balance_relative': 'The moment of the integrated pressure traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error.',
+    'end_deflection_relative_error': 'Mean downward end displacement versus FL³/(3EI). The 25% allowance covers tetrahedral stiffness, transverse shear and clamp effects.',
+    'support_force_balance_relative': 'The integrated traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support.',
+    'support_moment_balance_relative': 'The moment of the integrated traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error.',
     'beam_displacement_relative_error': 'Euler-Bernoulli theory neglects shear and end effects in the 3D solid; 25% is a broad analytical sanity bound, not a calibrated prediction.',
     'generated_heat_balance_relative': 'At steady state, outward conductive heat through the two end faces equals volumetric generation integrated over the domain; 5% allows face-gradient recovery error.',
     'heated_slab_peak_temperature_error_K': 'For uniform generation, an insulated face and a fixed-temperature face give a peak rise qL²/(2k); 2 K separates the declared source and conductivity from a missing load while allowing coarse-mesh error.',
@@ -1597,7 +1649,7 @@ def verify(case, directory):
     for name, row in report['checks'].items():
         if isinstance(row, dict) and ('maximum' in row or 'minimum' in row):
             if name in LIMIT_REASONS:
-                row['reason'] = LIMIT_REASONS[name]
+                row.setdefault('reason', LIMIT_REASONS[name])
             else:
                 missing.append(name)
     assert not missing, f'limits without a stated reason: {", ".join(missing)} (add them to LIMIT_REASONS)'

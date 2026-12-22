@@ -41,7 +41,7 @@ function treeDigest(dir: string): string {
 }
 
 const caseIds = fs.readdirSync(publishedDir, { withFileTypes: true })
-  .filter((e) => e.isDirectory() && fs.existsSync(path.join(publishedDir, e.name, "verification.json")))
+  .filter((e) => e.isDirectory() && fs.existsSync(path.join(publishedDir, e.name, "recipe.json")))
   .map((e) => e.name)
   .sort();
 const reports = new Map(caseIds.map((id) => [id, JSON.parse(fs.readFileSync(path.join(publishedDir, id, "verification.json"), "utf8"))]));
@@ -120,6 +120,8 @@ describe("examples exporter", () => {
   it("exports VERIFICATION.md with the full table and convergence evidence", () => {
     const page = fs.readFileSync(path.join(out, "VERIFICATION.md"), "utf8");
     expect(page).toContain("| Case | Check | Status | Measured | Limit | Reason | Kratos | Mesh |");
+    expect(page).toContain("| end-loaded-fine | `end_deflection_relative_error` |");
+    expect(page).toContain("| heated-slab | `fixed_face_heat_balance_relative` |");
     expect(page).toContain("| structural | `beam_displacement_relative_error` |");
     expect(page).toContain("| eigen-coarse | `first_lateral_frequency_relative_error` |");
     expect(page).toContain("| eigen-fine | `first_lateral_frequency_relative_error` |");
@@ -310,6 +312,18 @@ describe("examples exporter", () => {
     const fixed = exportExamples({ rootDir: root, outDir: out, check: true });
     // CUSTOM.md and .git are outside the generated owned roots and do not make --check fail.
     expect(fixed.ok).toBe(true);
+  });
+
+  it("keeps benchmark payloads external and rejects stale companion records", () => {
+    const readme = fs.readFileSync(path.join(out, "README.md"), "utf8");
+    expect(readme).toContain("KKSS-Examples/raw/master/benchmarks/end-loaded.zip");
+    expect(fs.existsSync(path.join(out, "examples/end-loaded"))).toBe(false);
+    const companion = path.join(tmp, "stale-companion");
+    const dir = path.join(companion, "benchmarks/end-loaded-coarse");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, "verification.json"), "{}");
+    expect(() => exportExamples({ rootDir: root, outDir: companion })).toThrow(/record differs/);
+    expect(fs.readFileSync(path.join(dir, "verification.json"), "utf8")).toBe("{}");
   });
 
   it("refuses unsafe targets and missing output directories", () => {

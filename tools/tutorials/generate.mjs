@@ -3,6 +3,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { createHash } from 'node:crypto';
+import { benchmarkChecks, changedVerificationInputs, passedChecks } from './verificationInputs.mjs';
 import { cases } from './cases.mjs';
 import { root, python, servers } from './mcp.mjs';
 import { ensureSolverAlias } from './runtimeAlias.mjs';
@@ -499,6 +500,18 @@ try {
       // A case whose stock solver wrapper imports a module name the package
       // does not ship gets the documented one-file alias first (idempotent).
       if (c.solverAlias) await ensureSolverAlias(c.solverAlias);
+      const required = benchmarkChecks[c.verificationFamily];
+      // Freeze benchmark inputs before starting Kratos. Other tutorials may generate inputs during the run.
+      async function snapshotInputs() {
+        const inputs = {};
+        for (const name of await fs.readdir(dir)) {
+          if (!/\.(mdpa|json|py|stp|brep|svg)$/.test(name) || name.includes('preparation')) continue;
+          if (name === 'recipe.json' && !required) continue;
+          inputs[name] = createHash('sha256').update(await fs.readFile(path.join(dir, name))).digest('hex');
+        }
+        return inputs;
+      }
+      const initialInputs = required ? await snapshotInputs() : undefined;
       const driver = c.driver ?? 'MainKratos.py';
       let solverStdout = '', solverStderr = '', solveFailed = null;
       try {
@@ -514,8 +527,7 @@ try {
       if (process.env.KKSS_VERIFY_CONTROLS === '1' && ['structural', 'thermal', 'potential-flow', 'shallow-water', 'fluid', 'buoyancy-cavity', 'conjugate-channel', 'shake-table', 'rans', 'wind-tunnel', 'fsi', 'cosim', 'eigen', 'two-fluids', 'eigen-free-free'].includes(c.id)) {
         controls = [JSON.parse((await exec(python, [path.join(root, 'tools/tutorials/verify.py'), '--controls', c.id, dir], { maxBuffer: 1024 * 1024 })).stdout)];
       }
-      const inputs = {};
-      for (const name of await fs.readdir(dir)) if (/\.(mdpa|json|py|stp|brep|svg)$/.test(name) && !name.includes('preparation') && name !== 'recipe.json') inputs[name] = createHash('sha256').update(await fs.readFile(path.join(dir, name))).digest('hex');
+      const inputs = initialInputs ?? await snapshotInputs();
       const results = {};
       const outputDir = path.join(dir, 'vtk_output');
       try {
@@ -523,8 +535,17 @@ try {
           const relative = path.posix.join('vtk_output', name);
           results[relative] = createHash('sha256').update(await fs.readFile(path.join(dir, relative))).digest('hex');
         }
-      } catch { /* cases without VTK output retain their own result contract */ }
+      } catch (error) {
+        if (required) throw error;
+        // Cases without VTK output retain their own result contract.
+      }
       await fs.writeFile(path.join(dir, 'verification.json'), JSON.stringify({ ...report, ...(controls ? { controls } : {}), inputs, results }, null, 2) + '\n');
+      if (required && (await changedVerificationInputs(dir, inputs)).length) {
+        throw Error('Benchmark inputs changed during the solve. Regenerate the case.');
+      }
+      if (required && (!passedChecks(report, required) || !results[report.result] || Object.keys(results).length !== report.frames)) {
+        throw Error('Benchmark failed or lacks evidence. See verification.json for all measurements.');
+      }
       console.log(`${c.id}: ${JSON.stringify(report.checks)}`);
     } catch (e) {
       failed = true;

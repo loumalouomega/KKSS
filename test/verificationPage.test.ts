@@ -60,3 +60,23 @@ describe("verification page", () => {
     expect(rendered).toContain("Observed order **");
   });
 });
+
+describe("analytical benchmark evidence", () => {
+  const page = "<!-- verification:table:begin -->\n<!-- verification:table:end -->\n<!-- verification:convergence:begin -->\n<!-- verification:convergence:end -->";
+  const levels = ["end-loaded-coarse", "end-loaded", "end-loaded-fine"].map(id =>
+    JSON.parse(fs.readFileSync(path.join(root, "doc/public/examples/tutorials", id, "verification.json"), "utf8")));
+  it("requires three distinct, increasing resolutions and matching references", () => {
+    expect(renderPage(page, levels)).toContain("Observed order **");
+    for (const patch of [{ verificationLevel: "fine" }, { elements: levels[0].elements },
+      { checks: { ...levels[1].checks, beam_reference_mm: 2 } }]) {
+      expect(renderPage(page, [levels[0], { ...levels[1], ...patch }, levels[2]])).not.toContain("Observed order **");
+    }
+  });
+  it.each(["failed", "indeterminate"])("withholds fits for %s evidence even with three numeric values", status => {
+    const changed = structuredClone(levels);
+    changed[1].checks.support_force_balance_relative.status = status;
+    const rendered = renderPage(page, changed);
+    expect(rendered).toContain("support_force_balance_relative: " + status);
+    expect(rendered).not.toContain("Observed order **");
+  });
+});

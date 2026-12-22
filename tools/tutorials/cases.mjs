@@ -51,6 +51,22 @@ const cantileverStatic = (id, title, size) => ({
   field: 'DISPLACEMENT',
 });
 
+// A uniform transverse end traction, distinct from the pressure-loaded tutorial.
+// SI reference dimensions L × b × h = 36 × 4 × 5 mm. Measure mean end-face -Uz.
+const endLoaded = (id, size) => ({
+  ...cantileverStatic(id, `End-loaded cantilever (${size} mm mesh)`, size),
+  publicationPending: false,
+  verificationFamily: 'end-loaded-three-mesh',
+  ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [12, 1, 1] }],
+  parts: [{ name: 'Solid', volumes: ['solid-0'] }, { name: 'Support', surfaces: ['face-3'] }, { name: 'Load', surfaces: ['face-5'] }],
+  problem: { solverType: 'static', analysisType: 'linear', timeStep: 1, endTime: 1 },
+  assignments: [
+    assignment('parts', 'Solid'),
+    assignment('displacement', 'Support', { value: [0, 0, 0], constrained: true }),
+    assignment('surfaceLoad', 'Load', { modulus: 10, direction: [0, 0, -1], loadMode: 'total' }),
+  ],
+});
+
 const generatedHeatBar = (id, title, size) => ({
   id, title: id === 'thermal-generation' ? 'Uniform heat generation between fixed ends' : title, problemtype: 'convectionDiffusion',
   publicationPending: id !== 'thermal-generation',
@@ -73,7 +89,7 @@ const generatedHeatBar = (id, title, size) => ({
 
 const heatedSlab = (id, title, size) => ({
   id, title, problemtype: 'convectionDiffusion',
-  publicationPending: true,
+  publicationPending: false,
   verificationFamily: 'heated-slab-three-mesh',
   verificationLevel: id.endsWith('coarse') ? 'coarse' : id.endsWith('fine') ? 'fine' : 'base',
   source: 'cad/examples/STP/block.stp', geometry: `${id}.stp`,
@@ -91,6 +107,9 @@ const heatedSlab = (id, title, size) => ({
 });
 
 export const cases = [
+  endLoaded('end-loaded-coarse', 1.0),
+  endLoaded('end-loaded', 0.7),
+  endLoaded('end-loaded-fine', 0.45),
   cantileverStatic('structural-coarse', 'Structural cantilever (coarse mesh)', 1.6),
   cantileverStatic('structural', 'Structural cantilever (base mesh)', 0.8),
   cantileverStatic('structural-fine', 'Structural cantilever (fine mesh)', 0.4),

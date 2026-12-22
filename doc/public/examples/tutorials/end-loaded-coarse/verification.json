@@ -1,0 +1,82 @@
+{
+  "case": "end-loaded-coarse",
+  "python": "3.12.14",
+  "kratos": "10.4.3",
+  "threads": 2,
+  "nodes": 1105,
+  "elements": 3810,
+  "fields": [
+    "DISPLACEMENT",
+    "REACTION",
+    "VON_MISES_STRESS"
+  ],
+  "result": "vtk_output/Structure_0_1.vtk",
+  "frames": 1,
+  "end_time": 1,
+  "verificationFamily": "end-loaded-three-mesh",
+  "verificationLevel": "coarse",
+  "meshSize": 1,
+  "checks": {
+    "raw_history": [
+      {
+        "frame": 1,
+        "tip_down_mm": 0.0159598842972973,
+        "reaction_N": [
+          -0.0000010099999971369122,
+          2.450000006759545e-7,
+          10.0000011626
+        ],
+        "reaction_moment_Nm": [
+          5.900959010709042e-10,
+          -0.3599999973895623,
+          -4.210151026456794e-9
+        ]
+      }
+    ],
+    "tip_down_mm": 0.0159598842972973,
+    "beam_reference_mm": 0.017773714285714278,
+    "applied_force_N": 10,
+    "applied_moment_Nm": 0.36,
+    "end_deflection_relative_error": {
+      "status": "passed",
+      "measured": 0.10205126285139261,
+      "maximum": 0.25,
+      "reason": "Mean downward end displacement versus FL³/(3EI). The 25% allowance covers tetrahedral stiffness, transverse shear and clamp effects."
+    },
+    "support_force_balance_relative": {
+      "status": "passed",
+      "measured": 1.5594113489317627e-7,
+      "maximum": 0.05,
+      "reason": "The integrated traction and the summed support reactions must balance; 5% allows finite-element reaction recovery error while detecting a missing or misdirected load/support."
+    },
+    "support_moment_balance_relative": {
+      "status": "passed",
+      "measured": 1.3857734452925436e-8,
+      "maximum": 0.08,
+      "reason": "The moment of the integrated traction about the support centroid must balance the support reaction moment; 8% allows coarse surface and nodal integration error."
+    }
+  },
+  "results": {
+    "vtk_output/Structure_0_1.vtk": "ba929cc06e97797e6dc290d371ef2ba0ad69e309d2f65661bca1e33a50bf5e2c"
+  },
+  "files": {
+    "end-loaded-coarse.stp": "b28fd918992b03d8cb905e178633d082e6e97738bcc8ceb32c7f910d61ab6ce8",
+    "end-loaded-coarse.stp.edits.json": "5dfbcd12ed7e10dce6e4b5f696b71754add3d2db8af5f05bc95d17e6dd28891f",
+    "end-loaded-coarse.stp.mesh.json": "67cb6c2a367885ed62cc0d75a40cc6a12a378144f64c8e539f75e859f839ca66",
+    "end-loaded-coarse.stp.parts.json": "b0dee83258e14b32818e374401089db10a2757b051053c86acd152a1f0da9d75",
+    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
+    "MainKratos.py": "db3b8edd36d2a4ae6aef6aebcb0db05b081cdda44199f6b5a9a557d919d06ef0",
+    "mesh_case.mdpa": "fe9ad876b175fa80d4497d00bbe5e0f3de9027df7b0c26443909373c4d3e9ea6",
+    "mesh.kratoscase.json": "82e68ab512defc5889cf001fde41c95355f9b0839bd737f3b2fac222038358e9",
+    "mesh.mdpa": "2d0ba2f26dd34c2a8fac24d1f553ff46c199f4a1d841ff067181d913e340aa9f",
+    "ProjectParameters.json": "6046477e682cd4fbf2b3405245b7deea4b84ed402bd232bcc577d18efe60df96",
+    "recipe.json": "ede8006913b8dd727d075180ce297417d41ecd218c3f5b704b470a9b5658ad2b",
+    "StructuralMaterials.json": "cbc3beb1b9f1beafd4159c741c060a88a94f8e2eedb8f693c982c6f37968804f"
+  },
+  "source": "cad/examples/STP/block.stp",
+  "revisions": {
+    "cad": "847107cb11af05442a5936196c64129ec4fe31a6",
+    "mesh": "7ace221f2eb213458b188be14ea9aa8130f17c94"
+  }
+}

@@ -227,11 +227,9 @@ For current solver coverage, see the [problemtype chooser](./guide/choosing-a-pr
 
 ### First simulation milestone
 
-The [verification table](./guide/verification.md) already demonstrates three-mesh convergence for cantilever eigenmodes (`eigen-coarse`, `eigen`, `eigen-fine`). The tutorial pipeline now has coarse/base/fine static-cantilever and insulated heated-slab recipes plus force/moment, signed-flux and stale-input checks. Their solver records are **not yet published**, so the verification page explicitly withholds their convergence results. Next, run and review all six cases against the pinned Kratos runtime; do not treat recipe generation or synthetic verifier tests as solver evidence. Declare units, sampling locations, signs and tolerances **before** solving.
+The [verification table](./guide/verification.md) now records three-mesh studies for cantilever eigenmodes, an end-loaded cantilever and an insulated heated slab. All six static and thermal runs passed the declared checks on Kratos 10.4.3. The pressure-loaded structural tutorial remains a separate problem. The heated slab’s low observed order warrants caution when interpreting extrapolated values.
 
-- **Cantilever (mechanics).** Apply a distributed end traction with resultant F to a slender elastic beam of length L and bending stiffness EI. Check the reaction magnitude against F, the fixed-end moment against FL and tip displacement against FL³/(3EI). Record how shear and clamping affect the solid model. Change Young’s modulus and verify KKSS flags the old displacement reference as stale.
-- **Heated slab (heat).** Use thickness L, conductivity k and uniform volumetric heating q, with one face insulated and the other at a fixed temperature. Check peak temperature rise against qL²/(2k) and outward heat flux against qL at the fixed-temperature face. Reverse the reporting normal and confirm the signed flux reverses.
-- **Acceptance.** Keep the full raw history and failed checks. A changed input must invalidate the affected reference, and a missing reaction or flux must report **indeterminate**.
+The next step is independent reproduction on a second machine using the downloadable cases, with comparison of the recorded reactions, moments, signed fluxes and analytical errors.
 
 ### What to test next
 

@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: 'Space-separated case ids (default: the five single-physics cases)'
+        description: 'Space-separated case ids (default: five single-physics cases and six analytical benchmarks)'
         required: false
-        default: structural fluid thermal potential-flow shallow-water
+        default: structural fluid thermal potential-flow shallow-water end-loaded-coarse end-loaded end-loaded-fine heated-slab-coarse heated-slab heated-slab-fine
   schedule:
     - cron: '17 4 * * 1'
 
@@ -53,7 +53,7 @@ jobs:
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
           KKSS_VERIFY_CONTROLS: '1'
-          CASES: ${{ inputs.cases || 'structural fluid thermal potential-flow shallow-water' }}
+          CASES: ${{ inputs.cases || 'structural fluid thermal potential-flow shallow-water end-loaded-coarse end-loaded end-loaded-fine heated-slab-coarse heated-slab heated-slab-fine' }}
         run: node tools/tutorials/generate.mjs $CASES
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
