@@ -685,7 +685,7 @@ async function sessionTutorialPicker() {
     await menu(app, "Download a tutorial…");
     const page = await appWindow(app, "/renderer/picker/", deadline);
     await page.getByText("Structural cantilever", {exact: true}).first().waitFor();
-    await shoot(page, "tutorial-picker.png");
+    await shoot(page, "examples-picker.png");
     await page.locator("#picker-input").fill("NACA 0012");
     await page.getByText("Transonic NACA 0012", { exact: true }).waitFor();
     await page.getByText("Structural cantilever", {exact: true}).first().waitFor({ state: "detached" });

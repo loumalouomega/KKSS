@@ -208,7 +208,7 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 
 Choose **Help ▸ Examples ▸ Download a tutorial…**. Search by title or physics family. Browsing is offline. The named cases below the separator still use bundled archives.
 
-![Searchable tutorial picker showing case sizes and physics families](/screenshots/tutorial-picker.png)
+![Searchable tutorial picker showing case sizes and physics families](/screenshots/examples-picker.png)
 
 1. Select **Structural cantilever**, choose a parent folder and confirm the download from GitHub. KKSS creates a new `structural` folder. Choose a different parent if that folder already exists.
 2. Review the saved results. Choose **Done** to inspect the files first, or **Open mesh**. Downloading never starts a solver. For projects with a local JavaScript problemtype, review `.kratos/problemtypes/example.js` before agreeing to set the project root and open the mesh.
