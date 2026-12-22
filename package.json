@@ -117,6 +117,13 @@
     "tar": "^8.1.5",
     "temp": {
       "rimraf": "^6.1.4"
+    },
+    "plist": "^5.0.1",
+    "app-builder-lib": {
+      "semver": "$semver"
+    },
+    "electron-updater": {
+      "semver": "$semver"
     }
   },
   "allowScripts": {
