@@ -59,7 +59,14 @@ export function limitText(check) {
 export function checkRows(checks = {}) {
   return Object.entries(checks).map(([name, value]) => {
     if (value && typeof value === 'object' && 'measured' in value) {
-      return { name, measured: number(value.measured), limit: limitText(value) };
+      const direction = 'maximum' in value ? value.measured <= value.maximum : value.measured >= value.minimum;
+      return {
+        name,
+        measured: value.measured == null ? 'unavailable' : number(value.measured),
+        limit: limitText(value),
+        status: value.status ?? (value.measured == null ? 'indeterminate' : direction ? 'passed' : 'failed'),
+        reason: value.reason ?? '',
+      };
     }
     if (value && typeof value === 'object') return null;
     return { name, measured: number(value), limit: '' };

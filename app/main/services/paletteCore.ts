@@ -238,5 +238,6 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Troubleshooting", path: "guide/troubleshooting.html" },
   { title: "Remote Sessions (SSH)", path: "guide/remote-sessions.html" },
   { title: "Architecture & Building", path: "guide/development.html" },
+  { title: "Roadmap", path: "roadmap.html" },
   { title: "Web Deployment (Docker)", path: "guide/web-deployment.html" },
 ];

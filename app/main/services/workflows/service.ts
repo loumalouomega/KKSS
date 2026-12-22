@@ -65,6 +65,8 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
+import { studyPreflight } from './preflightMesh';
+import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
@@ -1693,6 +1695,37 @@ export class WorkflowService {
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId: source.id, tasks: built.tasks, summary, studies: [continued] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: continued.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, restartedFrom: built.restartedFrom };
+  }
+  /** Derived retry: a NEW study over the source's mesh whose case settings carry the diagnosis' reviewed diff; previewed only, the original run and study are untouched. */
+  private async previewDerivedRetry(studyId: string, runId: string, changes?: { path: string; to: unknown }[]): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const run = source.runs.find(r => r.id === runId);
+    if (!run) throw new Error('Pick one of this study\'s runs to retry.');
+    const diagnosis = diagnoseRun(run);
+    const edits = (changes ?? diagnosis.retry.changes.map(c => ({ path: c.path, to: c.to })));
+    if (!edits.length) throw new Error(`No settings change is proposed for this run (${diagnosis.cause}); nothing to derive.`);
+    const settings = structuredClone(source.caseSettings) as Record<string, any>;
+    const diff: string[] = [];
+    for (const edit of edits) {
+      const keys = edit.path.split('.');
+      if (keys.some(k => ['__proto__', 'constructor', 'prototype'].includes(k))) throw new Error(`Unsafe setting path "${edit.path}".`);
+      let node: any = settings;
+      for (const k of keys.slice(0, -1)) { node = node?.[k]; }
+      const last = keys[keys.length - 1];
+      if (!node || typeof node !== 'object' || !(last in node)) throw new Error(`The study has no setting "${edit.path}" to change.`);
+      diff.push(`${edit.path}: ${JSON.stringify(node[last])} → ${JSON.stringify(edit.to)}`);
+      node[last] = edit.to;
+    }
+    const derived = duplicateStudy(source, `${source.name} retry`, true, settings);
+    const built = await this.buildQueueTasks(store, derived, true, derived.caseSettings);
+    const previewId = randomUUID();
+    const summary = [`Derived retry of run ${run.id.slice(0, 8)} (${diagnosis.cause}) into a new study "${derived.name}"; the original run and study are unchanged.`, ...diff,
+      `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision: studyInputFingerprint(source), studyId: source.id, tasks: built.tasks, summary, studies: [derived] });
+    while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
+    return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, diagnosis: { cause: diagnosis.cause, summary: diagnosis.summary } };
   }
   /**
    * Adaptive-refinement loop (roadmap item: adaptive-refinement study): the
@@ -3999,6 +4032,14 @@ export class WorkflowService {
         const { review } = await this.buildRunReview(study.id, runId);
         return { studyId: review.studyId, runId: review.run.id, summary: summarizeRunReview(review) };
       }),
+      tool('run_diagnose', 'Read-only: explain why a terminal run stopped from its recorded receipt and convergence monitor — cancelled, stopped by a guard, diverged (with the last accepted step and first failed step), stagnated, failed without a monitor or uncertain — never from the exit code alone. Lists available restart labels and proposes a retry as a visible settings diff (smaller time step, more iterations, line search) or a continue-from-restart; it only proposes: nothing is written or enqueued and the original run is untouched.', { studyId: str, runId: str }, ['studyId', 'runId'], async args => {
+        const { review } = await this.buildRunReview(text(args, 'studyId'), text(args, 'runId'));
+        const store = this.store(), project = await store.read();
+        const run = project?.studies.find(st => st.id === review.studyId)?.runs.find(r => r.id === review.run.id);
+        if (!run) throw new Error('Run not found.');
+        return diagnoseRun(run, listRestartLabels(path.resolve(store.root, run.directory, 'solve')));
+      }),
+      tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined)),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
       tool('run_quantity_table', 'Evaluate one of a study\'s saved monitors once per run (mesh case_run_quantity) and return one Markdown row per run: state, last-frame time, the monitor values, the case settings that differ between runs as columns, and the reason where a run could not be evaluated (missing stays missing, never zero). Read-only: no file is written. monitorId is required only when the study has several saved monitors.', { studyId: str, monitorId: str }, ['studyId'], args => this.runQuantityTable(text(args, 'studyId'), typeof args.monitorId === 'string' && args.monitorId.trim() ? args.monitorId.trim() : undefined)),
       tool('runs_list', 'List every run the app knows about in one place: guided-queue runs (with their study) and mesh-tracked runs (RunManager), newest active first, deduped by execution-receipt request id when both owners know the same run. Read-only; cancelling or reviewing a row stays with its owner\'s tools and panels.', {}, [], async () => ({ runs: (await this.deps.mergedRuns?.()) ?? [] })),
@@ -4298,6 +4339,12 @@ export class WorkflowService {
           }
           return { start: await valueAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
+      tool('study_preflight', 'Read-only pre-solve sanity check of a study\'s recorded case settings against its attached MDPA mesh: blocking findings for a region missing from the mesh or empty, a missing or non-positive material, a floating or under-constrained body and a reversed pressure face; advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, non-MDPA or unreadable mesh, mesh too large) is listed as incomplete and the status is never ready. It never solves, writes or changes the study.', { studyId: str }, ['studyId'], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project studies.');
+        const study = this.study(project, text(args, 'studyId'));
+        return studyPreflight(store.root, study);
+      }),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');

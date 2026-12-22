@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { cases } from './cases.mjs';
 import { root, python } from './mcp.mjs';
+import { changedVerificationInputs } from './verificationInputs.mjs';
 
 const args = process.argv.slice(2);
 // Published text names no machine: the repository is relative to its root, the
@@ -31,6 +32,15 @@ for (const c of cases.filter(c => !only.size || only.has(c.id))) {
     try { await fs.access(path.join(candidate, c.id, 'verification.json')); source = path.join(candidate, c.id); } catch { /* another generation */ }
   }
   if (!source) throw Error(`Missing verified case: ${c.id}`);
+  const priorPath = path.join(source, 'verification.json');
+  const prior = JSON.parse(await fs.readFile(priorPath, 'utf8'));
+  const staleInputs = [
+    ...await changedVerificationInputs(source, prior.inputs ?? {}),
+    ...await changedVerificationInputs(source, prior.results ?? {}),
+  ];
+  if (staleInputs.length) {
+    throw Error(`${c.id}: verification evidence is stale; input or raw-result revisions changed since the solve: ${staleInputs.join(', ')}`);
+  }
   const verified = await exec(python, [path.join(root, 'tools/tutorials/verify.py'), c.id, source], { encoding: 'utf8' });
   const verification = JSON.parse(verified.stdout);
   const dest = path.join(output, c.id);

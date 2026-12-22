@@ -19,5 +19,44 @@ describe("verification page", () => {
     expect(reports.length).toBeGreaterThan(5);
     expect(table).toContain("structural");
     expect(table).toContain("≤ 0.25");
+    expect(table).toContain("| Status |");
+    expect(table).toContain("passed");
+  });
+  it("keeps unavailable evidence indeterminate and does not invent a three-level fit", () => {
+    const report = {
+      case: "cantilever-coarse",
+      checks: {
+        reaction_balance: { status: "indeterminate", measured: null, maximum: 0.05, reason: "REACTION was not written" },
+      },
+    };
+    const table = renderTable([report]);
+    expect(table).toContain("indeterminate");
+    expect(table).toContain("REACTION was not written");
+    const convergence = renderPage(
+      "<!-- verification:table:begin -->\n<!-- verification:table:end -->\n<!-- verification:convergence:begin -->\n<!-- verification:convergence:end -->",
+      [report],
+    );
+    expect(convergence).toContain("**Not assessed:** all three solver-verified coarse/base/fine records are required.");
+    expect(convergence).not.toContain("Observed order **");
+  });
+  it("reports all three solver-recorded levels and computes Richardson only from monotone data", () => {
+    const make = (level: "coarse" | "base" | "fine", elements: number, value: number) => ({
+      case: `beam-${level}`, verificationFamily: "cantilever-three-mesh", verificationLevel: level,
+      nodes: elements + 1, elements,
+      checks: {
+        max_abs_z_displacement_mm: value,
+        beam_reference_mm: 1,
+        support_force_balance_relative: { status: "passed", measured: 0.01, maximum: 0.05 },
+        support_moment_balance_relative: { status: "passed", measured: 0.02, maximum: 0.08 },
+      },
+    });
+    const rendered = renderPage(
+      "<!-- verification:table:begin -->\n<!-- verification:table:end -->\n<!-- verification:convergence:begin -->\n<!-- verification:convergence:end -->",
+      [make("coarse", 64, 0.7), make("base", 512, 0.9), make("fine", 4096, 0.975)],
+    );
+    expect(rendered).toContain("### Three-mesh structural cantilever");
+    expect(rendered).toContain("coarse");
+    expect(rendered).toContain("support_force_balance_relative: passed");
+    expect(rendered).toContain("Observed order **");
   });
 });

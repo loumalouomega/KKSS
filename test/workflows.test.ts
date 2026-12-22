@@ -261,6 +261,20 @@ describe('continue a stopped run from its restart files', () => {
       .rejects.toThrow(/only a run that has ended/);
   });
 
+  it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {
+    const root = await temp();
+    const { invoke, study, runId, service } = await continueProject(root, { labels: [], runState: 'failed' });
+    await service.store().update(p => { p.studies.find(x => x.id === study.id)!.caseSettings = { version: 1, problemtypeId: 'structural', values: { problem: { timeStep: 0.125 } }, assignments: [], materials: [] }; });
+    await expect(invoke('queue_derived_retry_preview', { studyId: study.id, runId })).rejects.toThrow(/No settings change is proposed/);
+    await expect(invoke('queue_derived_retry_preview', { studyId: study.id, runId, changes: [{ path: 'values.problem.nope', to: 1 }] })).rejects.toThrow(/no setting/);
+    await expect(invoke('queue_derived_retry_preview', { studyId: study.id, runId, changes: [{ path: '__proto__.x', to: 1 }] })).rejects.toThrow(/Unsafe/);
+    const before = JSON.stringify((await service.store().read())!.studies);
+    const preview = await invoke('queue_derived_retry_preview', { studyId: study.id, runId, changes: [{ path: 'values.problem.timeStep', to: 0.0625 }] }) as { summary: string[]; studyId: string };
+    expect(preview.summary.join('\n')).toMatch(/values\.problem\.timeStep: [0-9.]+ → 0\.0625/);
+    expect(JSON.stringify((await service.store().read())!.studies)).toBe(before); // preview persists nothing
+    expect(preview.studyId).not.toBe(study.id);
+  });
+
   it('previews a continued plan whose case starts from the frozen restart and enqueues it as a new study', async () => {
     const root = await temp();
     const { invoke, study, runId, service } = await continueProject(root);
