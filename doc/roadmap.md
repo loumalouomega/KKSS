@@ -201,7 +201,7 @@ Stream bounded, downsampled residual norms and saved monitor-probe points from a
 
 **Plan sweep** and **Plan geometry sweep** already combine several parameters as a grid or paired lists. Setting sweeps can also use Latin Hypercube or Sobol samples with a seed. The 50-row limit, a disk estimate and comparison tables also ship. What is left is the interface: users still type the parameters as a JSON object.
 
-Replace the JSON box with a table. Users pick each parameter by name, see every row before any study is created, and switch single rows off. Add a run-time estimate once [How long will this run take](#how-long-will-this-run-take) exists. Effort: **M**.
+Replace the JSON box with a table. Users pick each parameter by name, see every row before any study is created, and switch single rows off. Show the plan preview’s run-time estimate beside each row. Effort: **M**.
 
 - **First test.** Configure a 2×3 thickness × load sweep on the cantilever case, disable one row, enqueue the remaining five, and confirm only five variant directories are created and comparison tables keep any failed row’s output as `null`.
 - **Failure case.** A row that is switched off is recorded as skipped by the user, not as failed or missing. The existing refusal above 50 rows also counts the rows before any are switched off.
@@ -617,7 +617,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Pre-solve check](#widen-the-pre-solve-check) + [checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it).** The first version can score the pre-solve check alone; scoring the checks on results needs both.
-- **[How long will this run take](#how-long-will-this-run-take) → [study matrix](#interactive-parametric-study-matrix-sweeps-and-design-tables) run-time estimate.** The table itself can ship first.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
