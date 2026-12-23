@@ -2,7 +2,7 @@ import { validateRefinement, type Refinement } from './refinement';
 import { discoverOutputs, resultCompanions } from '../../../../mesh/src/problemtype/outputDiscovery';
 import { listRestartLabels } from '../../../../mesh/src/problemtype/restartFile';
 import { supportsRestart } from '../../../../mesh/src/problemtype/restart';
-import { availableParallelism } from 'node:os';
+import { availableParallelism, homedir } from 'node:os';
 import * as fs from 'node:fs/promises';
 import * as fsSync from 'node:fs';
 import { constants as fsConstants } from 'node:fs';
@@ -3957,7 +3957,7 @@ export class WorkflowService {
       if (run.sourceRevision !== study.source.revision) throw new Error(`Refused: ${path.basename(study.source.path)} (source) changed since this run.`);
       runs.push({ run, source: study.source, review, html: reviewHtml(review) });
     }
-    const bundle = await buildBundle(this.store().root, os.homedir(), runs);
+    const bundle = await buildBundle(this.store().root, homedir(), runs);
     if (args.apply !== true) return { written: false, outputPath: out, files: bundle.files, note: 'Preview. Call again with apply: true to write it.' };
     if (fsSync.existsSync(out)) throw new Error('The output file already exists.');
     await writeFileAtomic(out, bundle.zip);

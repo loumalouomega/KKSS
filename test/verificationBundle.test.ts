@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { buildBundle } from "../app/main/services/workflows/verificationBundle";
-import { readZip } from "../app/main/services/workflows/projectArchive";
+import { unzipSync } from "fflate";
 import type { Run } from "../app/main/services/workflows/contracts";
 
 const sha = (t: string) => createHash("sha256").update(t).digest("hex");
@@ -22,7 +22,7 @@ describe("verification bundle", () => {
   it("packs report, inputs and results with matching checksums and no local paths", async () => {
     const { root, input } = await project();
     const { zip, files } = await buildBundle(root, os.homedir(), input);
-    const members = [...readZip(zip).members].map(([name, data]) => ({ name, data }));
+    const members = Object.entries(unzipSync(zip)).map(([name, data]) => ({ name, data }));
     const names = members.map(m => m.name);
     expect(names).toEqual(expect.arrayContaining(["run-abcd1234/source/a.step", "run-abcd1234/result/out.vtk", "run-abcd1234/report.html", "manifest.json"]));
     expect(names.some(n => n.includes("notes"))).toBe(false);
