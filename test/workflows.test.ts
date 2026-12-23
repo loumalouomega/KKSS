@@ -289,6 +289,8 @@ describe('continue a stopped run from its restart files', () => {
     const before = JSON.stringify((await service.store().read())!.studies);
     const preview = await invoke('queue_doubled_loads_preview', { studyId: study.id }) as { summary: string[]; studyId: string; previewId: string };
     expect(preview.summary).toContain('surfacePressure on Load: value 10 → 20');
+    // The pre-solve check runs on every preview, not only Plan run.
+    expect(preview.summary[0]).toBe("Checked on the base study's settings, not on each row:");
     expect(preview.studyId).not.toBe(study.id);
     expect(JSON.stringify((await service.store().read())!.studies)).toBe(before);
     await invoke('queue_enqueue', { previewId: preview.previewId });

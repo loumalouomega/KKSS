@@ -70,7 +70,7 @@ import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
-import { elementCount, planAdvice } from './planAdvice';
+import { elementCount, planAdvice, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
@@ -1585,6 +1585,12 @@ export class WorkflowService {
       current.meshing = JSON.parse(JSON.stringify(preview.meshing)) as Json;
       return { applied: true, rows: preview.rows, parametersRevision: parametersFingerprint(proposed) };
     });
+  }
+  /** Adds the pre-solve check to a preview built over a study's own settings. */
+  private async advised(studyId: string, preview: Promise<Record<string, unknown>>): Promise<Record<string, unknown>> {
+    const [result, project] = await Promise.all([preview, this.store().read()]);
+    const study = project?.studies.find(s => s.id === studyId);
+    return study ? withPreflight(this.store().root, study, Promise.resolve(result)) : result;
   }
   private async previewQueuePlan(studyId: string, reuseMesh: boolean, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
@@ -4134,8 +4140,8 @@ export class WorkflowService {
         if (!run) throw new Error('Run not found.');
         return diagnoseRun(run, listRestartLabels(path.resolve(store.root, run.directory, 'solve')));
       }),
-      tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined)),
-      tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.previewDoubledLoads(text(args, 'studyId'))),
+      tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.advised(text(args, 'studyId'), this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined))),
+      tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
       tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_check', 'Read-only check of a succeeded static structural run: the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
@@ -4185,7 +4191,7 @@ export class WorkflowService {
             const from = object(args.continueFrom) ? args.continueFrom as { runId?: unknown; label?: unknown } : undefined;
             if (!from || typeof from.runId !== 'string') throw new Error('continueFrom needs the source run id.');
             if (from.label !== undefined && !Number.isInteger(from.label)) throw new Error('continueFrom label must be an integer.');
-            return this.previewContinueQueue(text(args, 'studyId'), { runId: from.runId, ...(typeof from.label === 'number' ? { label: from.label } : {}) }, policy, guardSpec);
+            return this.advised(text(args, 'studyId'), this.previewContinueQueue(text(args, 'studyId'), { runId: from.runId, ...(typeof from.label === 'number' ? { label: from.label } : {}) }, policy, guardSpec));
           }
           if (args.staleOnly === true) {
             const store = this.store(), project = await store.read();
@@ -4206,7 +4212,7 @@ export class WorkflowService {
         { studyId: str, reuseMesh: { type: 'boolean' }, warmStart: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, rows: { type: 'array', minItems: 1, maxItems: 50, items: { type: 'object', properties: { name: str, settings: { type: 'object' } }, required: ['name', 'settings'], additionalProperties: false } } }, ['studyId', 'reuseMesh', 'rows'], args => {
           if (typeof args.reuseMesh !== 'boolean' || !Array.isArray(args.rows) || args.rows.some(row => !object(row) || typeof row.name !== 'string' || !object(row.settings))) throw new Error('Choose mesh reuse and provide explicit variant rows.');
           if (args.warmStart !== undefined && typeof args.warmStart !== 'boolean') throw new Error('warmStart must be a boolean.');
-          return this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), args.warmStart === true);
+          return this.advised(text(args, 'studyId'), this.previewVariantQueue(text(args, 'studyId'), args.reuseMesh, args.rows as { name: string; settings: Json }[], undefined, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), args.warmStart === true));
         }),
       tool('queue_parameter_sweep_preview', 'Expand case setting dotted paths — or study parameter names, which apply to all of the parameter\'s targets — into a concrete paused-queue plan of up to 50 rows. Either give discrete values — parameterPath + values (one parameter) or parameters: [{path, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists) — or give sampling: "latinHypercube" | "sobol", count (1–50), optional integer seed, and parameters: [{path, min, max}] (up to 10). The expansion is shown here, before anything is persisted. This preview writes nothing and starts no runs. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires. With warmStart true (mesh reuse on a restart-capable problemtype only), every row saves restart files and each row after the first loads the previous row latest restart at generation time, chained through queue dependency edges; a failed predecessor holds the chain.',
         { studyId: str, reuseMesh: { type: 'boolean' }, warmStart: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema, parameterPath: str, values: { type: 'array', minItems: 1, maxItems: 50, items: {} },
@@ -4234,9 +4240,9 @@ export class WorkflowService {
               if (entry.values !== undefined) throw new Error('Sampled parameters take min and max, not values.');
               return { name: entry.path, min: entry.min, max: entry.max };
             });
-            return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, [], 'grid', {
+            return this.advised(text(args, 'studyId'), this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, [], 'grid', {
               parameters: bounds, sampling, count: args.count, ...(typeof args.seed === 'number' ? { seed: args.seed } : {}),
-            }, policy, guardSpec, warmStart);
+            }, policy, guardSpec, warmStart));
           }
           if (args.count !== undefined || args.seed !== undefined) throw new Error('count and seed are only used with sampling ("latinHypercube" or "sobol").');
           if (args.parameters !== undefined && (args.parameterPath !== undefined || args.values !== undefined)) throw new Error('Give either parameters or parameterPath + values, not both.');
@@ -4246,7 +4252,7 @@ export class WorkflowService {
                 return { name: entry.path, values: entry.values as Json[] };
               }) : (() => { throw new Error('parameters must be a list.'); })())
             : (typeof args.parameterPath === 'string' && Array.isArray(args.values) ? [{ name: args.parameterPath, values: args.values as Json[] }] : (() => { throw new Error('Provide parameters, or parameterPath and values.'); })());
-          return this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode), undefined, policy, guardSpec, warmStart);
+          return this.advised(text(args, 'studyId'), this.previewParameterQueue(text(args, 'studyId'), args.reuseMesh, parameters, parseSweepMode(args.mode), undefined, policy, guardSpec, warmStart));
         }),
       tool('queue_geometry_sweep_preview', 'Preview a 1–50 row geometry sweep over CAD document variables the model already defines. Give either variable + values (one variable), or variables: [{name, values}] (up to 4) with mode "grid" (all combinations, the default) or "paired" (equal-length lists). Each row copies the model into its own run directory, sets the variables on the copy, then meshes, generates and solves. Writes nothing and starts nothing; your own files are never edited. A row that loses a region the case references is stopped before its solve (matched by name only). With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires (wallClockSeconds, divergence over the versioned convergence stream, plateau over saved monitors); a guard that cannot be evaluated never fires.',
         { studyId: str, variable: str, values: { type: 'array', minItems: 1, maxItems: GEOMETRY_ROW_CAP, items: {} },
@@ -4256,7 +4262,7 @@ export class WorkflowService {
           const variables = args.variables !== undefined
             ? (Array.isArray(args.variables) ? args.variables.map(entry => { if (!object(entry)) throw new Error('Each variable needs a name and values.'); return { name: entry.name, values: entry.values }; }) : (() => { throw new Error('variables must be a list.'); })())
             : [{ name: args.variable, values: args.values }];
-          return this.previewGeometrySweep(text(args, 'studyId'), variables, parseSweepMode(args.mode), onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
+          return this.advised(text(args, 'studyId'), this.previewGeometrySweep(text(args, 'studyId'), variables, parseSweepMode(args.mode), onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards)));
         }),
       tool('queue_retry_variant_preview', 'Preview one fresh retry row for a failed or cancelled variant. Keeps it in the same comparison group and never overwrites the previous run. With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged. With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires; a guard that cannot be evaluated never fires.',
         { studyId: str, reuseMesh: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema }, ['studyId', 'reuseMesh'], async args => {
@@ -4270,7 +4276,7 @@ export class WorkflowService {
           if (!retryable) throw new Error('Only failed, cancelled or blocked variant rows can be retried.');
           const parentId = source.parentId ?? source.id;
           const retryNumber = project.studies.filter(study => study.parentId === parentId && study.name.startsWith(`${source.name} retry`)).length + 1;
-          return this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards));
+          return this.advised(source.id, this.previewVariantQueue(source.id, args.reuseMesh, [{ name: `${source.name} retry ${retryNumber}`, settings: source.caseSettings }], parentId, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards)));
         }),
       tool('queue_adaptive_preview', 'Preview an adaptive-refinement loop of 1–10 solve cycles without writing or launching anything. Cycle 1 is the study\'s ordinary plan (reuseMesh chooses); each later cycle is a fresh study whose MDPA mesh is produced by an adapt task running mesh_adapt (mode "error" or "hessian") on the predecessor solve\'s result artifact with variable, hMin, hMax and optional targetElements/maxElements. The chain uses queue dependencies, so a failed or uncertain cycle blocks the next; an adaptation over maxElements or one that lost a case-referenced region (matched by name only) stops the loop before the next solve. With stopQuantity {field, kind, component, region?, reduction, unit, time?|timeStep?} plus exactly one of tolerance (absolute) or relativeTolerance, each adapt task first evaluates that scalar on the predecessor result and compares it with the previous cycle\'s value: within tolerance the loop stops there with the reason recorded on the adapt task (first comparison at cycle 3). Enqueue with queue_enqueue as usual.', { studyId: str, reuseMesh: { type: 'boolean' }, cycles: { type: 'integer', minimum: 1, maximum: 10 }, variable: str, mode: { enum: ['error', 'hessian'] }, hMin: { type: 'number' }, hMax: { type: 'number' }, targetElements: { type: 'integer', minimum: 1 }, maxElements: { type: 'integer', minimum: 1 },
         stopQuantity: { type: 'object', properties: { field: str, kind: { enum: ['Nodal', 'Elemental', 'Conditional'] }, component: { enum: ['scalar', 'x', 'y', 'z', 'magnitude'] }, region: str, reduction: str, unit: str, time: { type: 'number' }, timeStep: { type: 'integer', minimum: 0 } }, required: ['field', 'kind', 'component', 'reduction', 'unit'], additionalProperties: false },
@@ -4292,13 +4298,13 @@ export class WorkflowService {
             ...(args.relativeTolerance !== undefined ? { relativeTolerance: Number(args.relativeTolerance) } : {}),
           };
         }
-        return this.previewAdaptiveQueue(text(args, 'studyId'), args.reuseMesh, Number(args.cycles), {
+        return this.advised(text(args, 'studyId'), this.previewAdaptiveQueue(text(args, 'studyId'), args.reuseMesh, Number(args.cycles), {
           variable: args.variable,
           ...(args.mode !== undefined ? { mode: args.mode as 'error' | 'hessian' } : {}),
           hMin: args.hMin, hMax: args.hMax,
           ...(args.targetElements !== undefined ? { targetElements: Number(args.targetElements) } : {}),
           ...(args.maxElements !== undefined ? { maxElements: Number(args.maxElements) } : {}),
-        }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), stop);
+        }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), stop));
       }),
       tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
         { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),

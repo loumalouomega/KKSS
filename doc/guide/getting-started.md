@@ -1074,7 +1074,7 @@ Ask the assistant to check the checks: `app__study_check_the_checks` plants one 
 
 **Plan run** also estimates the solve time from earlier successful runs in the project that were solved locally on this computer with the same problemtype, analysis type and thread count. Time per step is fitted against the mesh element count, and the preview shows a range. With fewer than three comparable runs it says **not enough runs** instead of guessing. Runs solved remotely, under MPI, from restart files or on another computer are not counted.
 
-**Plan run** (and `app__queue_plan_preview`) runs it too and lists its findings above the tasks; when a finding is blocking, Home's confirmation reads **Run anyway** and says why. It checks the mesh attached now, even when the plan will regenerate it, and sweeps are not checked.
+**Plan run** (and `app__queue_plan_preview`) runs it too and lists its findings above the tasks; when a finding is blocking, Home's confirmation reads **Run anyway** and says why. It checks the mesh attached now, even when the plan will regenerate it. Sweeps, retries, continued and adaptive plans run it once on the base study, not on each row.
 
 ### Why did the solve stop?
 

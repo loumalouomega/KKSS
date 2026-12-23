@@ -26,6 +26,18 @@ async function preflightFor(root: string, study: Study, caseState: Json): Promis
   } catch { return undefined; }
 }
 
+/** The same check for the other plan previews, run once on the base study's settings. */
+export async function withPreflight<T extends Record<string, unknown>>(root: string, study: Study, preview: Promise<T>): Promise<T & { preflight?: PlanPreflight }> {
+  const result = await preview;
+  if (result.preflight || study.caseSettings === null) return result;
+  const preflight = await preflightFor(root, study, study.caseSettings);
+  if (!preflight) return result;
+  // The stored preview shares this array, so the persisted plan keeps the lines.
+  const lines = preflightLines(preflight);
+  if (lines.length && Array.isArray(result.summary)) (result.summary as string[]).unshift("Checked on the base study's settings, not on each row:", ...lines);
+  return { ...result, preflight };
+}
+
 export async function planAdvice(root: string, runs: readonly Run[], study: Study, caseState: Json, threads: unknown, reuseMesh: boolean): Promise<{ preflight?: PlanPreflight; runtimeEstimate: RunTimeEstimate; before: string[]; after: string }> {
   const preflight = await preflightFor(root, study, caseState);
   const attached = study.mesh ? await elementCount(root, study.mesh) : undefined;

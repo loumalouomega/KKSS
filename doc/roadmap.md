@@ -180,9 +180,9 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  
 ### Widen the pre-solve check
 
-**Plan run** already shows the check's findings, and a blocking one needs **Run anyway**. Sweeps, continued runs and adaptive plans are not checked, and the check does not look for a missing convergence monitor, a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest. Effort: **S–M**.
+Every plan preview runs the check, once on the base study’s settings. It does not check each row of a sweep, and does not look for a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest. Effort: **S–M**.
 
-- **First test.** A sweep over a case with no support shows the same blocking finding once, before the rows are listed.
+- **First test.** A sweep whose third row breaks the case names that row.
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 

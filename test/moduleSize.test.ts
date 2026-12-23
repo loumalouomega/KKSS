@@ -39,8 +39,9 @@ const ALLOWLIST: Record<string, number> = {
   // +28 reviewed for the written-prediction tool and method and the plan preview's
   // pre-solve check and time estimate (logic in prediction.ts and planAdvice.ts); +5 for
   // app__study_check_the_checks (logic in plantedMistakes.ts) and +5 for app__study_region_summary; +30 for the doubled-loads preview and check (logic in knownEffect.ts);
-  // +31 for app__run_check (logic in loadBalance.ts).
-  "app/main/services/workflows/service.ts": 4465,
+  // +31 for app__run_check (logic in loadBalance.ts);
+  // +6 for the advised() wrapper on the other plan previews.
+  "app/main/services/workflows/service.ts": 4471,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };
