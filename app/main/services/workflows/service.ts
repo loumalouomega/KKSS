@@ -66,6 +66,7 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
 import { appliedForce, balance } from './loadBalance';
+import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
 import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
@@ -1741,6 +1742,45 @@ export class WorkflowService {
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision: studyInputFingerprint(source), studyId: source.id, tasks: built.tasks, summary, studies: [derived] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, diagnosis: { cause: diagnosis.cause, summary: diagnosis.summary } };
+  }
+  private differencePair(project: Project, studyId: string, otherId: string) {
+    const base = this.study(project, studyId), other = this.study(project, otherId);
+    if (!base.mesh || base.mesh.revision !== other.mesh?.revision) throw new Error('The two studies use different meshes, so a setting change cannot be applied alone.');
+    const changes = settingChanges(base.caseSettings, other.caseSettings);
+    if (!changes.length) throw new Error('The two studies have the same case settings.');
+    if (changes.length > 49) throw new Error(`${changes.length} settings differ; at most 49 can be tried one at a time.`);
+    return { base, other, changes };
+  }
+  /** One solve per changed setting, each applied alone (differenceBreakdown.ts). */
+  private async previewDifference(studyId: string, otherId: string): Promise<Record<string, unknown>> {
+    const project = await this.store().read();
+    if (!project) throw new Error('No project studies.');
+    const { base, changes } = this.differencePair(project, studyId, otherId);
+    if (changes.length < 2) throw new Error('Only one setting differs, so it explains the whole difference.');
+    const preview = await this.previewVariantQueue(base.id, true, changes.map(c => ({ name: `${base.name} only ${c.label}`, settings: applyChange(base.caseSettings, c) })));
+    (preview.summary as string[]).unshift(`${changes.length} solves, one for each changed setting alone:`, ...changes.map(c => `${c.label}: ${JSON.stringify(c.from)} → ${JSON.stringify(c.to)}`));
+    return preview;
+  }
+  private async explainDifference(args: Record<string, unknown>): Promise<unknown> {
+    const project = await this.store().read();
+    if (!project) throw new Error('No project studies.');
+    const { base, other, changes } = this.differencePair(project, text(args, 'studyId'), text(args, 'otherStudyId'));
+    const want = { field: text(args, 'field'), component: text(args, 'component'), ...Object.fromEntries(['region', 'reduction', 'unit'].filter(k => typeof args[k] === 'string').map(k => [k, args[k] as string])) };
+    const valueOf = async (study: Study): Promise<{ value: number | null; reason?: string }> => {
+      const run = [...study.runs].reverse().find(r => r.state === 'succeeded');
+      if (!run) return { value: null, reason: 'No succeeded run.' };
+      const value = latestValue((await this.buildRunReview(study.id, run.id)).review.evidence.quantities ?? [], want);
+      return value === null ? { value, reason: 'The quantity is not saved on its run.' } : { value };
+    };
+    const [from, to] = [await valueOf(base), await valueOf(other)];
+    if (from.value === null || to.value === null) throw new Error('Save the quantity on a succeeded run of both studies first.');
+    const alone = [];
+    for (const change of changes) {
+      const settings = applyChange(base.caseSettings, change);
+      const variant = project.studies.find(s => s.parentId === base.id && s.id !== other.id && fingerprint(s.caseSettings) === fingerprint(settings));
+      alone.push({ label: change.label, ...(changes.length === 1 ? { value: to.value } : variant ? await valueOf(variant) : { value: null, reason: 'No study applies this change alone.' }) });
+    }
+    return { studyId: base.id, otherStudyId: other.id, quantity: want, ...breakdown(from.value, to.value, alone) };
   }
   /** Applied load against the reactions of a finished run (loadBalance.ts). Read-only. */
   private async checkRun(studyId: string, runId: string): Promise<unknown> {
@@ -4145,6 +4185,8 @@ export class WorkflowService {
       tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
       tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_check', 'Read-only check of a succeeded static structural run: the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),
+      tool('queue_difference_preview', 'Preview the solves that explain why two studies on one mesh give different answers: each differing case setting applied alone to the first study. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str, otherStudyId: str }, ['studyId', 'otherStudyId'], args => this.previewDifference(text(args, 'studyId'), text(args, 'otherStudyId'))),
+      tool('run_explain_difference', 'Read-only: after those runs, how much each changed setting alone moves one saved quantity, and what only the changes together explain (its own line). Missing values stay missing with the reason.', { studyId: str, otherStudyId: str, field: str, component: str, region: str, reduction: str, unit: str }, ['studyId', 'otherStudyId', 'field', 'component'], args => this.explainDifference(args)),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
       tool('run_quantity_table', 'Evaluate one of a study\'s saved monitors once per run (mesh case_run_quantity) and return one Markdown row per run: state, last-frame time, the monitor values, the case settings that differ between runs as columns, and the reason where a run could not be evaluated (missing stays missing, never zero). Read-only: no file is written. monitorId is required only when the study has several saved monitors.', { studyId: str, monitorId: str }, ['studyId'], args => this.runQuantityTable(text(args, 'studyId'), typeof args.monitorId === 'string' && args.monitorId.trim() ? args.monitorId.trim() : undefined)),
       tool('runs_list', 'List every run the app knows about in one place: guided-queue runs (with their study) and mesh-tracked runs (RunManager), newest active first, deduped by execution-receipt request id when both owners know the same run. Read-only; cancelling or reviewing a row stays with its owner\'s tools and panels.', {}, [], async () => ({ runs: (await this.deps.mergedRuns?.()) ?? [] })),

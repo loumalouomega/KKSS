@@ -154,7 +154,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 | **Run and compare** | [Check the run-time estimate against real solves](#check-the-run-time-estimate-against-real-solves) | S | A Kratos install |
-|  | [Explain why two results differ](#explain-why-two-results-differ) | M | — |
+|  | [Explain a difference from Home](#explain-a-difference-from-home) | S–M | — |
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
@@ -280,13 +280,13 @@ Home’s **Check by doubling loads** copies a linear static case with every load
 - **Failure case.** The user’s study is never edited. A solve that fails is reported as failed, not as a caught mistake.
 - **Assistant parity.** Extend the same read-only report; the extra solves follow the usual queue approval.
 
-### Explain why two results differ
+### Explain a difference from Home
 
-**Compare variants** lists the settings that changed between two studies. It does not say which one moved the answer. Apply each change alone, solve, and show how much each contributes to the difference. Effort: **M**, on the existing queue.
+`app__queue_difference_preview` and `app__run_explain_difference` apply each changed setting alone and show its share of the difference. Home has no control for them, studies on different meshes are refused, and no real solve has run through them. Effort: **S–M**.
 
-- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus. The deflection is the same in both. The breakdown must show +100% from the load alone, −50% from the stiffness alone, and −50% from the two acting together.
-- **Failure case.** The combined effect is always shown on its own line and never spread over the others. A step that cannot run alone stays empty with the reason. The number of solves is stated before anything starts and stays under the 50-row limit.
-- **Assistant parity.** Extend the sweep preview, so the assistant proposes the same runs that the user approves.
+- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus, and see +100%, −50% and −50% from real Kratos runs.
+- **Failure case.** A step that cannot run alone stays empty with the reason.
+- **Assistant parity.** The two tools exist.
 
 ### Shrink a failing case
 

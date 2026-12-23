@@ -238,6 +238,10 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 `app__shaft_check` applies beam theory to a stepped round shaft before you mesh it: reactions, shear, bending moment, torque and nominal stresses at every step and load, for simple or clamped supports. It includes no stress-concentration factor, so the real peak at a step is higher. It is advice, never a pass.
 
+## Why do two results differ?
+
+Ask the assistant. `app__queue_difference_preview` previews one solve for each case setting that differs between two studies on the same mesh, each applied alone. After you start them and save the same quantity on each run, `app__run_explain_difference` shows how much each setting moves it, and on a separate line what the changes do only together.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

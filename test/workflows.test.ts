@@ -299,6 +299,21 @@ describe('continue a stopped run from its restart files', () => {
     await expect(invoke('run_doubled_loads_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
   });
 
+  it('previews one solve for each differing setting', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const settings = (load: number, modulus: number) => ({ version: 1, problemtypeId: 'structural', values: { problem: { solverType: 'static' } }, assignments: [{ conditionId: 'surfacePressure', smpPath: 'Load', values: { value: load } }], materials: [{ smpPath: 'Solid', lawId: 'linear_elastic_3d', values: { YOUNG_MODULUS: modulus } }] });
+    await service.store().update(p => {
+      const base = p.studies.find(x => x.id === study.id)!;
+      base.caseSettings = settings(1, 1);
+      p.studies.push({ ...structuredClone(base), id: 'other-study', name: 'Other', runs: [], caseSettings: settings(2, 2) });
+    });
+    const preview = await invoke('queue_difference_preview', { studyId: study.id, otherStudyId: 'other-study' }) as { summary: string[]; runCount: number };
+    expect(preview.runCount).toBe(2);
+    expect(preview.summary[0]).toBe('2 solves, one for each changed setting alone:');
+    await expect(invoke('run_explain_difference', { studyId: study.id, otherStudyId: 'other-study', field: 'DISPLACEMENT', component: 'y' })).rejects.toThrow(/Save the quantity/);
+  });
+
   it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {
     const root = await temp();
     const { invoke, study, runId, service } = await continueProject(root, { labels: [], runState: 'failed' });
