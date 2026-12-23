@@ -215,6 +215,74 @@ Use the example manifest to verify each case, its downloadable inputs and its up
 - **Failure case.** A missing attribution, broken download link or modified static README fails the docs check. This check covers publication integrity; solver verification remains a separate test.
 - **Assistant parity.** Build/CI integrity check only (no new assistant tool needed).
 
+### Ideas from the FreeCAD review {#freecad-proposals}
+
+The eight proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks and the example search: they need no upstream work.
+
+### Bring a FreeCAD project into a study
+
+Open a `.FCStd` file in the New simulation wizard and start from the work already in it: geometry, supports, loads and material. A FreeCAD analysis stores each support as a plain face reference and its material as named values with units, so KKSS can propose a case from it. Nothing is applied until the engineer confirms it. Effort: **M**, after CAD’s “Open FreeCAD documents” and “FreeCAD FEM set-ups as Parts, roles and materials”.
+
+- **First test.** Open FreeCAD’s `FEMExample.FCStd`, a box with one fixed face and a force. Confirm the proposed support, load and steel card one at a time, solve, and compare the peak displacement with the result stored in the same file.
+- **Failure case.** List every constraint KKSS cannot translate, by name, and keep the case incomplete until each is replaced or dismissed. A file holding several analyses asks which one to use. FreeCAD’s feature history is never re-run, and the wizard says so.
+- **Assistant parity.** A read-only proposal tool returns the same list the wizard shows; applying it uses the existing confirmed wizard and problemtype tools.
+
+### Compare a run with an independent solver’s result
+
+Show how a Kratos run differs from a result another program produced for the same problem. Mesh mode already reads CalculiX `.frd` files and can sample one mesh’s field on another; this adds a guided comparison that records both sources and feeds the report. Effort: **M**.
+
+- **First test.** Compare a Kratos cantilever with a CalculiX `.frd` of the same beam on a different mesh: matching peak displacement, a difference field, and both file fingerprints in the report.
+- **Failure case.** Different units, load cases, field definitions or non-overlapping geometry are named before any number is shown. Agreement is reported as a difference, never as proof that either result is right.
+- **Assistant parity.** Reuse `mesh_compare`; the report step gains an optional reference result. KKSS reads the other program’s output only and never runs that solver.
+
+### Benchmarks with published answers
+
+Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
+
+- **First test.** Build the radiation case first: one-dimensional conduction with radiation to ambient at one end, solved on three meshes that approach 927 K.
+- **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD’s disc value comes from its own example, so confirm it against the closed-form solution before using it.
+- **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
+
+### Find an example by physics, element, load or material
+
+The tutorial picker searches by title and physics family. Let engineers ask for “transient, shell, pressure load” instead. FreeCAD attaches this kind of description to every one of its analysis examples. Effort: **S**.
+
+- **First test.** Generate the tags from each tutorial’s case files, filter for shell elements with a pressure load, and get only cases that contain both.
+- **Failure case.** If nothing matches, say so and name the filter that removed the last match. A tag that disagrees with the case files fails the documentation tests.
+- **Assistant parity.** The existing tutorial-listing tool gains the same filters.
+
+### Shareable packs of problemtypes, materials, sections and macros
+
+Hub shares whole projects, but a team’s reusable pieces travel as loose files. Define a pack: one archive with a manifest giving its name, version, licence, minimum KKSS version, contents and dependencies. FreeCAD’s `package.xml` addon format is a good model for the fields. Effort: **M**.
+
+- **First test.** Export a material library and a problemtype as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open with their recorded values.
+- **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
+- **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
+
+### Quick stepped-shaft check
+
+Before meshing a shaft, sketch its segments, supports, forces and torques, and see shear, moment and torque diagrams with the stress at each step. FreeCAD’s shaft wizard does this with beam theory. Extend `sanityEstimate.ts`, which already covers cantilevers, slabs and pipe flow. Effort: **M**.
+
+- **First test.** A simply supported shaft with one central force gives a maximum moment of FL/4 and matching bending stress; adding torque gives the hand-calculated combined stress.
+- **Failure case.** Unstable supports, a zero-length segment or a load beyond the shaft’s end are refused. Steps show the nominal stress and warn that no stress-concentration factor is included.
+- **Assistant parity.** Today’s estimates appear only in a finished run’s review, so a check before meshing needs one new read-only tool; the review then shows the same numbers beside the solved ones. The result is advice, never a pass.
+
+### Licence and author summary in reports and exported projects
+
+List who made each downloaded part and material, and under what licence, in the study report and before a project is exported or shared. This matters in practice: FreeCAD’s parts library is offered under CC-BY 3.0, yet 1,778 of its 3,237 documents say “All rights reserved” in their own metadata. Effort: **S**, after CAD’s “Author and licence per Part”.
+
+- **First test.** Export a study with one step.parts component, one library material and one part of unknown origin, and see all three listed with their source.
+- **Failure case.** Unclear or conflicting rights are named before export and shown as “unknown”. KKSS reports what the files say and does not judge whether sharing is allowed.
+- **Assistant parity.** Add the summary to the study report and to the confirmation shown by `app__project_pack`; no new tool is needed.
+
+### Building frame from IFC to a solved case
+
+Take a building model to a solved beam frame: read columns and beams, keep their sections, connect their ends, propose supports at ground level, and review everything before solving. Effort: **L**, after CAD’s “Open IFC and turn members into frame parts”.
+
+- **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
+- **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
+- **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
+
 ## Simulation priorities
 
 For current solver coverage, see the [problemtype chooser](./guide/choosing-a-problemtype.md) and [verification results](./guide/verification.md). Each path below starts with a small reference case that can expose a wrong result even when Kratos exits successfully.
@@ -266,6 +334,10 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Embedder display command (either viewer) → assistant display-field control.** The assistant can already snapshot, read the selection and invoke catalogue commands; setting the displayed field, component and range waits on an embedder contract.
 - **More interface languages → layout and accessibility audits.** New locales and any later layout change re-audit every page across the canonical design layer shared by all three repositories.
 - **Cross-mode split → linked camera across modes.** The within-mode split has shipped (drag reorder, pair persistence, halved body bounds); linking a camera across modes additionally needs the screen model to show CAD and Mesh at once.
+- **CAD “Open FreeCAD documents” → CAD “FreeCAD FEM set-ups as Parts, roles and materials” → [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study).** The viewer must read the file and its face references reliably before KKSS can propose a case from them.
+- **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** Building models use I and U sections that the frame tools cannot describe yet.
+- **Mesh “Linear buckling analysis” → Euler buckling benchmark.** `app__run_buckling_path` only reviews buckling data it is given; nothing here can compute a load factor until Mesh offers the solver type.
+- **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
 ## How this file works
@@ -329,3 +401,15 @@ Two source-review passes over PrePoMax and Open Mechanical Simulation Workbench 
 ### SimWB examples review — 2026-12-12 {#simwb-examples-review}
 
 Re-read SimWB at `d725c4d` for worked examples with checkable answers (physics, reference values and ideas only — no code or geometry files). Six of its seven tutorial items shipped as generated, solver-verified cases in `tools/tutorials/cases.mjs` with `verify.py` limits and negative controls: conjugate channel (CHT), buoyancy cavity (de Vahl Davis), closed-form thermal/eigen variants (including the 3-mesh eigen convergence trio), plate with a hole (quarter-symmetry stress concentration), thermal stress (clamped/free/bimetal) and shake-table sweep (amplification ≈ 1/(2ζ)). The seventh — **Finite wing lift against lifting-line theory** — remains blocked on an upstream Kratos wake-assembly fix.
+
+### FreeCAD review — 2026-12-23 {#freecad-review}
+
+Source review of [FreeCAD](https://github.com/FreeCAD/FreeCAD) at `85822bc` and [FreeCAD-library](https://github.com/FreeCAD/FreeCAD-library) at `abe9eaf`, against KKSS 4.1.0, CAD-Preview 4.9.0 and VSCode-MDPA-Preview 6.9.0. Only ideas, file formats and reference values transfer. FreeCAD, CalculiX, Elmer and Kratos were not run. One probe was run: the OCCT build CAD-Preview ships loaded all 3,219 library shapes tried (8 documents store no shape and 10 were skipped for size), so opening FreeCAD documents is ready work there.
+
+| Where the findings live | Items |
+| --- | --- |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, example search, shareable packs, stepped-shaft check, licence summary, IFC building frames |
+| [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | FreeCAD documents and FEM set-ups, ISO 286 fits, balloons and parts lists, broken views, weld and surface-finish symbols, missing-constraint check, steel sections, variable import, path patterns, FreeCAD parts library, author and licence per Part, history-derived references, IFC, blend curves |
+| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Linear buckling, bearing/gear/belt loads, rotated supports, load direction from geometry, switching conditions off, FreeCAD material cards, reinforcement demand, stress triaxiality, electrostatics |
+
+Considered and not adopted: CAM and robot simulation (manufacturing execution), running CalculiX or Elmer (Kratos stays the solver; only their results are read), magnetics, re-running FreeCAD’s feature history (needs FreeCAD itself), photorealistic rendering, and running Python macros inside the app. Full assembly authoring is not decided here: CAD-Preview’s roadmap already records it as an open scope decision, and FreeCAD’s thirteen joint types were added there as evidence.
