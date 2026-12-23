@@ -326,7 +326,7 @@ Show geometry, mesh, case, runs, reports and derived studies as a graph, and mar
 
 ### Ideas from the SALOME review {#salome-proposals}
 
-The nine proposals below come from the [SALOME review](#salome-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work.
+The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work. From the second pass, start with the chance of exceeding a limit and stopping a repeating assistant.
 
 ### Where to put sensors
 
@@ -400,6 +400,46 @@ Record element counts, worst quality and meshing time for a fixed set of models,
 - **Failure case.** Timings from different machines are never compared. A model that no longer meshes is a failure, not a missing row.
 - **Assistant parity.** None: this is a maintainer and CI check.
 
+### How likely is a limit to be exceeded
+
+Answer “how often would this part go over its limit?” when loads, sizes or materials vary. The uncertainty tool already draws the samples and reports the mean, spread and sensitivities, and the design-limit tool checks single histories. Neither gives percentiles or the chance of crossing a limit. SALOME links to OpenTURNS for this kind of question, and ADAO estimates quantiles directly. Effort: **S–M**, as an addition to `app__run_uncertainty_sensitivity`.
+
+- **First test.** For an output that follows a normal distribution, a limit two standard deviations above the mean is exceeded in 2.3% of cases, and the reported interval contains that value.
+- **Failure case.** Fifty runs with no exceedance do not mean zero risk: the report says “below about 6%, at 95% confidence”. When the limit is too rare for the number of runs, it says how many more are needed. Failed runs are listed separately, because they may be the critical ones.
+- **Assistant parity.** The existing tool gains optional limits and percentiles per output. The study report shows the same numbers.
+
+### Check that a case is ready for a long study
+
+Spend three or four runs to find out whether fifty are worth starting. ADAO tests a model before using it: repeat it to see if the answer is stable, then change an input a little and see if the answer follows smoothly. A sweep, goal seek or calibration gives poor advice when small changes drown in solver tolerance or a changed mesh. Effort: **S–M**, on the existing queue.
+
+- **First test.** An elastic cantilever repeats its deflection exactly, and doubling a small load change doubles the response. The same case with a very loose solver tolerance is flagged.
+- **Failure case.** A real jump, such as contact closing or buckling, is reported as a jump at that value and not as noise. If the mesh changes with the input, the report separates that effect or says it cannot.
+- **Assistant parity.** The assistant can propose the check before a sweep and read the result. The extra runs follow the usual queue approval, with their cost shown first.
+
+### Correct a transient run with measurements
+
+Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. It comes after [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).
+
+- **First test.** A heated bar starts from a wrong temperature. Ten runs, corrected with synthetic readings from two sensors, end closer to the true field than ten uncorrected runs, including at places with no sensor.
+- **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
+- **Assistant parity.** The assistant prepares the plan and reads the correction at each step. The corrected fields are labelled as estimates and never replace the plain simulation.
+
+### Undo an assistant turn
+
+Take back everything the assistant changed in its last message with one action, even when it touched the geometry, the mesh settings and the case. Each viewer has its own undo and study snapshots exist, but neither follows a chat turn. salome-agent keeps a record of what each turn built, so `/undo` removes that work and rebuilds what depended on it. Effort: **M**.
+
+- **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly, and **Redo** brings the changes back.
+- **Failure case.** If a file was edited afterwards, by the user or by another program, it is not overwritten: the difference is shown and the user decides file by file. Solver runs, published files and sent messages cannot be taken back, so they are listed as still done.
+- **Assistant parity.** The user presses the button. The assistant can list what a turn changed, but it cannot undo without approval.
+
+### Stop the assistant when it repeats itself
+
+End a stuck turn early and say why, so that it does not use up time and paid tokens. Today a turn with an API provider or Claude Code stops after 25 rounds, whatever happened in them. salome-agent watches the text as it arrives: when 70% of the last 600 words were already said, it stops the call and asks again with one short note about the repeated point. Effort: **S**.
+
+- **First test.** A scripted provider that sends the same tool call and gets the same result three times is stopped at the third. One that reads three different files with the same tool is not.
+- **Failure case.** Waiting for a running job repeats a call on purpose, so status checks do not count. Long tables and code repeat words naturally; tune the limit on real transcripts before switching it on.
+- **Assistant parity.** This changes how the assistant runs, not its tools. The chat shows what was repeated and offers **Continue anyway**.
+
 ## Simulation priorities
 
 For current solver coverage, see the [problemtype chooser](./guide/choosing-a-problemtype.md) and [verification results](./guide/verification.md). Each path below starts with a small reference case that can expose a wrong result even when Kratos exits successfully.
@@ -459,6 +499,8 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
+- **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
+- **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
@@ -557,6 +599,16 @@ Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b
 | Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, cracked components, pipe-tee study, mesh changes across engine updates |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Crack insertion, stress intensity, interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, Kratos defaults check, hexahedral refinement, particles with structures |
+
+A second pass on the same day read the parts the first one skimmed: the full operation lists of GEOM, SHAPER and SMESH, HexaBlock (`a3e8d28`), HOMARD boundaries, the single PARAVIS add-ons (`4a6490e`), ADAO’s checking and filtering methods, the OpenTURNS module (`7dd5132`), and salome-agent’s undo and repetition handling. Each idea was checked against the code of the three applications first, and again nothing was run.
+
+| Where the second-pass findings live | Items |
+| --- | --- |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Chance of exceeding a limit, readiness check before a long study, correcting a transient run, undoing an assistant turn, stopping a repeating assistant |
+| CAD-Preview roadmap | Swept stacks of solids, chart of feature sizes, matching an existing mesh, fitted block models |
+| Mesh roadmap | Round surfaces when refining, mid-side nodes on the real surface, line-over-time map, sewing open borders |
+
+The second pass also found these already shipped: letting outside AI clients use KKSS through its MCP server, replaying a study without the assistant, and envelopes over load cases. It set aside user-written optimiser plugins and magnetic-field post-processing.
 
 Already shipped, so not proposed: space-filling sweeps, goal seek, study replay, adaptive loops with a stopping rule, conservative field transfer, filling a volume with particles, complex-result animation, conforming meshes across touching solids, batch schedulers, and the Mok fluid–structure benchmark, which is a KratosSalomePlugin example and already a [tutorial](./guide/tutorial-fsi.md).
 
