@@ -222,6 +222,10 @@ Ask the assistant for an uncertainty study with limits: `app__run_uncertainty_se
 
 **View ▸ Layouts** switches between **Prepare Geometry** and **Review Results**: which panels are open (terminal, assistant, jobs, study, project) and how big they are. Arrange the window and choose **Save Current as…** to replace either one. A layout holds no documents, paths or settings. A saved layout that cannot be read falls back to the built-in one, with a notice.
 
+## Check a result by doubling the loads
+
+For a **linear static structural** study, **Check by doubling loads** previews a copy with every load and prescribed movement doubled. Start it, save the same quantities on both runs with **Evaluate quantity**, then select the copy's run and press **Check doubled result**. Displacements, reactions and stresses should double. The answer is **consistent** or **inconsistent**, never **correct**: a wrong stiffness passes. Non-linear cases and loads that cannot be scaled, such as a spinning load, are refused with the reason.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

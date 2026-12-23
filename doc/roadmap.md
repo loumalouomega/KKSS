@@ -131,14 +131,14 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 **Start here.** These three give the most for the least work, and each can start now:
 
-1. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
+1. [Check a result without knowing the answer](#more-checks-without-a-known-answer): begins with two tests for linear cases.
 2. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
 3. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the pre-solve check](#widen-the-pre-solve-check) | S–M | — |
-|  | [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer) | M | — |
+|  | [More checks without a known answer](#more-checks-without-a-known-answer) | M | — |
 |  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
@@ -255,7 +255,7 @@ Choose a field, component, time and units once for two runs, displaying both leg
 
 ### Ideas for trusting a result {#trust-proposals}
 
-The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the checks without a known answer and the first step of the analysis checks.
+The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the first step of the analysis checks.
 
 ### Run the analysis checks on a finished run
 
@@ -267,15 +267,13 @@ Start with three: applied load against reactions (`app__run_load_resultants`), h
 - **Failure case.** An input that the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
 - **Assistant parity.** The tools accept a run ID as an alternative to typed numbers, so the assistant and the button use the same path.
 
-### Check a result without knowing the answer
+### More checks without a known answer
 
-Most real parts have no textbook answer. Some changes still have a known effect: in a linear case, doubling every load doubles the displacement. Let the user pick such a test, solve the changed copy and compare the two results. Effort: **M**.
+Home’s **Check by doubling loads** copies a linear static case with every load doubled and compares the saved quantities. Turning the model by 90 degrees, changing the unit system and mirroring are not offered. Effort: **M**.
 
-Start with two tests: double all loads and prescribed movements, and turn the whole model by 90 degrees. Changing the unit system and mirroring the model can follow.
-
-- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, doubling the loads doubles displacement and reactions, and turning the model leaves the displacement size unchanged, both within the solver tolerance. Then leave one load pointing in its old direction after the turn: the test must fail and show the difference.
-- **Failure case.** A test that does not apply is refused with the reason. Doubling is refused for a non-linear case, and turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**: a wrong Young’s modulus passes every one of these tests.
-- **Assistant parity.** One preview tool returns the changed settings and the expected effect. The run itself goes through the existing queue approval.
+- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, solve the doubled copy with Kratos and see **consistent**, then turn the model and leave one load pointing in its old direction: the test must fail and show the difference.
+- **Failure case.** Turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**.
+- **Assistant parity.** `app__queue_doubled_loads_preview` and `app__run_doubled_loads_check` exist; extend them.
 
 ### Score the run review against planted mistakes
 
@@ -599,7 +597,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
-- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer).** Turns of 90 degrees need nothing new.
+- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.

@@ -1763,5 +1763,7 @@
   "Save Current as Prepare Geometry": "Guardar la actual como Preparar geometría",
   "Save Current as Review Results": "Guardar la actual como Revisar resultados",
   "The saved layout could not be read, so the default one was applied.": "No se pudo leer la disposición guardada, así que se aplicó la predeterminada.",
-  "Layout saved.": "Disposición guardada."
+  "Layout saved.": "Disposición guardada.",
+  "Check by doubling loads": "Comprobar duplicando cargas",
+  "Check doubled result": "Comprobar el resultado duplicado"
 }

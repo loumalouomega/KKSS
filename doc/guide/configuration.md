@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 169 | 127 | 42 | 0 |
+| `app` | 171 | 129 | 42 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (169)</summary>
+<details><summary><code>app</code> (171)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -524,6 +524,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_adaptive_preview` | write | — |
 | `app__queue_cancel` | write | — |
 | `app__queue_derived_retry_preview` | read | — |
+| `app__queue_doubled_loads_preview` | read | — |
 | `app__queue_enqueue` | write | — |
 | `app__queue_geometry_sweep_preview` | read | — |
 | `app__queue_inspect` | read | — |
@@ -555,6 +556,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_diagnose` | read | — |
 | `app__run_dimensional_audit` | read | — |
 | `app__run_display_scaling_acceptance` | read | — |
+| `app__run_doubled_loads_check` | read | — |
 | `app__run_error_budget` | read | — |
 | `app__run_experiment_selection` | read | — |
 | `app__run_experimental_alignment` | read | — |

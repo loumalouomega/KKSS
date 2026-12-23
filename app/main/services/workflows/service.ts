@@ -65,6 +65,7 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
+import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { elementCount, planAdvice } from './planAdvice';
 import { machineKey } from './machineKey';
@@ -1730,6 +1731,33 @@ export class WorkflowService {
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision: studyInputFingerprint(source), studyId: source.id, tasks: built.tasks, summary, studies: [derived] });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true, diagnosis: { cause: diagnosis.cause, summary: diagnosis.summary } };
+  }
+  /** A NEW study over the same mesh with every load doubled (knownEffect.ts). */
+  private async previewDoubledLoads(studyId: string): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const doubled = doubleLoads(source.caseSettings);
+    const derived = duplicateStudy(source, `${source.name} doubled loads`, true, doubled.settings as Record<string, any>);
+    const built = await this.buildQueueTasks(store, derived, true, derived.caseSettings);
+    const previewId = randomUUID();
+    const summary = ['A copy with every load and prescribed movement doubled; the original is unchanged.', ...doubled.changes,
+      'Expected: displacements, reactions and stresses double. Evaluate the same quantities on both runs, then check the copy.',
+      `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision: studyInputFingerprint(source), studyId: source.id, tasks: built.tasks, summary, studies: [derived] });
+    while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
+    return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true };
+  }
+  /** Compares a doubled-loads run with the parent run it was doubled from. */
+  private async checkDoubledLoads(studyId: string, runId: string): Promise<unknown> {
+    const project = await this.store().read();
+    if (!project) throw new Error('No project studies.');
+    const copy = this.study(project, studyId), run = copy.runs.find(r => r.id === runId);
+    const parent = project.studies.find(s => s.id === copy.parentId);
+    const source = run && [...(parent?.runs ?? [])].reverse().find(r => r.state === 'succeeded' && r.meshRevision === run.meshRevision && isDoubledCopy(r.settings, run.settings));
+    if (!run || run.state !== 'succeeded' || !parent || !source) throw new Error('Pick a succeeded run of a doubled-loads copy whose original has a succeeded run on the same mesh.');
+    const quantities = async (s: string, r: string) => (await this.buildRunReview(s, r)).review.evidence.quantities ?? [];
+    return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareDoubled(await quantities(parent.id, source.id), await quantities(studyId, runId)) };
   }
   /**
    * Adaptive-refinement loop (roadmap item: adaptive-refinement study): the
@@ -4077,6 +4105,8 @@ export class WorkflowService {
         return diagnoseRun(run, listRestartLabels(path.resolve(store.root, run.directory, 'solve')));
       }),
       tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined)),
+      tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.previewDoubledLoads(text(args, 'studyId'))),
+      tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),
       tool('run_quantity_table', 'Evaluate one of a study\'s saved monitors once per run (mesh case_run_quantity) and return one Markdown row per run: state, last-frame time, the monitor values, the case settings that differ between runs as columns, and the reason where a run could not be evaluated (missing stays missing, never zero). Read-only: no file is written. monitorId is required only when the study has several saved monitors.', { studyId: str, monitorId: str }, ['studyId'], args => this.runQuantityTable(text(args, 'studyId'), typeof args.monitorId === 'string' && args.monitorId.trim() ? args.monitorId.trim() : undefined)),
       tool('runs_list', 'List every run the app knows about in one place: guided-queue runs (with their study) and mesh-tracked runs (RunManager), newest active first, deduped by execution-receipt request id when both owners know the same run. Read-only; cancelling or reviewing a row stays with its owner\'s tools and panels.', {}, [], async () => ({ runs: (await this.deps.mergedRuns?.()) ?? [] })),

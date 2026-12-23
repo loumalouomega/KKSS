@@ -61,6 +61,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-rebuild-stale"] = study(undefined);
   out["study-parameters"] = study(undefined);
   out["study-predict"] = study(undefined);
+  out["study-double-loads"] = study(undefined);
 
   out["study-open-geometry"] = study(s.states.geometry === "ready" ? undefined : "geometryNotReady");
   out["study-open-mesh"] = study(meshReady ? undefined : "meshNotReady");
@@ -72,6 +73,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-set-case"] = study(meshReady ? undefined : "meshNotReady");
   out["study-import-run"] = study(meshReady ? undefined : "meshNotReady");
   out["study-review-run"] = study(run());
+  out["study-check-doubled"] = study(!s.hasSelectedRun ? "noRun" : undefined);
   out["study-compare-runs"] = study(!s.hasSelectedRun ? "noRun" : s.runCount < 2 ? "needsTwoRuns" : undefined);
   out["study-quantity-runs"] = study(s.monitorCount < 1 ? "noMonitors" : s.runCount < 1 ? "noRun" : undefined);
   out["study-model-form"] = study(s.modelFormCount < 1 ? "noModelForm" : undefined);

@@ -1763,5 +1763,7 @@
   "Save Current as Prepare Geometry": "Save Current as Prepare Geometry",
   "Save Current as Review Results": "Save Current as Review Results",
   "The saved layout could not be read, so the default one was applied.": "The saved layout could not be read, so the default one was applied.",
-  "Layout saved.": "Layout saved."
+  "Layout saved.": "Layout saved.",
+  "Check by doubling loads": "Check by doubling loads",
+  "Check doubled result": "Check doubled result"
 }

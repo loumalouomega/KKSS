@@ -281,6 +281,22 @@ describe('continue a stopped run from its restart files', () => {
       .rejects.toThrow(/only a run that has ended/);
   });
 
+  it('previews a doubled-loads copy and leaves the original untouched', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const settings = { version: 1, problemtypeId: 'structural', values: { problem: { solverType: 'static', analysisType: 'linear' } }, assignments: [{ conditionId: 'surfacePressure', smpPath: 'Load', values: { value: 10 } }], materials: [] };
+    await service.store().update(p => { p.studies.find(x => x.id === study.id)!.caseSettings = settings; });
+    const before = JSON.stringify((await service.store().read())!.studies);
+    const preview = await invoke('queue_doubled_loads_preview', { studyId: study.id }) as { summary: string[]; studyId: string; previewId: string };
+    expect(preview.summary).toContain('surfacePressure on Load: value 10 → 20');
+    expect(preview.studyId).not.toBe(study.id);
+    expect(JSON.stringify((await service.store().read())!.studies)).toBe(before);
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const copy = (await service.store().read())!.studies.find(s => s.id === preview.studyId)!;
+    expect(copy.parentId).toBe(study.id);
+    await expect(invoke('run_doubled_loads_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
+  });
+
   it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {
     const root = await temp();
     const { invoke, study, runId, service } = await continueProject(root, { labels: [], runState: 'failed' });

@@ -381,7 +381,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -614,6 +614,12 @@ document.getElementById("study-parameters")!.addEventListener("click", () => {
     pendingParameters = { studyId: study.id, parameters: parsed };
     workflowCall("study_parameters_set", { studyId: study.id, parameters: parsed });
   });
+});
+document.getElementById("study-double-loads")!.addEventListener("click", () => {
+  if (selectedStudy) workflowCall("queue_doubled_loads_preview", { studyId: selectedStudy.id });
+});
+document.getElementById("study-check-doubled")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_doubled_loads_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });
 document.getElementById("study-predict")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
