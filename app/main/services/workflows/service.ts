@@ -66,6 +66,7 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
 import { appliedForce, balance } from './loadBalance';
+import { studyMap } from './studyMap';
 import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
@@ -4458,6 +4459,12 @@ export class WorkflowService {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         return studyRegionSummary(store.root, this.study(project, text(args, 'studyId')), text(args, 'region'));
+      }),
+      tool('study_map', 'Read-only: what depends on what in a study (geometry, mesh, case, runs, copies), each current, out-of-date, missing or unknown with the reason and the tool that fixes it. Something built on a file that cannot be read is unknown, never current.', { studyId: str }, ['studyId'], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project studies.');
+        const study = this.study(project, text(args, 'studyId'));
+        return { studyId: study.id, name: study.name, nodes: studyMap(study, await readiness(store.root, study), project.studies) };
       }),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();

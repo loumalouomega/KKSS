@@ -230,6 +230,14 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 **Check this run** (and `app__run_check`) takes a succeeded static structural run and compares the load the case applies (pressure, surface and point loads, totalled from the mesh) with the `REACTION` values summed over its last result file. It answers **balanced**, **unbalanced** or **could not check**, with the reason, for example a spinning load or a run without reaction output. A balance does not show that the result is correct.
 
+## Study map
+
+`app__study_map` tells the assistant what depends on what in a study (geometry, mesh, case, runs and copies) and what is out of date, with the reason. Anything built on a file that cannot be read is **unknown**, never current.
+
+## Stepped-shaft check
+
+`app__shaft_check` applies beam theory to a stepped round shaft before you mesh it: reactions, shear, bending moment, torque and nominal stresses at every step and load, for simple or clamped supports. It includes no stress-concentration factor, so the real peak at a step is higher. It is advice, never a pass.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 173 | 131 | 42 | 0 |
+| `app` | 175 | 133 | 42 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (173)</summary>
+<details><summary><code>app</code> (175)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -623,6 +623,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__session_journal` | read | — |
 | `app__session_record_export` | write | — |
 | `app__session_usage` | read | — |
+| `app__shaft_check` | read | — |
 | `app__skill_load` | read | — |
 | `app__studio_build` | write | — |
 | `app__studio_selection` | read | — |
@@ -638,6 +639,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_journal_export` | read | — |
 | `app__study_limits_set` | write | — |
 | `app__study_list` | read | — |
+| `app__study_map` | read | — |
 | `app__study_next_step` | read | — |
 | `app__study_open` | write | — |
 | `app__study_parameters` | read | — |

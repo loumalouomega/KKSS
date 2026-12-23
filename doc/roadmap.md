@@ -149,7 +149,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
-|  | [Quick stepped-shaft check](#quick-stepped-shaft-check) | M | — |
+|  | [Draw and compare the stepped-shaft check](#draw-and-compare-the-stepped-shaft-check) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -158,7 +158,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
-|  | [Study map: what depends on what](#study-map-what-depends-on-what) | M | — |
+|  | [Show the study map on screen](#show-the-study-map-on-screen) | M | — |
 |  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
@@ -347,13 +347,13 @@ Hub shares whole projects, but a team’s reusable pieces travel as loose files.
 - **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
 - **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
 
-### Quick stepped-shaft check
+### Draw and compare the stepped-shaft check
 
-Before meshing a shaft, sketch its segments, supports, forces and torques, and see shear, moment and torque diagrams with the stress at each step. FreeCAD’s shaft wizard does this with beam theory. Extend `sanityEstimate.ts`, which already covers cantilevers, slabs and pipe flow. Effort: **M**.
+`app__shaft_check` gives a shaft’s reactions, section forces and nominal stresses. There are no diagrams, Home has no form, and a finished run’s review does not show these numbers beside the solved ones. Effort: **M**.
 
-- **First test.** A simply supported shaft with one central force gives a maximum moment of FL/4 and matching bending stress; adding torque gives the hand-calculated combined stress.
-- **Failure case.** Unstable supports, a zero-length segment or a load beyond the shaft’s end are refused. Steps show the nominal stress and warn that no stress-concentration factor is included.
-- **Assistant parity.** Today’s estimates appear only in a finished run’s review, so a check before meshing needs one new read-only tool; the review then shows the same numbers beside the solved ones. The result is advice, never a pass.
+- **First test.** A simply supported shaft with one central force shows a triangular moment diagram reaching FL/4, and the run review shows the same stress beside the solved one.
+- **Failure case.** A study whose shaft was not described shows no comparison rather than a guess.
+- **Assistant parity.** `app__shaft_check` exists.
 
 ### Licence and author summary in reports and exported projects
 
@@ -379,13 +379,13 @@ Follow a tutorial beside your own work, with each step ticked when it is really 
 - **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own. A wrong value, such as a load on the wrong face, is named instead of just staying unticked. The tutorial never edits the project.
 - **Assistant parity.** The assistant can read the current step and what is missing through one read-only tool.
 
-### Study map: what depends on what
+### Show the study map on screen
 
-Show geometry, mesh, case, runs, reports and derived studies as a graph, and mark what is out of date after a change. FreeCAD draws its document as a dependency graph (`App/Graphviz.cpp`). KKSS already tracks these states but shows them as separate lists. Effort: **M**.
+`app__study_map` returns what depends on what and what is out of date. Home has no graph of it yet. Effort: **M**.
 
-- **First test.** Edit the geometry of a finished study: mesh, case, run and report are marked out of date, each with its reason, while a copied study is not. Selecting a mark opens the existing action that fixes it.
-- **Failure case.** A link KKSS cannot verify, such as a moved file, shows as unknown and not as up to date. Large projects open on the selected study, not on everything.
-- **Assistant parity.** A read-only tool returns the same graph as data; the study tools keep owning every change.
+- **First test.** Edit the geometry of a finished study: mesh, case and run are marked out of date, each with its reason, and selecting a mark opens the action that fixes it.
+- **Failure case.** Large projects open on the selected study, not on everything. Colour never carries the state alone.
+- **Assistant parity.** The same data is already available.
 
 ### Ideas from the SALOME review {#salome-proposals}
 
