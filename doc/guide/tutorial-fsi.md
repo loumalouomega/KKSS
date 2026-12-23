@@ -183,7 +183,7 @@ These are tutorial checks with the tolerances shown, not formal solver certifica
 - **Reproduce the failure.** Set the fluid time step to 0.1 s and watch the iteration near 4 s. Running it on your own build checks that build.
 - **Soften or stiffen the wall.** Change E from 2.3 MPa and watch where the tip peak moves.
 - **Refine the wall.** Set the `Structure` mesh size below 1.5 mm, regenerate, and compare the tip history.
-- **Link the two tabs.** Use **Advanced ▸ Link previews…** so camera, field, range and time follow each other.
+- **Link the two tabs.** Use **Tools ▸ Compare ▸ Link** so camera, field, range and time follow each other.
 
 ## Reproduce and download
 

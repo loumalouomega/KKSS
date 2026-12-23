@@ -55,8 +55,10 @@ describe("runSettingsChangeEffects", () => {
     const { deps, events } = fakeEffects();
     runSettingsChangeEffects(deps, "meshRibbon");
     runSettingsChangeEffects(deps, "cadRibbon");
+    runSettingsChangeEffects(deps, "meshRibbonCommands");
+    runSettingsChangeEffects(deps, "cadRibbonCommands");
     runSettingsChangeEffects(deps, "kratos.preview.renderer");
     runSettingsChangeEffects(deps, "cadNavigationPreset");
-    expect(events).toEqual(["menu", "ribbonToast", "ribbonToast", "rendererToast", "navPreset"]);
+    expect(events).toEqual(["menu", "ribbonToast", "ribbonToast", "ribbonToast", "ribbonToast", "rendererToast", "navPreset"]);
   });
 });

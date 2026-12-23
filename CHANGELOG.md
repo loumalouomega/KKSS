@@ -5,6 +5,17 @@ match the GitHub release timestamps. See the
 [GitHub Releases](https://github.com/loumalouomega/KKSS/releases) page for
 full auto-generated compare links.
 
+## [Unreleased]
+
+- feat: **CAD-Preview 4.10.x and mesh 6.10.0 integrated.**
+- feat: **Shorter ribbons in both viewers** (CAD-Preview#246, VSCode-MDPA-Preview#286). Each section shows its everyday commands; click its name for the rest, and pin the ones you use. The CAD Model tab goes from over 60 buttons to 18. No command was removed, and command search still finds them all.
+- feat: **One bar at a time.** While the ribbon is shown, the floating toolbar steps aside and its menus move into the ribbon's lists. The View and Advanced menus fold into groups.
+- feat: two settings, **Ribbon Commands (Pre-Processing)** and **(Post-Processing)**: everyday commands, or every command on the bar.
+- feat: the FE Mesh panel starts with **Remesh (MMG)** closed, beside Advanced settings and Refinement sweep.
+- fix: operation icons all carry the accent colour, and the last white and grey browser-default buttons in the viewers follow the theme.
+- fix: secondary buttons (Compute, Add set, Run) have an outline again, problemtype value boxes stay readable at the default sidebar width, and hiding or compacting the CAD ribbon resizes the 3D view.
+- docs: the roadmap gains items from a review of FreeCAD and its parts library; screenshots, tutorials and the README animation show the new bars.
+
 ## [4.1.0] - 2026-12-23
 
 - feat: **CAD-Preview 4.9.x and mesh 6.9.x integrated.** CAD gains a read-only variable sweep (Variables panel and `cad__sweep_variables`), drawing-sheet detail views through the assistant, and batch exports and mesh sweeps that can run on several kernel processes (new **Settings ▸ CAD Viewer ▸ Parallel Kernel Jobs** applies to the assistant's CAD server). Mesh adds `mesh_mass_properties`, `mesh_geodesic_path`, `mesh_critical_points`, OpenFOAM Lagrangian clouds (`.foamcloud` marker) and multi-threaded streamline traces and series scans. Both pools' worker bundles ship with the app; VTK-wasm is re-pinned to 9.7.20261220.

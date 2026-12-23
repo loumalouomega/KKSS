@@ -53,6 +53,7 @@
 
   --vscode-button-background: #0e639c;
   --vscode-button-border: transparent;
+  --vscode-button-secondaryBorder: transparent;
   --vscode-button-foreground: #ffffff;
   --vscode-button-hoverBackground: #1177bb;
   --vscode-button-secondaryBackground: #3a3d41;
@@ -146,6 +147,7 @@
   --vscode-widget-border: #e5e5e5;
   --vscode-button-background: #005fb8;
   --vscode-button-border: transparent;
+  --vscode-button-secondaryBorder: transparent;
   --vscode-button-foreground: #ffffff;
   --vscode-button-hoverBackground: #0258a8;
   --vscode-button-secondaryBackground: #e5e5e5;
@@ -227,6 +229,7 @@
   --vscode-widget-border: #6fc3df;
   --vscode-button-background: #0f4a85;
   --vscode-button-border: #6fc3df;
+  --vscode-button-secondaryBorder: #6fc3df;
   --vscode-button-foreground: #ffffff;
   --vscode-button-hoverBackground: #1177bb;
   --vscode-button-secondaryBackground: #000000;
@@ -308,6 +311,7 @@
   --vscode-widget-border: #0f4a85;
   --vscode-button-background: #0f4a85;
   --vscode-button-border: #0f4a85;
+  --vscode-button-secondaryBorder: #0f4a85;
   --vscode-button-foreground: #ffffff;
   --vscode-button-hoverBackground: #1a5f9e;
   --vscode-button-secondaryBackground: #ffffff;
@@ -501,6 +505,7 @@ body {
   --vscode-button-foreground: var(--kkss-on-accent);
   --vscode-button-hoverBackground: color-mix(in srgb, var(--kkss-accent) 92%, var(--kkss-on-accent));
   --vscode-button-secondaryBackground: var(--kkss-widget);
+  --vscode-button-secondaryBorder: var(--kkss-border);
   --vscode-button-secondaryForeground: var(--kkss-ink);
   --vscode-button-secondaryHoverBackground: var(--kkss-hover);
   accent-color: var(--kkss-link);

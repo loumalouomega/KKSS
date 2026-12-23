@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { scenario, assert, menu, selectFile, until } from './context.mjs';
+import { cadCommand } from '../viewerCommands.mjs';
 await scenario('viewers-export', async c => {
   const cadFile = c.copy('cad/examples/STP/block.stp');
   const meshFile = c.copy('mesh/example/MDPA/double_arch.mdpa');
   const exported = path.join(c.dir, 'exported.mdpa');
   const app = await c.launch(meshFile); const shell = await c.page(app, 'shell'); const tabs = await c.page(app, 'tabs');
   const mesh = await c.page(app, 'mesh');
-  for (const id of ['app', 'toolbar', 'sidebar', 'viewport', 'menubar']) await mesh.locator(`#${id}`).waitFor();
+  for (const id of ['app', 'ribbon', 'sidebar', 'viewport', 'menubar']) await mesh.locator(`#${id}`).waitFor();
   await mesh.locator('#doc-chip-name').getByText('double_arch.mdpa', { exact: true }).waitFor();
   // Native command -> shim -> extension -> viewer, with observable model reload.
   await mesh.locator('#sb-count-model').waitFor();
@@ -31,10 +32,10 @@ await scenario('viewers-export', async c => {
   await mesh.locator('#sb-count-model').waitFor();
   await shell.locator('#mode-cad').click(); await selectFile(app, cadFile); await shell.locator('#open-btn').click();
   const cad = await c.page(app, 'cad');
-  for (const id of ['app', 'toolbar', 'side', 'tree-panel']) await cad.locator(`#${id}`).waitFor();
+  for (const id of ['app', 'ribbon', 'side', 'tree-panel']) await cad.locator(`#${id}`).waitFor();
   await cad.locator('#doc-chip-name').getByText('block.stp', { exact: true }).waitFor();
   await cad.locator('#tree-search').click(); await cad.locator('#tree-filter').waitFor();
-  await cad.locator('#meshing-toggle').click();
+  await cadCommand(cad, 'meshing-toggle');
   await cad.selectOption('#meshing-export-format', 'mdpaElements');
   await selectFile(app, exported, true);
   let exportedView;

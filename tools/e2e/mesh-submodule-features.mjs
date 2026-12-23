@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { scenario, assert, selectFile, until, menu, quitApp } from './context.mjs';
 import { clickPickerOption } from './picker.mjs';
+import { meshCommand } from '../viewerCommands.mjs';
 
 // Small, deterministic fixtures: two property regions and a linear nodal field.
 const nodes = '1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\n5 1 1 1';
@@ -46,7 +47,7 @@ await scenario('mesh-submodule-features', async c => {
   });
   const mesh = await c.page(app, 'mesh');
   await mesh.locator('#doc-chip-name').getByText('regions.mdpa', { exact: true }).waitFor();
-  await mesh.locator('#toolbar [data-action="selection"]').click();
+  await meshCommand(mesh, 'selection');
   const selection = mesh.locator('#selection-panel');
   await selection.getByRole('button', { name: 'Box', exact: true }).click();
   const canvas = await mesh.locator('#render-root canvas').first().boundingBox();
@@ -129,8 +130,7 @@ await scenario('mesh-submodule-features', async c => {
   await until(async () => (await selection.locator('.sel-set-name').last().textContent()).endsWith('— 1'), 'reload preserves resolved selection');
   await selection.getByTitle('Close', { exact: true }).click();
 
-  await mesh.locator('[data-action="advanced"]').click();
-  await mesh.locator('[data-action="propertiesEditor"]').click();
+  await meshCommand(mesh, 'propertiesEditor');
   const density = mesh.locator('input[data-prop-id="1"][data-prop-name="DENSITY"]');
   await density.fill('2700');
   await density.press('Enter');
@@ -158,10 +158,10 @@ await scenario('mesh-submodule-features', async c => {
       if (e.data?.type === 'meshAnalysisResult' && e.data.kind === 'probe') window.probeReplies.push(e.data);
     });
   });
-  await series.locator('#toolbar [data-action="reset"]').click();
+  await meshCommand(series, 'reset');
   await menu(app, 'Toggle Node IDs');
   await series.locator('#labels .node-label').first().waitFor();
-  await series.locator('#toolbar [data-action="inspect"]').click();
+  await meshCommand(series, 'inspect');
   await series.locator('#inspect-panel').getByRole('button', { name: 'Probe line', exact: true }).click();
   // Node labels expose the live camera projection. Some labels are behind the
   // front surface and therefore are not pickable; try projected vertices until
@@ -213,7 +213,7 @@ await scenario('mesh-submodule-features', async c => {
   assert.equal(await series.locator('#probe-panel').textContent(), probeBeforeStale, 'old probe reply cannot replace the current profile');
   await series.locator('#probe-panel').getByTitle('Close', { exact: true }).click();
   await series.locator('#tl-prev').click();
-  await series.locator('#toolbar [data-action="selection"]').click();
+  await meshCommand(series, 'selection');
   const timelineSelection = series.locator('#selection-panel');
   await timelineSelection.getByRole('button', { name: 'Box', exact: true }).click();
   const seriesCanvas = await series.locator('#render-root canvas').first().boundingBox();
@@ -245,8 +245,7 @@ await scenario('mesh-submodule-features', async c => {
   const reopenedApp = await c.launch(file);
   const reopened = await c.page(reopenedApp, 'mesh');
   await reopened.locator('#doc-chip-name').getByText('regions.mdpa', { exact: true }).waitFor();
-  await reopened.locator('[data-action="advanced"]').click();
-  await reopened.locator('[data-action="propertiesEditor"]').click();
+  await meshCommand(reopened, 'propertiesEditor');
   await until(async () => await reopened.locator('input[data-prop-id="1"][data-prop-name="DENSITY"]').inputValue() === '2700',
     'fresh application reads the saved property value');
 

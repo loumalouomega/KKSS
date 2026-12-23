@@ -3,6 +3,7 @@
 // field, a colour range, a clip plane or a time step, and one canvas-only
 // screenshot that waits for the frame to stop changing.
 import fs from 'node:fs';
+import { cadCommand, meshCommand } from '../viewerCommands.mjs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { launchApp, appWindow, closeApp, selectFile, softwareGL, sleep, until } from '../e2eShared.mjs';
@@ -50,16 +51,16 @@ export async function launchWindow(file, { profile, renderer = '/renderer/mesh/'
   }
 }
 
-/** Waits until the viewer's document chip shows `name` and the canvas has a size. */
+/** Waits until the viewer's document chip shows `name` and the canvas has a size (the navigation cube is a second canvas). */
 export async function waitForDocument(page, name, timeout = 180_000) {
   await until(async () => (await page.locator('#doc-chip-name').textContent().catch(() => '')) === name, `${name} opens`, timeout);
-  await until(async () => (await page.locator('#render-root canvas').boundingBox().catch(() => null))?.width > 0, 'canvas size', 60_000);
+  await until(async () => (await page.locator('#render-root canvas').first().boundingBox().catch(() => null))?.width > 0, 'canvas size', 60_000);
 }
 
 /** Field panel: open it if it is not already on screen (never toggle it closed). */
 export async function openFieldPanel(page) {
   const panel = page.locator('#field-panel');
-  if (!(await panel.isVisible().catch(() => false))) await page.locator('#toolbar button[data-action="field"]').click();
+  if (!(await panel.isVisible().catch(() => false))) await meshCommand(page, 'field');
   await panel.locator('select.field-select').first().waitFor({ timeout: 15_000 });
   return panel;
 }
@@ -139,7 +140,7 @@ export async function setScalarBar(page, on) {
  * "N full-resolution points" line.
  */
 export async function loadPlotRecipe(app, page, recipe) {
-  await page.locator('#toolbar [data-action="plots"]').click();
+  await meshCommand(page, 'plots');
   await page.locator('#plot-app[data-plot-ready="true"]').waitFor({ timeout: 60_000 });
   await selectFile(app, recipe);
   await page.getByRole('button', { name: 'Load recipe', exact: true }).click();
@@ -193,7 +194,7 @@ export async function gotoFrame(page, step) {
  * rebuilt from a new step is not framed by Fit alone, so every shot resets first.
  */
 export async function resetView(page) {
-  await page.locator('#toolbar button[data-action="reset"]').click();
+  await meshCommand(page, 'reset');
   await sleep(800);
 }
 
@@ -335,10 +336,12 @@ export function pngSize(file) {
  * canvas and writes the window to `file`. Returns the status text (counts) for captions.
  */
 export async function feMeshShot(cad, file, timeout = 300_000) {
+  // One sidebar panel shows at a time: bring this one forward.
+  await cad.locator('.panel-tools select').selectOption('meshing-panel');
   await cad.locator('#meshing-generate').click();
   await until(async () => /\d/.test(await cad.locator('#meshing-status').innerText().catch(() => '')), 'FE mesh status', timeout);
   await sleep(1500);
-  await cad.locator('#fit').click();
+  await cadCommand(cad, 'fit');
   await cad.mouse.move(2, 2);
   await sleep(1200);
   await cad.screenshot({ path: file, timeout: 60_000 });
@@ -370,7 +373,8 @@ export function seedView(geometryPath, caseId, expanded = ['parts-panel']) {
 
 /** CAD window with the Parts panel expanded (names visible), model framed, mouse parked. */
 export async function partsShot(cad, file) {
-  await cad.locator('#fit').click();
+  await cad.locator('.panel-tools select').selectOption('parts-panel');
+  await cadCommand(cad, 'fit');
   await cad.mouse.move(2, 2);
   await sleep(1200);
   await cad.screenshot({ path: file, timeout: 60_000 });

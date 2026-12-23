@@ -37,6 +37,7 @@
  * the scenario replays only the panel/design-fields/GIF captures over it.
  */
 import fs from "node:fs";
+import { cadCommand, meshCommand } from "../viewerCommands.mjs";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
@@ -243,14 +244,12 @@ export async function optimizationRunScenario(out) {
     }
 
     // ---- Progress panel over the REAL completed run -------------------------
-    await page.locator('[data-action="advanced"]').click();
-    await page.locator('[data-action="optimizationProgress"]').click();
+    await meshCommand(page, "optimizationProgress");
     // The action toggles. A reused profile can restore the panel open (view
     // state is saved per document), in which case the click above closed it —
     // so make opening idempotent instead of assuming it was hidden.
     if (!await page.locator("#optimization-panel").isVisible()) {
-      await page.locator('[data-action="advanced"]').click();
-      await page.locator('[data-action="optimizationProgress"]').click();
+      await meshCommand(page, "optimizationProgress");
     }
     await page.waitForSelector("#optimization-panel", { state: "visible", timeout: 30_000 });
     await page.locator("#optimization-panel button.panel-btn", { hasText: "Refresh" }).click();
@@ -401,7 +400,7 @@ export async function optimizationRunScenario(out) {
           return state.chip.includes("hook_optimized.step") && state.display === "none" && state.rows > 0;
         }, "the optimized STEP finishes loading in CAD", 600_000);
         await sleep(1_500); // tessellate the fitted B-rep and settle the camera
-        await cad.locator("#fit").click();
+        await cadCommand(cad, "fit");
         await sleep(1_500);
         await cad.mouse.move(0, 0);
         await sleep(300);

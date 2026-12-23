@@ -87,6 +87,19 @@ follow-up. Format (Keep a Changelog style, newest first):
 `git log vPREV..HEAD --oneline` (or `gh release view vX.Y.Z` once the release
 exists) is the source of truth for what changed — don't guess.
 
+## Every UI change: check that it looks good and is easy to use
+
+Required for every new feature or change that touches the UI, before calling it done. Passing tests is not enough: **open the result in the real app and look at it** (`tools/e2eShared.mjs` launches it; `npm run docs:screenshots` captures it), next to what was there before. Fix what fails; if something has to stay, say so in the report. Both viewers carry the same rule in their own `AGENTS.md`.
+
+- **Clear first.** The everyday action is obvious and everything else is one step away. A bar, menu or panel that grows gets grouping or a fold, not one more button in the row.
+- **One look.** Spacing, alignment, type size, corner radius, icon style and line weight match the neighbours. Reuse the tokens and patterns in `app/renderer/theme/`; do not invent a second style for the same thing. No control may show the browser's default white or grey. A style that only KKSS needs over a viewer goes in `cad-overrides.css` or `mesh-overrides.css`; a defect the extension also shows is fixed in the submodule.
+- **Readable in every theme.** Check dark, light and high contrast. Colour never carries the meaning alone.
+- **Plain words.** Labels say what the user gets, short and consistent with the other labels, with a tooltip where that is not enough. Check the Spanish text too.
+- **Always an answer.** Every action shows its state: active, disabled and why, busy, done, failed and what to do next. Empty panels say what to do first.
+- **Forgiving.** Sensible defaults, undo or a warning before anything is lost, and no layout that jumps under the pointer.
+- **Reachable.** Works by keyboard with visible focus and an accessible name, and in a narrow window without clipping or overlap.
+- **Show it.** Include before and after screenshots when reporting the change.
+
 ## Keep chat features in sync
 
 **Every time a new feature is added to the app, update the AI chat sidebar so
@@ -2042,6 +2055,14 @@ release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 141 CAD + 76 mesh + 4 aggregation + 113 kratos + 12
 pdf, plus 162 app-owned tools, 508 policy rows) and the 3.18.0 notes below.
+
+**Shorter ribbons (CAD-Preview#246, VSCode-MDPA-Preview#286).** Each ribbon section shows its everyday commands and lists the rest behind its name, with pins instead of stars. While the ribbon is shown the floating toolbar is gone and its menu parts live in the section lists.
+
+- **Settings:** `cadPreview.ribbonCommands` and `kratos.preview.ribbonCommands` (`essential`/`full`, store keys `cadRibbonCommands`/`meshRibbonCommands`, both `nextOpen`) are ordinary mapped rows, unlike the two Ribbon rows. `sendViewerDefaults()` posts the CAD one and `applyRibbon()` writes `data-ribbon-commands="full"` on the mesh page.
+- **Scripts must not click `#toolbar` or a menu by selector.** With the ribbon on those controls are hidden or moved. Use `meshCommand(page, action)` and `cadCommand(page, id)` from `tools/viewerCommands.mjs`, which run a command from the bar, a section's list, a menu or the toolbar, wherever it is.
+- `ribbonTools.ts` and `panelNavigation.ts` stay byte-identical in both viewers; a unit test here compares them.
+
+**CAD 4.10.x (`6e7c394`) and Mesh 6.10.0 (`7bdc0b5d`) integrated.** Shorter ribbons with a "Ribbon Commands" setting per viewer (`cadPreview.ribbonCommands` seeded with the other viewer defaults, mesh through `data-ribbon-commands` on the page); both viewers draw secondary buttons with `--vscode-button-secondaryBorder`, defined in `vscode-vars.css`.
 
 **CAD 4.9.x (`8c0338d`) and Mesh 6.9.x (`31bcad20`, VTK-wasm 9.7.20261220) integrated.** meshio++ stays 21.3.0 (counts 80/65, 114/74 suffixes, 139 associations with `.foamcloud`; `tools/format-registry.mjs` now also reads `IN_FILE_TIMELINE_EXTENSIONS`). New setting `cadPreview.parallelJobs` (0–4, store key `cadParallelJobs`): the interactive host does not use kernel lanes (its sweep runs on its own compute worker, so `cadMeshSweep.ts` passes a placeholder `Pipeline`), the value is the env twin `CAD_PREVIEW_PARALLEL_JOBS` for the assistant's cad child (`cadParallelJobsEnv`). `variableSweepRequest/Cancel` is ported (loop in `services/cadVariableSweep.ts`, cancellation set cleared in `disposeSession`); drawing-sheet `detailViews` stay MCP-only. Staged: `compute-worker.js` (cad's `computePool`, beside `out/main.js` and in `out/cad-runtime/dist/`), `streamlineSeedWorker.js` and `seriesStepWorker.js` (mesh pools, beside `out/main.js`) — all preflighted. A `.foamcloud` marker routes to mesh (not routed by cad) but has no cloud-staging companion rule: its `lagrangian/<time>/<cloud>` tree is deeper than `MAX_TREE_DEPTH`. Policy adds four read rows (`cad__sweep_variables`, `mesh__mesh_mass_properties`, `mesh__mesh_geodesic_path`, `mesh__mesh_critical_points`): **514 rows = 142 CAD + 79 mesh + 4 mcp + 164 app + 113 kratos + 12 pdf**. The GeoMechanics problemtype (24th built-in) needs `KratosGeoMechanicsApplication==10.4.3` in `docker/kratos/requirements.in` + lock, the Dockerfile import check and `check-licenses.py`.
 

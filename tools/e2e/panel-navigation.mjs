@@ -96,7 +96,7 @@ for (const mode of ['mesh', 'cad']) await scenario(mode + '-navigation', async c
   await tabs.first().click();
   await page.getByLabel('Fit sidebar width').click();
   await page.getByLabel('Find commands and customize ribbon').click();
-  await page.locator('dialog [aria-label^="Favorite "]').first().click();
+  await page.locator('dialog .ribbon-pin').first().click();
   assert.ok(await page.locator('dialog [aria-pressed=true]').count());
   await page.getByLabel('Toggle ribbon customization').click();
   await page.locator('dialog [aria-label^="Move down "]:enabled').first().click();
