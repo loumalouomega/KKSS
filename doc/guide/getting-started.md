@@ -160,6 +160,12 @@ Set **Settings → Kratos → Solver threads** to a positive OpenMP allocation, 
 
 **Cross-study parameter bindings.** A numeric dotted `caseSettings` path on one study can be bound to another study's saved scalar quantity (`app__study_bind_parameter`, with an optional `unitFactor`). Queue plan previews order the source solve before the dependent study's case generation, refuse cycles, non-numeric paths, incompatible units without a factor, or missing source values (never substituting `0`), and mark the dependent study stale if the source result revision changes.
 
+### Write down your prediction first
+
+Before a run, choose **Predict result** on the Home screen: name the saved quantity (field, component, optional region), give the value or range you expect, its unit and a short reason. The run review and its export then show the prediction beside the result, converting units, with the ratio and whether the result fell inside the range. A result 1,000 times off is pointed out as a likely unit mistake. A prediction entered or changed after a successful run is marked **written after the result**, and one with no matching saved quantity reads **not assessed**. It changes no solve and stales nothing.
+
+The assistant can record its own expectation with `app__study_prediction_set` (after the usual approval); it is marked as the assistant's and cannot replace yours.
+
 ### Working from cloud storage
 
 If you would rather not run a sync client at all, **Settings ▸ Cloud Accounts** connects KKSS directly to Google Drive, Dropbox or OneDrive, and **File ▸ Open from Cloud…** browses it. You bring your own OAuth client — see [Configuration ▸ Cloud accounts](/guide/configuration#cloud-accounts) for the one-time setup.

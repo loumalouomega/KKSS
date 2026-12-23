@@ -154,6 +154,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__study_parameters: "read",
   app__study_parameters_set: "write",
   app__study_assumptions_set: "write",
+  app__study_prediction_set: "write",
   app__study_limits_set: "write",
   app__study_report_definition_set: "write",
   app__study_replay_preview: "read",

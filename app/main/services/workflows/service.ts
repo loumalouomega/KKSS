@@ -104,6 +104,7 @@ import {
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 import { sanitizeStudyLimits } from './verdicts';
+import { parsePrediction, type PredictionAuthor } from './prediction';
 import { figureCaption, sanitizeReportDefinition, type RenderedFigure } from './reportFigures';
 import { filterPresentationCommands } from '../viewCommands';
 import { buildProjectTree, PROJECT_TREE_SKIP_DIRS, PROJECT_TREE_MAX_FILES } from '../projectTreeCore';
@@ -3572,6 +3573,26 @@ export class WorkflowService {
     return { studyId: updated.id, binding, status: resolved };
   }
 
+  /** Records what is expected before the run. The assistant's tool always
+   *  writes as `assistant` and may not replace the user's own prediction. */
+  async setPrediction(args: Record<string, unknown>, author: PredictionAuthor): Promise<Record<string, unknown>> {
+    const studyId = text(args, 'studyId');
+    const clear = args.prediction === null;
+    const fields = clear ? undefined : parsePrediction(args.prediction);
+    const updated = await this.change(p => {
+      const current = this.study(p, studyId);
+      if (author === 'assistant' && current.prediction?.author === 'user') {
+        throw new Error('This study carries the user\'s own prediction; the assistant cannot change or remove it.');
+      }
+      if (fields) {
+        const written = current.runs.some(r => r.state === 'succeeded');
+        current.prediction = { ...fields, author, writtenAt: Date.now(), writtenAfterResult: written };
+      } else delete current.prediction;
+      return current;
+    });
+    return { studyId: updated.id, prediction: updated.prediction ?? null };
+  }
+
   /** Replace a study's user-typed model assumptions (roadmap item 25). They
    *  ride every later run review beside the derived ones; they are not part
    *  of any settings fingerprint, so recording one never stales a run. */
@@ -3880,6 +3901,18 @@ export class WorkflowService {
         unitFactor: { type: 'number', exclusiveMinimum: 0 },
         targetUnit: str,
       }, ['studyId', 'targetPath', 'sourceStudyId', 'quantity'], args => this.bindStudyParameter(args)),
+      tool('study_prediction_set', 'Record what you expect a saved quantity of this study to be, before the run: field and component, optional region and reduction, value (or low and high), unit and a short reason. It is stored marked as the assistant\'s own prediction and shown beside the result in every run review; it judges nothing. You must not write or replace the user\'s own prediction. prediction: null clears your own.', {
+        studyId: str,
+        prediction: {
+          anyOf: [
+            { type: 'null' },
+            { type: 'object', additionalProperties: false, required: ['field', 'component', 'unit', 'reason'], properties: {
+              field: str, component: str, region: str, reduction: str,
+              value: { type: 'number' }, low: { type: 'number' }, high: { type: 'number' }, unit: str, reason: str,
+            } },
+          ],
+        },
+      }, ['studyId', 'prediction'], args => this.setPrediction(args, 'assistant')),
       tool('study_assumptions_set', 'Replace a study\'s user-typed model assumptions (what the problemtype cannot know, e.g. contact neglected). They are listed in every run review beside the assumptions derived from the case settings; they change no solve and stale nothing. An empty list clears them.', {
         studyId: str,
         assumptions: { type: 'array', items: str, maxItems: 20 },

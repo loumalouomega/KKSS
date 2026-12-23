@@ -615,6 +615,27 @@ document.getElementById("study-parameters")!.addEventListener("click", () => {
     workflowCall("study_parameters_set", { studyId: study.id, parameters: parsed });
   });
 });
+document.getElementById("study-predict")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Predict result"), [
+    { name: "field", label: t("Field (as saved on the run):"), value: "DISPLACEMENT" },
+    { name: "component", label: t("Component:"), value: "magnitude" },
+    { name: "region", label: t("Region:"), optional: true },
+    { name: "low", label: t("Expected value, or the low end of the range:") },
+    { name: "high", label: t("High end of the range:"), optional: true },
+    { name: "unit", label: t("Unit:"), value: "mm" },
+    { name: "reason", label: t("Why do you expect this?"), multiline: true },
+  ], values => {
+    const low = Number(values.low.replace(",", "."));
+    const high = values.high ? Number(values.high.replace(",", ".")) : low;
+    if (!Number.isFinite(low) || !Number.isFinite(high)) throw new Error(t("Enter a number."));
+    if (workflowPending) return;
+    workflowAction = undefined;
+    workflowPending = true; form.setBusy(true);
+    workflowError.hidden = true;
+    api.post({ type: "prediction", studyId: study.id, prediction: { field: values.field, component: values.component, ...(values.region ? { region: values.region } : {}), low, high, unit: values.unit, reason: values.reason } });
+  });
+});
 for (const [id, tool] of [["study-review-run", "run_review"], ["study-export-review", "run_review_export"]] as const) {
   (document.getElementById(id) as HTMLButtonElement).addEventListener("click", () => {
     if (selectedStudy && selectedRunId) workflowCall(tool, { studyId: selectedStudy.id, runId: selectedRunId });
@@ -1297,7 +1318,10 @@ api.onMessage((raw) => {
         if (preview.nothingToRebuild && study && runId) confirmAction(t("Re-evaluate quantities"), t("Replay the saved quantities of the previous run on the selected run's current result?"), () => workflowCall("run_quantity_reevaluate", { studyId: study.id, runId }));
         return;
       }
-      const summary = preview.summary?.join("\n") ?? JSON.stringify(value, null, 2);
+      let summary = preview.summary?.join("\n") ?? JSON.stringify(value, null, 2);
+      // Ask for the expectation before the first result exists.
+      const planned = selectedStudy && (workflowSnapshot?.project?.studies as Array<{ id: string; prediction?: unknown; runs?: Array<{ state: string }> }> | undefined)?.find(s => s.id === selectedStudy!.id);
+      if (planned && !planned.prediction && !planned.runs?.some(r => r.state === "succeeded")) summary += "\n" + t("What do you expect? Record it with Predict result before starting.");
       if (preview.previewId) confirmAction(t("Persist paused plan"), t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), () => {
         workflowCall("queue_enqueue", { previewId: preview.previewId });
       });
@@ -1318,7 +1342,10 @@ api.onMessage((raw) => {
       return;
     }
     const review = document.getElementById("run-review") as HTMLElement;
-    review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+    const saved = value && typeof value === "object" ? (value as { prediction?: { low?: number; high?: number; unit?: string; writtenAfterResult?: boolean; status?: string; detail?: string } | null }).prediction : undefined;
+    if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
+    else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
+    else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;
   else if (message?.type === "workflowError") { workflowPending = false; form.fail(message.message); workflowError.textContent = message.message; workflowError.hidden = false; }

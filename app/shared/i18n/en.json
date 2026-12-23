@@ -1714,5 +1714,17 @@
   "Density": "Density",
   "Time": "Time",
   "Energy": "Energy",
-  "Power": "Power"
+  "Power": "Power",
+  "Predict result": "Predict result",
+  "Field (as saved on the run):": "Field (as saved on the run):",
+  "Component:": "Component:",
+  "Region:": "Region:",
+  "Expected value, or the low end of the range:": "Expected value, or the low end of the range:",
+  "High end of the range:": "High end of the range:",
+  "Unit:": "Unit:",
+  "Why do you expect this?": "Why do you expect this?",
+  "What do you expect? Record it with Predict result before starting.": "What do you expect? Record it with Predict result before starting.",
+  "Your prediction": "Your prediction",
+  "(written after the result)": "(written after the result)",
+  "Prediction saved: {0} to {1} {2}.": "Prediction saved: {0} to {1} {2}."
 }

@@ -687,6 +687,8 @@ export type HomeToHost =
   | { type: "retrySimulationTools"; install: boolean }
   | { type: "installKratosSolver" }
   | { type: "workflow"; tool: string; args: Record<string, unknown> }
+  /** The user's own prediction; kept apart from the assistant's tool, which cannot write as the user. */
+  | { type: "prediction"; studyId: string; prediction: Record<string, unknown> }
   | { type: "queueTaskOutput"; taskId: string; offset?: number }
   | { type: "wizardStart"; kind: "example" | "own" | "ownConfirm"; id?: string; token?: string }
   | { type: "action"; action: HomeAction }

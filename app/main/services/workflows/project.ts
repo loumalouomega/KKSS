@@ -1,3 +1,4 @@
+import { parsePrediction } from './prediction';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
@@ -41,6 +42,7 @@ export function parseProject(raw: unknown): Project {
   for (const study of raw.studies) {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
+    if (study.prediction !== undefined) { if (!record(study.prediction)) throw new Error('Invalid study prediction.'); parsePrediction(study.prediction); }
     if (study.limits !== undefined && (!Array.isArray(study.limits) || study.limits.some(l => !record(l) || typeof l.label !== 'string' || !['max', 'min', 'band', 'balance', 'conservation'].includes(l.kind as string) || (l.kind === 'conservation' ? (!Array.isArray(l.terms) || l.terms.length < 2) : typeof l.field !== 'string' || typeof l.component !== 'string')))) throw new Error('Invalid study limits.');
     if (study.reportDefinition !== undefined && (!record(study.reportDefinition) || (study.reportDefinition.figures !== undefined && (!Array.isArray(study.reportDefinition.figures) || study.reportDefinition.figures.some(f => !record(f) || (f.source !== 'mesh' && f.source !== 'cad')))))) throw new Error('Invalid study report definition.');
     if (study.intent !== undefined && (!record(study.intent) || !Array.isArray(study.intent.parts) || study.intent.parts.some(part => !record(part) || typeof part.name !== 'string' || !part.name))) throw new Error('Invalid study intent.');

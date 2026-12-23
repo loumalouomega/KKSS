@@ -1714,5 +1714,17 @@
   "Density": "Densidad",
   "Time": "Tiempo",
   "Energy": "Energía",
-  "Power": "Potencia"
+  "Power": "Potencia",
+  "Predict result": "Predecir resultado",
+  "Field (as saved on the run):": "Campo (como se guardó en la ejecución):",
+  "Component:": "Componente:",
+  "Region:": "Región:",
+  "Expected value, or the low end of the range:": "Valor esperado, o el extremo inferior del rango:",
+  "High end of the range:": "Extremo superior del rango:",
+  "Unit:": "Unidad:",
+  "Why do you expect this?": "¿Por qué esperas esto?",
+  "What do you expect? Record it with Predict result before starting.": "¿Qué esperas? Anótalo con Predecir resultado antes de empezar.",
+  "Your prediction": "Tu predicción",
+  "(written after the result)": "(escrita después del resultado)",
+  "Prediction saved: {0} to {1} {2}.": "Predicción guardada: {0} a {1} {2}."
 }

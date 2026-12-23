@@ -213,6 +213,26 @@ describe('conservation balances through app__study_limits_set', () => {
   });
 });
 
+describe('written predictions', () => {
+  it("marks the assistant's prediction, never lets it replace the user's, and flags a late one", async () => {
+    const root = await temp();
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Beam', source: path.join(root, 'beam.step') }) as Study;
+    const prediction = { field: 'DISPLACEMENT', component: 'magnitude', value: 1, unit: 'mm', reason: 'hand calculation' };
+    const mine = await invoke('study_prediction_set', { studyId: study.id, prediction }) as { prediction: { author: string } };
+    expect(mine.prediction.author).toBe('assistant');
+    await service.setPrediction({ studyId: study.id, prediction: { ...prediction, value: 2 } }, 'user');
+    await expect(invoke('study_prediction_set', { studyId: study.id, prediction })).rejects.toThrow(/user's own prediction/);
+    await expect(invoke('study_prediction_set', { studyId: study.id, prediction: null })).rejects.toThrow(/user's own prediction/);
+    const stored = (await service.store().read())!.studies.find(s => s.id === study.id)!.prediction!;
+    expect(stored).toMatchObject({ author: 'user', low: 2, high: 2, writtenAfterResult: false });
+  });
+});
+
 describe('continue a stopped run from its restart files', () => {
   /** A study with a mesh on disk, a terminal run beside it, and restart files in the run's solve directory. */
   async function continueProject(root: string, options: { labels: number[]; meshMismatch?: boolean; runState?: Run['state'] } = { labels: [1, 2] }) {

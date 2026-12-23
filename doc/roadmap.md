@@ -129,18 +129,16 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These five give the most for the least work, and each can start now:
+**Start here.** These four give the most for the least work, and each can start now:
 
-1. [Write down your prediction first](#write-down-your-prediction-first): one saved value and one comparison.
-2. [Pre-solve sanity checklist](#pre-solve-sanity-checklist-against-live-case-files): the checks exist, and only Home is missing.
-3. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
-4. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
-5. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
+1. [Pre-solve sanity checklist](#pre-solve-sanity-checklist-against-live-case-files): the checks exist, and only Home is missing.
+2. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
+3. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
+4. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Write down your prediction first](#write-down-your-prediction-first) | S | — |
-|  | [Pre-solve sanity checklist against live case files](#pre-solve-sanity-checklist-against-live-case-files) | S–M | — |
+| **Trust a result** | [Pre-solve sanity checklist against live case files](#pre-solve-sanity-checklist-against-live-case-files) | S–M | — |
 |  | [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer) | M | — |
 |  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
@@ -272,7 +270,7 @@ Use the example manifest to verify each case, its downloadable inputs and its up
 
 ### Ideas for trusting a result {#trust-proposals}
 
-The seven proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the prediction record, the checks without a known answer, and the first step of the analysis checks.
+The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the checks without a known answer and the first step of the analysis checks.
 
 ### Run the analysis checks on a finished run
 
@@ -301,14 +299,6 @@ A clean review means little if the checks would also have passed a broken case. 
 - **First test.** On copies of the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), remove the support, delete the material, make Young’s modulus 1,000 times too small, and make it 1.5 times too large. The pre-solve check must report the first two as blocking. The report lists what happened to the other two, including any that nothing caught.
 - **Failure case.** The user’s study is never edited. A mistake that leaves the case unchanged is reported as **not planted**, not as caught.
 - **Assistant parity.** Read-only report through the workflow tools. The same planted cases can test whether the assistant finds the mistake.
-
-### Write down your prediction first
-
-Ask “what do you expect?” before the first run. Save the value or range, its unit and a short reason with the study, then show it beside the result. Effort: **S**. Limits say what is allowed, and the lab notebook keeps an expected outcome as free text; neither compares a number written before the solve with the number that came out.
-
-- **First test.** For the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), predict a tip deflection of 0.015 to 0.020 mm, solve, and see the prediction, the result and the ratio in the review and its export. Then enter the same numbers in metres by mistake, and the review points out the factor of 1,000.
-- **Failure case.** A prediction entered or changed after the first result is marked **written after the result**. A prediction with no matching saved quantity reads **not assessed**.
-- **Assistant parity.** The assistant can record a prediction with approval, marked as the assistant’s own. It must not fill in the user’s.
 
 ### Explain why two results differ
 
@@ -790,7 +780,7 @@ The main finding is that KKSS has many checks but few ways to use them on a real
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas for trusting a result](#trust-proposals) | Checks on a finished run, checks without a known answer, planted mistakes, recorded predictions, explaining a difference, shrinking a failing case, run-time estimate |
+| Here, under [Ideas for trusting a result](#trust-proposals) | Checks on a finished run, checks without a known answer, planted mistakes, explaining a difference, shrinking a failing case, run-time estimate |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Design rules saved with the model, how far a variable can go, a fillet or chamfer size that works |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | How a loose part can move, a ranked list of hot spots, load sliders, lines along the principal stress |
 

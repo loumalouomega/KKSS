@@ -2917,6 +2917,7 @@ app.whenReady().then(() => {
       pushRecovery: () => pushRecovery(),
       checkEnvironment: () => { void checkSimulationEnvironment(); },
       callAppTool: (tool, args) => callAppTool(tool, args as never),
+      setUserPrediction: async (args) => { if (!workflows) throw new Error("No project is open."); return workflows.setPrediction(args, "user"); },
       sendWorkflowResult: (value) => sendHome({ type: "workflowResult", value }),
       sendWorkflowError: (message) => sendHome({ type: "workflowError", message }),
       pushWorkflows: () => pushWorkflows(),

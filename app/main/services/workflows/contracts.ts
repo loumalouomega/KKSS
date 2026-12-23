@@ -1,3 +1,4 @@
+import type { StudyPrediction } from "./prediction";
 import type { Refinement } from './refinement';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
@@ -179,6 +180,9 @@ export interface Study {
    *  quantities in its review (workflows/verdicts.ts). Not fingerprinted,
    *  like assumptions: a limit judges a result, it never changes one. */
   limits?: StudyLimit[];
+  /** What the user (or the assistant, marked so) expected before the run
+   *  (workflows/prediction.ts). Not fingerprinted: it judges nothing. */
+  prediction?: StudyPrediction;
   /** Saved report definition (roadmap item 22d): the figures exports render
    *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
    *  a definition describes presentation of a result, never its inputs. */
