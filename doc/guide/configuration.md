@@ -325,6 +325,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Frame Profile Library Files | `cadPreview.frameProfileLibraryPaths` | stringList | empty | nextOpen | `cadFrameProfileLibraryPaths` |
 | Kernel Job Timeout (minutes) | `cadPreview.kernelTimeoutMinutes` | number | `5` | nextOpen | `cadKernelTimeoutMinutes` |
 | Kernel Memory Ceiling (% of RAM) | `cadPreview.kernelMemoryLimitPercent` | number | `0` | nextOpen | `cadKernelMemoryLimitPercent` |
+| Parallel Kernel Jobs | `cadPreview.parallelJobs` | number | `0` | nextOpen | `cadParallelJobs` |
 
 #### Mesh Viewer
 
@@ -483,10 +484,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 164 | 123 | 41 | 0 |
-| `cad` | 141 | 60 | 81 | 77 |
+| `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 76 | 26 | 50 | 38 |
+| `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (164)</summary>
@@ -660,7 +661,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (141)</summary>
+<details><summary><code>cad</code> (142)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -799,6 +800,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__shrinkwrap_mesh` | write | paths: `path`, `targetPath`, `outputPath` |
 | `cad__sketch_dimension` | write | paths: `path` |
 | `cad__solve_sketch` | write | paths: `path` |
+| `cad__sweep_variables` | read | — |
 | `cad__synthesize_selector` | read | — |
 | `cad__transform_mesh` | write | paths: `path`, `outputPath` |
 | `cad__trim_extend_sketch` | write | paths: `path` |
@@ -939,7 +941,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (76)</summary>
+<details><summary><code>mesh</code> (79)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -975,6 +977,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_compare` | write | paths: `pathA`, `pathB`, `outputPath` |
 | `mesh__mesh_contact_pairs` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_convert` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_critical_points` | read | — |
 | `mesh__mesh_curvature` | read | — |
 | `mesh__mesh_derive` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_export_table` | write | paths: `path`, `outputPath` |
@@ -987,10 +990,12 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_fit_primitives` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_flow_balance` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_frequency_response` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_geodesic_path` | read | — |
 | `mesh__mesh_graph` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_info` | read | — |
 | `mesh__mesh_intersections` | read | — |
 | `mesh__mesh_linearize_stress` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_mass_properties` | read | — |
 | `mesh__mesh_measure` | read | — |
 | `mesh__mesh_pack_series` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_periodic` | write | paths: `path`, `outputPath` |

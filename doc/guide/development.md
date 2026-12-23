@@ -87,6 +87,9 @@ Native menu enabled states are rebuilt after every screen switch, including file
 
 ### Submodule release maintenance
 
+Latest round (CAD 4.9.x, mesh 6.9.x): cad's `runMeshSweep` takes a `pipeline` (KKSS passes a placeholder because every size runs on its own compute worker, `cadMeshSweep.ts`); the Variables-panel `variableSweepRequest`/`variableSweepCancel` pair is ported in `cadHost.ts` over `services/cadVariableSweep.ts`; `cad/dist/compute-worker.js` is staged beside `out/main.js` and `out/cad-runtime/dist/`, and mesh's `streamlineSeedWorker.js`/`seriesStepWorker.js` beside `out/main.js`; `cadPreview.parallelJobs` is a registry row whose env twin `CAD_PREVIEW_PARALLEL_JOBS` reaches the cad MCP child. Drawing-sheet `detailViews` stay MCP-only (KKSS has no sheet form).
+
+
 The current CAD integration stages Manifold 4 in the existing worker, MCP and viewer locations. The mesh viewer supplies shape history through its Advanced menu. The host reuses the upstream fragment and the series scan handler for both Part and isovalue requests.
 
 The operational walkthrough is the `update-submodules` skill in `.agents/skills/`; this is the canonical checklist.
@@ -239,6 +242,7 @@ uv pip install --python node_modules/.cache/kkss-tier4/runtime/bin/python \
   KratosRANSApplication==10.4.3 \
   KratosLinearSolversApplication==10.4.3 \
   KratosContactStructuralMechanicsApplication==10.4.3 \
+  KratosGeoMechanicsApplication==10.4.3 \
   KratosHDF5Application==10.4.3 \
   h5py mpich
 ```

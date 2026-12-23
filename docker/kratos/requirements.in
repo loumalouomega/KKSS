@@ -19,3 +19,6 @@ KratosConstitutiveLawsApplication==10.4.3
 # The conjugate-heat-transfer tutorial: ConjugateHeatTransferSolver imports
 # FSIApplication (its partitioned utilities).
 KratosFSIApplication==10.4.3
+# mesh 6.9.x's GeoMechanics (U-Pw) problemtype: guided solves need the
+# GeoMechanicsApplication at the solver (RANS precedent).
+KratosGeoMechanicsApplication==10.4.3

@@ -6,13 +6,14 @@ Your form choices are auto-saved to `<name>.kratoscase.json` beside the mesh and
 
 ## The built-in catalog
 
-Twenty-three built-ins ship with the app, grouped by family in the Problemtype dropdown. Single-physics problemtypes track [GiDInterface](https://github.com/KratosMultiphysics/GiDInterface); the coupled, reduced-order and optimization families are described in their own sections below. `structural` additionally covers eigenvalue and harmonic analyses through its solver-type field, and `rans` adds the k-epsilon, k-omega and k-omega SST wall-function models.
+Twenty-four built-ins ship with the app, grouped by family in the Problemtype dropdown. Single-physics problemtypes track [GiDInterface](https://github.com/KratosMultiphysics/GiDInterface); the coupled, reduced-order and optimization families are described in their own sections below. `structural` additionally covers eigenvalue and harmonic analyses through its solver-type field, and `rans` adds the k-epsilon, k-omega and k-omega SST wall-function models.
 
 | Family | Problemtype (`id`) | Kratos application(s) |
 |---|---|---|
 | Solids & structures | [**Structural Mechanics**](tutorial-structural) (`structural`) | StructuralMechanicsApplication |
 | Solids & structures | **Discrete Element Method** (`dem`) | DEMApplication |
 | Solids & structures | **Material Point Method** (`mpm`) | MPMApplication |
+| Solids & structures | **GeoMechanics (U-Pw)** (`geomechanics`) — soil consolidation, seepage and staged excavation | GeoMechanicsApplication |
 | Fluids | [**Fluid Dynamics**](tutorial-fluid) (`fluid`) | FluidDynamicsApplication |
 | Fluids | [**Compressible Fluid**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/FluidDynamicsApplication) (`compressibleFluid`) | FluidDynamicsApplication |
 | Fluids | [**Embedded Fluid**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/FluidDynamicsApplication) (`embeddedFluid`) | FluidDynamicsApplication |

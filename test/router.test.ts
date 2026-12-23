@@ -116,6 +116,11 @@ describe("modeForFile", () => {
     }
   });
 
+  it("routes the .foamcloud marker (mesh 6.9.x) to mesh mode", () => {
+    expect(routeFile("case/spray.foamcloud")).toBeUndefined();
+    expect(modeForFile("spray.foamcloud", "cad")).toBe("mesh");
+  });
+
   it("routes .foam to mesh mode now that mesh 3.17.0 can read a case", () => {
     // Used to be cad-only, for the same reason .msh2 still is: a `.foam`
     // marker's real mesh lives in a sibling `constant/polyMesh/` TREE, and

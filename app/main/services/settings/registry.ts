@@ -508,6 +508,23 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
         "Memory ceiling for the CAD kernel worker as a percentage of total system memory; 0 is off. A job whose worker exceeds it is killed with a kernel-memory error. The WASM kernels idle near 1.3 GB, so very small values kill ordinary jobs. Linux only; applies to newly opened models."
       ),
     },
+    {
+      // cad 4.9.x. The interactive host runs sweeps on its own compute worker;
+      // the value is the env twin CAD_PREVIEW_PARALLEL_JOBS for the assistant's cad child.
+      id: "cadPreview.parallelJobs",
+      label: t("Parallel Kernel Jobs"),
+      category: "CAD Viewer",
+      type: "number",
+      storeKey: "cadParallelJobs",
+      default: 0,
+      min: 0,
+      max: 4,
+      applies: "nextOpen",
+      vscode: { section: "cadPreview", key: "parallelJobs" },
+      description: t(
+        "How many files of a batch export, or sizes of a mesh refinement sweep, may run at the same time in the assistant's CAD server. 0 is automatic, 1 is one at a time. Each extra job runs in its own kernel process and needs its own memory."
+      ),
+    },
 
     // ---- Mesh Viewer (kratos.preview / flowgraph) -----------------------------
     {

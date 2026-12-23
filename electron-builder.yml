@@ -103,6 +103,8 @@ fileAssociations:
     mimeType: application/x-kkss-mdpa
   - ext: foam
     name: KKSS OpenFOAM document
+  - ext: foamcloud
+    name: KKSS OpenFOAM Lagrangian cloud
   - ext: msh
     name: KKSS Gmsh document
     mimeType: application/x-kkss-msh
