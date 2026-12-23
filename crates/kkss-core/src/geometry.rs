@@ -1,5 +1,6 @@
 //! Shared 2D triangle clipping and the nonmatching-interface overlap sweep.
 
+use crate::grid::{boxes_overlap, triangle_box, Box2, Grid};
 use crate::run_kernel;
 
 pub(crate) type Vec2 = [f64; 2];
@@ -152,27 +153,39 @@ pub extern "C" fn interface_overlap_kernel(ns: usize, nt: usize, nst: usize, ntt
             let start = target_tri_start + t * 9;
             target_tris.push(project_triangle(&input[start..start + 9], basis));
         }
+        let mut target_facet = vec![0usize; ntt];
+        for g in 0..nt {
+            target_facet[target_offsets[g]..target_offsets[g + 1]].fill(g);
+        }
+        let target_boxes: Vec<Box2> = target_tris.iter().map(triangle_box).collect();
+        let mut grid = Grid::new(&target_boxes);
+        let mut candidates = Vec::new();
+        let mut areas = vec![0.0f64; nt];
+        let mut touched: Vec<usize> = Vec::new();
         let mut source_totals = vec![0.0f64; ns];
         let mut target_totals = vec![0.0f64; nt];
         let mut total = 0.0f64;
         for f in 0..ns {
-            let s_from = source_offsets[f];
-            let s_to = source_offsets[f + 1];
-            let mut facet_total = 0.0f64;
-            for g in 0..nt {
-                let t_from = target_offsets[g];
-                let t_to = target_offsets[g + 1];
-                let mut area = 0.0f64;
-                for st in s_from..s_to {
-                    for tt in t_from..t_to {
-                        area += triangle_intersection_area2(&source_tris[st], &target_tris[tt]);
+            for source in &source_tris[source_offsets[f]..source_offsets[f + 1]] {
+                let source_box = triangle_box(source);
+                grid.query(&source_box, &mut candidates);
+                for &t in &candidates {
+                    let t = t as usize;
+                    if boxes_overlap(&source_box, &target_boxes[t]) {
+                        areas[target_facet[t]] += triangle_intersection_area2(source, &target_tris[t]);
+                        touched.push(target_facet[t]);
                     }
                 }
-                facet_total += area;
+            }
+            // Add facet pairs in target order, like the TypeScript sweep.
+            touched.sort_unstable();
+            touched.dedup();
+            for g in touched.drain(..) {
+                let area = std::mem::take(&mut areas[g]);
+                source_totals[f] += area;
                 target_totals[g] += area;
                 total += area;
             }
-            source_totals[f] = facet_total;
         }
         output.push(total);
         output.extend_from_slice(&source_totals);

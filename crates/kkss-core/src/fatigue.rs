@@ -108,31 +108,32 @@ fn rainflow(values: &[f64]) -> Vec<Cycle> {
     cycles
 }
 
-fn cycles_to_failure(ranges: &[f64], cycles: &[f64], stress_range: f64) -> Option<f64> {
-    if !stress_range.is_finite() || stress_range <= 0.0 || ranges.len() < 2 {
-        return None;
+struct SnCurve<'a> {
+    ranges: &'a [f64],
+    cycles: &'a [f64],
+    log_ranges: Vec<f64>,
+    log_cycles: Vec<f64>,
+}
+
+impl<'a> SnCurve<'a> {
+    fn new(ranges: &'a [f64], cycles: &'a [f64]) -> Self {
+        let logs = |values: &[f64]| values.iter().map(|v| v.log10()).collect();
+        SnCurve { ranges, cycles, log_ranges: logs(ranges), log_cycles: logs(cycles) }
     }
-    if stress_range < ranges[0] || stress_range > ranges[ranges.len() - 1] {
-        return None;
-    }
-    for i in 0..ranges.len() - 1 {
-        let a = ranges[i];
-        let b = ranges[i + 1];
-        if stress_range >= a && stress_range <= b {
-            if stress_range == a {
-                return Some(cycles[i]);
-            }
-            if stress_range == b {
-                return Some(cycles[i + 1]);
-            }
-            let la = a.log10();
-            let lb = b.log10();
-            let fraction = (stress_range.log10() - la) / (lb - la);
-            let log_n = cycles[i].log10() + fraction * (cycles[i + 1].log10() - cycles[i].log10());
-            return Some(10f64.powf(log_n));
+
+    /// Log-log interpolation between the points around `range`, never beyond them.
+    fn cycles_to_failure(&self, range: f64) -> Option<f64> {
+        if !range.is_finite() || range <= 0.0 {
+            return None;
         }
+        let i = self.ranges.partition_point(|&r| r < range);
+        if *self.ranges.get(i)? == range {
+            return Some(self.cycles[i]);
+        }
+        let a = i.checked_sub(1)?;
+        let fraction = (range.log10() - self.log_ranges[a]) / (self.log_ranges[i] - self.log_ranges[a]);
+        Some(10f64.powf(self.log_cycles[a] + fraction * (self.log_cycles[i] - self.log_cycles[a])))
     }
-    None
 }
 
 /// Input layout: `[values(n), snRanges(m), snCycles(m)]`.
@@ -153,7 +154,7 @@ pub extern "C" fn fatigue_kernel(n: usize, m: usize, limit: usize, method: i32, 
         }
         let values = &input[..n];
         let ranges = &input[n..n + m];
-        let sn_cycles = &input[n + m..n + 2 * m];
+        let curve = SnCurve::new(ranges, &input[n + m..n + 2 * m]);
         let mut range_min = values[0];
         let mut range_max = values[0];
         for &value in values {
@@ -205,7 +206,7 @@ pub extern "C" fn fatigue_kernel(n: usize, m: usize, limit: usize, method: i32, 
                 out_of_range.push(OutOfRange { cycle, effective_range: 0.0, code: 3.0 });
                 continue;
             }
-            match cycles_to_failure(ranges, sn_cycles, effective_range) {
+            match curve.cycles_to_failure(effective_range) {
                 Some(life) => {
                     let damage = cycle.count / life;
                     partial_damage += damage;
@@ -219,14 +220,18 @@ pub extern "C" fn fatigue_kernel(n: usize, m: usize, limit: usize, method: i32, 
         }
         let complete = out_of_range.is_empty();
         let returned_cycles = limit.min(nonzero.len());
-        scored.sort_by(|a, b| {
+        let by_damage = |a: &Scored, b: &Scored| {
             b.damage
-                .partial_cmp(&a.damage)
-                .unwrap_or(std::cmp::Ordering::Equal)
-                .then_with(|| b.cycle.range.partial_cmp(&a.cycle.range).unwrap_or(std::cmp::Ordering::Equal))
+                .total_cmp(&a.damage)
+                .then_with(|| b.cycle.range.total_cmp(&a.cycle.range))
                 .then_with(|| a.cycle.start.cmp(&b.cycle.start))
-        });
+        };
+        // Only the returned cycles need an order.
         let returned_controlling = limit.min(scored.len());
+        if returned_controlling < scored.len() {
+            scored.select_nth_unstable_by(returned_controlling, by_damage);
+        }
+        scored[..returned_controlling].sort_unstable_by(by_damage);
 
         output.push(full_cycles as f64);
         output.push(half_cycles as f64);
@@ -279,6 +284,17 @@ pub extern "C" fn fatigue_kernel(n: usize, m: usize, limit: usize, method: i32, 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn interpolates_only_inside_the_curve() {
+        let curve = SnCurve::new(&[10.0, 100.0, 200.0], &[1e4, 1e2, 10.0]);
+        assert_eq!(curve.cycles_to_failure(10.0), Some(1e4));
+        assert_eq!(curve.cycles_to_failure(100.0), Some(1e2));
+        assert_eq!(curve.cycles_to_failure(200.0), Some(10.0));
+        assert!((curve.cycles_to_failure(1000f64.sqrt()).unwrap() - 1e3).abs() < 1e-9);
+        assert_eq!(curve.cycles_to_failure(9.9), None);
+        assert_eq!(curve.cycles_to_failure(200.1), None);
+    }
+
     #[test]
     fn rainflow_repeats_fulls_and_halves() {
         let cycles = rainflow(&[10.0, -10.0, 10.0, -10.0, 10.0]);

@@ -11,6 +11,8 @@ import { compareFieldDifferences, compareFieldDifferencesTs } from '../app/main/
 import { computeLoadResultants, computeLoadResultantsTs } from '../app/main/services/workflows/loadResultants';
 import { analyzeModeTracking, analyzeModeTrackingTs } from '../app/main/services/workflows/modeTracking';
 import { assessExperimentalAlignment, assessExperimentalAlignmentTs } from '../app/main/services/workflows/experimentalAlignment';
+import { evaluateUncertaintySensitivity, evaluateUncertaintySensitivityTs } from '../app/main/services/workflows/uncertaintySensitivity';
+import { runManufacturedSolution, runManufacturedSolutionTs } from '../app/main/services/workflows/manufacturedSolution';
 import { DivergenceMonitor } from '../app/main/services/workflows/divergenceMonitor';
 import { divergenceFired } from '../app/main/services/workflows/runGuards';
 import { convergencePlots, selectEnvelope } from '../app/shared/convergencePlots';
@@ -26,7 +28,10 @@ const values = task === 'envelope' ? Float64Array.from({ length: 150_000 }, (_, 
 type Vec3 = [number, number, number];
 type Tri = [Vec3, Vec3, Vec3];
 
-function prepareBench(name: string): (() => unknown) | undefined {
+function prepareBench(workload: string): (() => unknown) | undefined {
+  // `-cap` rows use the largest input the analysis accepts.
+  const cap = workload.endsWith('-cap');
+  const name = cap ? workload.slice(0, -4) : workload;
   const wasm = backend === 'wasm';
   if (name === 'wake') {
     const samples = Array.from({ length: 50_000 }, (_, i) => ({
@@ -38,7 +43,7 @@ function prepareBench(name: string): (() => unknown) | undefined {
   }
   if (name === 'fatigue') {
     let value = 0;
-    const values = Array.from({ length: 50_000 }, (_, i) => {
+    const values = Array.from({ length: cap ? 200_000 : 50_000 }, (_, i) => {
       value = Math.max(-80, Math.min(80, value + Math.sin(i * 0.37) * 2 + Math.cos(i * 0.011) * 0.5));
       return value;
     });
@@ -64,7 +69,7 @@ function prepareBench(name: string): (() => unknown) | undefined {
   if (name === 'interface') {
     const make = (offset: number): Tri[][] => {
       const out: Tri[][] = [];
-      const n = 16;
+      const n = cap ? 44 : 16;
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
         const x0 = x * 0.3 + offset, y0 = y * 0.3;
         const a: Vec3 = [x0, y0, 0], b: Vec3 = [x0 + 0.25, y0, 0], c: Vec3 = [x0 + 0.25, y0 + 0.25, 0], d: Vec3 = [x0, y0 + 0.25, 0];
@@ -88,7 +93,7 @@ function prepareBench(name: string): (() => unknown) | undefined {
       }
       return { nodes, elements, values: nodes.map(([x, y]) => Math.sin(x * 3) + y * y) };
     };
-    const a = grid(20, 20), b = grid(21, 21);
+    const a = cap ? grid(31, 32) : grid(20, 20), b = cap ? grid(32, 31) : grid(21, 21);
     const options = {
       runA: { id: 'A', nodes: a.nodes, elements: a.elements, field: { name: 'f', unit: '1', values: a.values } },
       runB: { id: 'B', nodes: b.nodes, elements: b.elements, field: { name: 'f', unit: '1', values: b.values } },
@@ -106,7 +111,7 @@ function prepareBench(name: string): (() => unknown) | undefined {
     return () => run(options);
   }
   if (name === 'modes') {
-    const dofs = 2000, count = 100;
+    const dofs = 2000, count = cap ? 500 : 100;
     const mk = (phase: number) => Array.from({ length: count }, (_, m) => ({
       frequencyHz: 10 + m * 1.3,
       shape: Array.from({ length: dofs }, (_, d) => Math.sin((d + phase) * (m + 1) * 0.001) + 0.01 * Math.cos(d * 0.3 * m)),
@@ -126,6 +131,28 @@ function prepareBench(name: string): (() => unknown) | undefined {
     const samples = Array.from({ length: rows }, (_, i) => ({ time: i * 0.001, value: Math.sin(i * 0.01) }));
     const options = { sensor: { csv, unit: 'N', uncertainty: 0.02 }, simulation: { samples, unit: 'N' } };
     const run = wasm ? assessExperimentalAlignment : assessExperimentalAlignmentTs;
+    return () => run(options as never);
+  }
+  if (name === 'uncertainty') {
+    const samples = 20_000, inputs = 10, outputs = 10;
+    const options = {
+      inputs: Array.from({ length: inputs }, (_, i) => ({ name: `x${i}`, distribution: 'uniform', min: 0, max: 1 + i })),
+      design: { method: 'latinHypercube', samples, seed: 7 },
+      observations: Array.from({ length: samples }, (_, s) => ({
+        sampleIndex: s,
+        outputs: Object.fromEntries(Array.from({ length: outputs }, (_, o) => [`y${o}`, Math.sin(s * (o + 1) * 0.013) + s * 1e-5 * o])),
+      })),
+    };
+    const run = wasm ? evaluateUncertaintySensitivity : evaluateUncertaintySensitivityTs;
+    return () => run(options as never);
+  }
+  if (name === 'manufactured') {
+    const options = {
+      caseKind: 'diffusion', length: 1, diffusivity: 2,
+      exactField: { terms: [{ kind: 'sin', coefficient: 1, waveNumber: Math.PI }, { kind: 'cos', coefficient: 0.3, waveNumber: 7 }, { kind: 'poly', coefficient: 0.5, power: 3 }] },
+      levels: [1250, 2500, 5000, 10_000, 20_000].map(count => ({ elements: count, quadratureOrder: 3 })),
+    };
+    const run = wasm ? runManufacturedSolution : runManufacturedSolutionTs;
     return () => run(options as never);
   }
   return undefined;
@@ -183,6 +210,41 @@ async function run() {
   return samples.length;
 }
 
+/** Longest event-loop stall and total time for `copies` identical analyses. */
+async function comparePool() {
+  const { AnalysisPool, pooled } = await import('../app/main/services/workflows/analysisPool');
+  const { analysisArguments } = await import('./bench-pool-arguments');
+  const pool = new AnalysisPool();
+  const rows = [];
+  for (const { name, tool, args } of analysisArguments()) {
+    const direct = tool.invoke;
+    const offloaded = pooled(tool, 'always', () => pool).invoke;
+    for (const [mode, invoke] of [['inline', direct], ['pooled', offloaded]] as const) {
+      await invoke(args); // warm
+      for (const copies of [1, 4]) {
+        // Gap between timer ticks: monitorEventLoopDelay can miss a stall.
+        let last = performance.now(), stall = 0;
+        const tick = () => { const now = performance.now(); stall = Math.max(stall, now - last); last = now; };
+        const timer = setInterval(tick, 1);
+        const start = performance.now();
+        // Inline calls end up as JSON too, in callAppTool.
+        await Promise.all(Array.from({ length: copies }, async () => {
+          await new Promise(setImmediate);
+          const value = await invoke(args);
+          if (mode === 'inline') JSON.stringify(value);
+        }));
+        const totalMs = performance.now() - start;
+        await new Promise(done => setTimeout(done, 30));
+        clearInterval(timer);
+        tick();
+        rows.push({ task: name, mode, copies, totalMs: +totalMs.toFixed(1), longestStallMs: +stall.toFixed(1) });
+      }
+    }
+  }
+  pool.dispose();
+  console.log(JSON.stringify(rows));
+}
+
 async function measure() {
   if (task.startsWith('guard')) history = await readFile(file, 'utf8');
   if (task.startsWith('bench:')) {
@@ -191,7 +253,9 @@ async function measure() {
   }
   const times = [];
   let result;
-  for (let i = 0; i < 6; i++) {
+  const began = performance.now();
+  // Slow near-cap rows stop early, after at least one warm call.
+  for (let i = 0; i < 6 && (i < 2 || performance.now() - began < 4000); i++) {
     const start = performance.now();
     result = await run();
     times.push(+(performance.now() - start).toFixed(2));
@@ -203,8 +267,9 @@ async function measure() {
   }
   if (task.startsWith('bench:')) result = summarizeResult(result);
   const [coldMs, ...warm] = times;
-  const medianMs = warm.sort((a, b) => a - b)[2];
+  const medianMs = warm.sort((a, b) => a - b)[Math.floor(warm.length / 2)];
   const peakMiB = Math.round(process.resourceUsage().maxRSS / 1024);
   console.log(JSON.stringify({ result, coldMs, medianMs, peakMiB }));
 }
-void measure();
+if (task !== 'pool') void measure();
+else void comparePool();

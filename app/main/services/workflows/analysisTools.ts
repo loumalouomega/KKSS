@@ -1,5 +1,6 @@
 /** Pure read-only engineering and research analysis tools over explicit histories, records and curves. */
 import type { AppTool } from "../chat/appTools";
+import { pooled } from "./analysisPool";
 import { fatigueTool } from "./fatigue";
 import { wakeStatisticsTool } from "./wakeStatistics";
 import { experimentalAlignmentTool } from "./experimentalAlignment";
@@ -85,14 +86,14 @@ import { tauriProbeTool } from "./tauriProbe";
 
 export function analysisTools(): AppTool[] {
   return [
-    fatigueTool(), wakeStatisticsTool(), experimentalAlignmentTool(), scalingReportTool(),
+    pooled(fatigueTool()), pooled(wakeStatisticsTool()), pooled(experimentalAlignmentTool()), scalingReportTool(),
     dimensionalAuditTool(), flowBudgetTool(), thermalBudgetTool(),
-    refinementStudyTool(), changeReviewTool(), loadResultantsTool(), solverComparisonTool(), scalarTransportTool(),
-    restraintAuditTool(), errorBudgetTool(), nearWallAuditTool(), adjointGradientTool(), stressRecoveryTool(),
-    materialPointBenchTool(), nonlinearIterationTool(), timeStepPolicyTool(), modeTrackingTool(), designLimitsTool(), sectionCutsTool(),
-    loadCombinationsTool(), manufacturedSolutionTool(), bucklingPathTool(), nonmatchingInterfaceTool(), partitionedCouplingTool(), fieldDifferencesTool(),
+    refinementStudyTool(), changeReviewTool(), pooled(loadResultantsTool()), solverComparisonTool(), pooled(scalarTransportTool()),
+    pooled(restraintAuditTool()), errorBudgetTool(), nearWallAuditTool(), adjointGradientTool(), stressRecoveryTool(),
+    materialPointBenchTool(), nonlinearIterationTool(), timeStepPolicyTool(), pooled(modeTrackingTool()), designLimitsTool(), sectionCutsTool(),
+    loadCombinationsTool(), pooled(manufacturedSolutionTool(), "always"), bucklingPathTool(), pooled(nonmatchingInterfaceTool()), partitionedCouplingTool(), pooled(fieldDifferencesTool()),
     stagedLoadingTool(), fractureBenchmarkTool(), freeSurfaceBenchmarkTool(), particleValidationTool(), romValidityTool(),
-    uncertaintySensitivityTool(), calibrationValidationTool(), experimentSelectionTool(), quantityInterestTool(),
+    pooled(uncertaintySensitivityTool(), "always"), calibrationValidationTool(), experimentSelectionTool(), quantityInterestTool(),
     benchmarkCardTool(), manuscriptStalenessTool(), manifestSearchTool(), claimEvidenceTool(),
     dependencyLockTool(), selectiveTransferTool(), buildIdentityTool(), workspaceProfileTool(),
     regressionBisectionTool(), storageRetentionTool(), literatureReviewTool(), manuscriptDiagnosticsTool(),

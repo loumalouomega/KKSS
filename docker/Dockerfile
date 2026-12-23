@@ -24,6 +24,7 @@ RUN git clone --depth 1 --branch "v${CADDY_VERSION}" https://github.com/caddyser
       -require=golang.org/x/net@v0.64.0 \
       -require=golang.org/x/text@v0.42.0 \
       -require=google.golang.org/grpc@v1.83.2 \
+      -require=github.com/grpc-ecosystem/grpc-gateway/v2@v2.29.0 \
       -require=github.com/klauspost/compress@v1.20.2 \
       -require=github.com/go-jose/go-jose/v4@v4.1.6 \
       -require=github.com/go-chi/chi/v5@v5.3.0 \

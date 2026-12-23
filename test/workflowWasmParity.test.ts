@@ -2,13 +2,15 @@ import { describe, expect, it } from "vitest";
 import { assessWakeStatistics, assessWakeStatisticsTs } from "../app/main/services/workflows/wakeStatistics";
 import { assessFatigue, assessFatigueTs } from "../app/main/services/workflows/fatigue";
 import { analyzeScalarTransport, analyzeScalarTransportTs } from "../app/main/services/workflows/scalarTransport";
-import { closedSurfaceKernel, fatigueKernel, fieldDifferencesKernel, interfaceOverlapKernel, macMatrixKernel, scalarProfileKernel, wakeKernel } from "../app/main/services/workflows/kkssCore";
+import { closedSurfaceKernel, fatigueKernel, fieldDifferencesKernel, interfaceOverlapKernel, macMatrixKernel, manufacturedLevelKernel, rankStatsKernel, scalarProfileKernel, wakeKernel } from "../app/main/services/workflows/kkssCore";
 import { computeLoadResultants, computeLoadResultantsTs } from "../app/main/services/workflows/loadResultants";
 import { analyzeModeTracking, analyzeModeTrackingTs } from "../app/main/services/workflows/modeTracking";
 import { sensorCsvKernel } from "../app/main/services/workflows/kkssCore";
 import { assessExperimentalAlignment, assessExperimentalAlignmentTs, parseSensorCsv, parseSensorCsvTs } from "../app/main/services/workflows/experimentalAlignment";
 import { compareFieldDifferences, compareFieldDifferencesTs } from "../app/main/services/workflows/fieldDifferences";
 import { interfaceOverlap, interfaceOverlapTs } from "../app/main/services/workflows/nonmatchingInterface";
+import { evaluateUncertaintySensitivity, evaluateUncertaintySensitivityTs } from "../app/main/services/workflows/uncertaintySensitivity";
+import { runManufacturedSolution, runManufacturedSolutionTs } from "../app/main/services/workflows/manufacturedSolution";
 
 function expectCloseObject(actual: unknown, expected: unknown, path = "$", tolerance = 1e-9): void {
   if (typeof actual === "number" && typeof expected === "number") {
@@ -264,5 +266,97 @@ describe("KKSS Rust/Wasm workflow kernels", () => {
     const zeros = new Array(8).fill(0);
     const zero = { domainLength: 8, velocity: 0, initialProfile: zeros, runs: [{ id: "zero", discretization: "check", timeStep: 0.1, profiles: [{ time: 1, values: zeros, injected: 1, discharged: 1 }] }] };
     expectCloseObject(analyzeScalarTransport(zero), analyzeScalarTransportTs(zero), "$.scalarZero", 1e-10);
+  });
+
+  it("finds the same overlaps and lowest containing element as the full sweeps near the input caps", () => {
+    // Offsets of zero leave shared edges, where several elements contain a sample.
+    const grid = (nx: number, ny: number, shift: number) => {
+      const nodes: [number, number][] = [];
+      for (let y = 0; y <= ny; y++) for (let x = 0; x <= nx; x++) nodes.push([x / nx + shift, y / ny]);
+      const elements: Array<{ nodes: [number, number, number] }> = [];
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) {
+        const n0 = y * (nx + 1) + x, n1 = n0 + 1, n2 = n0 + nx + 1, n3 = n2 + 1;
+        elements.push({ nodes: [n0, n1, n3] }, { nodes: [n0, n3, n2] });
+      }
+      return { nodes, elements, field: { name: "f", unit: "1", values: nodes.map(([x, y], i) => Math.sin(x * 9) + y * y + (i % 3) * 0.1) } };
+    };
+    for (const shift of [0, 0.31, 5]) {
+      const options = { runA: { id: "A", ...grid(31, 32, 0) }, runB: { id: "B", ...grid(31, 16, shift) } } as never;
+      expectCloseObject(compareFieldDifferences(options), compareFieldDifferencesTs(options), "$.field", 1e-9);
+    }
+    type P = [number, number, number];
+    const facets = (n: number, size: number, shift: number) => Array.from({ length: n * n }, (_, i): Array<[P, P, P]> => {
+      const x = (i % n) * size + shift, y = Math.floor(i / n) * size;
+      const a: P = [x, y, 0], b: P = [x + size, y, 0], c: P = [x + size, y + size, 0], d: P = [x, y + size, 0];
+      return i % 2 ? [[a, b, c], [a, c, d]] : [[a, c, b], [a, d, c]];
+    });
+    const basis = { e1: [1, 0, 0] as P, e2: [0, 1, 0] as P, origin: [0.2, 0, 0] as P };
+    // One huge facet over a fine grid, touching grids and disjoint grids.
+    for (const [source, target] of [
+      [facets(30, 0.1, 0), facets(1, 3, 0)], [facets(1, 3, 0), facets(30, 0.1, 0)],
+      [facets(30, 0.1, 0), facets(20, 0.15, 0.05)], [facets(5, 0.1, 0), facets(5, 0.1, 0.5)], [facets(5, 0.1, 0), facets(5, 0.1, 9)],
+    ]) expectCloseObject(interfaceOverlap(source, target, basis), interfaceOverlapTs(source, target, basis), "$.interface", 1e-9);
+  });
+
+  it("matches the wake oracle for every FFT size parity", () => {
+    for (const n of [8, 33, 100, 513, 3000]) {
+      const samples = Array.from({ length: n }, (_, i) => ({ time: i * 0.01, value: Math.sin(i * 0.3) + 0.2 * Math.cos(i * 1.7) + 3 }));
+      const options = { blockCount: 3, lagLimit: 40 };
+      expectCloseObject(assessWakeStatistics(samples, options), assessWakeStatisticsTs(samples, options), "$.wake", 1e-9);
+    }
+  });
+
+  it("gives identical rank statistics, including ties, constants, gaps and correlated inputs", () => {
+    const inputs = [
+      { name: "a", distribution: "normal", mean: 1, stdDev: 2 }, { name: "b", distribution: "lognormal", mean: 0, stdDev: 0.5 },
+      { name: "c", distribution: "uniform", min: -1, max: 1 }, { name: "d", distribution: "uniform", min: 0, max: 1 },
+      { name: "e", distribution: "triangular", min: 0, mode: 1, max: 3 },
+    ];
+    for (const correlations of [[], [{ a: "a", b: "b", rho: 0.6 }, { a: "c", b: "a", rho: -0.3 }]]) {
+      const options = {
+        inputs, correlations, varianceBins: 7, design: { method: "monteCarlo", samples: 3000, seed: 3 },
+        observations: Array.from({ length: 2900 }, (_, s) => ({
+          sampleIndex: s, failed: s % 41 === 7,
+          outputs: { ties: Math.round(4 * Math.sin(s)), constant: 2, smooth: s % 50 === 9 ? null : Math.cos(s * s), zeros: s % 2 ? 0 : -0 },
+        })),
+      } as never;
+      expect(evaluateUncertaintySensitivity(options)).toEqual(evaluateUncertaintySensitivityTs(options));
+    }
+    expect(rankStatsKernel([[1, 2, 3, 4]], [[2, 4, 6, 9], [5, 5, 5, 5]], 2)).toEqual(Float64Array.from([1, NaN, 5.0625, 0]));
+    expect(rankStatsKernel([[1, 2, 3]], [[1, 2]], 0)).toBeUndefined();
+  });
+
+  it("keeps the recorded samples digest for a fixed seed", () => {
+    const report = evaluateUncertaintySensitivity({
+      inputs: [{ name: "a", distribution: "normal", mean: 1, stdDev: 2 }, { name: "b", distribution: "lognormal", mean: 0, stdDev: 0.5 }],
+      correlations: [{ a: "a", b: "b", rho: 0.6 }], design: { method: "latinHypercube", samples: 4000, seed: 11 },
+    });
+    expect(report.design.samplesDigest).toBe("101e09aa7dacec3b3550e41d7e180b0f6d519dfef6e8a30861b335c33ca2d406");
+  });
+
+  it("matches the manufactured-solution oracle for each term kind and quadrature order", () => {
+    expect(manufacturedLevelKernel([[0, 1, 1]], [[0.5, 1]], 0, 1, 1, 1)).toBeUndefined();
+    for (const quadratureOrder of [1, 2, 3] as const) for (const forcingSign of [1, -1] as const) {
+      const options = {
+        caseKind: "elasticity" as const, length: 2, elasticModulus: 200, area: 0.01,
+        exactField: { terms: [
+          { kind: "sin" as const, coefficient: 1, waveNumber: 3 }, { kind: "cos" as const, coefficient: 0.3, waveNumber: 7 },
+          { kind: "poly" as const, coefficient: 0.5, power: 4 }, { kind: "poly" as const, coefficient: 1, power: 0 },
+        ] },
+        levels: [100, 500, 2000].map(elements => ({ elements, quadratureOrder, forcingSign })),
+      };
+      // Finding text prints 12 digits, so only its count is comparable.
+      const numbers = ({ findings, ...rest }: ReturnType<typeof runManufacturedSolution>) => ({ ...rest, findings: findings.length });
+      expectCloseObject(numbers(runManufacturedSolution(options)), numbers(runManufacturedSolutionTs(options)), "$.manufactured", 1e-9);
+    }
+  });
+
+  it("stays available after a call that outgrows the retained memory", () => {
+    const column = Array.from({ length: 100_000 }, (_, i) => (i * 7919) % 100_003);
+    const large = Array.from({ length: 25 }, () => column);
+    for (let i = 0; i < 2; i++) {
+      expect(rankStatsKernel(large, [column], 0)?.every(rho => Math.abs(rho - 1) < 1e-12)).toBe(true);
+      expect(macMatrixKernel([1, 1], [[1, 2]], [[2, 4]])?.[0]).toBeCloseTo(1, 12);
+    }
   });
 });

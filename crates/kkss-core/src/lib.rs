@@ -7,8 +7,11 @@ mod fatigue;
 mod experimental;
 mod field_diff;
 mod geometry;
+mod grid;
 mod load_resultants;
+mod manufactured;
 mod mode_tracking;
+mod rank_stats;
 mod scalar;
 mod wake;
 

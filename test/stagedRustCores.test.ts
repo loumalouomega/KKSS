@@ -23,6 +23,7 @@ const built = fs.existsSync(path.join(out, "main.js"));
 describe.skipIf(!built)("staged Rust/WASM cores", () => {
   const files = [
     "kkss_core.wasm",
+    "workflowAnalysis.worker.js",
     "cad-core/cad_core.js",
     "cad-core/cad_core_bg.wasm",
     "cad-runtime/dist/cad-core/cad_core.js",

@@ -15,25 +15,38 @@ interface Core {
   closed_surface_kernel(nodeCount: number, facetCount: number): number;
   mac_matrix_kernel(nd: number, nr: number, nc: number): number;
   sensor_csv_kernel(bytes: number): number;
+  rank_stats_kernel(n: number, nx: number, ny: number, bins: number): number;
+  manufactured_level_kernel(terms: number, points: number, elements: number, length: number, coefficient: number, sign: number): number;
 }
 
 let instance: Core | null | undefined;
+let compiled: WebAssembly.Module | undefined;
+// Wasm memory only grows. Drop an instance after an unusually large call so its
+// peak is not held for the rest of the session; the compiled module is kept.
+const RETAINED_BYTES = 32 * 1024 * 1024;
 // Calls are synchronous. Rust may grow memory on every call, so never cache
 // views and copy results before returning them to another consumer.
 function compute(run: (core: Core) => number): Float64Array | undefined {
   if (instance === null) return undefined;
   try {
     if (!instance) {
-      const module = new WebAssembly.Module(readFileSync(join(__dirname, 'kkss_core.wasm')));
-      instance = new WebAssembly.Instance(module).exports as unknown as Core;
+      compiled ??= new WebAssembly.Module(readFileSync(join(__dirname, 'kkss_core.wasm')));
+      instance = new WebAssembly.Instance(compiled).exports as unknown as Core;
     }
     const length = run(instance);
-    if (length < 0) return undefined;
-    return new Float64Array(instance.memory.buffer, instance.output(), length).slice();
+    const result = length < 0 ? undefined : new Float64Array(instance.memory.buffer, instance.output(), length).slice();
+    if (instance.memory.buffer.byteLength > RETAINED_BYTES) instance = undefined;
+    return result;
   } catch {
     instance = null; // Never reuse a trapped instance.
     return undefined;
   }
+}
+
+/** Reserve first: it may grow memory, which detaches the previous buffer. */
+function reserveInput(core: Core, length: number): Float64Array {
+  const pointer = core.reserve(length);
+  return new Float64Array(core.memory.buffer, pointer, length);
 }
 
 /** Interleaved iteration/residual values. NaN marks a missing residual. */
@@ -51,8 +64,7 @@ export function guardPairs(text: string, adapter: string): Float64Array | undefi
 
 export function wasmEnvelope(values: Float64Array, width: number): Float64Array | undefined {
   return compute(core => {
-    const ptr = core.reserve(values.length);
-    new Float64Array(core.memory.buffer, ptr, values.length).set(values);
+    reserveInput(core, values.length).set(values);
     return core.envelope(width);
   });
 }
@@ -62,8 +74,7 @@ export function wakeKernel(times: ArrayLike<number>, values: ArrayLike<number>, 
   const n = times.length;
   if (n !== values.length) return undefined;
   return compute(core => {
-    const ptr = core.reserve(2 * n);
-    const input = new Float64Array(core.memory.buffer, ptr, 2 * n);
+    const input = reserveInput(core, 2 * n);
     input.set(times, 0);
     input.set(values, n);
     return core.wake_kernel(n, blockCount, lagLimit);
@@ -83,8 +94,7 @@ export function fatigueKernel(
   const m = snRanges.length;
   if (m !== snCycles.length) return undefined;
   return compute(core => {
-    const ptr = core.reserve(n + 2 * m);
-    const input = new Float64Array(core.memory.buffer, ptr, n + 2 * m);
+    const input = reserveInput(core, n + 2 * m);
     input.set(values, 0);
     input.set(snRanges, n);
     input.set(snCycles, n + m);
@@ -102,8 +112,7 @@ export function scalarProfileKernel(
 ): Float64Array | undefined {
   const n = values.length;
   return compute(core => {
-    const ptr = core.reserve(n);
-    new Float64Array(core.memory.buffer, ptr, n).set(values as ArrayLike<number>);
+    reserveInput(core, n).set(values as ArrayLike<number>);
     return core.scalar_profile_kernel(n, dx, domainLength, lowFraction, highFraction);
   });
 }
@@ -112,8 +121,7 @@ export function scalarProfileKernel(
 export function interfaceOverlapKernel(input: Float64Array, ns: number, nt: number, nst: number, ntt: number): Float64Array | undefined {
   if (ns < 1 || nt < 1 || input.length !== 9 + (ns + 1) + (nt + 1) + (nst + ntt) * 9) return undefined;
   return compute(core => {
-    const ptr = core.reserve(input.length);
-    new Float64Array(core.memory.buffer, ptr, input.length).set(input);
+    reserveInput(core, input.length).set(input);
     return core.interface_overlap_kernel(ns, nt, nst, ntt);
   });
 }
@@ -130,8 +138,7 @@ export function fieldDifferencesKernel(
   const expected = na * 3 + ea * 5 + nb * 3 + eb * 5;
   if (na < 3 || nb < 3 || ea < 1 || eb < 1 || input.length !== expected) return undefined;
   return compute(core => {
-    const ptr = core.reserve(input.length);
-    new Float64Array(core.memory.buffer, ptr, input.length).set(input);
+    reserveInput(core, input.length).set(input);
     return core.field_differences_kernel(na, nb, ea, eb, bboxTolerance);
   });
 }
@@ -140,8 +147,7 @@ export function fieldDifferencesKernel(
 export function closedSurfaceKernel(input: Float64Array, nodeCount: number, facetCount: number): Float64Array | undefined {
   if (nodeCount < 3 || facetCount < 1 || input.length !== nodeCount * 3 + facetCount * 5) return undefined;
   return compute(core => {
-    const ptr = core.reserve(input.length);
-    new Float64Array(core.memory.buffer, ptr, input.length).set(input);
+    reserveInput(core, input.length).set(input);
     return core.closed_surface_kernel(nodeCount, facetCount);
   });
 }
@@ -158,8 +164,7 @@ export function macMatrixKernel(
   if (refShapes.some(shape => shape.length !== nd) || candShapes.some(shape => shape.length !== nd)) return undefined;
   return compute(core => {
     const total = nd + (nr + nc) * nd;
-    const ptr = core.reserve(total);
-    const input = new Float64Array(core.memory.buffer, ptr, total);
+    const input = reserveInput(core, total);
     input.set(weights, 0);
     let offset = nd;
     for (const shape of refShapes) { input.set(shape, offset); offset += nd; }
@@ -176,5 +181,33 @@ export function sensorCsvKernel(csv: string): Float64Array | undefined {
     const input = Buffer.from(core.memory.buffer, ptr, bytes);
     input.write(csv);
     return core.sensor_csv_kernel(bytes);
+  });
+}
+
+/**
+ * Spearman rho for each y then x (NaN when a column is constant), followed by
+ * the binned between-group variance in the same order when `bins > 0`.
+ */
+export function rankStatsKernel(x: ReadonlyArray<ArrayLike<number>>, y: ReadonlyArray<ArrayLike<number>>, bins: number): Float64Array | undefined {
+  const n = x[0]?.length ?? 0;
+  const columns = [...x, ...y];
+  if (n < 2 || columns.some(column => column.length !== n)) return undefined;
+  return compute(core => {
+    const input = reserveInput(core, columns.length * n);
+    columns.forEach((column, index) => input.set(column, index * n));
+    return core.rank_stats_kernel(n, x.length, y.length, bins);
+  });
+}
+
+/** One manufactured-solution mesh level: six raw error and norm integrals. */
+export function manufacturedLevelKernel(
+  terms: ReadonlyArray<readonly [kind: number, coefficient: number, parameter: number]>,
+  rule: ReadonlyArray<readonly [node: number, weight: number]>,
+  elements: number, length: number, coefficient: number, sign: number,
+): Float64Array | undefined {
+  const values = [...terms.flat(), ...rule.flat()];
+  return compute(core => {
+    reserveInput(core, values.length).set(values);
+    return core.manufactured_level_kernel(terms.length, rule.length, elements, length, coefficient, sign);
   });
 }
