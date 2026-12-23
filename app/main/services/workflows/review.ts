@@ -241,7 +241,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
   const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : undefined;
   // Written after an earlier result counts as hindsight even if it was not flagged when saved.
-  const firstResult = Math.min(...study.runs.flatMap(r => r.state === 'succeeded' && r.finishedAt !== undefined ? [r.finishedAt] : []), Infinity);
+  const firstResult = Math.min(...(study.runs ?? []).flatMap(r => r.state === 'succeeded' && r.finishedAt !== undefined ? [r.finishedAt] : []), Infinity);
   const prediction = study.prediction
     ? reviewPrediction({ ...study.prediction, writtenAfterResult: study.prediction.writtenAfterResult || study.prediction.writtenAt > firstResult }, evidence.quantities)
     : undefined;

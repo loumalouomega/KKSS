@@ -1745,5 +1745,16 @@
   "Nothing matches. No case is left after “{0}”.": "Nothing matches. No case is left after “{0}”.",
   "e.g. transient, shell, pressure load": "e.g. transient, shell, pressure load",
   "Run anyway": "Run anyway",
-  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?"
+  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?",
+  "Back up and move settings": "Back up and move settings",
+  "Import…": "Import…",
+  "Restore a backup…": "Restore a backup…",
+  "Save these settings and your keyboard shortcuts to a file, or load one. KKSS also keeps a dated copy for the last seven days. API keys, tokens, cloud accounts and the MCP server settings are never included, and you see what would change before it is applied.": "Save these settings and your keyboard shortcuts to a file, or load one. KKSS also keeps a dated copy for the last seven days. API keys, tokens, cloud accounts and the MCP server settings are never included, and you see what would change before it is applied.",
+  "Export Settings": "Export Settings",
+  "Import Settings": "Import Settings",
+  "Restore Settings Backup": "Restore Settings Backup",
+  "Nothing would change.": "Nothing would change.",
+  "Apply these settings?": "Apply these settings?",
+  "Apply": "Apply",
+  "Settings could not be imported.": "Settings could not be imported."
 }

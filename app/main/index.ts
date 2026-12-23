@@ -81,6 +81,7 @@ import { configureAppearance, windowBackground } from "./services/appearance";
 import { configureSettings, refreshSettingsRows, showSettings } from "./services/settings/settingsWindow";
 import { effective, entryById, registry } from "./services/settings/registry";
 import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
+import { backupSettings } from "./services/settingsTransfer";
 import { parseHeaderCounts, estimateHeaderBytes, headerBudgetBytes } from "./services/headerEstimate";
 import { MAX_TERMINALS, TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
@@ -153,7 +154,8 @@ import { RecoveryService } from "./services/recovery";
 import { classifyRestore } from "./services/recoveryCore";
 import type { ListedRecovery } from "./services/recoveryCore";
 import { configureChildEnv, externalProcessEnv } from "./services/childEnv";
-import { beginStart, markStarted, isSafeModeArgv, FAILED_STARTS_BEFORE_OFFER, SAFE_MODE_FLAG } from "./services/safeModeCore";
+import { markStarted, isSafeModeArgv } from "./services/safeModeCore";
+import { announceSafeMode } from "./services/safeModePrompts";
 import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
 import { runHeadlessPlanCli } from "./headless/studyPlanCli";
@@ -2164,35 +2166,7 @@ app.whenReady().then(() => {
   });
   // Before the first view: every preload fetches the theme synchronously.
   configureLocale();
-  if (!safeMode && !process.env.KKSS_E2E) {
-    const failed = beginStart(startRecord);
-    if (failed >= FAILED_STARTS_BEFORE_OFFER) {
-      const choice = dialog.showMessageBoxSync({
-        type: "warning",
-        title: "KKSS",
-        message: translate("KKSS did not finish starting the last {0} times.", { 0: String(failed) }),
-        detail: translate("Safe mode starts with default settings, no restored tabs and no extra tool servers. Your normal settings are not changed."),
-        buttons: [translate("Start in safe mode"), translate("Start normally")],
-        defaultId: 0,
-        cancelId: 1,
-      });
-      if (choice === 0) {
-        markStarted(startRecord);
-        app.relaunch({ args: [...process.argv.slice(1), SAFE_MODE_FLAG] });
-        app.exit(0);
-        return;
-      }
-    }
-  }
-  if (safeMode && !process.env.KKSS_E2E) {
-    dialog.showMessageBoxSync({
-      type: "info",
-      title: "KKSS",
-      message: translate("KKSS is in safe mode."),
-      detail: translate("Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back."),
-      buttons: ["OK"],
-    });
-  }
+  if (announceSafeMode(safeMode, startRecord)) return;
   configureAppearance();
   configurePerformance();
   recovery = new RecoveryService(path.join(app.getPath("userData"), "recovery"));
@@ -2815,6 +2789,7 @@ app.whenReady().then(() => {
   // The OS can toggle full screen itself (title-bar button, F11 on some desktops).
   main.win.on("enter-full-screen", () => refreshMenu());
   main.win.on("leave-full-screen", () => refreshMenu());
+  if (!safeMode) void backupSettings();
   configureSettings(__dirname, {
     setZoom: (factor) => setUiZoom(factor),
     checkSimulationEnvironment: () => { void checkSimulationEnvironment(); },

@@ -26,6 +26,7 @@ import { CATEGORIES, effective, entryById, normalize, registry, toStored, type S
 import { SETTINGS_CATEGORY_HELP, settingsHelpPath } from "../helpMap";
 import { showManual } from "../manual";
 import { kratosInstallProblem } from "./kratosEnv";
+import { exportSettings, importSettings } from "../settingsTransfer";
 import type { CloudStatus } from "../cloud/cloudService";
 import type { ProviderId } from "../cloud/cloudCore";
 
@@ -167,6 +168,12 @@ function runAction(entry: SettingEntry, action: string): void {
   if (!deps) return;
   const id = cloudId(entry);
   switch (`${id ? "cloud.*.account" : entry.id}:${action}`) {
+    case "advanced.settingsBackup:export":
+      return void exportSettings();
+    case "advanced.settingsBackup:import":
+    case "advanced.settingsBackup:restore":
+      if (win && !win.isDestroyed()) void importSettings(win, applyValue, action === "restore");
+      return;
     case "general.projectRoot:choose":
       return deps.projectRoot.choose();
     case "general.projectRoot:clear":

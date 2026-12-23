@@ -176,8 +176,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
-| **Workspace and docs** | [Back up, restore and move settings](#back-up-restore-and-move-settings) | S–M | — |
-|  | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
+| **Workspace and docs** | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
 |  
@@ -377,14 +376,6 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
-
-### Back up, restore and move settings
-
-Keep dated copies of the settings, restore one, or carry them to another computer. FreeCAD keeps a week of backups and lets the user go back to one (`Gui/PreferencePackManager.cpp`). KKSS stores everything in one `state.json`, including encrypted credentials, and has no export. Effort: **S–M**.
-
-- **First test.** Export settings, reset to defaults, import, and get the same theme, shortcuts and Kratos paths. Restore yesterday’s copy and see a list of what will change first.
-- **Failure case.** API keys, tokens and cloud accounts are never exported, and the file lists what was left out. Paths that do not exist on the new computer are flagged rather than applied. A file from a newer KKSS is refused.
-- **Assistant parity.** None: settings stay under the user’s control. The existing `app__run_workspace_profile_check` covers project workspaces, not personal settings.
 
 ### Tutorials that check each step
 

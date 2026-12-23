@@ -1745,5 +1745,16 @@
   "Nothing matches. No case is left after “{0}”.": "No hay coincidencias. Tras «{0}» no queda ningún caso.",
   "e.g. transient, shell, pressure load": "p. ej. transient, shell, pressure load",
   "Run anyway": "Ejecutar de todos modos",
-  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "La comprobación previa encontró problemas que probablemente hagan que este cálculo sea erróneo o falle.\n\n{0}\n\n¿Guardar este plan en pausa de todos modos?"
+  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "La comprobación previa encontró problemas que probablemente hagan que este cálculo sea erróneo o falle.\n\n{0}\n\n¿Guardar este plan en pausa de todos modos?",
+  "Back up and move settings": "Copiar y trasladar ajustes",
+  "Import…": "Importar…",
+  "Restore a backup…": "Restaurar una copia…",
+  "Save these settings and your keyboard shortcuts to a file, or load one. KKSS also keeps a dated copy for the last seven days. API keys, tokens, cloud accounts and the MCP server settings are never included, and you see what would change before it is applied.": "Guarda estos ajustes y tus atajos de teclado en un archivo, o carga uno. KKSS conserva además una copia fechada de los últimos siete días. Las claves de API, los tokens, las cuentas en la nube y los ajustes del servidor MCP nunca se incluyen, y verás qué cambiaría antes de aplicarlo.",
+  "Export Settings": "Exportar ajustes",
+  "Import Settings": "Importar ajustes",
+  "Restore Settings Backup": "Restaurar copia de ajustes",
+  "Nothing would change.": "No cambiaría nada.",
+  "Apply these settings?": "¿Aplicar estos ajustes?",
+  "Apply": "Aplicar",
+  "Settings could not be imported.": "No se pudieron importar los ajustes."
 }

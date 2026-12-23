@@ -475,6 +475,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 
 | Setting | Id | Type | Default | Applies | Store key |
 | --- | --- | --- | --- | --- | --- |
+| Back up and move settings | `advanced.settingsBackup` | action | — | — | — |
 | Flowgraph Asset Override | `kratos.flowgraph.assetPathOverride` | path | empty | nextStart | `kratos.flowgraph.assetPathOverride` |
 
 <!-- reference:settings-reference:end -->
@@ -487,18 +488,19 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 164 | 123 | 41 | 0 |
+| `app` | 167 | 125 | 42 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (164)</summary>
+<details><summary><code>app</code> (167)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
 | `app__check_simulation_environment` | read | — |
+| `app__convert_units` | read | — |
 | `app__goal_seek_iterates` | read | — |
 | `app__goal_seek_next` | read | — |
 | `app__hub_install` | write | — |
@@ -516,6 +518,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__plan_ssh_dev_roots` | read | — |
 | `app__plan_update_channels` | read | — |
 | `app__project_pack` | write | — |
+| `app__project_runnable_content` | read | — |
 | `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
 | `app__queue_adaptive_preview` | write | — |
@@ -635,6 +638,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_open` | write | — |
 | `app__study_parameters` | read | — |
 | `app__study_parameters_set` | write | — |
+| `app__study_prediction_set` | write | — |
 | `app__study_preflight` | read | — |
 | `app__study_region_references` | read | — |
 | `app__study_region_rename` | write | — |

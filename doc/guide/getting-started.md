@@ -214,6 +214,10 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 
 Ask the assistant for an uncertainty study with limits: `app__run_uncertainty_sensitivity` takes the sampled outputs, a `limits` list (output, value, above or below) and optional `percentiles`. It reports the fraction of successful samples over each limit with an exact (Clopper-Pearson) interval. No exceedance in 50 runs is reported as "below about 6%, at 95% confidence", never as zero risk, with the number of further runs a rare limit needs. Failed samples are listed apart and are not counted.
 
+## Back up and move settings
+
+**Settings ▸ Advanced ▸ Back up and move settings** exports your settings and keyboard shortcuts to a file, imports one, or restores one of the dated copies KKSS keeps for the last seven days. Before anything changes you see each setting that would change. A setting the file does not name returns to its default. API keys, tokens, cloud accounts, the MCP server, tool approval and lifecycle hooks are never carried. A path that does not exist on this computer is skipped and listed, and a file from a newer KKSS is refused.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

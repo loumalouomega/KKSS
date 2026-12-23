@@ -1578,6 +1578,18 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
 
     // ---- Advanced -------------------------------------------------------------
     {
+      id: "advanced.settingsBackup",
+      label: t("Back up and move settings"),
+      category: "Advanced",
+      type: "action",
+      actions: [
+        { id: "export", label: t("Export…") },
+        { id: "import", label: t("Import…") },
+        { id: "restore", label: t("Restore a backup…") },
+      ],
+      description: t("Save these settings and your keyboard shortcuts to a file, or load one. KKSS also keeps a dated copy for the last seven days. API keys, tokens, cloud accounts and the MCP server settings are never included, and you see what would change before it is applied."),
+    },
+    {
       id: "kratos.flowgraph.assetPathOverride",
       label: t("Flowgraph Asset Override"),
       category: "Advanced",
