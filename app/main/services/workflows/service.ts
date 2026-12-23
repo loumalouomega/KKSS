@@ -1748,7 +1748,7 @@ export class WorkflowService {
   }
   private differencePair(project: Project, studyId: string, otherId: string) {
     const base = this.study(project, studyId), other = this.study(project, otherId);
-    if (!base.mesh || base.mesh.revision !== other.mesh?.revision) throw new Error('The two studies use different meshes, so a setting change cannot be applied alone.');
+    if (!base.mesh || base.mesh.revision !== other.mesh?.revision) throw new Error('Both studies need the same attached mesh, so that a setting change can be applied alone.');
     const changes = settingChanges(base.caseSettings, other.caseSettings);
     if (!changes.length) throw new Error('The two studies have the same case settings.');
     if (changes.length > 49) throw new Error(`${changes.length} settings differ; at most 49 can be tried one at a time.`);

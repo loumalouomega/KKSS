@@ -12,9 +12,10 @@ body {
 #home {
   display: grid;
   grid-template-columns: minmax(320px, 1fr) minmax(360px, 1fr);
-  grid-template-rows: auto auto auto;
+  /* The workflow row keeps its height when the column is taller than the window: the page scrolls. */
+  grid-template-rows: auto max-content auto;
   align-items: start;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
   height: 100%;
   gap: var(--ui-s-4) clamp(32px, 6vw, 112px);
@@ -122,6 +123,7 @@ body {
 #workflow { grid-row: 2; }
 #recents { grid-row: 3; }
 #recovery { grid-row: 4; max-height: 320px; overflow-y: auto; }
+#home-tools { grid-column: 2; grid-row: 5; display: flex; flex-direction: column; gap: var(--ui-s-3); width: min(100%, 640px); min-width: 0; }
 
 #workflow { max-height: min(68vh, 760px); overflow-y: auto; }
 #recents { max-height: 220px; min-height: 0; }
@@ -243,6 +245,7 @@ body {
   #workflow { grid-row: 3; max-height: none; }
   #recents { grid-row: 4; max-height: 260px; }
   #recovery { grid-row: 5; max-height: none; }
+  #home-tools { grid-column: 1; grid-row: 6; width: 100%; }
 }
 
 .recent-btn {
@@ -397,3 +400,14 @@ body {
 #run-review {
   white-space: pre-wrap;
 }
+
+#shaft-check summary { cursor: pointer; }
+#shaft-check .shaft-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#shaft-check label { display: flex; flex-direction: column; min-width: 0; }
+#shaft-check textarea { resize: vertical; }
+#shaft-check .shaft-note { opacity: 0.8; }
+#shaft-check output { display: block; margin-top: var(--ui-space-2, 8px); white-space: pre-wrap; }
+#shaft-check svg { width: 100%; max-width: 320px; }
+.shaft-axis { stroke: var(--vscode-foreground); }
+.shaft-moment { fill: none; stroke: var(--vscode-textLink-foreground); stroke-width: 2; }
+.shaft-label { fill: var(--vscode-foreground); font-size: var(--ui-fs-sm); }

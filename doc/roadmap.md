@@ -149,12 +149,12 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
-|  | [Draw and compare the stepped-shaft check](#draw-and-compare-the-stepped-shaft-check) | M | — |
+|  | [Compare the stepped-shaft check with a run](#compare-the-stepped-shaft-check-with-a-run) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 | **Run and compare** | [Check the run-time estimate against real solves](#check-the-run-time-estimate-against-real-solves) | S | A Kratos install |
-|  | [Explain a difference from Home](#explain-a-difference-from-home) | S–M | — |
+|  | [Explain a difference on real solves](#explain-a-difference-on-real-solves) | S–M | — |
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
@@ -175,7 +175,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 | **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
-|  | [Show tutorial steps beside your work](#show-tutorial-steps-beside-your-work) | M | — |
+|  | [Keep tutorial steps beside your work](#keep-tutorial-steps-beside-your-work) | M | — |
 |  
 ### Widen the pre-solve check
 
@@ -279,11 +279,11 @@ Home’s **Check by doubling loads** copies a linear static case with every load
 - **Failure case.** The user’s study is never edited. A solve that fails is reported as failed, not as a caught mistake.
 - **Assistant parity.** Extend the same read-only report; the extra solves follow the usual queue approval.
 
-### Explain a difference from Home
+### Explain a difference on real solves
 
-`app__queue_difference_preview` and `app__run_explain_difference` apply each changed setting alone and show its share of the difference. Home has no control for them, studies on different meshes are refused, and no real solve has run through them. Effort: **S–M**.
+**Plan difference runs** and **Explain difference** apply each changed setting alone and show its share. Studies on different meshes are refused, and no real solve has run through them. Effort: **S**, on a machine with Kratos.
 
-- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus, and see +100%, −50% and −50% from real Kratos runs.
+- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus, and see +100%, −50% and −50%.
 - **Failure case.** A step that cannot run alone stays empty with the reason.
 - **Assistant parity.** The two tools exist.
 
@@ -346,11 +346,11 @@ Hub shares whole projects, but a team’s reusable pieces travel as loose files.
 - **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
 - **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
 
-### Draw and compare the stepped-shaft check
+### Compare the stepped-shaft check with a run
 
-`app__shaft_check` gives a shaft’s reactions, section forces and nominal stresses. There are no diagrams, Home has no form, and a finished run’s review does not show these numbers beside the solved ones. Effort: **M**.
+Home’s **Stepped-shaft check** and `app__shaft_check` give reactions, section forces, stresses and a moment diagram. A finished run’s review does not show these numbers beside the solved ones. Effort: **M**.
 
-- **First test.** A simply supported shaft with one central force shows a triangular moment diagram reaching FL/4, and the run review shows the same stress beside the solved one.
+- **First test.** A solved shaft shows the beam-theory stress beside the solved one in its run review.
 - **Failure case.** A study whose shaft was not described shows no comparison rather than a guess.
 - **Assistant parity.** `app__shaft_check` exists.
 
@@ -370,11 +370,11 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
 
-### Show tutorial steps beside your work
+### Keep tutorial steps beside your work
 
-`app__tutorial_progress` says which steps of the structural tutorial a study has done, and names a wrong one. There is no on-screen list, and no other tutorial is covered. Effort: **M**.
+**Check and share ▸ Tutorial steps** lists which steps of the structural tutorial a study has done. The list does not update by itself or stay beside the viewers, and no other tutorial is covered. Effort: **M**.
 
-- **First test.** The cantilever’s steps tick on screen as they are done, and keep their place after a restart.
+- **First test.** The cantilever’s steps tick on screen as they are done.
 - **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own.
 - **Assistant parity.** The read-only tool exists.
 

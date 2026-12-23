@@ -1,5 +1,5 @@
 import "../localization";
-import { studyMapText, type StudyMapValue } from "./studyMapText";
+import { differenceText, studyMapText, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue } from "./studyMapText";
 import { t, translate } from "../../shared/i18n";
 /**
  * Home screen: the config-driven main menu shown on launch (see homeConfig.ts),
@@ -12,6 +12,7 @@ import { t, translate } from "../../shared/i18n";
  */
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { setupUnitPanel } from "./unitPanel";
+import { setupShaftPanel } from "./shaftPanel";
 import { findingRows, showArgs, verdictRows, type SampleHistory } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
@@ -171,7 +172,7 @@ const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTM
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
-let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | undefined;
+let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | "tutorial" | "difference" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
 let selectedRunId: string | undefined;
@@ -382,7 +383,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview", "queue_difference_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -643,6 +644,34 @@ document.getElementById("study-bundle")!.addEventListener("click", () => {
   form.open(t("Package for a colleague"), [{ name: "outputPath", label: t("Save the .zip as (full path):") }],
     values => workflowCall("run_verification_bundle", { runs: [{ studyId: study.id, runId }], outputPath: values.outputPath, apply: true }));
 });
+document.getElementById("study-tutorial")!.addEventListener("click", () => {
+  if (!selectedStudy || workflowPending) return;
+  workflowCall("tutorial_progress", { studyId: selectedStudy.id, tutorial: "structural" });
+  workflowAction = "tutorial";
+});
+/** The other studies of the project, offered by name. */
+function otherStudies(studyId: string): { id: string; name: string }[] {
+  return ((workflowSnapshot?.project?.studies ?? []) as { id: string; name: string }[]).filter(s => s.id !== studyId);
+}
+function askDifference(title: string, extra: { name: string; label: string; value?: string }[], accept: (base: string, other: string, values: Record<string, string>) => void): void {
+  const study = selectedStudy; if (!study) return;
+  const others = otherStudies(study.id);
+  const names = others.map((s, i) => `${i + 1}. ${s.name}`);
+  form.open(title, [{ name: "other", label: t("Compare with study:"), choices: names, value: names[0] }, ...extra], values => {
+    const other = others[names.indexOf(values.other!)];
+    if (!other) throw new Error(t("Choose a study to compare with."));
+    accept(study.id, other.id, values);
+  });
+}
+document.getElementById("study-difference")!.addEventListener("click", () => askDifference(t("Plan difference runs"), [],
+  (studyId, otherStudyId) => workflowCall("queue_difference_preview", { studyId, otherStudyId })));
+document.getElementById("study-difference-read")!.addEventListener("click", () => askDifference(t("Explain difference"), [
+  { name: "field", label: t("Field (as saved on the run):"), value: "DISPLACEMENT" },
+  { name: "component", label: t("Component:"), value: "magnitude" },
+], (studyId, otherStudyId, values) => {
+  workflowCall("run_explain_difference", { studyId, otherStudyId, field: values.field, component: values.component });
+  workflowAction = "difference";
+}));
 document.getElementById("study-predict")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Predict result"), [
@@ -1293,6 +1322,12 @@ api.onMessage((raw) => {
       (document.getElementById("run-review") as HTMLElement).textContent = studyMapText(value as StudyMapValue);
       return;
     }
+    if ((workflowAction === "tutorial" || workflowAction === "difference") && value && typeof value === "object") {
+      const text = workflowAction === "tutorial" ? tutorialText(value as TutorialValue) : differenceText(value as DifferenceValue);
+      workflowAction = undefined;
+      (document.getElementById("run-review") as HTMLElement).textContent = text;
+      return;
+    }
     if (workflowAction === "region-refs" && value && typeof value === "object") {
       workflowAction = undefined;
       const report = (value as { report?: { available?: boolean; unavailableReason?: string; regions?: { path: string; status: string; possibleRename?: string; references: { owner: string; label: string }[] }[]; newRegions?: string[] } }).report;
@@ -1389,4 +1424,5 @@ api.onMessage((raw) => {
 
 api.post({ type: "homeReady" });
 
+setupShaftPanel();
 setupUnitPanel();

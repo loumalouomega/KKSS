@@ -30,22 +30,6 @@
       </div>
       <div id="project-root-path"></div>
     </section>
-    <details id="unit-converter" class="home-section">
-      <summary class="eyebrow" data-i18n="Unit converter">Unit converter</summary>
-      <div class="unit-row">
-        <label><span data-i18n="Value">Value</span><input id="unit-value" class="field" type="text" inputmode="decimal" value="1" /></label>
-        <label><span data-i18n="From">From</span><select id="unit-from" class="field"></select></label>
-        <label><span data-i18n="To">To</span><select id="unit-to" class="field"></select></label>
-        <label id="unit-kind-label" hidden><span data-i18n="Temperature">Temperature</span><select id="unit-kind" class="field">
-          <option value="reading" data-i18n="Reading">Reading</option>
-          <option value="difference" data-i18n="Difference">Difference</option>
-        </select></label>
-      </div>
-      <div class="unit-result">
-        <output id="unit-output" aria-live="polite"></output>
-        <button id="unit-copy" class="btn btn-secondary btn-sm" type="button" data-i18n="Copy">Copy</button>
-      </div>
-    </details>
     <section id="workflow" class="home-section" hidden>
       <div class="home-section-head">
         <h2 class="eyebrow" data-i18n="Simulation workflow">Simulation workflow</h2>
@@ -118,6 +102,9 @@
         <button id="study-check-turned" class="btn-link" type="button" disabled data-i18n="Check turned result">Check turned result</button>
         <button id="study-map" class="btn-link" type="button" disabled data-i18n="What is out of date?">What is out of date?</button>
         <button id="study-bundle" class="btn-link" type="button" disabled data-i18n="Package for a colleague">Package for a colleague</button>
+        <button id="study-tutorial" class="btn-link" type="button" disabled data-i18n="Tutorial steps">Tutorial steps</button>
+        <button id="study-difference" class="btn-link" type="button" disabled data-i18n="Plan difference runs">Plan difference runs</button>
+        <button id="study-difference-read" class="btn-link" type="button" disabled data-i18n="Explain difference">Explain difference</button>
         </div>
       </details>
       <details class="workflow-more">
@@ -151,6 +138,42 @@
       <p id="recovery-note" class="recovery-note" data-i18n="KKSS closed before this was saved. Nothing is restored until you choose.">KKSS closed before this was saved. Nothing is restored until you choose.</p>
       <div id="recovery-list"></div>
     </section>
+    <div id="home-tools">
+    <details id="unit-converter" class="home-section">
+      <summary class="eyebrow" data-i18n="Unit converter">Unit converter</summary>
+      <div class="unit-row">
+        <label><span data-i18n="Value">Value</span><input id="unit-value" class="field" type="text" inputmode="decimal" value="1" /></label>
+        <label><span data-i18n="From">From</span><select id="unit-from" class="field"></select></label>
+        <label><span data-i18n="To">To</span><select id="unit-to" class="field"></select></label>
+        <label id="unit-kind-label" hidden><span data-i18n="Temperature">Temperature</span><select id="unit-kind" class="field">
+          <option value="reading" data-i18n="Reading">Reading</option>
+          <option value="difference" data-i18n="Difference">Difference</option>
+        </select></label>
+      </div>
+      <div class="unit-result">
+        <output id="unit-output" aria-live="polite"></output>
+        <button id="unit-copy" class="btn btn-secondary btn-sm" type="button" data-i18n="Copy">Copy</button>
+      </div>
+    </details>
+    <details id="shaft-check" class="home-section">
+      <summary class="eyebrow" data-i18n="Stepped-shaft check">Stepped-shaft check</summary>
+      <p class="shaft-note" data-i18n="Beam theory before meshing. Use one consistent unit system.">Beam theory before meshing. Use one consistent unit system.</p>
+      <div class="shaft-grid">
+        <label><span data-i18n="Segments (length diameter)">Segments (length diameter)</span><textarea id="shaft-segments" class="field" rows="3">1 0.05</textarea></label>
+        <label><span data-i18n="Forces (position force)">Forces (position force)</span><textarea id="shaft-forces" class="field" rows="3">0.5 -1000</textarea></label>
+        <label><span data-i18n="Torques (position torque)">Torques (position torque)</span><textarea id="shaft-torques" class="field" rows="3"></textarea></label>
+        <label><span data-i18n="Supports">Supports</span><select id="shaft-support" class="field">
+          <option value="simple" data-i18n="Two simple supports">Two simple supports</option>
+          <option value="start" data-i18n="Clamped at the start">Clamped at the start</option>
+          <option value="end" data-i18n="Clamped at the end">Clamped at the end</option>
+        </select></label>
+        <label><span data-i18n="Support positions (blank: both ends)">Support positions (blank: both ends)</span><input id="shaft-positions" class="field" type="text" /></label>
+        <label><span data-i18n="Yield stress (optional)">Yield stress (optional)</span><input id="shaft-yield" class="field" type="text" inputmode="decimal" /></label>
+      </div>
+      <output id="shaft-output" aria-live="polite"></output>
+      <div id="shaft-diagram"></div>
+    </details>
+    </div>
     <section id="recents" class="home-section" hidden>
       <div id="recents-head" class="home-section-head">
         <h2 id="recents-title" class="eyebrow" data-i18n="Recent files">Recent files</h2>
