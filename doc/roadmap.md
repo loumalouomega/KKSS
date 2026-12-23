@@ -154,7 +154,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-| **Run and compare** | [How long will this run take](#how-long-will-this-run-take) | S–M | — |
+| **Run and compare** | [Check the run-time estimate against real solves](#check-the-run-time-estimate-against-real-solves) | S | A Kratos install |
 |  | [Explain why two results differ](#explain-why-two-results-differ) | M | — |
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
@@ -303,13 +303,13 @@ When a case fails, remove loads, parts, outputs and time steps one by one, keepi
 - **Failure case.** A smaller case that fails differently does not count. A failure that does not repeat on a second run is reported as **unstable** and not reduced. The search has a run and time limit, works on copies, and shows every file before it is exported.
 - **Assistant parity.** The assistant can start the search with approval and read each step. `app__run_diagnose` already gives the recorded cause to compare, and the solver log gives the message.
 
-### How long will this run take
+### Check the run-time estimate against real solves
 
-A plan preview estimates disk use but not time. Estimate the run time from finished runs of the same kind on this computer, and show a range rather than a single figure. Effort: **S–M**. Runs already record their start, finish, threads and mesh size; the computer they ran on must be added.
+**Plan run** estimates solve time from comparable runs on the same computer. It has only been tested on made-up timings, and sweeps and other plans do not show it. Effort: **S**, on a machine with Kratos.
 
-- **First test.** Solve the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on four mesh sizes and predict the finest from the other three. Show the estimate, the range and the real time together.
-- **Failure case.** With fewer than three comparable runs, say **not enough runs** instead of guessing. Runs from an imported project, a remote computer or another solver never count as comparable without a warning.
-- **Assistant parity.** Add the estimate to the existing plan preview, so both the user and the assistant see it before approval.
+- **First test.** Solve the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on four mesh sizes and predict the finest from the other three. The real time lies inside the range shown.
+- **Failure case.** Very short solves are dominated by start-up time; if the range misses there, say so instead of narrowing it.
+- **Assistant parity.** `app__queue_plan_preview` already returns `runtimeEstimate`.
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 

@@ -1044,7 +1044,13 @@ Mesh mode also provides **Selection** and **Properties** in the ribbon's **Inspe
 
 ### Pre-solve preflight
 
-The assistant tool `app__study_preflight` checks a study's recorded case settings against its attached MDPA mesh before any solve, and names the region or key behind every finding. **Blocking**: a region missing from or empty in the mesh, a missing or non-positive material, a floating or under-constrained body (rigid motion survives the supports) and a reversed pressure face (facet normals pointing into the solid). **Advisory**: a suspected mixed unit system. A check that cannot run — no mesh, an unreadable or non-MDPA mesh, or a mesh above the size limit — is reported as **incomplete**, so a case is never marked ready on missing evidence. The check is read-only. **Plan run** (and `app__queue_plan_preview`) runs it too and lists its findings above the tasks; when a finding is blocking, Home's confirmation reads **Run anyway** and says why. It checks the mesh attached now, even when the plan will regenerate it, and sweeps are not checked.
+The assistant tool `app__study_preflight` checks a study's recorded case settings against its attached MDPA mesh before any solve, and names the region or key behind every finding. **Blocking**: a region missing from or empty in the mesh, a missing or non-positive material, a floating or under-constrained body (rigid motion survives the supports) and a reversed pressure face (facet normals pointing into the solid). **Advisory**: a suspected mixed unit system. A check that cannot run — no mesh, an unreadable or non-MDPA mesh, or a mesh above the size limit — is reported as **incomplete**, so a case is never marked ready on missing evidence. The check is read-only.
+
+### Run-time estimate
+
+**Plan run** also estimates the solve time from earlier successful runs in the project that were solved locally on this computer with the same problemtype, analysis type and thread count. Time per step is fitted against the mesh element count, and the preview shows a range. With fewer than three comparable runs it says **not enough runs** instead of guessing. Runs solved remotely, under MPI, from restart files or on another computer are not counted.
+
+**Plan run** (and `app__queue_plan_preview`) runs it too and lists its findings above the tasks; when a finding is blocking, Home's confirmation reads **Run anyway** and says why. It checks the mesh attached now, even when the plan will regenerate it, and sweeps are not checked.
 
 ### Why did the solve stop?
 

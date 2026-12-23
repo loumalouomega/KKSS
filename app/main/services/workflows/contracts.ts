@@ -153,6 +153,9 @@ export interface Run {
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
   restartedFrom?: { runId: string; label: number | "latest" };
+  /** Key of the computer that solved it (local solves only) and the mesh's element count, for run-time estimates. */
+  machine?: string;
+  meshElements?: number;
   /** Set when this run's mesh came from an adaptive-refinement cycle. */
   adaptedFrom?: AdaptationProvenance;
   id: string; studyId: string; sourceRevision: string; meshRevision: string;

@@ -66,6 +66,8 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
 import { studyPreflight } from './preflightMesh';
+import { estimateRunTime, runTimeLine } from './runTime';
+import { machineKey } from './machineKey';
 import { preflightLines, type PlanPreflight, type PreflightReport } from './preflight';
 import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
@@ -1640,12 +1642,15 @@ export class WorkflowService {
       ? `Region carry-over before export: ${regionCarryOver.lost} referenced region(s) missing from the predicted CAD export${renameCandidates ? ` (${renameCandidates} rename candidate(s) — review before applying)` : ''}; check app__study_region_references after the export.`
       : undefined;
     const preflight = await this.previewPreflight(store, study, built.caseState);
+    const solve = built.tasks.find(t => t.kind === 'solve');
+    const attached = study.mesh ? await this.elementCount(store, study.mesh) : undefined;
+    const runtimeEstimate = estimateRunTime(project.studies.flatMap(s => s.runs), machineKey(), built.caseState, attached, typeof solve?.args.threads === 'number' ? solve.args.threads : 1);
     const previewId = randomUUID();
     const studyRevision = studyInputFingerprint(study);
-    const summary = [...preflightLines(preflight), `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
+    const summary = [...preflightLines(preflight), `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, runTimeLine(runtimeEstimate) + (plan.reuseMesh ? '' : ' Sized on the mesh attached now; the plan builds a new one.'), 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, ...(preflight ? { preflight } : {}), ...(regionCarryOver ? { regionCarryOver } : {}) };
+    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, runtimeEstimate, ...(preflight ? { preflight } : {}), ...(regionCarryOver ? { regionCarryOver } : {}) };
   }
   /**
    * Continue a stopped or finished run from its restart files (roadmap item:
@@ -2953,6 +2958,11 @@ export class WorkflowService {
       } catch { /* Attach only verified adapted meshes. */ }
     }
     if (!terminal.length && !attachments.length && !adaptedAttachments.length && !generations.length) return;
+    const sizes = new Map<string, number>();
+    for (const task of terminal) {
+      const count = typeof task.args.mesh === 'string' ? await this.elementCount(store, { kind: 'project', path: task.args.mesh, revision: '' }) : undefined;
+      if (count) sizes.set(task.id, count);
+    }
     await store.update(p => {
       for (const attached of attachments) {
         const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
@@ -3001,7 +3011,9 @@ export class WorkflowService {
             ...(Number.isSafeInteger(before) && Number.isSafeInteger(after) ? { elementCounts: { before, after, ...(Number.isSafeInteger(Number(counts?.target)) ? { target: Number(counts!.target) } : {}) } } : {}),
           };
         })();
-        study.runs.push({ id: task.runId, studyId: study.id, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision, meshRevision,
+        const local = !task.args.mpiRanks && !this.deps.remote?.() && !(object(receipt.detail) && receipt.detail.scheduler);
+        const meshElements = sizes.get(task.id);
+        study.runs.push({ ...(local ? { machine: machineKey() } : {}), ...(meshElements ? { meshElements } : {}), id: task.runId, studyId: study.id, sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision, meshRevision,
           settings: task.args.caseState ?? null, directory: `.kkss/runs/${task.runId}`, state: task.state, artifacts: receipt.artifacts,
           ...(object(task.args.restartedFrom) && typeof (task.args.restartedFrom as Record<string, unknown>).runId === 'string' && (typeof (task.args.restartedFrom as Record<string, unknown>).label === 'number' || (task.args.restartedFrom as Record<string, unknown>).label === 'latest')
             ? { restartedFrom: task.args.restartedFrom as { runId: string; label: number | "latest" } } : {}),
@@ -3015,6 +3027,15 @@ export class WorkflowService {
       }
     });
   }
+  /** Element count of a project mesh, from the MDPA text. */
+  private async elementCount(store: ProjectStore, mesh: Study['mesh']): Promise<number | undefined> {
+    try {
+      const file = resolveReference(store.root, mesh!);
+      if (path.extname(file).toLowerCase() !== '.mdpa') return undefined;
+      return (await mdpaCountsStreaming(file))?.elements;
+    } catch { return undefined; }
+  }
+
   /** The effective material library folders: the injected setting when the
    *  host wired one, else mesh's own default — the same folders the mesh
    *  sidebar scans through the shim. */
