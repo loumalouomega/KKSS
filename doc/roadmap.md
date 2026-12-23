@@ -129,14 +129,13 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These six give the most for the least work, and each can start now:
+**Start here.** These five give the most for the least work, and each can start now:
 
 1. [Write down your prediction first](#write-down-your-prediction-first): one saved value and one comparison.
 2. [Pre-solve sanity checklist](#pre-solve-sanity-checklist-against-live-case-files): the checks exist, and only Home is missing.
 3. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
 4. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
 5. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
-6. [Stop the assistant when it repeats itself](#stop-the-assistant-when-it-repeats-itself): small, and it saves the user’s time and tokens.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
@@ -173,7 +172,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
-| **Assistant** | [Stop the assistant when it repeats itself](#stop-the-assistant-when-it-repeats-itself) | S | — |
+| **Assistant** | [Stop a reply that repeats its own text](#stop-a-reply-that-repeats-its-own-text) | S | Real transcripts |
 |  | [Undo an assistant turn](#undo-an-assistant-turn) | M | — |
 |  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
@@ -453,7 +452,7 @@ Show geometry, mesh, case, runs, reports and derived studies as a graph, and mar
 
 ### Ideas from the SALOME review {#salome-proposals}
 
-The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work. From the second pass, start with the chance of exceeding a limit and stopping a repeating assistant.
+The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work. From the second pass, start with the chance of exceeding a limit.
 
 ### Where to put sensors
 
@@ -559,13 +558,13 @@ Take back everything the assistant changed in its last message with one action, 
 - **Failure case.** If a file was edited afterwards, by the user or by another program, it is not overwritten: the difference is shown and the user decides file by file. Solver runs, published files and sent messages cannot be taken back, so they are listed as still done.
 - **Assistant parity.** The user presses the button. The assistant can list what a turn changed, but it cannot undo without approval.
 
-### Stop the assistant when it repeats itself
+### Stop a reply that repeats its own text
 
-End a stuck turn early and say why, so that it does not use up time and paid tokens. Today a turn with an API provider or Claude Code stops after 25 rounds, whatever happened in them. salome-agent watches the text as it arrives: when 70% of the last 600 words were already said, it stops the call and asks again with one short note about the repeated point. Effort: **S**.
+A turn that repeats the same tool call with the same result is already stopped. A reply that loops in its own words is not. salome-agent watches the text as it arrives: when 70% of the last 600 words were already said, it stops the call and asks again with one short note about the repeated point. Effort: **S**.
 
-- **First test.** A scripted provider that sends the same tool call and gets the same result three times is stopped at the third. One that reads three different files with the same tool is not.
-- **Failure case.** Waiting for a running job repeats a call on purpose, so status checks do not count. Long tables and code repeat words naturally; tune the limit on real transcripts before switching it on.
-- **Assistant parity.** This changes how the assistant runs, not its tools. The chat shows what was repeated and offers **Continue anyway**.
+- **First test.** Record real transcripts with long tables, code and lists, and choose a limit that leaves every one of them alone while still catching a scripted loop.
+- **Failure case.** Long tables and code repeat words naturally; tune the limit on real transcripts before switching it on.
+- **Assistant parity.** This changes how the assistant runs, not its tools. Reuse the existing repeat banner and **Continue anyway**.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
@@ -782,7 +781,7 @@ A second pass on the same day read the parts the first one skimmed: the full ope
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Chance of exceeding a limit, readiness check before a long study, correcting a transient run, undoing an assistant turn, stopping a repeating assistant |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Chance of exceeding a limit, readiness check before a long study, correcting a transient run, undoing an assistant turn |
 | CAD-Preview roadmap | Swept stacks of solids, chart of feature sizes, matching an existing mesh, fitted block models |
 | Mesh roadmap | Round surfaces when refining, mid-side nodes on the real surface, line-over-time map, sewing open borders |
 

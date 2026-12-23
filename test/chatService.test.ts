@@ -646,6 +646,37 @@ describe("tool-call approval", () => {
     await settle(4);
   };
 
+  it("stops a turn at the third identical call and result, and Continue anyway carries on", async () => {
+    const { service, provider, mcp, messages, post } = makeService();
+    await upToTool(READ, post, provider);
+    mcp.finish("same");
+    await settle();
+    for (let i = 2; i <= 3; i++) {
+      provider.finish("again", { ...READ, id: `t${i}` });
+      await settle();
+      mcp.finish("same");
+      await settle();
+    }
+    expect(mcp.calls).toHaveLength(3);
+    expect(provider.waiting).toBe(false);
+    service.flushSync();
+    const last = stored(lastState(messages).conversationId)!.entries.at(-1)!;
+    expect(last).toMatchObject({ kind: "error", errorKind: "repeat" });
+
+    post({ type: "continueRepeat" });
+    await settle();
+    for (let i = 4; i <= 7; i++) {
+      provider.finish("again", { ...READ, id: `t${i}` });
+      await settle();
+      mcp.finish("same");
+      await settle();
+    }
+    expect(mcp.calls).toHaveLength(7);
+    expect(provider.waiting).toBe(true);
+    provider.finish("done");
+    await settle();
+  });
+
   it("runs a read-only tool without asking", async () => {
     const { provider, mcp, messages, post } = makeService();
     await upToTool(READ, post, provider);

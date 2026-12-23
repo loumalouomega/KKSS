@@ -151,7 +151,7 @@ export interface MemoryWire {
 /** Error classes the chat sidebar renders differently (banner + settings button).
  *  Every member must also appear in transcriptStoreCore.ts's ERROR_KINDS, or a
  *  stored error of that kind silently degrades to "other" when it is read back. */
-export type ChatErrorKind = "auth" | "network" | "noKey" | "context" | "rateLimit" | "other";
+export type ChatErrorKind = "auth" | "network" | "noKey" | "context" | "rateLimit" | "repeat" | "other";
 
 /** Startup/health state of one MCP server backing the chat agent. */
 export interface ChatServerStatus {
@@ -433,6 +433,8 @@ export type ChatToHost =
   | { type: "retryKratos" }
   | { type: "send"; text: string; attachments?: ChatAttachmentInput[] }
   | { type: "stop" }
+  /** Carries on after a turn was stopped for repeating itself. */
+  | { type: "continueRepeat" }
   | { type: "approveTool"; callId: string; decision: "allow" | "allowAlways" | "allowScoped" | "deny" }
   /** Re-runs the blocked call in validate-only mode. Deliberately NOT an
    *  `approveTool` decision: it leaves the gate open so the user answers it

@@ -588,6 +588,14 @@ function addError(entry: Extract<ChatWireEntry, { kind: "error" }>): void {
     line.textContent = advice;
     el.appendChild(line);
   }
+  if (entry.errorKind === "repeat") {
+    const button = document.createElement("button");
+    button.className = "btn btn-secondary btn-sm repeat-continue";
+    button.textContent = t("Continue anyway");
+    button.addEventListener("click", () => { button.disabled = true; post({ type: "continueRepeat" }); });
+    messages.querySelectorAll(".repeat-continue").forEach((old) => old.remove());
+    el.appendChild(button);
+  }
   if (entry.errorKind === "auth" || entry.errorKind === "noKey") {
     const button = document.createElement("button");
     button.className = "btn btn-primary btn-sm";

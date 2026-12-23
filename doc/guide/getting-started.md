@@ -269,6 +269,8 @@ The assistant can also pack a run's per-step results with `mesh_pack_series`, ma
 
 Scientific plotting shares its numerical core with the assistant: `mesh__plot_dataset` evaluates recipes and can export all samples with provenance (normal write approval applies); table inspection, saved-run discovery/binding and exact time/target resolution are read-only. Ask it to compare the obstacle's upstream and downstream pressure histories from a rerun of the tutorial, with explicit times and units. It must not invent result ownership, boundary coverage or correspondence between remeshed IDs.
 
+If the assistant gets stuck, KKSS ends the turn when the same tool call has returned the same result three times, and names the tool. **Continue anyway** carries on and does not check for the rest of that turn. Status checks on a running job never count.
+
 Each message uses the tools available when you send it. If a server becomes ready while the assistant is responding, its tools become available on your next message. You can wait for its status dot to turn green before sending a task that needs it.
 
 If Kratos cannot start, a message below the chat header explains the failure. **Install uv for KKSS** downloads the official Astral installer and installs uv into KKSS’s data directory without administrator privileges or changes to your PATH or shell profiles. It runs only when you click the button. If uv already works, KKSS uses it instead. **Retry** reconnects after a network, package, or startup failure without restarting CAD, mesh, or the app; a first download can take up to five minutes. Normal chat remains available during setup.

@@ -99,6 +99,7 @@ import { estimateCost, knownModels, parseCustomPricing, resolvePricing, type Cus
 import { MAX_TURN_METRICS, quotaUnavailable, quotaView, summarizeSessionMetrics, type TurnMetric } from "../../../shared/chatMetrics";
 import { buildSessionRecord, recordDigest } from "./sessionMetrics";
 import { applyCompaction, nextCount } from "./compaction";
+import { RepeatGuard, repeatMessage, type Repeat } from "./repetition";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
 import { createOpenAiCompatProvider, DEFAULT_GO_BASE_URL, DEFAULT_GO_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_BASE_URL, DEFAULT_ZEN_MODEL } from "./providers/openaiCompat";
 
@@ -736,6 +737,12 @@ export class ChatService {
           break;
         case "stop":
           this.abort?.abort();
+          break;
+        case "continueRepeat":
+          if (this.busy || this.promptHooking) break;
+          this.turn = this.run("Continue anyway: repeating that tool call was intentional.", undefined, true).finally(() => {
+            this.turn = null;
+          });
           break;
         case "approveTool":
           // Correlated by callId, matching the rest of ChatToHost's
@@ -1431,6 +1438,7 @@ export class ChatService {
       // transcript.ts drops the call and the model re-emits it.
       const text = hookDenialText(hook.hook ?? "hook", hook.reason);
       this.append(convo, { kind: "toolResult", callId: call.id, ok: false, text });
+      this.noteRepeat(call, false, text);
       return { ok: false, text };
     }
     const forcedAsk = hook.verdict === "ask";
@@ -1464,6 +1472,7 @@ export class ChatService {
         // vanish from the next request and the model would re-emit the
         // same call, burning one of MAX_ITERATIONS.
         this.append(convo, { kind: "toolResult", callId: call.id, ok: false, text: DENIED_TEXT });
+        this.noteRepeat(call, false, DENIED_TEXT);
         return { ok: false, text: DENIED_TEXT };
       }
       if (decision === "allowAlways") this.rememberAlways(convo, call.name);
@@ -1497,10 +1506,15 @@ export class ChatService {
     }
     if (after.notes.length) outcome = { ...outcome, text: withHookNotes(outcome.text, after.notes) };
     this.append(convo, { kind: "toolResult", callId: call.id, ok: outcome.ok, text: outcome.text });
+    this.noteRepeat(call, outcome.ok, outcome.text);
     // After the entry, and deliberately not on it: images are never
     // stored, so they cannot ride a ChatEntry through the transcript.
     if (outcome.images?.length) this.rememberImages(convo, call.id, outcome.images);
     return outcome;
+  }
+
+  private noteRepeat(call: ToolCallRequest, ok: boolean, text: string): void {
+    this.repeated ??= this.repeatGuard?.record(call.name, call.argsJson, ok, text) ?? null;
   }
 
   private recordUsage(convo: LiveConversation, settings: LlmSettings, usage: TurnUsage, subscription: boolean, turn?: TurnMetric): void {
@@ -1553,6 +1567,10 @@ export class ChatService {
    *  A cloud-backed document is marked here rather than in the system prompt:
    *  it is context the assistant reads, not an ability it can invoke (there is
    *  no cloud tool), and the prompt has to stay byte-stable. */
+  /** Stuck-turn detection for the turn in flight; null once the user chose Continue anyway. */
+  private repeatGuard: RepeatGuard | null = null;
+  private repeated: Repeat | null = null;
+
   /** Instructions + skill catalog for the turn in flight (see `run`). */
   private turnDefsSuffix = "";
   private turnToolProfileLine = "";
@@ -1627,7 +1645,7 @@ export class ChatService {
     return entry;
   }
 
-  async run(text: string, rawAttachments?: ChatAttachmentInput[]): Promise<void> {
+  async run(text: string, rawAttachments?: ChatAttachmentInput[], allowRepeats = false): Promise<void> {
     const trimmed = text.trim();
     const validated = validateAttachments(rawAttachments);
     const hasFiles = validated.ok ? validated.attachments.length > 0 : Array.isArray(rawAttachments) && rawAttachments.length > 0;
@@ -1741,6 +1759,8 @@ export class ChatService {
     this.busy = true;
     this.partial = "";
     this.stoppedMarked = false;
+    this.repeatGuard = allowRepeats ? null : new RepeatGuard();
+    this.repeated = null;
     this.sendTo(convo, { type: "busy", busy: true });
     this.abort = new AbortController();
     const signal = this.abort.signal;
@@ -1812,9 +1832,17 @@ export class ChatService {
             },
             onTextDone: () => finishText(false),
             onUsage: usage => this.recordUsage(convo, settings, usage, true, turnMetric),
-            executeTool: call => this.executeTool(convo, call, signal, turnMetric),
+            executeTool: async call => {
+              const result = await this.executeTool(convo, call, signal, turnMetric);
+              if (this.repeated) this.abort?.abort();
+              return result;
+            },
           });
           finishText(true);
+          if (this.repeated) {
+            outcome = "error";
+            this.pushError(convo, repeatMessage(this.repeated), "repeat");
+          }
         } catch (error) { delete convo.agentSession; throw error; }
         return;
       }
@@ -1884,12 +1912,25 @@ export class ChatService {
         if (!result.toolCalls.length) return;
 
         for (const call of result.toolCalls) await this.executeTool(convo, call, signal, turnMetric);
+        // After the whole batch, so every call keeps its result.
+        if (this.repeated) {
+          outcome = "error";
+          this.pushError(convo, repeatMessage(this.repeated), "repeat");
+          return;
+        }
       }
       outcome = "error";
       this.pushError(convo, `Stopped after ${MAX_ITERATIONS} tool iterations — ask me to continue if needed.`, "other");
     } catch (error) {
-      outcome = signal.aborted ? "stopped" : "error";
-      if (signal.aborted) {
+      // A subscription runtime runs its own loop, so a stuck one is ended by
+      // aborting it; report the reason rather than a user stop.
+      const repeated = this.repeated;
+      outcome = signal.aborted && !repeated ? "stopped" : "error";
+      if (repeated) {
+        const entry = this.markInterrupted(convo);
+        if (entry) this.sendTo(convo, { type: "assistantDone", entry: toWire(entry) });
+        this.pushError(convo, repeatMessage(repeated), "repeat");
+      } else if (signal.aborted) {
         const entry = this.markInterrupted(convo);
         if (entry) this.sendTo(convo, { type: "assistantDone", entry: toWire(entry) });
       } else if (error instanceof ProviderError) {
