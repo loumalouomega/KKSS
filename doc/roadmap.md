@@ -145,7 +145,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
 |  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
-|  | [See what has been verified, and how far](#see-what-has-been-verified-and-how-far) | M | — |
+|  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
@@ -499,14 +499,13 @@ A turn that repeats the same tool call with the same result is already stopped. 
 
 These ideas come from what changed in the three programs since they were [first reviewed](#solver-apps-review). As before, only ideas and reference values are used; no code is copied. Related CAD and mesh ideas are in the CAD-Preview and Mesh roadmaps.
 
-### See what has been verified, and how far
+### Run changed and wrong cases for each verified claim
 
-Show, for each type of simulation, whether its results have been checked against a known answer, checked in part, or not checked. The evidence exists in the [verification table](./guide/verification.md), but that table is ordered by case, so nobody can see which problemtypes have no check at all. ElmerStudio keeps such a list, and its build fails when a cited test is missing, skipped or checks nothing. Effort: **M**.
+The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Each claim rests on one setup. For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. Effort: **M**, on a machine with Kratos.
 
-- **First test.** Generate the table from the tutorials’ `verification.json` files. Delete the record for the heated slab: the documentation build fails and names the claim that lost its evidence.
-- **Failure case.** A case that only ran to the end counts as **not checked**. Each “verified” entry names the range it covers, such as linear, static and 3D, so that nobody applies it to a non-linear case.
-- **Assistant parity.** A read-only tool returns the status, so the assistant can say “this type has not been checked” before it proposes a case.
-- **Second step.** For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. The second half shares its cases with [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).
+- **First test.** The heated slab with another conductivity still matches its formula, and the same slab with the source in the wrong units fails.
+- **Failure case.** A wrong case that passes is reported, and the claim is downgraded to checked in part.
+- **Assistant parity.** `app__verification_status` already reports the status.
 
 ### Check an optimised shape before using it
 

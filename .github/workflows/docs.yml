@@ -11,6 +11,8 @@ on:
       - 'doc/**'
       - '.github/workflows/docs.yml'
       - 'tools/checkExamples.mjs'
+      - 'tools/checkEvidence.mjs'
+      - 'tools/tutorials/evidence.mjs'
   workflow_dispatch:
 
 permissions:

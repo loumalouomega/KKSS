@@ -4,6 +4,31 @@ Every geometry-to-results [tutorial](/guide/tutorial-geometry-to-results) record
 
 The table comes from the published `verification.json` records. The verification workflow repeats the analytical runs weekly and on demand. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
 
+## What has been verified, and how far
+
+**Verified** means a result was compared with an analytical or published answer. **Checked in part** means only conservation, boundary values or a trivial state were checked. A case that only ran to the end counts as neither.
+
+<!-- verification:status:begin -->
+| Simulation type | Status | Range covered | Records |
+|---|---|---|---|
+| structural | Verified | Linear static, 3D solids: deflection and stress concentration, against beam and Kirsch-type formulas | end-loaded, plate-hole |
+| structural | Verified | Linear eigenvalue analysis, 3D solids: bending and axial frequencies | eigen-fine, eigen-free-free |
+| structural | Verified | Linear thermal stress and bimetal bending, 3D solids | thermal-stress-free, thermal-stress-clamped, thermal-stress-bimetal |
+| structural | Checked in part | Harmonic response: resonance frequency and amplitude, checked to about a third | shake-table |
+| convectionDiffusion | Verified | Stationary linear conduction, convection and volume generation, 3D | thermal, thermal-convective, thermal-generation, heated-slab |
+| fsi | Verified | 2D partitioned fluid-structure benchmark (Mok): tip deflection against published values | fsi |
+| potentialFlow | Checked in part | A uniform stream only | potential-flow |
+| shallowWater | Checked in part | A still basin only | shallow-water |
+| fluid | Checked in part | Laminar 2D flow: boundary values and volume conservation, no published flow solution | fluid |
+| rans | Checked in part | 2D obstacle channel and tunnel: conservation and drag consistency, no measured benchmark | rans, wind-tunnel |
+| buoyancy | Checked in part | Square cavity heat transfer within 25% of a benchmark | buoyancy-cavity |
+| conjugateHeatTransfer | Checked in part | Coupling convergence and mass conservation only | conjugate-channel |
+| cosim | Checked in part | Coupled channel: boundary values and mass balance only | cosim |
+| twoFluids | Checked in part | Dam break: area conservation and front advance only | two-fluids |
+
+A type or range that is not listed is **not checked**.
+<!-- verification:status:end -->
+
 ## Three-mesh benchmarks
 
 | Study | Coarse | Base | Fine |
