@@ -65,7 +65,7 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
-import { studyPreflight } from './preflightMesh';
+import { studyPlantedMistakes, studyPreflight } from './preflightMesh';
 import { elementCount, planAdvice } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun } from './solverDiagnosis';
@@ -4381,6 +4381,11 @@ export class WorkflowService {
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
         return studyPreflight(store.root, study);
+      }),
+      tool('study_check_the_checks', 'Read-only: plant one known mistake at a time (support removed, material removed, Young\'s modulus or density in the wrong scale, loads removed) in a copy of a study\'s case settings and report whether the pre-solve check notices each. A mistake that changes nothing is "not-planted". It never edits the study or solves.', { studyId: str }, ['studyId'], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project studies.');
+        return studyPlantedMistakes(store.root, this.study(project, text(args, 'studyId')));
       }),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();

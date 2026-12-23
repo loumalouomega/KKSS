@@ -141,7 +141,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer) | M | — |
 |  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it) | M | Widen the pre-solve check |
+|  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
 |  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
@@ -278,13 +278,13 @@ Start with two tests: double all loads and prescribed movements, and turn the wh
 - **Failure case.** A test that does not apply is refused with the reason. Doubling is refused for a non-linear case, and turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**: a wrong Young’s modulus passes every one of these tests.
 - **Assistant parity.** One preview tool returns the changed settings and the expected effect. The run itself goes through the existing queue approval.
 
-### Plant a mistake and see if the checks catch it
+### Score the run review against planted mistakes
 
-A clean review means little if the checks would also have passed a broken case. Copy a good case, add one known mistake at a time and record which check, if any, noticed. Effort: **M**. The tutorial verifier already does this for its own limits by altering finished results; this does it for the pre-solve check and the review that users see.
+`app__study_check_the_checks` plants mistakes in a copy of a case and scores the pre-solve check. The review of a solved run is not scored. Effort: **M**, one solve for each mistake.
 
-- **First test.** On copies of the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), remove the support, delete the material, make Young’s modulus 1,000 times too small, and make it 1.5 times too large. The pre-solve check must report the first two as blocking. The report lists what happened to the other two, including any that nothing caught.
-- **Failure case.** The user’s study is never edited. A mistake that leaves the case unchanged is reported as **not planted**, not as caught.
-- **Assistant parity.** Read-only report through the workflow tools. The same planted cases can test whether the assistant finds the mistake.
+- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), make Young’s modulus 1.5 times too large, which the pre-solve check misses, and report whether the review’s limits or verdicts notice.
+- **Failure case.** The user’s study is never edited. A solve that fails is reported as failed, not as a caught mistake.
+- **Assistant parity.** Extend the same read-only report; the extra solves follow the usual queue approval.
 
 ### Explain why two results differ
 
@@ -520,7 +520,7 @@ Show, for each type of simulation, whether its results have been checked against
 - **First test.** Generate the table from the tutorials’ `verification.json` files. Delete the record for the heated slab: the documentation build fails and names the claim that lost its evidence.
 - **Failure case.** A case that only ran to the end counts as **not checked**. Each “verified” entry names the range it covers, such as linear, static and 3D, so that nobody applies it to a non-linear case.
 - **Assistant parity.** A read-only tool returns the status, so the assistant can say “this type has not been checked” before it proposes a case.
-- **Second step.** For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. The second half shares its cases with [Plant a mistake](#plant-a-mistake-and-see-if-the-checks-catch-it).
+- **Second step.** For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. The second half shares its cases with [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).
 
 ### Check an optimised shape before using it
 
@@ -607,7 +607,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
-- **[Pre-solve check](#widen-the-pre-solve-check) + [checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it).** The first version can score the pre-solve check alone; scoring the checks on results needs both.
+- **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.

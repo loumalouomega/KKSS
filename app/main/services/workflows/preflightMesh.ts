@@ -3,6 +3,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileRevision, fingerprint, resolveReference } from './project';
 import { runPreflight, type PreflightReport } from './preflight';
+import { plantMistakes } from './plantedMistakes';
 import { analysisPool } from './analysisPool';
 import type { Study } from './contracts';
 
@@ -28,4 +29,10 @@ export async function studyPreflight(root: string, study: Study): Promise<unknow
     ? JSON.parse(await analysisPool().run('preflight', input, () => runPreflight(input))) as PreflightReport
     : runPreflight(input);
   return { studyId: study.id, name: study.name, settingsRevision: fingerprint(study.caseSettings), ...report };
+}
+
+export async function studyPlantedMistakes(root: string, study: Study): Promise<unknown> {
+  if (study.caseSettings === null) throw new Error('This study has no case settings to check.');
+  const mesh = await readPreflightMesh(study.mesh ? resolveReference(root, study.mesh) : undefined);
+  return { studyId: study.id, name: study.name, ...plantMistakes({ caseSettings: study.caseSettings, ...mesh }) };
 }

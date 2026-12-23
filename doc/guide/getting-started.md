@@ -1050,6 +1050,10 @@ Mesh mode also provides **Selection** and **Properties** in the ribbon's **Inspe
 
 The assistant tool `app__study_preflight` checks a study's recorded case settings against its attached MDPA mesh before any solve, and names the region or key behind every finding. **Blocking**: a region missing from or empty in the mesh, a missing or non-positive material, a floating or under-constrained body (rigid motion survives the supports) and a reversed pressure face (facet normals pointing into the solid). **Advisory**: a suspected mixed unit system. A check that cannot run — no mesh, an unreadable or non-MDPA mesh, or a mesh above the size limit — is reported as **incomplete**, so a case is never marked ready on missing evidence. The check is read-only.
 
+### Would the check notice a mistake?
+
+Ask the assistant to check the checks: `app__study_check_the_checks` plants one known mistake at a time in a copy of the case (support or material removed, stiffness or density in the wrong scale, loads removed) and reports which of them the pre-solve check notices. Your study is not edited. A missed mistake means the check would let it through.
+
 ### Run-time estimate
 
 **Plan run** also estimates the solve time from earlier successful runs in the project that were solved locally on this computer with the same problemtype, analysis type and thread count. Time per step is fitted against the mesh element count, and the preview shows a range. With fewer than three comparable runs it says **not enough runs** instead of guessing. Runs solved remotely, under MPI, from restart files or on another computer are not counted.

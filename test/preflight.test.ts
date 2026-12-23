@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMdpaGeometry, preflightLines, runPreflight } from "../app/main/services/workflows/preflight";
+import { plantMistakes } from "../app/main/services/workflows/plantedMistakes";
 
 const dir = path.join(__dirname, "../doc/public/examples/tutorials/structural");
 const mdpa = fs.readFileSync(path.join(dir, "mesh.mdpa"), "utf8");
@@ -79,5 +80,20 @@ describe("study preflight", () => {
     const report = runPreflight({ caseSettings: settings(), meshUnavailableReason: "mesh.mdpa could not be read" });
     expect(report.status).toBe("incomplete");
     expect(report.incomplete[0].reason).toContain("mesh.mdpa");
+  });
+});
+
+describe("planted mistakes", () => {
+  it("scores the pre-solve check on the cantilever and never edits the input", () => {
+    const caseSettings = settings();
+    const before = JSON.stringify(caseSettings);
+    const report = plantMistakes({ caseSettings, mdpaText: mdpa });
+    const outcome = Object.fromEntries(report.mistakes.map(m => [m.id, m.outcome]));
+    expect(outcome["no-support"]).toBe("caught");
+    expect(outcome["no-material"]).toBe("caught");
+    expect(outcome["young-half-again"]).toBe("missed");
+    expect(report.planted).toBeGreaterThanOrEqual(report.caught);
+    expect(JSON.stringify(caseSettings)).toBe(before);
+    expect(plantMistakes({ caseSettings: {}, mdpaText: mdpa }).mistakes.every(m => m.outcome === "not-planted")).toBe(true);
   });
 });
