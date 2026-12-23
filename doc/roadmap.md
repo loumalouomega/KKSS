@@ -149,7 +149,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [See what has been verified, and how far](#see-what-has-been-verified-and-how-far) | M | — |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
-| **Set up a case** | [Explain a SubModelPart before applying a load](#explain-a-submodelpart-before-applying-a-load) | S–M | — |
+| **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
 |  | [Quick stepped-shaft check](#quick-stepped-shaft-check) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
@@ -238,13 +238,13 @@ Save the open panels, pinned section, sidebar width and ribbon groups as a named
 - **Failure case.** Never save model edits, file paths or solver settings inside a layout; a corrupted or unknown layout file must fall back to the default layout with a notice.
 - **Assistant parity.** Interface-only shell preference (no new assistant tool needed).
 
-### Explain a SubModelPart before applying a load
+### Highlight what a load would act on
 
-Show direct and inherited entity counts separately and let the user highlight the exact conditions or elements a proposed load or boundary condition would affect. Effort: **S–M**.
+`app__study_region_summary` counts what a SubModelPart holds, and the pre-solve check blocks a pressure on a node-only part. The viewer does not yet show it: a mixed icon in the tree and a highlight of the exact conditions a proposed load would use need the Mesh viewer. Effort: **S–M**, after Mesh offers a way to highlight a set from outside.
 
-- **First test.** Test a parent SubModelPart with elements in one child and conditions in another: the parent shows a mixed icon, counts shared IDs once and previews only eligible entities.
-- **Failure case.** Selecting a node-only SubModelPart for a face traction or pressure load must refuse with an explanation of why a face load cannot be applied.
-- **Assistant parity.** Expose the same direct/inherited entity summary through the read-only Mesh inspection tool so the assistant explains eligibility before proposing a load.
+- **First test.** For a parent with elements in one child and conditions in another, only the conditions light up.
+- **Failure case.** A node-only part highlights nothing and says why.
+- **Assistant parity.** The counts are already available.
 
 ### Compare runs with a common color scale
 

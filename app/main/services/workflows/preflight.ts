@@ -10,6 +10,7 @@
  */
 import type { AppTool } from "../chat/appTools";
 import { auditRestraints, type RestraintInput } from "./restraintAudit";
+import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
@@ -257,6 +258,12 @@ export function runPreflight(input: PreflightInput): PreflightReport {
       for (const p of pressures) {
         const region = geometry.regions.get(p.smpPath);
         if (!region) continue;
+        // Nodes but no faces anywhere below: the load has nothing to act on.
+        const face = summarizeRegion(geometry, p.smpPath).faceLoad;
+        if (!face.eligible && region.nodes.size > 0) {
+          findings.push({ check: "pressure-face", severity: "blocking", region: p.smpPath, message: `Pressure on "${p.smpPath}" cannot be applied: ${face.reason}`, fix: { kind: "studyStage", stage: "case" } });
+          continue;
+        }
         let outward = 0, inward = 0, unknown = 0;
         for (const id of region.conditions) {
           const c = conditionById.get(id);

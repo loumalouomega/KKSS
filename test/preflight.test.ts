@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMdpaGeometry, preflightLines, runPreflight } from "../app/main/services/workflows/preflight";
+import { summarizeRegion } from "../app/main/services/workflows/regionSummary";
 import { plantMistakes } from "../app/main/services/workflows/plantedMistakes";
 
 const dir = path.join(__dirname, "../doc/public/examples/tutorials/structural");
@@ -95,5 +96,50 @@ describe("planted mistakes", () => {
     expect(report.planted).toBeGreaterThanOrEqual(report.caught);
     expect(JSON.stringify(caseSettings)).toBe(before);
     expect(plantMistakes({ caseSettings: {}, mdpaText: mdpa }).mistakes.every(m => m.outcome === "not-planted")).toBe(true);
+  });
+});
+
+describe("SubModelPart summary", () => {
+  const geometry = parseMdpaGeometry(`Begin Nodes
+1 0 0 0
+2 1 0 0
+3 0 1 0
+4 0 0 1
+End Nodes
+Begin SubModelPart Skin
+  Begin SubModelPartNodes
+  1
+  End SubModelPartNodes
+  Begin SubModelPart Solid
+    Begin SubModelPartNodes
+    1
+    2
+    End SubModelPartNodes
+    Begin SubModelPartElements
+    1
+    End SubModelPartElements
+  End SubModelPart
+  Begin SubModelPart Face
+    Begin SubModelPartConditions
+    1
+    End SubModelPartConditions
+  End SubModelPart
+End SubModelPart
+Begin SubModelPart Points
+  Begin SubModelPartNodes
+  3
+  End SubModelPartNodes
+End SubModelPart
+`);
+  it("counts children once, marks mixed parts and refuses a face load on nodes", () => {
+    const skin = summarizeRegion(geometry, "Skin");
+    expect(skin).toMatchObject({ direct: { nodes: 1, elements: 0 }, total: { nodes: 2, elements: 1, conditions: 1 }, mixed: true, faceLoad: { eligible: true } });
+    expect(skin.children).toEqual(["Skin/Solid", "Skin/Face"]);
+    expect(summarizeRegion(geometry, "Points").faceLoad).toMatchObject({ eligible: false, reason: expect.stringContaining("no conditions") });
+    expect(() => summarizeRegion(geometry, "Nope")).toThrow(/Skin/);
+  });
+  it("blocks a pressure on a node-only part", () => {
+    const report = runPreflight({ mdpaText: "Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart P\nBegin SubModelPartNodes\n1\nEnd SubModelPartNodes\nEnd SubModelPart\n", caseSettings: { assignments: [{ conditionId: "surfacePressure", smpPath: "P", values: { value: 1 } }] } });
+    expect(report.findings.find(f => f.check === "pressure-face")?.message).toContain("cannot be applied");
   });
 });
