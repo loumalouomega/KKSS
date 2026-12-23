@@ -175,3 +175,9 @@ with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z:
 `, output, path.join(output, 'tutorial-cases.zip'), ...localIds]);
   console.log('Published combined tutorial-cases.zip');
 }
+
+// The docs build refuses a tree that differs from the manifest.
+if (output === path.join(root, 'doc/public/examples/tutorials')) {
+  await exec(process.execPath, [path.join(root, 'tools/checkExamples.mjs'), '--write']);
+  console.log('Updated doc/public/examples/manifest.json');
+}

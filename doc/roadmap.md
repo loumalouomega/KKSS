@@ -184,8 +184,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
-|  | [Check downloadable examples on every documentation build](#check-downloadable-examples-on-every-documentation-build) | S | — |
-
+|  
 ### Pre-solve sanity checklist against live case files
 
 Before launching Kratos, run a fast, deterministic pre-flight check directly against the study’s live `ProjectParameters.json`, `ProjectMaterials.json`, MDPA SubModelParts and handoff manifest. Separate blocking errors (missing material, empty or missing BC region, unrestrained floating body) from advisory warnings (suspected mm-vs-m unit mismatch, missing convergence monitor, coarse mesh) and link each finding to the offending region or setting. Effort: **S–M** for what remains.
@@ -259,14 +258,6 @@ Choose a field, component, time and units once for two runs, displaying both leg
 - **First test.** Compare equivalent stresses stored in `Pa` and `MPa`, then remove a time step from one run and verify an explicit time match is required before computing a field difference.
 - **Failure case.** A missing time step, incompatible unit or unmapped region must never be filled with zero; report it as unavailable instead.
 - **Assistant parity.** Share the display comparison state with the read-only viewer display command once available.
-
-### Check downloadable examples on every documentation build
-
-Use the example manifest to verify each case, its downloadable inputs and its upstream attribution on every docs build. Effort: **S**.
-
-- **First test.** In a test copy, remove one mesh file and require the build to fail naming the missing file and case, while keeping raw upstream READMEs unchanged.
-- **Failure case.** A missing attribution, broken download link or modified static README fails the docs check. This check covers publication integrity; solver verification remains a separate test.
-- **Assistant parity.** Build/CI integrity check only (no new assistant tool needed).
 
 ### Ideas for trusting a result {#trust-proposals}
 

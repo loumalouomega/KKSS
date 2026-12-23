@@ -10,6 +10,7 @@ on:
     paths:
       - 'doc/**'
       - '.github/workflows/docs.yml'
+      - 'tools/checkExamples.mjs'
   workflow_dispatch:
 
 permissions:
