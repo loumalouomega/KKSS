@@ -242,6 +242,10 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 Ask the assistant. `app__queue_difference_preview` previews one solve for each case setting that differs between two studies on the same mesh, each applied alone. After you start them and save the same quantity on each run, `app__run_explain_difference` shows how much each setting moves it, and on a separate line what the changes do only together.
 
+## Following the structural tutorial
+
+Ask the assistant how far you are: `app__tutorial_progress` marks each step of the [structural tutorial](./tutorial-structural.md) done or not from your own study, names a wrong value such as a pressure on the wrong face, and leaves what it cannot check to you.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

@@ -293,6 +293,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__goal_seek_iterates: "read",
   app__study_next_step: "read",
   app__study_preflight: "read",
+  app__tutorial_progress: "read",
   app__run_explain_difference: "read",
   app__study_map: "read",
   app__shaft_check: "read",

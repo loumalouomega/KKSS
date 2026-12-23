@@ -176,7 +176,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 | **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
-|  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
+|  | [Show tutorial steps beside your work](#show-tutorial-steps-beside-your-work) | M | — |
 |  
 ### Widen the pre-solve check
 
@@ -371,13 +371,13 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
 
-### Tutorials that check each step
+### Show tutorial steps beside your work
 
-Follow a tutorial beside your own work, with each step ticked when it is really done. FreeCAD’s building tutorial was designed this way, but its automatic checks are switched off in the revision reviewed, so only the idea transfers. KKSS already knows whether a study has geometry, a mesh, a case, a run and a review (`workflows/checklist.ts`). Effort: **M**.
+`app__tutorial_progress` says which steps of the structural tutorial a study has done, and names a wrong one. There is no on-screen list, and no other tutorial is covered. Effort: **M**.
 
-- **First test.** The structural cantilever: a step ticks when the named Part, mesh or completed run exists, however the user got there. Closing and reopening KKSS keeps the place.
-- **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own. A wrong value, such as a load on the wrong face, is named instead of just staying unticked. The tutorial never edits the project.
-- **Assistant parity.** The assistant can read the current step and what is missing through one read-only tool.
+- **First test.** The cantilever’s steps tick on screen as they are done, and keep their place after a restart.
+- **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own.
+- **Assistant parity.** The read-only tool exists.
 
 ### Show the study map on screen
 

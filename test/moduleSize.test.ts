@@ -41,8 +41,8 @@ const ALLOWLIST: Record<string, number> = {
   // app__study_check_the_checks (logic in plantedMistakes.ts) and +5 for app__study_region_summary; +30 for the doubled-loads preview and check (logic in knownEffect.ts);
   // +31 for app__run_check (logic in loadBalance.ts);
   // +6 for the advised() wrapper on the other plan previews; +7 for app__study_map (logic in studyMap.ts); the difference preview and
-  // explanation (logic in differenceBreakdown.ts).
-  "app/main/services/workflows/service.ts": 4520,
+  // explanation (logic in differenceBreakdown.ts); app__tutorial_progress (tutorialProgress.ts).
+  "app/main/services/workflows/service.ts": 4528,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

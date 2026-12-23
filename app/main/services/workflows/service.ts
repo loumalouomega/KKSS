@@ -68,6 +68,7 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { tutorialProgress } from './tutorialProgress';
 import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
@@ -4507,6 +4508,13 @@ export class WorkflowService {
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
         return { studyId: study.id, name: study.name, nodes: studyMap(study, await readiness(store.root, study), project.studies) };
+      }),
+      tool('tutorial_progress', 'Read-only: which steps of a tutorial (structural) a study has really done: done, todo, wrong (named, such as a load on the wrong face) or check-yourself. It never edits anything.', { studyId: str, tutorial: str }, ['studyId', 'tutorial'], async args => {
+        const store = this.store(), project = await store.read();
+        if (!project) throw new Error('No project studies.');
+        const study = this.study(project, text(args, 'studyId'));
+        const regions = study.mesh ? (await this.meshRegions(resolveReference(store.root, study.mesh))).regions : [];
+        return { studyId: study.id, steps: tutorialProgress(text(args, 'tutorial'), study, regions, (await readiness(store.root, study)).geometry === 'ready') };
       }),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
