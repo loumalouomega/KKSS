@@ -152,6 +152,14 @@ const required = [
   // `<extensionPath>/dist/kernel-worker.js`, and extensionPath for the chat
   // sidebar's copy is out/cad-runtime — see services/chat/mcpManager.ts).
   ["cad/dist/kernel-worker.js", "npm run build --prefix cad"],
+  // cad 4.9.x: the pure-calculation thread bundle `computePool.ts` starts from
+  // `<__dirname>/compute-worker.js` (drawing sheets, arc fits) — staged beside
+  // BOTH the compute worker (out/) and the kernel worker/MCP (out/cad-runtime/dist/).
+  ["cad/dist/compute-worker.js", "npm run build --prefix cad"],
+  // mesh 6.9.x thread pools (streamlinePool.ts / seriesStepPool.ts): one extra
+  // worker per additional thread, beside out/main.js and out/mcpServer.js.
+  ["mesh/dist/streamlineSeedWorker.js", "npm run package --prefix mesh"],
+  ["mesh/dist/seriesStepWorker.js", "npm run package --prefix mesh"],
 ];
 for (const [rel, fix] of required) {
   if (!fs.existsSync(path.join(__dirname, rel))) {
@@ -429,6 +437,10 @@ async function copyArtifacts() {
     // mesh 4.21.0 traces streamlines off the host thread. Its client resolves
     // this entry beside the main bundle, exactly like the MMG worker.
     ["mesh/dist/streamlineWorker.js", out("streamlineWorker.js")],
+    ["mesh/dist/streamlineSeedWorker.js", out("streamlineSeedWorker.js")],
+    ["mesh/dist/seriesStepWorker.js", out("seriesStepWorker.js")],
+    ["cad/dist/compute-worker.js", out("compute-worker.js")],
+    ["cad/dist/compute-worker.js", out("cad-runtime/dist/compute-worker.js")],
     // mesh 5.4.0/5.5.0's cancellable worker fleet — same beside-main.js
     // contract (see the preflight entries above).
     ["mesh/dist/analysisWorker.js", out("analysisWorker.js")],

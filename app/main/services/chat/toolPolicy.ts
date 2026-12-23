@@ -504,6 +504,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // outputPath, while the symmetry half-cut, DXF import, shrinkwrap output and
   // sketch dimension persist sidecar/op changes (or a new mesh at outputPath).
   cad__list_frame_profiles: "read",
+  cad__sweep_variables: "read",
   cad__cut_to_symmetry_half: "write",
   cad__frame_cut_list: "write",
   cad__import_dxf: "write",
@@ -553,6 +554,9 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // can carry a stepPath, so it stays unscoped).
   mesh__mesh_check_tetrahedra: "read",
   mesh__mesh_measure: "read",
+  mesh__mesh_mass_properties: "read",
+  mesh__mesh_geodesic_path: "read",
+  mesh__mesh_critical_points: "read",
   mesh__mesh_symmetry_plane: "read",
   mesh__mesh_fit_cad_iterate: "write",
   // mesh 5.40.0 (meshio++ 20.1): pairs slave nodes to master facets; the reply

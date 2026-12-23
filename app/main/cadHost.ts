@@ -260,6 +260,7 @@ import {
 } from "../../cad/src/processLimits";
 import { compileParametricScript } from "../../cad/src/parametricScript";
 import { evaluateVariables } from "../../cad/src/editVariables";
+import { runVariableSweep } from "./services/cadVariableSweep";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
 import { cadCompute, kernelState, onKernelState, runOwnedJob, jobStatus, cancelOwnedJob } from "./cadComputeClient";
@@ -437,6 +438,7 @@ export class CadHost {
   private planesSaveTimer: ReturnType<typeof setTimeout> | undefined;
   private currentPlanes: ConstructionPlane[] = [];
   private currentEdits: EditOp[] = [];
+  private readonly cancelledVariableSweeps = new Set<string>();
   private currentVariables: ParamVariable[] = [];
   /** Design table: named variable-override sets + the applied one. Resolution
    *  happens in the webview; the host only carries and persists them. */
@@ -1155,6 +1157,7 @@ export class CadHost {
 
   private disposeSession(): void {
     this.epoch++;
+    this.cancelledVariableSweeps.clear();
     if (this.partsSaveTimer) clearTimeout(this.partsSaveTimer);
     if (this.layersSaveTimer) clearTimeout(this.layersSaveTimer);
     if (this.editsSaveTimer) clearTimeout(this.editsSaveTimer);
@@ -2028,6 +2031,31 @@ export class CadHost {
         }, { requestId: msg.requestId, route: doc.route, entityId: msg.entityId });
       } catch (err) {
         this.post({ type: "massPropertiesError", requestId: msg.requestId, message: (err as Error).message });
+      }
+      return;
+    }
+
+    if (msg.type === "variableSweepCancel") {
+      this.cancelledVariableSweeps.add(msg.requestId);
+      return;
+    }
+
+    if (msg.type === "variableSweepRequest") {
+      try {
+        const route = doc.route;
+        const result = await runVariableSweep({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, route!.format, warnings),
+          variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
+          tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
+          computeVolume: async (bytes, format, ops) =>
+            (await cadCompute.computeMassProperties(this.runtimePath, bytes, format as OcctSourceFormat, ops, null)).volume ?? null,
+          isCancelled: () => this.cancelledVariableSweeps.has(msg.requestId),
+        }, { route, points: msg.points });
+        this.cancelledVariableSweeps.delete(msg.requestId);
+        this.post({ type: "variableSweepResult", requestId: msg.requestId, axisName: msg.axisName, ...result });
+      } catch (err) {
+        this.cancelledVariableSweeps.delete(msg.requestId);
+        this.post({ type: "variableSweepError", requestId: msg.requestId, message: (err as Error).message });
       }
       return;
     }

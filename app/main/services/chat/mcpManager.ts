@@ -31,7 +31,7 @@ import { classifyStartupFailure, type KratosRuntime } from "./kratosRuntime";
 import type { ToolDef } from "./providers/types";
 import { PROVIDER_TOOL_NAME_RE } from "./userServers";
 import { externalProcessEnv } from "../childEnv";
-import { cadKernelMemoryEnv, meshCompanionEnv } from "./toolServerEnv";
+import { cadKernelMemoryEnv, cadParallelJobsEnv, meshCompanionEnv } from "./toolServerEnv";
 
 /** `cad`/`mesh`/`kratos`/`pdf`, or the id of a user- or project-configured server. */
 export type ServerKey = string;
@@ -218,6 +218,7 @@ export function extractImages(content: unknown): ChatImage[] {
  */
 export interface ToolServerSettings {
   kernelMemoryLimitPercent?: unknown;
+  parallelJobs?: unknown;
   pythonCompanionPath?: unknown;
 }
 
@@ -232,7 +233,7 @@ export function buildServerSpecs(outDir: string, readToolSettings?: () => ToolSe
       // Beside the OCCT/Gmsh WASM: extensionPath resolves to out/cad-runtime.
       args: [path.join(outDir, "cad-runtime", "dist", "mcp-server.js")],
       env: { ...nodeEnv, CAD_PREVIEW_ROOT: path.join(outDir, "cad-runtime") },
-      resolveEnv: () => cadKernelMemoryEnv(toolSettings().kernelMemoryLimitPercent),
+      resolveEnv: () => ({ ...cadKernelMemoryEnv(toolSettings().kernelMemoryLimitPercent), ...cadParallelJobsEnv(toolSettings().parallelJobs) }),
     },
     {
       key: "mesh",

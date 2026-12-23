@@ -28,6 +28,8 @@ export function readRoutingRegistry(root = '.') {
     ...counts.readExtensions.map(ext => ext.slice(1)),
     ...strings(body(native, 'NATIVE_MESH_EXTENSIONS', '[', ']')).map(ext => ext.replace(/^\./, '')),
     ...strings(body(native, 'VTK_XML_EXTENSIONS', '[', ']')).map(ext => ext.replace(/^\./, '')),
+    // Timeline-only literals such as mesh 6.9's 0-byte `.foamcloud` marker.
+    ...strings(body(native, 'IN_FILE_TIMELINE_EXTENSIONS', '[', ']')).map(ext => ext.replace(/^\./, '')),
     'mdpa',
   ]);
   return { counts, suffixes };

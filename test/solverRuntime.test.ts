@@ -36,6 +36,7 @@ describe("requirement pins", () => {
     expect(solverVersion(pins)).toMatch(/^\d+\.\d+\.\d+$/);
     expect(pins.some((p) => p.name === "KratosRANSApplication")).toBe(true);
     expect(pins.some((p) => p.name === "KratosContactStructuralMechanicsApplication")).toBe(true);
+    expect(pins.some((p) => p.name === "KratosGeoMechanicsApplication")).toBe(true);
     expect(pins.some((p) => /mcp/i.test(p.name))).toBe(false);
   });
 });

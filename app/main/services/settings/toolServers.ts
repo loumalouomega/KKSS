@@ -21,6 +21,7 @@ function read<T>(id: string): T {
 export function toolServerSettings(): ToolServerSettings {
   return {
     kernelMemoryLimitPercent: read<number>("cadPreview.kernelMemoryLimitPercent"),
+    parallelJobs: read<number>("cadPreview.parallelJobs"),
     pythonCompanionPath: read<string>("kratos.pythonCompanionPath"),
   };
 }

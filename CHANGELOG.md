@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## Unreleased
 
+- feat: **CAD-Preview 4.9.x and mesh 6.9.x integrated.** CAD gains a read-only variable sweep (Variables panel and `cad__sweep_variables`), drawing-sheet detail views through the assistant, and batch exports and mesh sweeps that can run on several kernel processes (new **Settings ▸ CAD Viewer ▸ Parallel Kernel Jobs** applies to the assistant's CAD server). Mesh adds `mesh_mass_properties`, `mesh_geodesic_path`, `mesh_critical_points`, OpenFOAM Lagrangian clouds (`.foamcloud` marker) and multi-threaded streamline traces and series scans. Both pools' worker bundles ship with the app; VTK-wasm is re-pinned to 9.7.20261220.
+- feat: the managed Kratos runtime and the Docker image include `KratosGeoMechanicsApplication` 10.4.3 for the GeoMechanics (U-Pw) problemtype.
 - Large analyses and preflight checks run in background workers, so the app stays responsive and several can run at once.
 - Faster analysis kernels: interface overlap, field differences, mode comparison, wake spectra, edge audits and sensor CSV parsing now do much less work at large sizes. Uncertainty statistics and manufactured-solution levels moved to the Rust core. Uncertainty studies rank each column once, and restraint audits reduce their matrix in place.
 - Linked six Kratos 10.4.3 benchmark downloads in KKSS-Examples and three-mesh comparisons for transverse end loading and insulated slab heating. Scheduled verification now checks both families.

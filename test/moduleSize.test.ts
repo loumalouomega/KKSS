@@ -20,7 +20,9 @@ const ALLOWLIST: Record<string, number> = {
   // sketch trim/extend, size-map/recommended-size, B-rep refit, interfaces,
   // small features, pose sweep/joint sweeps, scene-format comparability and
   // the Part delete confirmation hook) — message-for-message handlers.
-  "app/main/cadHost.ts": 3934,
+  // +28 reviewed for cad 4.9.x's Variables-panel sweep handlers (loop extracted
+  // to services/cadVariableSweep.ts; the cancellation set and message wiring stay).
+  "app/main/cadHost.ts": 3962,
   // The workflow service hub (queue, previews, reviews over the store).
   // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
   // (attach/import/queue intent capture, materials_list delegate, archive

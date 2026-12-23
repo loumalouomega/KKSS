@@ -6,7 +6,8 @@ names = ['KratosMultiphysics', 'KratosStructuralMechanicsApplication',
          'KratosCompressiblePotentialFlowApplication', 'KratosShallowWaterApplication',
          'KratosRANSApplication', 'KratosLinearSolversApplication',
          'KratosContactStructuralMechanicsApplication',
-         'KratosConstitutiveLawsApplication', 'KratosFSIApplication']
+         'KratosConstitutiveLawsApplication', 'KratosFSIApplication',
+         'KratosGeoMechanicsApplication']
 result = []
 for name in names:
     dist = m.distribution(name)

@@ -4,6 +4,10 @@ import {
   type MeshSweepOutcome,
 } from "../../cad/src/meshSweep";
 import type { MeshOptions } from "../../cad/src/meshOptions";
+import type { Pipeline } from "../../cad/src/mcpTools";
+
+/** KKSS runs every size through its own compute worker, so the loop's pipeline is never consulted. */
+const HOST_PIPELINE = {} as Pipeline;
 
 /** KKSS cancellation boundary around CAD-Preview's shared refinement loop. */
 export function runCadMeshSweep<R extends SweepGenerateResult>(
@@ -28,6 +32,7 @@ export function runCadMeshSweep<R extends SweepGenerateResult>(
     return result;
   }, {
     warnings: hooks.warnings,
+    pipeline: HOST_PIPELINE,
     onRunStart(index, size) {
       hooks.onRunStart?.(index, size);
     },
