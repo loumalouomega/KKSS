@@ -1734,5 +1734,12 @@
   "KKSS is in safe mode.": "KKSS está en modo seguro.",
   "Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back.": "Ajustes por defecto, sin pestañas restauradas ni servidores de herramientas adicionales. Lo que cambies ahora no se conserva. Arranca KKSS normalmente para recuperar tus ajustes.",
   "Safe mode": "Modo seguro",
-  "Default settings; changes are not kept": "Ajustes por defecto; los cambios no se conservan"
+  "Default settings; changes are not kept": "Ajustes por defecto; los cambios no se conservan",
+  "Continue": "Continuar",
+  "This archive holds {0} file(s) that can run code.": "Este archivo contiene {0} fichero(s) que pueden ejecutar código.",
+  "Nothing in this archive runs code.": "Nada en este archivo ejecuta código.",
+  "What Can a Folder Run…": "Qué puede ejecutar una carpeta…",
+  "Choose a folder to review": "Elige una carpeta para revisar",
+  "This folder holds {0} file(s) that can run code.": "Esta carpeta contiene {0} fichero(s) que pueden ejecutar código.",
+  "Nothing in this folder runs code.": "Nada en esta carpeta ejecuta código."
 }

@@ -141,6 +141,7 @@ export interface MenuDeps {
   contextHelp(): void;
   exportProjectArchive(): void;
   importProjectArchive(): void;
+  reviewRunnableFolder(): void;
   /** Help ▸ Export Diagnostics… — writes a redacted zip the user chooses; nothing is sent. */
   exportDiagnostics(): void;
   /** Help ▸ Report an Issue… — reviews a prefilled KKSS issue draft in a modal
@@ -463,6 +464,7 @@ export function installMenu(deps: MenuDeps): void {
         },
         { label: t("Export Project Archive…"), click: () => deps.exportProjectArchive() },
         { label: t("Import Project Archive…"), click: () => deps.importProjectArchive() },
+        { label: t("What Can a Folder Run…"), click: () => deps.reviewRunnableFolder() },
         { type: "separator" },
         {
           label: t("Open…"),

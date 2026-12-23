@@ -53,7 +53,7 @@ import { nextStepContext, type NextStepContext } from "./services/workflows/chec
 import { suggestIntentFamily } from "./services/workflows/simulationIntent";
 import { readParts } from "./cadSidecars";
 import { exportDiagnostics } from "./services/diagnostics";
-import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
+import { exportProjectArchive, importProjectArchive, reviewRunnableFolder } from "./services/projectArchiveUi";
 import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
 import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
@@ -107,6 +107,7 @@ import { WorkflowService } from "./services/workflows/service";
 import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
+import { runnableContentTool } from "./services/workflows/runnableContent";
 import { analysisTools } from "./services/workflows/analysisTools";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
 import { sessionTools } from "./services/chat/sessionTools";
@@ -2455,7 +2456,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2777,6 +2778,7 @@ app.whenReady().then(() => {
     reportIssue: () => void reportAppIssue(),
     exportProjectArchive: () => void exportProjectArchive(workflows),
     importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
+    reviewRunnableFolder: () => void reviewRunnableFolder(),
     contextHelp: () => {
       const screen = main!.screen();
       // A focused viewer panel (the `panelFocused` embedder reports) names

@@ -4,6 +4,7 @@ import { t } from "../../shared/i18n";
 import { showOpenDialog, showSaveDialog } from "./dialogs";
 import { toast } from "./notifications";
 import type { WorkflowService } from "./workflows/service";
+import { renderRunnable, scanProjectSource } from "./workflows/runnableContent";
 import { relinkPlan, type UnresolvedExternal } from "./workflows/projectArchive";
 
 /** Run artifacts can number in the hundreds; the prompt stops here and the rest stay listed. */
@@ -33,6 +34,16 @@ export async function importProjectArchive(workflows: WorkflowService | undefine
     if (!workflows) throw new Error(t("Choose a project folder on Home first."));
     const picked = await showOpenDialog({ title: t("Import Project Archive…"), filters: [{ name: "Zip", extensions: ["zip"] }] });
     if (!picked?.[0]) return;
+    const runnable = await scanProjectSource(picked[0]);
+    const review = await dialog.showMessageBox({
+      type: runnable.files.length ? "warning" : "info",
+      buttons: [t("Continue"), t("Cancel")],
+      defaultId: runnable.files.length ? 1 : 0,
+      cancelId: 1,
+      message: runnable.files.length ? t("This archive holds {0} file(s) that can run code.", { 0: runnable.files.length }) : t("Nothing in this archive runs code."),
+      detail: renderRunnable(runnable),
+    });
+    if (review.response !== 0) return;
     const dest = await showOpenDialog({ title: t("Choose an empty folder to unpack into"), canSelectFolders: true, openLabel: t("Unpack here") });
     if (!dest?.[0]) return;
     const r = (await workflows.projectUnpack({ archivePath: picked[0], destination: dest[0] })) as UnpackResult;
@@ -67,6 +78,18 @@ export async function importProjectArchive(workflows: WorkflowService | undefine
     }
     const total = relinkable.length + Math.min(relocatable.length, MAX_RELOCATE_PROMPTS);
     toast(done === total ? "info" : "warning", t("Relinked {0} of {1} references; {2} refused because the file differs from the recorded one.", { 0: done, 1: total, 2: refused }));
+  } catch (err) {
+    toast("error", (err as Error).message);
+  }
+}
+
+/** File ▸ What Can a Folder Run… — the same list as `app__project_runnable_content`. */
+export async function reviewRunnableFolder(): Promise<void> {
+  try {
+    const picked = await showOpenDialog({ title: t("Choose a folder to review"), canSelectFolders: true, openLabel: t("Review") });
+    if (!picked?.[0]) return;
+    const report = await scanProjectSource(picked[0]);
+    await dialog.showMessageBox({ type: report.files.length ? "warning" : "info", buttons: ["OK"], message: report.files.length ? t("This folder holds {0} file(s) that can run code.", { 0: report.files.length }) : t("Nothing in this folder runs code."), detail: renderRunnable(report) });
   } catch (err) {
     toast("error", (err as Error).message);
   }

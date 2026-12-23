@@ -178,7 +178,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
-|  | [See what a received project can run](#see-what-a-received-project-can-run) | S | — |
 | **Workspace and docs** | [Back up, restore and move settings](#back-up-restore-and-move-settings) | S–M | — |
 |  | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
@@ -566,14 +565,6 @@ Solve the steady state first, then continue in time from it, so that no computin
 - **Failure case.** If a field that the transient run needs is missing from the steady result, or the steady run did not converge, the study says which and does not start. Different meshes are allowed, but the study shows that the values were interpolated.
 - **Assistant parity.** An option on the existing study tools creates the linked study. The run record names the steady result it started from, and becomes stale when that result changes.
 
-### See what a received project can run
-
-Before opening a project from someone else, list everything in it that can run code. Today the guide asks the user to [review the extracted scripts](./guide/project-hub.md) by hand. The queue writes its own `MainKratos.py`, so a queued study does not run the one that came with the project. A script started from the Terminal or Studio does run, and project problemtypes load, in a sandbox, when the folder is opened. Effort: **S**.
-
-- **First test.** A shared folder with a changed `MainKratos.py`, one project problemtype and one assistant hook lists all three, each with what starts it. An archive with only meshes and settings says that nothing in it runs.
-- **Failure case.** The list says what was found, not that the project is safe. A script that loads another file indirectly is marked as such, because the list cannot follow it.
-- **Assistant parity.** The assistant can read the list. It still cannot trust a folder; that stays with the user.
-
 ## Simulation priorities
 
 For current solver coverage, see the [problemtype chooser](./guide/choosing-a-problemtype.md) and [verification results](./guide/verification.md). Each path below starts with a small reference case that can expose a wrong result even when Kratos exits successfully.
@@ -776,7 +767,7 @@ This was source and documentation reading, plus keyword searches of the three ap
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the second review](#solver-apps-proposals) | What has been verified, checking an optimised shape, load steps after a failure, transient from steady, what a received project can run; four more cases for the published benchmarks |
+| Here, under [Ideas from the second review](#solver-apps-proposals) | What has been verified, checking an optimised shape, load steps after a failure, transient from steady, four more cases for the published benchmarks |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Load areas on a face, structured quads on stepped and ring faces, mirror-symmetric meshes, refinement within an element limit, wall layers that fit, whether parts come apart, keep and keep-empty regions, quads that follow the shape, matching edge divisions |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Frequencies under load, load steps, keep or empty regions, comparing optimised shapes, supports that only push, energy balance, flow mesh scorecard |
 

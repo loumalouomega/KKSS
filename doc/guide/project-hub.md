@@ -55,7 +55,7 @@ Messages are plain JSON files. Anyone with sufficient storage access can read, c
 
 1. Open **Hub ▸ Team library ▸ Refresh library**. Find the name and version and compare the SHA-256 value. The version is a label. The digest identifies the exact archive and cannot establish the author's identity on its own.
 2. Choose **Inspect project**. Check the studies, file list and run count. **Restore to new folder** checks the archive again. Choose a parent outside the room and current project. Restoration creates a fresh directory and leaves existing files alone.
-3. Review the extracted scripts and settings before opening or running anything. Choose **File ▸ Open Folder…** on the reported directory. Check the case, runtime and any paths specific to Alex's computer. Reconnect to Team and confirm the version received.
+3. Review the extracted scripts and settings before opening or running anything. **File ▸ What Can a Folder Run…** lists every file that can run code (assistant hooks and tool servers, project problemtypes, scripts, notebooks, build files and Git settings), what starts each one and which of them load something else. It lists what it found; it never says the folder is safe. **Import Project Archive…** shows the same list before it unpacks, and the assistant can read it with `app__project_runnable_content` (it cannot trust a folder). Choose **File ▸ Open Folder…** on the reported directory. Check the case, runtime and any paths specific to Alex's computer. Reconnect to Team and confirm the version received.
 
 ### What travels with a project
 
