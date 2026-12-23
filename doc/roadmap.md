@@ -129,11 +129,10 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These three give the most for the least work, and each can start now:
+**Start here.** These two give the most for the least work, and each can start now:
 
-1. [Check a result without knowing the answer](#more-checks-without-a-known-answer): begins with two tests for linear cases.
-2. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
-3. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
+1. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
+2. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
@@ -597,7 +596,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
-- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
+- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
