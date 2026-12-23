@@ -48,6 +48,7 @@ import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh/src
 import { parsePresetFile } from "../../mesh/src/problemtype/materialCatalog";
 import { SessionJournal } from "./services/sessionJournal";
 import { openExample, extractExample, freshExampleRoot } from "./services/examples";
+import { browseTutorials, checkCantilever, tutorialTools } from "./services/liveTutorials";
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
 import { suggestIntentFamily } from "./services/workflows/simulationIntent";
 import { readParts } from "./cadSidecars";
@@ -2413,7 +2414,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2750,6 +2751,8 @@ app.whenReady().then(() => {
       showManual(screenHelpPath());
     },
     openExample: (id) => void openExample(id, __dirname, (p) => openFile(p)),
+    browseTutorials: () => void browseTutorials(p => openFile(p)),
+    checkCantilever: () => void checkCantilever(),
     metaServer: {
       enabled: () => stateStore.get(META_SERVER_KEYS.enabled, false) ?? false,
       setEnabled: (enabled) => void setMetaServerEnabled(enabled),

@@ -1,0 +1,238 @@
+{
+  "revision": "e39622c1ffe590e057db242651269b7fc2d69401",
+  "bytes": 101438,
+  "sha256": "4ad1af591c60618c76736179cc2c84d5c3a4f6a4b0b3c7681ffe037e557fc600",
+  "cantilever": {
+    "beam_displacement_relative_error": {
+      "measured": 0.017862294714982505,
+      "maximum": 0.25
+    },
+    "max_abs_z_displacement_mm": 0.00058914793,
+    "beam_reference_mm": 0.0005998628571428572,
+    "max_von_mises_Pa": 3166153.5
+  },
+  "cases": [
+    {
+      "id": "structural",
+      "title": "Structural cantilever",
+      "family": "Structural mechanics",
+      "bytes": 520739
+    },
+    {
+      "id": "fluid",
+      "title": "Laminar flow around an obstacle",
+      "family": "Fluid dynamics",
+      "bytes": 313010
+    },
+    {
+      "id": "thermal",
+      "title": "Stationary heat conduction",
+      "family": "Heat transfer and convection",
+      "bytes": 111203
+    },
+    {
+      "id": "thermal-convective",
+      "title": "Heat conduction with a convective end",
+      "family": "Heat transfer and convection",
+      "bytes": 304474
+    },
+    {
+      "id": "thermal-generation",
+      "title": "Uniform heat generation between fixed ends",
+      "family": "Heat transfer and convection",
+      "bytes": 304843
+    },
+    {
+      "id": "buoyancy-cavity",
+      "title": "Natural convection in a cavity",
+      "family": "Heat transfer and convection",
+      "bytes": 511035
+    },
+    {
+      "id": "conjugate-channel",
+      "title": "Heated channel (conjugate heat transfer)",
+      "family": "Heat transfer and convection",
+      "bytes": 1501259
+    },
+    {
+      "id": "plate-hole",
+      "title": "Plate with a hole (stress concentration)",
+      "family": "Structural mechanics",
+      "bytes": 464235
+    },
+    {
+      "id": "adaptive-l",
+      "title": "Adaptive refinement on an L-bracket",
+      "family": "Structural mechanics",
+      "bytes": 4847110
+    },
+    {
+      "id": "shake-table",
+      "title": "Shake-table sweep of a cantilever",
+      "family": "Structural mechanics",
+      "bytes": 634824
+    },
+    {
+      "id": "thermal-stress-clamped",
+      "title": "Thermal stress in a clamped bar",
+      "family": "Thermal stress and thermo-elasticity",
+      "bytes": 521807
+    },
+    {
+      "id": "thermal-stress-free",
+      "title": "Free thermal expansion of a bar",
+      "family": "Thermal stress and thermo-elasticity",
+      "bytes": 517017
+    },
+    {
+      "id": "thermal-stress-bimetal",
+      "title": "Bimetal strip curvature",
+      "family": "Thermal stress and thermo-elasticity",
+      "bytes": 578955
+    },
+    {
+      "id": "potential-flow",
+      "title": "Uniform potential flow",
+      "family": "Potential flow and shallow water",
+      "bytes": 65161
+    },
+    {
+      "id": "shallow-water",
+      "title": "Still-water basin",
+      "family": "Potential flow and shallow water",
+      "bytes": 67246
+    },
+    {
+      "id": "fsi",
+      "title": "Fluid-structure interaction (Mok benchmark)",
+      "family": "Coupled and free-surface multiphysics",
+      "bytes": 1696840
+    },
+    {
+      "id": "cosim",
+      "title": "Partitioned coupling (weak CoSimulation with ALE)",
+      "family": "Coupled and free-surface multiphysics",
+      "bytes": 277163
+    },
+    {
+      "id": "rans",
+      "title": "Turbulent flow around an obstacle (RANS k-epsilon)",
+      "family": "Fluid dynamics",
+      "bytes": 211647
+    },
+    {
+      "id": "eigen",
+      "title": "Structural eigenvalue (cantilever modes)",
+      "family": "Structural mechanics",
+      "bytes": 516994
+    },
+    {
+      "id": "eigen-coarse",
+      "title": "Cantilever modes (coarse mesh)",
+      "family": "Structural mechanics",
+      "bytes": 122406
+    },
+    {
+      "id": "eigen-fine",
+      "title": "Cantilever modes (fine mesh)",
+      "family": "Structural mechanics",
+      "bytes": 3045188
+    },
+    {
+      "id": "eigen-free-free",
+      "title": "Free-free bar modes",
+      "family": "Structural mechanics",
+      "bytes": 511401
+    },
+    {
+      "id": "two-fluids",
+      "title": "Two-fluid dam break (level set)",
+      "family": "Coupled and free-surface multiphysics",
+      "bytes": 640681
+    },
+    {
+      "id": "wind-tunnel",
+      "title": "Virtual wind tunnel (sphere, RANS k-omega SST)",
+      "family": "Fluid dynamics",
+      "bytes": 9752248
+    },
+    {
+      "id": "beam_eigenvalue_analysis",
+      "title": "Cantilever frequencies",
+      "family": "Structural mechanics",
+      "bytes": 61134
+    },
+    {
+      "id": "beam_nonlinear_cantilever",
+      "title": "Nonlinear cantilever",
+      "family": "Structural mechanics",
+      "bytes": 50741
+    },
+    {
+      "id": "beam_roll_up",
+      "title": "Beam roll-up",
+      "family": "Structural mechanics",
+      "bytes": 50401
+    },
+    {
+      "id": "body_fitted_cylinder_100Re",
+      "title": "Flow past a cylinder at Re 100",
+      "family": "Fluid dynamics",
+      "bytes": 669326
+    },
+    {
+      "id": "consolidation_2D",
+      "title": "Soil consolidation",
+      "family": "Poromechanics",
+      "bytes": 75707
+    },
+    {
+      "id": "low_mach_thermally_driven_cavity",
+      "title": "Thermally driven low-Mach cavity",
+      "family": "Fluid dynamics",
+      "bytes": 384649
+    },
+    {
+      "id": "naca0012_potential_incompressible_flow",
+      "title": "Incompressible NACA 0012",
+      "family": "Potential flow",
+      "bytes": 537954
+    },
+    {
+      "id": "naca0012_transonic_scheme",
+      "title": "Transonic NACA 0012",
+      "family": "Potential flow",
+      "bytes": 535131
+    },
+    {
+      "id": "press_fit_2D",
+      "title": "Planar press fit",
+      "family": "Contact mechanics",
+      "bytes": 80066
+    },
+    {
+      "id": "press_fit_3D",
+      "title": "Solid press fit",
+      "family": "Contact mechanics",
+      "bytes": 148918
+    },
+    {
+      "id": "self_contact",
+      "title": "Compression of an S-shaped strip",
+      "family": "Contact mechanics",
+      "bytes": 959509
+    },
+    {
+      "id": "solitary_wave",
+      "title": "Solitary wave",
+      "family": "Shallow water",
+      "bytes": 537424
+    },
+    {
+      "id": "undrained_soil_column_2D",
+      "title": "Undrained soil column",
+      "family": "Poromechanics",
+      "bytes": 77742
+    }
+  ]
+}

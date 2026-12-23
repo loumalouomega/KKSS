@@ -31,7 +31,7 @@ const GUIDE_BASE = `${KKSS_SITE}/guide`;
 
 /** The generated repository's owned roots: only these are pruned; `.git` and other root files stay untouched. */
 export const OWNED_ROOTS = ['examples', 'screenshots'];
-export const OWNED_FILES = ['README.md', 'VERIFICATION.md', 'LICENSE'];
+export const OWNED_FILES = ['README.md', 'VERIFICATION.md', 'LICENSE', 'tutorials-v1.json'];
 
 /** Screenshots not in the tutorial catalog (the CAD-side examples' own captures). */
 export const EXTRA_SCREENSHOTS = [
@@ -516,6 +516,8 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '',
     `Start with the [case index](#tutorial-cases) or the [verification table](VERIFICATION.md). Each case directory has a README with its prerequisites, file list, how to open it in KKSS, the standalone command and its recorded checks. The published KKSS documentation has a walkthrough for every case at [loumalouomega.github.io/KKSS](${KKSS_SITE}/guide/tutorial-geometry-to-results) (the three eigen companions are covered by the cantilever eigenmodes tutorial).`,
     '',
+    'Browse [editable Kratos projects](https://github.com/loumalouomega/KKSS-Examples/tree/master/native) or the [versioned download index](tutorials-v1.json).',
+    '',
     '## What is in this repository',
     '',
     '- **`examples/<tutorial-case>/`** — the published case payload, `verification.json` and a generated `README.md`. Solver output (VTK etc.) is **not** shipped for tutorial cases: every case starts at its inputs so you can regenerate results yourself.',
@@ -850,7 +852,54 @@ function walkFiles(dir, prefix = '') {
  * Each entry carries its expected SHA-256; every hashed payload file is
  * verified against its case's verification.json while planning.
  */
-export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
+// The app bundles this reviewed manifest. Network responses never supply paths,
+// URLs, sizes or trusted digests. Native cases remain owned by KKSS-Examples.
+function tutorialIndex(entries, caseIds, nativeRoot) {
+  const catalog = [];
+  function include(folder, id, title, family, files) {
+    const mesh = files.find(f => f.name === 'mesh.mdpa' || f.name === 'tunnel.mdpa');
+    if (!mesh || !files.some(f => f.name === 'verification.json') || catalog.some(c => c.id === id))
+      throw Error(`Invalid tutorial entry: ${id}`);
+    const bytes = files.reduce((total, f) => total + f.bytes, 0);
+    catalog.push({ folder, id, title, family, bytes, mesh: mesh.name, files });
+  }
+  for (const id of caseIds) {
+    const prefix = `examples/${id}/`;
+    const payload = entries.filter(e => e.path.startsWith(prefix));
+    const files = payload.map(e => ({
+      name: e.path.slice(prefix.length), sha256: e.hash,
+      bytes: e.kind === 'copy' ? fs.statSync(e.source).size : Buffer.byteLength(e.content),
+    }));
+    const recipe = payload.find(e => e.path === prefix + 'recipe.json');
+    include('examples', id, JSON.parse(fs.readFileSync(recipe.source, 'utf8')).title,
+      FAMILIES.find(f => f.ids.includes(id)).title, files);
+  }
+  if (nativeRoot && fs.existsSync(nativeRoot)) {
+    for (const id of fs.readdirSync(nativeRoot).sort()) {
+      const dir = path.join(nativeRoot, id);
+      const record = path.join(dir, 'verification.json');
+      if (!fs.existsSync(record)) {
+        if (fs.existsSync(path.join(dir, 'mesh.mdpa'))) throw Error(`${id}: missing verification.json`);
+        continue;
+      }
+      const report = JSON.parse(fs.readFileSync(record, 'utf8'));
+      if (report.case !== id || !report.title || !report.family) throw Error(`${id}: incomplete verification.json`);
+      verifyPayloadHashes(dir, report);
+      const files = [...Object.keys(report.files).sort(), 'verification.json'].map(name => {
+        const file = path.join(dir, name);
+        return { name, bytes: fs.statSync(file).size, sha256: sha256File(file) };
+      });
+      for (const name of ['LICENSE', 'NOTICE.md']) {
+        const file = path.join(nativeRoot, name);
+        files.push({ name, bytes: fs.statSync(file).size, sha256: sha256File(file), shared: true });
+      }
+      include('native', id, report.title, report.family, files);
+    }
+  }
+  return JSON.stringify({ version: 1, cases: catalog }, null, 2);
+}
+
+export function buildExamplesPlan(rootDir = DEFAULT_ROOT, nativeRoot) {
   const p = pathsFor(rootDir);
   const entries = [];
   const seen = new Set();
@@ -984,6 +1033,7 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT) {
   addText('VERIFICATION.md', renderVerificationMarkdown(rootDir, rawReports, dirReports));
   addCopy('LICENSE', path.join(p.published, 'LICENSE'));
 
+  addText('tutorials-v1.json', tutorialIndex(entries, caseIds, nativeRoot));
   return { entries, ownedRoots: [...OWNED_ROOTS], ownedFiles: [...OWNED_FILES] };
 }
 
@@ -1114,7 +1164,7 @@ export function exportExamples({ rootDir = DEFAULT_ROOT, outDir, check = false }
       if (!fs.statSync(dir + '.zip').isFile()) throw Error(id + ': missing benchmark archive');
     }
   }
-  const plan = buildExamplesPlan(sourceRoot);
+  const plan = buildExamplesPlan(sourceRoot, path.join(out, 'native'));
   if (check) {
     const result = checkOutput(plan, out);
     return { ...result, files: plan.entries.length };

@@ -32,6 +32,8 @@ The following changes have separate pull requests. Follow the links for their cu
 
 - **[Kratos example downloads and static docs fix](https://github.com/loumalouomega/KKSS/pull/243).** [Browse 12 upstream cases](./guide/kratos-upstream.md) and download their original inputs with raw upstream READMEs preserved as static assets. These are starting models; use the [worked cases](./guide/tutorial-kratos-examples.md) when you need saved results for comparison.
 
+- **[Download an example from KKSS-Examples as a live tutorial](./guide/getting-started.md#download-a-tutorial).** Help ▸ Examples lists 37 cases offline. Downloads require explicit consent, verify the pinned index and every file, and offer a separate mesh-open action. The structural cantilever result check reproduced 0.000589148 mm on Kratos 10.4.3. Chat can list and request downloads through the same workflow.
+
 ## Open work and dependencies {#queued}
 
 **Start with integration and correctness.** Fix data loss, corrupted state or a stranded session before feature work. When an upstream change is pending, use the acceptance case to reproduce the gap and test the next dependency release.
@@ -204,14 +206,6 @@ Choose a field, component, time and units once for two runs, displaying both leg
 - **First test.** Compare equivalent stresses stored in `Pa` and `MPa`, then remove a time step from one run and verify an explicit time match is required before computing a field difference.
 - **Failure case.** A missing time step, incompatible unit or unmapped region must never be filled with zero; report it as unavailable instead.
 - **Assistant parity.** Share the display comparison state with the read-only viewer display command once available.
-
-### Download an example from KKSS-Examples as a live tutorial
-
-Let the user pick a case from the [KKSS-Examples repository](https://github.com/loumalouomega/KKSS-Examples) inside KKSS (for instance from **Help ▸ Examples** or the New simulation wizard) and download it into a chosen folder. The app then opens the geometry or mesh and guides the user through the case with its saved verification record, so the example works as a tutorial on the user’s own machine rather than a page to read.
-
-- **Contract to agree on.** A versioned index of cases (id, title, physics family, size, SHA-256 and `verification.json`) published by `npm run examples:export`, and a fetch path that never runs or opens a downloaded file automatically. Bundled examples must keep working offline.
-- **First test.** Download the cantilever case, open it and reach a solved run. Compare the result with its recorded baseline and tolerance. Repeat with the network disabled, a truncated download and a file whose hash does not match the index. Each failure must name the case and leave the target folder unchanged.
-- **Done when** an interrupted or tampered download is refused with the failing file named, an existing destination is never overwritten without confirmation, and the download asks for network access explicitly (no background fetching, no telemetry). The assistant should be able to list and fetch cases through the usual approval flow; update the tool policy, prompt and manual together.
 
 ### Check downloadable examples on every documentation build
 

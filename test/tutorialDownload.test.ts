@@ -1,0 +1,91 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import * as fs from "node:fs/promises";
+import * as os from "node:os";
+import * as path from "node:path";
+import { compareCantilever, downloadTutorial, tutorials } from "../app/main/services/tutorialDownload";
+import pin from "../app/main/services/tutorialCatalog.json";
+
+const digest = (data: string) => createHash("sha256").update(data).digest("hex");
+const id = "structural";
+const files = {
+  "verification.json": JSON.stringify({ case: id }),
+  "mesh.mdpa": "mesh",
+  "MainKratos.py": "never run",
+};
+const specs = Object.entries(files).map(([name, data]) => ({
+  name,
+  bytes: data.length,
+  sha256: digest(data),
+}));
+const item = { id, title: "Cantilever", family: "Structural", bytes: specs.reduce((n, f) => n + f.bytes, 0) };
+const index = JSON.stringify({
+  version: 1,
+  cases: [{ ...item, folder: "examples", mesh: "mesh.mdpa", files: specs }],
+});
+const lock = { ...pin, bytes: index.length, sha256: digest(index), cases: [item] };
+const payload: Record<string, string> = { "tutorials-v1.json": index, ...files };
+const request = async (url: string) => new Response(payload[path.basename(url)]);
+let root: string;
+afterEach(async () => {
+  if (root) await fs.rm(root, { recursive: true, force: true });
+});
+
+describe("live tutorials", () => {
+  it("lists projects offline and stages a complete case without running its driver", async () => {
+    expect(tutorials.map((t) => t.id)).toEqual(expect.arrayContaining([id, "beam_roll_up"]));
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "live-"));
+    const result = await downloadTutorial(id, root, request, lock);
+    expect(await fs.readFile(result.mesh, "utf8")).toBe("mesh");
+    expect(await fs.readdir(root)).toEqual([id]);
+    const network = vi.fn(request);
+    await expect(downloadTutorial(id, root, network, lock)).rejects.toThrow("Already exists");
+    expect(network).not.toHaveBeenCalled();
+    await expect(downloadTutorial("../", root, network, lock)).rejects.toThrow("Unknown");
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["tutorials-v1.json", "offline"],
+    ["tutorials-v1.json", "tampered"],
+    ["mesh.mdpa", "truncated"],
+    ["MainKratos.py", "tampered"],
+    ["mesh.mdpa", "oversize"],
+  ])("rejects %s when %s and leaves the parent unchanged", async (name, reason) => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "live-"));
+    await fs.writeFile(path.join(root, "other"), "existing");
+    const result = downloadTutorial(
+      id,
+      root,
+      async (url) => {
+        if (!url.endsWith("/" + name)) return request(url);
+        if (reason === "offline") throw Error("offline");
+        const data = payload[name];
+        return new Response(
+          reason === "truncated" ? data.slice(1) : reason === "oversize" ? data + "x" : "x" + data.slice(1),
+        );
+      },
+      lock,
+    );
+    await expect(result).rejects.toThrow(
+      new RegExp(
+        "Cantilever.*" +
+          name +
+          ".*" +
+          { tampered: "SHA-256", truncated: "Truncated", oversize: "Oversized", offline: "offline" }[reason],
+      ),
+    );
+    expect(await fs.readdir(root)).toEqual(["other"]);
+    expect(await fs.readFile(path.join(root, "other"), "utf8")).toBe("existing");
+  });
+
+  it("reproduces the recorded beam check and rejects bad results", () => {
+    const vtk = "ASCII POINT_DATA 2 FIELD FieldData 1 DISPLACEMENT 3 2 float 1 1 0 0 0 ";
+    const check = compareCantilever(vtk + "-5.8914793e-7");
+    expect(check.passed).toBe(true);
+    expect(check.error).toBeCloseTo(pin.cantilever.beam_displacement_relative_error.measured, 8);
+    expect(compareCantilever(vtk + "0").passed).toBe(false);
+    expect(() => compareCantilever(vtk)).toThrow();
+    expect(() => compareCantilever(vtk + "NaN")).toThrow();
+  });
+});

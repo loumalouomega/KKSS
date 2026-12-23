@@ -38,6 +38,10 @@ Headless/CI gotchas: launch Electron with `env -u ELECTRON_RUN_AS_NODE` (that
 variable is set in some dev environments and turns the binary into plain
 Node), plus `--no-sandbox --enable-unsafe-swiftshader` under xvfb.
 
+## Live tutorials
+
+Keep the offline list and index digest pinned together with `node tools/tutorials/pinCatalog.mjs ../KKSS-Examples` after reviewing the committed export. Preserve the separate native folder and network confirmations for assistant downloads. Never open a tutorial as a download side effect. Exercise `test/tutorialDownload.test.ts` and the `--tutorial-picker-only` screenshot scenario.
+
 ## Three-mesh verification
 
 Keep the end-loaded beam separate from the pressure-loaded structural tutorial. The tutorial stdio bridge must reap its server before the MCP SDK’s two-second shutdown deadline, or inherited stderr can keep generation running after the final solve. Publish complete families only. Keep the six verification records in KKSS and the payloads and ZIPs under `KKSS-Examples/benchmarks/`, outside the exporter’s pruned directories. The solver produces the evidence, and missing reactions or boundary triangles must remain indeterminate. The signed heat-flux check integrates tetrahedral gradients. Keep its normal-reversal test in the solver-free verifier suite. These changes concern the tutorial pipeline and require no new assistant tool.

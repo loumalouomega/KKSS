@@ -204,6 +204,21 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 | --- | --- |
 | ![CAD mode](/screenshots/cad-viewer.png) | ![Mesh mode](/screenshots/mesh-viewer.png) |
 
+## Download a tutorial
+
+Choose **Help ▸ Examples ▸ Download a tutorial…**. Search by title or physics family. Browsing is offline. The named cases below the separator still use bundled archives.
+
+![Searchable tutorial picker showing case sizes and physics families](/screenshots/examples-picker.png)
+
+1. Select **Structural cantilever**, choose a parent folder and confirm the download from GitHub. KKSS creates a new `structural` folder. Choose a different parent if that folder already exists.
+2. Review the saved results. Choose **Done** to inspect the files first, or **Open mesh**. Downloading never starts a solver. For projects with a local JavaScript problemtype, review `.kratos/problemtypes/example.js` before agreeing to set the project root and open the mesh.
+3. Follow the downloaded `README.md` for dependencies and review the saved assignments. [Run the structural case](./tutorial-structural.md) with the indicated Kratos applications. For a standalone run, use `python MainKratos.py` from the case directory.
+4. Choose **Help ▸ Examples ▸ Check cantilever result…** and select the final ASCII frame `vtk_output/Structure_0_8.vtk` from this case. KKSS compares maximum absolute z displacement with the recorded 0.000589148 mm and computes the relative error against the beam reference of 0.000599863 mm. The tolerance is 25%. This check applies only to the pressure-loaded structural tutorial.
+
+For other cases, compare the recorded quantities in `verification.json` with your results. Check the scope of the record, especially for short contact runs and the first second of the solitary wave. Screenshots linked by the downloaded README are in the online repository.
+
+If a transfer fails, KKSS reports the case and failing file and discards the staged files. Retry when connected. The app checks sizes and SHA-256 digests against the version shipped with KKSS.
+
 ## About & updates
 
 The **Help** menu holds, besides About and What's New below: **Manual** (`F1`; this documentation, built into the app and readable offline in its own window — links that leave it open in your browser), **Help for This Screen** (`Shift+F1`), **License…** (the AGPL-3.0-or-later text KKSS ships under), **KKSS Documentation** (the same site online), and links to the two embedded engines' repositories, CAD-Preview and VSCode-MDPA-Preview.
@@ -241,6 +256,8 @@ The **footer** shows the application's memory (every process it runs: windows, t
 The assistant can read the same Messages, Log and Progress tabs (`app__messages_tail`, read-only), so you can ask it what a run reported.
 
 ## AI assistant
+
+The assistant can list the tutorial catalog offline with `app__tutorial_list`. Ask it to download a specific case with `app__tutorial_fetch`. After the usual write approval you choose a folder and confirm network access locally. The assistant receives the saved paths. Open the project yourself when ready.
 
 Ask the assistant to show the contour for a saved sample, for example “Show the Y velocity at the worst margin in this run.” It can read the run review and request permission to open that frame and component.
 
