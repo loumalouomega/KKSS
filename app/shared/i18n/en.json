@@ -1726,5 +1726,13 @@
   "What do you expect? Record it with Predict result before starting.": "What do you expect? Record it with Predict result before starting.",
   "Your prediction": "Your prediction",
   "(written after the result)": "(written after the result)",
-  "Prediction saved: {0} to {1} {2}.": "Prediction saved: {0} to {1} {2}."
+  "Prediction saved: {0} to {1} {2}.": "Prediction saved: {0} to {1} {2}.",
+  "KKSS did not finish starting the last {0} times.": "KKSS did not finish starting the last {0} times.",
+  "Safe mode starts with default settings, no restored tabs and no extra tool servers. Your normal settings are not changed.": "Safe mode starts with default settings, no restored tabs and no extra tool servers. Your normal settings are not changed.",
+  "Start in safe mode": "Start in safe mode",
+  "Start normally": "Start normally",
+  "KKSS is in safe mode.": "KKSS is in safe mode.",
+  "Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back.": "Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back.",
+  "Safe mode": "Safe mode",
+  "Default settings; changes are not kept": "Default settings; changes are not kept"
 }

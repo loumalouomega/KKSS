@@ -214,6 +214,10 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.
 
+## Safe mode
+
+If a setting, a saved layout or a tool server stops KKSS from starting properly, start it with `kkss --safe-mode`. It runs in a temporary profile: default settings, no restored tabs and no extra tool servers, and your normal `state.json` is neither read nor written. Administrator-managed settings still apply. The toolbar shows **Safe mode** while it lasts, and anything you change there is discarded. After two starts that never reached the toolbar, KKSS offers safe mode by itself.
+
 ## Download a tutorial
 
 Choose **Help ▸ Examples ▸ Download a tutorial…**. Search by title or physics family. Browsing is offline. The named cases below the separator still use bundled archives.

@@ -49,6 +49,16 @@ body {
   color: var(--vscode-textLink-foreground);
 }
 
+#safe-mode-chip {
+  padding: 0 var(--ui-s-2);
+  border: 1px solid var(--vscode-badge-foreground);
+  border-radius: var(--ui-r-sm);
+  background: var(--vscode-badge-background);
+  color: var(--vscode-badge-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 /* Shell toolbar icons (line glyphs via glyphs.ts SHELL_GLYPHS) — sized to
    match the panel glyphs beside them, tinted by the element's color. */
 .toolbar-icon {

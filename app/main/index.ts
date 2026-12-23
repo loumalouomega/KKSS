@@ -152,6 +152,7 @@ import { RecoveryService } from "./services/recovery";
 import { classifyRestore } from "./services/recoveryCore";
 import type { ListedRecovery } from "./services/recoveryCore";
 import { configureChildEnv, externalProcessEnv } from "./services/childEnv";
+import { beginStart, markStarted, isSafeModeArgv, FAILED_STARTS_BEFORE_OFFER, SAFE_MODE_FLAG } from "./services/safeModeCore";
 import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
 import { runHeadlessPlanCli } from "./headless/studyPlanCli";
@@ -196,6 +197,17 @@ const headlessCli = parseHeadlessCli(process.argv);
 if (headlessCli && !app.commandLine.hasSwitch("user-data-dir")) {
   app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-headless-")));
 }
+// Safe mode runs in a throwaway profile, so the normal settings, tool servers,
+// session and trust records are neither read nor written. Administrator-managed
+// settings come from the environment and still apply.
+const safeMode = !headlessCli && isSafeModeArgv(process.argv);
+/** The real profile's failed-start record, resolved before safe mode moves userData. */
+const startRecordPath = path.join(app.getPath("userData"), "startup.json");
+const startRecord = {
+  read: () => { try { return fsSync.readFileSync(startRecordPath, "utf8"); } catch { return undefined; } },
+  write: (text: string) => { fsSync.mkdirSync(path.dirname(startRecordPath), { recursive: true }); fsSync.writeFileSync(startRecordPath, text); },
+};
+if (safeMode) app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-safe-")));
 const gotInstanceLock = headlessCli
   ? true
   : process.env.KKSS_ALLOW_MULTIPLE_INSTANCES === "1" || app.requestSingleInstanceLock();
@@ -2151,6 +2163,35 @@ app.whenReady().then(() => {
   });
   // Before the first view: every preload fetches the theme synchronously.
   configureLocale();
+  if (!safeMode && !process.env.KKSS_E2E) {
+    const failed = beginStart(startRecord);
+    if (failed >= FAILED_STARTS_BEFORE_OFFER) {
+      const choice = dialog.showMessageBoxSync({
+        type: "warning",
+        title: "KKSS",
+        message: translate("KKSS did not finish starting the last {0} times.", { 0: String(failed) }),
+        detail: translate("Safe mode starts with default settings, no restored tabs and no extra tool servers. Your normal settings are not changed."),
+        buttons: [translate("Start in safe mode"), translate("Start normally")],
+        defaultId: 0,
+        cancelId: 1,
+      });
+      if (choice === 0) {
+        markStarted(startRecord);
+        app.relaunch({ args: [...process.argv.slice(1), SAFE_MODE_FLAG] });
+        app.exit(0);
+        return;
+      }
+    }
+  }
+  if (safeMode && !process.env.KKSS_E2E) {
+    dialog.showMessageBoxSync({
+      type: "info",
+      title: "KKSS",
+      message: translate("KKSS is in safe mode."),
+      detail: translate("Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back."),
+      buttons: ["OK"],
+    });
+  }
   configureAppearance();
   configurePerformance();
   recovery = new RecoveryService(path.join(app.getPath("userData"), "recovery"));
@@ -2943,7 +2984,11 @@ app.whenReady().then(() => {
       hasWindow: () => !!main && !main.win.isDestroyed(),
       publishJobs: () => jobs?.publish(),
       pushPanels: () => pushPanels(),
-      markShellUp: () => { shellUp = true; },
+      markShellUp: () => {
+        shellUp = true;
+        if (!safeMode) markStarted(startRecord);
+        else sendShell({ type: "safeMode" });
+      },
       flushShellUpCallbacks: () => { shellUpCallbacks.splice(0).forEach((run) => run()); },
       currentScreen: () => main!.screen(),
       currentZoom: () => main!.zoom(),

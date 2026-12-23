@@ -117,6 +117,9 @@ rootBtn.addEventListener("click", () => api.post({ type: "chooseProjectRoot" }))
 api.onMessage((raw) => {
   const msg = raw as ShellToWebview;
   switch (msg.type) {
+    case "safeMode":
+      document.getElementById("safe-mode-chip")!.hidden = false;
+      break;
     case "screen":
       screen = msg.screen;
       renderMode();

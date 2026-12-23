@@ -1726,5 +1726,13 @@
   "What do you expect? Record it with Predict result before starting.": "¿Qué esperas? Anótalo con Predecir resultado antes de empezar.",
   "Your prediction": "Tu predicción",
   "(written after the result)": "(escrita después del resultado)",
-  "Prediction saved: {0} to {1} {2}.": "Predicción guardada: {0} a {1} {2}."
+  "Prediction saved: {0} to {1} {2}.": "Predicción guardada: {0} a {1} {2}.",
+  "KKSS did not finish starting the last {0} times.": "KKSS no terminó de arrancar las últimas {0} veces.",
+  "Safe mode starts with default settings, no restored tabs and no extra tool servers. Your normal settings are not changed.": "El modo seguro arranca con los ajustes por defecto, sin pestañas restauradas ni servidores de herramientas adicionales. Tus ajustes normales no se modifican.",
+  "Start in safe mode": "Arrancar en modo seguro",
+  "Start normally": "Arrancar normalmente",
+  "KKSS is in safe mode.": "KKSS está en modo seguro.",
+  "Default settings, no restored tabs and no extra tool servers. Anything you change now is not kept. Start KKSS normally to get your settings back.": "Ajustes por defecto, sin pestañas restauradas ni servidores de herramientas adicionales. Lo que cambies ahora no se conserva. Arranca KKSS normalmente para recuperar tus ajustes.",
+  "Safe mode": "Modo seguro",
+  "Default settings; changes are not kept": "Ajustes por defecto; los cambios no se conservan"
 }

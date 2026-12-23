@@ -790,7 +790,9 @@ export type ShellToWebview =
   | { type: "zoom"; factor: number }
   | { type: "toast"; id: number; kind: "info" | "warning" | "error" | "progress"; text: string; buttons?: string[] }
   | { type: "toastUpdate"; id: number; text?: string; done?: boolean }
-  | ProjectRootInfo;
+  | ProjectRootInfo
+  /** Sent once the shell is up when KKSS runs in safe mode. */
+  | { type: "safeMode" };
 
 /** Messages sent to the tab-strip overlay renderer. */
 export type TabsToWebview =

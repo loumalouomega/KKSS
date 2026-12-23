@@ -179,8 +179,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 |  | [See what a received project can run](#see-what-a-received-project-can-run) | S | — |
-| **Workspace and docs** | [Start in safe mode](#start-in-safe-mode) | S | — |
-|  | [Back up, restore and move settings](#back-up-restore-and-move-settings) | S–M | — |
+| **Workspace and docs** | [Back up, restore and move settings](#back-up-restore-and-move-settings) | S–M | — |
 |  | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
@@ -317,7 +316,7 @@ A plan preview estimates disk use but not time. Estimate the run time from finis
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks, the example search and safe mode: they need no upstream work.
+The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks and the example search: they need no upstream work.
 
 ### Bring a FreeCAD project into a study
 
@@ -389,14 +388,6 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
-
-### Start in safe mode
-
-When a setting, a saved layout or a tool server stops KKSS from starting properly, offer one clean start: default settings, no restored tabs, no extra tool servers. FreeCAD does this by running in a temporary profile (`App/SafeMode.cpp`). KKSS already limits repeated crashes of a single view, but not of the whole app. Effort: **S**.
-
-- **First test.** Save a setting that breaks startup, launch with `--safe-mode`, open a mesh, and confirm the normal settings file is byte-identical afterwards. Then do the same from the offer shown after two failed starts.
-- **Failure case.** Safe mode is shown clearly in the window for as long as it lasts. Administrator-managed settings still apply. Changes made there are not kept, and KKSS says so before the user makes them.
-- **Assistant parity.** None: the assistant’s own servers are among the things switched off.
 
 ### Back up, restore and move settings
 
@@ -729,7 +720,7 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Safe mode, settings backup, step-checked tutorials, study map |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Settings backup, step-checked tutorials, study map |
 | CAD-Preview roadmap | Two-sided and tapered extrusion, multi-edge sweeps, model edges in sketches, patterns at points, joints with three or more members, dimension chains, stepped sections, section hatching, exploded sheet views, PDF sheets |
 | Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts, resistive heating |
 
