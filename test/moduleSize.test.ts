@@ -36,7 +36,9 @@ const ALLOWLIST: Record<string, number> = {
   // interactive delete-guard lookup) plus the updated tool descriptions.
   // +7 reviewed for the app__study_preflight registration (logic lives in
   // preflight.ts / preflightMesh.ts); +9 for app__run_diagnose (logic in solverDiagnosis.ts); +40 for app__queue_derived_retry_preview (derived-study diff preview).
-  "app/main/services/workflows/service.ts": 4366,
+  // +28 reviewed for the written-prediction tool and method and the plan preview's
+  // pre-solve check and time estimate (logic in prediction.ts and planAdvice.ts).
+  "app/main/services/workflows/service.ts": 4394,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

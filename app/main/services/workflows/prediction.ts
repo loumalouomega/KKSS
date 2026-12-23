@@ -127,3 +127,12 @@ export function reviewPrediction(prediction: StudyPrediction, quantities: readon
     + (!q.unit ? " The saved quantity has no unit, so this compares the numbers as written." : "");
   return { status, ...base, value, ratio, detail };
 }
+
+/** Writes or clears a study's prediction. The assistant may not replace the user's own. */
+export function writePrediction(study: { prediction?: StudyPrediction; runs: readonly { state: string }[] }, fields: ReturnType<typeof parsePrediction> | undefined, author: PredictionAuthor): void {
+  if (author === "assistant" && study.prediction?.author === "user") {
+    throw new Error("This study carries the user's own prediction; the assistant cannot change or remove it.");
+  }
+  if (fields) study.prediction = { ...fields, author, writtenAt: Date.now(), writtenAfterResult: study.runs.some(r => r.state === "succeeded") };
+  else delete study.prediction;
+}

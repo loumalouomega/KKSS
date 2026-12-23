@@ -66,9 +66,8 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
 import { studyPreflight } from './preflightMesh';
-import { estimateRunTime, runTimeLine } from './runTime';
+import { elementCount, planAdvice } from './planAdvice';
 import { machineKey } from './machineKey';
-import { preflightLines, type PlanPreflight, type PreflightReport } from './preflight';
 import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
@@ -107,7 +106,7 @@ import {
 } from './quantityBindings';
 import { deriveModelAssumptions, sanitizeUserAssumptions } from './assumptions';
 import { sanitizeStudyLimits } from './verdicts';
-import { parsePrediction, type PredictionAuthor } from './prediction';
+import { parsePrediction, writePrediction, type PredictionAuthor } from './prediction';
 import { figureCaption, sanitizeReportDefinition, type RenderedFigure } from './reportFigures';
 import { filterPresentationCommands } from '../viewCommands';
 import { buildProjectTree, PROJECT_TREE_SKIP_DIRS, PROJECT_TREE_MAX_FILES } from '../projectTreeCore';
@@ -1583,14 +1582,6 @@ export class WorkflowService {
       return { applied: true, rows: preview.rows, parametersRevision: parametersFingerprint(proposed) };
     });
   }
-  /** Advisory only: a failure to check never stops planning. */
-  private async previewPreflight(store: ProjectStore, study: Study, caseState: Json): Promise<PlanPreflight | undefined> {
-    try {
-      const report = await studyPreflight(store.root, { ...study, caseSettings: caseState }) as PreflightReport;
-      const blocking = report.findings.filter(f => f.severity === 'blocking').map(f => f.message);
-      return { status: report.status, blocking, advisory: report.findings.filter(f => f.severity === 'advisory').map(f => f.message), incomplete: report.incomplete.map(i => i.reason) };
-    } catch { return undefined; }
-  }
   private async previewQueuePlan(studyId: string, reuseMesh: boolean, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a run.');
@@ -1641,16 +1632,13 @@ export class WorkflowService {
     const carryNote = regionCarryOver?.available && regionCarryOver.lost > 0
       ? `Region carry-over before export: ${regionCarryOver.lost} referenced region(s) missing from the predicted CAD export${renameCandidates ? ` (${renameCandidates} rename candidate(s) — review before applying)` : ''}; check app__study_region_references after the export.`
       : undefined;
-    const preflight = await this.previewPreflight(store, study, built.caseState);
-    const solve = built.tasks.find(t => t.kind === 'solve');
-    const attached = study.mesh ? await this.elementCount(store, study.mesh) : undefined;
-    const runtimeEstimate = estimateRunTime(project.studies.flatMap(s => s.runs), machineKey(), built.caseState, attached, typeof solve?.args.threads === 'number' ? solve.args.threads : 1);
+    const advice = await planAdvice(store.root, project.studies.flatMap(s => s.runs), study, built.caseState, built.tasks.find(t => t.kind === 'solve')?.args.threads, plan.reuseMesh);
     const previewId = randomUUID();
     const studyRevision = studyInputFingerprint(study);
-    const summary = [...preflightLines(preflight), `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, runTimeLine(runtimeEstimate) + (plan.reuseMesh ? '' : ' Sized on the mesh attached now; the plan builds a new one.'), 'One solve and one preparation task may overlap within the CPU budget.'];
+    const summary = [...advice.before, `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, advice.after, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, runtimeEstimate, ...(preflight ? { preflight } : {}), ...(regionCarryOver ? { regionCarryOver } : {}) };
+    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, runtimeEstimate: advice.runtimeEstimate, ...(advice.preflight ? { preflight: advice.preflight } : {}), ...(regionCarryOver ? { regionCarryOver } : {}) };
   }
   /**
    * Continue a stopped or finished run from its restart files (roadmap item:
@@ -2960,7 +2948,7 @@ export class WorkflowService {
     if (!terminal.length && !attachments.length && !adaptedAttachments.length && !generations.length) return;
     const sizes = new Map<string, number>();
     for (const task of terminal) {
-      const count = typeof task.args.mesh === 'string' ? await this.elementCount(store, { kind: 'project', path: task.args.mesh, revision: '' }) : undefined;
+      const count = typeof task.args.mesh === 'string' ? await elementCount(store.root, { kind: 'project', path: task.args.mesh, revision: '' }) : undefined;
       if (count) sizes.set(task.id, count);
     }
     await store.update(p => {
@@ -3027,15 +3015,6 @@ export class WorkflowService {
       }
     });
   }
-  /** Element count of a project mesh, from the MDPA text. */
-  private async elementCount(store: ProjectStore, mesh: Study['mesh']): Promise<number | undefined> {
-    try {
-      const file = resolveReference(store.root, mesh!);
-      if (path.extname(file).toLowerCase() !== '.mdpa') return undefined;
-      return (await mdpaCountsStreaming(file))?.elements;
-    } catch { return undefined; }
-  }
-
   /** The effective material library folders: the injected setting when the
    *  host wired one, else mesh's own default — the same folders the mesh
    *  sidebar scans through the shim. */
@@ -3612,13 +3591,7 @@ export class WorkflowService {
     const fields = clear ? undefined : parsePrediction(args.prediction);
     const updated = await this.change(p => {
       const current = this.study(p, studyId);
-      if (author === 'assistant' && current.prediction?.author === 'user') {
-        throw new Error('This study carries the user\'s own prediction; the assistant cannot change or remove it.');
-      }
-      if (fields) {
-        const written = current.runs.some(r => r.state === 'succeeded');
-        current.prediction = { ...fields, author, writtenAt: Date.now(), writtenAfterResult: written };
-      } else delete current.prediction;
+      writePrediction(current, fields, author);
       return current;
     });
     return { studyId: updated.id, prediction: updated.prediction ?? null };

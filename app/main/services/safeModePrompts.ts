@@ -1,10 +1,10 @@
 /** The two startup dialogs of safe mode (the record itself is safeModeCore.ts). */
 import { app, dialog } from "electron";
 import { t } from "../../shared/i18n";
-import { beginStart, markStarted, FAILED_STARTS_BEFORE_OFFER, SAFE_MODE_FLAG } from "./safeModeCore";
+import { beginStart, markStarted, FAILED_STARTS_BEFORE_OFFER, SAFE_MODE_FLAG, type StartRecordIo } from "./safeModeCore";
 
 /** Returns true when the app is relaunching into safe mode and must stop starting. */
-export function announceSafeMode(safeMode: boolean, startRecord: string): boolean {
+export function announceSafeMode(safeMode: boolean, startRecord: StartRecordIo): boolean {
   if (process.env.KKSS_E2E) return false;
   if (safeMode) {
     dialog.showMessageBoxSync({
