@@ -210,6 +210,10 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 | --- | --- |
 | ![CAD mode](/screenshots/cad-viewer.png) | ![Mesh mode](/screenshots/mesh-viewer.png) |
 
+## How likely is a limit to be exceeded
+
+Ask the assistant for an uncertainty study with limits: `app__run_uncertainty_sensitivity` takes the sampled outputs, a `limits` list (output, value, above or below) and optional `percentiles`. It reports the fraction of successful samples over each limit with an exact (Clopper-Pearson) interval. No exceedance in 50 runs is reported as "below about 6%, at 95% confidence", never as zero risk, with the number of further runs a rare limit needs. Failed samples are listed apart and are not counted.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

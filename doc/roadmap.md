@@ -144,7 +144,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it) | M | Pre-solve checklist |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
-|  | [How likely is a limit to be exceeded](#how-likely-is-a-limit-to-be-exceeded) | S–M | — |
+|  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
 |  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [See what has been verified, and how far](#see-what-has-been-verified-and-how-far) | M | — |
@@ -405,7 +405,7 @@ Show geometry, mesh, case, runs, reports and derived studies as a graph, and mar
 
 ### Ideas from the SALOME review {#salome-proposals}
 
-The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work. From the second pass, start with the chance of exceeding a limit.
+The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work.
 
 ### Where to put sensors
 
@@ -479,13 +479,13 @@ Record element counts, worst quality and meshing time for a fixed set of models,
 - **Failure case.** Timings from different machines are never compared. A model that no longer meshes is a failure, not a missing row.
 - **Assistant parity.** None: this is a maintainer and CI check.
 
-### How likely is a limit to be exceeded
+### Show the chance of exceeding a limit in the study report
 
-Answer “how often would this part go over its limit?” when loads, sizes or materials vary. The uncertainty tool already draws the samples and reports the mean, spread and sensitivities, and the design-limit tool checks single histories. Neither gives percentiles or the chance of crossing a limit. SALOME links to OpenTURNS for this kind of question, and ADAO estimates quantiles directly. Effort: **S–M**, as an addition to `app__run_uncertainty_sensitivity`.
+`app__run_uncertainty_sensitivity` already takes limits and percentiles and reports an exact interval for each, listing failed runs apart. What is left is that the study report and Home know nothing about an uncertainty study. Effort: **M**, once a study can keep one.
 
-- **First test.** For an output that follows a normal distribution, a limit two standard deviations above the mean is exceeded in 2.3% of cases, and the reported interval contains that value.
-- **Failure case.** Fifty runs with no exceedance do not mean zero risk: the report says “below about 6%, at 95% confidence”. When the limit is too rare for the number of runs, it says how many more are needed. Failed runs are listed separately, because they may be the critical ones.
-- **Assistant parity.** The existing tool gains optional limits and percentiles per output. The study report shows the same numbers.
+- **First test.** Run a sweep, record it as an uncertainty study with a limit, and see the same percentage and interval in the exported report.
+- **Failure case.** A report made before the study was recorded, or from a sweep whose inputs have changed since, shows no number at all.
+- **Assistant parity.** The existing tool supplies the numbers; recording a study needs the usual approval.
 
 ### Check that a case is ready for a long study
 
@@ -726,7 +726,7 @@ A second pass on the same day read the parts the first one skimmed: the full ope
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Chance of exceeding a limit, readiness check before a long study, correcting a transient run, undoing an assistant turn |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Readiness check before a long study, correcting a transient run, undoing an assistant turn |
 | CAD-Preview roadmap | Swept stacks of solids, chart of feature sizes, matching an existing mesh, fitted block models |
 | Mesh roadmap | Round surfaces when refining, mid-side nodes on the real surface, line-over-time map, sewing open borders |
 
