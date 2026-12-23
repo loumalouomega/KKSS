@@ -618,6 +618,9 @@ document.getElementById("study-parameters")!.addEventListener("click", () => {
 document.getElementById("study-double-loads")!.addEventListener("click", () => {
   if (selectedStudy) workflowCall("queue_doubled_loads_preview", { studyId: selectedStudy.id });
 });
+document.getElementById("study-check-run")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
 document.getElementById("study-check-doubled")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_doubled_loads_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });

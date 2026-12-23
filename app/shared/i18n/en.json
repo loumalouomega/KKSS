@@ -1765,5 +1765,6 @@
   "The saved layout could not be read, so the default one was applied.": "The saved layout could not be read, so the default one was applied.",
   "Layout saved.": "Layout saved.",
   "Check by doubling loads": "Check by doubling loads",
-  "Check doubled result": "Check doubled result"
+  "Check doubled result": "Check doubled result",
+  "Check this run": "Check this run"
 }

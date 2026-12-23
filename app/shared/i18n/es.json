@@ -1765,5 +1765,6 @@
   "The saved layout could not be read, so the default one was applied.": "No se pudo leer la disposición guardada, así que se aplicó la predeterminada.",
   "Layout saved.": "Disposición guardada.",
   "Check by doubling loads": "Comprobar duplicando cargas",
-  "Check doubled result": "Comprobar el resultado duplicado"
+  "Check doubled result": "Comprobar el resultado duplicado",
+  "Check this run": "Comprobar este cálculo"
 }

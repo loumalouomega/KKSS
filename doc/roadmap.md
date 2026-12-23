@@ -258,13 +258,11 @@ The six proposals below are KKSS’s own. They come from [reading the three code
 
 ### Run the analysis checks on a finished run
 
-KKSS registers 82 analysis tools for the assistant, from reaction balances to error budgets. They work on numbers supplied in the call, and Home has no control for any of them. Fill them from a finished run instead, and give Home one **Check this run** button that lists what passed, what failed and what could not be checked. Effort: **L**; the first step is **M**.
+Home’s **Check this run** compares the applied load with the reactions of a static structural run. KKSS registers many more analysis tools, which still work on numbers typed into the call. Add the next two: heat in against heat out (`app__run_thermal_budget`) and the change between meshes (`app__run_refinement_study`). Effort: **M**.
 
-Start with three: applied load against reactions (`app__run_load_resultants`), heat in against heat out (`app__run_thermal_budget`) and the change between meshes (`app__run_refinement_study`). Conservation limits on saved quantities already work and stay as they are.
-
-- **First test.** Run **Check this run** on the [structural cantilever](./guide/tutorial-structural.md). The reactions balance the applied load, and the numbers equal those from the same tool called with typed inputs. Delete the reaction output and the check reads **could not be checked**, naming the missing field.
-- **Failure case.** An input that the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
-- **Assistant parity.** The tools accept a run ID as an alternative to typed numbers, so the assistant and the button use the same path.
+- **First test.** On a solved [structural cantilever](./guide/tutorial-structural.md) the reactions balance the pressure load with real Kratos output (only made-up numbers have been tried). The thermal tutorial balances its heat flows.
+- **Failure case.** An input the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
+- **Assistant parity.** `app__run_check` exists; extend it.
 
 ### More checks without a known answer
 
