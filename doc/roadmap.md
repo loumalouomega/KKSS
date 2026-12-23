@@ -324,6 +324,82 @@ Show geometry, mesh, case, runs, reports and derived studies as a graph, and mar
 - **Failure case.** A link KKSS cannot verify, such as a moved file, shows as unknown and not as up to date. Large projects open on the selected study, not on everything.
 - **Assistant parity.** A read-only tool returns the same graph as data; the study tools keep owning every change.
 
+### Ideas from the SALOME review {#salome-proposals}
+
+The nine proposals below come from the [SALOME review](#salome-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work.
+
+### Where to put sensors
+
+Suggest the few measurement points that say the most about a structure or a flow, from runs that already exist. Test engineers choose these by experience today. SALOME’s ADAO picks them one at a time, each where the fields it has seen are still worst described (`MeasurementsOptimalPositioningTask`), and lets the user rule out places a sensor cannot go. Effort: **M**.
+
+- **First test.** Take a finished sweep of a plate whose results combine two known shapes. Two sensors are enough, and the reported remaining error is zero to rounding.
+- **Failure case.** Too few runs, or runs on different meshes, are refused with the reason. The answer covers only the conditions in those runs, and the report lists them.
+- **Assistant parity.** A read-only tool takes the runs, the field, the number of sensors and the excluded regions, and returns node IDs, positions and the error after each sensor.
+
+### Rebuild a full field from a few sensors
+
+Estimate the whole temperature or displacement field from the readings of a few sensors, using earlier runs as the pattern. This follows ADAO’s `InterpolationByReducedModelTask`. The ROM case types already build a similar basis from sampled runs, so reuse it where one exists. Effort: **M**, after [Where to put sensors](#where-to-put-sensors).
+
+- **First test.** Leave one run out of a sweep, read its values at the chosen sensors only, rebuild the field and compare it with the real one.
+- **Failure case.** A reading outside the range of the earlier runs is flagged, and the field is labelled an estimate wherever it is shown. Fewer sensors than patterns is refused.
+- **Assistant parity.** One tool that previews the error at the sensors, then writes a new field file. It never replaces a solver result.
+
+### Calibrate case parameters against measurements
+
+Find the material or boundary values that make the simulation match a test. `app__run_calibration_validation` fits a straight-line model to numbers the user supplies, and **Goal seek** moves one value towards one target. This adds the missing loop: several bounded values, a measured curve, and a real Kratos run for each guess. ADAO’s `ParameterCalibrationTask` shows the range of methods. Effort: **L**, on the existing queue, goal seek and sensor alignment.
+
+- **First test.** Generate a cantilever deflection with a known stiffness, start from a value 30% off, and recover it within 1% in at most ten runs.
+- **Failure case.** Values that cannot be told apart, such as stiffness and thickness from a single deflection, are reported as such and not given as one confident answer. A failed run stops the loop, and the best result so far is kept.
+- **Assistant parity.** The assistant proposes values, bounds and a run limit. The user approves the plan once, as for a sweep, and part of the measurements is always held back to check the result.
+
+### Score the assistant’s CAD models
+
+Measure how well the assistant builds geometry, so that a change of prompt, tool or model can be judged. salome-agent scores itself on [CADSmith](https://github.com/jabarkle/CADSmith), a public set of 95 written part descriptions with reference shapes, using exact volume and the largest distance between surfaces (a match is 0.2 mm or less). Effort: **M**.
+
+- **First test.** Run ten descriptions through the headless assistant and score them with CAD’s existing volume and deviation tools. A reference shape scored against itself is a perfect match, and one scaled by 1% is not.
+- **Failure case.** salome-agent’s notes list references that are wrong or ambiguous; keep those apart from real misses. An unfinished model counts as a miss. Check the dataset’s licence before copying any of it into this repository.
+- **Assistant parity.** None: this is a maintainer script. Results record the provider, model and tool versions, and running it costs the user’s own tokens, so it stays opt-in.
+
+### Turn a drawing into a checked specification first
+
+When a message includes a drawing or photo, have the assistant write down what it read before it builds anything: shapes, dimensions, units and open questions. salome-agent works this way, marks every estimated number with `~`, and lets numbers in the text win over numbers read from the picture. Chat already accepts images and PDFs, so this adds the step between reading and building. Effort: **M**.
+
+- **First test.** A dimensioned bracket drawing with one missing dimension: the specification lists every given value, marks the missing one as an estimate, and nothing is built until the user accepts or corrects it.
+- **Failure case.** If the image and the text disagree, show both values. If the drawing cannot be read, ask, and do not invent a part. A provider without image support says so before the step starts.
+- **Assistant parity.** This is an assistant feature. The accepted specification is saved with the study, so later edits and reviews can refer to it.
+
+### Bring a SALOME study into KKSS
+
+Open a mesh and geometry exported from SALOME as one study, with its groups ready for supports, loads and materials. KratosSalomePlugin turned SALOME groups into Kratos input files, but the revision read dates from 2021. MED meshes already open here; XAO geometry does not yet. Effort: **M**, after CAD’s “Open and export XAO”.
+
+- **First test.** Export a cantilever from SALOME as MED and XAO. The wizard lists the groups from both, matches them by name, and solves the case with the same peak displacement as the shipped cantilever.
+- **Failure case.** A group present in only one of the files, or with a different area in each, is listed for review. SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
+- **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups. Extend [Coming from Salome](./guide/from-salome.md) in the same change.
+
+### Cracked-component study
+
+Guide the user from a defect size to a yes-or-no answer: insert the crack, solve, read the stress intensity along its front and compare it with the material’s toughness. SALOME offers this for plates, pipes and bends through `blocFissure`. Effort: **M**, after Mesh’s “Insert a crack into an existing mesh” and “Stress intensity along a crack front”.
+
+- **First test.** A small circular crack in a large block under tension, compared with K = 2σ√(a/π) on three meshes.
+- **Failure case.** With no toughness value the study reports the stress intensity and gives no verdict. Results with visible plasticity are marked outside the method’s range.
+- **Assistant parity.** The existing `app__run_fracture_benchmark` keeps checking supplied values. The new steps go through the study and queue tools with the usual approval.
+
+### Pipe-tee study with hexahedra
+
+Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD’s “Pipe tee with chamfer or fillet” and its later split into blocks, checked by “Hex-readiness check”.
+
+- **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
+- **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
+- **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
+
+### Track how meshes change when an engine is updated
+
+Record element counts, worst quality and meshing time for a fixed set of models, and show what moved after a Gmsh, MMG or meshio++ update. SMESH’s `Verima` keeps such a database across versions. The [tutorial re-verification](#automated-tutorial-re-verification-on-submodule-updates) item covers solved results; this catches a change in the mesh before any solve. Effort: **S–M**.
+
+- **First test.** Two runs with the same engines give an empty report. Changing one size setting on purpose names the model and the numbers that moved.
+- **Failure case.** Timings from different machines are never compared. A model that no longer meshes is a failure, not a missing row.
+- **Assistant parity.** None: this is a maintainer and CI check.
+
 ## Simulation priorities
 
 For current solver coverage, see the [problemtype chooser](./guide/choosing-a-problemtype.md) and [verification results](./guide/verification.md). Each path below starts with a small reference case that can expose a wrong result even when Kratos exits successfully.
@@ -379,6 +455,10 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** Building models use I and U sections that the frame tools cannot describe yet.
 - **CAD “Frames and trusses with three or more members at a joint” + Mesh “Hinged member ends” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** A braced frame needs the first and pinned connections need the second. A rigid-jointed frame whose joints have at most two members can start without either.
 - **Mesh “Linear buckling analysis” → Euler buckling benchmark.** `app__run_buckling_path` only reviews buckling data it is given; nothing here can compute a load factor until Mesh offers the solver type.
+- **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
+- **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
+- **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
+- **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
@@ -465,3 +545,19 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 The second pass also set aside cutting plans for sheet and bar stock, solar heat loads, and material cost in the parts list, as outside the current scope.
 
 Considered and not adopted: CAM and robot simulation (manufacturing execution), running CalculiX or Elmer (Kratos stays the solver; only their results are read), magnetics, re-running FreeCAD’s feature history (needs FreeCAD itself), photorealistic rendering, and running Python macros inside the app. Full assembly authoring is not decided here: CAD-Preview’s roadmap already records it as an open scope decision, and FreeCAD’s thirteen joint types were added there as evidence.
+
+### SALOME review — 2026-12-23 {#salome-review}
+
+Source review of the public [SALOME](https://github.com/SalomePlatform) modules and plugins, [KratosSalomePlugin](https://github.com/KratosMultiphysics/KratosSalomePlugin) and salome-agent, against KKSS 4.1.0, CAD-Preview 4.9.0 and VSCode-MDPA-Preview 6.10.0. Only ideas, file formats and reference values transfer: SALOME is LGPL-2.1-or-later. This was source and documentation reading, plus keyword searches of the three applications. SALOME, Kratos and OCCT were not run, and no probe was run.
+
+Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b5e`, MEDCoupling `96f14e8`, PARAVIS `c803a74`, ADAO `696fedd`, YACS `08359dd`, EFICAS `3fef964`, JOBMANAGER `7c53ece`, KratosSalomePlugin `dce3119` (2021) and salome-agent `2a93989`. The HYDRO, FIELDS, PERSALYS, HOMARD plugin, generic solver and CGNS plugin repositories did not answer publicly and were not read.
+
+| Where the findings live | Items |
+| --- | --- |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, cracked components, pipe-tee study, mesh changes across engine updates |
+| [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
+| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Crack insertion, stress intensity, interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, Kratos defaults check, hexahedral refinement, particles with structures |
+
+Already shipped, so not proposed: space-filling sweeps, goal seek, study replay, adaptive loops with a stopping rule, conservative field transfer, filling a volume with particles, complex-result animation, conforming meshes across touching solids, batch schedulers, and the Mok fluid–structure benchmark, which is a KratosSalomePlugin example and already a [tutorial](./guide/tutorial-fsi.md).
+
+Considered and not adopted: a node-graph editor for whole studies (YACS; the queue and Mesh’s Flowgraph cover the need), a separate job manager (JOBMANAGER), exchanging trained models as PMML (there is no format-neutral trained model here to exchange), Code_Aster and other SALOME solvers (Kratos stays the solver), and recognising shapes from photographs without the user confirming the result.
