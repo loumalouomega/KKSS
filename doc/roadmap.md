@@ -173,7 +173,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Undo an assistant turn](#undo-an-assistant-turn) | M | — |
 |  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
-| **Exchange and share** | [Find an example by physics, element, load or material](#find-an-example-by-physics-element-load-or-material) | S | — |
 |  | [Shareable packs of problemtypes, materials, sections and macros](#shareable-packs-of-problemtypes-materials-sections-and-macros) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
@@ -315,7 +314,7 @@ A plan preview estimates disk use but not time. Estimate the run time from finis
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks and the example search: they need no upstream work.
+The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
 
 ### Bring a FreeCAD project into a study
 
@@ -347,14 +346,6 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
   - A clamped square plate under uniform pressure: 0.001265 qa⁴/D at the centre.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
-
-### Find an example by physics, element, load or material
-
-The tutorial picker searches by title and physics family. Let engineers ask for “transient, shell, pressure load” instead. FreeCAD attaches this kind of description to every one of its analysis examples. Effort: **S**.
-
-- **First test.** Generate the tags from each tutorial’s case files, filter for shell elements with a pressure load, and get only cases that contain both.
-- **Failure case.** If nothing matches, say so and name the filter that removed the last match. A tag that disagrees with the case files fails the documentation tests.
-- **Assistant parity.** The existing tutorial-listing tool gains the same filters.
 
 ### Shareable packs of problemtypes, materials, sections and macros
 
@@ -703,7 +694,7 @@ Source review of [FreeCAD](https://github.com/FreeCAD/FreeCAD) at `85822bc` and 
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, example search, shareable packs, stepped-shaft check, licence summary, IFC building frames |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, shareable packs, stepped-shaft check, licence summary, IFC building frames |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | FreeCAD documents and FEM set-ups, ISO 286 fits, balloons and parts lists, broken views, weld and surface-finish symbols, missing-constraint check, steel sections, variable import, path patterns, FreeCAD parts library, author and licence per Part, history-derived references, IFC, blend curves |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Linear buckling, bearing/gear/belt loads, rotated supports, load direction from geometry, switching conditions off, FreeCAD material cards, reinforcement demand, stress triaxiality, electrostatics |
 

@@ -233,6 +233,10 @@ For other cases, compare the recorded quantities in `verification.json` with you
 
 If a transfer fails, KKSS reports the case and failing file and discards the staged files. Retry when connected. The app checks sizes and SHA-256 digests against the version shipped with KKSS.
 
+### Find a tutorial by what is in it
+
+Each tutorial row in the picker lists its tags, read from the case files: physics, analysis type (static, transient, stationary, eigenvalue, harmonic), element shape, loads and boundary conditions, and material. Type terms separated by commas, such as `static, pressure load`; a case must contain all of them. When nothing matches, the picker names the term that removed the last case. Cases without case files (the upstream Kratos examples) are tagged only by family.
+
 ## About & updates
 
 The **Help** menu holds, besides About and What's New below: **Manual** (`F1`; this documentation, built into the app and readable offline in its own window — links that leave it open in your browser), **Help for This Screen** (`Shift+F1`), **License…** (the AGPL-3.0-or-later text KKSS ships under), **KKSS Documentation** (the same site online), and links to the two embedded engines' repositories, CAD-Preview and VSCode-MDPA-Preview.

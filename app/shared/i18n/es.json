@@ -1741,5 +1741,7 @@
   "What Can a Folder Run…": "Qué puede ejecutar una carpeta…",
   "Choose a folder to review": "Elige una carpeta para revisar",
   "This folder holds {0} file(s) that can run code.": "Esta carpeta contiene {0} fichero(s) que pueden ejecutar código.",
-  "Nothing in this folder runs code.": "Nada en esta carpeta ejecuta código."
+  "Nothing in this folder runs code.": "Nada en esta carpeta ejecuta código.",
+  "Nothing matches. No case is left after “{0}”.": "No hay coincidencias. Tras «{0}» no queda ningún caso.",
+  "e.g. transient, shell, pressure load": "p. ej. transient, shell, pressure load"
 }

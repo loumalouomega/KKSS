@@ -84,3 +84,5 @@ body {
   color: var(--vscode-disabledForeground);
   cursor: default;
 }
+
+.picker-empty { margin: 0; padding: var(--ui-s-2); }

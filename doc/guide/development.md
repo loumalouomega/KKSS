@@ -572,6 +572,8 @@ The second narrowly supported `createWebviewPanel` route is script-enabled **`kr
 
 Seven plotting tools have explicit policies: `mesh__plot_dataset` is write-classified because CSV/provenance export is optional, and `mesh__plot_preset` (mesh 5.10.0) is write for the same reason — it is read-shaped until given `evaluate`/`threshold`/`differences`, and it carries no `toolPaths.ts` scope row because its opaque `params` can hold a table path the heuristic cannot account for. Table inspection, run discovery/binding, time cursors and run targets are read-only. The system prompt describes physical/ownership limits.
 
+**Tutorial tags.** `node tools/tutorials/tags.mjs` regenerates `app/main/services/tutorialTags.json` from each case's `mesh.kratoscase.json` and mesh; `test/tutorialTags.test.ts` fails when they disagree.
+
 **Publication integrity.** `npm run docs:build` first runs `tools/checkExamples.mjs`, which fails when a case in `doc/public/examples/manifest.json` loses a file, a tutorial zip differs from its folder, an upstream `README.md` changes, an attribution file is missing or a `/examples/` link is broken. After an intended change, run `node tools/checkExamples.mjs --write` and review the manifest diff (`publish.mjs` does this itself). It says nothing about solver results.
 
 `publish.mjs` freezes the independently verified generated cases (re-running `verify.py`, hashing every published file, recording the submodule revisions) and rebuilds the per-case and combined archives; it never publishes solver logs or runtime receipts. `writeDocs.mjs` regenerates the tutorial pages and the landing table from those verification records. Linux acceptance does not imply Windows/macOS GUI verification.

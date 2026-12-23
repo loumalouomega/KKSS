@@ -1,0 +1,242 @@
+{
+  "adaptive-l": [
+    "3d",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "static",
+    "structural",
+    "surface load",
+    "tetrahedron"
+  ],
+  "buoyancy-cavity": [
+    "2d",
+    "buoyancy",
+    "fluid",
+    "newtonian fluid",
+    "no-slip wall",
+    "prescribed temperature",
+    "pressure datum",
+    "thermal",
+    "transient",
+    "triangle"
+  ],
+  "conjugate-channel": [
+    "3d",
+    "coupled",
+    "coupling interface",
+    "fluid",
+    "inlet velocity",
+    "newtonian fluid",
+    "outlet pressure",
+    "prescribed temperature",
+    "slip wall",
+    "tetrahedron",
+    "thermal",
+    "thermal conductivity",
+    "transient"
+  ],
+  "cosim": [
+    "3d",
+    "coupled",
+    "coupling interface",
+    "fluid",
+    "inlet velocity",
+    "linear elastic",
+    "newtonian fluid",
+    "outlet pressure",
+    "slip wall",
+    "structural",
+    "tetrahedron",
+    "transient"
+  ],
+  "eigen": [
+    "3d",
+    "eigenvalue",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "structural",
+    "tetrahedron"
+  ],
+  "eigen-coarse": [
+    "3d",
+    "eigenvalue",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "structural",
+    "tetrahedron"
+  ],
+  "eigen-fine": [
+    "3d",
+    "eigenvalue",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "structural",
+    "tetrahedron"
+  ],
+  "eigen-free-free": [
+    "3d",
+    "eigenvalue",
+    "linear",
+    "linear elastic",
+    "structural",
+    "tetrahedron"
+  ],
+  "fluid": [
+    "2d",
+    "fluid",
+    "inlet velocity",
+    "newtonian fluid",
+    "no-slip wall",
+    "outlet pressure",
+    "slip wall",
+    "transient",
+    "triangle"
+  ],
+  "fsi": [
+    "2d",
+    "coupled",
+    "coupling interface",
+    "fluid",
+    "inlet velocity",
+    "linear elastic",
+    "newtonian fluid",
+    "no-slip wall",
+    "outlet pressure",
+    "slip wall",
+    "structural",
+    "transient",
+    "triangle"
+  ],
+  "plate-hole": [
+    "2d",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "pressure load",
+    "static",
+    "structural",
+    "triangle"
+  ],
+  "potential-flow": [
+    "2d",
+    "far field",
+    "potential flow",
+    "stationary",
+    "triangle"
+  ],
+  "rans": [
+    "2d",
+    "fluid",
+    "inlet velocity",
+    "newtonian fluid",
+    "outlet pressure",
+    "slip wall",
+    "transient",
+    "triangle",
+    "turbulence",
+    "turbulent fluid",
+    "turbulent wall function"
+  ],
+  "shake-table": [
+    "3d",
+    "base excitation",
+    "harmonic",
+    "linear",
+    "linear elastic",
+    "prescribed displacement",
+    "structural",
+    "tetrahedron"
+  ],
+  "shallow-water": [
+    "2d",
+    "initial water level",
+    "manning friction",
+    "shallow water",
+    "slip wall",
+    "topography",
+    "transient",
+    "triangle"
+  ],
+  "structural": [
+    "3d",
+    "linear elastic",
+    "nonlinear",
+    "prescribed displacement",
+    "pressure load",
+    "static",
+    "structural",
+    "tetrahedron"
+  ],
+  "thermal": [
+    "3d",
+    "prescribed temperature",
+    "stationary",
+    "tetrahedron",
+    "thermal",
+    "thermal conductivity"
+  ],
+  "thermal-convective": [
+    "3d",
+    "convection to ambient",
+    "linear",
+    "prescribed temperature",
+    "stationary",
+    "tetrahedron",
+    "thermal",
+    "thermal conductivity"
+  ],
+  "thermal-generation": [
+    "3d",
+    "heat flux",
+    "linear",
+    "prescribed temperature",
+    "stationary",
+    "tetrahedron",
+    "thermal",
+    "thermal conductivity"
+  ],
+  "thermal-stress-bimetal": [
+    "3d",
+    "linear",
+    "prescribed displacement",
+    "prescribed temperature",
+    "static",
+    "structural",
+    "tetrahedron",
+    "thermal expansion"
+  ],
+  "thermal-stress-clamped": [
+    "3d",
+    "linear",
+    "prescribed displacement",
+    "prescribed temperature",
+    "static",
+    "structural",
+    "tetrahedron",
+    "thermal expansion"
+  ],
+  "thermal-stress-free": [
+    "3d",
+    "linear",
+    "prescribed displacement",
+    "prescribed temperature",
+    "static",
+    "structural",
+    "tetrahedron",
+    "thermal expansion"
+  ],
+  "two-fluids": [
+    "2d",
+    "fluid",
+    "free surface",
+    "no-slip wall",
+    "outlet pressure",
+    "transient",
+    "triangle",
+    "two phases"
+  ]
+}

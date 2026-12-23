@@ -6,6 +6,8 @@ import { showOpenDialog } from "./dialogs";
 import { toast } from "./notifications";
 import { projectRoot } from "./projectRoot";
 import { showQuickPick } from "./quickPick";
+import { filterByTerms } from "../../shared/termFilter";
+import { tutorialTags } from "./tutorialTags";
 import { compareCantilever, downloadTutorial, tutorials, type Tutorial } from "./tutorialDownload";
 
 const size = (bytes: number) => Math.ceil(bytes / 1024) + " KiB";
@@ -40,10 +42,10 @@ export async function browseTutorials(open: (file: string) => Promise<unknown>) 
     const choice = await showQuickPick(
       tutorials.map((item) => ({
         label: item.title,
-        description: [item.family, size(item.bytes)].join(" · "),
+        description: [item.family, size(item.bytes), ...tutorialTags(item.id)].join(" · "),
         item,
       })),
-      { title: t("Download a tutorial…"), filterable: true },
+      { title: t("Download a tutorial…"), filterable: true, termFilter: true, filterPlaceholder: t("e.g. transient, shell, pressure load") },
     );
     if (!choice) return;
     const result = await fetchCase(choice.item);
@@ -114,9 +116,15 @@ export async function checkCantilever() {
 export const tutorialTools: AppTool[] = [
   {
     name: "app__tutorial_list",
-    description: "List the local catalog of downloadable KKSS tutorials, without network access.",
-    inputSchema: { type: "object", properties: {}, additionalProperties: false },
-    invoke: async () => tutorials,
+    description:
+      "List the local catalog of downloadable KKSS tutorials with their tags, without network access. filter takes comma-separated terms (physics, analysis, element, load or material, e.g. 'transient, shell, pressure load') that must all match; when nothing matches it names the term that removed the last one. Cases without case files carry only their family.",
+    inputSchema: { type: "object", properties: { filter: { type: "string" } }, additionalProperties: false },
+    invoke: async ({ filter }) => {
+      const rows = tutorials.map((item) => ({ ...item, tags: tutorialTags(item.id) }));
+      if (typeof filter !== "string" || !filter.trim()) return rows;
+      const result = filterByTerms(rows, filter, (r) => `${r.title} ${r.family} ${r.tags.join(" · ")}`);
+      return result.items.length ? result.items : { matches: [], nothingLeftAfter: result.emptiedBy };
+    },
   },
   {
     name: "app__tutorial_fetch",
