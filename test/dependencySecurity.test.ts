@@ -17,6 +17,8 @@ describe("dependency security version floors", () => {
     ["fast-uri", ">=3.1.8"],
     // Outside the published affected range; upstream has not confirmed a fix.
     ["http-cache-semantics", ">=4.3.0"],
+    // GHSA-fchq-xxfc-3c5m: AWS Lambda adapters Host header path confusion (<4.13.26).
+    ["hono", ">=4.13.26"],
     // GHSA-rwwr-mcmf-whxp: uncontrolled recursion in binary plist parser (<5.0.1).
     ["plist", ">=5.0.1"],
     // GHSA-rfgr-cjwv-66j6: ReDoS in range parsing (7.0.0 - 7.8.5). Keep older majors if present.
