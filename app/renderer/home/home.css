@@ -392,3 +392,8 @@ body {
 #unit-converter .unit-row label { display: flex; flex-direction: column; flex: 1 1 110px; min-width: 0; }
 #unit-converter .unit-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
 #unit-converter output { font-family: var(--vscode-editor-font-family, monospace); overflow-wrap: anywhere; }
+
+/* Plain-text reports set one line per item. */
+#run-review {
+  white-space: pre-wrap;
+}

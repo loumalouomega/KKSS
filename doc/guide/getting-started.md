@@ -232,7 +232,7 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 ## Study map
 
-`app__study_map` tells the assistant what depends on what in a study (geometry, mesh, case, runs and copies) and what is out of date, with the reason. Anything built on a file that cannot be read is **unknown**, never current.
+**Check and share ▸ What is out of date?** on Home (or `app__study_map`) shows what depends on what in a study (geometry, mesh, case, runs and copies) and what is out of date, with the reason. Anything built on a file that cannot be read is **unknown**, never current.
 
 ## Stepped-shaft check
 
@@ -248,7 +248,7 @@ Ask the assistant how far you are: `app__tutorial_progress` marks each step of t
 
 ## Check by turning the model
 
-`app__study_turned_copy` (ask the assistant) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and `app__run_turned_check` compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness.
+**Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness.
 
 ## When a reply repeats itself
 
@@ -256,7 +256,7 @@ If a reply starts saying the same text over and over, KKSS cuts it off and asks 
 
 ## A package a colleague can check
 
-Ask the assistant for `app__run_verification_bundle`: one zip with each run’s report, the exact geometry, mesh and result files, and a SHA-256 for each. It refuses, naming the file, if any has changed since the run. Local paths are replaced in the reports. The checksums show the files belong together, not that the result is right.
+**Check and share ▸ Package for a colleague** (or `app__run_verification_bundle`) makes one zip with each run’s report, the exact geometry, mesh and result files, and a SHA-256 for each. It refuses, naming the file, if any has changed since the run. Local paths are replaced in the reports. The checksums show the files belong together, not that the result is right.
 
 ## Unit converter
 

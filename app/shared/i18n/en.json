@@ -1766,5 +1766,15 @@
   "Layout saved.": "Layout saved.",
   "Check by doubling loads": "Check by doubling loads",
   "Check doubled result": "Check doubled result",
-  "Check this run": "Check this run"
+  "Check this run": "Check this run",
+  "Make a turned copy": "Make a turned copy",
+  "Check turned result": "Check turned result",
+  "What is out of date?": "What is out of date?",
+  "Package for a colleague": "Package for a colleague",
+  "Create a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too? The original is unchanged.": "Create a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too? The original is unchanged.",
+  "Save the .zip as (full path):": "Save the .zip as (full path):",
+  "up to date": "up to date",
+  "out of date": "out of date",
+  "cannot tell": "cannot tell",
+  "Check and share": "Check and share"
 }

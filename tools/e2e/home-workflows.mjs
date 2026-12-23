@@ -120,7 +120,7 @@ await scenario('home-workflows', async c => {
   fs.writeFileSync(regionMesh, 'Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart Inflow\nEnd SubModelPart\n');
   fs.writeFileSync(path.join(c.dir, 'regions.kratoscase.json'), JSON.stringify({ problemtypeId: 'structural', assignments: [{ conditionId: 'c', smpPath: 'Inlet', values: {} }] }));
   await form.waitFor({ state: 'hidden' });
-  await home.locator('.workflow-more summary').click();
+  await home.locator('.workflow-more:not(#study-checks) summary').click();
   await home.locator('#study-attach-mesh:enabled').click();
   await home.locator('#workflow-input-meshPath').fill(regionMesh);
   await form.locator('[type=submit]').click();
@@ -137,13 +137,14 @@ await scenario('home-workflows', async c => {
   await form.waitFor({ state: 'hidden' });
   await home.locator('#study-region-refs:enabled').click();
   await until(async () => /✓ Inflow/.test(await home.locator('#run-review').textContent()), 'rename applied');
+  // The mesh's one region is empty, so these previews arrive as the pre-solve warning.
   const studiesBefore = project().studies.length;
   // Geometry sweep: preview only (nothing is written), two rows, distinct run directories.
   await home.locator('#study-plan-geometry-sweep:enabled').click();
   await home.locator('#workflow-input-variables').fill('{"L": [10, 20], "W": [1, 2]}');
   await home.locator('#workflow-input-combinations').selectOption({ index: 1 });
   await form.locator('[type=submit]').click();
-  await until(async () => /Queue preview/.test(await form.textContent()), 'geometry sweep preview');
+  await until(async () => /Queue preview|pre-solve check found problems/.test(await form.textContent()), 'geometry sweep preview');
   assert.match(await form.textContent(), /paired 2 lists → 2 rows/);
   assert.equal(project().studies.length, studiesBefore, 'the geometry preview wrote no studies');
   await form.locator('[type=button]:not([type=submit]), .workflow-cancel').first().click().catch(() => {});
@@ -161,11 +162,11 @@ await scenario('home-workflows', async c => {
   await home.locator('#workflow-input-stopMode').selectOption({ index: 2 });
   await home.locator('#workflow-input-toleranceValue').fill('0.01');
   await form.locator('[type=submit]').click();
-  await until(async () => /Queue preview/.test(await form.textContent()), 'adaptive preview', 60_000);
+  await until(async () => /Queue preview|pre-solve check found problems/.test(await form.textContent()), 'adaptive preview', 60_000);
   assert.match(await form.textContent(), /Adaptive refinement: up to 2 solve cycle/);
   assert.match(await form.textContent(), /Quantity stop/);
   assert.equal(project().studies.length, studiesBefore, 'the adaptive preview wrote no studies');
-  await form.getByRole('button', { name: 'Persist paused plan', exact: true }).click();
+  await form.getByRole('button', { name: /^(Persist paused plan|Run anyway)$/ }).click();
   await form.getByRole('button', { name: 'Start plan', exact: true }).waitFor();
   assert.equal(project().studies.length, studiesBefore + 1, 'persisting creates the cycle-2 study');
   assert.equal(project().queue.paused, true);

@@ -1,4 +1,5 @@
 import "../localization";
+import { studyMapText, type StudyMapValue } from "./studyMapText";
 import { t, translate } from "../../shared/i18n";
 /**
  * Home screen: the config-driven main menu shown on launch (see homeConfig.ts),
@@ -170,7 +171,7 @@ const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTM
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
-let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | undefined;
+let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
 let selectedRunId: string | undefined;
@@ -623,6 +624,24 @@ document.getElementById("study-check-run")!.addEventListener("click", () => {
 });
 document.getElementById("study-check-doubled")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_doubled_loads_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
+document.getElementById("study-turn")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  confirmAction(t("Make a turned copy"), t("Create a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too? The original is unchanged."),
+    () => workflowCall("study_turned_copy", { studyId: study.id }));
+});
+document.getElementById("study-check-turned")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_turned_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
+document.getElementById("study-map")!.addEventListener("click", () => {
+  if (!selectedStudy || workflowPending) return;
+  workflowCall("study_map", { studyId: selectedStudy.id });
+  workflowAction = "study-map";
+});
+document.getElementById("study-bundle")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Package for a colleague"), [{ name: "outputPath", label: t("Save the .zip as (full path):") }],
+    values => workflowCall("run_verification_bundle", { runs: [{ studyId: study.id, runId }], outputPath: values.outputPath, apply: true }));
 });
 document.getElementById("study-predict")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
@@ -1267,6 +1286,11 @@ api.onMessage((raw) => {
         review.textContent = t("Goal seek suggests {0} = {1}. Review the one-value sweep and confirm to queue it.", {0: request.path, 1: String(decision.x)});
         workflowCall("queue_parameter_sweep_preview", { studyId: request.studyId, reuseMesh: meshReady(request.studyId), mode: "grid", parameters: [{ path: request.path, values: [decision.x] }] });
       } else review.textContent = JSON.stringify(value, null, 2);
+      return;
+    }
+    if (workflowAction === "study-map" && value && typeof value === "object") {
+      workflowAction = undefined;
+      (document.getElementById("run-review") as HTMLElement).textContent = studyMapText(value as StudyMapValue);
       return;
     }
     if (workflowAction === "region-refs" && value && typeof value === "object") {

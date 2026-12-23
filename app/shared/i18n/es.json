@@ -1766,5 +1766,15 @@
   "Layout saved.": "Disposición guardada.",
   "Check by doubling loads": "Comprobar duplicando cargas",
   "Check doubled result": "Comprobar el resultado duplicado",
-  "Check this run": "Comprobar este cálculo"
+  "Check this run": "Comprobar este cálculo",
+  "Make a turned copy": "Crear una copia girada",
+  "Check turned result": "Comprobar el resultado girado",
+  "What is out of date?": "¿Qué está desactualizado?",
+  "Package for a colleague": "Empaquetar para un colega",
+  "Create a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too? The original is unchanged.": "¿Crear un estudio nuevo con una copia de la malla girada 90° alrededor de Z, con las cargas y los apoyos también girados? El original no cambia.",
+  "Save the .zip as (full path):": "Guardar el .zip como (ruta completa):",
+  "up to date": "al día",
+  "out of date": "desactualizado",
+  "cannot tell": "no se puede saber",
+  "Check and share": "Comprobar y compartir"
 }

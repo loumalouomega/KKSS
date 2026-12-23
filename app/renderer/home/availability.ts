@@ -75,6 +75,10 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-review-run"] = study(run());
   out["study-check-run"] = study(!s.hasSelectedRun ? "noRun" : undefined);
   out["study-check-doubled"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-turn"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-check-turned"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-map"] = study(undefined);
+  out["study-bundle"] = study(!s.hasSelectedRun ? "noRun" : undefined);
   out["study-compare-runs"] = study(!s.hasSelectedRun ? "noRun" : s.runCount < 2 ? "needsTwoRuns" : undefined);
   out["study-quantity-runs"] = study(s.monitorCount < 1 ? "noMonitors" : s.runCount < 1 ? "noRun" : undefined);
   out["study-model-form"] = study(s.modelFormCount < 1 ? "noModelForm" : undefined);

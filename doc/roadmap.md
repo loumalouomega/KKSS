@@ -143,7 +143,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
-|  | [Export the verification bundle from Home](#export-the-verification-bundle-from-home) | M | — |
+|  | [Verify the offline bundle on a solved study](#verify-the-offline-bundle-on-a-solved-study) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
@@ -211,9 +211,9 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
 - **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
 
-### Export the verification bundle from Home
+### Verify the offline bundle on a solved study
 
-`app__run_verification_bundle` packs succeeded runs with their report, inputs, results and checksums, and refuses changed files. Home has no button, result companion files that a run does not record are left out, and no real 3-mesh study has been exported. Effort: **S**.
+**Check and share ▸ Package for a colleague** and `app__run_verification_bundle` pack succeeded runs with their report, inputs, results and checksums. No real 3-mesh study has been exported, and result companion files that a run does not record are left out. Effort: **S**, on a machine with Kratos.
 
 - **First test.** Export a solved 3-mesh refinement study, unpack it on a clean profile, and confirm the report opens offline and every checksum matches.
 - **Failure case.** A result changed since the run is refused by name.
@@ -265,7 +265,7 @@ Home’s **Check this run** compares the applied load with the reactions of a st
 
 ### More checks without a known answer
 
-Home’s **Check by doubling loads** copies a linear static case with every load doubled, and `app__study_turned_copy` turns the whole model 90 degrees about Z. Changing the unit system and mirroring are not offered, the turn has no Home button, and neither check has run against real solves. Effort: **M**.
+Home’s **Check by doubling loads** copies a linear static case with every load doubled, and **Make a turned copy** turns the whole model 90 degrees about Z. Changing the unit system and mirroring are not offered, and neither check has run against real solves. Effort: **M**.
 
 - **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, solve the doubled copy with Kratos and see **consistent**, then turn the model and leave one load pointing in its old direction: the test must fail and show the difference.
 - **Failure case.** Turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**.
@@ -380,7 +380,7 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 ### Show the study map on screen
 
-`app__study_map` returns what depends on what and what is out of date. Home has no graph of it yet. Effort: **M**.
+**Check and share ▸ What is out of date?** lists each item with its state and reason. There is no graph, and an item does not open the action that fixes it. Effort: **M**.
 
 - **First test.** Edit the geometry of a finished study: mesh, case and run are marked out of date, each with its reason, and selecting a mark opens the action that fixes it.
 - **Failure case.** Large projects open on the selected study, not on everything. Colour never carries the state alone.
