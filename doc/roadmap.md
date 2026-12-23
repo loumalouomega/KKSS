@@ -266,7 +266,7 @@ Home’s **Check this run** compares the applied load with the reactions of a st
 
 ### More checks without a known answer
 
-Home’s **Check by doubling loads** copies a linear static case with every load doubled and compares the saved quantities. Turning the model by 90 degrees, changing the unit system and mirroring are not offered. Effort: **M**.
+Home’s **Check by doubling loads** copies a linear static case with every load doubled, and `app__study_turned_copy` turns the whole model 90 degrees about Z. Changing the unit system and mirroring are not offered, the turn has no Home button, and neither check has run against real solves. Effort: **M**.
 
 - **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, solve the doubled copy with Kratos and see **consistent**, then turn the model and leave one load pointing in its old direction: the test must fail and show the difference.
 - **Failure case.** Turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**.

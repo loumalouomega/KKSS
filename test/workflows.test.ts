@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { KRATOS_MCP_VERSION } from '../app/main/services/chat/kratosMcpVersion';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
@@ -312,6 +313,23 @@ describe('continue a stopped run from its restart files', () => {
     expect(preview.runCount).toBe(2);
     expect(preview.summary[0]).toBe('2 solves, one for each changed setting alone:');
     await expect(invoke('run_explain_difference', { studyId: study.id, otherStudyId: 'other-study', field: 'DISPLACEMENT', component: 'y' })).rejects.toThrow(/Save the quantity/);
+  });
+
+  it('creates a turned copy with its own mesh and leaves the original alone', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    await service.store().update(p => { p.studies.find(x => x.id === study.id)!.caseSettings = { problemtypeId: 'structural', assignments: [{ conditionId: 'surfaceLoad', smpPath: 'Load', values: { modulus: 5, direction: [1, 0, 0] } }], materials: [] }; });
+    const before = (await service.store().read())!.studies[0]!;
+    const meshFile = resolveReference(root, before.mesh!);
+    await fs.writeFile(meshFile, 'Begin Nodes\n1 1 2 3\nEnd Nodes\n');
+    await service.store().update(p => { const s = p.studies[0]!; s.mesh!.revision = createHash('sha256').update('Begin Nodes\n1 1 2 3\nEnd Nodes\n').digest('hex'); s.caseMeshRevision = s.mesh!.revision; });
+    const made = await invoke('study_turned_copy', { studyId: study.id }) as { studyId: string };
+    const project = (await service.store().read())!;
+    const copy = project.studies.find(s => s.id === made.studyId)!;
+    expect(await fs.readFile(resolveReference(root, copy.mesh!), 'utf8')).toContain('1 -2 1 3');
+    expect(await fs.readFile(meshFile, 'utf8')).toContain('1 1 2 3');
+    expect((copy.caseSettings as any).assignments[0].values.direction).toEqual([0, 1, 0]);
+    await expect(invoke('run_turned_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
   });
 
   it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {

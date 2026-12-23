@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 178 | 136 | 42 | 0 |
+| `app` | 180 | 137 | 43 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (178)</summary>
+<details><summary><code>app</code> (180)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -617,6 +617,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_team_session_audit` | read | — |
 | `app__run_thermal_budget` | read | — |
 | `app__run_time_step_policy` | read | — |
+| `app__run_turned_check` | read | — |
 | `app__run_uncertainty_sensitivity` | read | — |
 | `app__run_wake_statistics` | read | — |
 | `app__run_workspace_profile_check` | read | — |
@@ -663,6 +664,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_template_apply` | write | — |
 | `app__study_template_save` | write | — |
 | `app__study_templates` | read | — |
+| `app__study_turned_copy` | write | — |
 | `app__tutorial_fetch` | write | — |
 | `app__tutorial_list` | read | — |
 | `app__tutorial_progress` | read | — |

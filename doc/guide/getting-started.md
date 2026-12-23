@@ -246,6 +246,10 @@ Ask the assistant. `app__queue_difference_preview` previews one solve for each c
 
 Ask the assistant how far you are: `app__tutorial_progress` marks each step of the [structural tutorial](./tutorial-structural.md) done or not from your own study, names a wrong value such as a pressure on the wrong face, and leaves what it cannot check to you.
 
+## Check by turning the model
+
+`app__study_turned_copy` (ask the assistant) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and `app__run_turned_check` compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.
