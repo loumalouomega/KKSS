@@ -646,6 +646,34 @@ describe("tool-call approval", () => {
     await settle(4);
   };
 
+  it("asks once more when a reply loops in its own words, then stops", async () => {
+    const { service, provider, messages, post } = makeService();
+    const loop = "I will check the boundary conditions of this case once more now. ".repeat(80);
+    post({ type: "chatReady" });
+    await settle();
+    post({ type: "send", text: "hello" });
+    await settle();
+    provider.emit(loop);
+    await settle();
+    expect(provider.turns).toBe(2);
+    expect(provider.lastEntries.at(-1).text).toContain("repeated the same text");
+    provider.finish("A short answer.");
+    await settle();
+    service.flushSync();
+    expect(stored(lastState(messages).conversationId)!.entries.at(-1)).toMatchObject({ kind: "assistant", text: expect.stringContaining("cut off and asked again") });
+    expect(stored(lastState(messages).conversationId)!.entries).toHaveLength(2);
+
+    post({ type: "send", text: "again" });
+    await settle();
+    provider.emit(loop);
+    await settle();
+    provider.emit(loop);
+    await settle();
+    expect(provider.turns).toBe(4);
+    service.flushSync();
+    expect(stored(lastState(messages).conversationId)!.entries.at(-1)).toMatchObject({ kind: "error", errorKind: "repeat" });
+  });
+
   it("stops a turn at the third identical call and result, and Continue anyway carries on", async () => {
     const { service, provider, mcp, messages, post } = makeService();
     await upToTool(READ, post, provider);

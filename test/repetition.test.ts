@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { RepeatGuard, repeatMessage } from "../app/main/services/chat/repetition";
+import { RepeatGuard, TextLoopGuard, repeatMessage } from "../app/main/services/chat/repetition";
 
 describe("repeated tool calls", () => {
   it("stops at the third identical call and result, ignoring argument order", () => {
@@ -20,5 +20,16 @@ describe("repeated tool calls", () => {
       expect(guard.record("kratos__job_status", "{}", true, "running")).toBeNull();
       expect(guard.record("app__call_status", "{}", true, "running")).toBeNull();
     }
+  });
+});
+
+describe("text loop guard", () => {
+  const stream = (text: string) => { const guard = new TextLoopGuard(); return text.split(/(?<= )/).some(piece => guard.push(piece)); };
+  it("stops a reply that says the same sentence over and over", () => {
+    expect(stream("The mesh looks fine and I will now check the boundary conditions once more. ".repeat(80))).toBe(true);
+  });
+  it("lets a long table of different numbers and a long plain answer through", () => {
+    expect(stream(Array.from({ length: 200 }, (_, i) => `| node ${i} | ${i * 3} | ${i * 7} |\n `).join(""))).toBe(false);
+    expect(stream(Array.from({ length: 900 }, (_, i) => `word${i}`).join(" ") + " ")).toBe(false);
   });
 });

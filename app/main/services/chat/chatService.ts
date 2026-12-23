@@ -99,7 +99,7 @@ import { estimateCost, knownModels, parseCustomPricing, resolvePricing, type Cus
 import { MAX_TURN_METRICS, quotaUnavailable, quotaView, summarizeSessionMetrics, type TurnMetric } from "../../../shared/chatMetrics";
 import { buildSessionRecord, recordDigest } from "./sessionMetrics";
 import { applyCompaction, nextCount } from "./compaction";
-import { RepeatGuard, repeatMessage, type Repeat } from "./repetition";
+import { RepeatGuard, TextLoopGuard, askUnlessLooping, type LoopAttempt, LOOP_MESSAGE, cutLoop, repeatMessage, type Repeat } from "./repetition";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
 import { createOpenAiCompatProvider, DEFAULT_GO_BASE_URL, DEFAULT_GO_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_BASE_URL, DEFAULT_ZEN_MODEL } from "./providers/openaiCompat";
 
@@ -1823,12 +1823,14 @@ export class ChatService {
         const last = entries[entries.length - 1];
         if (last?.kind === "user") entries[entries.length - 1] = { ...last, text: last.text + this.contextSuffix() };
         try {
+          const words = allowRepeats ? null : new TextLoopGuard();
           await agent.run({ system: SYSTEM_PROMPT, entries, tools, model: settings.model, signal,
             session: convo.agentSession,
             onSession: session => { convo.agentSession = session; this.store.save(convo); },
             onTextDelta: text => {
               if (!opened) { opened = true; this.sendTo(convo, { type: "assistantStart" }); }
               this.partial += text; this.sendTo(convo, { type: "assistantDelta", text });
+              if (words?.push(text)) { this.repeated ??= { tool: "", count: 2 }; this.abort?.abort(); }
             },
             onTextDone: () => finishText(false),
             onUsage: usage => this.recordUsage(convo, settings, usage, true, turnMetric),
@@ -1858,7 +1860,6 @@ export class ChatService {
           model: settings.model,
           thinking: settings.thinking,
           maxOutputTokens: settings.maxOutputTokens,
-          signal,
           // Stable per-conversation id for providers that route/cache on it
           // (OpenCode Go). Other gateways never see it.
           sessionId: convo.id,
@@ -1868,9 +1869,10 @@ export class ChatService {
           },
           toolName: mcp.toolName,
         };
+        const ask = async (call: LoopAttempt): Promise<TurnResult> => {
         let result: TurnResult;
         try {
-          result = await provider!.streamTurn({ ...turnOptions, entries: requestEntries() });
+          result = await provider!.streamTurn({ ...turnOptions, ...call(requestEntries()) });
         } catch (error) {
           // Retries exactly once, by construction: the second call has no catch,
           // so a repeat overflow falls through to the banner below. Nothing here
@@ -1886,8 +1888,25 @@ export class ChatService {
             if (trimOldFiles || !older) throw error;
             trimOldFiles = true;
           }
-          result = await provider!.streamTurn({ ...turnOptions, entries: requestEntries() });
+          result = await provider!.streamTurn({ ...turnOptions, ...call(requestEntries()) });
         }
+        return result;
+        };
+        const reply = await askUnlessLooping({
+          signal, allowRepeats, delta: turnOptions.onTextDelta,
+          reset: () => { this.partial = ""; },
+          ask: call => ask(call),
+        });
+        if (!reply) {
+          outcome = "error";
+          const entry: ChatEntry = { kind: "assistant", text: cutLoop(this.partial) };
+          this.append(convo, entry);
+          this.partial = "";
+          this.sendTo(convo, { type: "assistantDone", entry: toWire(entry) });
+          this.pushError(convo, LOOP_MESSAGE, "repeat");
+          return;
+        }
+        const result = reply;
 
         if (result.quota) turnMetric.quota = result.quota;
         if (result.usage) {

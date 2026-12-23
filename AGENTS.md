@@ -2923,7 +2923,7 @@ so the new buttons arrive with the bump).
 
 ## Guards, checks and transfers added for trust and safety
 
-- **Repeated tool calls** (`chat/repetition.ts`): the same call with the same result three times ends the turn with **Continue anyway**. Waiting and status tools are exempt.
+- **Repeated tool calls and looping replies** (`chat/repetition.ts`): the same call with the same result three times ends the turn with **Continue anyway**; waiting and status tools are exempt. A reply whose last 600 words are 70% repeats is cut and asked once more (`askUnlessLooping`); the subscription runtimes only stop.
 - **Safe mode** (`services/safeModeCore.ts`, `safeModePrompts.ts`): `--safe-mode`, offered after two failed starts, runs on a temporary `userData`. The failed-start record lives in the real one and is reset once the shell is up.
 - **Runnable content** (`workflows/runnableContent.ts`): listed before a project import and by `app__project_runnable_content`. It reads names only and runs nothing.
 - **Written predictions** (`workflows/prediction.ts`): a prediction made after a result is marked as hindsight. The assistant may not replace or clear the user's own.

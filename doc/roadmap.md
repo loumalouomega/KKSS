@@ -166,7 +166,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
-| **Assistant** | [Stop a reply that repeats its own text](#stop-a-reply-that-repeats-its-own-text) | S | Real transcripts |
 |  | [Undo an assistant turn](#undo-an-assistant-turn) | M | — |
 |  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
@@ -486,14 +485,6 @@ Take back everything the assistant changed in its last message with one action, 
 - **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly, and **Redo** brings the changes back.
 - **Failure case.** If a file was edited afterwards, by the user or by another program, it is not overwritten: the difference is shown and the user decides file by file. Solver runs, published files and sent messages cannot be taken back, so they are listed as still done.
 - **Assistant parity.** The user presses the button. The assistant can list what a turn changed, but it cannot undo without approval.
-
-### Stop a reply that repeats its own text
-
-A turn that repeats the same tool call with the same result is already stopped. A reply that loops in its own words is not. salome-agent watches the text as it arrives: when 70% of the last 600 words were already said, it stops the call and asks again with one short note about the repeated point. Effort: **S**.
-
-- **First test.** Record real transcripts with long tables, code and lists, and choose a limit that leaves every one of them alone while still catching a scripted loop.
-- **Failure case.** Long tables and code repeat words naturally; tune the limit on real transcripts before switching it on.
-- **Assistant parity.** This changes how the assistant runs, not its tools. Reuse the existing repeat banner and **Continue anyway**.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
