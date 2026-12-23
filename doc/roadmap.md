@@ -153,7 +153,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Explain a SubModelPart before applying a load](#explain-a-submodelpart-before-applying-a-load) | S–M | — |
-|  | [Unit converter](#unit-converter) | S | — |
 |  | [Quick stepped-shaft check](#quick-stepped-shaft-check) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
@@ -425,14 +424,6 @@ Keep dated copies of the settings, restore one, or carry them to another compute
 - **First test.** Export settings, reset to defaults, import, and get the same theme, shortcuts and Kratos paths. Restore yesterday’s copy and see a list of what will change first.
 - **Failure case.** API keys, tokens and cloud accounts are never exported, and the file lists what was left out. Paths that do not exist on the new computer are flagged rather than applied. A file from a newer KKSS is refused.
 - **Assistant parity.** None: settings stay under the user’s control. The existing `app__run_workspace_profile_check` covers project workspaces, not personal settings.
-
-### Unit converter
-
-A small tool that converts between engineering units and copies the result in the unit the case expects. FreeCAD has one in its Tools menu. Reuse the unit table in `workflows/quantityInterest.ts` instead of adding a second one; it deliberately leaves out temperature, which needs its own rule. Effort: **S**.
-
-- **First test.** 1 MPa shows as 1 N/mm², 10⁶ Pa and 145.04 psi; 7.85 g/cm³ shows as 7,850 kg/m³.
-- **Failure case.** Units of different kinds are refused. Temperature separates a reading from a difference, because 20 °C is 293.15 K but a 20 °C rise is 20 K.
-- **Assistant parity.** A read-only conversion tool, so the assistant uses the same table instead of calculating in its head.
 
 ### Tutorials that check each step
 
@@ -757,7 +748,7 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Safe mode, settings backup, unit converter, step-checked tutorials, study map |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Safe mode, settings backup, step-checked tutorials, study map |
 | CAD-Preview roadmap | Two-sided and tapered extrusion, multi-edge sweeps, model edges in sketches, patterns at points, joints with three or more members, dimension chains, stepped sections, section hatching, exploded sheet views, PDF sheets |
 | Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts, resistive heating |
 

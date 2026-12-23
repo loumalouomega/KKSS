@@ -10,6 +10,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
+import { setupUnitPanel } from "./unitPanel";
 import { findingRows, showArgs, verdictRows, type SampleHistory } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
@@ -1324,3 +1325,5 @@ api.onMessage((raw) => {
 });
 
 api.post({ type: "homeReady" });
+
+setupUnitPanel();

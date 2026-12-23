@@ -204,6 +204,10 @@ The toolbar also has an **interface-scale** picker on the right (75 %–150 %) f
 | --- | --- |
 | ![CAD mode](/screenshots/cad-viewer.png) | ![Mesh mode](/screenshots/mesh-viewer.png) |
 
+## Unit converter
+
+Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.
+
 ## Download a tutorial
 
 Choose **Help ▸ Examples ▸ Download a tutorial…**. Search by title or physics family. Browsing is offline. The named cases below the separator still use bundled archives.

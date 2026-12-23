@@ -266,6 +266,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__plan_update_channels: "read",
   app__run_container_gpu_acceptance: "read",
   app__run_tauri_feasibility_probe: "read",
+  app__convert_units: "read",
   app__tutorial_list: "read",
   app__tutorial_fetch: "write",
   app__session_usage: "read",

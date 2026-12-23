@@ -30,6 +30,22 @@
       </div>
       <div id="project-root-path"></div>
     </section>
+    <details id="unit-converter" class="home-section">
+      <summary class="eyebrow" data-i18n="Unit converter">Unit converter</summary>
+      <div class="unit-row">
+        <label><span data-i18n="Value">Value</span><input id="unit-value" class="field" type="text" inputmode="decimal" value="1" /></label>
+        <label><span data-i18n="From">From</span><select id="unit-from" class="field"></select></label>
+        <label><span data-i18n="To">To</span><select id="unit-to" class="field"></select></label>
+        <label id="unit-kind-label" hidden><span data-i18n="Temperature">Temperature</span><select id="unit-kind" class="field">
+          <option value="reading" data-i18n="Reading">Reading</option>
+          <option value="difference" data-i18n="Difference">Difference</option>
+        </select></label>
+      </div>
+      <div class="unit-result">
+        <output id="unit-output" aria-live="polite"></output>
+        <button id="unit-copy" class="btn btn-secondary btn-sm" type="button" data-i18n="Copy">Copy</button>
+      </div>
+    </details>
     <section id="workflow" class="home-section" hidden>
       <div class="home-section-head">
         <h2 class="eyebrow" data-i18n="Simulation workflow">Simulation workflow</h2>

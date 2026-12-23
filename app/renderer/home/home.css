@@ -385,3 +385,10 @@ body {
   margin-right: var(--ui-s-2);
   border-top: 1px dashed currentColor;
 }
+
+/* Unit converter: layout only, controls come from kkss-ui.css. */
+#unit-converter summary { cursor: pointer; }
+#unit-converter .unit-row { display: flex; flex-wrap: wrap; gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#unit-converter .unit-row label { display: flex; flex-direction: column; flex: 1 1 110px; min-width: 0; }
+#unit-converter .unit-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#unit-converter output { font-family: var(--vscode-editor-font-family, monospace); overflow-wrap: anywhere; }

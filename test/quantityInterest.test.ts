@@ -267,7 +267,7 @@ describe("reusable quantities of interest", () => {
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, dimensions: 1 as never }] })).toThrow(/dimensions must be 2 or 3/);
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, field: "" }] })).toThrow(/field/);
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, component: "" }] })).toThrow(/component/);
-    expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, unit: "psi" }] })).toThrow(/unsupported unit "psi"/);
+    expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, unit: "furlong" }] })).toThrow(/unsupported unit "furlong"/);
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, reduction: "median" as never }] })).toThrow(/reduction must be/);
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, timeWindow: null as never }] })).toThrow(/timeWindow must be an object/);
     expect(() => evaluateQuantityInterest({ ...valid, definitions: [{ ...outletDefinition, timeWindow: { start: 2, end: 1 } }] })).toThrow(/start <= end/);
