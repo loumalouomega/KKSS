@@ -28,6 +28,7 @@ npm run dist:dir       # package to release/linux-unpacked (what the image ships
 npm run check:packaging # verify native associations match CAD/mesh routing tables
 npm run flatpak:probe   # inspect Flatpak feasibility without publishing an artifact
 npm run build:icons    # TikZ → SVG/PNG icons (needs pdflatex + pdftocairo)
+npm run mesh:track   # after a build: mesh fixed CAD examples and report what moved (--update records a new baseline after a reviewed engine change)
 npm run bench:vault-index # 50,000-note multilingual vault cold/cache/incremental/query benchmark
 npm run docs:screenshots  # regenerate doc screenshots from the live app (see below)
 npm run examples:export -- --out ../KKSS-Examples  # refresh the standalone examples repo (--check validates)

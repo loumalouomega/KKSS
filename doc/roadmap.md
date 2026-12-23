@@ -161,7 +161,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
 |  | [Study map: what depends on what](#study-map-what-depends-on-what) | M | — |
 |  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
-|  | [Track how meshes change when an engine is updated](#track-how-meshes-change-when-an-engine-is-updated) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Where to put sensors](#where-to-put-sensors) | M | — |
@@ -460,14 +459,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
-
-### Track how meshes change when an engine is updated
-
-Record element counts, worst quality and meshing time for a fixed set of models, and show what moved after a Gmsh, MMG or meshio++ update. SMESH’s `Verima` keeps such a database across versions. The [tutorial re-verification](#automated-tutorial-re-verification-on-submodule-updates) item covers solved results; this catches a change in the mesh before any solve. Effort: **S–M**.
-
-- **First test.** Two runs with the same engines give an empty report. Changing one size setting on purpose names the model and the numbers that moved.
-- **Failure case.** Timings from different machines are never compared. A model that no longer meshes is a failure, not a missing row.
-- **Assistant parity.** None: this is a maintainer and CI check.
 
 ### Show the chance of exceeding a limit in the study report
 

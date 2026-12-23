@@ -153,6 +153,9 @@ Three rules make the site work served rather than hosted:
 
 `test/helpMenu.test.ts` pins the menu order (Manual → Documentation → submodule links → License → What's New → About) and both i18n key sets.
 
+
+**Mesh tracking.** After a Gmsh, MMG or meshio++ update, build and run `npm run mesh:track`. It meshes a few CAD examples and reports changed node and element counts, worst quality, failures and, on the same machine, slower meshing. Review the report, then record it with `npm run mesh:track -- --update`.
+
 ## Project panel actions
 
 The Project rail uses `project:gallery` to expand the Project view under the shell. `project:collapse` restores navigation on a mode or panel change. The gallery and STL exporter share the same closed radial profiles in `shared/hubParts.ts`. The renderer draws orthographic projections with a depth buffer and edge detection. The `project:visible` notification pauses polling while the panel is hidden. Session reads aggregate chat usage from `ChatService.sessionSummary()` and process metrics from Electron. It never requests a transcript or starts a conversation.
