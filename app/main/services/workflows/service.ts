@@ -68,6 +68,7 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { buildBundle } from './verificationBundle';
 import { compareTurned, turnMdpa, turnSettings } from './turnedCopy';
 import { tutorialProgress } from './tutorialProgress';
 import { parseMdpaGeometry } from './preflight';
@@ -3942,6 +3943,27 @@ export class WorkflowService {
     return { jsonFile, htmlFile, pdfFile };
   }
 
+  /** Report, inputs and results of chosen runs in one checkable package (verificationBundle.ts). */
+  private async exportVerificationBundle(args: Record<string, unknown>): Promise<unknown> {
+    const wanted = Array.isArray(args.runs) ? args.runs.filter(object) as { studyId?: unknown; runId?: unknown }[] : [];
+    if (!wanted.length || wanted.length > 20) throw new Error('Choose 1 to 20 runs.');
+    const out = path.resolve(text(args, 'outputPath'));
+    if (!out.toLowerCase().endsWith('.zip')) throw new Error('outputPath must end in .zip.');
+    const runs = [];
+    for (const w of wanted) {
+      const { study, run, review } = await this.buildRunReview(String(w.studyId), String(w.runId));
+      if (run.state !== 'succeeded') throw new Error('Only succeeded runs can be packaged.');
+      // The run records which geometry it used; a study edited since then cannot vouch for it.
+      if (run.sourceRevision !== study.source.revision) throw new Error(`Refused: ${path.basename(study.source.path)} (source) changed since this run.`);
+      runs.push({ run, source: study.source, review, html: reviewHtml(review) });
+    }
+    const bundle = await buildBundle(this.store().root, os.homedir(), runs);
+    if (args.apply !== true) return { written: false, outputPath: out, files: bundle.files, note: 'Preview. Call again with apply: true to write it.' };
+    if (fsSync.existsSync(out)) throw new Error('The output file already exists.');
+    await writeFileAtomic(out, bundle.zip);
+    return { written: true, outputPath: out, files: bundle.files };
+  }
+
   tools(): AppTool[] {
     const tool = (name: string, description: string, properties: Record<string, unknown>, required: string[], invoke: AppTool['invoke']): AppTool => ({ name: `app__${name}`, description, inputSchema: { type: 'object', properties, required, additionalProperties: false }, invoke });
     const str = { type: 'string', minLength: 1 };
@@ -4261,6 +4283,7 @@ export class WorkflowService {
         const written = await this.writeReportExport(store.root, run.id, review, reviewHtml(review, figures), args.format);
         return { ...written, findings: review.evidence.findings, ...(figures ? { figures: figures.map(f => ({ label: f.label, status: f.status, ...(f.reason ? { reason: f.reason } : {}) })) } : {}) };
       }),
+      tool('run_verification_bundle', 'One offline package for a colleague: each chosen succeeded run\'s report plus the exact geometry, mesh and result files it was made from, with a SHA-256 for each. Refused, naming the file, if any is missing or changed. Local paths are replaced in the reports; notes and credentials are never included. Without apply: true it only lists what would be packed.', { runs: { type: 'array', minItems: 1, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, outputPath: str, apply: { type: 'boolean' } }, ['runs', 'outputPath'], args => this.exportVerificationBundle(args)),
       tool('queue_plan_preview', 'Preview a concrete mesh → case-generation → solve plan with exact project-relative destinations. This does not persist tasks or launch work. With staleOnly=true reuseMesh is derived from the study\'s recorded revisions (a stale or missing geometry/mesh rebuilds the mesh; otherwise the mesh is reused) and a study that is already current returns nothingToDo. With continueFrom (a run of this study that ended and wrote restart files, optional label defaulting to its latest) the plan continues that run in a NEW study: the solve starts from the source run\'s restart, the plan is refused when the source wrote no restart files or the mesh differs, and the new study is created only when the preview is enqueued. When the plan will export a new mesh from the CAD source, regionCarryOver predicts the exported region names from the Parts sidecar and reports lost referenced regions and id-backed rename/delete candidates before anything runs (advisory; unavailable with a reason when there is no Parts sidecar). With onNotConverged "hold", tasks that depend on a solve are held when its solver-published monitor reads diverged (a monitor that reads unavailable never holds). With guards, an active solve is stopped through the normal cooperative-stop path when a guard fires: wallClockSeconds caps wall-clock time, divergence watches the versioned convergence stream for a residual growing by factor over windowSteps steps, and plateau stops when every saved monitor changed by less than tolerance over windowFrames frames. A guard that cannot be evaluated never fires, and the preview says so before anything runs.',
         { studyId: str, reuseMesh: { type: 'boolean' }, staleOnly: { type: 'boolean' }, onNotConverged: onNotConvergedSchema, guards: guardsSchema,
           continueFrom: { type: 'object', properties: { runId: str, label: { type: 'integer' } }, required: ['runId'], additionalProperties: false } }, ['studyId'], async args => {

@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 180 | 137 | 43 | 0 |
+| `app` | 181 | 137 | 44 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (180)</summary>
+<details><summary><code>app</code> (181)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -619,6 +619,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_time_step_policy` | read | — |
 | `app__run_turned_check` | read | — |
 | `app__run_uncertainty_sensitivity` | read | — |
+| `app__run_verification_bundle` | write | — |
 | `app__run_wake_statistics` | read | — |
 | `app__run_workspace_profile_check` | read | — |
 | `app__runs_list` | read | — |

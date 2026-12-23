@@ -143,7 +143,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
-|  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
+|  | [Export the verification bundle from Home](#export-the-verification-bundle-from-home) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
@@ -211,13 +211,13 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
 - **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
 
-### One-click offline verification bundle export
+### Export the verification bundle from Home
 
-Review reports already export as HTML and JSON, and project archives already carry the inputs with a SHA-256 checksum for each file. What is left is one package that joins the two, so that a colleague can open the report offline and check that it belongs to those exact inputs. Leave out private Studio notes, credentials and paths of this computer. Effort: **M**.
+`app__run_verification_bundle` packs succeeded runs with their report, inputs, results and checksums, and refuses changed files. Home has no button, result companion files that a run does not record are left out, and no real 3-mesh study has been exported. Effort: **S**.
 
-- **First test.** Export a solved 3-mesh refinement study, unpack it under a different path on a clean profile, and confirm the report opens offline, every checksum matches and zero private notes or local absolute paths appear.
-- **Failure case.** If a referenced result file or companion is missing or modified since the review, refuse the export with the drifted file named rather than bundling inconsistent evidence.
-- **Assistant parity.** Expose preview and approval-gated export through the workflow export tools (`toolPolicy.ts` write classification with an explicit destination path).
+- **First test.** Export a solved 3-mesh refinement study, unpack it on a clean profile, and confirm the report opens offline and every checksum matches.
+- **Failure case.** A result changed since the run is refused by name.
+- **Assistant parity.** The tool exists.
 
 ### Keep critical commands reachable on small screens
 
