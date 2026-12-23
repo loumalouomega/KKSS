@@ -1015,6 +1015,16 @@
       "enabled": true
     },
     {
+      "path": "Help > Examples > Download a tutorial…",
+      "label": "Download a tutorial…",
+      "enabled": true
+    },
+    {
+      "path": "Help > Examples > Check cantilever result…",
+      "label": "Check cantilever result…",
+      "enabled": true
+    },
+    {
       "path": "Help > Examples > Structural cantilever",
       "label": "Structural cantilever",
       "enabled": true
