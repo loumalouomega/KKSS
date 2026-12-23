@@ -1756,5 +1756,12 @@
   "Nothing would change.": "Nothing would change.",
   "Apply these settings?": "Apply these settings?",
   "Apply": "Apply",
-  "Settings could not be imported.": "Settings could not be imported."
+  "Settings could not be imported.": "Settings could not be imported.",
+  "Layouts": "Layouts",
+  "Prepare Geometry": "Prepare Geometry",
+  "Review Results": "Review Results",
+  "Save Current as Prepare Geometry": "Save Current as Prepare Geometry",
+  "Save Current as Review Results": "Save Current as Review Results",
+  "The saved layout could not be read, so the default one was applied.": "The saved layout could not be read, so the default one was applied.",
+  "Layout saved.": "Layout saved."
 }

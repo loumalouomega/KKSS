@@ -156,6 +156,7 @@ import type { ListedRecovery } from "./services/recoveryCore";
 import { configureChildEnv, externalProcessEnv } from "./services/childEnv";
 import { markStarted, isSafeModeArgv } from "./services/safeModeCore";
 import { announceSafeMode } from "./services/safeModePrompts";
+import { layoutActions } from "./services/layouts";
 import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
 import { runHeadlessPlanCli } from "./headless/studyPlanCli";
@@ -1942,6 +1943,17 @@ function resetLayout(): void {
   saveSessionSoon();
 }
 
+const layouts = layoutActions({
+  isOpen: (p) => !!main && main[`${p}Visible`](),
+  toggle: (p) => ({ terminal: toggleTerminal, chat: toggleChat, jobs: toggleJobs, study: toggleStudy, project: toggleProject })[p](),
+  setSizes: (sizes) => main?.setPanelSizes(sizes),
+  sizes: () => main!.panelSizes(),
+  read: () => stateStore.get("workspaceLayouts"),
+  write: (value) => void stateStore.update("workspaceLayouts", value),
+  applied: (damaged) => { if (damaged) toast("warning", t("The saved layout could not be read, so the default one was applied.")); saveSessionSoon(); },
+  saved: () => toast("info", t("Layout saved.")),
+});
+
 /** Shows/hides the shared terminal panel, attaching the pty session on first use. */
 function toggleTerminal(): void {
   if (!main || !terminal) return;
@@ -2710,6 +2722,8 @@ app.whenReady().then(() => {
       reset: () => setUiZoom(DEFAULT_ZOOM),
     },
     resetLayout: () => resetLayout(),
+    applyLayout: (name) => layouts.apply(name),
+    saveLayout: (name) => layouts.save(name),
     spaceMouseConnected: () => activeCadHost()?.isSpaceMouseConnected() ?? false,
     toggleSpaceMouse: () => activeCadHost()?.toggleSpaceMouse(),
     projectRoot: {

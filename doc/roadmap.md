@@ -175,7 +175,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
-| **Workspace and docs** | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
+| **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
 |  
@@ -229,13 +229,13 @@ Use the [FElupe Studio engine mount](https://github.com/adtzlr/felupe-studio/blo
 - **Failure case.** Any clipped label, overlapping control or unreachable **Stop** button at 800 CSS px fails the check.
 - **Assistant parity.** Interface-only layout work (no new assistant tool needed).
 
-### Save workspace layouts
+### Keep viewer arrangement in a layout
 
-Save the open panels, pinned section, sidebar width and ribbon groups as a named layout, starting with **Prepare geometry** and **Review results**. Effort: **S–M**.
+**View ▸ Layouts** saves which panels are open and their sizes. It does not keep a viewer’s own arrangement: its pinned section and ribbon groups. Effort: **S–M**, after both viewers can report and set these from outside.
 
-- **First test.** Restore a wide-screen layout on a laptop viewport while keeping the last active section accessible; returning to the wide screen recovers the saved arrangement.
-- **Failure case.** Never save model edits, file paths or solver settings inside a layout; a corrupted or unknown layout file must fall back to the default layout with a notice.
-- **Assistant parity.** Interface-only shell preference (no new assistant tool needed).
+- **First test.** Apply a layout and get back the same pinned section in Mesh and the same ribbon groups in CAD.
+- **Failure case.** A layout never holds model edits, file paths or solver settings.
+- **Assistant parity.** None: an interface preference.
 
 ### Highlight what a load would act on
 

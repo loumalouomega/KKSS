@@ -218,6 +218,10 @@ Ask the assistant for an uncertainty study with limits: `app__run_uncertainty_se
 
 **Settings ▸ Advanced ▸ Back up and move settings** exports your settings and keyboard shortcuts to a file, imports one, or restores one of the dated copies KKSS keeps for the last seven days. Before anything changes you see each setting that would change. A setting the file does not name returns to its default. API keys, tokens, cloud accounts, the MCP server, tool approval and lifecycle hooks are never carried. A path that does not exist on this computer is skipped and listed, and a file from a newer KKSS is refused.
 
+## Workspace layouts
+
+**View ▸ Layouts** switches between **Prepare Geometry** and **Review Results**: which panels are open (terminal, assistant, jobs, study, project) and how big they are. Arrange the window and choose **Save Current as…** to replace either one. A layout holds no documents, paths or settings. A saved layout that cannot be read falls back to the built-in one, with a notice.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

@@ -1756,5 +1756,12 @@
   "Nothing would change.": "No cambiaría nada.",
   "Apply these settings?": "¿Aplicar estos ajustes?",
   "Apply": "Aplicar",
-  "Settings could not be imported.": "No se pudieron importar los ajustes."
+  "Settings could not be imported.": "No se pudieron importar los ajustes.",
+  "Layouts": "Disposiciones",
+  "Prepare Geometry": "Preparar geometría",
+  "Review Results": "Revisar resultados",
+  "Save Current as Prepare Geometry": "Guardar la actual como Preparar geometría",
+  "Save Current as Review Results": "Guardar la actual como Revisar resultados",
+  "The saved layout could not be read, so the default one was applied.": "No se pudo leer la disposición guardada, así que se aplicó la predeterminada.",
+  "Layout saved.": "Disposición guardada."
 }
