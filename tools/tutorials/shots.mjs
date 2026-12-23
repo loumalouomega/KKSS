@@ -5,7 +5,7 @@
 //
 //   manual     tools/tutorials/manual.mjs: CAD geometry, the Problemtype cards
 //              after Generate (setup, setup-solver) and the exported mesh (mesh)
-//   gallery    tools/tutorials/gallery.mjs: one field on the recovered frames
+//   gallery    tools/tutorials/gallery.mjs: one field on the recovered frames (canvas only, or the whole window)
 //   eigen      tools/tutorials/gallery.mjs: one mode shape of the GiD eigen result
 //   fe-mesh    tools/tutorials/manual.mjs --fe-mesh: the CAD window after FE Mesh Generate
 //   parts      tools/tutorials/manual.mjs --parts: the CAD window with the case's Parts applied
@@ -21,6 +21,8 @@
 const fieldShot = (caseId, name, field, extra = {}) => ({
   file: `tutorial-${caseId}-${name}.png`, case: caseId, producer: 'gallery', field, ...extra,
 });
+/** The whole viewer window with the Field panel open, not only the canvas. */
+const windowShot = (caseId, name, field, extra = {}) => fieldShot(caseId, name, field, { frame: 'last', window: true, bar: false, ...extra });
 const plotShot = (caseId, name, recipe, extra = {}) => ({
   file: `tutorial-${caseId}-${name}.png`, case: caseId, producer: 'plot', recipe, ...extra,
 });
@@ -94,8 +96,8 @@ export const CATALOG = [
   fieldShot('structural', 'stress-section', 'VON_MISES_STRESS', { frame: 'last', clip: { axis: 'y', pos: 0.5 }, view: 'top', bar: true }),
   plotShot('structural', 'displacement-history', 'plots/displacement-history.json'),
   plotShot('structural', 'reaction-history', 'plots/reaction-history.json'),
-  legacy('structural', 'deformed'),
-  legacy('structural', 'stress'),
+  windowShot('structural', 'deformed', 'DISPLACEMENT', { modes: ['Contour', 'Deformed'], warp: 1000, view: 'top', zoomOut: 3 }),
+  windowShot('structural', 'stress', 'VON_MISES_STRESS', { modes: ['Contour', 'Deformed'], warp: 1000, view: 'top', zoomOut: 3 }),
 
   // ---- Eigenmodes of the same cantilever ----
   manualShot('eigen', 'geometry'),
@@ -122,7 +124,7 @@ export const CATALOG = [
   // ---- Shallow water ----
   ...setupShots('shallow-water'),
   plotShot('shallow-water', 'depth-history', 'plots/depth-history.json'),
-  legacy('shallow-water', 'results'),
+  windowShot('shallow-water', 'results', 'HEIGHT', { view: 'front', zoomOut: 3 }),
 
   // ---- Fluid-structure interaction (Mok benchmark) ----
   ...setupShots('fsi'),
@@ -133,7 +135,7 @@ export const CATALOG = [
   plotShot('fsi', 'pressure-history', 'plots/pressure-history.json'),
   gif('fsi', 'velocity', 'VELOCITY', { range: [0, 0.13] }),
   legacy('fsi', 'displacement', 'gif'),
-  legacy('fsi', 'structure'),
+  windowShot('fsi', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 1, view: 'front', zoomOut: 1 }),
 
   // ---- Partitioned coupling (weak CoSimulation) ----
   ...setupShots('cosim', { solver: true }),
@@ -144,7 +146,7 @@ export const CATALOG = [
   plotShot('cosim', 'pressure-history', 'plots/pressure-history.json'),
   gif('cosim', 'velocity', 'VELOCITY', { range: [0, 0.15] }),
   legacy('cosim', 'displacement', 'gif'),
-  legacy('cosim', 'structure'),
+  windowShot('cosim', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 200, view: 'front', zoomOut: 3 }),
 
   // ---- Virtual wind tunnel (sphere, RANS k-omega SST) ----
   manualShot('wind-tunnel', 'geometry'),

@@ -84,6 +84,28 @@ function firstFile(caseDir, results, family) {
   return path.join(caseDir, 'vtk_output', frames[0].name);
 }
 
+/** Picks the field that moves the mesh in Deformed mode. */
+async function setDeformBy(page, field) {
+  const deform = page.locator('#field-panel').getByText('Deform by', { exact: true }).locator('xpath=..').locator('select');
+  assert.equal(await deform.count(), 1, 'the Deform by selector is not on the Field panel');
+  const value = await deform.locator('option').evaluateAll(
+    (els, n) => els.find((e) => e.textContent.trim().startsWith(`${n} (`))?.value ?? null,
+    field,
+  );
+  assert.ok(value !== null, `${field} is not offered by Deform by`);
+  await deform.selectOption(value);
+}
+
+/** Sets the display-only warp exactly: the slider's own step is too coarse for small values. */
+async function setWarp(page, scale) {
+  await page.locator('#field-panel .field-row').filter({ has: page.locator('label', { hasText: 'Warp scale' }) })
+    .locator('input.field-slider').evaluate((el, v) => {
+      el.step = 'any';
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, scale);
+}
+
 /** Runs the field entries of one case in one viewer session per document. */
 async function fieldShots(caseId, entries, caseDir, results, stage, log) {
   const byDocument = new Map();
@@ -111,6 +133,10 @@ async function fieldShots(caseId, entries, caseDir, results, stage, log) {
         await sleep(1200);
         await setField(page, shot.field);
         await setModes(page, shot.modes ?? ['Contour']);
+        if (shot.warp) {
+          await setDeformBy(page, 'DISPLACEMENT');
+          await setWarp(page, shot.warp);
+        }
         if (shot.range) await setRange(page, shot.range[0], shot.range[1]);
         else await resetRange(page);
         await setScalarBar(page, shot.bar !== false);
@@ -131,6 +157,25 @@ async function fieldShots(caseId, entries, caseDir, results, stage, log) {
         const pinned = shot.range ? await page.locator('#field-panel .field-range-input').evaluateAll((els) => els.map((e) => Number(e.value))) : null;
         if (pinned) assert.ok(Math.abs(pinned[0] - shot.range[0]) < 1e-9 && Math.abs(pinned[1] - shot.range[1]) < 1e-9, `${shot.file}: range inputs read ${pinned}`);
         const staged = path.join(stage, shot.file);
+        if (shot.window) {
+          // The whole viewer: its ribbon, sidebar and the open Field panel.
+          // Software rendering blacks out the canvas below a scrolling panel, so the window is tall enough for the
+          // whole Field panel and its scrolling is off for this shot.
+          const scroll = (value) => page.locator('#field-panel').evaluate((el, v) => { el.style.overflow = v; }, value);
+          await scroll('hidden');
+          const resize = ([w, h]) => app.evaluate(({ BaseWindow }, size) => BaseWindow.getAllWindows()[0].setContentSize(...size), [w, h]);
+          await resize([1800, 1450]);
+          await sleep(1200);
+          await fit(page);
+          for (let i = 0; i < (shot.zoomOut ?? 0); i++) await page.locator('#nav-zoom-out').click();
+          await page.mouse.move(2, 2);
+          await sleep(1500);
+          await page.screenshot({ path: staged });
+          await scroll('');
+          await resize([1600, 960]);
+          log(`${shot.file}: whole window, step ${frame}/${total}`);
+          continue;
+        }
         // canvasShot writes before it checks (so a bad frame can be looked at); a failed shot must not be published.
         let bytes;
         try {
@@ -143,7 +188,7 @@ async function fieldShots(caseId, entries, caseDir, results, stage, log) {
         assert.equal(size.width % 2, 0, `${shot.file}: width ${size.width} is not a 2x canvas`);
         log(`${shot.file}: ${size.width}x${size.height}, ${bytes} bytes, step ${frame}/${total}`);
       }
-      const errors = output().split('\n').filter((l) => /ERROR|Uncaught|TypeError/.test(l) && !/GPU stall|ANGLE|EGL|gl_utils|Display\.cpp|angle_platform/.test(l));
+      const errors = output().split('\n').filter((l) => /ERROR|Uncaught|TypeError/.test(l) && !/dbus|GPU stall|ANGLE|EGL|gl_utils|Display\.cpp|angle_platform/.test(l));
       assert.equal(errors.length, 0, `${caseId}: errors in the viewer log:\n${errors.slice(0, 5).join('\n')}`);
     } finally {
       await closeApp(app);
@@ -163,11 +208,16 @@ async function plotShots(caseId, entries, caseDir, results, stage, log) {
     const file = firstFile(caseDir, results, undefined);
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kkss-gallery-profile-'));
     clearViewState(caseDir);
-    const { app, page, output } = await launchWindow(file, { profile, width: 1280, height: 820 });
+    const { app, page, output } = await launchWindow(file, { profile, width: 1280, height: 1400 });
     try {
       await waitForDocument(page, path.basename(file));
       const status = await loadPlotRecipe(app, page, recipe);
-      const traces = await plotTraces(page);
+      let traces = await plotTraces(page);
+      // A long series is plotted while its frames are still being read; the match below stays exact.
+      for (let i = 0; i < 60 && traces.some((t) => t.n < (published.get(t.name)?.length ?? 0)); i++) {
+        await sleep(1000);
+        traces = await plotTraces(page);
+      }
       for (const trace of traces) assertTraceMatches(trace, published.get(trace.name), `${shot.file}`);
       const staged = path.join(stage, shot.file);
       const bytes = await plotShot(page, staged);
@@ -218,25 +268,13 @@ async function eigenShots(entries, stage, log) {
       for (const shot of entries) {
         await setField(page, shot.field);
         await setModes(page, ['Deformed', 'Contour']);
-        const deform = page.locator('#field-panel').getByText('Deform by', { exact: true }).locator('xpath=..').locator('select');
-        assert.equal(await deform.count(), 1, 'eigen: the Deform by selector is not on the Field panel');
-        const deformValue = await deform.locator('option').evaluateAll(
-          (els, n) => els.find((e) => e.textContent.trim().startsWith(`${n} (`))?.value ?? null,
-          shot.field,
-        );
-        assert.ok(deformValue !== null, `eigen: ${shot.field} is not offered by Deform by`);
-        await deform.selectOption(deformValue);
+        await setDeformBy(page, shot.field);
         await resetRange(page);
         // The warp is display-only and the tip moves shot.tipMm. The slider steps by 0.1, too coarse for a 4-5 mm
         // tip on this normalisation, so the value is set exactly (its step is widened for that set only).
         const peak = (await page.locator('#field-panel .field-range-input').evaluateAll((els) => els.map((e) => Number(e.value))))[1];
         const scale = (shot.tipMm / 1000) / peak;
-        await page.locator('#field-panel .field-row').filter({ has: page.locator('label', { hasText: 'Warp scale' }) })
-          .locator('input.field-slider').evaluate((el, v) => {
-            el.step = 'any';
-            el.value = String(v);
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-          }, scale);
+        await setWarp(page, scale);
         log(`${shot.file}: ${shot.field}, peak |u| ${peak.toPrecision(4)}, warp ${scale.toFixed(4)}x, tip ${(scale * peak * 1000).toFixed(2)} mm`);
         await setScalarBar(page, false);
         await resetView(page);
@@ -279,7 +317,7 @@ async function main() {
         await eigenShots(eigen, outDir, log);
       } catch (error) {
         report.failed.push(`eigen: ${error.message.split('\n')[0]}`);
-        log(`eigen: FAILED ${error.message.split('\n')[0]}`);
+        log(`eigen: FAILED ${error.message.split('\n').slice(0, 3).join(' | ')}`);
       }
       for (const name of fs.readdirSync(outDir)) {
         const dest = path.join(screenshots, name);
@@ -314,7 +352,7 @@ async function main() {
           await run(caseId, list, caseDir, results, outDir, log);
         } catch (error) {
           report.failed.push(`${caseId}: ${error.message.split('\n')[0]}`);
-          log(`${caseId}: FAILED ${error.message.split('\n')[0]}`);
+          log(`${caseId}: FAILED ${error.message.split('\n').slice(0, 3).join(' | ')}`);
         }
       }
       for (const name of fs.readdirSync(outDir)) {

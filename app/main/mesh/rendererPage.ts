@@ -159,7 +159,7 @@ export function meshPage(outDir: string, html: string): string {
   const stored = entry?.storeKey ? stateStore.get(entry.storeKey) : undefined;
   const decision = rendererDecision(outDir, stored);
   if (decision.fallbackReason) console.warn(`[kkss] ${fallbackMessage(decision.fallbackReason)}`);
-  return applyLocale(applyRibbon(applyMdpaCore(applyRenderer(html, decision), mdpaCoreAssetsPresent(outDir)), ribbonEnabled()), currentLocale());
+  return applyLocale(applyRibbon(applyMdpaCore(applyRenderer(html, decision), mdpaCoreAssetsPresent(outDir)), ribbonEnabled(), ribbonFull()), currentLocale());
 }
 
 /** The Post-Processing ribbon is on unless the user turned it off (KKSS default: on). */
@@ -169,18 +169,25 @@ export function ribbonEnabled(stored?: unknown): boolean {
   return (entry ? effective(entry, value) : value) !== false;
 }
 
+/** Whether the ribbon shows every command instead of the everyday ones. */
+export function ribbonFull(stored?: unknown): boolean {
+  const entry = entryForVscode("kratos.preview", "ribbonCommands");
+  return (stored !== undefined ? stored : entry?.storeKey ? stateStore.get(entry.storeKey) : undefined) === "full";
+}
+
 /**
  * Carries the ribbon choice into the generated page as mesh's
  * `<body data-ribbon="1">` (what `buildPreviewHtml` emits for
- * `kratos.preview.ribbon`). Off adds nothing. Fails loudly like `applyRenderer`
+ * `kratos.preview.ribbon`), plus `data-ribbon-commands="full"` when every
+ * command goes on the bar. Off adds nothing. Fails loudly like `applyRenderer`
  * when the `<body>` anchor is gone.
  */
-export function applyRibbon(html: string, on: boolean): string {
+export function applyRibbon(html: string, on: boolean, full = false): string {
   if (!on) return html;
   const bodyAt = html.indexOf("<body");
   const headEnd = bodyAt < 0 ? -1 : html.indexOf(">", bodyAt);
   if (bodyAt < 0 || headEnd < 0) throw new Error("mesh page: no <body> tag to carry the ribbon attribute");
-  return `${html.slice(0, headEnd)} data-ribbon="1"${html.slice(headEnd)}`;
+  return `${html.slice(0, headEnd)} data-ribbon="1"${full ? ' data-ribbon-commands="full"' : ""}${html.slice(headEnd)}`;
 }
 
 /**

@@ -21,7 +21,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { applyLocale, applyMdpaCore, applyRenderer, applyRibbon, rendererAssetsPresent, rendererDecision } from "../app/main/mesh/rendererPage";
+import { applyLocale, applyMdpaCore, applyRenderer, applyRibbon, ribbonFull, rendererAssetsPresent, rendererDecision } from "../app/main/mesh/rendererPage";
 
 /** A stand-in for the generated page: the anchors the rewrite relies on. The
  *  body is emitted BARE by `tools/webviewMarkup.ts`, which is the case that has
@@ -89,6 +89,13 @@ describe("applyRibbon", () => {
     expect(applyRibbon("<html><body class=\"x\"></body></html>", true)).toContain('<body class="x" data-ribbon="1">');
     const page = "<html><body></body></html>";
     expect(applyRibbon(page, false)).toBe(page);
+    expect(applyRibbon(page, false, true)).toBe(page);
+  });
+  it("asks for every command only when the setting says full", () => {
+    const page = "<html><body></body></html>";
+    expect(applyRibbon(page, true)).not.toContain("data-ribbon-commands");
+    expect(applyRibbon(page, true, true)).toContain('<body data-ribbon="1" data-ribbon-commands="full">');
+    expect(["essential", "full", "bogus", 1].map((v) => ribbonFull(v))).toEqual([false, true, false, false]);
   });
   it("fails loudly without a <body>", () => {
     expect(() => applyRibbon("<html></html>", true)).toThrow(/no <body>/);

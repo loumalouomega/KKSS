@@ -32,7 +32,7 @@ The **CLIP** controls in the bottom dock switch the clip plane on and off, choos
 
 ## Quiver and streamlines {#quiver-and-streamlines}
 
-**Quiver** draws arrows for a vector field, coloured by magnitude. **Advanced ▸ Streamlines…** traces steady streamlines of a nodal vector field from seed points, a line, a plane (filled with **Use clip plane**) or a SubModelPart. The trace runs in a worker with per-seed progress, and **Cancel** keeps the partial trace. The streamlines follow the current frame; they are not pathlines through time.
+**Quiver** draws arrows for a vector field, coloured by magnitude. **Results ▸ Analysis ▸ Streamlines** traces steady streamlines of a nodal vector field from seed points, a line, a plane (filled with **Use clip plane**) or a SubModelPart. The trace runs in a worker with per-seed progress, and **Cancel** keeps the partial trace. The streamlines follow the current frame; they are not pathlines through time.
 
 ## Inspect and probes {#inspect-and-probes}
 

@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { cadCommand, meshCommand } from '../viewerCommands.mjs';
 import { scenario, assert, selectFile, until } from './context.mjs';
 
 await scenario('cad-submodule-features', async c => {
@@ -33,7 +34,7 @@ await scenario('cad-submodule-features', async c => {
     const tabs = await (await c.page(app, 'tabs')).locator('.tab').allTextContents().catch(() => []);
     throw new Error(`${error.message}\n${exit}\nwindows: ${seen.join(' | ')}\ntabs: ${JSON.stringify(tabs)}`);
   }
-  await cad.locator('#meshing-toggle').click();
+  await cadCommand(cad, 'meshing-toggle');
   await cad.locator('#meshing-sweep .meshing-section-header').click();
   await cad.locator('#meshing-sweep-sizes').fill('10, 5');
   await cad.locator('#meshing-sweep-write').check();
@@ -64,7 +65,7 @@ await scenario('cad-submodule-features', async c => {
   await shell.locator('#open-btn').click();
   const mesh = await c.page(app, 'mesh');
   await mesh.locator('#doc-chip-name').getByText('Main_MovingNodes_0_2.vtk', { exact: true }).waitFor();
-  await mesh.locator('#toolbar [data-action="field"]').click();
+  await meshCommand(mesh, 'field');
   await mesh.getByRole('button', { name: /Deformed/ }).click();
   const warpScale = mesh.locator('#field-panel input.field-slider');
   await warpScale.waitFor();

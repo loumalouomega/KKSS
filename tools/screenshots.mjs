@@ -27,6 +27,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { menu, launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
 
+import { meshCommand } from "./viewerCommands.mjs";
 import { jobsScenario } from "./jobs.e2e.mjs";
 import { paletteScenario } from "./e2e/palette.mjs";
 import { kratosStartupScenario } from "./kratosStartup.e2e.mjs";
@@ -138,6 +139,38 @@ async function click(page, sel) {
   }
 }
 
+/** Runs a mesh command wherever the ribbon keeps it; ignore absence like `click`. */
+async function runMesh(page, action) {
+  try {
+    await meshCommand(page, action);
+    await sleep(400);
+  } catch (err) {
+    warnings.push(`command ${action} skipped: ${err.message.split("\n")[0]}`);
+  }
+}
+
+/** The viewer with several sidebar sections open together, each added from the icons on the left. */
+async function shootTogether(page, file, first, others) {
+  await page.locator(".panel-tools select").selectOption(first);
+  for (const id of others) await page.locator(`.panel-rail [data-panel="${id}"]`).click();
+  await page.mouse.move(0, 0);
+  await sleep(500);
+  await shootViewer(page, file);
+}
+
+/** The ribbon with one section's list open, and the top of the view under it. */
+async function shootSection(page, file, section) {
+  const title = page.locator(`.ribbon-section[data-section="${section}"]`);
+  await title.click();
+  const list = page.locator(`.ribbon-section-menu[data-section="${section}"]`);
+  await list.waitFor();
+  await sleep(300);
+  const [bar, menu, view] = await Promise.all([page.locator("#ribbon").boundingBox(), list.boundingBox(), page.evaluate(() => innerWidth)]);
+  await page.screenshot({ path: path.join(OUT, file), clip: { x: 0, y: bar.y, width: Math.min(1100, view), height: menu.y + menu.height + 16 - bar.y } });
+  console.log(`shot ${file}`);
+  await title.click();
+}
+
 /**
  * The viewers' chrome grew with cad 1.2 / mesh 3.0 (toolbar dropdowns, the
  * one-row nav dock with its inline Clip group and ⋯ popover), and no longer
@@ -203,7 +236,9 @@ async function sessionCad() {
     prepared = await prepareWindow(app, deadline);
 
     await shootViewer(page, "cad-viewer.png");
-    await shoot(page, "cad-toolbar.png", "#toolbar");
+    await shoot(page, "cad-ribbon.png", "#ribbon");
+    await shootSection(page, "cad-ribbon-section.png", "model/Features");
+    await shootTogether(page, "cad-multi.png", "tree-panel", ["parts-panel", "layers-panel", "edits-panel"]);
     await shoot(page, "cad-view-controls.png", "#view-controls");
     await page.locator('.panel-tools select').selectOption('edits-panel');
     await shoot(page, "cad-edits-panel.png", "#edits-panel");
@@ -306,19 +341,14 @@ async function sessionMdpa() {
     await sleep(350);
     await shootViewer(page, "mesh-viewer.png");
     await shoot(page, "mesh-outline.png", "#sidebar");
-    await shoot(page, "mesh-toolbar.png", "#toolbar");
+    await shoot(page, "mesh-ribbon.png", "#ribbon");
+    await shootSection(page, "mesh-ribbon-section.png", "view/Display");
+    await shootTogether(page, "mesh-multi.png", "layers", ["edit", "variables"]);
+    await page.locator(".panel-tools select").selectOption("layers");
 
-    // mesh 3.0.0 moved the webview's own File menu into an in-flow menubar
-    // whose File pill KKSS hides in favour of the native one (mesh-overrides.css;
-    // the strip itself stays, carrying the document chip), so the
-    // View ▾ dropdown — the toolbar menu that IS reachable here — is what this
-    // documents instead.
-    await click(page, '[data-action="viewMenu"]');
-    await shoot(page, "mesh-view-menu.png", "#view-popup");
-    await click(page, '[data-action="viewMenu"]');
-    await click(page, '[data-action="selection"]');
+    await runMesh(page, "selection");
     await shoot(page, "mesh-selection.png", "#selection-panel");
-    await click(page, '[data-action="selection"]');
+    await runMesh(page, "selection");
 
     // mesh 5.40.0: Adapt tetrahedra (size field) is the second form in the
     // collapsed Remeshing subsection; open both for the element shot.
@@ -352,8 +382,7 @@ async function sessionProperties() {
     await waitForMarkers(output, ["[mesh] host → webview: model"], deadline);
     const page = await appWindow(app, "/renderer/mesh/", deadline);
     prepared = await prepareWindow(app, deadline);
-    await click(page, '[data-action="advanced"]');
-    await click(page, '[data-action="propertiesEditor"]');
+    await runMesh(page, "propertiesEditor");
     await shoot(page, "mesh-properties.png", "#properties-panel");
   } finally {
     await restoreWindow(prepared);
@@ -531,8 +560,7 @@ async function sessionProblemtypes() {
       // The staged case: the optimizer's own document names summary.csv.
       fs.cpSync(paramsSrc, path.join(caseDir, "optimization_parameters.json"));
       fs.cpSync(summarySrc, path.join(caseDir, "summary.csv"));
-      await click(page, '[data-action="advanced"]');
-      await click(page, '[data-action="optimizationProgress"]');
+      await runMesh(page, "optimizationProgress");
       await page.waitForSelector("#optimization-panel", { state: "visible", timeout: 20_000 });
       await sleep(1_500);
       // Panel docked left with the real objective/constraint charts; the
@@ -601,7 +629,7 @@ async function sessionVtk() {
     prepared = await prepareWindow(app, deadline);
     await settleMesh(page);
     // The timeline frame is framed against the pre-resize viewport; re-frame.
-    await click(page, '[data-action="reset"]');
+    await runMesh(page, "reset");
     await page.mouse.move(700, 600); // off the toolbar: no hover highlight in the shot
     await sleep(1_200);
 

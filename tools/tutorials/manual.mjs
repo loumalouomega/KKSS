@@ -19,6 +19,7 @@ import { root, python } from './mcp.mjs';
 import { cases } from './cases.mjs';
 import { CATALOG } from './shots.mjs';
 import { canvasShot, command, feMeshShot, fit, launchWindow, partsShot, seedView, resetView, waitForDocument } from './capture.mjs';
+import { cadCommand } from '../viewerCommands.mjs';
 
 const screenshots = path.join(root, 'doc/public/screenshots');
 
@@ -102,7 +103,8 @@ async function sectionShot(page, locators, file, zoom = 1) {
 async function expandAll(mesh) {
   for (const section of ['layers', 'edit', 'variables', 'mesh-mod']) {
     const expanded = mesh.locator(`.sb-section[data-section="${section}"]:not(.collapsed) > .sb-section-header .panel-chevron`);
-    if (await expanded.count()) await expanded.click();
+    // A panel behind another tab is in the DOM but not on screen, and may leave it at this moment.
+    if (await expanded.isVisible()) await expanded.click({ timeout: 2_000 }).catch(() => {});
   }
   while (await mesh.locator('#pt-forms .pt-card.collapsed > .edit-form-title').count() > 0) {
     await mesh.locator('#pt-forms .pt-card.collapsed > .edit-form-title').first().click();
@@ -184,7 +186,7 @@ async function setupCase(c, shots, log) {
     log(`${c.id}: geometry`);
     if (c.manual === 'geometry' || geometryOnly) return;
 
-    await cad.locator('#meshing-toggle').click();
+    await cadCommand(cad, 'meshing-toggle');
     await cad.selectOption('#meshing-export-format', 'mdpaElements');
     await cad.selectOption('#meshing-export-unit', 'm');
     await selectFile(app, path.join(dir, 'mesh.mdpa'), true);
@@ -208,7 +210,11 @@ async function setupCase(c, shots, log) {
     // initials on top of already-tall forms), CoSimulation ~2960 px, so 1500
     // no longer fits them even at 80% zoom; the floor below is 70%.
     await app.evaluate(({ BaseWindow }) => BaseWindow.getAllWindows()[0].setContentSize(1440, 2400));
-    await mesh.evaluate(() => { const side = document.querySelector('#sidebar'); if (side) side.style.width = '380px'; });
+    // One panel shows at a time: bring the Problemtype one forward.
+    await mesh.locator('.panel-tools select').selectOption('problemtype');
+    // Widened with the divider, like a user: a width set directly is undone by the panel's own fit.
+    const width = () => mesh.evaluate(() => document.querySelector('#sidebar').offsetWidth);
+    for (let i = 0; i < 40 && await width() < 380; i++) await mesh.locator('#sidebar-resizer').press('ArrowRight');
     await sleep(800);
     await mesh.locator('#pt-select').selectOption(c.problemtype);
     await expandAll(mesh);

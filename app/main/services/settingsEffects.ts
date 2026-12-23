@@ -39,7 +39,7 @@ export function runSettingsChangeEffects(deps: SettingsChangeEffectsDeps, key: s
   // same note). Announced here rather than from the menu's click, so the
   // Settings page and the View ▸ 3D Renderer radio cannot disagree about
   // whether the user was told.
-  if (key === "meshRibbon" || key === "cadRibbon") {
+  if (["meshRibbon", "cadRibbon", "meshRibbonCommands", "cadRibbonCommands"].includes(key)) {
     deps.toastRibbonApplies();
   }
   if (key === "kratos.preview.renderer") {

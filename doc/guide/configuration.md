@@ -39,7 +39,7 @@ It needs a host with **WebAssembly JSPI** (`WebAssembly.Suspending`) and WebGL2,
 | `Write a full sidecar report` | Also write a complete `.kratosexport.json` report beside the output; packing/resampling share one collection sidecar instead of one per step. |
 | `Do not record provenance` | Add no new provenance or sidecar. Copying source bytes preserves any record already in those bytes; fidelity reports remain available. |
 
-**Show report** opens the graphical inspector (also **Advanced ▸ Export report…**) with retained, transformed, omitted and unverified categories, companions, provenance, warnings and copyable JSON. Packed-series reports open in a separate script-free window. Native MDPA, OBJ, PLY and VTK XML can embed comments; legacy VTK uses a limited title. STL and temporal XDMF need sidecars for their complete record. MCP write tools with `verify: true` additionally re-read claims and report contradictions; this returned verification evidence is added after the write-time sidecar has been published. Unknown/unmeasured topology, structured VTI and temporal XDMF are not silently treated as verified.
+**Show report** opens the graphical inspector (also **Tools ▸ Workflows ▸ Report**) with retained, transformed, omitted and unverified categories, companions, provenance, warnings and copyable JSON. Packed-series reports open in a separate script-free window. Native MDPA, OBJ, PLY and VTK XML can embed comments; legacy VTK uses a limited title. STL and temporal XDMF need sidecars for their complete record. MCP write tools with `verify: true` additionally re-read claims and report contradictions; this returned verification evidence is added after the write-time sidecar has been published. Unknown/unmeasured topology, structured VTI and temporal XDMF are not silently treated as verified.
 
 **Kratos ▸ Material Library Folders** lists project-relative folders to scan for user material presets (default `.kratos/materials`). Importing a preset into a case writes a snapshot, so generated cases do not depend on the library remaining unchanged.
 
@@ -87,6 +87,7 @@ These seed newly opened models; per-model choices saved beside the model (see [P
 | Up Axis | `Y up` or `Z up` for newly opened models. | Y up |
 | Show Grid & Axes on Open | Show the ground grid and the axes helper when a model opens. | On |
 | Ribbon (Pre-Processing) | Show the ribbon (the tabbed command strip under the toolbar) when a model opens; hiding or showing it in a model is remembered with that model and wins. | On |
+| Ribbon Commands (Pre-Processing) | `Everyday commands` keeps the bar short: click a section's name for the rest and pin what you use. `Every command` shows them all as buttons. The ribbon's **Customize** window can override this. Applies to models opened afterwards. | Everyday commands |
 | Default Mesh Size | `Coarse` / `Medium` / `Fine` element-size preset for models with no saved `.mesh.json`. | Medium |
 | Tessellation Quality | `Draft (fastest)` / `Standard` / `Fine (most detail)` for STEP/IGES/BREP display. Re-read on every edit or reopen; it does not affect FE meshing. | Standard |
 | OpenSCAD Binary | Fallback `openscad` executable, used only when the bundled OpenSCAD declines a model (`import()`/`surface()`, a missing include, over the staging caps). | `openscad` |
@@ -102,6 +103,7 @@ These seed newly opened models; per-model choices saved beside the model (see [P
 | Timeline Frame Cache (MB) | Memory budget for keeping recently viewed time-series frames parsed, so stepping back and forth does not reread files. Takes effect live. | 256 |
 | 3D Renderer | `VTK-wasm` (default) or `vtk.js` (legacy fallback) — see [Mesh 3D renderer](#mesh-3d-renderer). | VTK-wasm |
 | Ribbon (Post-Processing) | Show the ribbon of common view, result, inspection and mesh actions under the menu bar. A choice made inside a document is remembered with it. Applies to previews opened afterwards. | On |
+| Ribbon Commands (Post-Processing) | The same choice for the mesh viewer: `Everyday commands` or `Every command`. Applies to previews opened afterwards. | Everyday commands |
 | Plot Extraction Cache | Keep a bounded on-disk cache of disk-backed plot extractions under the app's mesh storage, so reopening a plot after a restart does not re-extract. Off keeps extractions in memory only. | Off |
 | Mesh Export Provenance | `Automatic`, `Write a full sidecar report` (a `.kratosexport.json` per export series) or `Do not record provenance` — see [Mesh exports](#mesh-exports-and-material-libraries). | Automatic |
 | Flowgraph Split | Where the Flowgraph problemtype's node editor opens: `Below the 3D view` or `Beside the 3D view`. | Below |
@@ -314,6 +316,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Show Grid & Axes on Open | `cadPreview.showGridAndAxesOnOpen` | boolean | `true` | nextOpen | `cadShowGridAndAxesOnOpen` |
 | Default Mesh Size | `cadPreview.defaultMeshSizePreset` | one of `coarse`, `medium`, `fine` | `medium` | nextOpen | `cadDefaultMeshSizePreset` |
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |
+| Ribbon Commands (Pre-Processing) | `cadPreview.ribbonCommands` | one of `essential`, `full` | `essential` | nextOpen | `cadRibbonCommands` |
 | Single-Key Commands | `cadPreview.singleKeyCommands` | boolean | `false` | nextOpen | `cadSingleKeyCommands` |
 | Single-Key Shortcut Overrides | `cadPreview.keymap` | stringMap | empty | nextOpen | `cadKeymap` |
 | Show STEP Face Colours | `cadPreview.showStepColors` | boolean | `true` | nextOpen | `cadShowStepColors` |
@@ -335,6 +338,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Timeline Frame Cache (MB) | `kratos.preview.frameCacheMb` | number | `256` | live | `meshFrameCacheMb` |
 | 3D Renderer | `kratos.preview.renderer` | one of `vtkwasm`, `vtkjs` | `vtkwasm` | nextOpen | `kratos.preview.renderer` |
 | Ribbon (Post-Processing) | `meshViewer.ribbon` | boolean | `true` | nextOpen | `meshRibbon` |
+| Ribbon Commands (Post-Processing) | `kratos.preview.ribbonCommands` | one of `essential`, `full` | `essential` | nextOpen | `meshRibbonCommands` |
 | Plot Extraction Cache | `kratos.plots.persistentCache` | boolean | `false` | live | `kratos.plots.persistentCache` |
 | Mesh Export Provenance | `kratos.export.provenance` | one of `auto`, `sidecar`, `none` | `auto` | live | `kratos.export.provenance` |
 | Flowgraph Split | `kratos.flowgraph.splitOrientation` | one of `horizontal`, `vertical` | `horizontal` | nextOpen | `kratos.flowgraph.splitOrientation` |

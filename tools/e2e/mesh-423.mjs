@@ -5,6 +5,7 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { scenario, assert, selectFile, until, menu, root, softwareGL } from './context.mjs';
 import { clickPickerOption } from './picker.mjs';
+import { meshCommand } from '../viewerCommands.mjs';
 
 // A unit-area duct, constant +X velocity, outward-wound inlet/outlet faces.
 // Imports deliberately overlap it: Import is NOT an implicit weld.
@@ -80,11 +81,6 @@ async function openDocument(c, app, file) {
     return false;
   }, `open ${file}`);
   return page;
-}
-
-async function advanced(page, action) {
-  await page.locator('#toolbar [data-action="advanced"]').click();
-  await page.locator(`#advanced-popup [data-action="${action}"]`).click();
 }
 
 export const mesh423Scenario = (screenshotDir) => scenario('mesh-423', async c => {
@@ -180,7 +176,7 @@ internalField uniform ${value};
   await until(async () => await mesh.locator('#sb-count-model').textContent() === originalCounts, 'restore original duct');
   assert.equal(fs.readFileSync(file, 'utf8'), duct);
 
-  await advanced(mesh, 'streamlines');
+  await meshCommand(mesh, 'streamlines');
   const streams = mesh.locator('#streamline-panel');
   await streams.getByTitle('The Nodal vector field to follow').selectOption('VELOCITY');
   await streams.locator('[data-streamline-field="points"]').fill('0.5 0.5 0.5');
@@ -221,7 +217,7 @@ internalField uniform ${value};
   await until(() => fs.existsSync(exported + '.kratosexport.json'), 'export sidecar');
   assert.match(fs.readFileSync(exported, 'utf8'), /^\/\/ Kratos provenance:/);
   await report.getByRole('button', { name: 'Close export report' }).click();
-  await advanced(mesh, 'exportReport');
+  await meshCommand(mesh, 'exportReport');
   assert.match(await report.textContent(), /exported.mdpa/);
   await report.getByRole('button', { name: 'Close export report' }).click();
 
@@ -249,7 +245,7 @@ internalField uniform ${value};
 
   const series = await openDocument(c, app, seriesFiles[0]);
   observe(series);
-  await advanced(series, 'flowBalance');
+  await meshCommand(series, 'flowBalance');
   const flow = series.locator('#flow-panel');
   await flow.getByTitle('The Nodal vector field whose flux is integrated').selectOption('VELOCITY');
   const sectionTitle = 'A SubModelPart whose Conditions (and those of its children) form this section';
@@ -297,7 +293,7 @@ internalField uniform ${value};
 
   const units = await openDocument(c, app, foam);
   observe(units);
-  await units.locator('#toolbar [data-action="field"]').click();
+  await meshCommand(units, 'field');
   const fields = units.locator('#field-panel');
   await fields.locator('select').first().selectOption({ label: 'p [m²/s²] (Elemental, scalar)' });
   // A uniform field gets a padded colour range, so compare the midpoint (the scaled value), not the first input.

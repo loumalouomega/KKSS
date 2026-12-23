@@ -22,7 +22,8 @@ const ALLOWLIST: Record<string, number> = {
   // the Part delete confirmation hook) — message-for-message handlers.
   // +28 reviewed for cad 4.9.x's Variables-panel sweep handlers (loop extracted
   // to services/cadVariableSweep.ts; the cancellation set and message wiring stay).
-  "app/main/cadHost.ts": 3962,
+  // +2 reviewed for the "Ribbon Commands" setting (its key and its viewerDefaults field).
+  "app/main/cadHost.ts": 3964,
   // The workflow service hub (queue, previews, reviews over the store).
   // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
   // (attach/import/queue intent capture, materials_list delegate, archive

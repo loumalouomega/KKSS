@@ -307,6 +307,7 @@ export const CAD_DEFAULT_KEYS = {
   // cad 3.46.0 flipped the upstream ribbon default to off while KKSS keeps it
   // on: no `vscode` mapping (NOT_APPLICABLE), so the store key is literal.
   ribbon: "cadRibbon",
+  ribbonCommands: cadKey("ribbonCommands"),
   keymap: cadKey("keymap"),
   tessellationQuality: cadKey("tessellationQuality"),
   detailEdgeAreaRatio: cadKey("detailEdgeAreaRatio"),
@@ -3276,6 +3277,7 @@ export class CadHost {
         singleKeyCommands: stateStore.get(CAD_DEFAULT_KEYS.singleKeyCommands),
         navigationPreset: stateStore.get(CAD_DEFAULT_KEYS.navigationPreset),
         ribbon: stateStore.get(CAD_DEFAULT_KEYS.ribbon) ?? true,
+        ribbonCommands: stateStore.get(CAD_DEFAULT_KEYS.ribbonCommands),
         // cad 3.44.0: the Browser's Document group shows the tessellation
         // quality and re-reads it from `viewerDefaults` on every geometry post.
         tessellationQuality: stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality),
