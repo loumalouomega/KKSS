@@ -1743,5 +1743,7 @@
   "This folder holds {0} file(s) that can run code.": "Esta carpeta contiene {0} fichero(s) que pueden ejecutar código.",
   "Nothing in this folder runs code.": "Nada en esta carpeta ejecuta código.",
   "Nothing matches. No case is left after “{0}”.": "No hay coincidencias. Tras «{0}» no queda ningún caso.",
-  "e.g. transient, shell, pressure load": "p. ej. transient, shell, pressure load"
+  "e.g. transient, shell, pressure load": "p. ej. transient, shell, pressure load",
+  "Run anyway": "Ejecutar de todos modos",
+  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "La comprobación previa encontró problemas que probablemente hagan que este cálculo sea erróneo o falle.\n\n{0}\n\n¿Guardar este plan en pausa de todos modos?"
 }

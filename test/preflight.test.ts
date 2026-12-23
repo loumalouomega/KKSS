@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { parseMdpaGeometry, runPreflight } from "../app/main/services/workflows/preflight";
+import { parseMdpaGeometry, preflightLines, runPreflight } from "../app/main/services/workflows/preflight";
 
 const dir = path.join(__dirname, "../doc/public/examples/tutorials/structural");
 const mdpa = fs.readFileSync(path.join(dir, "mesh.mdpa"), "utf8");
 const settings = () => JSON.parse(fs.readFileSync(path.join(dir, "mesh.kratoscase.json"), "utf8"));
+
+describe("plan preview preflight lines", () => {
+  it("lists blocking findings first and caps long lists", () => {
+    const lines = preflightLines({ status: "blocked", blocking: ["a", "b", "c", "d", "e", "f"], advisory: ["w"], incomplete: ["i"] });
+    expect(lines[0]).toBe("Blocking: a");
+    expect(lines).toContain("Blocking: 1 more (app__study_preflight lists all).");
+    expect(lines.slice(-2)).toEqual(["Warning: w", "Not checked: i"]);
+    expect(preflightLines(undefined)).toEqual([]);
+  });
+});
 
 describe("study preflight", () => {
   it("reports the published cantilever as ready", () => {

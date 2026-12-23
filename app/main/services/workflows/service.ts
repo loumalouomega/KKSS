@@ -66,6 +66,7 @@ import { computeResponseSurface, type ResponseSurfaceResult } from './responseSu
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
 import { studyPreflight } from './preflightMesh';
+import { preflightLines, type PlanPreflight, type PreflightReport } from './preflight';
 import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
@@ -1580,6 +1581,14 @@ export class WorkflowService {
       return { applied: true, rows: preview.rows, parametersRevision: parametersFingerprint(proposed) };
     });
   }
+  /** Advisory only: a failure to check never stops planning. */
+  private async previewPreflight(store: ProjectStore, study: Study, caseState: Json): Promise<PlanPreflight | undefined> {
+    try {
+      const report = await studyPreflight(store.root, { ...study, caseSettings: caseState }) as PreflightReport;
+      const blocking = report.findings.filter(f => f.severity === 'blocking').map(f => f.message);
+      return { status: report.status, blocking, advisory: report.findings.filter(f => f.severity === 'advisory').map(f => f.message), incomplete: report.incomplete.map(i => i.reason) };
+    } catch { return undefined; }
+  }
   private async previewQueuePlan(studyId: string, reuseMesh: boolean, onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('Create a study before planning a run.');
@@ -1630,12 +1639,13 @@ export class WorkflowService {
     const carryNote = regionCarryOver?.available && regionCarryOver.lost > 0
       ? `Region carry-over before export: ${regionCarryOver.lost} referenced region(s) missing from the predicted CAD export${renameCandidates ? ` (${renameCandidates} rename candidate(s) — review before applying)` : ''}; check app__study_region_references after the export.`
       : undefined;
+    const preflight = await this.previewPreflight(store, study, built.caseState);
     const previewId = randomUUID();
     const studyRevision = studyInputFingerprint(study);
-    const summary = [`${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
+    const summary = [...preflightLines(preflight), `${built.tasks.length} tasks: ${built.tasks.map(t => t.kind).join(' → ')}`, `Run directory: .kkss/runs/${built.runId}`, `Problemtype: ${built.problemtypeId}`, `Python: ${built.runtime}`, solveSummary(built.tasks.find(t => t.kind === 'solve')), ...(plan.parameterNote ? [plan.parameterNote] : []), ...bindingNotes, ...(built.holdNote ? [built.holdNote] : []), ...(built.guardNote ? [built.guardNote] : []), ...(carryNote ? [carryNote] : []), ...estimateLines, 'One solve and one preparation task may overlap within the CPU budget.'];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks: built.tasks, summary });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, ...(regionCarryOver ? { regionCarryOver } : {}) };
+    return { previewId, studyId, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: plan.reuseMesh, outputEstimate: estimate, ...(preflight ? { preflight } : {}), ...(regionCarryOver ? { regionCarryOver } : {}) };
   }
   /**
    * Continue a stopped or finished run from its restart files (roadmap item:

@@ -318,6 +318,16 @@ export function runPreflight(input: PreflightInput): PreflightReport {
   };
 }
 
+export interface PlanPreflight { status: PreflightReport["status"]; blocking: string[]; advisory: string[]; incomplete: string[] }
+
+/** The lines a run plan preview shows ahead of its tasks. */
+export function preflightLines(preflight: PlanPreflight | undefined): string[] {
+  if (!preflight) return [];
+  const count = (label: string, rows: string[]) => rows.slice(0, 5).map(r => `${label}: ${r}`)
+    .concat(rows.length > 5 ? [`${label}: ${rows.length - 5} more (app__study_preflight lists all).`] : []);
+  return [...count("Blocking", preflight.blocking), ...count("Warning", preflight.advisory), ...count("Not checked", preflight.incomplete)];
+}
+
 export function preflightTool(run: (args: Record<string, unknown>) => Promise<unknown>): AppTool {
   return {
     name: "app__study_preflight",

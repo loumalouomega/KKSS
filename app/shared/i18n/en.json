@@ -1743,5 +1743,7 @@
   "This folder holds {0} file(s) that can run code.": "This folder holds {0} file(s) that can run code.",
   "Nothing in this folder runs code.": "Nothing in this folder runs code.",
   "Nothing matches. No case is left after “{0}”.": "Nothing matches. No case is left after “{0}”.",
-  "e.g. transient, shell, pressure load": "e.g. transient, shell, pressure load"
+  "e.g. transient, shell, pressure load": "e.g. transient, shell, pressure load",
+  "Run anyway": "Run anyway",
+  "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?": "The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?"
 }

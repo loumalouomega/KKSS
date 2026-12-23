@@ -129,20 +129,19 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These four give the most for the least work, and each can start now:
+**Start here.** These three give the most for the least work, and each can start now:
 
-1. [Pre-solve sanity checklist](#pre-solve-sanity-checklist-against-live-case-files): the checks exist, and only Home is missing.
-2. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
-3. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
-4. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
+1. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
+2. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
+3. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Pre-solve sanity checklist against live case files](#pre-solve-sanity-checklist-against-live-case-files) | S–M | — |
+| **Trust a result** | [Widen the pre-solve check](#widen-the-pre-solve-check) | S–M | — |
 |  | [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer) | M | — |
 |  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it) | M | Pre-solve checklist |
+|  | [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it) | M | Widen the pre-solve check |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
 |  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
@@ -182,13 +181,13 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
 |  
-### Pre-solve sanity checklist against live case files
+### Widen the pre-solve check
 
-Before launching Kratos, run a fast, deterministic pre-flight check directly against the study’s live `ProjectParameters.json`, `ProjectMaterials.json`, MDPA SubModelParts and handoff manifest. Separate blocking errors (missing material, empty or missing BC region, unrestrained floating body) from advisory warnings (suspected mm-vs-m unit mismatch, missing convergence monitor, coarse mesh) and link each finding to the offending region or setting. Effort: **S–M** for what remains.
+**Plan run** already shows the check's findings, and a blocking one needs **Run anyway**. Sweeps, continued runs and adaptive plans are not checked, and the check does not look for a missing convergence monitor, a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest. Effort: **S–M**.
 
-- **First test.** Open the [structural cantilever](./guide/tutorial-structural.md), remove the fixed-support SubModelPart or set Young’s modulus to `0`, and verify the checklist blocks launch with the exact region or key named. Restore the support, trigger an advisory warning only, and confirm an explicit **Run anyway** override works.
-- **Failure case.** If a case references an external or unreadable mesh, report the check as **incomplete** with the missing file named rather than marking the case ready.
-- **Assistant parity.** Shipped: the read-only `app__study_preflight` tool runs the missing-region, missing-material, floating-body, reversed-pressure-face and mixed-unit checks and reports unrunnable checks as incomplete. Remaining: show the findings in the Home checklist, block launch on blocking findings with an explicit **Run anyway** override, and add checks for missing convergence monitor, coarse mesh, non-MDPA meshes and a handoff-manifest comparison.
+- **First test.** A sweep over a case with no support shows the same blocking finding once, before the rows are listed.
+- **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
+- **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 
 ### Live residual and probe-history chart during a solve
 
@@ -617,7 +616,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
-- **[Pre-solve checklist](#pre-solve-sanity-checklist-against-live-case-files) + [checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it).** The first version can score the pre-solve check alone; scoring the checks on results needs both.
+- **[Pre-solve check](#widen-the-pre-solve-check) + [checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it).** The first version can score the pre-solve check alone; scoring the checks on results needs both.
 - **[How long will this run take](#how-long-will-this-run-take) → [study matrix](#interactive-parametric-study-matrix-sweeps-and-design-tables) run-time estimate.** The table itself can ship first.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.

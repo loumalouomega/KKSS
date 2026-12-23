@@ -1309,7 +1309,7 @@ api.onMessage((raw) => {
       return;
     }
     if (workflowAction === "queue-preview" && value && typeof value === "object") {
-      const preview = value as { previewId?: string; summary?: string[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
+      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
       workflowAction = undefined;
       if (preview.nothingToDo || preview.nothingToRebuild) {
         const study = selectedStudy, runId = selectedRunId;
@@ -1322,7 +1322,10 @@ api.onMessage((raw) => {
       // Ask for the expectation before the first result exists.
       const planned = selectedStudy && (workflowSnapshot?.project?.studies as Array<{ id: string; prediction?: unknown; runs?: Array<{ state: string }> }> | undefined)?.find(s => s.id === selectedStudy!.id);
       if (planned && !planned.prediction && !planned.runs?.some(r => r.state === "succeeded")) summary += "\n" + t("What do you expect? Record it with Predict result before starting.");
-      if (preview.previewId) confirmAction(t("Persist paused plan"), t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), () => {
+      const blocked = (preview.preflight?.blocking.length ?? 0) > 0;
+      if (preview.previewId) confirmAction(blocked ? t("Run anyway") : t("Persist paused plan"), blocked
+        ? t("The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?", {0: summary})
+        : t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), () => {
         workflowCall("queue_enqueue", { previewId: preview.previewId });
       });
       (document.getElementById("run-review") as HTMLElement).textContent = t("Run plan preview:\n{0}", {0: summary});

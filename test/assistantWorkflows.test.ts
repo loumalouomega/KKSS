@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
+import { runnableContentTool } from "../app/main/services/workflows/runnableContent";
 import * as path from "node:path";
 
 const stateValues: Record<string, unknown> = {};
@@ -79,7 +80,7 @@ describe("SYSTEM_PROMPT static tool & parameter check", () => {
       onProjectChange: () => {},
     });
     const liveAppTools = new Set(
-      [...tutorialTools, ...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
+      [...tutorialTools, ...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), runnableContentTool(() => undefined), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
     );
 
     const exactMatches = [...SYSTEM_PROMPT.matchAll(/\b((?:app|cad|mesh|kratos|pdf|mcp)__[a-z0-9_]+)(?![a-z0-9_*])/g)].map(
