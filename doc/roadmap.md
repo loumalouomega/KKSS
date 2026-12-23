@@ -131,14 +131,14 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 **Start here.** These two give the most for the least work, and each can start now:
 
-1. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
+1. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the next two checks.
 2. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the pre-solve check](#widen-the-pre-solve-check) | S–M | — |
 |  | [More checks without a known answer](#more-checks-without-a-known-answer) | M | — |
-|  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
+|  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
