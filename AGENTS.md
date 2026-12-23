@@ -2920,6 +2920,15 @@ MCP-only (matching the provider, which never writes back interactively), and
 `meshBody()` needs no edit (it imports the SIDEBAR/VIEW/ADVANCED fragments,
 so the new buttons arrive with the bump).
 
+## Guards, checks and transfers added for trust and safety
+
+- **Repeated tool calls** (`chat/repetition.ts`): the same call with the same result three times ends the turn with **Continue anyway**. Waiting and status tools are exempt.
+- **Safe mode** (`services/safeModeCore.ts`, `safeModePrompts.ts`): `--safe-mode`, offered after two failed starts, runs on a temporary `userData`. The failed-start record lives in the real one and is reset once the shell is up.
+- **Runnable content** (`workflows/runnableContent.ts`): listed before a project import and by `app__project_runnable_content`. It reads names only and runs nothing.
+- **Written predictions** (`workflows/prediction.ts`): a prediction made after a result is marked as hindsight. The assistant may not replace or clear the user's own.
+- **Plan advice** (`workflows/planAdvice.ts`): a plan preview carries the pre-solve check (Home asks **Run anyway** when it blocks) and a run-time estimate (`runTime.ts`) from comparable local runs on this computer (`machineKey.ts`). Neither may stop planning by failing.
+- **Settings transfer** (`services/settingsTransferCore.ts`): only registry settings travel. Keep secrets, cloud accounts, the MCP server, `llm.toolApproval` and `llm.hooks` excluded, so an imported file cannot loosen what the assistant may do.
+
 ## Localization, focus and performance checks
 
 The KKSS-owned interface locale uses `app/shared/i18n/en.json` as stable typed
