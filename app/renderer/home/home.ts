@@ -623,7 +623,7 @@ document.getElementById("study-transient")!.addEventListener("click", () => {
     { name: "timeStep", label: t("Time step (s):"), value: "1" },
     { name: "endTime", label: t("End time (s):"), value: "10" },
   ], values => workflowCall("study_transient_from_steady", { studyId: study.id, runId, timeStep: Number(values.timeStep), endTime: Number(values.endTime) }),
-    t("Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it."));
+    t("Creates a new transient study that starts from the result of this run: a steady heat run, or the last state of a flow run. Change its loads before running it."));
 });
 document.getElementById("study-compare-reference")!.addEventListener("click", () => {
   const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;

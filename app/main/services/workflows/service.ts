@@ -84,7 +84,7 @@ import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyMissedCopies, studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { noticedByReview } from './plantedMistakes';
-import { transientFromSteady } from './transientStart';
+import { startFields, transientFromSteady } from './transientStart';
 import { describeShrink, shrinkStudy } from './shrinkRun';
 import { progress } from '../outputBus';
 import { compareWithReference, describeReference, type ReferenceComparison } from './referenceCompare';
@@ -1948,17 +1948,18 @@ export class WorkflowService {
   /** A new transient study that starts from a solved steady one (transientStart.ts). */
   private async transientStudy(studyId: string, runId: string, timeStep: number, endTime: number): Promise<unknown> {
     const { review } = await this.buildRunReview(studyId, runId);
-    if (review.evidence.convergence.state === 'diverged') throw new Error('The steady run did not converge, so nothing was created.');
+    if (review.evidence.convergence.state === 'diverged') throw new Error('That run did not converge, so nothing was created.');
     return this.change(async (p, store) => {
       const source = this.study(p, studyId), run = source.runs.find(r => r.id === runId);
-      if (run?.state !== 'succeeded') throw new Error('Pick a succeeded steady run of this study.');
-      if (!source.mesh || run.meshRevision !== source.mesh.revision) throw new Error('The study mesh has changed since that run; solve the steady study again.');
+      if (run?.state !== 'succeeded') throw new Error('Pick a succeeded run of this study.');
+      if (!source.mesh || run.meshRevision !== source.mesh.revision) throw new Error('The study mesh has changed since that run; solve the study again.');
       const result = run.artifacts.filter(a => a.role === 'result' && a.reference.path.endsWith('.vtk'))
         .sort((a, b) => a.reference.path.localeCompare(b.reference.path, undefined, { numeric: true })).at(-1);
       if (!result) throw new Error('That run has no VTK result to start from.');
       const file = resolveReference(store.root, result.reference);
       if (await fileRevision(file) !== result.reference.revision) throw new Error('The result file has changed since the run.');
-      if (!/^TEMPERATURE\s/m.test(await fs.readFile(file, 'latin1'))) throw new Error('The result has no TEMPERATURE field. Add it to the output of the steady study and solve again.');
+      const header = await fs.readFile(file, 'latin1');
+      for (const field of startFields(run.settings)) if (!new RegExp(`(^|\\s)${field} `, 'm').test(header)) throw new Error(`The result has no ${field} field. Add it to the output of this study and solve again.`);
       // Every run's case folder is .kkss/runs/<id>/input, so this path keeps the project movable.
       const relative = path.relative(path.join(store.root, '.kkss', 'runs', 'next', 'input'), file).split(path.sep).join('/');
       const settings = transientFromSteady(run.settings, relative, timeStep, endTime);
@@ -1966,7 +1967,7 @@ export class WorkflowService {
       copy.startsFrom = { studyId, runId, result: structuredClone(result.reference) };
       p.studies.push(copy);
       return { studyId: copy.id, name: copy.name, startsFrom: { studyId, runId, result: result.reference.path, revision: result.reference.revision },
-        convergence: review.evidence.convergence.state, note: 'Loads and supports are the steady ones; change them on the new study, then plan and run it. The mesh is the same, so no value is interpolated.' };
+        convergence: review.evidence.convergence.state, note: 'Loads and supports are the same (a load that ramps up with time ramps up again); change them on the new study, then plan and run it. The mesh is the same, so no value is interpolated.' };
     });
   }
   /** One solve per planted mistake that the pre-solve check misses, on fresh copies. */
@@ -4508,7 +4509,7 @@ export class WorkflowService {
         return diagnoseRun(run, listRestartLabels(path.resolve(store.root, run.directory, 'solve')));
       }),
       tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.advised(text(args, 'studyId'), this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined))),
-      tool('study_transient_from_steady', 'Create a NEW transient study that starts from a succeeded stationary heat run: same mesh, loads and supports, initial temperature read from that run\'s result. Refused if the run diverged or wrote no temperature. It solves nothing.', { studyId: str, runId: str, timeStep: { type: 'number' }, endTime: { type: 'number' } }, ['studyId', 'runId', 'timeStep', 'endTime'], args => this.transientStudy(text(args, 'studyId'), text(args, 'runId'), Number(args.timeStep), Number(args.endTime))),
+      tool('study_transient_from_steady', 'Create a NEW transient study that starts from a succeeded run: a stationary heat run (initial temperature read from its result) or a fluid run (initial velocity and pressure read from its last result; check first that the run had settled if you want a steady start). Same mesh, loads and supports. Refused if the run diverged or wrote none of those fields. It solves nothing.', { studyId: str, runId: str, timeStep: { type: 'number' }, endTime: { type: 'number' } }, ['studyId', 'runId', 'timeStep', 'endTime'], args => this.transientStudy(text(args, 'studyId'), text(args, 'runId'), Number(args.timeStep), Number(args.endTime))),
       tool('queue_planted_mistakes_preview', 'Preview one solve for each planted mistake that the pre-solve check misses, on NEW copies of the study. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.previewPlanted(text(args, 'studyId'))),
       tool('run_planted_mistakes_score', 'After the planted copies are solved: evaluate the original run\'s saved quantities on each and report whether the run review notices the mistake (a limit reads worse, or a new warning). A failed solve is reported as failed, never as noticed. It saves those quantities on the copies.', { studyId: str }, ['studyId'], args => this.scorePlanted(text(args, 'studyId'))),
       tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
