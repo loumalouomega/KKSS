@@ -34,6 +34,7 @@ import {
 } from "../../../cad/src/xcafLayerParts";
 import { PALETTE } from "../../../cad/src/webview/partsModel";
 import { midSurfacePartsFromFact, midSurfacePartsNote, type MidSurfaceOpFact } from "../../../cad/src/midSurface";
+import { pipeTeeParts, pipeTeePartsNote, type TeePartSpec } from "../../../cad/src/pipeTeeParts";
 import { randomUUID } from "node:crypto";
 import { replayTail } from "../../../cad/src/editsSidecar";
 import { loadRouteKind } from "./cadConfigState";
@@ -51,6 +52,8 @@ export interface HandleBRepFacts {
   csgColors: CsgColorGroup[] | undefined;
   stepLayerFacts: XcafLayerFactsReport | null;
   midSurfaceFact: MidSurfaceOpFact | undefined;
+  /** Parts for a pipe tee that is the last replayed tail op. */
+  teeParts?: TeePartSpec[];
 }
 
 type BRepLoadResult = Awaited<ReturnType<typeof cadCompute.loadBRepCachedInWorker>>;
@@ -237,7 +240,9 @@ export async function runHandleBRep(
     }
     // `.csg`/`.scad` colour groups for the BASE shape (undefined for every
     // other source): the caller decides whether they become Parts.
-    return { csgColors, stepLayerFacts, midSurfaceFact: latestMidFact };
+    const lastOp = args.ops.at(-1);
+    const teeParts = lastOp?.op === "addPipeTee" ? pipeTeeParts(lastOp, groups.flatMap((g) => g.faces)) : undefined;
+    return { csgColors, stepLayerFacts, midSurfaceFact: latestMidFact, teeParts };
   } catch (err) {
     if (!deps.isCurrent()) return undefined; // superseded — the catch posts nothing
     deps.post({ type: "error", message: `${args.format.toUpperCase()} error: ${(err as Error).message}` });
@@ -341,7 +346,7 @@ export interface LoadModelDeps {
   planeResolvedTailOps: () => EditOp[];
   autoCreateCsg: (groups: readonly CsgColorGroup[] | undefined) => Promise<void>;
   autoCreateStepLayer: (facts: XcafLayerFactsReport | null | undefined) => Promise<void>;
-  autoCreateMidSurface: (fact: MidSurfaceOpFact | undefined) => Promise<void>;
+  autoCreateMidSurface: (fact: MidSurfaceOpFact | undefined, tee?: TeePartSpec[]) => Promise<void>;
 }
 
 /**
@@ -368,7 +373,7 @@ export function runLoadModel(
     void deps.handleBRep(deps.planeResolvedTailOps(), args.autoFit ?? true).then(async (outcome) => {
       await deps.autoCreateCsg(outcome?.csgColors);
       await deps.autoCreateStepLayer(outcome?.stepLayerFacts);
-      await deps.autoCreateMidSurface(outcome?.midSurfaceFact);
+      await deps.autoCreateMidSurface(outcome?.midSurfaceFact, outcome?.teeParts);
     });
   }
 }
@@ -431,7 +436,8 @@ export async function runAutoCreateStepLayerParts(
 }
 
 /**
- * Mid-surface extraction → Parts (cad 4.5.0, provider.autoCreateMidSurfaceParts):
+ * Parts an operation names itself: a pipe tee's faces (provider.autoCreatePipeTeeParts), or
+ * mid-surface extraction → Parts (cad 4.5.0, provider.autoCreateMidSurfaceParts):
  * one Part per distinct wall thickness, carrying `thicknessMm`, only into a
  * still-empty Parts sidecar. The caller passes only the fact whose op was the
  * LAST replayed tail op — its recorded face ids are valid at that step, while
@@ -439,13 +445,14 @@ export async function runAutoCreateStepLayerParts(
  */
 export async function runAutoCreateMidSurfaceParts(
   deps: AutoCreatePartsDeps,
-  args: { fact: MidSurfaceOpFact | undefined },
+  args: { fact: MidSurfaceOpFact | undefined; tee?: readonly TeePartSpec[] },
 ): Promise<void> {
-  if (!args.fact) return;
+  const tee = args.tee ?? [];
+  if (!args.fact && tee.length === 0) return;
   try {
     if (deps.currentPartsCount() > 0) return;
     if ((await deps.readPartsOnDisk()).length > 0) return;
-    const specs = midSurfacePartsFromFact(args.fact);
+    const specs: Array<{ name: string; surfaces: string[]; thicknessMm?: number }> = args.fact ? midSurfacePartsFromFact(args.fact) : [...tee];
     if (specs.length === 0) return;
     const parts: Part[] = specs.map((s, i) => ({
       id: randomUUID(),
@@ -455,12 +462,12 @@ export async function runAutoCreateMidSurfaceParts(
       surfaces: s.surfaces,
       lines: [],
       points: [],
-      thicknessMm: s.thicknessMm,
+      ...(s.thicknessMm !== undefined ? { thicknessMm: s.thicknessMm } : {}),
     }));
     await deps.applyParts(parts);
-    deps.postStatus(midSurfacePartsNote(parts.length));
+    deps.postStatus(args.fact ? midSurfacePartsNote(parts.length) : pipeTeePartsNote(parts.length));
   } catch (err) {
-    deps.postStatus(`Could not create mid-surface Parts: ${(err as Error).message}`);
+    deps.postStatus(`Could not create ${args.fact ? "mid-surface" : "pipe tee"} Parts: ${(err as Error).message}`);
   }
 }
 
