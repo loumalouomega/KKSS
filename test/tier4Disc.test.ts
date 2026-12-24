@@ -38,18 +38,21 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark
       const study = await invoke('study_create', { name: 'Rotating disc', source: geometry }) as Study;
       const load = density * omega * omega * radius * radius;
       const stress = (3 + poisson) / 8 * load, at = radius * Math.sqrt((3 + poisson) / (3 * (1 + poisson))), moves = (1 - poisson) * load * at * (3 + poisson) / (12 * young);
-      for (const size of [0.08, 0.04, 0.025]) {
-        await invoke('study_set_settings', { studyId: study.id, meshing: { dimension: 3, sizeMin: size, sizeMax: size }, caseSettings: state as unknown as Json });
+      const solved = async (settings: unknown, size: number) => {
+        await invoke('study_set_settings', { studyId: study.id, meshing: { dimension: 3, sizeMin: size, sizeMax: size }, caseSettings: settings as Json });
         const runId = await solve(await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: false }) as Planned);
         const resultPath = path.resolve(root, await lastResult(study.id, runId));
         const read = async (field: string, component: string, unit: string) => ((await invoke('run_quantity_evaluate', { studyId: study.id, runId, resultPath, field, kind: 'Nodal', component, region: 'global', reduction: 'max', unit })) as { quantity: { value: number } }).quantity.value;
         const peak = await read('VON_MISES_STRESS', 'scalar', 'Pa'), furthest = await read('DISPLACEMENT', 'x', 'm');
         console.info(`size ${size}: stress ${peak} (${stress}), radial ${furthest} (${moves})`);
-        if (size === 0.025) {
-          expect(Math.abs(peak - stress) / stress).toBeLessThan(0.005);
-          expect(Math.abs(furthest - moves) / moves).toBeLessThan(0.005);
-        }
-      }
+        return { peak, furthest };
+      };
+      const close_to = ({ peak, furthest }: { peak: number; furthest: number }) => {
+        expect(Math.abs(peak - stress) / stress).toBeLessThan(0.005);
+        expect(Math.abs(furthest - moves) / moves).toBeLessThan(0.005);
+      };
+      await solved(state, 0.08);
+      close_to(await solved(state, 0.025));
     } finally {
       await close();
     }

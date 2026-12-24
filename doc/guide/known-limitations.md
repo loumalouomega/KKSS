@@ -4,6 +4,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Solving and results
 
+- **Cyclic symmetry needs matching cut faces.** Both cut faces must have their nodes in the same places after rotation, which meshing from CAD does not guarantee. When they differ the case is refused, and the message blames the sector angle even if the angle is right. For a sector that is also mirror-symmetric, hold each cut face in its normal direction instead.
 - **The thermal face heat flux has no effect.** The case generator (VSCode-MDPA-Preview) writes it on the boundary faces, while Kratos reads it from the nodes, so the solve runs without that heat. The pre-solve check blocks it; put the same power into a thin Part as a volume source instead.
 - **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead. A plan preview can hold dependents when a solve's monitor reads diverged; a monitor that reads *unavailable* never holds. A plan preview can also carry run guards (wall-clock, divergence, plateau): a fired guard stops the run through the cooperative-stop path, review reads *stopped by guard*, and dependents hold instead of blocking.
 - **XDMF/HDF5 results written by Kratos 10.4.2–10.4.4 cannot be read back yet.** The solver writes a correct index with the documented settings, but the bundled meshio++ rejects Kratos's multi-file temporal layout. Use VTK or GiD output meanwhile.
