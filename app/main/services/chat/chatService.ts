@@ -615,9 +615,7 @@ export interface ChatDeps {
   hub: McpHub;
   /** Where conversations are persisted — <userData>/chats. Injected rather
    *  than read from `app` so the service is testable without Electron paths. */
-  chatsDir: string;
-  /** Lets Undo this turn remove the runs a reply queued. */
-  projectRuns?: ProjectRuns;
+  chatsDir: string; projectRuns?: ProjectRuns; // the second lets Undo this turn remove queued runs
   /** Currently open files, appended as context to each request. */
   currentFiles(): OpenFilesInfo;
   /** The explicit project folder, if one was chosen — never the inferred one.
