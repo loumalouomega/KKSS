@@ -653,18 +653,18 @@ describe("tool-call approval", () => {
     const { provider, mcp, messages, post } = makeService();
     await upToTool({ id: "w1", name: "cad__set_part", argsJson: JSON.stringify({ path: model }) }, post, provider);
     post({ type: "approveTool", callId: "w1", decision: "allow" });
-    await settle(6);
+    // The write tool is only called once the earlier contents are kept.
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true), { timeout: 5000 });
     fs.writeFileSync(parts, "after");
     mcp.finish("ok");
-    await settle(6);
+    await vi.waitFor(() => expect(provider.turns).toBe(2), { timeout: 5000 });
     provider.finish("done");
-    await settle(8);
     const last = () => messages.filter((m: any) => m.type === "turnChanges").at(-1) as any;
+    await vi.waitFor(() => expect(last()?.changes).toBeTruthy(), { timeout: 5000 });
     expect(last().changes).toMatchObject({ state: "undo", files: [parts] });
     post({ type: "undoTurn" });
-    await settle(8);
+    await vi.waitFor(() => expect(last().changes.state).toBe("redo"), { timeout: 5000 });
     expect(fs.readFileSync(parts, "utf8")).toBe("before");
-    expect(last().changes.state).toBe("redo");
   });
 
   it("asks once more when a reply loops in its own words, then stops", async () => {
