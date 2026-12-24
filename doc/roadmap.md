@@ -129,7 +129,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
+| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD splitting the pipe tee into blocks |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
@@ -220,7 +220,7 @@ Guide the user from a defect size to a yes-or-no answer: insert the crack, solve
 
 ### Pipe-tee study with hexahedra
 
-Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD’s “Pipe tee with chamfer or fillet” and its later split into blocks, checked by “Hex-readiness check”.
+Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD can split its pipe tee into blocks, checked by “Hex-readiness check”. CAD already builds the tee; naming its wall, ends and bore is CAD’s “Parts and thinner ends for the pipe tee”.
 
 - **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
