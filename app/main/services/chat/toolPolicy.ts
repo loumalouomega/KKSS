@@ -576,6 +576,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   mesh__plot_run_resolve: "read",
   mesh__mesh_quality: "read",
   mesh__mesh_field_integrate: "read",
+  mesh__mesh_formula_preview: "read",
   mesh__mesh_flow_balance: "write",
   mesh__mesh_curvature: "read",
   // mesh 5.28.0: each accepts an optional output path (a mesh or a .csv), so
