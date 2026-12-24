@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
+import { benchmarkFolder } from './helpers/benchmarks';
 import { defaultCaseState } from '../mesh/src/problemtype/api';
 import { convectionDiffusion } from '../mesh/src/problemtype/builtins/convectionDiffusion';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
@@ -22,9 +23,9 @@ async function probe(file: string, at: [number, number], axis: 0 | 1): Promise<n
   return above.s === below.s ? below.t : below.t + (above.t - below.t) * (at[axis] - below.s) / (above.s - below.s);
 }
 
-/** Copies a published benchmark model (doc/public/examples/benchmarks) into the project. */
+/** Copies a published benchmark model (KKSS-Examples benchmarks) into the project. */
 async function published(root: string, name: string): Promise<string> {
-  for (const suffix of ['', '.edits.json', '.parts.json']) await fs.copyFile(path.join(__dirname, '../doc/public/examples/benchmarks', `${name}.stp${suffix}`), path.join(root, `${name}.stp${suffix}`));
+  for (const suffix of ['', '.edits.json', '.parts.json']) await fs.copyFile(path.join(benchmarkFolder('nafems-heat'), `${name}.stp${suffix}`), path.join(root, `${name}.stp${suffix}`));
   return path.join(root, `${name}.stp`);
 }
 

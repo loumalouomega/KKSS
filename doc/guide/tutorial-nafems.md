@@ -2,7 +2,7 @@
 
 Three heat-conduction cases whose answers were published by NAFEMS, not by KKSS. Solve them to see that your installation reproduces a value somebody else obtained.
 
-[Download the three models](/examples/benchmarks/nafems-heat.zip). Each is a CAD file (`.stp`) with its edits and named Parts beside it, so keep the files of a case together. These are the files the project's own live test solves.
+[Download the three models](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/nafems-heat.zip). Each is a CAD file (`.stp`) with its edits and named Parts beside it, so keep the files of a case together. These are the files the project's own live test solves.
 
 | Case | What it tests | Published | KKSS | Difference |
 |---|---|---|---|---|

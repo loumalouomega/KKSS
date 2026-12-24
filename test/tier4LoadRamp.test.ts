@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
+import { benchmarkFolder } from './helpers/benchmarks';
 import { defaultCaseState } from '../mesh/src/problemtype/api';
 import { structural } from '../mesh/src/problemtype/builtins/structural';
 import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
@@ -58,7 +59,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 load step
   it('solves the published large-bend benchmark', async () => {
     const { root, invoke, solve, lastResult, close } = await liveProject('large-bend');
     try {
-      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const published = benchmarkFolder('large-bend');
       const mesh = path.join(root, 'cantilever.mdpa');
       await fs.copyFile(path.join(published, 'cantilever.mdpa'), mesh);
       const state = JSON.parse(await fs.readFile(path.join(published, 'cantilever.kratoscase.json'), 'utf8')) as Json;
@@ -77,7 +78,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 load step
   it('solves the published clamped-plate benchmark', async () => {
     const { root, invoke, solve, lastResult, close } = await liveProject('plate');
     try {
-      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const published = benchmarkFolder('clamped-plate');
       const mesh = path.join(root, 'plate.mdpa');
       await fs.copyFile(path.join(published, 'plate.mdpa'), mesh);
       const state = JSON.parse(await fs.readFile(path.join(published, 'plate.kratoscase.json'), 'utf8')) as Json;

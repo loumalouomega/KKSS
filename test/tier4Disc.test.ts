@@ -6,14 +6,15 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
+import { benchmarkFolder } from './helpers/benchmarks';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark rotating disc', () => {
   it('reaches the textbook centre stress and largest radial displacement', async () => {
     const { root, invoke, solve, lastResult, close } = await liveProject('disc');
     try {
-      // The published model and case (doc/public/examples/benchmarks) are what gets solved.
-      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      // The published model and case (KKSS-Examples benchmarks) are what gets solved.
+      const published = benchmarkFolder('rotating-disc');
       const geometry = path.join(root, 'disc.stp');
       for (const suffix of ['', '.edits.json', '.parts.json']) await fs.copyFile(path.join(published, `disc.stp${suffix}`), geometry + suffix);
       const state = JSON.parse(await fs.readFile(path.join(published, 'disc.kratoscase.json'), 'utf8')) as Json;
@@ -44,7 +45,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark
   it('gives the same answer for a sector held by cyclic symmetry', async () => {
     const { root, invoke, solve, lastResult, close } = await liveProject('disc-cyclic');
     try {
-      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const published = benchmarkFolder('rotating-disc');
       const mesh = path.join(root, 'disc-sector.mdpa');
       await fs.copyFile(path.join(published, 'disc-sector.mdpa'), mesh);
       const state = JSON.parse(await fs.readFile(path.join(published, 'disc-sector.kratoscase.json'), 'utf8')) as Json;

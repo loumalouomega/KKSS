@@ -2,7 +2,7 @@
 
 A flat square plate, clamped on all four edges, under uniform pressure. Its centre deflection is a classical result of thin-plate theory (Timoshenko and Woinowsky-Krieger, *Theory of Plates and Shells*), so the answer does not come from KKSS.
 
-[Download the model and its case](/examples/benchmarks/clamped-plate.zip). It holds a 1 m plate of 2,048 triangles (`plate.mdpa`) and the case setup (`plate.kratoscase.json`). The project's live test solves these files.
+[Download the model and its case](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/clamped-plate.zip). It holds a 1 m plate of 2,048 triangles (`plate.mdpa`) and the case setup (`plate.kratoscase.json`). The project's live test solves these files.
 
 ## The expected answer
 

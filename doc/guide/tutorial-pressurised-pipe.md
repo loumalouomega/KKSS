@@ -2,7 +2,7 @@
 
 A thick-walled pipe under inner pressure, held so that it cannot lengthen (plane strain). Its stresses and displacement are given exactly by Lamé's solution, so the answer does not come from KKSS.
 
-[Download the model and its case](/examples/benchmarks/pressurised-pipe.zip). It holds a quarter of the pipe, one layer deep (`pipe.mdpa`), and the case setup (`pipe.kratoscase.json`). The project's live test solves these files.
+[Download the model and its case](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/pressurised-pipe.zip). It holds a quarter of the pipe, one layer deep (`pipe.mdpa`), and the case setup (`pipe.kratoscase.json`). The project's live test solves these files.
 
 ## The expected answer
 

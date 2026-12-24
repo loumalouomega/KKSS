@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
+import { benchmarkFolder } from './helpers/benchmarks';
 import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
@@ -10,7 +11,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark
   it('matches the Lamé solution at the inner face', async () => {
     const { root, invoke, solve, lastResult, close } = await liveProject('pipe');
     try {
-      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const published = benchmarkFolder('pressurised-pipe');
       const mesh = path.join(root, 'pipe.mdpa');
       await fs.copyFile(path.join(published, 'pipe.mdpa'), mesh);
       const state = JSON.parse(await fs.readFile(path.join(published, 'pipe.kratoscase.json'), 'utf8')) as Json;

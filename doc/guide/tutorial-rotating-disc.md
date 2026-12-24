@@ -2,7 +2,7 @@
 
 A thin disc spinning about its axis has a textbook answer, so the result can be checked against a formula instead of against another program.
 
-[Download the model and its case](/examples/benchmarks/rotating-disc.zip). It holds a quarter of a disc of radius 1 and thickness 0.05 (`disc.stp`, with its edits and Parts) and the case setup (`disc.kratoscase.json`). The project's live test solves these files.
+[Download the model and its case](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/rotating-disc.zip). It holds a quarter of a disc of radius 1 and thickness 0.05 (`disc.stp`, with its edits and Parts) and the case setup (`disc.kratoscase.json`). The project's live test solves these files.
 
 ## The expected answer
 

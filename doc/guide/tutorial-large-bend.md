@@ -2,7 +2,7 @@
 
 A thin cantilever bent far by a load at its tip has a published answer (the elastica), so a large-movement solve can be checked against it.
 
-[Download the model and its case](/examples/benchmarks/large-bend.zip). It holds a beam of length 1 in 20 elements (`cantilever.mdpa`) and the case setup (`cantilever.kratoscase.json`). The project's live test solves these files.
+[Download the model and its case](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/large-bend.zip). It holds a beam of length 1 in 20 elements (`cantilever.mdpa`) and the case setup (`cantilever.kratoscase.json`). The project's live test solves these files.
 
 ## The expected answer
 
