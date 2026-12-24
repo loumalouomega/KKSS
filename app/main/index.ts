@@ -59,7 +59,7 @@ import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
 import { configureAbout, showAbout } from "./services/about";
 import { configureShortcutsWindow } from "./services/shortcutsWindow";
-import { cadViewerRows } from "./services/viewerShortcuts";
+import { cadViewerRows, meshViewerRows } from "./services/viewerShortcuts";
 import { runBeforeQuit, runQuitTeardown, runStopHeadless } from "./services/quitTeardown";
 import { metaServerPortOf, runCopyMetaServerConfig, runEnsureMetaServerToken, runRegenerateMetaServerToken, runSetMetaServerEnabled } from "./services/metaServerControl";
 import { tabInfoOf, windowTitleOf } from "./services/tabInfo";
@@ -2181,8 +2181,8 @@ app.whenReady().then(() => {
     getInit: () => ({ rows: [], problems: keybindingProblems, keybindingsPath }),
     viewerRows: () => {
       const entry = entryById("cadPreview.keymap");
-      if (!entry?.storeKey) return [];
-      return cadViewerRows(effective(entry, stateStore.get(entry.storeKey)) as Record<string, string>);
+      const cad = entry?.storeKey ? cadViewerRows(effective(entry, stateStore.get(entry.storeKey)) as Record<string, string>) : [];
+      return [...cad, ...meshViewerRows()];
     },
     openKeybindings: () => {
       try {

@@ -44,6 +44,10 @@ The displacement error drops from 10.21% to 2.05%. Coarse linear tetrahedra can 
 
 The fine mesh gives a 129.617 K rise. The low observed order (0.23) makes extrapolation sensitive to small changes. Three levels alone cannot establish asymptotic convergence.
 
+### Reproduced on a second machine {#second-machine}
+
+On 2026-12-24 the six downloadable static and thermal cases above were solved again from their ZIP contents on another machine (Linux x86-64, 4 CPUs, Kratos 10.4.3, 2 threads). Node and element counts matched, and every relative error, force and moment balance, flux and heat balance equalled the published value in all printed digits. The meshes were reused rather than regenerated, so this repeats the solve, not the meshing, and says nothing about other systems.
+
 ## Changed and wrong cases
 
 A claim that rests on one setup can pass by luck. These live tests solve a second setup, and a deliberately wrong one that must miss. The weekly verification workflow runs them; ordinary CI does not. Locally they need Kratos and `KKSS_RUN_TIER4_ACCEPTANCE=1`.

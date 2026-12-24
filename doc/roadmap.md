@@ -83,7 +83,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 
 | Open item and dependency | Shipped baseline, acceptance check and failure case |
 | --- | --- |
-| **Mesh keyboard shortcuts**<br>Mesh shortcut catalog (mesh item 73, *Embedder contracts*) · S | Shipped: Shortcuts window (built-menu walk + **CAD Viewer** group from `buildKeymapTable` with `cadPreview.keymap` overrides), validated `keybindings.json` and generated guide island. Remaining: add the Mesh group when Mesh exports its catalogue. Conflicts with shell accelerators are flagged, and unavailable commands stay visibly disabled instead of failing silently. |
 | **One language across the window**<br>CAD and Mesh translations (mesh item 15 + CAD *Multilingual user interface*) · M | Shipped: shell `en`/`es`, CAD 4.7+ `en`/`es` webview catalogue (`viewerDefaults.uiLocale`) and Mesh `fr`/`de`/`pt-BR`. Remaining: add `fr`, `de` and `pt-BR` shell catalogues (`test/verificationQuality.test.ts` key and interpolation parity over all five), pass the resolved locale to `meshPage()`/`applyLocale()`, and extend CAD host strings as upstream grows. Run e2e with a pseudo-locale and `layoutAudit.mjs` at the longest locale; missing keys must fall back cleanly to English without raw key strings. Require native review before dropping the preview tag. |
 | **Shared up-axis and linked cameras**<br>Mesh up-axis embedder input + cross-mode split · M in KKSS | Shipped: shared Navigation Preset across both viewers, matching view-snap keys and within-mode side-by-side split. Remaining: (a) pass `cadUpAxis` to Mesh once it exposes an up-axis input; (b) cross-mode split showing CAD beside its exported mesh with linked camera orbiting via the handoff manifest’s unit and scale (including mm-to-m). Refuse an unrelated mesh with a similar filename instead of guessing. |
 | **Assistant control of the displayed field, component and range**<br>Tutorial step and CAD colour-by-field · S | Shipped for mesh views as `app__view_field`, beside `app__view_snapshot`, the selection context and `app__view_command`. Remaining: a “show me” step in the AI tutorial, and the same for CAD’s colour-by-field, which has no embedder command yet. |
@@ -238,7 +237,7 @@ For current solver coverage, see the [problemtype chooser](./guide/choosing-a-pr
 
 The [verification table](./guide/verification.md) now records three-mesh studies for cantilever eigenmodes, an end-loaded cantilever and an insulated heated slab. All six static and thermal runs passed the declared checks on Kratos 10.4.3. The pressure-loaded structural tutorial remains a separate problem. The heated slab’s low observed order warrants caution when interpreting extrapolated values.
 
-The next step is independent reproduction on a second machine using the downloadable cases, with comparison of the recorded reactions, moments, signed fluxes and analytical errors.
+The six downloadable static and thermal cases were then solved again on a second machine and [reproduced their records](./guide/verification.md#second-machine). That machine ran the same Kratos version on Linux x86-64 and reused the published meshes, so the next step is a run on another operating system or processor, or by someone outside the project.
 
 ### What to test next
 

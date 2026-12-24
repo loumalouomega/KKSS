@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- feat: the Keyboard Shortcuts window lists the mesh viewer's keys beside CAD's.
+- feat: the assistant can choose the field, component and colour range a mesh view shows.
 - feat: **CAD-Preview 4.10.x and mesh 6.10.0 integrated.**
 - feat: **Shorter ribbons in both viewers** (CAD-Preview#246, VSCode-MDPA-Preview#286). Each section shows its everyday commands; click its name for the rest, and pin the ones you use. The CAD Model tab goes from over 60 buttons to 18. No command was removed, and command search still finds them all.
 - feat: **One bar at a time.** While the ribbon is shown, the floating toolbar steps aside and its menus move into the ribbon's lists. The View and Advanced menus fold into groups.
