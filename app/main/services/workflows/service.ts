@@ -601,13 +601,13 @@ export class WorkflowService {
         .map(choice => ({ ...choice, options: [...choice.options], current: valueAtPath(activeStudy.caseSettings, choice.path) }))
       : [];
     return { project: project ?? null, queuePlanRevision: project ? planRevision(project.queue.tasks) : undefined,
-      readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s)]))),
+      readiness: Object.fromEntries(await Promise.all((project?.studies ?? []).map(async s => [s.id, await readiness(store.root, s, project?.studies)]))),
       ...(Object.keys(continueable).length ? { continueable } : {}),
       ...(Object.keys(monitors).length ? { monitors } : {}),
       ...(activeChoices.length ? { modelFormChoices: activeChoices } : {}), environment: this.report?.value };
   }
   private async checklistFor(store: ProjectStore, study: Study, state: Record<string, string>) {
-    return checklistForStudy(store.root, study, state);
+    return checklistForStudy(store.root, study, state, (await store.read())?.studies);
   }
 
   /** The active study's checklist (the `study_next_step` shape), or null with no project/study. Read-only. */
@@ -616,7 +616,7 @@ export class WorkflowService {
     const store = this.store(), project = await store.read();
     const study = project?.studies.find(s => s.id === project.activeStudyId);
     if (!project || !study) return null;
-    const state = await readiness(store.root, study);
+    const state = await readiness(store.root, study, project.studies);
     const bStale = bindingStaleness(project.studies, study);
     const bindings = (study.quantityBindings ?? []).map(b => ({
       targetPath: b.targetPath,
@@ -1918,6 +1918,7 @@ export class WorkflowService {
       const relative = path.relative(path.join(store.root, '.kkss', 'runs', 'next', 'input'), file).split(path.sep).join('/');
       const settings = transientFromSteady(run.settings, relative, timeStep, endTime);
       const copy = duplicateStudy(source, `${source.name} then transient`, true, settings as Record<string, any>);
+      copy.startsFrom = { studyId, runId, result: structuredClone(result.reference) };
       p.studies.push(copy);
       return { studyId: copy.id, name: copy.name, startsFrom: { studyId, runId, result: result.reference.path, revision: result.reference.revision },
         convergence: review.evidence.convergence.state, note: 'Loads and supports are the steady ones; change them on the new study, then plan and run it. The mesh is the same, so no value is interpolated.' };
@@ -2430,7 +2431,7 @@ export class WorkflowService {
       return toDocument(preview, sweep.reuseMesh);
     }
     if (opts.staleOnly === true) {
-      const state = await readiness(store.root, source);
+      const state = await readiness(store.root, source, project.studies);
       const geometryOrMesh = [state.geometry, state.mesh].some(v => v !== 'ready');
       // Parameter-bound CAD variables only take effect through a fresh mesh,
       // and nothing records which values produced the current one — so a
@@ -4789,7 +4790,7 @@ export class WorkflowService {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
-        return { studyId: study.id, name: study.name, nodes: studyMap(study, await readiness(store.root, study), project.studies) };
+        return { studyId: study.id, name: study.name, nodes: studyMap(study, await readiness(store.root, study, project.studies), project.studies) };
       }),
       tool('tutorial_progress', `Read-only: which steps of a tutorial (${CHECKED_TUTORIALS.join(', ')}) a study has really done: done, todo, wrong (named, such as a load on the wrong face) or check-yourself. Without tutorial, the one that fits the study best. It never edits anything.`, { studyId: str, tutorial: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
@@ -4816,7 +4817,7 @@ export class WorkflowService {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
-        const state = await readiness(store.root, study);
+        const state = await readiness(store.root, study, project.studies);
         return { studyId: study.id, name: study.name, readiness: state, ...(await this.checklistFor(store, study, state)) };
       }),
     ];

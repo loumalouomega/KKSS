@@ -42,6 +42,7 @@ export function parseProject(raw: unknown): Project {
   const ids = new Set<string>();
   for (const study of raw.studies) {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
+    if (study.startsFrom !== undefined && (typeof study.startsFrom?.studyId !== 'string' || typeof study.startsFrom.runId !== 'string' || typeof study.startsFrom.result?.path !== 'string' || typeof study.startsFrom.result.revision !== 'string')) throw new Error('Invalid study start reference.');
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
     if (study.prediction !== undefined) { if (!record(study.prediction)) throw new Error('Invalid study prediction.'); parsePrediction(study.prediction); }
     if (study.shaft !== undefined) checkShaft(study.shaft as ShaftInput);
@@ -144,15 +145,26 @@ export async function intentChecklistExtras(root: string, study: Study): Promise
 
 /** One study's checklist with its CAD-intent extras (pending suggestions and
  *  drift reasons). Shared by the Home push and `app__study_next_step`. */
-export async function checklistForStudy(root: string, study: Study, state: Record<string, string>) {
+export async function checklistForStudy(root: string, study: Study, state: Record<string, string>, studies: readonly Study[] = []) {
   const extras = await intentChecklistExtras(root, study);
   return {
-    ...buildChecklist(state, extras?.checklist),
+    ...buildChecklist(state, extras?.checklist, await startDrift(root, study, studies)),
     ...(extras ? { intent: { pending: extras.pendingParts.length, parts: extras.pendingParts.slice(0, 5).map(part => part.name) } } : {}),
   };
 }
 
-export async function readiness(root: string, study: Study): Promise<Record<string, string>> {
+/** Why the steady result this study starts from is no longer the current one, if it is not. */
+export async function startDrift(root: string, study: Study, studies: readonly Study[]): Promise<string | undefined> {
+  const from = study.startsFrom;
+  if (!from) return undefined;
+  const source = studies.find(s => s.id === from.studyId);
+  if (!source) return 'The steady study this one starts from is gone.';
+  if ([...source.runs].reverse().find(r => r.state === 'succeeded')?.id !== from.runId) return `The steady study "${source.name}" was solved again after this one was started from it.`;
+  const current = await fileRevision(resolveReference(root, from.result)).catch(() => undefined);
+  return current === from.result.revision ? undefined : `The result of "${source.name}" this study starts from has changed or is gone.`;
+}
+
+export async function readiness(root: string, study: Study, studies?: readonly Study[]): Promise<Record<string, string>> {
   const state = async (ref?: Reference): Promise<string> => {
     if (!ref) return 'missing';
     try { return await fileRevision(resolveReference(root, ref)) === ref.revision ? 'ready' : 'stale'; }
@@ -163,13 +175,15 @@ export async function readiness(root: string, study: Study): Promise<Record<stri
   if (mesh === 'ready' && (geometry !== 'ready' || study.meshSourceRevision !== study.source.revision || study.meshOptionsRevision !== fingerprint(study.meshing))) mesh = 'stale';
   const latest = study.runs[study.runs.length - 1];
   const intentChanged = (await intentDrift(root, study)).length > 0;
-  const caseState = study.caseSettings === null ? 'missing' : mesh !== 'ready' || study.caseMeshRevision !== study.mesh?.revision || intentChanged ? 'stale' : 'ready';
+  const startChanged = studies !== undefined && !!await startDrift(root, study, studies);
+  const caseState = study.caseSettings === null ? 'missing' : mesh !== 'ready' || study.caseMeshRevision !== study.mesh?.revision || intentChanged || startChanged ? 'stale' : 'ready';
   return { geometry, mesh, case: caseState,
     run: latest?.state ?? 'missing', results: latest?.artifacts.some(a => a.role === 'result') ? 'ready' : 'missing' };
 }
 export function duplicateStudy(source: Study, name: string, reuseMesh: boolean, settings: Json = source.caseSettings): Study {
   return { id: randomUUID(), name, parentId: source.id, source: structuredClone(source.source),
     ...(source.parameters ? { parameters: structuredClone(source.parameters) } : {}),
+    ...(source.startsFrom ? { startsFrom: structuredClone(source.startsFrom) } : {}),
     meshing: structuredClone(source.meshing), caseSettings: structuredClone(settings), runs: [],
     ...(reuseMesh ? { mesh: source.mesh && structuredClone(source.mesh), meshSourceRevision: source.meshSourceRevision, meshOptionsRevision: source.meshOptionsRevision, caseMeshRevision: source.caseMeshRevision,
       ...(source.handoff ? { handoff: structuredClone(source.handoff) } : {}),

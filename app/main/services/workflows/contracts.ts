@@ -189,6 +189,8 @@ export interface Study {
   prediction?: StudyPrediction;
   /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
   shaft?: ShaftInput;
+  /** The steady run a transient study was started from (transientStart.ts). */
+  startsFrom?: { studyId: string; runId: string; result: Reference };
   /** Sweep rows of this study the user switched off before queuing, by name. */
   leftOutRows?: string[];
   /** An uncertainty study shown in run reports while the inputs are unchanged (studyUncertainty.ts). */

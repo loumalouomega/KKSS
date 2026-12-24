@@ -395,10 +395,10 @@ A static case with large movement often fails because the whole load arrives at 
 
 ### Start a transient run from a steady result
 
-**Start a transient from this run** does this for heat cases on the same mesh: with nothing changed the temperatures stay put, and after the heat is removed they follow the known cooling solution. It does not do flow or structural cases, does not offer a different mesh, and does not mark the new study out of date if the steady study is solved again. Effort: **S–M**.
+**Start a transient from this run** does this for heat cases on the same mesh: with nothing changed the temperatures stay put, and after the heat is removed they follow the known cooling solution. It does not do flow or structural cases and does not offer a different mesh. Effort: **S–M**.
 
 - **First test.** Start a transient flow run from a steady one and see that it stays steady.
-- **Failure case.** A changed steady result marks the linked study out of date, naming it.
+- **Failure case.** A start from a result on a different mesh never silently copies values between nodes that do not match.
 - **Assistant parity.** Extend `app__study_transient_from_steady`.
 
 ## Simulation priorities

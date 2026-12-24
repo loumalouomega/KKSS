@@ -41,7 +41,7 @@ export interface ChecklistIntent {
 
 const STAGES = ['geometry', 'mesh', 'intent', 'case', 'run', 'review'] as const;
 
-export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistIntent): { steps: ChecklistStep[]; next?: ChecklistStep } {
+export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistIntent, startChanged?: string): { steps: ChecklistStep[]; next?: ChecklistStep } {
   const steps: ChecklistStep[] = [];
   let blocker: string | undefined;
   const push = (id: ChecklistStep['id'], state: ChecklistStep['state'], action: string, tool?: string, why?: string, fix?: FixTarget) => {
@@ -71,7 +71,7 @@ export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistI
   }
   const driftWhy = intent?.driftReasons && intent.driftReasons.length > 0 ? intent.driftReasons.join('; ') : undefined;
   const caseState = blocker ? 'blocked' : c === 'ready' ? 'done' : c === 'stale' ? 'redo' : 'todo';
-  push('case', caseState, c === 'ready' ? 'Case setup matches the mesh.' : driftWhy ? 'Case setup is stale: CAD intent changed.' : 'Set up the Problemtype case on the attached mesh in Post-Processing.', undefined, blocker ? `needs ${blocker}` : driftWhy, !blocker && c !== 'ready' ? { kind: 'studyStage', stage: 'case' } : undefined);
+  push('case', caseState, c === 'ready' ? 'Case setup matches the mesh.' : startChanged ? 'Start a new transient from the current steady result.' : driftWhy ? 'Case setup is stale: CAD intent changed.' : 'Set up the Problemtype case on the attached mesh in Post-Processing.', undefined, blocker ? `needs ${blocker}` : startChanged ?? driftWhy, !blocker && c !== 'ready' ? { kind: 'studyStage', stage: 'case' } : undefined);
   gate('case', c === 'ready');
   const runDone = r.run === 'succeeded';
   const runState = blocker ? 'blocked' : runDone ? 'done' : ['failed', 'cancelled', 'uncertain'].includes(r.run) ? 'redo' : 'todo';

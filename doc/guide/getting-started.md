@@ -252,7 +252,7 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 ## Check by turning the model
 
-For a heat problem, **Start a transient from this run** (or `app__study_transient_from_steady`) creates a transient study that begins at the temperatures of a solved steady run, so no computing time goes into the start-up. Change the loads on the new study, then plan and run it. It uses the same mesh, so no value is interpolated, and it is refused if the steady run did not converge or saved no temperature. The new study is not marked out of date if you solve the steady study again.
+For a heat problem, **Start a transient from this run** (or `app__study_transient_from_steady`) creates a transient study that begins at the temperatures of a solved steady run, so no computing time goes into the start-up. Change the loads on the new study, then plan and run it. It uses the same mesh, so no value is interpolated, and it is refused if the steady run did not converge or saved no temperature. If you solve the steady study again, the transient study’s case step reads **redo** and names it: its start still comes from the earlier result, so start a new transient to use the new one.
 
 **Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness. The same action can mirror the model in the x = 0 plane instead, for linear tetrahedra, triangles, quadrilaterals and hexahedra.
 
