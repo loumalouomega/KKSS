@@ -174,7 +174,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 | **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
-|  | [Cover more tutorials with step ticks](#cover-more-tutorials-with-step-ticks) | M | — |
 |  
 ### Check mesh quality before a solve
 
@@ -368,14 +367,6 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
-
-### Cover more tutorials with step ticks
-
-**Check and share ▸ Tutorial steps** on Home, and **Tutorial steps** in the Study panel, list which steps of the structural tutorial a study has done and update as it changes. No other tutorial is covered. Effort: **M**.
-
-- **First test.** Follow a second tutorial and see its steps tick.
-- **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own.
-- **Assistant parity.** The read-only tool exists.
 
 ### Ideas from the SALOME review {#salome-proposals}
 

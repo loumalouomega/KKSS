@@ -244,7 +244,7 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 ## Following the structural tutorial
 
-**Check and share ▸ Tutorial steps** on Home, **Tutorial steps** in the Study panel (or `app__tutorial_progress`) mark each step of the [structural tutorial](./tutorial-structural.md) done or not from your own study, names a wrong value such as a pressure on the wrong face, and leaves what it cannot check to you.
+**Check and share ▸ Tutorial steps** on Home, **Tutorial steps** in the Study panel (or `app__tutorial_progress`) mark each step of a tutorial done or not (structural, fluid, the three thermal ones, plate with a hole, potential flow, shallow water and eigenvalues) from your own study, names a wrong value such as a pressure on the wrong face, and leaves what it cannot check to you.
 
 ## Check by turning the model
 

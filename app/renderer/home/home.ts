@@ -10,6 +10,7 @@ import { t, translate } from "../../shared/i18n";
  * reload replays them. Both arrive pre-formatted because this is a browser
  * bundle with no node:path.
  */
+import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { setupUnitPanel } from "./unitPanel";
 import { setupShaftPanel } from "./shaftPanel";
@@ -645,19 +646,23 @@ document.getElementById("study-bundle")!.addEventListener("click", () => {
     values => workflowCall("run_verification_bundle", { runs: [{ studyId: study.id, runId }], outputPath: values.outputPath, apply: true }));
 });
 document.getElementById("study-tutorial")!.addEventListener("click", () => {
-  if (selectedStudy) showTutorialSteps(selectedStudy.id);
+  const study = selectedStudy; if (!study) return;
+  const match = t("The one that fits this study");
+  const titles = new Map(Object.entries(TUTORIALS).map(([key, spec]) => [translate(spec.title), key]));
+  form.open(t("Tutorial steps"), [{ name: "tutorial", label: t("Tutorial"), choices: [match, ...titles.keys()], value: match }],
+    values => { form.complete(); showTutorialSteps(study.id, titles.get(values.tutorial)); });
 });
 /** The study whose tutorial steps are on screen; they are asked for again when it changes. */
-let tutorialShown: { studyId: string; text: string; seen: string } | undefined;
+let tutorialShown: { studyId: string; tutorial?: string; text: string; seen: string } | undefined;
 /** What the steps depend on. Every call pushes a new snapshot, so only a change here asks again. */
 function studyState(studyId: string): string {
   return JSON.stringify(((workflowSnapshot?.project?.studies ?? []) as { id: string }[]).find(s => s.id === studyId) ?? null);
 }
-function showTutorialSteps(studyId: string): void {
+function showTutorialSteps(studyId: string, tutorial = tutorialShown?.studyId === studyId ? tutorialShown.tutorial : undefined): void {
   if (workflowPending) return;
-  workflowCall("tutorial_progress", { studyId, tutorial: "structural" });
+  workflowCall("tutorial_progress", { studyId, ...(tutorial ? { tutorial } : {}) });
   workflowAction = "tutorial";
-  tutorialShown = { studyId, text: tutorialShown?.studyId === studyId ? tutorialShown.text : "", seen: studyState(studyId) };
+  tutorialShown = { studyId, tutorial, text: tutorialShown?.studyId === studyId ? tutorialShown.text : "", seen: studyState(studyId) };
 }
 /** The other studies of the project, offered by name. */
 function otherStudies(studyId: string): { id: string; name: string }[] {
@@ -976,7 +981,7 @@ function renderWorkflow(raw: unknown): void {
   workflowSnapshot = value;
   // Only while the steps are still what the report area shows.
   const shown = tutorialShown;
-  if (shown?.text && studyState(shown.studyId) !== shown.seen && document.getElementById("run-review")!.textContent === shown.text) queueMicrotask(() => showTutorialSteps(shown.studyId));
+  if (shown?.text && studyState(shown.studyId) !== shown.seen && document.getElementById("run-review")!.textContent === shown.text) queueMicrotask(() => showTutorialSteps(shown.studyId, shown.tutorial));
   const hasProject = !!value.project;
   const studies = hasProject ? value.project?.studies ?? [] : [];
   // A selected project folder is enough to create the first optional study;

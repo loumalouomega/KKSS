@@ -877,11 +877,11 @@ export interface StudyPanelState {
   /** The `study_next_step` action for the active study, as plain text. */
   next?: { studyId: string; step: string; action: string };
   /** Tutorial steps of one study, once asked for. */
-  tutorial?: { studyId: string; steps: { title: string; status: string; detail?: string }[] };
+  tutorial?: { studyId: string; tutorial: string; title: string; steps: { title: string; args?: string[]; status: string; detail?: string }[] };
 }
 export type StudyToHost =
   | { type: "studyReady" | "hide" }
-  | { type: "tutorial"; studyId: string }
+  | { type: "tutorial"; studyId: string; tutorial?: string }
   | { type: "select"; studyId: string; runId?: string }
   | { type: "open"; studyId: string; stage: "geometry" | "mesh" | "case" | "results"; runId?: string };
 

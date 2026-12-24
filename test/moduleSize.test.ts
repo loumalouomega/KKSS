@@ -42,12 +42,12 @@ const ALLOWLIST: Record<string, number> = {
   // +31 for app__run_check (logic in loadBalance.ts);
   // +6 for the advised() wrapper on the other plan previews; +7 for app__study_map (logic in studyMap.ts); the difference preview and
   // explanation (logic in differenceBreakdown.ts); app__tutorial_progress (tutorialProgress.ts); the turned copy and its check (turnedCopy.ts); the bundle export (verificationBundle.ts); the study shaft setter; reading results for sensor placement (sensorPlacement.ts).
-  "app/main/services/workflows/service.ts": 4665,
+  "app/main/services/workflows/service.ts": 4668,
   // Reviewed: the reply-loop retry (logic in repetition.ts) added 15 lines, turn
   // undo (logic in turnUndo.ts) 32.
   "app/main/services/chat/chatService.ts": 2047,
   // The app orchestrator: tabs, screens, panels, quit.
-  "app/main/index.ts": 3222,
+  "app/main/index.ts": 3223,
 };
 /** Generated files (the TikZ icon pipeline output). */
 const GENERATED = new Set(["app/renderer/shell/shellIcons.ts"]);

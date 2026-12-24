@@ -73,7 +73,8 @@ import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
 import { compareTurned, turnMdpa, turnSettings } from './turnedCopy';
-import { tutorialProgress } from './tutorialProgress';
+import { CHECKED_TUTORIALS, guessTutorial, tutorialProgress } from './tutorialProgress';
+import { TUTORIALS } from './tutorialSpecs';
 import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
@@ -4644,12 +4645,14 @@ export class WorkflowService {
         const study = this.study(project, text(args, 'studyId'));
         return { studyId: study.id, name: study.name, nodes: studyMap(study, await readiness(store.root, study), project.studies) };
       }),
-      tool('tutorial_progress', 'Read-only: which steps of a tutorial (structural) a study has really done: done, todo, wrong (named, such as a load on the wrong face) or check-yourself. It never edits anything.', { studyId: str, tutorial: str }, ['studyId', 'tutorial'], async args => {
+      tool('tutorial_progress', `Read-only: which steps of a tutorial (${CHECKED_TUTORIALS.join(', ')}) a study has really done: done, todo, wrong (named, such as a load on the wrong face) or check-yourself. Without tutorial, the one that fits the study best. It never edits anything.`, { studyId: str, tutorial: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));
         const regions = study.mesh ? (await this.meshRegions(resolveReference(store.root, study.mesh))).regions : [];
-        return { studyId: study.id, steps: tutorialProgress(text(args, 'tutorial'), study, regions, (await readiness(store.root, study)).geometry === 'ready') };
+        const tutorial = typeof args.tutorial === 'string' && args.tutorial ? args.tutorial : guessTutorial(study, regions);
+        const steps = tutorialProgress(tutorial, study, regions, (await readiness(store.root, study)).geometry === 'ready');
+        return { studyId: study.id, tutorial, title: TUTORIALS[tutorial]!.title, steps };
       }),
       tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
       tool('study_shaft_set', 'Record the stepped shaft this study models (the app__shaft_check input), so every run review shows beam theory beside the solved von Mises maximum. shaft: null removes it. It solves and judges nothing.', { studyId: str, shaft: { type: ['object', 'null'] } }, ['studyId', 'shaft'], args => this.setShaft(args)),

@@ -5,6 +5,8 @@ import { glyph } from "../glyphs";
 import { stageLabel, nextLabel, stateLabel } from "./studyView";
 import { runForResults } from "../../main/services/studyPanelCore";
 import { tutorialText, type TutorialValue } from "../home/studyMapText";
+import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
+import { translate } from "../../shared/i18n";
 
 declare global {
   interface Window { studyApi: { post(message: StudyToHost): void; onMessage(handler: (message: StudyPanelState) => void): void } }
@@ -76,9 +78,20 @@ function chainView(chain: StudyChainInfo, next: StudyPanelState["next"], tutoria
   if (chain.active) {
     root.append(button(t("Tutorial steps"), `${t("Tutorial steps")}: ${chain.name}`, true, () => api.post({ type: "tutorial", studyId: chain.id })));
     if (tutorial?.studyId === chain.id) {
+      const pick = document.createElement("select");
+      pick.className = "field";
+      pick.setAttribute("aria-label", t("Tutorial"));
+      for (const [key, spec] of Object.entries(TUTORIALS)) {
+        const option = document.createElement("option");
+        option.value = key; option.textContent = translate(spec.title);
+        pick.append(option);
+      }
+      pick.value = tutorial.tutorial;
+      pick.addEventListener("change", () => api.post({ type: "tutorial", studyId: chain.id, tutorial: pick.value }));
+      root.append(pick);
       const steps = document.createElement("p");
       steps.className = "tutorial";
-      steps.textContent = tutorialText(tutorial as TutorialValue);
+      steps.textContent = tutorialText({ ...tutorial as TutorialValue, title: undefined });
       root.append(steps);
     }
   }

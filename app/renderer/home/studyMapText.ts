@@ -25,12 +25,13 @@ export function renderStudyMap(host: HTMLElement, value: StudyMapValue, fix: (to
   }));
 }
 
-export interface TutorialValue { steps?: { title: string; status: string; detail?: string }[] }
+export interface TutorialValue { tutorial?: string; title?: string; steps?: { title: string; args?: string[]; status: string; detail?: string }[] }
 
 /** Tutorial steps as lines of text, the state as a word. */
 export function tutorialText(value: TutorialValue): string {
   const state: Record<string, string> = { done: t("done"), todo: t("to do"), wrong: t("wrong"), "check-yourself": t("check this yourself") };
-  return (value.steps ?? []).map((s, i) => `${i + 1}. ${translate(s.title)} — ${state[s.status] ?? s.status}${s.detail ? `\n    ${s.detail}` : ""}`).join("\n");
+  const heading = value.title ? `${translate(value.title)}\n` : "";
+  return heading + (value.steps ?? []).map((s, i) => `${i + 1}. ${translate(s.title, Object.fromEntries((s.args ?? []).map((a, n) => [n, translate(a)])))} — ${state[s.status] ?? s.status}${s.detail ? `\n    ${s.detail}` : ""}`).join("\n");
 }
 
 export interface DifferenceValue { base?: number; other?: number; totalPercent?: number | null; combinedPercent?: number | null; changes?: { label: string; percent: number | null; reason?: string }[] }
