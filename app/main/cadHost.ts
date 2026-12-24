@@ -3596,8 +3596,7 @@ export class CadHost {
 
   /**
    * File ▸ Export Drawing Sheet… (provider.handleExportSheet, cad 2.3.0): several
-   * views at one scale with a title block and pinned annotations. No unit pick:
-   * the scale ratio must stay in real mm, unlike the silhouette export above.
+   * views at one scale with annotations; no unit pick, as the scale stays in mm.
    */
   private async handleExportSheet(modelPath: string, route: FileRoute): Promise<void> {
     await runExportSheet({
