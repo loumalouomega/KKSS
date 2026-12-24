@@ -1851,5 +1851,18 @@
   "Values: 1, 2, 3": "Valores: 1, 2, 3",
   "Mirrored in the x = 0 plane": "Reflejado en el plano x = 0",
   "Turned 90° about Z": "Girado 90° alrededor de Z",
-  "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.": "Crear un estudio nuevo sobre una copia de la malla, con las cargas y los apoyos cambiados también. El original no cambia."
+  "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.": "Crear un estudio nuevo sobre una copia de la malla, con las cargas y los apoyos cambiados también. El original no cambia.",
+  "Check before a long study": "Comprobar antes de un estudio largo",
+  "Long-study results": "Resultados del estudio largo",
+  "looks ready": "parece listo",
+  "noisy": "con ruido",
+  "not smooth": "no es suave",
+  "not affected": "no le afecta",
+  "not judged": "sin juzgar",
+  "No saved quantity to judge. Evaluate the same quantity on the latest run and on the three extra runs.": "No hay ninguna magnitud guardada que juzgar. Evalúa la misma magnitud en la última ejecución y en las tres ejecuciones adicionales.",
+  "Looks ready speaks only for these four solves.": "«Parece listo» solo habla de estas cuatro resoluciones.",
+  "This study has no case settings with a number to step. Set up its case first.": "Este estudio no tiene ningún ajuste del caso con un número que variar. Configura primero su caso.",
+  "Three extra solves: one with tighter solver settings, and two with this number stepped up.": "Tres resoluciones adicionales: una con ajustes del solver más estrictos y dos con este número aumentado.",
+  "Step, as a share of the number:": "Paso, como fracción del número:",
+  "Enter a step above 0 and at most 1.": "Introduce un paso mayor que 0 y como máximo 1."
 }

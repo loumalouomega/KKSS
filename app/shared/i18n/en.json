@@ -1851,5 +1851,18 @@
   "Values: 1, 2, 3": "Values: 1, 2, 3",
   "Mirrored in the x = 0 plane": "Mirrored in the x = 0 plane",
   "Turned 90° about Z": "Turned 90° about Z",
-  "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.": "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."
+  "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.": "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.",
+  "Check before a long study": "Check before a long study",
+  "Long-study results": "Long-study results",
+  "looks ready": "looks ready",
+  "noisy": "noisy",
+  "not smooth": "not smooth",
+  "not affected": "not affected",
+  "not judged": "not judged",
+  "No saved quantity to judge. Evaluate the same quantity on the latest run and on the three extra runs.": "No saved quantity to judge. Evaluate the same quantity on the latest run and on the three extra runs.",
+  "Looks ready speaks only for these four solves.": "Looks ready speaks only for these four solves.",
+  "This study has no case settings with a number to step. Set up its case first.": "This study has no case settings with a number to step. Set up its case first.",
+  "Three extra solves: one with tighter solver settings, and two with this number stepped up.": "Three extra solves: one with tighter solver settings, and two with this number stepped up.",
+  "Step, as a share of the number:": "Step, as a share of the number:",
+  "Enter a step above 0 and at most 1.": "Enter a step above 0 and at most 1."
 }

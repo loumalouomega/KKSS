@@ -44,3 +44,13 @@ export function differenceText(value: DifferenceValue): string {
     t("Only together: {0}", { 0: percent(value.combinedPercent) }),
   ].join("\n");
 }
+
+export interface ProbeValue { quantities?: { quantity: string; verdict: string; detail: string }[] }
+
+/** The long-study check, one quantity per block, the verdict as words. */
+export function probeText(value: ProbeValue): string {
+  const verdict: Record<string, string> = { "looks-ready": t("looks ready"), noisy: t("noisy"), "not-smooth": t("not smooth"), "no-effect": t("not affected"), "not-judged": t("not judged") };
+  const rows = value.quantities ?? [];
+  if (!rows.length) return t("No saved quantity to judge. Evaluate the same quantity on the latest run and on the three extra runs.");
+  return [...rows.map(r => `${r.quantity}: ${verdict[r.verdict] ?? r.verdict}\n${r.detail}`), t("Looks ready speaks only for these four solves.")].join("\n\n");
+}

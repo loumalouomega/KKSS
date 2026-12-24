@@ -286,7 +286,7 @@ Ask the assistant to run an uncertainty study with a limit and keep it on a stud
 
 ## Before a long study
 
-Ask the assistant to check that the case is ready. It plans three extra solves (the same case under tighter solver settings, and one setting stepped once and twice), and after they run it says for each saved quantity whether small changes drown in noise or the answer is not smooth. **Looks ready** speaks only for those four solves.
+Press **Check before a long study** on a study (under **Check and share**), or ask the assistant. It plans three extra solves (the same case under tighter solver settings, and one setting stepped once and twice), and after they run it says for each saved quantity whether small changes drown in noise or the answer is not smooth. **Looks ready** speaks only for those four solves. After they run, save the same quantity on each and press **Long-study results**.
 
 ## Drawings and photos in chat
 

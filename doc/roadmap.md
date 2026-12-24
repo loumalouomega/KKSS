@@ -151,7 +151,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
-|  | [Put the long-study check in Home](#put-the-long-study-check-in-home) | S | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
@@ -386,14 +385,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
 
-### Put the long-study check in Home
-
-`app__queue_probe_preview` and `app__run_probe_check` solve a case harder and at two stepped inputs, and say whether a saved quantity drowns in solver noise or is not smooth. Both verdicts are confirmed on real cantilever solves, but only the assistant can run it. Effort: **S**.
-
-- **First test.** A button on a study previews the three solves, and after they run shows each quantity’s verdict.
-- **Failure case.** A quantity not saved on all four runs is **not judged**.
-- **Assistant parity.** Both tools exist.
-
 ### Correct a transient run with measurements
 
 Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. `app__run_field_rebuild` already estimates one field from readings.
@@ -504,7 +495,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **[Put the long-study check in Home](#put-the-long-study-check-in-home) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.

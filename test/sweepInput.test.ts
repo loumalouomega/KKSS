@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingPaths, sweepBounds, sweepRows } from "../app/renderer/home/sweepInput";
+import { settingPaths, steppablePaths, sweepBounds, sweepRows } from "../app/renderer/home/sweepInput";
 
 const raw = (...rows: [string, string][]) => JSON.stringify(rows.map(([name, values]) => ({ name, values })));
 
@@ -16,4 +16,8 @@ describe("sweep table input", () => {
   it("suggests nested single values, list items by number", () => {
     expect(settingPaths({ problemtypeId: "x", values: { problem: { timeStep: 1, list: [1] } } })).toEqual(["values.problem.timeStep", "values.problem.list.0"]);
   });
+});
+
+it("offers only non-zero numbers to step, Young's modulus first", () => {
+  expect(steppablePaths({ values: { a: 1, b: 0, c: "x" }, materials: [{ values: { YOUNG_MODULUS: 2 } }] })).toEqual(["materials.0.values.YOUNG_MODULUS", "values.a"]);
 });

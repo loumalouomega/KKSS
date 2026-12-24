@@ -246,6 +246,13 @@ for (const vector of [false, true]) await scenario(vector ? 'limit-vector' : 'li
     activeStudyId: study.id, activeRunId: run.id, studies: [study], queue: { paused: true, tasks: [] } }));
   const app = await c.launch();
   const home = await c.page(app, 'home');
+  // The long-study check offers the case's numbers and plans three extra solves.
+  if (!(await home.locator('#study-checks').evaluate(el => el.open))) await home.locator('#study-checks summary').click();
+  await home.locator('#study-probe:enabled').click();
+  // Without case settings the form says what to do first; with them it lists numbers.
+  const stepped = home.locator('#workflow-input-path, #workflow-input-none');
+  await stepped.waitFor();
+  await home.keyboard.press('Escape');
   await home.locator('#study-review-run:enabled').click();
   const chart = home.locator('.sample-chart');
   const show = chart.getByRole('button', { name: 'Show frame' });

@@ -31,3 +31,11 @@ export function settingPaths(settings: unknown, prefix = "", depth = 0): string[
     return typeof v === "number" || typeof v === "string" || typeof v === "boolean" ? (prefix ? [path] : []) : settingPaths(v, path, depth + 1);
   });
 }
+
+/** Settings a stepped solve can move: non-zero numbers. Young's modulus comes first. */
+export function steppablePaths(settings: unknown): string[] {
+  const at = (path: string) => path.split(".").reduce<unknown>((v, key) => (v as Record<string, unknown> | undefined)?.[key], settings);
+  return settingPaths(settings)
+    .filter(path => { const v = at(path); return typeof v === "number" && v !== 0; })
+    .sort((a, b) => Number(!a.endsWith("YOUNG_MODULUS")) - Number(!b.endsWith("YOUNG_MODULUS")));
+}

@@ -1,5 +1,5 @@
 import "../localization";
-import { differenceText, renderStudyMap, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue } from "./studyMapText";
+import { differenceText, renderStudyMap, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue, probeText, type ProbeValue } from "./studyMapText";
 import { t, translate } from "../../shared/i18n";
 /**
  * Home screen: the config-driven main menu shown on launch (see homeConfig.ts),
@@ -11,7 +11,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
-import { settingPaths, sweepBounds, sweepRows } from "./sweepInput";
+import { settingPaths, steppablePaths, sweepBounds, sweepRows } from "./sweepInput";
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { setupUnitPanel } from "./unitPanel";
 import { setupShaftPanel } from "./shaftPanel";
@@ -174,7 +174,7 @@ const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTM
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
-let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | "tutorial" | "difference" | undefined;
+let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | "tutorial" | "difference" | "probe" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
 let selectedRunId: string | undefined;
@@ -385,7 +385,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview", "queue_difference_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview", "queue_difference_preview", "queue_probe_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -595,6 +595,25 @@ document.getElementById("study-parameters")!.addEventListener("click", () => {
 });
 document.getElementById("study-double-loads")!.addEventListener("click", () => {
   if (selectedStudy) workflowCall("queue_doubled_loads_preview", { studyId: selectedStudy.id });
+});
+document.getElementById("study-probe")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const found = (workflowSnapshot?.project?.studies as Array<{ id: string; caseSettings?: unknown }> | undefined)?.find(s => s.id === study.id);
+  const paths = steppablePaths(found?.caseSettings);
+  if (!paths.length) { form.open(t("Check before a long study"), [{ name: "none", label: t("This study has no case settings with a number to step. Set up its case first."), value: "" }], () => undefined); return; }
+  form.open(t("Check before a long study"), [
+    { name: "path", label: t("Three extra solves: one with tighter solver settings, and two with this number stepped up."), choices: paths, value: paths[0]! },
+    { name: "step", label: t("Step, as a share of the number:"), value: "0.05" },
+  ], values => {
+    const step = Number(values.step);
+    if (!(step > 0 && step <= 1)) throw new Error(t("Enter a step above 0 and at most 1."));
+    workflowCall("queue_probe_preview", { studyId: study.id, path: values.path, relativeStep: step });
+  });
+});
+document.getElementById("study-probe-read")!.addEventListener("click", () => {
+  if (!selectedStudy) return;
+  workflowCall("run_probe_check", { studyId: selectedStudy.id });
+  workflowAction = "probe";
 });
 document.getElementById("study-check-run")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
@@ -1337,8 +1356,8 @@ api.onMessage((raw) => {
         tool => document.getElementById(tool === "app__study_relink_source" ? "study-relink-source" : "study-plan-run")!.click());
       return;
     }
-    if ((workflowAction === "tutorial" || workflowAction === "difference") && value && typeof value === "object") {
-      const text = workflowAction === "tutorial" ? tutorialText(value as TutorialValue) : differenceText(value as DifferenceValue);
+    if ((workflowAction === "tutorial" || workflowAction === "difference" || workflowAction === "probe") && value && typeof value === "object") {
+      const text = workflowAction === "tutorial" ? tutorialText(value as TutorialValue) : workflowAction === "probe" ? probeText(value as ProbeValue) : differenceText(value as DifferenceValue);
       if (workflowAction === "tutorial" && tutorialShown) tutorialShown.text = text;
       workflowAction = undefined;
       (document.getElementById("run-review") as HTMLElement).textContent = text;
