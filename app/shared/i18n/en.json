@@ -1945,5 +1945,10 @@
   "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.": "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.",
   "Viewer sections and ribbons apply to documents opened from now on.": "Viewer sections and ribbons apply to documents opened from now on.",
   "Lowest possible temperature (optional):": "Lowest possible temperature (optional):",
-  "Highest possible temperature (optional):": "Highest possible temperature (optional):"
+  "Highest possible temperature (optional):": "Highest possible temperature (optional):",
+  "CAD Beside This Mesh": "CAD Beside This Mesh",
+  "Open an exported mesh in Post-Processing first.": "Open an exported mesh in Post-Processing first.",
+  "This mesh has no export manifest, so KKSS cannot tell which model it came from. Export it from the CAD view with its manifest.": "This mesh has no export manifest, so KKSS cannot tell which model it came from. Export it from the CAD view with its manifest.",
+  "Open {0} in Pre-Processing first: the mesh was exported from it.": "Open {0} in Pre-Processing first: the mesh was exported from it.",
+  "{0} changed since this mesh was exported. Export it again.": "{0} changed since this mesh was exported. Export it again."
 }

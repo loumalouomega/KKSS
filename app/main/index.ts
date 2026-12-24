@@ -1,4 +1,5 @@
 import { documentReplacementQueue } from "./services/documentReplacement";
+import { toggleLinkedViews } from "./services/linkedViews";
 import { printHtmlToPdf } from "./services/staticReport";
 import { configureLocale } from "./services/locale";
 import { t, translate } from "../shared/i18n";
@@ -1911,7 +1912,6 @@ function pushPanels(): void {
   if (!main) return;
   sendShell({ type: "panels", terminal: main.terminalVisible(), chat: main.chatVisible(), study: main.studyVisible(), project: main.projectVisible(), bellUnread: bellUnread() });
 }
-
 /** The shell bell's unread count: warnings+errors since the last bell visit. */
 const BELL_SEEN_KEY = "outputBellSeenAt";
 function bellUnread(): number {
@@ -1926,7 +1926,6 @@ messageLog.subscribe((entry) => {
     pushPanels();
   }
 });
-
 /** View ▸ Reset Layout (roadmap item 13): the way back from a persisted
  *  window placement nobody remembers choosing — default size centred on the
  *  primary display, unmaximised; the next session save records it. */
@@ -2727,6 +2726,7 @@ app.whenReady().then(() => {
     main,
     activeCadHost,
     activeMeshHost,
+    toggleLinkedViews: () => void toggleLinkedViews(main!, (id) => cadHosts.get(id)?.currentFile, (id) => meshHosts.get(id)?.currentFile, (text) => toast("warning", text)).then(() => installMenu(menuDeps)),
     editor,
     openStudio: () => showStudio(__dirname),
     setScreen,
