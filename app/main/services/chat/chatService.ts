@@ -100,7 +100,7 @@ import { MAX_TURN_METRICS, quotaUnavailable, quotaView, summarizeSessionMetrics,
 import { buildSessionRecord, recordDigest } from "./sessionMetrics";
 import { applyCompaction, nextCount } from "./compaction";
 import { RepeatGuard, TextLoopGuard, askUnlessLooping, type LoopAttempt, LOOP_MESSAGE, cutLoop, repeatMessage, type Repeat } from "./repetition";
-import { TurnUndo, type TurnChanges } from "./turnUndo";
+import { TurnUndo, type ProjectRuns, type TurnChanges } from "./turnUndo";
 import { TurnStore } from "./turnHistory";
 import { readBack } from "./drawingReadBack";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
@@ -616,6 +616,8 @@ export interface ChatDeps {
   /** Where conversations are persisted — <userData>/chats. Injected rather
    *  than read from `app` so the service is testable without Electron paths. */
   chatsDir: string;
+  /** Lets Undo this turn remove the runs a reply queued. */
+  projectRuns?: ProjectRuns;
   /** Currently open files, appended as context to each request. */
   currentFiles(): OpenFilesInfo;
   /** The explicit project folder, if one was chosen — never the inferred one.
@@ -717,7 +719,7 @@ export class ChatService {
 
   constructor(private readonly deps: ChatDeps) {
     this.store = new TranscriptStore(deps.chatsDir);
-    this.undo = new TurnStore(path.join(deps.chatsDir, "undo"));
+    this.undo = new TurnStore(path.join(deps.chatsDir, "undo"), deps.projectRuns);
     ipcMain.on("chat:toHost", (event, raw) => {
       if (!this.target || event.sender !== this.target) return;
       if (!raw || typeof raw !== "object") return;
@@ -1792,7 +1794,7 @@ export class ChatService {
     this.partial = "";
     this.stoppedMarked = false;
     this.repeatGuard = allowRepeats ? null : new RepeatGuard();
-    this.turnUndo = new TurnUndo();
+    this.turnUndo = new TurnUndo(this.deps.projectRuns);
     this.repeated = null;
     this.sendTo(convo, { type: "busy", busy: true });
     this.abort = new AbortController();

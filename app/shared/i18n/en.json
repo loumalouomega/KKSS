@@ -1910,5 +1910,6 @@
   "Calibrate from measurements…": "Calibrate from measurements…",
   "Values to find, one per line: setting,minimum,maximum": "Values to find, one per line: setting,minimum,maximum",
   "Measurements, one per line: x,y,z,field,component,value,fit or check": "Measurements, one per line: x,y,z,field,component,value,fit or check",
-  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed."
+  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.",
+  "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.": "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone."
 }

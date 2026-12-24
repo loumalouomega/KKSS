@@ -501,7 +501,7 @@ export interface ChatComposerState {
 
 /** Messages sent to the chat-sidebar renderer. */
 export type ChatToWebview =
-  | { type: "turnChanges"; changes: { state: "undo" | "redo"; files: string[]; notCovered: string[]; earlier?: boolean } | null; error?: string }
+  | { type: "turnChanges"; changes: { state: "undo" | "redo"; files: string[]; notCovered: string[]; runs?: number; earlier?: boolean } | null; error?: string }
   | {
       type: "state";
       entries: ChatWireEntry[];

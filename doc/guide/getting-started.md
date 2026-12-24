@@ -272,7 +272,7 @@ The third choice restates a static case in millimetres, newtons, tonnes and seco
 
 ## Undo an assistant turn
 
-After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. When a tool writes into a folder, such as a mesh split, the files it added there are removed too (up to 500 files in a folder). If any of them changed since, nothing is touched and you are told which. Tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It is kept when KKSS closes, in its settings folder, and removed with the conversation. The last five such turns are kept: after an undo, **Undo the turn before** goes one further back.
+After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. When a tool writes into a folder, such as a mesh split, the files it added there are removed too (up to 500 files in a folder). If any of them changed since, nothing is touched and you are told which. Runs the reply put in the queue are removed too, together with any study made for them: their folders go to the system trash, and this cannot be redone. Nothing is touched if such a run is still working, its recorded results have changed, or a later run was made from it. Other tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It is kept when KKSS closes, in its settings folder, and removed with the conversation. The last five such turns are kept: after an undo, **Undo the turn before** goes one further back.
 
 ## When a reply repeats itself
 

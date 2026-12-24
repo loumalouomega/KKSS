@@ -1159,10 +1159,11 @@ function renderTurnChanges(changes: Extract<ChatToWebview, { type: "turnChanges"
   const names = changes.files.map(f => f.split(/[\\/]/).pop()).join(", ");
   const lines = [];
   if (names) lines.push(changes.state === "undo" ? t("The last reply changed: {0}", { 0: names }) : t("Undone: {0}", { 0: names }));
+  if (changes.runs && changes.state === "undo") lines.push(t("Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.", { 0: changes.runs }));
   if (changes.notCovered.length) lines.push(t("Not covered by undo: {0}", { 0: changes.notCovered.join(", ") }));
   if (error) lines.push(error);
   document.getElementById("turn-changes-text")!.textContent = lines.join("\n");
-  turnUndo.hidden = !changes.files.length;
+  turnUndo.hidden = !changes.files.length && !changes.runs;
   turnUndo.disabled = false;
   turnUndoEarlier.hidden = !changes.earlier;
   turnUndoEarlier.disabled = false;

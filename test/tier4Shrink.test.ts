@@ -94,7 +94,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
       const points = places.map(p => ({ ...p, field: 'DISPLACEMENT', component: 'z' as const, value: 0 }));
       const truth = readPoints(vtk, points);
       const wrong = structuredClone(state);
-      (wrong.materials[0] as { values: { YOUNG_MODULUS: number } }).values.YOUNG_MODULUS = 147e9;
+      (wrong.materials[0] as unknown as { values: { YOUNG_MODULUS: number } }).values.YOUNG_MODULUS = 147e9;
       await invoke('study_set_settings', { studyId: study.id, caseSettings: wrong as unknown as Json });
       const out = await invoke('study_calibrate', { studyId: study.id, maxRuns: 10,
         parameters: [{ path: 'materials.0.values.YOUNG_MODULUS', min: 50e9, max: 500e9 }],

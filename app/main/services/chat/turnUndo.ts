@@ -5,7 +5,9 @@
  * sidecars) are kept in memory. Undo puts them back, only while every one of
  * them still holds what the turn left there. A folder an argument names is kept
  * file by file, so files the turn adds to it go too. A tool whose writes cannot be
- * named beforehand is reported as not covered, never guessed.
+ * named beforehand is reported as not covered, never guessed. Runs the turn put
+ * in the queue are removed through the project itself, with any study made for
+ * them; that cannot be redone.
  */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
@@ -22,9 +24,18 @@ const PROJECT_TOOLS = /^app__study_(?!turned_copy|template|snapshot|journal|open
 type Content = Buffer | null;
 interface Kept { before: Content; after: Content }
 
-export interface SavedTurn { state: "undo" | "redo"; missed: string[]; folders: [string, boolean][]; files: [string, string | null, string | null][] }
+export interface SavedTurn { state: "undo" | "redo"; missed: string[]; folders: [string, boolean][]; files: [string, string | null, string | null][]; runs?: string[]; studies?: string[] }
 
-export interface TurnChanges { state: "undo" | "redo"; files: string[]; notCovered: string[] }
+export interface TurnChanges { state: "undo" | "redo"; files: string[]; notCovered: string[]; runs?: number }
+
+/** The project's runs and studies, and how to take some of them out again. */
+export interface ProjectRuns {
+  snapshot(): Promise<{ runs: string[]; studies: string[] }>;
+  /** Removes all of them or nothing, throwing when a run is busy, changed or in use. */
+  remove(runs: string[], studies: string[]): Promise<void>;
+}
+
+const QUEUE_TOOLS = /^app__queue_(enqueue|resume|resume_row|pause|cancel|reorder|adaptive_preview)$/;
 
 export class TurnUndo {
   private readonly files = new Map<string, Kept>();
@@ -33,16 +44,27 @@ export class TurnUndo {
   private readonly folders = new Map<string, boolean>();
   private size = 0;
   private state: "open" | "undo" | "redo" = "open";
+  private start?: { runs: string[]; studies: string[] };
+  private readonly queueTools = new Set<string>();
+  private readonly studyTools = new Set<string>();
+  private runs: string[] = [];
+  private studies: string[] = [];
+  /** Runs were removed: there is nothing to redo, so the history drops this turn. */
+  consumed = false;
+
+  constructor(private readonly project?: ProjectRuns) {}
 
   /** For keeping the turn across a restart. */
   toJSON(): SavedTurn {
     const text = (c: Content) => c && c.toString("base64");
-    return { state: this.state === "redo" ? "redo" : "undo", missed: [...this.missed], folders: [...this.folders], files: [...this.files].map(([f, k]) => [f, text(k.before), text(k.after)]) };
+    return { ...(this.runs.length ? { runs: this.runs, studies: this.studies } : {}), state: this.state === "redo" ? "redo" : "undo", missed: [...this.missed], folders: [...this.folders], files: [...this.files].map(([f, k]) => [f, text(k.before), text(k.after)]) };
   }
 
-  static fromJSON(saved: SavedTurn): TurnUndo {
-    const turn = new TurnUndo(), bytes = (c: string | null) => c === null ? null : Buffer.from(c, "base64");
+  static fromJSON(saved: SavedTurn, project?: ProjectRuns): TurnUndo {
+    const turn = new TurnUndo(project), bytes = (c: string | null) => c === null ? null : Buffer.from(c, "base64");
     turn.state = saved.state === "redo" ? "redo" : "undo";
+    turn.runs = (saved.runs ?? []).map(String);
+    turn.studies = (saved.studies ?? []).map(String);
     for (const name of saved.missed) turn.missed.add(String(name));
     for (const [folder, existed] of saved.folders) turn.folders.set(folder, existed === true);
     for (const [file, before, after] of saved.files) {
@@ -91,6 +113,9 @@ export class TurnUndo {
 
   /** Call before a write tool runs. */
   async before(name: string, argsJson: string, projectRoot: string | undefined): Promise<void> {
+    this.start ??= await this.project?.snapshot().catch(() => undefined);
+    if (this.project && QUEUE_TOOLS.test(name)) { this.queueTools.add(name); return; }
+    if (name.startsWith("app__study_")) this.studyTools.add(name);
     let targets = scopedCallPaths(name, argsJson);
     if (!targets && projectRoot && PROJECT_TOOLS.test(name)) targets = [path.join(projectRoot, ".kkss", "project.json")];
     if (!targets) { this.missed.add(name); return; }
@@ -111,6 +136,16 @@ export class TurnUndo {
 
   /** Call once the turn is over. Returns what changed, or null when nothing did. */
   async finish(): Promise<TurnChanges | null> {
+    const now = this.start && await this.project!.snapshot().catch(() => undefined);
+    if (now) this.runs = now.runs.filter(id => !this.start!.runs.includes(id));
+    if (this.runs.length) {
+      this.studies = now!.studies.filter(id => !this.start!.studies.includes(id));
+      // The queue keeps writing the project file, so it is edited, not put back.
+      for (const file of this.files.keys()) if (path.basename(file) === "project.json" && path.basename(path.dirname(file)) === ".kkss") {
+        this.files.delete(file);
+        for (const tool of this.studyTools) if (tool !== "app__study_create") this.missed.add(tool);
+      }
+    } else for (const tool of this.queueTools) this.missed.add(tool);
     // A folder the turn made: the path was not there before and holds files now.
     for (const [file, kept] of this.files) {
       if (kept.before === null && await this.isFolder(file)) { this.files.delete(file); this.folders.set(file, false); }
@@ -132,16 +167,20 @@ export class TurnUndo {
   }
 
   changes(): TurnChanges | null {
-    if (this.state === "open" || (!this.files.size && !this.missed.size)) return null;
-    return { state: this.state, files: [...this.files.keys()], notCovered: [...this.missed] };
+    if (this.state === "open" || this.consumed || (!this.files.size && !this.missed.size && !this.runs.length)) return null;
+    return { state: this.state, files: [...this.files.keys()], notCovered: [...this.missed], ...(this.runs.length ? { runs: this.runs.length } : {}) };
   }
 
   /** Undo, or redo after an undo. Refused as a whole if any file changed since. */
   async swap(): Promise<TurnChanges> {
-    if (this.state === "open" || !this.files.size) throw new Error("There is nothing to take back.");
+    if (this.state === "open" || this.consumed || (!this.files.size && !this.runs.length)) throw new Error("There is nothing to take back.");
     const undoing = this.state === "undo";
     for (const [file, kept] of this.files) {
       if (!same(await this.read(file), undoing ? kept.after : kept.before)) throw new Error(`${path.basename(file)} has changed since, so nothing was touched.`);
+    }
+    if (this.runs.length) {
+      if (!this.project) throw new Error("The project these runs belong to is not open.");
+      await this.project.remove(this.runs, this.studies);
     }
     for (const [file, kept] of this.files) {
       const content = undoing ? kept.before : kept.after;
@@ -155,7 +194,10 @@ export class TurnUndo {
       for (const sub of (await this.walk(folder).catch(() => ({ folders: [] as string[] }))).folders.reverse()) await fs.rmdir(sub).catch(() => undefined);
     }
     this.state = undoing ? "redo" : "undo";
-    return this.changes()!;
+    if (!this.runs.length) return this.changes()!;
+    const taken = this.changes()!;
+    this.consumed = true;
+    return taken;
   }
 }
 

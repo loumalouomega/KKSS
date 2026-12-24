@@ -110,7 +110,7 @@ import { manualLaunchAvailability, resolveThreads } from "./services/workflows/e
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { runnableContentTool } from "./services/workflows/runnableContent";
 import { turnChangesTool } from "./services/chat/turnUndo";
-import { managePacks, packTools } from "./services/packsUi";
+import { managePacks, packTools, turnRuns } from "./services/packsUi";
 import { verificationStatusTool } from "./services/workflows/verificationStatus";
 import { analysisTools } from "./services/workflows/analysisTools";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
@@ -2686,7 +2686,7 @@ app.whenReady().then(() => {
     assistantDefs: assistantDefs ?? undefined,
     openAssistantDir,
     hooks: hookEngine ?? undefined,
-    chatsDir: path.join(app.getPath("userData"), "chats"),
+    chatsDir: path.join(app.getPath("userData"), "chats"), projectRuns: turnRuns(() => workflows!.store(), dir => shell.trashItem(dir)),
     projectRoot: () => projectRoot.explicit(),
     currentFiles: () => ({
       workflowContext: workflows?.context(),

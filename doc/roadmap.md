@@ -147,7 +147,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
-|  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
@@ -301,14 +300,6 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 - **First test.** A heated bar starts from a wrong temperature. Ten runs, corrected with synthetic readings from two sensors, end closer to the true field than ten uncorrected runs, including at places with no sensor.
 - **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
 - **Assistant parity.** The assistant prepares the plan and reads the correction at each step. The corrected fields are labelled as estimates and never replace the plain simulation.
-
-### Extend undo of an assistant turn
-
-**Undo this turn** restores the files and folders an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or whose paths cannot be read from their arguments (it names them), and it keeps the last five such turns of each conversation, up to 50 MB of file copies. Effort: **S–M**.
-
-- **First test.** A turn that runs a solve can remove the run it made.
-- **Failure case.** A file changed after the turn blocks the whole undo.
-- **Assistant parity.** `app__turn_changes` lists what a turn changed; only the user can undo.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 

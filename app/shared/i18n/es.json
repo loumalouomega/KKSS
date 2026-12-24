@@ -1910,5 +1910,6 @@
   "Calibrate from measurements…": "Calibrar con mediciones…",
   "Values to find, one per line: setting,minimum,maximum": "Valores a encontrar, uno por línea: ajuste,mínimo,máximo",
   "Measurements, one per line: x,y,z,field,component,value,fit or check": "Mediciones, una por línea: x,y,z,campo,componente,valor,fit o check",
-  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Resuelve copias del caso hasta que coincida con tus mediciones y comprueba el resultado con las líneas marcadas como check. El estudio no se modifica."
+  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Resuelve copias del caso hasta que coincida con tus mediciones y comprueba el resultado con las líneas marcadas como check. El estudio no se modifica.",
+  "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.": "Deshacer también elimina {0} ejecución(es) en cola y envía sus archivos a la papelera. Esto no se puede rehacer."
 }

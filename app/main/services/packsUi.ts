@@ -9,6 +9,7 @@ import { showQuickPick } from "./quickPick";
 import { enablePackScripts, exportPack, installedPacks, installPack, packPath, packScripts, removePack } from "./workflows/packs";
 
 export { packTools } from "./workflows/packs";
+export { turnRuns } from "./workflows/turnRuns";
 
 /** Every project file a pack can carry. */
 async function packable(root: string): Promise<string[]> {
