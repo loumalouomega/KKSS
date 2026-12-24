@@ -287,7 +287,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Linear buckling analysis” → Euler buckling benchmark.** `app__run_buckling_path` only reviews buckling data it is given; nothing here can compute a load factor until Mesh offers the solver type.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
-- **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
+- **CAD “Hex-readiness check” → CAD splitting the pipe tee into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
