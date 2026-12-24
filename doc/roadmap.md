@@ -140,7 +140,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
-|  | [Verify the offline bundle on a solved study](#verify-the-offline-bundle-on-a-solved-study) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
@@ -199,14 +198,6 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **First test.** On the [plate with a hole](./guide/tutorial-plate-hole.md), save a safety margin as yield stress divided by von Mises stress. Its smallest value must sit where the von Mises stress is largest. Solve again on another mesh, and the study evaluates the saved quantity without retyping it.
 - **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
 - **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
-
-### Verify the offline bundle on a solved study
-
-**Check and share ▸ Package for a colleague** and `app__run_verification_bundle` pack succeeded runs with their report, inputs, results and checksums. No real 3-mesh study has been exported, and result companion files that a run does not record are left out. Effort: **S**, on a machine with Kratos.
-
-- **First test.** Export a solved 3-mesh refinement study, unpack it on a clean profile, and confirm the report opens offline and every checksum matches.
-- **Failure case.** A result changed since the run is refused by name.
-- **Assistant parity.** The tool exists.
 
 ### Keep critical commands reachable on small screens
 
