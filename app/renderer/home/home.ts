@@ -617,6 +617,14 @@ document.getElementById("study-probe-read")!.addEventListener("click", () => {
   workflowCall("run_probe_check", { studyId: selectedStudy.id });
   workflowAction = "probe";
 });
+document.getElementById("study-transient")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Start a transient from this run"), [
+    { name: "timeStep", label: t("Time step (s):"), value: "1" },
+    { name: "endTime", label: t("End time (s):"), value: "10" },
+  ], values => workflowCall("study_transient_from_steady", { studyId: study.id, runId, timeStep: Number(values.timeStep), endTime: Number(values.endTime) }),
+    t("Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it."));
+});
 document.getElementById("study-check-run")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });

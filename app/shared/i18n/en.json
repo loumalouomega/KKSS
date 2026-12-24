@@ -1866,5 +1866,9 @@
   "Step, as a share of the number:": "Step, as a share of the number:",
   "Enter a step above 0 and at most 1.": "Enter a step above 0 and at most 1.",
   "Restated in millimetres (static only)": "Restated in millimetres (static only)",
-  "{0} runs:": "{0} runs:"
+  "{0} runs:": "{0} runs:",
+  "Start a transient from this run": "Start a transient from this run",
+  "Time step (s):": "Time step (s):",
+  "End time (s):": "End time (s):",
+  "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.": "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it."
 }

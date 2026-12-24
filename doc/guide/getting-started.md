@@ -252,6 +252,8 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 ## Check by turning the model
 
+For a heat problem, **Start a transient from this run** (or `app__study_transient_from_steady`) creates a transient study that begins at the temperatures of a solved steady run, so no computing time goes into the start-up. Change the loads on the new study, then plan and run it. It uses the same mesh, so no value is interpolated, and it is refused if the steady run did not converge or saved no temperature. The new study is not marked out of date if you solve the steady study again.
+
 **Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness. The same action can mirror the model in the x = 0 plane instead, for linear tetrahedra, triangles, quadrilaterals and hexahedra.
 
 The third choice restates a static case in millimetres, newtons, tonnes and seconds (stress in MPa), converting the mesh, loads, supports and material values. On the checked run, displacements should read 1000 times larger, stresses a million times smaller and reactions the same. A value whose unit KKSS does not know, such as a formula or a plasticity parameter, stops the copy with its name. A copy that disagrees points to a setting that depends on the unit system, such as an absolute tolerance.

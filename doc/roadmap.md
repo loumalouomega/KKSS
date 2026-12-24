@@ -404,11 +404,11 @@ A static case with large movement often fails because the whole load arrives at 
 
 ### Start a transient run from a steady result
 
-Solve the steady state first, then continue in time from it, so that no computing time goes into the start-up phase. Mesh can already take starting values from another result, but the user has to connect the files by hand. SimWB does the hand-over in one step for rotating flow. Effort: **S–M**.
+**Start a transient from this run** does this for heat cases on the same mesh: with nothing changed the temperatures stay put, and after the heat is removed they follow the known cooling solution. It does not do flow or structural cases, does not offer a different mesh, and does not mark the new study out of date if the steady study is solved again. Effort: **S–M**.
 
-- **First test.** Take the heated slab at steady state and start a transient run with nothing changed: the temperature must stay the same. Then switch the heat off and compare the cooling with the known solution.
-- **Failure case.** If a field that the transient run needs is missing from the steady result, or the steady run did not converge, the study says which and does not start. Different meshes are allowed, but the study shows that the values were interpolated.
-- **Assistant parity.** An option on the existing study tools creates the linked study. The run record names the steady result it started from, and becomes stale when that result changes.
+- **First test.** Start a transient flow run from a steady one and see that it stays steady.
+- **Failure case.** A changed steady result marks the linked study out of date, naming it.
+- **Assistant parity.** Extend `app__study_transient_from_steady`.
 
 ## Simulation priorities
 
