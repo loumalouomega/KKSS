@@ -144,7 +144,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
-|  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
+|  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | M | Real measurements or a second model |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
@@ -277,11 +277,11 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 
 ### Correct a transient run with measurements
 
-Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. `app__run_field_rebuild` already estimates one field from readings.
+**Correct with measurements** does this for transient heat: a group of runs is moved towards sensor readings at each measurement time. It does not correct displacements, loads or material values, always rebuilds the whole field from 4 to 40 members without localisation, and has only been tried on readings produced by the same model. Effort: **M**, with real measurements or a second model.
 
-- **First test.** A heated bar starts from a wrong temperature. Ten runs, corrected with synthetic readings from two sensors, end closer to the true field than ten uncorrected runs, including at places with no sensor.
-- **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
-- **Assistant parity.** The assistant prepares the plan and reads the correction at each step. The corrected fields are labelled as estimates and never replace the plain simulation.
+- **First test.** Take readings from a model with a different heat transfer coefficient and check that the report says the model is biased.
+- **Failure case.** A corrected field that breaks a physical limit stops the run.
+- **Assistant parity.** `app__study_assimilate` exists.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 

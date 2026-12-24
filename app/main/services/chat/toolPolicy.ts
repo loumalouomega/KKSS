@@ -185,6 +185,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__study_calibrate: "write",
   app__sensor_mark: "write",
   app__run_compare_scale: "write",
+  app__study_assimilate: "write",
   app__study_shrink_failure: "write",
   app__run_compare_reference: "write",
   app__runs_list: "read",

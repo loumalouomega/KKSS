@@ -644,6 +644,17 @@ document.getElementById("study-shrink")!.addEventListener("click", () => {
   ], values => workflowCall("study_shrink_failure", { studyId: study.id, maxRuns: Number(values.maxRuns), secondsPerRun: Number(values.secondsPerRun) }),
     t("Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."));
 });
+document.getElementById("study-assimilate")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Correct with measurements…"), [
+    { name: "readings", label: t("Readings, one per line: time,x,y,z,value"), multiline: true, value: "" },
+    { name: "initial", label: t("Starting temperature guess:"), value: "" },
+    { name: "spread", label: t("How far off the guess may be:"), value: "" },
+    { name: "noise", label: t("Measurement noise (standard deviation):"), value: "" },
+    { name: "members", label: t("Ensemble members:"), value: "10" },
+  ], values => workflowCall("study_assimilate", { studyId: study.id, readings: values.readings, initial: Number(values.initial), spread: Number(values.spread), noise: Number(values.noise), members: Number(values.members) }),
+    t("For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result."));
+});
 document.getElementById("study-calibrate")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Calibrate from measurements…"), [
@@ -1534,7 +1545,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;
