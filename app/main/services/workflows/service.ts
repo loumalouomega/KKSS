@@ -68,6 +68,8 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { rebuildField } from './fieldRebuild';
+import { writeVtkLegacyTs } from '../../../../mesh/src/parser/writers/vtkLegacyWriter';
 import { placeSensors } from './sensorPlacement';
 import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
@@ -3763,7 +3765,8 @@ export class WorkflowService {
   }
 
   /** Sensor nodes from the last result file of each chosen run (sensorPlacement.ts). Reads only. */
-  private async sensorPlacement(args: Record<string, unknown>): Promise<unknown> {
+  /** One nodal value per node for each chosen run, all on one mesh. */
+  private async runValues(args: Record<string, unknown>) {
     const store = this.store(), project = await store.read();
     if (!project) throw new Error('No project studies.');
     const wanted = Array.isArray(args.runs) ? args.runs.filter(object) as { studyId?: unknown; runId?: unknown }[] : [];
@@ -3772,6 +3775,7 @@ export class WorkflowService {
     const values: number[][] = [], used: { studyId: string; runId: string; study: string; file: string }[] = [];
     let coords: Float32Array | undefined;
     let meshFile: string | undefined;
+    let first: Awaited<ReturnType<typeof parseVtkFile>> | undefined;
     for (const w of wanted) {
       const study = this.study(project, String(w.studyId)), run = study.runs.find(r => r.id === w.runId);
       if (!run || run.state !== 'succeeded') throw new Error('Choose succeeded runs only.');
@@ -3783,6 +3787,7 @@ export class WorkflowService {
       const model = await parseVtkFile(file);
       if (coords && (model.coords.length !== coords.length || model.coords.some((v, i) => Math.abs(v - coords![i]!) > 1e-6 * (1 + Math.abs(v))))) throw new Error('The runs are on different meshes.');
       coords ??= model.coords;
+      first ??= model;
       meshFile ??= study.mesh && resolveReference(store.root, study.mesh);
       const data = model.fields.find(f => f.variable === field && f.kind === 'Nodal');
       if (!data) throw new Error(`Run of ${study.name} has no nodal ${field}.`);
@@ -3797,6 +3802,31 @@ export class WorkflowService {
       values.push(column);
       used.push({ studyId: study.id, runId: run.id, study: study.name, file: last.reference.path });
     }
+    return { values, used, coords: coords!, meshFile, model: first!, field, component };
+  }
+  private async fieldRebuild(args: Record<string, unknown>): Promise<unknown> {
+    const { values, used, coords, model, field, component } = await this.runValues(args);
+    const readings = (Array.isArray(args.sensors) ? args.sensors.filter(object) : []).map(s => ({ node: Number(s.nodeIndex) - 1, value: Number(s.value) }));
+    const out = rebuildField(values, readings);
+    const name = `${field}_${component.toUpperCase()}_ESTIMATE`;
+    let written: string | undefined;
+    if (typeof args.outputPath === 'string' && args.apply === true) {
+      written = path.resolve(args.outputPath);
+      if (!written.toLowerCase().endsWith('.vtk')) throw new Error('The estimate is written as a .vtk file.');
+      if (await fs.access(written).then(() => true, () => false)) throw new Error('Refused: that file exists. An estimate never replaces a result.');
+      const fields = [{ kind: 'Nodal' as const, variable: name, components: 1, ids: model.nodeIds, values: out.field }];
+      await writeFileAtomic(written, writeVtkLegacyTs({ ...model, fields }));
+    }
+    return {
+      field: name, patterns: out.patterns, sensors: readings.length, misfit: out.misfit,
+      outsideRuns: out.outside.map(node => ({ nodeIndex: node + 1, position: [coords[3 * node]!, coords[3 * node + 1]!, coords[3 * node + 2]!] })),
+      min: out.field.reduce((a, v) => Math.min(a, v), Infinity), max: out.field.reduce((a, v) => Math.max(a, v), -Infinity),
+      runs: used.map(u => u.study), ...(written ? { written } : {}),
+      note: 'An estimate from earlier runs, not a solver result: it can only show patterns those runs had.',
+    };
+  }
+  private async sensorPlacement(args: Record<string, unknown>): Promise<unknown> {
+    const { values, used, coords, meshFile, field, component } = await this.runValues(args);
     const excludedRegions = Array.isArray(args.excludeRegions) ? args.excludeRegions.map(String) : [];
     const blocked = new Set<string>();
     const key = (x: number, y: number, z: number) => [x, y, z].map(v => Math.fround(v).toPrecision(5)).join(' ');
@@ -3809,7 +3839,7 @@ export class WorkflowService {
         for (const id of region.nodes) { const p = geometry.nodes.get(id); if (p) blocked.add(key(p[0]!, p[1]!, p[2]!)); }
       }
     }
-    const xyz = (n: number) => [coords![3 * n]!, coords![3 * n + 1]!, coords![3 * n + 2]!] as const;
+    const xyz = (n: number) => [coords[3 * n]!, coords[3 * n + 1]!, coords[3 * n + 2]!] as const;
     const sensors = placeSensors(values, Number(args.count), n => !blocked.has(key(...xyz(n))));
     return {
       field, component, runs: used, excludedRegions,
@@ -4668,6 +4698,7 @@ export class WorkflowService {
         const steps = tutorialProgress(tutorial, study, regions, (await readiness(store.root, study)).geometry === 'ready');
         return { studyId: study.id, tutorial, title: TUTORIALS[tutorial]!.title, steps };
       }),
+      tool('run_field_rebuild', 'Estimate a whole nodal field from a few sensor readings, as the mix of earlier succeeded runs (same mesh) that fits them. Give runs, field, component and sensors [{nodeIndex, value}] (node indices as app__sensor_placement returns them). Without apply it only reports the fit and the readings outside the runs; with outputPath (.vtk, new) and apply true it writes the estimate. It is never a solver result.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, sensors: { type: 'array', minItems: 1, items: { type: 'object', properties: { nodeIndex: { type: 'integer', minimum: 1 }, value: { type: 'number' } }, required: ['nodeIndex', 'value'], additionalProperties: false } }, outputPath: str, apply: { type: 'boolean' } }, ['runs', 'field', 'sensors'], args => this.fieldRebuild(args)),
       tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
       tool('queue_probe_preview', 'Before a long study, preview three cheap extra solves on the study mesh: an exact repeat, and one numeric case setting stepped up once and twice by relativeStep (default 0.05). Then enqueue, solve, save the quantities of interest on each and call app__run_probe_check.', { studyId: str, path: str, relativeStep: { type: 'number', exclusiveMinimum: 0, maximum: 1 } }, ['studyId', 'path'], args => this.previewProbe(text(args, 'studyId'), text(args, 'path'), typeof args.relativeStep === 'number' ? args.relativeStep : 0.05)),
       tool('run_probe_check', 'Read-only: from the solved probe runs, say for each saved quantity whether changes drown in noise or the answer is not smooth. It never says a case is correct.', { studyId: str }, ['studyId'], async args => {

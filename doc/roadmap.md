@@ -161,7 +161,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
-|  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
+|  | [Try the field rebuild on a real sweep](#try-the-field-rebuild-on-a-real-sweep) | M | Where to put sensors |
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
 |  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
@@ -377,13 +377,13 @@ The first nine proposals below come from the [SALOME review](#salome-review), an
 - **Failure case.** Too few runs, or runs on different meshes, are refused with the reason.
 - **Assistant parity.** The read-only tool exists.
 
-### Rebuild a full field from a few sensors
+### Try the field rebuild on a real sweep
 
-Estimate the whole temperature or displacement field from the readings of a few sensors, using earlier runs as the pattern. This follows ADAO’s `InterpolationByReducedModelTask`. The ROM case types already build a similar basis from sampled runs, so reuse it where one exists. Effort: **M**, after `app__sensor_placement`, which now exists.
+`app__run_field_rebuild` estimates a whole field from a few sensor readings using earlier runs, and writes it as a new VTK file. It has only been tried on made-up fields. Effort: **S**, on a machine with Kratos.
 
-- **First test.** Leave one run out of a sweep, read its values at the chosen sensors only, rebuild the field and compare it with the real one.
-- **Failure case.** A reading outside the range of the earlier runs is flagged, and the field is labelled an estimate wherever it is shown. Fewer sensors than patterns is refused.
-- **Assistant parity.** One tool that previews the error at the sensors, then writes a new field file. It never replaces a solver result.
+- **First test.** Leave one run out of a sweep, read its values at the suggested sensors only, rebuild the field and compare it with the real one.
+- **Failure case.** A reading outside the range of the earlier runs is flagged, and fewer sensors than patterns is refused.
+- **Assistant parity.** The tool exists.
 
 ### Calibrate case parameters against measurements
 
@@ -443,7 +443,7 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 
 ### Correct a transient run with measurements
 
-Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. It comes after [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).
+Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. It comes after [Try the field rebuild on a real sweep](#try-the-field-rebuild-on-a-real-sweep).
 
 - **First test.** A heated bar starts from a wrong temperature. Ten runs, corrected with synthetic readings from two sensors, end closer to the true field than ten uncorrected runs, including at places with no sensor.
 - **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
@@ -551,8 +551,8 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **[Show suggested sensors on the model](#show-suggested-sensors-on-the-model) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
-- **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
+- **[Show suggested sensors on the model](#show-suggested-sensors-on-the-model) → [Try the field rebuild on a real sweep](#try-the-field-rebuild-on-a-real-sweep).** Both use the same patterns taken from earlier runs.
+- **[Try the field rebuild on a real sweep](#try-the-field-rebuild-on-a-real-sweep) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Try the long-study check on real solves](#try-the-long-study-check-on-real-solves) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.

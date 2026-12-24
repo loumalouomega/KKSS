@@ -266,6 +266,8 @@ If a reply starts saying the same text over and over, KKSS cuts it off and asks 
 
 Ask the assistant. `app__sensor_placement` takes a few succeeded runs on one mesh, a nodal field and a number of sensors, and returns the points that tell the runs apart best, with the error left after each one. You can exclude mesh regions where a sensor cannot go. The answer covers only the conditions in those runs.
 
+Give it the readings at those points and `app__run_field_rebuild` estimates the whole field as a mix of those runs, saved as a new `.vtk` file named as an estimate. A reading outside what the runs saw is flagged.
+
 ## Live residual chart
 
 While a solve runs, **Run output** on Home plots the residual from the solver’s convergence monitor. A solve without a residual, such as a linear one, shows **No live convergence stream**. After a cancel or failure the chart stays with the step it stopped at.

@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 192 | 143 | 49 | 0 |
+| `app` | 193 | 143 | 50 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (192)</summary>
+<details><summary><code>app</code> (193)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -571,6 +571,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_explain_difference` | read | — |
 | `app__run_fatigue_assessment` | read | — |
 | `app__run_field_differences` | read | — |
+| `app__run_field_rebuild` | write | — |
 | `app__run_figure_recipes` | read | — |
 | `app__run_flow_budget` | read | — |
 | `app__run_fracture_benchmark` | read | — |

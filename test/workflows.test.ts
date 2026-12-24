@@ -345,6 +345,15 @@ describe('continue a stopped run from its restart files', () => {
     const found = await invoke('sensor_placement', { runs, field: 'T', count: 2 }) as { sensors: { nodeIndex: number; remainingError: number }[] };
     expect(found.sensors).toHaveLength(2);
     expect(found.sensors[1]!.remainingError).toBeLessThan(1e-6);
+    const out = path.join(root, 'estimate.vtk');
+    const readings = found.sensors.map((s, i) => ({ nodeIndex: s.nodeIndex, value: i + 1 }));
+    const estimate = await invoke('run_field_rebuild', { runs, field: 'T', sensors: readings, outputPath: out, apply: true }) as { patterns: number; misfit: number };
+    expect(estimate).toMatchObject({ patterns: 2 });
+    expect(estimate.misfit).toBeLessThan(1e-9);
+    const text = await fs.readFile(out, 'utf8');
+    expect(text).toContain('T_MAGNITUDE_ESTIMATE');
+    expect(text).toContain('CELL_TYPES');
+    await expect(invoke('run_field_rebuild', { runs, field: 'T', sensors: readings, outputPath: out, apply: true })).rejects.toThrow(/never replaces/);
     await fs.writeFile(path.join(root, 'r0.vtk'), vtk(2, 2));
     await expect(invoke('sensor_placement', { runs, field: 'T', count: 1 })).rejects.toThrow(/has changed/);
   });

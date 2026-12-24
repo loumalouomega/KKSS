@@ -303,6 +303,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__pack_inspect: "read",
   app__pack_list: "read",
   app__sensor_placement: "read",
+  app__run_field_rebuild: "write",
   app__turn_changes: "read",
   app__run_turned_check: "read",
   app__run_probe_check: "read",
