@@ -178,9 +178,9 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 
 ### Keep critical commands reachable on small screens
 
-Use the [FElupe Studio engine mount](https://github.com/adtzlr/felupe-studio/blob/main/docs/images/engine-mount.png) as a visual reference for the shell: keep the document name in a quiet chip, give the current stage a labelled underline, reserve the strongest filled accent for the next available action (such as **Run**), group secondary tools on a lower-contrast surface with thin dividers, and keep the shell responsible for stage and run state while leaving selection and playback to the active viewer. Effort: **M**.
+The toolbar shows **Stop run** near its left edge while a solve runs, checked at 800 px, so it can never scroll out of view. The rest of the toolbar still scrolls sideways when narrow: secondary tools are not moved into an overflow menu, the current stage has no labelled underline, and the other themes and a long case name have not been checked in all three views. Use the [FElupe Studio engine mount](https://github.com/adtzlr/felupe-studio/blob/main/docs/images/engine-mount.png) as a visual reference. Effort: **M**.
 
-- **First test.** Capture the [obstacle-flow tutorial](./guide/tutorial-fluid.md) in CAD, mesh and results at 1280 and 800 CSS pixels across light, dark and both high-contrast themes with a long case name. Keep the run state and **Stop** always visible while secondary actions move into a keyboard-accessible overflow menu; switch tabs and verify focus returns to the same control.
+- **First test.** Capture the [obstacle-flow tutorial](./guide/tutorial-fluid.md) in CAD, mesh and results at 1280 and 800 CSS pixels across light, dark and both high-contrast themes with a long case name. Secondary actions sit in a keyboard-accessible overflow menu; switch tabs and verify focus returns to the same control.
 - **Failure case.** Any clipped label, overlapping control or unreachable **Stop** button at 800 CSS px fails the check.
 - **Assistant parity.** Interface-only layout work (no new assistant tool needed).
 

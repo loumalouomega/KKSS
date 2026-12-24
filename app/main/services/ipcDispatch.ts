@@ -208,6 +208,7 @@ export interface ShellMessageDeps {
   setScreen: (screen: string) => void;
   toggleTerminal: () => void;
   toggleJobs: () => void;
+  stopRuns: () => void;
   toggleStudy: () => void;
   toggleProject: () => void;
   markBellSeen: () => void;
@@ -268,6 +269,9 @@ export function runShellMessage(deps: ShellMessageDeps, fromShell: boolean, raw:
       break;
     case "toggleProject":
       if (fromShell) deps.toggleProject();
+      break;
+    case "stopRuns":
+      if (fromShell) deps.stopRuns();
       break;
     case "bellOpened": {
       if (!fromShell) break;

@@ -198,6 +198,7 @@ describe("runHomeMessage", () => {
       setScreen: (s) => { events.push(`screen:${s}`); },
       toggleTerminal: () => { events.push("toggleTerminal"); },
       toggleJobs: () => { events.push("toggleJobs"); },
+      stopRuns: () => { events.push("stopRuns"); },
       toggleStudy: () => { events.push("toggleStudy"); },
       toggleProject: () => { events.push("toggleProject"); },
       markBellSeen: () => { events.push("bellSeen"); },

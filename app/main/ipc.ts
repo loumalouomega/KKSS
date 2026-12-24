@@ -732,6 +732,7 @@ export type HomeToWebview = { type: "recents"; entries: RecentEntry[] } | Projec
 /** Messages posted by the shell toolbar renderer. */
 export type ShellToHost =
   | { type: "shellReady" }
+  | { type: "stopRuns" }
   | { type: "setMode"; mode: Mode }
   | { type: "goHome" }
   | { type: "toggleTerminal" }
@@ -783,7 +784,7 @@ export interface ShellTabInfo {
 
 /** Messages sent to the shell toolbar renderer. */
 export type ShellToWebview =
-  | { type: "jobs"; active: number; visible: boolean; stale: boolean }
+  | { type: "jobs"; active: number; visible: boolean; stale: boolean; stoppable: number }
   /** Which toggleable side/bottom panels are showing — the toolbar buttons'
    *  pressed state. Jobs has its own message above because it also carries a count. */
   | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; project: boolean; bellUnread?: number }

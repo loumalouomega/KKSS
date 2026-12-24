@@ -2058,6 +2058,18 @@ function openPalette(): void {
   });
 }
 
+/** The toolbar's Stop: names what would stop, then stops it through each run's owner. */
+async function confirmStopRuns(): Promise<void> {
+  const running = jobs?.stoppable() ?? [];
+  if (!main || !running.length) return;
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "warning", buttons: [t("Stop"), t("Cancel")], defaultId: 1, cancelId: 1,
+    message: t("Stop {0} run(s)?", { 0: running.length }),
+    detail: running.map(run => `${run.label} · ${run.state}`).join("\n"),
+  });
+  if (response === 0) await jobs?.stopRuns();
+}
+
 function toggleJobs(): void {
   if (!main || !jobs) return;
   if (main.screen() === "home" && !main.jobsVisible()) setScreen(main.mode());
@@ -2618,9 +2630,9 @@ app.whenReady().then(() => {
   jobs = new JobsService({
     hub: mcpHub,
     hide: () => { if (main?.jobsVisible()) toggleJobs(); },
-    changed: (active, visible, stale) => {
+    changed: (active, visible, stale, stoppable) => {
       if (main && !main.shell.webContents.isDestroyed())
-        main.shell.webContents.send("shell:toWebview", { type: "jobs", active, visible, stale });
+        main.shell.webContents.send("shell:toWebview", { type: "jobs", active, visible, stale, stoppable });
     },
     notify: (job) => {
       shellToast(job.state === "failed" ? "error" : "info", `Kratos: ${path.basename(job.case_dir)} ${job.state}.`);
@@ -3005,6 +3017,7 @@ app.whenReady().then(() => {
       setScreen: (screen) => setScreen(screen as never),
       toggleTerminal: () => toggleTerminal(),
       toggleJobs: () => toggleJobs(),
+      stopRuns: () => { void confirmStopRuns(); },
       toggleStudy: () => toggleStudy(),
       toggleProject: () => toggleProject(),
       markBellSeen: () => { void stateStore.update(BELL_SEEN_KEY, new Date().toISOString()); },

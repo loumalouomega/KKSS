@@ -1881,5 +1881,8 @@
   "Shrink a failing case…": "Reducir un caso que falla…",
   "Most solver runs:": "Máximo de ejecuciones del solucionador:",
   "Time limit per run (s):": "Tiempo máximo por ejecución (s):",
-  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Ejecuta el solucionador muchas veces sobre copias para hallar un caso pequeño que falla igual. El estudio no cambia. El progreso y un botón para detener están en el panel inferior."
+  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Ejecuta el solucionador muchas veces sobre copias para hallar un caso pequeño que falla igual. El estudio no cambia. El progreso y un botón para detener están en el panel inferior.",
+  "Stop {0} run(s)?": "¿Detener {0} ejecución(es)?",
+  "■ Stop run ({0})": "■ Detener ({0})",
+  "A solve is running. Stop it…": "Hay un cálculo en marcha. Detenerlo…"
 }

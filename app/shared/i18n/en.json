@@ -1881,5 +1881,8 @@
   "Shrink a failing case…": "Shrink a failing case…",
   "Most solver runs:": "Most solver runs:",
   "Time limit per run (s):": "Time limit per run (s):",
-  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."
+  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.",
+  "Stop {0} run(s)?": "Stop {0} run(s)?",
+  "■ Stop run ({0})": "■ Stop run ({0})",
+  "A solve is running. Stop it…": "A solve is running. Stop it…"
 }

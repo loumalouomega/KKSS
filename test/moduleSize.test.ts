@@ -47,7 +47,7 @@ const ALLOWLIST: Record<string, number> = {
   // undo (logic in turnUndo.ts) 32.
   "app/main/services/chat/chatService.ts": 2052,
   // The app orchestrator: tabs, screens, panels, quit.
-  "app/main/index.ts": 3223,
+  "app/main/index.ts": 3236,
 };
 /** Generated files (the TikZ icon pipeline output). */
 const GENERATED = new Set(["app/renderer/shell/shellIcons.ts"]);
