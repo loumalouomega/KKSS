@@ -18,5 +18,7 @@ Local OpenAI-compatible fixture; no external provider or API key. Each tool call
 > **Assistant:** The named-region MDPA mesh is exported. The structural defaults were read, then the case state and generated Kratos files were saved beside it.
 > **User:** Start the solve in the background, check its status, and evaluate final maximum Z displacement.
 > **Assistant:** The solver finished. Maximum Z displacement is 0.000589148 mm, compared with 0.000599863 mm from the beam reference (1.79% error). VON_MISES_STRESS was written.
+> **User:** Show me the von Mises stress on the result that is open.
+> **Assistant:** The open result is now coloured by von Mises stress.
 
 The geometry and result checks match the values published in the manual structural tutorial.
