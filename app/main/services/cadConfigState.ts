@@ -144,3 +144,17 @@ export function cadDocumentDirty(route: FileRoute | undefined, editsLength: numb
       (route.strategy === "three" && MESH_SAVE_IN_PLACE_FORMATS.has(route.format)))
   );
 }
+
+/**
+ * What the triangle panels read: the file itself, or, for 3MF, the millimetre
+ * STL boundary meshio++ extracts, under an STL route (cad's `readHostMesh`).
+ */
+export function panelSource(
+  route: FileRoute,
+  file: string,
+  readFile: (file: string) => Promise<Uint8Array>,
+  toStlBoundary: (bytes: Uint8Array, format: "3mf", name: string, companions: []) => Promise<Uint8Array>,
+): { route: FileRoute; read: () => Promise<Uint8Array> } {
+  if (route.format !== "3mf") return { route, read: () => readFile(file) };
+  return { route: { ...route, format: "stl" }, read: async () => toStlBoundary(await readFile(file), "3mf", path.basename(file), []) };
+}

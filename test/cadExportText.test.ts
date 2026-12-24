@@ -2023,7 +2023,7 @@ describe("turntable + draft + curvature", () => {
     return { base, posts, seen };
   }
 
-  it("draft: occt source replays the tail; mesh source uses the viewer's STL; display-only refuses by name", async () => {
+  it("draft: occt source replays the tail; mesh source uses the viewer's STL; 3MF uses the viewer's STL too", async () => {
     const occt = fakeDraftDeps();
     await runDraft(occt.base as never, { requestId: "r1", route: routeFile("/m/case.stp"), pull: "z" as never });
     expect(occt.seen.source).toMatchObject({ kind: "brep", format: "step" });
@@ -2040,9 +2040,11 @@ describe("turntable + draft + curvature", () => {
     await expect(runDraft(noStl.base as never, { requestId: "r1", route: routeFile("/m/case.vtk"), pull: "y" as never }))
       .rejects.toThrow("missing STL data");
 
-    const displayOnly = fakeDraftDeps();
-    await expect(runDraft(displayOnly.base as never, { requestId: "r1", route: routeFile("/m/case.3mf"), pull: "y" as never }))
-      .rejects.toThrow(/3mf|COL\w*DA|display/i);
+    const threeMf = fakeDraftDeps();
+    await runDraft(threeMf.base as never, {
+      requestId: "r1", route: routeFile("/m/case.3mf"), stl: Buffer.from("STL").toString("base64"), pull: "y" as never,
+    });
+    expect(threeMf.seen.source).toEqual({ kind: "stl", bytes: Buffer.from("STL") });
 
     const noRoute = fakeDraftDeps();
     await expect(runDraft(noRoute.base as never, { requestId: "r1", route: undefined, pull: "y" as never }))
@@ -2136,7 +2138,7 @@ describe("sheet + symmetry + printability", () => {
       .toMatchObject({ type: "symmetryResult", supported: false, reason: "x" });
   });
 
-  it("printability: occt and STL sources, display-only refused, up carried in the post", async () => {
+  it("printability: occt, STL and 3MF sources, up carried in the post", async () => {
     const seen: { source?: unknown; options?: { overlayUp?: string; process?: unknown } } = {};
     const { base, posts } = fakeOcctPanelDeps({
       processLibrary: async () => ({ processes: {}, plates: {} }),
@@ -2156,8 +2158,10 @@ describe("sheet + symmetry + printability", () => {
     });
     expect(seen.source).toEqual({ kind: "stl", bytes: Buffer.from("STL") });
 
-    await expect(runPrintability(base as never, { requestId: "r1", route: routeFile("/m/case.3mf"), up: "+Z" as never }))
-      .rejects.toThrow(/display/i);
+    await runPrintability(base as never, {
+      requestId: "r1", route: routeFile("/m/case.3mf"), stl: Buffer.from("3MF").toString("base64"), up: "+Z" as never,
+    });
+    expect(seen.source).toEqual({ kind: "stl", bytes: Buffer.from("3MF") });
 
     expect(printabilityMessage("r", { report: {}, overlay: { positions: new Float32Array(), values: new Float32Array() } } as never, "+X" as never))
       .toMatchObject({ type: "printabilityResult", up: "+X" });
