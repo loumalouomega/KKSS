@@ -15,7 +15,7 @@ describe("pre-solve check over sweep rows", () => {
     const result = await preflightRows(root, [row("one", "fixed"), row("two", "fixed"), row("three", "gone")]);
     expect(result?.status).toBe("blocked");
     expect(result?.blocking).toEqual([expect.stringMatching(/^three: Region "gone"/)]);
-    const none = await preflightRows(root, [{ ...row("one", "fixed"), mesh: null } as Study]);
+    const none = await preflightRows(root, [{ ...row("one", "fixed"), mesh: null } as unknown as Study]);
     expect(none?.status).toBe("incomplete");
   });
 });
