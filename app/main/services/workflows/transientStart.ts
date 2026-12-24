@@ -13,10 +13,14 @@ const STARTS: Record<string, { conditionId: string; field: string }[]> = {
   fluid: [{ conditionId: "initialVelocity", field: "VELOCITY" }, { conditionId: "initialPressure", field: "PRESSURE" }],
 };
 
+/** A solid's vibration starts from its displacements, which travel in the mesh (transientMesh.ts), not in a condition. */
+export const startsInMesh = (caseSettings: Json): boolean => record(caseSettings) && caseSettings.problemtypeId === "structural";
+
 /** The result fields a case of this kind starts from. */
 export function startFields(caseSettings: Json): string[] {
+  if (startsInMesh(caseSettings)) return ["DISPLACEMENT"];
   const starts = record(caseSettings) ? STARTS[String(caseSettings.problemtypeId)] : undefined;
-  if (!starts) throw new Error("Starting from a result is only offered for heat (convection-diffusion) and flow (fluid) cases so far.");
+  if (!starts) throw new Error("Starting from a result is only offered for heat (convection-diffusion), flow (fluid) and solid (structural) cases so far.");
   return starts.map(s => s.field);
 }
 
@@ -26,6 +30,14 @@ export function transientFromSteady(caseSettings: Json, resultFile: string, time
   const heat = settings.problemtypeId === "convectionDiffusion";
   const values = record(settings.values) ? settings.values : {};
   const problem = record(values.problem) ? values.problem : {};
+  if (startsInMesh(caseSettings)) {
+    if (problem.solverType !== "static") throw new Error("The study to start from must be a static one.");
+    if (/Beam|Shell|Membrane|Truss|Point|Spring/.test(String(problem.elementBase))) throw new Error("Only solids are carried over: beams and shells also have rotations.");
+    if (!(timeStep > 0) || !(endTime >= timeStep)) throw new Error("Give a positive time step and an end time of at least one step.");
+    // Newmark keeps the amplitude of an undamped swing; Bossak would damp it.
+    settings.values = { ...values, problem: { ...problem, solverType: "dynamic", schemeType: "newmark", startTime: 0, timeStep, endTime } };
+    return settings as Json;
+  }
   if (heat && problem.solverType !== "stationary") throw new Error("The study to start from must be a stationary one.");
   if (!(timeStep > 0) || !(endTime >= timeStep)) throw new Error("Give a positive time step and an end time of at least one step.");
   settings.values = { ...values, problem: { ...problem, ...(heat ? { solverType: "transient" } : {}), startTime: 0, timeStep, endTime } };

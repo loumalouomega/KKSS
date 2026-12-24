@@ -1870,7 +1870,7 @@
   "Start a transient from this run": "Start a transient from this run",
   "Time step (s):": "Time step (s):",
   "End time (s):": "End time (s):",
-  "Creates a new transient study that starts from the result of this run: a steady heat run, or the last state of a flow run. Change its loads before running it.": "Creates a new transient study that starts from the result of this run: a steady heat run, or the last state of a flow run. Change its loads before running it.",
+  "Creates a new transient study that starts from the result of this run: a steady heat run, the last state of a flow run, or a static solid. Change its loads before running it.": "Creates a new transient study that starts from the result of this run: a steady heat run, the last state of a flow run, or a static solid. Change its loads before running it.",
   "Compare with another solver…": "Compare with another solver…",
   "Result file of the other program (.frd, .vtk …):": "Result file of the other program (.frd, .vtk …):",
   "Field in this run:": "Field in this run:",

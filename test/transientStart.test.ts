@@ -8,6 +8,7 @@ import { fileRevision } from "../app/main/services/workflows/project";
 import { buildChecklist } from "../app/main/services/workflows/checklist";
 import type { Study } from "../app/main/services/workflows/contracts";
 import { transientFromSteady } from "../app/main/services/workflows/transientStart";
+import { startingMesh } from "../app/main/services/workflows/transientMesh";
 
 const steady = { problemtypeId: "convectionDiffusion", values: { problem: { solverType: "stationary" } }, assignments: [{ conditionId: "parts", smpPath: "Solid", values: {} }, { conditionId: "initialTemperature", smpPath: "Solid", values: { value: 20 } }] };
 
@@ -15,7 +16,10 @@ it("starts every part from the steady temperatures, or says why not", () => {
   const made = transientFromSteady(steady as never, "../../a/solve/r.vtk", 2, 10) as any;
   expect(made.values.problem).toMatchObject({ solverType: "transient", timeStep: 2, endTime: 10 });
   expect(made.assignments.filter((a: any) => a.conditionId === "initialTemperature")).toEqual([{ conditionId: "initialTemperature", smpPath: "Solid", values: { value: { fieldSource: { file: "../../a/solve/r.vtk", field: "TEMPERATURE", match: "same" } } } }]);
-  expect(() => transientFromSteady({ problemtypeId: "structural" }, "f", 1, 1)).toThrow(/heat/);
+  expect(() => transientFromSteady({ problemtypeId: "potentialFlow" }, "f", 1, 1)).toThrow(/heat/);
+  const solid = { problemtypeId: "structural", values: { problem: { solverType: "static", elementBase: "SmallDisplacementElement" } }, assignments: [] };
+  expect((transientFromSteady(solid, "f", 2, 10) as any).values.problem).toMatchObject({ solverType: "dynamic", schemeType: "newmark", timeStep: 2 });
+  expect(() => transientFromSteady({ ...solid, values: { problem: { solverType: "static", elementBase: "CrBeamElement" } } }, "f", 1, 1)).toThrow(/rotations/);
   expect(() => transientFromSteady(made, "f", 1, 1)).toThrow(/stationary/);
   expect(() => transientFromSteady(steady as never, "f", 0, 1)).toThrow(/time step/);
 });
@@ -49,4 +53,11 @@ describe("whether a flow had settled", () => {
     expect(settledNote(flowChange(vtk(1), vtk(1.001)))).not.toContain("had not settled");
     expect(flowChange("no velocity", vtk(1))).toBeUndefined();
   });
+});
+
+it("appends the starting displacements to the mesh, and refuses a result from another mesh", () => {
+  const mesh = "Begin Nodes\n1 0 0 0\n2 1 0 0\nEnd Nodes\n";
+  const result = (x: number) => `# vtk DataFile Version 3.0\nt\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS 2 float\n0 0 0\n${x} 0 0\nCELLS 1 3\n2 0 1\nCELL_TYPES 1\n3\nPOINT_DATA 2\nVECTORS DISPLACEMENT float\n0 0 0\n0 0 -0.5\n`;
+  expect(startingMesh(mesh, result(1))).toContain("Begin NodalData DISPLACEMENT_Z\n1 0 0\n2 0 -0.5\nEnd NodalData");
+  expect(() => startingMesh(mesh, result(2))).toThrow(/do not match/);
 });
