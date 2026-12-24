@@ -9,14 +9,16 @@ import { root, python, servers } from './mcp.mjs';
 import { ensureSolverAlias } from './runtimeAlias.mjs';
 
 const exec = promisify(execFile);
-const selected = process.argv.slice(2);
+const args = process.argv.slice(2);
+const selected = args.filter(a => !a.startsWith('--'));
+const skipped = args.filter(a => a.startsWith('--skip=')).flatMap(a => a.slice('--skip='.length).split(','));
 await fs.mkdir(path.join(root, 'node_modules/.cache'), { recursive: true });
 const output = await fs.mkdtemp(path.join(root, 'node_modules/.cache/tutorials-'));
 console.log(`Working directory: ${output}`);
 const mcp = await servers();
 let failed = false;
 try {
-  for (const c of cases.filter(c => !selected.length || selected.includes(c.id))) {
+  for (const c of cases.filter(c => (!selected.length || selected.includes(c.id)) && !skipped.includes(c.id))) {
     const dir = path.join(output, c.id);
     await fs.mkdir(dir);
     try {

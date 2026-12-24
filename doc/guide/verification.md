@@ -2,7 +2,7 @@
 
 Every geometry-to-results [tutorial](/guide/tutorial-geometry-to-results) records what was checked against what when its case was generated and solved. This page collects bounded checks in one table, including an explicit **passed**, **failed**, or **indeterminate** status and the reason for the tolerance. Missing reactions or flux data remain indeterminate; they are never replaced with zero. These are tutorial checks with the tolerances shown, not formal solver certification.
 
-The table comes from the published `verification.json` records. The verification workflow repeats the analytical runs weekly and on demand. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
+The table comes from the published `verification.json` records. The verification workflow re-solves the cases weekly and on demand and compares them with these records, except the fluid-structure benchmark and the wind tunnel, which take hours. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
 
 ## What has been verified, and how far
 

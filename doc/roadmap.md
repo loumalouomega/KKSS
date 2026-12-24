@@ -77,12 +77,12 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 - **Next test.** On a host with `KratosMultiphysics.mpi`, `TrilinosApplication`, `MetisApplication` and `mpirun`/`mpiexec`/`srun`, run a worked tutorial at 2 and 4 ranks (`kratos.mpiRanks`) and compare against its threaded baseline in matching units.
 - **Done when** live 2- and 4-rank receipts record `effectiveRanks`, quantities agree with the threaded baseline within tolerance, a serial-only linear solver is refused before launch, a killed rank produces an `uncertain` receipt (never *succeeded*), and partition imbalance above 1.10 is surfaced clearly. Update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 
-#### Automated tutorial re-verification on submodule updates
+#### Re-verify the two long tutorials automatically
 
-**Ready in KKSS · S.** [Verification](./guide/verification.md) is generated from each tutorial’s `verification.json`, but re-running the solves after a CAD, Mesh or Kratos bump is still manual.
+**Needs a longer-running runner · S.** The weekly verification workflow re-solves and compares every published case except the fluid-structure benchmark and the wind tunnel, which take hours.
 
-- **Next test.** Run a single opt-in script or scheduled CI job that executes the worked tutorials against the pinned Kratos build, regenerates `verification.json` and the verification table, and fails if any asserted check exceeds its limit or drops silently.
-- **Done when** a deliberate tolerance violation or missing `verification.json` fails the run with the case and check name, while unchanged passing runs produce a clean diff. *Chat parity: none* (maintainer/CI check).
+- **Next test.** Run both on a machine allowed several hours and compare them with `tools/tutorials/reverify.mjs`.
+- **Done when** they run on a schedule and fail like the others. *Chat parity: none* (maintainer check).
 
 ### Work across CAD and Mesh {#viewer-work}
 
