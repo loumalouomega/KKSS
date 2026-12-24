@@ -351,7 +351,7 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 
 **Undo this turn** restores the files an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or write elsewhere (it names them), it keeps the last five such turns of one conversation, and they are lost when KKSS closes. Effort: **S–M**.
 
-- **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly with the real CAD server, and the open viewer reloads.
+- **First test.** One turn runs a tool that is not covered today, such as a mesh export, and **Undo this turn** removes what it wrote. A turn that adds a hole and a Part is already restored byte for byte with the real CAD server (`test/turnUndoRuntime.test.ts`).
 - **Failure case.** A file changed after the turn blocks the whole undo.
 - **Assistant parity.** `app__turn_changes` lists what a turn changed; only the user can undo.
 
