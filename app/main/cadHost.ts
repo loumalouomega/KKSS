@@ -277,7 +277,7 @@ import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
 import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, bomOrigins, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportSheet, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runRebindPartsOnChange, sendFrameProfilesTo, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName, parseSectionOffset, type SheetSectionSpec } from "./services/cadExportText";
-import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
+import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, panelSource, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
  * stateStore keys backing the viewer defaults the extension gets from its
@@ -2423,7 +2423,7 @@ export class CadHost {
           "Mesh healability check requires an STL/OBJ/PLY/glTF source."
         );
         await runMeshHeal({
-          readSourceFile: () => fs.readFile(doc.path),
+          readSourceFile: this.panelMesh().read,
           gltfBuffers: (bytes) => this.gltfBuffers(format, bytes),
           checkMeshHealth: (bytes, fmt, external) => cadCompute.checkMeshHealth(this.runtimePath, bytes, fmt, external),
           coarsen: (stlBytes, target) => cadCompute.coarsenStlBoundary(this.runtimePath, stlBytes, target),
@@ -2442,7 +2442,7 @@ export class CadHost {
           "Region fitting requires an STL/OBJ/PLY/glTF source."
         );
         await runFitRegion({
-          readSourceFile: () => fs.readFile(doc.path),
+          readSourceFile: this.panelMesh().read,
           gltfBuffers: (bytes) => this.gltfBuffers(format, bytes),
           fitMeshRegion: (bytes, fmt, point, external) => cadCompute.fitMeshRegion(bytes, fmt, point, {}, external),
           post: (message) => this.post(message),
@@ -3106,8 +3106,15 @@ export class CadHost {
    * for every other non-three route.
    */
   private requireComparableMesh(what: string, fallback: string): MeshParseFormat {
-    return requireComparableMeshFormat(this.doc?.route, what, fallback);
+    return requireComparableMeshFormat(this.doc?.route && this.panelMesh().route, what, fallback);
   }
+
+  /** A drawing's source bytes: the file (OCCT reads it), or the 3MF boundary. */
+  private async drawingSource(modelPath: string, route: FileRoute, warnings: string[]) {
+    return route.format === "3mf" ? { bytes: await this.panelMesh().read(), format: "stl" as const } : this.readOcctSource(modelPath, route.format, warnings);
+  }
+  /** The open document as the triangle panels read it (3MF through meshio++). */
+  private panelMesh() { return panelSource(this.doc!.route!, this.doc!.path, (file) => fs.readFile(file), cadCompute.convertToStlBoundary); }
 
   /**
    * A `.gltf` references its vertex data from sibling `.bin` files, so those
@@ -3576,7 +3583,7 @@ export class CadHost {
       pickLayersFilter: (route) => this.pickLayersFilter(route),
       pickUnit: () => this.pickExportUnit(),
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
-      readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+      readOcctSource: (warnings) => this.drawingSource(doc.path, doc.route!, warnings),
       tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
       gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
       exportSilhouette: (source, options) =>
@@ -3584,15 +3591,12 @@ export class CadHost {
       annotations: () => this.currentAnnotations,
       postStatus: (text) => this.post({ type: "status", text }),
       postError: (message) => this.post({ type: "error", message }),
-    }, { docPath: doc.path, route: doc.route, format, hiddenLines });
+    }, { docPath: doc.path, route: this.panelMesh().route, format, hiddenLines });
   }
 
   /**
-   * File ▸ Export Drawing Sheet… (provider.handleExportSheet, cad 2.3.0) —
-   * several orthographic/iso views of the model at one shared scale, inside
-   * a frame with a title block. Deliberately no unit quick-pick (the scale
-   * ratio must stay in real mm, unlike the plain silhouette export above).
-   * Pinned annotations are baked in via `dimensionDrawings`.
+   * File ▸ Export Drawing Sheet… (provider.handleExportSheet, cad 2.3.0): several
+   * views at one scale with annotations; no unit pick, as the scale stays in mm.
    */
   private async handleExportSheet(modelPath: string, route: FileRoute): Promise<void> {
     await runExportSheet({
@@ -3612,7 +3616,7 @@ export class CadHost {
       pickHoleCallouts: async () =>
         (await showQuickPick(holeCalloutChoices(), { placeHolder: "Hole callouts…" })) ?? undefined,
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(modelPath, ext, filterLabel, getBytes),
-      readOcctSource: (warnings) => this.readOcctSource(modelPath, route.format, warnings),
+      readOcctSource: (warnings) => this.drawingSource(modelPath, route, warnings),
       tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
       gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
       exportDrawingSheet: (source, options) => cadCompute.exportDrawingSheet(this.runtimePath, source, options),
@@ -3620,26 +3624,27 @@ export class CadHost {
       today: () => new Date().toISOString().slice(0, 10),
       postStatus: (text) => this.post({ type: "status", text }),
       postError: (message) => this.post({ type: "error", message }),
-    }, { modelPath, route });
+    }, { modelPath, route: this.panelMesh().route });
   }
 
   /** Mesh Health ▸ Promote to B-rep (provider.handlePromoteToBrep). */
   private async handlePromoteToBrep(mergeFacets = false): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
+    const mesh = this.panelMesh();
     await runPromoteToBrep({
       pickFormat: async () => (await showQuickPick(promoteFormatChoices(), { placeHolder: "Promote to B-rep as…" })) ?? undefined,
       pickUnit: () => this.pickExportUnit(),
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
-      readSource: () => fs.readFile(doc.path),
-      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      readSource: mesh.read,
+      gltfBuffers: (bytes) => this.gltfBuffers(mesh.route.format as MeshParseFormat, bytes),
       promote: (bytes, sourceFormat, targetFormat, unit, external, options) =>
         cadCompute.promoteMeshToBrep(
           this.runtimePath, bytes, sourceFormat, targetFormat, unit, external,
           ...(options ? [options] : []),
         ),
       postError: (message) => this.post({ type: "error", message }),
-    }, { route: doc.route, mergeFacets });
+    }, { route: mesh.route, mergeFacets });
   }
 
   /**
@@ -3652,13 +3657,14 @@ export class CadHost {
   private async handleRepairMesh(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
+    const mesh = this.panelMesh();
     await runRepairMesh({
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
-      readSource: () => fs.readFile(doc.path),
-      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      readSource: mesh.read,
+      gltfBuffers: (bytes) => this.gltfBuffers(mesh.route.format as MeshParseFormat, bytes),
       repair: (bytes, format, external) => cadCompute.repairMesh(this.runtimePath, bytes, format, external),
       postError: (message) => this.post({ type: "error", message }),
-    }, { route: doc.route });
+    }, { route: mesh.route });
   }
 
   /**
@@ -3764,22 +3770,16 @@ export class CadHost {
    * cad 3.19.0's Fit to CAD (meshio++'s `fitCad`) — the *analytic* counterpart
    * of `handlePromoteToBrep`: promotion SEWS the triangles into a B-rep, this
    * REPLACES them with exact faces (planes/spheres/cylinders/cones/tori,
-   * fillets/blends/chamfers/threads, freeform B-splines where nothing else
-   * fits). Same one-shot-export shape (the source keeps its mesh identity) and
-   * the same `COMPARABLE_MESH_FORMATS` gate; it additionally needs a closed,
-   * CONSISTENTLY WOUND skin and the full artifact's OpenCASCADE (a mesh that
-   * fails to close throws upstream's own error, naming the open edges — the
-   * Mesh Health report already showed them). Deliberately always a STEP and no
-   * format/unit quick-picks: `fitCad` writes AP214 and takes the mesh's own
-   * coordinates as-is, so there is nothing to choose. Unlike
-   * `promptSaveAndWrite`'s generic "Exported to …" status, the final message
-   * carries the fit's own report — `valid` in particular is the one thing the
-   * user must not lose, since an invalid solid is still written and must be
-   * stated as such (provider.handleFitMeshToCad, message-for-message).
+   * fillets, freeform B-splines where nothing else fits). The same gate, plus a
+   * closed, consistently wound skin (upstream's error names the open edges).
+   * Always a STEP in the mesh's own coordinates, so there is nothing to choose.
+   * The final message carries the fit's report: an invalid solid is still
+   * written and must be stated as such (provider.handleFitMeshToCad).
    */
   private async handleFitMeshToCad(): Promise<void> {
     const doc = this.doc;
     if (!doc?.route) return;
+    const mesh = this.panelMesh();
     await runFitMeshToCad({
       pickLevel: async () => {
         const picked = await showQuickPick(fitLevelChoices(), { title: "Fit to CAD", placeHolder: "How should the surface patches be fitted?" });
@@ -3787,13 +3787,13 @@ export class CadHost {
       },
       showSaveDialog: async (defaultPath) =>
         (await showSaveDialog({ defaultPath, filters: [{ name: "STEP", extensions: ["step"] }] })) ?? undefined,
-      readSource: () => fs.readFile(doc.path),
-      gltfBuffers: (bytes) => this.gltfBuffers(doc.route!.format as MeshParseFormat, bytes),
+      readSource: mesh.read,
+      gltfBuffers: (bytes) => this.gltfBuffers(mesh.route.format as MeshParseFormat, bytes),
       fit: (bytes, format, options, external) => cadCompute.fitMeshToCad(bytes, format, options, external),
       writeFile: (file, bytes) => fs.writeFile(file, bytes),
       post: (message) => this.post(message),
       postError: (message) => this.post({ type: "error", message }),
-    }, { route: doc.route, docPath: doc.path });
+    }, { route: mesh.route, docPath: doc.path });
   }
 
   /**

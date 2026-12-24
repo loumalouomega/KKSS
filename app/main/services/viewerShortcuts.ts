@@ -1,14 +1,13 @@
 /**
- * CAD viewer's single-key shortcuts for the Keyboard Shortcuts window
- * (roadmap item 15's viewer half; the mesh viewer has no exported shortcut
- * catalogue upstream, so only CAD rows appear). Pure apart from cad's own
- * DOM-free command-search module: the effective table is cad's
+ * The viewers' own shortcuts for the Keyboard Shortcuts window, CAD first and
+ * then mesh. Pure apart from their DOM-free catalogue modules: the CAD the effective table is cad's
  * `buildKeymapTable` (defaults plus the user's `cadKeymap` overrides), and
  * labels come from its op catalogue — upstream content, shown untranslated
- * like every other viewer string. Grouped under "CAD Viewer" so the
+ * like every other viewer string. Grouped by viewer so the
  * shortcuts renderer's generic grouping needs no change.
  */
 import { buildKeymapTable, opSearchItems } from "../../../cad/src/webview/commandSearch";
+import { meshShortcutCatalog } from "../../../mesh/src/parser/shortcutCatalog";
 import type { ShortcutsInit } from "../ipc";
 
 const FIXED_LABELS: Record<string, string> = {
@@ -49,4 +48,9 @@ export function cadViewerRows(keymap: Readonly<Record<string, string>>): Shortcu
   }
   rows.sort((a, b) => a.accelerator.localeCompare(b.accelerator) || a.label.localeCompare(b.label));
   return rows;
+}
+
+/** Mesh viewer's keys, from mesh's exported catalogue; they are fixed. */
+export function meshViewerRows(): ShortcutsInit["rows"] {
+  return meshShortcutCatalog().map(({ key, label }) => ({ group: "Mesh Viewer", label, accelerator: key }));
 }

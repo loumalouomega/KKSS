@@ -71,7 +71,7 @@ import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCad
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
 import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
-import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
+import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, hasPanelTriangles, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
 import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
 import type { CompareSource } from "../../../cad/src/modelDiffHost";
 import type { CurvatureResult } from "../../../cad/src/curvature";
@@ -1404,7 +1404,7 @@ export async function runDraft(
       ops: deps.tailOps(),
     };
   } else {
-    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format)) {
+    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format) && !hasPanelTriangles(args.route.format)) {
       throw new Error(displayOnlyMeshMessage(args.route.format, "a draft check"));
     }
     // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
@@ -1622,7 +1622,7 @@ export async function runPrintability(
       ops: deps.tailOps(),
     };
   } else {
-    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format)) {
+    if (DISPLAY_ONLY_MESH_FORMATS.has(args.route.format) && !hasPanelTriangles(args.route.format)) {
       throw new Error(displayOnlyMeshMessage(args.route.format, "a printability check"));
     }
     // The webview serialises the DISPLAYED (edited) mesh, so pending mesh
