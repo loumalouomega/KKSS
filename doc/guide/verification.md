@@ -46,7 +46,7 @@ The fine mesh gives a 129.617 K rise. The low observed order (0.23) makes extrap
 
 ## Changed and wrong cases
 
-A claim that rests on one setup can pass by luck. These live tests solve a second setup, and a deliberately wrong one that must miss. They run only where Kratos is installed (`KKSS_RUN_TIER4_ACCEPTANCE=1`), not in the weekly workflow.
+A claim that rests on one setup can pass by luck. These live tests solve a second setup, and a deliberately wrong one that must miss. The weekly verification workflow runs them; ordinary CI does not. Locally they need Kratos and `KKSS_RUN_TIER4_ACCEPTANCE=1`.
 
 | Claim | Changed case | KKSS | Exact | Wrong case that misses |
 |---|---|---|---|---|
