@@ -91,6 +91,7 @@ export default defineConfig({
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
               { text: 'NAFEMS Heat Benchmarks', link: '/guide/tutorial-nafems' },
               { text: 'Spinning Disc Benchmark', link: '/guide/tutorial-rotating-disc' },
+              { text: 'Large-Bend Cantilever', link: '/guide/tutorial-large-bend' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },

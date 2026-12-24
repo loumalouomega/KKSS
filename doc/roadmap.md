@@ -203,13 +203,12 @@ Open a `.FCStd` file in the New simulation wizard and start from the work alread
 
 Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
 
-- **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md) and the [spinning disc](./guide/tutorial-rotating-disc.md) are published. Solve the disc sector with **Cyclic symmetry** instead of symmetry supports. That needs identical node layouts on both cut faces, which the CAD mesher does not guarantee: it was refused on the quarter disc.
+- **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md), the [spinning disc](./guide/tutorial-rotating-disc.md) and the [large-bend cantilever](./guide/tutorial-large-bend.md) are published. Solve the disc sector with **Cyclic symmetry** instead of symmetry supports. That needs identical node layouts on both cut faces, which the CAD mesher does not guarantee: it was refused on the quarter disc.
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
 - **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
 - **More candidates.** A pressurised pipe in 2D (2.764 MPa), an axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The bar waits for Mesh’s “Remote force and moment on a face”.
 - **From ElmerStudio’s documentation.**
   - A pinned steel beam, 1 m long and 20 mm deep: first frequency 45.8 Hz, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression. It waits for Mesh’s “Frequencies of a part under load”.
-  - A cantilever bent far by a tip load of PL²/EI = 2: the tip moves 0.4935 L sideways and 0.1606 L back. First compare it with the upstream `beam_nonlinear_cantilever` case that KKSS already offers.
   - A clamped square plate under uniform pressure: 0.001265 qa⁴/D at the centre.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.

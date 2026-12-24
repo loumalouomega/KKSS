@@ -1,0 +1,107 @@
+{
+  "version": 1,
+  "problemtypeId": "structural",
+  "values": {
+    "problem": {
+      "solverType": "static",
+      "analysisType": "non_linear",
+      "elementBase": "CrBeamElement",
+      "schemeType": "bossak",
+      "timeIntegration": "implicit",
+      "explicitScheme": "central_differences",
+      "harmonicType": "modal",
+      "harmonicDamping": false,
+      "harmonicAssembleDamping": false,
+      "startTime": 0,
+      "timeStep": 0.1,
+      "endTime": 1,
+      "timeStepTable": 0,
+      "convergenceCriterion": "residual_criterion",
+      "residualRelTol": 0.0001,
+      "residualAbsTol": 1e-9,
+      "displacementRelTol": 0.0001,
+      "displacementAbsTol": 1e-9,
+      "maxIteration": 10,
+      "lineSearch": false,
+      "useOldStiffness": false,
+      "rayleighAlpha": 0,
+      "rayleighBeta": 0,
+      "eigenCount": 5,
+      "eigenMaxIteration": 1000,
+      "eigenTolerance": 0.000001,
+      "eigenSolver": "eigen_eigensystem",
+      "eigenShift": 1000000,
+      "eigenModalDecomposition": false,
+      "eigenNormalizeEigenvectors": false,
+      "linearSolver": "automatic",
+      "linearMaxIteration": 200,
+      "linearTolerance": 1e-7,
+      "preconditioner": "none",
+      "echoLevel": 1
+    }
+  },
+  "assignments": [
+    {
+      "conditionId": "parts",
+      "smpPath": "Beam",
+      "values": {}
+    },
+    {
+      "conditionId": "displacement",
+      "smpPath": "Root",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": true
+      }
+    },
+    {
+      "conditionId": "rotation",
+      "smpPath": "Root",
+      "values": {
+        "value": [
+          0,
+          0,
+          0
+        ],
+        "constrained": true
+      }
+    },
+    {
+      "conditionId": "pointLoad",
+      "smpPath": "Tip",
+      "values": {
+        "modulus": 350,
+        "direction": [
+          0,
+          -1,
+          0
+        ]
+      }
+    }
+  ],
+  "materials": [
+    {
+      "smpPath": "Beam",
+      "lawId": "beam_2d",
+      "values": {
+        "DENSITY": 7850,
+        "YOUNG_MODULUS": 210000000000,
+        "POISSON_RATIO": 0,
+        "CROSS_AREA": 0.0001,
+        "I33": 8.333333e-10
+      }
+    }
+  ],
+  "output": {
+    "format": "ascii",
+    "controlType": "step",
+    "interval": 1,
+    "nodalVariables": [
+      "DISPLACEMENT"
+    ]
+  }
+}

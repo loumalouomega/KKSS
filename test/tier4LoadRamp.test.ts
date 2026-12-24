@@ -54,4 +54,23 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 load step
       await close();
     }
   }, 600_000);
+
+  it('solves the published large-bend benchmark', async () => {
+    const { root, invoke, solve, lastResult, close } = await liveProject('large-bend');
+    try {
+      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const mesh = path.join(root, 'cantilever.mdpa');
+      await fs.copyFile(path.join(published, 'cantilever.mdpa'), mesh);
+      const state = JSON.parse(await fs.readFile(path.join(published, 'cantilever.kratoscase.json'), 'utf8')) as Json;
+      const study = await invoke('study_create', { name: 'Large bend', source: mesh }) as Study;
+      await invoke('study_attach_mesh', { studyId: study.id, meshPath: mesh });
+      await invoke('study_set_settings', { studyId: study.id, caseSettings: state });
+      const run = await solve(await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true }) as Planned);
+      const u = parseVtk(await fs.readFile(path.resolve(root, await lastResult(study.id, run)), 'utf8')).fields.find(f => f.variable === 'DISPLACEMENT')!.values;
+      expect(-u[60]!).toBeCloseTo(0.1606, 3);
+      expect(-u[61]!).toBeCloseTo(0.4935, 3);
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });
