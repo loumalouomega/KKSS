@@ -112,7 +112,7 @@ import { runnableContentTool } from "./services/workflows/runnableContent";
 import { turnChangesTool } from "./services/chat/turnUndo";
 import { managePacks, packTools, turnRuns } from "./services/packsUi";
 import { verificationStatusTool } from "./services/workflows/verificationStatus";
-import { optimisedCutTool } from "./services/workflows/optimisedCut"; import { analysisTools } from "./services/workflows/analysisTools";
+import { optimisedCutTool } from "./services/workflows/optimisedCut"; import { analysisTools } from "./services/workflows/analysisTools"; import { viewFieldTool } from "./services/viewFieldTool";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
 import { sessionTools } from "./services/chat/sessionTools";
 import { KratosRuntime } from "./services/chat/kratosRuntime";
@@ -2457,7 +2457,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...tutorialTools, ...workflows.tools(), optimisedCutTool(() => projectRoot.explicit()), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), verificationStatusTool(), ...packTools(() => projectRoot.explicit(), app.getVersion()), turnChangesTool(() => chat?.turnChanges() ?? null), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...tutorialTools, ...workflows.tools(), optimisedCutTool(() => projectRoot.explicit()), viewFieldTool((r) => { const host = main?.mode() === "mesh" ? activeMeshHost() : undefined; if (!host) throw new Error("No mesh view is focused."); return host.showField(r); }), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), verificationStatusTool(), ...packTools(() => projectRoot.explicit(), app.getVersion()), turnChangesTool(() => chat?.turnChanges() ?? null), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.

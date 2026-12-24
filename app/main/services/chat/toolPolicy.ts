@@ -195,6 +195,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__view_snapshot: "read",
   app__view_commands: "read",
   app__view_command: "read",
+  app__view_field: "read",
   app__studio_selection: "read",
   app__studio_build: "write",
   app__vault_search: "read",
