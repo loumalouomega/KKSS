@@ -20,6 +20,8 @@ export interface QuantityComparison {
 }
 export interface SettingChange { path: string; baseline: Json | null; value: Json | null; baselinePresent: boolean; valuePresent: boolean }
 export interface VariantComparison {
+  /** Sweep rows the user switched off; they were never run. */
+  leftOutByUser?: string[];
   version: 2; parentStudyId: string; parentName: string;
   classification: 'mesh-sensitivity' | 'solver-parameter' | 'mixed' | 'unchanged' | 'incomplete'; rows: VariantRow[];
   differences: { studyId: string; changes: SettingChange[] }[];

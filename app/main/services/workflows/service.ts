@@ -80,7 +80,7 @@ import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { preflightLines } from './preflight';
-import { withoutRows } from './sweepRows';
+import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, rowEstimatesFor, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun } from './solverDiagnosis';
@@ -1285,6 +1285,7 @@ export class WorkflowService {
       return { study, ...(run ? { run } : {}), ...(evidence ? { evidence } : {}) };
     }));
     const comparison = compareVariants(parent, candidates);
+    noteLeftOut(comparison, parent);
     const tables = parameterTables(comparison, studies);
     if (tables.some(table => table.parameters.length)) {
       comparison.parameterTables = tables;
@@ -2260,6 +2261,7 @@ export class WorkflowService {
     const kept = withoutRows(preview.tasks, preview.studies ?? [], skipStudies);
     this.previews.delete(previewId);
     const revision = await this.queue.enqueue(store, kept.tasks, preview.studies ? kept.studies : undefined);
+    if (kept.skipped.length) await recordLeftOut(store, preview.studyId, kept.skipped);
     await this.snapshot(); this.deps.changed();
     return { planRevision: revision, tasks: kept.tasks, skipped: kept.skipped };
   }

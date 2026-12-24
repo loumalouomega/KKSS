@@ -193,11 +193,11 @@ Home’s **Run output** panel now plots the residual of a running solve, and say
 
 ### Interactive parametric study matrix (sweeps and design tables)
 
-Sweeps are entered as a table of names and values, and single rows can be switched off before queuing. What is left is a record in the study that the user left a row out, and seeing every row while still editing the table. Effort: **S–M**.
+Sweeps are entered as a table of names and values, single rows can be switched off before queuing, and comparisons name the rows left out. What is left is seeing every row while still editing the table. Effort: **S–M**.
 
-- **First test.** Configure a 2×3 thickness × load sweep on the cantilever case, leave one row out, and confirm the comparison tables show it as skipped by the user and any failed row’s output as `null`.
+- **First test.** Change a value in the table and see the list of rows update before planning.
 - **Failure case.** The existing refusal above 50 rows counts the rows before any are switched off.
-- **Assistant parity.** Back the UI with the existing `app__*` sweep-preview and enqueue tools so assistant-authored sweeps open in the same reviewable table.
+- **Assistant parity.** Assistant-authored sweeps open in the same reviewable table.
 
 ### Unit-aware derived field calculator in Mesh mode
 

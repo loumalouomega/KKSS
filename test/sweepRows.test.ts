@@ -19,3 +19,13 @@ describe("leaving sweep rows out", () => {
     expect(() => withoutRows([task("1", "a")], studies, ["a"])).toThrow(/nothing to queue/);
   });
 });
+
+describe("rows left out", () => {
+  it("are named in the comparison", async () => {
+    const { noteLeftOut } = await import("../app/main/services/workflows/sweepRows");
+    const comparison = { findings: [] as string[] } as never as Parameters<typeof noteLeftOut>[0];
+    noteLeftOut(comparison, { leftOutRows: ["row b"] } as unknown as Study);
+    expect(comparison.leftOutByUser).toEqual(["row b"]);
+    expect(comparison.findings[0]).toContain("row b");
+  });
+});

@@ -189,6 +189,8 @@ export interface Study {
   prediction?: StudyPrediction;
   /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
   shaft?: ShaftInput;
+  /** Sweep rows of this study the user switched off before queuing, by name. */
+  leftOutRows?: string[];
   /** Saved report definition (roadmap item 22d): the figures exports render
    *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
    *  a definition describes presentation of a result, never its inputs. */

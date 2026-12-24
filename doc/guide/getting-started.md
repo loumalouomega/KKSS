@@ -1108,7 +1108,7 @@ The assistant tool `app__study_preflight` checks a study's recorded case setting
 
 ### Would the check notice a mistake?
 
-The check also warns when the CAD handoff names a Part that the attached mesh does not have. A variant or parameter sweep runs the pre-solve check on every row and names the rows that fail. Before persisting a sweep you can untick rows; an unticked row is not created or queued. A warm-start sweep cannot lose a row that a later row starts from. With three comparable runs on this computer, each row also shows its estimated solve time.
+The check also warns when the CAD handoff names a Part that the attached mesh does not have. A variant or parameter sweep runs the pre-solve check on every row and names the rows that fail. Before persisting a sweep you can untick rows; an unticked row is not created or queued, and later comparisons list it as left out by you. A warm-start sweep cannot lose a row that a later row starts from. With three comparable runs on this computer, each row also shows its estimated solve time.
 
 Ask the assistant to check the checks: `app__study_check_the_checks` plants one known mistake at a time in a copy of the case (support or material removed, stiffness or density in the wrong scale, loads removed) and reports which of them the pre-solve check notices. Your study is not edited. A missed mistake means the check would let it through.
 
