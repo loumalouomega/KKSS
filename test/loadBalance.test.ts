@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { appliedForce, balance } from "../app/main/services/workflows/loadBalance";
-import { parseMdpaGeometry } from "../app/main/services/workflows/preflight";
+import { appliedForce, appliedHeat, balance } from "../app/main/services/workflows/loadBalance";
+import { parseMdpaGeometry, runPreflight } from "../app/main/services/workflows/preflight";
 
 const dir = path.join(__dirname, "../doc/public/examples/tutorials/structural");
 const geometry = parseMdpaGeometry(fs.readFileSync(path.join(dir, "mesh.mdpa"), "utf8"));
@@ -35,4 +35,21 @@ describe("applied load against reactions", () => {
     expect(balance([0, -100, 0], [0, 100.5, 0]).status).toBe("balanced");
     expect(balance([0, -100, 0], [0, 50, 0])).toMatchObject({ status: "unbalanced", imbalancePercent: 50 });
   });
+});
+
+describe("heat balance", () => {
+  const settings = (assignments: unknown[]) => ({ problemtypeId: "convectionDiffusion", values: { problem: { solverType: "stationary", computeReactions: true } }, assignments }) as never;
+  const geometry = parseMdpaGeometry(["Begin Nodes", "1 0 0 0", "2 1 0 0", "3 0 1 0", "4 0 0 1", "End Nodes", "Begin Elements Element3D4N", "1 0 1 2 3 4", "End Elements", "Begin Conditions SurfaceCondition3D3N", "1 0 1 2 3", "End Conditions", "Begin SubModelPart Solid", "Begin SubModelPartElements", "1", "End SubModelPartElements", "End SubModelPart", "Begin SubModelPart Face", "Begin SubModelPartConditions", "1", "End SubModelPartConditions", "End SubModelPart"].join("\n"));
+  it("adds a volume source and a face flux", () => {
+    const out = appliedHeat(settings([{ conditionId: "heatFlux", smpPath: "Solid", values: { value: 6 } }, { conditionId: "faceHeatFlux", smpPath: "Face", values: { value: 4 } }]), geometry);
+    expect(out.power).toBeCloseTo(6 / 6 + 4 / 2);
+  });
+  it("does not guess what a convecting face carries", () => {
+    expect(() => appliedHeat(settings([{ conditionId: "thermalFace", smpPath: "Face", values: {} }]), geometry)).toThrow(/cannot be worked out/);
+  });
+});
+
+it("blocks a face heat flux before the solve", () => {
+  const found = runPreflight({ caseSettings: { problemtypeId: "convectionDiffusion", assignments: [{ conditionId: "faceHeatFlux", smpPath: "Face", values: { value: 10 } }] } }).findings;
+  expect(found).toContainEqual(expect.objectContaining({ check: "face-flux", severity: "blocking", region: "Face" }));
 });

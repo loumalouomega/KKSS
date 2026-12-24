@@ -65,10 +65,11 @@ import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
 import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
-import { appliedForce, balance } from './loadBalance';
+import { appliedForce, appliedHeat, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
 import { SETTING_PATH, settingSlot } from './settingPath';
+import { meshChange, type MeshChange, type MeshLevel } from './meshChange';
 import { rebuildField } from './fieldRebuild';
 import { writeVtkLegacyTs } from '../../../../mesh/src/parser/writers/vtkLegacyWriter';
 import { placeSensors } from './sensorPlacement';
@@ -1799,26 +1800,42 @@ export class WorkflowService {
     if (!project) throw new Error('No project studies.');
     const study = this.study(project, studyId), run = study.runs.find(r => r.id === runId);
     if (!run || run.state !== 'succeeded') throw new Error('Pick a succeeded run of this study.');
-    const skipped = (reason: string) => ({ studyId, runId, checks: [{ id: 'load-balance', status: 'could-not-check', reason }] });
+    const done = async (load: Record<string, unknown>) => ({ studyId, runId, checks: [{ id: 'load-balance', ...load }, await this.checkMeshChange(study, run)] });
+    const skipped = (reason: string) => done({ status: 'could-not-check', reason });
     try {
       if (!study.mesh || study.mesh.revision !== run.meshRevision) throw new Error('The mesh this run used is no longer the attached one.');
       const mesh = await readPreflightMesh(resolveReference(store.root, study.mesh));
       if (mesh.mdpaText === undefined) throw new Error(mesh.meshUnavailableReason);
-      const applied = appliedForce(run.settings, parseMdpaGeometry(mesh.mdpaText));
+      const geometry = parseMdpaGeometry(mesh.mdpaText);
+      const thermal = object(run.settings) && run.settings.problemtypeId === 'convectionDiffusion';
+      const heat = thermal ? appliedHeat(run.settings, geometry) : undefined;
+      const applied = heat ? { force: [heat.power, 0, 0] as [number, number, number], sources: heat.sources } : appliedForce(run.settings, geometry);
       const results = run.artifacts.filter(a => a.role === 'result' && a.ownerId === run.id).sort((a, b) => a.reference.path.localeCompare(b.reference.path, undefined, { numeric: true }));
       const last = results.at(-1);
       if (!last) throw new Error('The run has no result file.');
       const file = resolveReference(store.root, last.reference);
       if (await fileRevision(file) !== last.reference.revision) throw new Error('The result file changed after the run.');
-      const reactions: number[] = [];
-      for (const component of ['x', 'y', 'z']) {
-        const raw = await this.invokeMcp('mesh__case_evaluate_quantity', { path: file, runId: run.id, field: 'REACTION', kind: 'Nodal', component, region: 'global', reduction: 'sum', unit: 'N', time: 0 });
+      const sum = async (field: string, component: string, unit: string) => {
+        const raw = await this.invokeMcp('mesh__case_evaluate_quantity', { path: file, runId: run.id, field, kind: 'Nodal', component, region: 'global', reduction: 'sum', unit, time: 0 });
         const value = object(raw.quantity) ? raw.quantity.value : null;
-        if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error('The result holds no REACTION values; add REACTION to the output variables.');
-        reactions.push(value);
-      }
-      return { studyId, runId, checks: [{ id: 'load-balance', ...balance(applied.force, reactions as [number, number, number]), loads: applied.sources, resultFile: last.reference.path, resultRevision: last.reference.revision, region: 'global' }] };
+        if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`The result holds no ${field} values; add ${field} to the output variables.`);
+        return value;
+      };
+      const reactions: number[] = thermal ? [await sum('REACTION_FLUX', 'scalar', 'W'), 0, 0] : [await sum('REACTION', 'x', 'N'), await sum('REACTION', 'y', 'N'), await sum('REACTION', 'z', 'N')];
+      return await done({ ...balance(applied.force, reactions as [number, number, number]), ...(thermal ? { heat: true, unit: 'W' } : {}), loads: applied.sources, resultFile: last.reference.path, resultRevision: last.reference.revision, region: 'global' });
     } catch (error) { return skipped(error instanceof Error ? error.message : String(error)); }
+  }
+  private async checkMeshChange(study: Study, run: Run): Promise<MeshChange> {
+    const same = fingerprint(run.settings);
+    const comparable = [run, ...[...study.runs].reverse().filter(r => r.id !== run.id && r.state === 'succeeded' && r.meshElements && fingerprint(r.settings) === same)].slice(0, 8);
+    const levels: MeshLevel[] = [];
+    for (const r of run.meshElements ? comparable : []) {
+      const quantities = (await this.buildRunReview(study.id, r.id)).review.evidence.quantities ?? [];
+      levels.push({ runId: r.id, meshRevision: r.meshRevision, elements: r.meshElements!, quantities });
+    }
+    if (!levels.length) return { id: 'mesh-change', status: 'could-not-check', reason: 'The run does not record its element count.' };
+    const meshing = object(study.meshing) ? study.meshing : {};
+    return meshChange(levels, meshing.dimension === 2 ? 2 : 3);
   }
   /** A NEW study over the same mesh with every load doubled (knownEffect.ts). */
   private async previewDoubledLoads(studyId: string): Promise<Record<string, unknown>> {
@@ -4355,7 +4372,7 @@ export class WorkflowService {
       tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z (or, with transform "mirror", mirrored in the x = 0 plane), with loads and supports changed too. Refused with the reason for anything it does not know how to change. It solves nothing.', { studyId: str, transform: { enum: ['turn', 'mirror'] } }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'), args.transform === 'mirror' ? 'mirror' : 'turn')),
       tool('run_turned_check', 'Read-only: compare the saved quantities of a turned copy\'s run with its original run (magnitudes and von Mises equal, x and y traded). Never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkTurned(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
-      tool('run_check', 'Read-only check of a succeeded static structural run: the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),
+      tool('run_check', 'Read-only checks of a succeeded run. Load balance (static structural): the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. For a stationary thermal run it is a heat balance: volume sources and face fluxes against the summed REACTION_FLUX (values[0], W). Mesh change: how much each saved quantity changed between this run and earlier runs of the study on other meshes with the same settings, with an extrapolated value from three meshes. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),
       tool('queue_difference_preview', 'Preview the solves that explain why two studies on one mesh give different answers: each differing case setting applied alone to the first study. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str, otherStudyId: str }, ['studyId', 'otherStudyId'], args => this.previewDifference(text(args, 'studyId'), text(args, 'otherStudyId'))),
       tool('run_explain_difference', 'Read-only: after those runs, how much each changed setting alone moves one saved quantity, and what only the changes together explain (its own line). Missing values stay missing with the reason.', { studyId: str, otherStudyId: str, field: str, component: str, region: str, reduction: str, unit: str }, ['studyId', 'otherStudyId', 'field', 'component'], args => this.explainDifference(args)),
       tool('run_compare', 'Compare two runs of one study as a facts-only Markdown report — verdict, identity table (source mesh, problemtype, settings, CAD source), every differing setting, and changed, one-sided and unverified outputs with the list bound named when hit. Same compareRuns core as mesh case_compare (facts only, never a judgement; incomparable pairs render their problems). Runs without an isolated execution receipt compare as incomparable rather than guessed.', { studyId: str, leftRunId: str, rightRunId: str }, ['studyId', 'leftRunId', 'rightRunId'], args => this.compareStudyRuns(text(args, 'studyId'), text(args, 'leftRunId'), text(args, 'rightRunId'))),

@@ -129,16 +129,14 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These two give the most for the least work, and each can start now:
+**Start here.** This gives the most for the least work, and can start now:
 
-1. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the next two checks.
-2. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
+- [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the mesh shape check](#widen-the-mesh-shape-check) | S–M | — |
 |  | [More checks without a known answer](#more-checks-without-a-known-answer) | M | — |
-|  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
@@ -245,15 +243,7 @@ Choose a field, component, time and units once for two runs, displaying both leg
 
 ### Ideas for trusting a result {#trust-proposals}
 
-The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the first step of the analysis checks.
-
-### Run the analysis checks on a finished run
-
-Home’s **Check this run** compares the applied load with the reactions of a static structural run. KKSS registers many more analysis tools, which still work on numbers typed into the call. Add the next two: heat in against heat out (`app__run_thermal_budget`) and the change between meshes (`app__run_refinement_study`). Effort: **M**.
-
-- **First test.** On a solved [structural cantilever](./guide/tutorial-structural.md) the reactions balance the pressure load with real Kratos output (confirmed on a block cantilever with a surface load). The thermal tutorial balances its heat flows.
-- **Failure case.** An input the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
-- **Assistant parity.** `app__run_check` exists; extend it.
+The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
 
 ### More checks without a known answer
 
@@ -533,7 +523,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **[Try the long-study check on real solves](#try-the-long-study-check-on-real-solves) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
-- **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.

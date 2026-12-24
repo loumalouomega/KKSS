@@ -14,7 +14,7 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === "objec
 const TOLERANCE = 0.01;
 
 /** Ids held by a SubModelPart and its children. */
-function idsOf(geometry: MdpaGeometry, path: string, key: "nodes" | "conditions"): Set<number> {
+function idsOf(geometry: MdpaGeometry, path: string, key: "nodes" | "conditions" | "elements"): Set<number> {
   const ids = new Set<number>();
   for (const [name, region] of geometry.regions) if (name === path || name.startsWith(`${path}/`)) for (const id of region[key]) ids.add(id);
   return ids;
@@ -85,6 +85,49 @@ export function appliedForce(settings: Json, geometry: MdpaGeometry): { force: V
   }
   if (!sources.length) throw new Error("The case applies no load this check can total.");
   return { force, sources };
+}
+
+/**
+ * Heat put into a stationary thermal case, W (W/m in 2D): volume sources on
+ * Parts and fluxes on faces, as the case asks for them.
+ */
+export function appliedHeat(settings: Json, geometry: MdpaGeometry): { power: number; sources: string[] } {
+  if (!record(settings) || settings.problemtypeId !== "convectionDiffusion") throw new Error("Only thermal runs have this check.");
+  const problem = record(settings.values) && record(settings.values.problem) ? settings.values.problem : {};
+  if (problem.solverType !== "stationary") throw new Error("Heat in equals heat out only in a stationary solve.");
+  if (problem.computeReactions !== true) throw new Error("Turn on Compute reactions and add REACTION_FLUX to the output variables, then solve again.");
+  const elements = new Map(geometry.elements.map(e => [e.id, e.nodes]));
+  const conditions = new Map(geometry.conditions.map(c => [c.id, c.nodes]));
+  const points = (nodes: number[] | undefined) => nodes?.map(n => geometry.nodes.get(n)).filter((p): p is Vec3 => !!p) ?? [];
+  let power = 0;
+  const sources: string[] = [];
+  for (const a of (Array.isArray(settings.assignments) ? settings.assignments as unknown[] : []).filter(record)) {
+    const id = String(a.conditionId), path = String(a.smpPath), values = record(a.values) ? a.values : {};
+    if (id === "parts" || id === "temperature" || id === "initialTemperature") continue;
+    if (id !== "heatFlux" && id !== "faceHeatFlux") throw new Error(`The heat through "${id}" on ${path} cannot be worked out from the case.`);
+    const amount = values.value;
+    if (typeof amount !== "number" || !Number.isFinite(amount)) throw new Error(`${id} on ${path} is not a plain number.`);
+    if (amount === 0) continue;
+    const flat = [...geometry.nodes.values()].every(p => p[2] === 0);
+    let measure = 0;
+    for (const item of idsOf(geometry, path, id === "heatFlux" ? "elements" : "conditions")) {
+      const p = points((id === "heatFlux" ? elements : conditions).get(item));
+      if (id === "faceHeatFlux") {
+        if (flat && p.length === 2) measure += Math.hypot(...sub(p[1]!, p[0]!));
+        else if (!flat && (p.length === 3 || p.length === 4)) measure += facetArea(p).area;
+        else throw new Error(`${path} holds a condition whose size cannot be measured.`);
+      } else if (flat && p.length === 3) measure += facetArea(p).area;
+      else if (!flat && p.length === 4) {
+        const c = cross(sub(p[1]!, p[0]!), sub(p[2]!, p[0]!)), d = sub(p[3]!, p[0]!);
+        measure += Math.abs(c[0] * d[0]! + c[1] * d[1]! + c[2] * d[2]!) / 6;
+      } else throw new Error(`${path} holds an element whose size cannot be measured.`);
+    }
+    if (!measure) throw new Error(`${path} holds nothing to apply ${id} to.`);
+    power += amount * measure;
+    sources.push(`${id} on ${path}`);
+  }
+  if (!sources.length) throw new Error("The case applies no heat this check can total.");
+  return { power, sources };
 }
 
 export interface LoadBalance {

@@ -15,7 +15,7 @@ import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
-  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape";
+  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape" | "face-flux";
 
 export interface PreflightFinding {
   check: PreflightCheck;
@@ -255,6 +255,13 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     }
   } else if (staticSolve && !geometry) {
     incomplete.push({ check: "floating-body", reason: "Needs the MDPA mesh geometry." });
+  }
+
+  // A face heat flux the solver does not read. The generated case writes it on
+  // the boundary faces; Kratos's thermal condition reads it from the nodes.
+  for (const a of assignments.filter(a => /faceHeatFlux$/.test(a.conditionId) && a.values.value !== 0)) {
+    checked.push("face-flux");
+    findings.push({ check: "face-flux", severity: "blocking", region: a.smpPath, message: `The face heat flux on "${a.smpPath}" has no effect: the solve would run without this heat. Until the case generator is fixed, put the same power into a thin Part as a volume source (W/m³).`, fix: { kind: "studyStage", stage: "case" } });
   }
 
   // Shape of the tetrahedra.

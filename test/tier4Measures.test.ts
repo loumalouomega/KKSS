@@ -3,6 +3,8 @@
 // difference and the run-time estimate.
 import { describe, expect, it } from 'vitest';
 import { liveProject, type Planned } from './helpers/liveProject';
+import { defaultCaseState } from '../mesh/src/problemtype/api';
+import { convectionDiffusion } from '../mesh/src/problemtype/builtins/convectionDiffusion';
 import { compareTurned, turnSettings } from '../app/main/services/workflows/turnedCopy';
 import { estimateRunTime } from '../app/main/services/workflows/runTime';
 import { machineKey } from '../app/main/services/workflows/machineKey';
@@ -62,8 +64,36 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 checks on
     }
   }, 900_000);
 
+  it('balances the heat of a volume source, and catches a face flux the solve ignores', async () => {
+    const { invoke, solve, cantilever, close } = await liveProject('heat');
+    try {
+      const { study } = await cantilever({ conditionId: 'surfacePressure', values: { value: 1 } });
+      const thermal = async (heat: { conditionId: string; smpPath: string; values: { value: number } }[]) => {
+        const state = defaultCaseState(convectionDiffusion.decl);
+        Object.assign(state.values.problem, { solverType: 'stationary', computeReactions: true });
+        state.output = { ...state.output, nodalVariables: ['TEMPERATURE', 'REACTION_FLUX'] } as never;
+        state.assignments = [{ conditionId: 'parts', smpPath: 'Solid', values: {} }, { conditionId: 'temperature', smpPath: 'Support', values: { value: 300 } }, ...heat] as never;
+        state.materials = [{ smpPath: 'Solid', lawId: 'thermal', values: { DENSITY: 1000, CONDUCTIVITY: 50, SPECIFIC_HEAT: 500 } }];
+        await invoke('study_set_settings', { studyId: study.id, caseSettings: state as unknown as Json });
+        const preview = await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true }) as Planned & { preflight?: { blocking: string[] } };
+        const runId = await solve(preview);
+        const out = await invoke('run_check', { studyId: study.id, runId }) as { checks: { status: string; applied?: number[]; reactions?: number[]; reason?: string }[] };
+        console.info('heat', JSON.stringify(out.checks[0]));
+        return { check: out.checks[0]!, blocking: preview.preflight?.blocking ?? [] };
+      };
+      const volume = await thermal([{ conditionId: 'heatFlux', smpPath: 'Solid', values: { value: 5 } }]);
+      expect(volume.check.status).toBe('balanced');
+      expect(volume.blocking).toEqual([]);
+      const face = await thermal([{ conditionId: 'faceHeatFlux', smpPath: 'Load', values: { value: 1000 } }]);
+      expect(face.check.status).toBe('unbalanced');
+      expect(face.blocking.join(' ')).toContain('has no effect');
+    } finally {
+      await close();
+    }
+  }, 900_000);
+
   it('predicts the time of a finer mesh from three coarser solves', async () => {
-    const { service, invoke, solve, cantilever, close } = await liveProject('timing');
+    const { service, invoke, solve, measure, cantilever, close } = await liveProject('timing');
     try {
       const { study } = await cantilever({ conditionId: 'surfacePressure', values: { value: 100_000 } }, 0.7);
       // Much finer than this, CAD's MDPA export overflows the call stack (known limitation).
@@ -72,6 +102,13 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 checks on
         await solve(await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: false }) as Planned);
       }
       const runs = (await service.store().read())!.studies.find(s => s.id === study.id)!.runs;
+      for (const r of runs) await measure(study.id, r.id);
+      const checked = await invoke('run_check', { studyId: study.id, runId: runs.at(-1)!.id }) as { checks: { id: string; status: string; rows?: { quantity: string; changePercent: number | null; levels: unknown[] }[] }[] };
+      console.info('mesh change', JSON.stringify(checked.checks));
+      expect(checked.checks.map(c => c.status)).toEqual(['balanced', 'compared']);
+      const peak = checked.checks[1]!.rows!.find(r => r.quantity.startsWith('max DISPLACEMENT magnitude'))!;
+      expect(peak.levels).toHaveLength(4);
+      expect(Math.abs(peak.changePercent!)).toBeLessThan(10);
       const measured = runs.map(r => ({ elements: r.meshElements!, seconds: (r.finishedAt! - r.startedAt!) / 1000 }));
       const finest = measured.at(-1)!;
       const estimate = estimateRunTime(runs.slice(0, -1), machineKey(), runs.at(-1)!.settings, finest.elements, runs.at(-1)!.resources!.requestedThreads!);

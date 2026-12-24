@@ -230,6 +230,10 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 **Check this run** (and `app__run_check`) takes a succeeded static structural run and compares the load the case applies (pressure, surface and point loads, totalled from the mesh) with the `REACTION` values summed over its last result file. It answers **balanced**, **unbalanced** or **could not check**, with the reason, for example a spinning load or a run without reaction output. A balance does not show that the result is correct.
 
+For a stationary thermal run it balances heat instead: the volume sources and face fluxes the case asks for against the summed `REACTION_FLUX` (turn on **Compute reactions** and add `REACTION_FLUX` to the output variables). Faces that convect or radiate make it **could not check**.
+
+It also shows the **change between meshes**: for each saved quantity, its value in this run and in other runs of the study that used a different mesh with the same case settings. With three or more meshes it adds an extrapolated value and an uncertainty, assuming the meshes were refined evenly.
+
 ## Study map
 
 **Check and share ▸ What is out of date?** on Home (or `app__study_map`) shows what depends on what in a study (geometry, mesh, case, runs and copies) and what is out of date, with the reason. Anything built on a file that cannot be read is **unknown**, never current.
