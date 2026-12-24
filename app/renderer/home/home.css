@@ -125,7 +125,7 @@ body {
 #recovery { grid-row: 4; max-height: 320px; overflow-y: auto; }
 #home-tools { grid-column: 2; grid-row: 5; display: flex; flex-direction: column; gap: var(--ui-s-3); width: min(100%, 640px); min-width: 0; }
 
-#workflow { max-height: min(68vh, 760px); overflow-y: auto; }
+#workflow { max-height: min(68vh, 760px); overflow-y: auto; overflow-x: hidden; }
 #recents { max-height: 220px; min-height: 0; }
 
 .home-section-head {
@@ -208,6 +208,12 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The plots are drawn 960 units wide and shrunk to the card, so their text is scaled back up. */
+#run-output-chart { min-width: 0; }
+#run-output-chart figure { margin: var(--ui-s-2) 0; }
+#run-output-chart figcaption { font-size: var(--ui-fs-sm); }
+#run-output-chart svg { display: block; height: auto; }
+#run-output-chart svg text { font-size: calc(var(--ui-fs-sm) * 2); }
 .run-output-log {
   margin: var(--ui-s-2) 0 0;
   padding: var(--ui-s-2);

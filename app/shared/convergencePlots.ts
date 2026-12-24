@@ -61,7 +61,7 @@ export function convergencePlots(samples: Sample[], accelerate?: Envelope): stri
     if (s.residual !== undefined) criteria.add(s.criterion ?? 'undeclared');
     if (criteria.size > 1) break;
   }
-  return chart(Float64Array.from(samples, s => s.converged === null ? NaN : Number(s.converged)), 'Solve-step outcomes (1 converged, 0 unconverged)') +
+  return chart(Float64Array.from(samples, s => s.converged === null ? NaN : Number(s.converged)), 'Solve-step outcomes (1 = converged, 0 = not converged)') +
     (criteria.size > 1 ? '<p>Residual plot unavailable: recorded criteria differ.</p>' :
       chart(Float64Array.from(samples, s => typeof s.residual === 'number' ? s.residual : NaN), `Solver-reported residual norm (${[...criteria][0] ?? 'criterion unavailable'}; units undeclared)`));
 }

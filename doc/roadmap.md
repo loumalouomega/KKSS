@@ -173,7 +173,7 @@ The pre-solve check flags inside-out or flat tetrahedra, and a structural mesh t
 
 ### Probe histories and a real solve for the live chart
 
-Home’s **Run output** panel now plots the residual of a running solve, and says when there is no stream. A live test on a real solve (`test/tier4Live.test.ts`) shows residual points arriving while Kratos runs, and cancel stopping it. The drawn chart has only been looked at with made-up monitor files, and saved monitor-probe points are not plotted. Effort: **S–M**.
+Home’s **Run output** panel now plots the residual of a running solve, and says when there is no stream. A live test on a real solve (`test/tier4Live.test.ts`) shows residual points arriving while Kratos runs, and cancel stopping it. The drawn chart has been looked at on a real solve. Saved monitor-probe points are not plotted. Effort: **S–M**.
 
 - **First test.** Run the [fluid channel](./guide/tutorial-fluid.md), see points arrive while solving, press **Cancel task**, and see the chart stop with a marker and clear on the next run. Add the monitor probes beside it.
 - **Failure case.** A linear solve shows **No live convergence stream** rather than a flat line.
