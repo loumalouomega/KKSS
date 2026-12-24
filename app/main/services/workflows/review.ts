@@ -1,3 +1,4 @@
+import { loadShare, loadShareNote } from './loadRamp';
 import { parseMdpaGeometry, shapeFindings } from './preflight';
 import { createHash } from 'node:crypto';
 import { describeReference } from './referenceCompare';
@@ -184,6 +185,8 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     findings.push({ severity: 'unavailable', message: `Solver convergence monitor is truncated, unsupported or empty (${monitor.invalid} invalid record(s)).`, target: 'results' });
   } else {
     if (verdict.state === 'unavailable') findings.push({ severity: 'unavailable', message: 'The monitor does not establish numerical convergence of every step; linear solves, unpublished criteria and incomplete runs remain unavailable.', target: 'results' });
+    const share = loadShare(run.settings, convergence.samples);
+    if (share !== undefined) findings.push({ severity: 'warning', message: loadShareNote(share), target: 'results' });
     if (verdict.state === 'diverged') findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });

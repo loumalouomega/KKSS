@@ -1141,7 +1141,7 @@ function renderWorkflow(raw: unknown): void {
       }
       // Why did it stop? Read-only diagnosis, and a derived retry that is only a
       // previewed plan over a new study (original run untouched).
-      if (runId && selectedRun && ["failed", "cancelled"].includes(selectedRun.state ?? "")) {
+      if (runId && selectedRun && ["failed", "cancelled", "succeeded"].includes(selectedRun.state ?? "")) {
         const diag = document.createElement("button"); diag.type = "button"; diag.className = "btn-link"; diag.textContent = t("Diagnose");
         diag.addEventListener("click", () => workflowCall("run_diagnose", { studyId: study.id, runId }));
         actions.append(diag);

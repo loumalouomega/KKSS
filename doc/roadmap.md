@@ -143,7 +143,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | A Mesh initial displacement condition (structural) |
-|  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | M | Real measurements or a second model |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
@@ -295,14 +294,6 @@ Topology optimisation ends in a cloud of densities, not a part. The shape depend
 - **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
 - **Assistant parity.** The assistant can prepare the study and read the comparison. Creating it goes through the usual approval.
 
-### Raise the load in steps when a solve fails
-
-A static case with large movement often fails because the whole load arrives at once. Today a proposed retry halves the time step, allows more iterations and switches on line search. With a constant load, a smaller time step still applies everything in the first step. Offer a retry that raises the load from zero, and say how far the previous run got. Effort: **S–M**. It waits for Mesh’s “Apply a load in steps”.
-
-- **First test.** Bend a thin cantilever far enough that one step fails. The proposed retry adds load steps, converges, and matches the 0.4935 L tip movement from [Benchmarks with published answers](#benchmarks-with-published-answers).
-- **Failure case.** If the run stops at 60% of the load, the result is labelled “60% of the load” everywhere and is never compared with a full-load run. That can be a real collapse or buckling, so the message says so instead of only suggesting smaller steps.
-- **Assistant parity.** The existing derived-retry preview gains the new change. No new tool.
-
 ### Start a transient run from a steady result
 
 **Start a transient from this run** does this for heat and flow cases on the same mesh: a heat run keeps its temperatures and then follows the known cooling solution, and a settled flow stays as it was. It warns when a flow run had not settled, but does not do structural cases or offer a different mesh. Effort: **S–M**. The structural case waits for Mesh: it has initial velocity and acceleration conditions but none for initial displacement, and its displacement support holds for the whole run.
@@ -370,7 +361,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
-- **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → Mesh “Compare an optimised shape at several thresholds” → [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it).** The last two can start without the first two, but a shape that lost its bolt holes is rarely useful.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.

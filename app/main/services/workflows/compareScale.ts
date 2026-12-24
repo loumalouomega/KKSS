@@ -8,10 +8,12 @@ import { groupVtkFiles, fileFor } from "../../../../mesh/src/parser/vtkFileGroup
 import { writeVtkLegacyTs } from "../../../../mesh/src/parser/writers/vtkLegacyWriter";
 import { parseVtkFile } from "../../../../mesh/src/parser/vtkLegacyParser";
 import type { MdpaModel } from "../../../../mesh/src/parser/types";
+import type { Evidence } from "./contracts";
 import { UNITS } from "../../../shared/units";
 import { writeFileAtomic } from "../atomicWrite";
 import type { AppTool } from "../chat/appTools";
 import { framingCamera } from "./sensorMarks";
+import { loadShare, loadShareNote } from "./loadRamp";
 import { fileRevision, resolveReference, type ProjectStore } from "./project";
 
 const object = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -68,11 +70,14 @@ export function fieldValues(model: MdpaModel, field: string, component: string, 
   return values;
 }
 
+/** The recorded monitor samples of a run: they live in its monitor file, not in the project. */
+export type ConvergenceOf = (studyId: string, runId: string) => Promise<Evidence["convergence"]["samples"]>;
+
 export interface CompareDeps {
   openPair?(left: string, right: string): Promise<void>;
 }
 
-export async function compareScale(store: ProjectStore, deps: CompareDeps, args: Record<string, unknown>) {
+export async function compareScale(store: ProjectStore, deps: CompareDeps, args: Record<string, unknown>, convergenceOf?: ConvergenceOf) {
   const project = await store.read();
   if (!project) throw new Error("No project studies.");
   const runs = Array.isArray(args.runs) ? args.runs.filter(object) : [];
@@ -80,12 +85,14 @@ export async function compareScale(store: ProjectStore, deps: CompareDeps, args:
   const field = String(args.field ?? ""), component = String(args.component ?? "magnitude").toLowerCase();
   const unit = args.unit ? String(args.unit) : undefined;
   if (runs.some(r => !!r.unit !== !!unit)) throw new Error("Give the unit to show and the unit each run stores, or no units at all.");
-  const sides = runs.map(w => {
+  const sides = await Promise.all(runs.map(async w => {
     const study = project.studies.find(s => s.id === w.studyId), run = study?.runs.find(r => r.id === w.runId);
     if (!study || !run || run.state !== "succeeded") throw new Error("Choose succeeded runs only.");
+    const share = loadShare(run.settings, await convergenceOf?.(study.id, run.id));
+    if (share !== undefined) throw new Error(`Run of ${study.name}: ${loadShareNote(share)}`);
     const artifacts = run.artifacts.filter(a => a.role === "result" && a.ownerId === run.id && a.reference.path.toLowerCase().endsWith(".vtk"));
     return { study, run, artifacts, steps: stepFiles(artifacts.map(a => resolveReference(store.root, a.reference))), stored: w.unit ? String(w.unit) : undefined };
-  });
+  }));
   const steps = matchSteps([...sides[0]!.steps.keys()], [...sides[1]!.steps.keys()], Array.isArray(args.steps) ? args.steps.map(String) : undefined);
   const name = [field, component === "magnitude" ? "" : component, unit ?? ""].filter(Boolean).join("_").replace(/[^\w-]+/g, "_");
   const read = await Promise.all(sides.map(async (side, i) => {
@@ -121,7 +128,7 @@ export async function compareScale(store: ProjectStore, deps: CompareDeps, args:
   };
 }
 
-export function compareScaleTools(store: () => ProjectStore, deps: CompareDeps): AppTool[] {
+export function compareScaleTools(store: () => ProjectStore, deps: CompareDeps, convergenceOf: ConvergenceOf): AppTool[] {
   const str = { type: "string" };
   return [{
     name: "app__run_compare_scale",
@@ -130,6 +137,6 @@ export function compareScaleTools(store: () => ProjectStore, deps: CompareDeps):
       runs: { type: "array", minItems: 2, maxItems: 2, items: { type: "object", additionalProperties: false, required: ["studyId", "runId"], properties: { studyId: str, runId: str, unit: str } } },
       field: str, component: str, unit: str, steps: { type: "array", items: str },
     } },
-    invoke: args => compareScale(store(), deps, args),
+    invoke: args => compareScale(store(), deps, args, convergenceOf),
   }];
 }
