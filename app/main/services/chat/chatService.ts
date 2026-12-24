@@ -101,7 +101,7 @@ import { buildSessionRecord, recordDigest } from "./sessionMetrics";
 import { applyCompaction, nextCount } from "./compaction";
 import { RepeatGuard, TextLoopGuard, askUnlessLooping, type LoopAttempt, LOOP_MESSAGE, cutLoop, repeatMessage, type Repeat } from "./repetition";
 import { TurnUndo, type TurnChanges } from "./turnUndo";
-import { TurnHistory } from "./turnHistory";
+import { TurnStore } from "./turnHistory";
 import { readBack } from "./drawingReadBack";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
 import { createOpenAiCompatProvider, DEFAULT_GO_BASE_URL, DEFAULT_GO_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_BASE_URL, DEFAULT_ZEN_MODEL } from "./providers/openaiCompat";
@@ -717,6 +717,7 @@ export class ChatService {
 
   constructor(private readonly deps: ChatDeps) {
     this.store = new TranscriptStore(deps.chatsDir);
+    this.undo = new TurnStore(path.join(deps.chatsDir, "undo"));
     ipcMain.on("chat:toHost", (event, raw) => {
       if (!this.target || event.sender !== this.target) return;
       if (!raw || typeof raw !== "object") return;
@@ -924,6 +925,7 @@ export class ChatService {
       // Deleting a conversation the user is not looking at must not kill the
       // turn running in the one they are.
       await this.store.remove(id);
+      await this.undo.remove(id);
       this.alwaysAllow.delete(id);
       this.scopedAllow.delete(id);
       this.sendConversations();
@@ -934,6 +936,7 @@ export class ChatService {
     // otherwise recreate the file we are about to delete.
     this.active.alive = false;
     await this.store.remove(id);
+    await this.undo.remove(id);
     this.alwaysAllow.delete(id);
     this.scopedAllow.delete(id);
     await this.switchTo(this.store.restoreActive() ?? this.store.create());
@@ -1583,19 +1586,20 @@ export class ChatService {
   private turnDefsSuffix = "";
   private turnToolProfileLine = "";
 
-  /** The turns that changed files (of one conversation), and the one still running. */
-  private undo: { convoId: string; turns: TurnHistory } | null = null;
+  /** The turns that changed files, per conversation, and the one still running. */
+  private undo!: TurnStore;
   private turnUndo: TurnUndo | null = null;
   private undoNote = "";
 
   turnChanges(): TurnChanges | null {
-    return this.undo && this.undo.convoId === this.ensureActive().id ? this.undo.turns.changes() : null;
+    return this.undo.of(this.ensureActive().id).changes();
   }
 
   private async swapTurn(earlier = false): Promise<void> {
     if (this.busy || this.promptHooking || !this.turnChanges()) return;
     try {
-      const changes = await this.undo!.turns.swap(earlier);
+      const changes = await this.undo.of(this.ensureActive().id).swap(earlier);
+      await this.undo.save();
       this.undoNote = changes.state === "redo" ? `\n\n[The user undid the previous turn's file changes: ${changes.files.join(", ")}. Re-read before relying on them.]` : "";
       this.send({ type: "turnChanges", changes: this.turnChanges() });
     } catch (error) {
@@ -1991,8 +1995,8 @@ export class ChatService {
       const turnUndo = this.turnUndo;
       this.turnUndo = null;
       if (turnUndo && await turnUndo.finish()) {
-        if (this.undo?.convoId !== convo.id) this.undo = { convoId: convo.id, turns: new TurnHistory() };
-        this.undo.turns.add(turnUndo);
+        this.undo.of(convo.id).add(turnUndo);
+        await this.undo.save();
       }
       if (convo.alive) this.send({ type: "turnChanges", changes: this.turnChanges() });
       outputProgress.finish(tracked, outcome === "stopped" ? "cancelled" : outcome === "error" ? "failed" : "done");

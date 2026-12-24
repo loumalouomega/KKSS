@@ -340,9 +340,9 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 
 ### Extend undo of an assistant turn
 
-**Undo this turn** restores the files and folders an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or whose paths cannot be read from their arguments (it names them), it keeps the last five such turns of one conversation, and they are lost when KKSS closes. Effort: **S–M**.
+**Undo this turn** restores the files and folders an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or whose paths cannot be read from their arguments (it names them), and it keeps the last five such turns of each conversation, up to 50 MB of file copies. Effort: **S–M**.
 
-- **First test.** Undo still works after KKSS is closed and opened again.
+- **First test.** A turn that runs a solve can remove the run it made.
 - **Failure case.** A file changed after the turn blocks the whole undo.
 - **Assistant parity.** `app__turn_changes` lists what a turn changed; only the user can undo.
 

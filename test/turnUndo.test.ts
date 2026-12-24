@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
+import { TurnHistory } from "../app/main/services/chat/turnHistory";
 import { TurnUndo } from "../app/main/services/chat/turnUndo";
 
 const read = (f: string) => fs.readFile(f, "utf8").catch(() => null);
@@ -57,5 +58,18 @@ describe("turn undo", () => {
     expect([await read(old), await read(path.join(out, "new.vtk")), await fs.stat(made).catch(() => null)]).toEqual(["before", null, null]);
     await undo.swap();
     expect([await read(old), await read(path.join(made, "sub/x.vtk"))]).toEqual(["after", "x"]);
+  });
+  it("is kept across a restart, and an altered file gives an empty history", async () => {
+    const { undo, parts, project } = await turn();
+    await undo.finish();
+    const history = new TurnHistory();
+    history.add(undo);
+    const again = TurnHistory.parse(history.serialize());
+    expect(again.changes()!.files.sort()).toEqual(history.changes()!.files.sort());
+    await again.swap();
+    expect([await read(parts), await read(project)]).toEqual(["old parts", "old study"]);
+    expect(TurnHistory.parse(again.serialize()).changes()!.state).toBe("redo");
+    expect(TurnHistory.parse("{\"version\":1}").changes()).toBeNull();
+    expect(TurnHistory.parse(history.serialize(10)).changes()).toBeNull();
   });
 });

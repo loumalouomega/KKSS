@@ -22,6 +22,8 @@ const PROJECT_TOOLS = /^app__study_(?!turned_copy|template|snapshot|journal|open
 type Content = Buffer | null;
 interface Kept { before: Content; after: Content }
 
+export interface SavedTurn { state: "undo" | "redo"; missed: string[]; folders: [string, boolean][]; files: [string, string | null, string | null][] }
+
 export interface TurnChanges { state: "undo" | "redo"; files: string[]; notCovered: string[] }
 
 export class TurnUndo {
@@ -31,6 +33,24 @@ export class TurnUndo {
   private readonly folders = new Map<string, boolean>();
   private size = 0;
   private state: "open" | "undo" | "redo" = "open";
+
+  /** For keeping the turn across a restart. */
+  toJSON(): SavedTurn {
+    const text = (c: Content) => c && c.toString("base64");
+    return { state: this.state === "redo" ? "redo" : "undo", missed: [...this.missed], folders: [...this.folders], files: [...this.files].map(([f, k]) => [f, text(k.before), text(k.after)]) };
+  }
+
+  static fromJSON(saved: SavedTurn): TurnUndo {
+    const turn = new TurnUndo(), bytes = (c: string | null) => c === null ? null : Buffer.from(c, "base64");
+    turn.state = saved.state === "redo" ? "redo" : "undo";
+    for (const name of saved.missed) turn.missed.add(String(name));
+    for (const [folder, existed] of saved.folders) turn.folders.set(folder, existed === true);
+    for (const [file, before, after] of saved.files) {
+      if (!path.isAbsolute(file)) throw new Error("not a saved turn");
+      turn.files.set(file, { before: bytes(before), after: bytes(after) });
+    }
+    return turn;
+  }
 
   private async read(file: string): Promise<Content> {
     try {
