@@ -3109,6 +3109,10 @@ export class CadHost {
     return requireComparableMeshFormat(this.doc?.route && this.panelMesh().route, what, fallback);
   }
 
+  /** A drawing's source bytes: the file (OCCT reads it), or the 3MF boundary. */
+  private async drawingSource(modelPath: string, route: FileRoute, warnings: string[]) {
+    return route.format === "3mf" ? { bytes: await this.panelMesh().read(), format: "stl" as const } : this.readOcctSource(modelPath, route.format, warnings);
+  }
   /** The open document as the triangle panels read it (3MF through meshio++). */
   private panelMesh() { return panelSource(this.doc!.route!, this.doc!.path, (file) => fs.readFile(file), cadCompute.convertToStlBoundary); }
 
@@ -3579,7 +3583,7 @@ export class CadHost {
       pickLayersFilter: (route) => this.pickLayersFilter(route),
       pickUnit: () => this.pickExportUnit(),
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(doc.path, ext, filterLabel, getBytes),
-      readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+      readOcctSource: (warnings) => this.drawingSource(doc.path, doc.route!, warnings),
       tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
       gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
       exportSilhouette: (source, options) =>
@@ -3587,15 +3591,13 @@ export class CadHost {
       annotations: () => this.currentAnnotations,
       postStatus: (text) => this.post({ type: "status", text }),
       postError: (message) => this.post({ type: "error", message }),
-    }, { docPath: doc.path, route: doc.route, format, hiddenLines });
+    }, { docPath: doc.path, route: this.panelMesh().route, format, hiddenLines });
   }
 
   /**
-   * File ▸ Export Drawing Sheet… (provider.handleExportSheet, cad 2.3.0) —
-   * several orthographic/iso views of the model at one shared scale, inside
-   * a frame with a title block. Deliberately no unit quick-pick (the scale
-   * ratio must stay in real mm, unlike the plain silhouette export above).
-   * Pinned annotations are baked in via `dimensionDrawings`.
+   * File ▸ Export Drawing Sheet… (provider.handleExportSheet, cad 2.3.0): several
+   * views at one scale with a title block and pinned annotations. No unit pick:
+   * the scale ratio must stay in real mm, unlike the silhouette export above.
    */
   private async handleExportSheet(modelPath: string, route: FileRoute): Promise<void> {
     await runExportSheet({
@@ -3615,7 +3617,7 @@ export class CadHost {
       pickHoleCallouts: async () =>
         (await showQuickPick(holeCalloutChoices(), { placeHolder: "Hole callouts…" })) ?? undefined,
       promptSaveAndWrite: (ext, filterLabel, getBytes) => this.promptSaveAndWrite(modelPath, ext, filterLabel, getBytes),
-      readOcctSource: (warnings) => this.readOcctSource(modelPath, route.format, warnings),
+      readOcctSource: (warnings) => this.drawingSource(modelPath, route, warnings),
       tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
       gltfBuffers: (bytes) => this.gltfBuffers("gltf", bytes),
       exportDrawingSheet: (source, options) => cadCompute.exportDrawingSheet(this.runtimePath, source, options),
@@ -3623,7 +3625,7 @@ export class CadHost {
       today: () => new Date().toISOString().slice(0, 10),
       postStatus: (text) => this.post({ type: "status", text }),
       postError: (message) => this.post({ type: "error", message }),
-    }, { modelPath, route });
+    }, { modelPath, route: this.panelMesh().route });
   }
 
   /** Mesh Health ▸ Promote to B-rep (provider.handlePromoteToBrep). */
