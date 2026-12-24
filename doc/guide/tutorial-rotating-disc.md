@@ -34,4 +34,8 @@ Open the results and choose `VON_MISES_STRESS` in the **Field** panel: the top o
 
 ## What this does not cover
 
-Only a quarter is modelled, held by symmetry supports on the two cut faces and on the bottom face. The same sector with **Cyclic symmetry** instead is not published: it needs matching nodes on both cut faces, which the mesher does not guarantee.
+Only a quarter is modelled. The steps above hold it by symmetry supports on the two cut faces and on the bottom face.
+
+## The same disc with cyclic symmetry
+
+The download also holds `disc-sector.mdpa` and `disc-sector.kratoscase.json`: the same quarter with identical node layouts on both cut faces, tied by **Cyclic symmetry** (90°, about Z) instead of symmetry supports. The nodes on the axis are held in X and Y, and one rim node is held in Y so that the disc cannot spin freely. Attach the mesh to a study, apply the case settings and run: the centre stress is 32.38 MPa and the largest displacement along X is 66.20 µm, both within 0.02 % of the formulas. This mesh is written by a script; the CAD mesher does not promise matching nodes on two faces.
