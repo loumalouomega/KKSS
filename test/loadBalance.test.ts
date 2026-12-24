@@ -26,6 +26,9 @@ describe("applied load against reactions", () => {
     expect(appliedForce({ ...base, assignments: [point] }, small).force).toEqual([0, 0, -10]);
     expect(() => appliedForce({ ...base, assignments: [{ conditionId: "selfWeight", smpPath: "P", values: {} }] }, small)).toThrow(/cannot be worked out/);
     expect(() => appliedForce({ ...base, assignments: [{ ...point, conditionId: "surfaceLoad" }] }, small)).toThrow(/no conditions/);
+    // A load entered as a total is the force itself, whatever the area.
+    const total = { ...point, conditionId: "surfaceLoad", values: { modulus: 500, direction: [0, 0, -2], loadMode: "total" } };
+    expect(appliedForce({ ...base, assignments: [total] }, small).force).toEqual([0, 0, -500]);
     expect(() => appliedForce({ ...base, values: { problem: { solverType: "dynamic" } } }, small)).toThrow(/static/);
   });
   it("judges the balance within one percent", () => {

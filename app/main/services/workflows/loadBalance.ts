@@ -67,6 +67,9 @@ export function appliedForce(settings: Json, geometry: MdpaGeometry): { force: V
       const count = idsOf(geometry, path, "nodes").size;
       if (!count) throw new Error(`${path} holds no nodes.`);
       add(direction.map(x => x * amount * count));
+    } else if (id === "surfaceLoad" && values.loadMode === "total") {
+      // The number is already the total force; the generator spreads it over the area.
+      add(direction.map(x => x * amount));
     } else {
       const ids = idsOf(geometry, path, "conditions");
       if (!ids.size) throw new Error(`${path} holds no conditions, so its area is unknown.`);

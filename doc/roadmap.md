@@ -152,8 +152,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-| **Run and compare** | [Check the run-time estimate against real solves](#check-the-run-time-estimate-against-real-solves) | S | A Kratos install |
-|  | [Explain a difference on real solves](#explain-a-difference-on-real-solves) | S–M | — |
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
@@ -253,17 +251,17 @@ The six proposals below are KKSS’s own. They come from [reading the three code
 
 Home’s **Check this run** compares the applied load with the reactions of a static structural run. KKSS registers many more analysis tools, which still work on numbers typed into the call. Add the next two: heat in against heat out (`app__run_thermal_budget`) and the change between meshes (`app__run_refinement_study`). Effort: **M**.
 
-- **First test.** On a solved [structural cantilever](./guide/tutorial-structural.md) the reactions balance the pressure load with real Kratos output (only made-up numbers have been tried). The thermal tutorial balances its heat flows.
+- **First test.** On a solved [structural cantilever](./guide/tutorial-structural.md) the reactions balance the pressure load with real Kratos output (confirmed on a block cantilever with a surface load). The thermal tutorial balances its heat flows.
 - **Failure case.** An input the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
 - **Assistant parity.** `app__run_check` exists; extend it.
 
 ### More checks without a known answer
 
-Home’s **Check by doubling loads** copies a linear static case with every load doubled, and **Make a turned copy** turns the whole model 90 degrees about Z or mirrors it. Changing the unit system is not offered, and no check has run against real solves. Effort: **M**.
+Home’s **Check by doubling loads** copies a linear static case with every load doubled, and **Make a turned copy** turns the whole model 90 degrees about Z or mirrors it. Both have been confirmed on real cantilever solves. Changing the unit system is not offered. Effort: **M**.
 
-- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, solve the doubled copy with Kratos and see **consistent**, then turn the model and leave one load pointing in its old direction: the test must fail and show the difference.
+- **First test.** Solve a copy of the case restated in millimetres and see the displacements agree after conversion.
 - **Failure case.** Turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**.
-- **Assistant parity.** `app__queue_doubled_loads_preview` and `app__run_doubled_loads_check` exist; extend them.
+- **Assistant parity.** Extend the existing previews and checks.
 
 ### Score the run review against planted mistakes
 
@@ -273,14 +271,6 @@ Home’s **Check by doubling loads** copies a linear static case with every load
 - **Failure case.** The user’s study is never edited. A solve that fails is reported as failed, not as a caught mistake.
 - **Assistant parity.** Extend the same read-only report; the extra solves follow the usual queue approval.
 
-### Explain a difference on real solves
-
-**Plan difference runs** and **Explain difference** apply each changed setting alone and show its share. Studies on different meshes are refused, and no real solve has run through them. Effort: **S**, on a machine with Kratos.
-
-- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus, and see +100%, −50% and −50%.
-- **Failure case.** A step that cannot run alone stays empty with the reason.
-- **Assistant parity.** The two tools exist.
-
 ### Shrink a failing case
 
 When a case fails, remove loads, parts, outputs and time steps one by one, keeping each removal only if the same failure remains. The result is a small case that shows the problem, ready for a bug report. Effort: **M–L**.
@@ -289,12 +279,12 @@ When a case fails, remove loads, parts, outputs and time steps one by one, keepi
 - **Failure case.** A smaller case that fails differently does not count. A failure that does not repeat on a second run is reported as **unstable** and not reduced. The search has a run and time limit, works on copies, and shows every file before it is exported.
 - **Assistant parity.** The assistant can start the search with approval and read each step. `app__run_diagnose` already gives the recorded cause to compare, and the solver log gives the message.
 
-### Check the run-time estimate against real solves
+### Predict solve times well above the meshes already solved
 
-**Plan run** estimates solve time from comparable runs on the same computer. It has only been tested on made-up timings. Variant and parameter sweeps show it for each row; geometry sweeps, adaptive cycles and continued runs do not. Effort: **S**, on a machine with Kratos.
+**Plan run** estimates solve time from comparable runs on the same computer. Tried on a real cantilever, a mesh 2.1 times larger than any solved before took 32 to 34 s against a range ending near 33 s, so the preview calls such estimates rough. Geometry sweeps, adaptive cycles and continued runs show no estimate. Effort: **S–M**, with a Kratos install.
 
-- **First test.** Solve the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on four mesh sizes and predict the finest from the other three. The real time lies inside the range shown.
-- **Failure case.** Very short solves are dominated by start-up time; if the range misses there, say so instead of narrowing it.
+- **First test.** Predict the finest of four mesh sizes on the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) from the other three, on two computers, and land inside the range.
+- **Failure case.** Very short solves are dominated by start-up time; if the range misses, say so instead of narrowing it.
 - **Assistant parity.** `app__queue_plan_preview` already returns `runtimeEstimate`.
 
 ### Ideas from the FreeCAD review {#freecad-proposals}

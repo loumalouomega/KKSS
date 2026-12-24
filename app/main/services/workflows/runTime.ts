@@ -63,7 +63,16 @@ export function estimateRunTime(runs: readonly Run[], machine: string, settings:
   const dx = Math.log(elements) - mx;
   const spread = Math.max(MIN_SPREAD, Math.exp(2 * sd * Math.sqrt(1 + 1 / samples.length + (sxx > 0 && !flat ? dx * dx / sxx : 0))));
   const seconds = Math.exp(my + slope * dx) * target.steps;
-  return { available: true, seconds, lowSeconds: seconds / spread, highSeconds: seconds * spread, extrapolated: elements > largest * 2 || elements < smallest / 2, ...base };
+  // Solvers often slow down faster than one fitted slope as meshes grow, so
+  // above the largest run the upper end follows the steepest step seen so far.
+  let highSeconds = seconds * spread;
+  if (!flat && elements > largest) {
+    const bySize = [...samples].sort((a, b) => a.n - b.n);
+    const top = bySize[bySize.length - 1]!;
+    const steepest = Math.max(slope, ...bySize.slice(1).map((s, i) => s.n / bySize[i]!.n < 1.2 ? 0 : Math.log(s.perStep / bySize[i]!.perStep) / Math.log(s.n / bySize[i]!.n)));
+    highSeconds = Math.max(highSeconds, top.perStep * (elements / top.n) ** steepest * target.steps * spread);
+  }
+  return { available: true, seconds, lowSeconds: seconds / spread, highSeconds, extrapolated: elements > largest * 2 || elements < smallest / 2, ...base };
 }
 
 const duration = (s: number): string => s < 90 ? `${s < 10 ? s.toFixed(1) : Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
@@ -83,5 +92,5 @@ export function sweepTimeLine(rows: readonly RunTimeEstimate[]): string {
 export function runTimeLine(estimate: RunTimeEstimate): string {
   const other = estimate.otherComputerRuns ? ` ${estimate.otherComputerRuns} run(s) from another computer are not counted.` : "";
   if (!estimate.available) return `Solve time: no estimate, ${estimate.reason}.${other}`;
-  return `Solve time: about ${duration(estimate.seconds)} (likely ${duration(estimate.lowSeconds)} to ${duration(estimate.highSeconds)}), from ${estimate.runs} runs on this computer.${estimate.extrapolated ? " This mesh is far from their sizes, so treat it as rough." : ""}${other}`;
+  return `Solve time: about ${duration(estimate.seconds)} (likely ${duration(estimate.lowSeconds)} to ${duration(estimate.highSeconds)}), from ${estimate.runs} runs on this computer.${estimate.extrapolated ? " This mesh is far from their sizes, so treat it as rough: it may take longer than that." : ""}${other}`;
 }

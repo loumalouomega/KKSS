@@ -18,6 +18,13 @@ describe("run time estimate", () => {
     expect(estimate.highSeconds).toBeCloseTo(100, 5);
     expect(runTimeLine(estimate)).toContain("about 80 s");
   });
+  it("reaches a real finer solve whose time grows faster than the fitted slope", () => {
+    // Measured with Kratos 10.4.3 on the cantilever: the 40765-element solve took 32.0 s.
+    const estimate = estimateRunTime([run(5465, 1.271), run(10998, 3.277), run(19322, 8.084)], "m", settings(), 40765, 2);
+    if (!estimate.available) throw new Error(estimate.reason);
+    expect(estimate.lowSeconds).toBeLessThan(32.023);
+    expect(estimate.highSeconds).toBeGreaterThan(32.023);
+  });
   it("scales with the number of time steps", () => {
     const transient = (end: number) => ({ problemtypeId: "fluid", values: { problem: { solverType: "transient", endTime: end, timeStep: 0.1 } } });
     const runs = [1000, 2000, 4000].map(n => run(n, n / 100, { settings: transient(1) }));

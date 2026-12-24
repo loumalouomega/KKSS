@@ -101,6 +101,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 ## Formats
 
 - **`.3mf` is display-only in Pre-Processing.** CAD-Preview loads it through Three.js but has no host triangle parser for it, so meshing, measuring, region fit, Mesh Health, printability, silhouette/drawing exports and B-rep promotion refuse it by name; Post-Processing reads and writes `.3mf` natively. Collada (`.dae`), AMF, USD, VRML and FBX are host-comparable since CAD-Preview 4.2 (host-side Three.js loaders), so they accept the same triangle operations as STL/OBJ/PLY/glTF; they remain import-only (no same-format writer), and VRML can also be exported from a B-rep source.
+- **Very large Parts stop the MDPA export.** When one Part holds roughly 100,000 or more mesh entries, CAD-Preview’s MDPA writer fails with *Maximum call stack size exceeded* (an upstream defect in `cad/src/mdpaWriter.ts`). A coarser mesh, or splitting the Part, avoids it.
 - **The Models activity-bar view is not ported** (no workspace tree; the home screen and Open dialog cover it).
 
 ## Remote sessions and platforms
