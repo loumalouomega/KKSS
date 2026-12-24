@@ -14,7 +14,7 @@ import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
-  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units";
+  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff";
 
 export interface PreflightFinding {
   check: PreflightCheck;
@@ -131,6 +131,8 @@ export interface PreflightInput {
   mdpaText?: string;
   /** Why no geometry is available (named file, unreadable mesh, non-MDPA format). */
   meshUnavailableReason?: string;
+  /** Part names from the CAD handoff manifest the mesh was exported with. */
+  intentParts?: string[];
   /** Region list when only a listing (not geometry) is available. */
   regionListing?: string[];
 }
@@ -185,6 +187,14 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     }
   } else {
     incomplete.push({ check: "region", reason: "The region listing is unavailable, so assignments were not matched to mesh regions." });
+  }
+
+  // Parts the CAD handoff named that the mesh no longer has.
+  if (regionNames && input.intentParts?.length) {
+    checked.push("handoff");
+    const names = new Set(regionNames.flatMap(r => [r, r.slice(r.lastIndexOf("/") + 1)]));
+    const lost = input.intentParts.filter(name => !names.has(name));
+    if (lost.length) findings.push({ check: "handoff", severity: "advisory", message: `The CAD handoff names ${lost.map(n => `"${n}"`).join(", ")}, but the attached mesh has no such part. Check that the mesh is the one exported with it.`, fix: { kind: "studyStage", stage: "mesh" } });
   }
 
   // Missing material: every `parts` region needs a material at or above its path.

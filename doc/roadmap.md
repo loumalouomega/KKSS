@@ -136,7 +136,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Widen the pre-solve check](#widen-the-pre-solve-check) | S–M | — |
+| **Trust a result** | [Check mesh quality before a solve](#check-mesh-quality-before-a-solve) | S–M | — |
 |  | [More checks without a known answer](#more-checks-without-a-known-answer) | M | — |
 |  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
@@ -176,11 +176,11 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  | [Keep tutorial steps beside your work](#keep-tutorial-steps-beside-your-work) | M | — |
 |  
-### Widen the pre-solve check
+### Check mesh quality before a solve
 
-Every plan preview runs the check, and a variant or parameter sweep runs it on each row and names the rows that fail. It does not look for a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest, and a geometry sweep is checked only against the base study. Effort: **S–M**.
+The pre-solve check does not look for a coarse or badly shaped mesh, cannot read geometry from a mesh that is not MDPA, and checks a geometry sweep only against the base study. Effort: **S–M**.
 
-- **First test.** A mesh that disagrees with its handoff manifest is reported before the run.
+- **First test.** A plate meshed with one element through its bending thickness is flagged before the run.
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 

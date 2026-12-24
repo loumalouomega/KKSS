@@ -24,7 +24,7 @@ export async function readPreflightMesh(meshFile: string | undefined): Promise<{
 export async function studyPreflight(root: string, study: Study, read?: Awaited<ReturnType<typeof readPreflightMesh>>): Promise<unknown> {
   if (study.caseSettings === null) throw new Error('This study has no case settings to check.');
   const mesh = read ?? await readPreflightMesh(study.mesh ? resolveReference(root, study.mesh) : undefined);
-  const input = { caseSettings: study.caseSettings, ...mesh };
+  const input = { caseSettings: study.caseSettings, ...mesh, ...(study.intent ? { intentParts: study.intent.parts.map(p => p.name) } : {}) };
   // Parsing a large mesh and checking its bodies would freeze the app.
   const report = (mesh.mdpaText?.length ?? 0) > 256 * 1024
     ? JSON.parse(await analysisPool().run('preflight', input, () => runPreflight(input))) as PreflightReport

@@ -143,3 +143,12 @@ End SubModelPart
     expect(report.findings.find(f => f.check === "pressure-face")?.message).toContain("cannot be applied");
   });
 });
+
+describe("handoff mismatch", () => {
+  const mdpaText = "Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart Body\nBegin SubModelPart Fixed\nEnd SubModelPart\nEnd SubModelPart\n";
+  const of = (intentParts: string[]) => runPreflight({ caseSettings: {}, mdpaText, intentParts }).findings.filter(f => f.check === "handoff");
+  it("names the Parts the mesh lost, matching nested parts by their own name", () => {
+    expect(of(["Body", "Fixed"])).toEqual([]);
+    expect(of(["Body", "Load"])[0]).toMatchObject({ severity: "advisory", message: expect.stringContaining('"Load"') });
+  });
+});
