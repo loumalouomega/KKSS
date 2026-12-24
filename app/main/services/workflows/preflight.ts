@@ -48,6 +48,18 @@ export interface MdpaGeometry {
   regions: Map<string, { nodes: Set<number>; elements: Set<number>; conditions: Set<number> }>;
 }
 
+/** Below this share of the surface, a thin spot is not worth a warning. */
+const THIN_SHARE = 0.05;
+
+/** ", mostly in X": the smallest region holding most of these elements. */
+function thinRegion(geometry: MdpaGeometry, ids: readonly number[]): string {
+  const held = [...geometry.regions]
+    .map(([name, region]) => ({ name, size: region.elements.size, count: ids.filter(id => region.elements.has(id)).length }))
+    .filter(r => r.count > ids.length / 2)
+    .sort((a, b) => a.size - b.size)[0];
+  return held ? `, mostly in "${held.name}"` : "";
+}
+
 export const PREFLIGHT_LIMITS = { nodes: 50_000, elements: 50_000 };
 
 type Json = unknown;
@@ -272,8 +284,10 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
     if (shape.insideOut) say(`${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`);
     if (shape.flat) say(`${shape.flat} of ${shape.total} tetrahedra are nearly flat, which spoils the solution around them. Improve or refine the mesh there.`);
-    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural" && shape.everyNodeOnSurface) {
-      say("The mesh is one element thick everywhere (every node is on the surface). Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.");
+    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural") {
+      const advice = "Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.";
+      if (shape.everyNodeOnSurface) say(`The mesh is one element thick everywhere (every node is on the surface). ${advice}`);
+      else if (shape.thinShare > THIN_SHARE) say(`The mesh is one element thick over ${Math.round(100 * shape.thinShare)} % of its surface${thinRegion(geometry, shape.thin.map(i => tets[i]!.id))}. ${advice}`);
     }
   }
 
