@@ -149,7 +149,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
-|  | [Compare the stepped-shaft check with a run](#compare-the-stepped-shaft-check-with-a-run) | M | — |
+|  | [Check the shaft comparison on a solved shaft](#check-the-shaft-comparison-on-a-solved-shaft) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -158,7 +158,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
-|  | [Show the study map on screen](#show-the-study-map-on-screen) | M | — |
 |  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
@@ -346,13 +345,13 @@ Hub shares whole projects, but a team’s reusable pieces travel as loose files.
 - **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
 - **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
 
-### Compare the stepped-shaft check with a run
+### Check the shaft comparison on a solved shaft
 
-Home’s **Stepped-shaft check** and `app__shaft_check` give reactions, section forces, stresses and a moment diagram. A finished run’s review does not show these numbers beside the solved ones. Effort: **M**.
+**Show beside the selected study’s runs** (or `app__study_shaft_set`) puts beam theory beside the solved von Mises maximum in every run review. No solved shaft has been compared, units are assumed to match, and only the stress is compared. Effort: **S**, on a machine with Kratos.
 
-- **First test.** A solved shaft shows the beam-theory stress beside the solved one in its run review.
-- **Failure case.** A study whose shaft was not described shows no comparison rather than a guess.
-- **Assistant parity.** `app__shaft_check` exists.
+- **First test.** A solved stepped shaft shows a solved stress near the beam value away from the steps.
+- **Failure case.** A study whose shaft was not described shows no comparison.
+- **Assistant parity.** The tool exists.
 
 ### Licence and author summary in reports and exported projects
 
@@ -372,19 +371,11 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 ### Keep tutorial steps beside your work
 
-**Check and share ▸ Tutorial steps** lists which steps of the structural tutorial a study has done. The list does not update by itself or stay beside the viewers, and no other tutorial is covered. Effort: **M**.
+**Check and share ▸ Tutorial steps** lists which steps of the structural tutorial a study has done. The list updates when the study changes, but it lives on Home rather than beside the viewers, and no other tutorial is covered. Effort: **M**.
 
 - **First test.** The cantilever’s steps tick on screen as they are done.
 - **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own.
 - **Assistant parity.** The read-only tool exists.
-
-### Show the study map on screen
-
-**Check and share ▸ What is out of date?** lists each item with its state and reason. There is no graph, and an item does not open the action that fixes it. Effort: **M**.
-
-- **First test.** Edit the geometry of a finished study: mesh, case and run are marked out of date, each with its reason, and selecting a mark opens the action that fixes it.
-- **Failure case.** Large projects open on the selected study, not on everything. Colour never carries the state alone.
-- **Assistant parity.** The same data is already available.
 
 ### Ideas from the SALOME review {#salome-proposals}
 

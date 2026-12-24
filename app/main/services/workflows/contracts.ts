@@ -1,4 +1,5 @@
 import type { StudyPrediction } from "./prediction";
+import type { ShaftInput } from "./shaftCheck";
 import type { Refinement } from './refinement';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
@@ -186,6 +187,8 @@ export interface Study {
   /** What the user (or the assistant, marked so) expected before the run
    *  (workflows/prediction.ts). Not fingerprinted: it judges nothing. */
   prediction?: StudyPrediction;
+  /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
+  shaft?: ShaftInput;
   /** Saved report definition (roadmap item 22d): the figures exports render
    *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
    *  a definition describes presentation of a result, never its inputs. */

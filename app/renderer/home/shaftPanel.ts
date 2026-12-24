@@ -21,13 +21,15 @@ export function momentSvg(stations: readonly { x: number; moment: number }[], le
   return `<svg viewBox="0 0 320 120" role="img" aria-label="${label}"><line class="shaft-axis" x1="10" y1="60" x2="310" y2="60"/><polyline class="shaft-moment" points="${points}"/><text class="shaft-label" x="10" y="115">${label}</text></svg>`;
 }
 
-export function setupShaftPanel(): void {
+export function setupShaftPanel(): () => ShaftInput | undefined {
+  let current: ShaftInput | undefined;
   const root = document.getElementById("shaft-check");
-  if (!root) return;
+  if (!root) return () => undefined;
   const field = <T extends HTMLElement>(id: string) => document.getElementById(`shaft-${id}`) as T;
   const output = field("output"), diagram = field("diagram");
   const update = (): void => {
     diagram.innerHTML = "";
+    current = undefined;
     try {
       const support = field<HTMLSelectElement>("support").value;
       const segments = parsePairs(field<HTMLTextAreaElement>("segments").value).map(([length, diameter]) => ({ length, diameter }));
@@ -45,6 +47,7 @@ export function setupShaftPanel(): void {
         ...(yieldText ? { yieldStress: Number(yieldText) } : {}),
       };
       const result = checkShaft(input);
+      current = input;
       const n = (v: number) => String(Number(v.toPrecision(5)));
       output.textContent = [
         ...result.reactions.map(r => t("Support at {0}: force {1}", { 0: n(r.x), 1: n(r.force) })),
@@ -61,4 +64,5 @@ export function setupShaftPanel(): void {
   root.addEventListener("input", update);
   root.addEventListener("change", update);
   update();
+  return () => current;
 }

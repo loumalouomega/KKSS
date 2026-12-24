@@ -411,3 +411,8 @@ body {
 .shaft-axis { stroke: var(--vscode-foreground); }
 .shaft-moment { fill: none; stroke: var(--vscode-textLink-foreground); stroke-width: 2; }
 .shaft-label { fill: var(--vscode-foreground); font-size: var(--ui-fs-sm); }
+
+.map-node { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-s-2); }
+.map-depth-1 { padding-left: var(--ui-s-4); }
+.map-depth-2 { padding-left: calc(var(--ui-s-4) * 2); }
+.map-depth-3 { padding-left: calc(var(--ui-s-4) * 3); }

@@ -1814,5 +1814,6 @@
   "The last reply changed: {0}": "The last reply changed: {0}",
   "Undone: {0}": "Undone: {0}",
   "Not covered by undo: {0}": "Not covered by undo: {0}",
-  "Undo this turn": "Undo this turn"
+  "Undo this turn": "Undo this turn",
+  "Show beside the selected study's runs": "Show beside the selected study's runs"
 }

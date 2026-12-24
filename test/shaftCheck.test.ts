@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkShaft, type ShaftInput } from "../app/main/services/workflows/shaftCheck";
+import { checkShaft, compareShaft, type ShaftInput } from "../app/main/services/workflows/shaftCheck";
 
 const d = 0.05, L = 1, F = 1000;
 const simple: ShaftInput = { segments: [{ length: L, diameter: d }], supports: { type: "simple", positions: [0, L] }, forces: [{ position: L / 2, force: -F }] };
@@ -32,5 +32,14 @@ describe("stepped shaft", () => {
     expect(() => checkShaft({ ...simple, segments: [{ length: 0, diameter: d }] })).toThrow(/greater than zero/);
     expect(() => checkShaft({ ...simple, forces: [{ position: 2, force: 1 }] })).toThrow(/beyond the shaft/);
     expect(() => checkShaft({ ...simple, torques: [{ position: 0, torque: 1 }] })).toThrow(/torqueReactionAt/);
+  });
+});
+
+describe("shaft beside a run", () => {
+  it("compares the saved maximum, and says so when there is none", () => {
+    const beam = checkShaft(simple).maximum.vonMises;
+    const quantity = { field: "VON_MISES_STRESS", kind: "Nodal" as const, component: "magnitude", region: "global", time: 1, reduction: "max", unit: "Pa", value: 2 * beam, runId: "r", source: { kind: "project" as const, path: "a", revision: "b" } };
+    expect(compareShaft(simple, [quantity]).ratio).toBeCloseTo(2, 9);
+    expect(compareShaft(simple, [])).toMatchObject({ solvedVonMises: null, ratio: null });
   });
 });

@@ -1,12 +1,28 @@
 import { t, translate } from "../../shared/i18n";
 
-export interface StudyMapValue { nodes?: { kind: string; label: string; state: string; reason?: string }[] }
+export interface StudyMapValue { nodes?: { kind: string; label: string; state: string; reason?: string; fix?: string }[] }
 
-/** The study map as lines of text: the state is always a word, never only a colour. */
-export function studyMapText(value: StudyMapValue): string {
+/** The study map as a tree: geometry, then what is built on it. A state is a word, never only a colour. */
+export function renderStudyMap(host: HTMLElement, value: StudyMapValue, fix: (tool: string) => void): void {
   const state: Record<string, string> = { current: t("up to date"), "out-of-date": t("out of date"), missing: t("missing"), unknown: t("cannot tell") };
   const kind: Record<string, string> = { geometry: t("Geometry"), mesh: t("Mesh"), case: t("Case"), run: t("Run"), study: t("Copy") };
-  return (value.nodes ?? []).map(n => `${kind[n.kind] ?? n.kind}: ${n.label} — ${state[n.state] ?? n.state}${n.reason ? `\n    ${n.reason}` : ""}`).join("\n");
+  const depth: Record<string, number> = { geometry: 0, mesh: 1, case: 2, run: 3, study: 3 };
+  host.replaceChildren(...(value.nodes ?? []).map(node => {
+    const row = document.createElement("div");
+    row.className = `map-node map-depth-${depth[node.kind] ?? 0}`;
+    const text = document.createElement("span");
+    text.textContent = `${kind[node.kind] ?? node.kind}: ${node.label} — ${state[node.state] ?? node.state}${node.reason ? `\n${node.reason}` : ""}`;
+    row.append(text);
+    if (node.fix) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn-link";
+      button.textContent = node.fix === "app__study_relink_source" ? t("Relink geometry") : t("Plan run");
+      button.addEventListener("click", () => fix(node.fix!));
+      row.append(button);
+    }
+    return row;
+  }));
 }
 
 export interface TutorialValue { steps?: { title: string; status: string; detail?: string }[] }

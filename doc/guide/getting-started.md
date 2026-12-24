@@ -236,7 +236,7 @@ For a **linear static structural** study, **Check by doubling loads** previews a
 
 ## Stepped-shaft check
 
-Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to a stepped round shaft before you mesh it: reactions, shear, bending moment, torque and nominal stresses at every step and load, for simple or clamped supports. It includes no stress-concentration factor, so the real peak at a step is higher. It is advice, never a pass.
+Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to a stepped round shaft before you mesh it: reactions, shear, bending moment, torque and nominal stresses at every step and load, for simple or clamped supports. It includes no stress-concentration factor, so the real peak at a step is higher. It is advice, never a pass. **Show beside the selected study’s runs** records the shaft on the study, so each run review shows the beam stress beside the solved von Mises maximum you saved.
 
 ## Why do two results differ?
 

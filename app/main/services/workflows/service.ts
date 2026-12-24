@@ -68,6 +68,7 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
 import { compareTurned, turnMdpa, turnSettings } from './turnedCopy';
 import { tutorialProgress } from './tutorialProgress';
@@ -3737,6 +3738,17 @@ export class WorkflowService {
     return { studyId: updated.id, prediction: updated.prediction ?? null };
   }
 
+  private async setShaft(args: Record<string, unknown>): Promise<unknown> {
+    const shaft = args.shaft === null ? undefined : args.shaft as ShaftInput;
+    if (shaft !== undefined) checkShaft(shaft);
+    const study = await this.change(p => {
+      const current = this.study(p, text(args, 'studyId'));
+      if (shaft) current.shaft = structuredClone(shaft); else delete current.shaft;
+      return current;
+    });
+    return { studyId: study.id, shaft: study.shaft ?? null };
+  }
+
   /** Replace a study's user-typed model assumptions (roadmap item 25). They
    *  ride every later run review beside the derived ones; they are not part
    *  of any settings fingerprint, so recording one never stales a run. */
@@ -4574,6 +4586,7 @@ export class WorkflowService {
         const regions = study.mesh ? (await this.meshRegions(resolveReference(store.root, study.mesh))).regions : [];
         return { studyId: study.id, steps: tutorialProgress(text(args, 'tutorial'), study, regions, (await readiness(store.root, study)).geometry === 'ready') };
       }),
+      tool('study_shaft_set', 'Record the stepped shaft this study models (the app__shaft_check input), so every run review shows beam theory beside the solved von Mises maximum. shaft: null removes it. It solves and judges nothing.', { studyId: str, shaft: { type: ['object', 'null'] } }, ['studyId', 'shaft'], args => this.setShaft(args)),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');

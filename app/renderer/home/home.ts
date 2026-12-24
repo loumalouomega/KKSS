@@ -1,5 +1,5 @@
 import "../localization";
-import { differenceText, studyMapText, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue } from "./studyMapText";
+import { differenceText, renderStudyMap, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue } from "./studyMapText";
 import { t, translate } from "../../shared/i18n";
 /**
  * Home screen: the config-driven main menu shown on launch (see homeConfig.ts),
@@ -645,10 +645,20 @@ document.getElementById("study-bundle")!.addEventListener("click", () => {
     values => workflowCall("run_verification_bundle", { runs: [{ studyId: study.id, runId }], outputPath: values.outputPath, apply: true }));
 });
 document.getElementById("study-tutorial")!.addEventListener("click", () => {
-  if (!selectedStudy || workflowPending) return;
-  workflowCall("tutorial_progress", { studyId: selectedStudy.id, tutorial: "structural" });
-  workflowAction = "tutorial";
+  if (selectedStudy) showTutorialSteps(selectedStudy.id);
 });
+/** The study whose tutorial steps are on screen; they are asked for again when it changes. */
+let tutorialShown: { studyId: string; text: string; seen: string } | undefined;
+/** What the steps depend on. Every call pushes a new snapshot, so only a change here asks again. */
+function studyState(studyId: string): string {
+  return JSON.stringify(((workflowSnapshot?.project?.studies ?? []) as { id: string }[]).find(s => s.id === studyId) ?? null);
+}
+function showTutorialSteps(studyId: string): void {
+  if (workflowPending) return;
+  workflowCall("tutorial_progress", { studyId, tutorial: "structural" });
+  workflowAction = "tutorial";
+  tutorialShown = { studyId, text: tutorialShown?.studyId === studyId ? tutorialShown.text : "", seen: studyState(studyId) };
+}
 /** The other studies of the project, offered by name. */
 function otherStudies(studyId: string): { id: string; name: string }[] {
   return ((workflowSnapshot?.project?.studies ?? []) as { id: string; name: string }[]).filter(s => s.id !== studyId);
@@ -964,6 +974,9 @@ function renderWorkflow(raw: unknown): void {
   const value = raw as { project?: { studies?: { id: string; name: string; parentId?: string; handoff?: { units?: { length?: string | null } }; runs?: { id: string; state?: string; artifacts: { role: string }[] }[] }[]; activeStudyId?: string; activeRunId?: string; queue?: { paused: boolean; tasks: { id: string; studyId: string; kind: string; state: string; runId: string }[] } }; readiness?: Record<string, Record<string, string>>; queuePlanRevision?: string; continueable?: Record<string, { labels: number[] }>; environment?: { manual?: { available: boolean }; requirementsComplete?: boolean } };
   manualRuntimeAvailable = value.environment ? !!value.environment.manual?.available && value.environment.requirementsComplete !== false : undefined;
   workflowSnapshot = value;
+  // Only while the steps are still what the report area shows.
+  const shown = tutorialShown;
+  if (shown?.text && studyState(shown.studyId) !== shown.seen && document.getElementById("run-review")!.textContent === shown.text) queueMicrotask(() => showTutorialSteps(shown.studyId));
   const hasProject = !!value.project;
   const studies = hasProject ? value.project?.studies ?? [] : [];
   // A selected project folder is enough to create the first optional study;
@@ -1319,11 +1332,14 @@ api.onMessage((raw) => {
     }
     if (workflowAction === "study-map" && value && typeof value === "object") {
       workflowAction = undefined;
-      (document.getElementById("run-review") as HTMLElement).textContent = studyMapText(value as StudyMapValue);
+      // The map's own buttons are the ones the panel already has, so they keep their confirmations.
+      renderStudyMap(document.getElementById("run-review") as HTMLElement, value as StudyMapValue,
+        tool => document.getElementById(tool === "app__study_relink_source" ? "study-relink-source" : "study-plan-run")!.click());
       return;
     }
     if ((workflowAction === "tutorial" || workflowAction === "difference") && value && typeof value === "object") {
       const text = workflowAction === "tutorial" ? tutorialText(value as TutorialValue) : differenceText(value as DifferenceValue);
+      if (workflowAction === "tutorial" && tutorialShown) tutorialShown.text = text;
       workflowAction = undefined;
       (document.getElementById("run-review") as HTMLElement).textContent = text;
       return;
@@ -1424,5 +1440,9 @@ api.onMessage((raw) => {
 
 api.post({ type: "homeReady" });
 
-setupShaftPanel();
+const shaftInput = setupShaftPanel();
+document.getElementById("shaft-attach")!.addEventListener("click", () => {
+  const study = selectedStudy, shaft = shaftInput();
+  if (study && shaft) workflowCall("study_shaft_set", { studyId: study.id, shaft });
+});
 setupUnitPanel();

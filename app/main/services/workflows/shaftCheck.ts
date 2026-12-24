@@ -7,6 +7,7 @@
  * stress-concentration factor is applied, so the result is advice, never a pass.
  */
 import type { AppTool } from "../chat/appTools";
+import type { Quantity } from "./contracts";
 
 export interface ShaftInput {
   segments: { length: number; diameter: number }[];
@@ -136,6 +137,18 @@ export function checkShaft(input: ShaftInput) {
       "Use one consistent unit system; this is advice, never a pass.",
     ],
   };
+}
+
+export interface ShaftComparison { beamVonMises: number; solvedVonMises: number | null; ratio: number | null; detail: string }
+
+/** Beam theory beside the largest saved von Mises stress of a run. No unit is converted. */
+export function compareShaft(shaft: ShaftInput, quantities: readonly Quantity[]): ShaftComparison {
+  const beamVonMises = checkShaft(shaft).maximum.vonMises;
+  const solved = quantities.filter(q => q.field === "VON_MISES_STRESS" && q.reduction === "max" && q.value !== null).sort((a, b) => b.time - a.time)[0];
+  const n = (v: number) => String(Number(v.toPrecision(5)));
+  if (!solved) return { beamVonMises, solvedVonMises: null, ratio: null, detail: `Beam theory gives ${n(beamVonMises)}. Save the maximum VON_MISES_STRESS on this run to compare.` };
+  const ratio = beamVonMises === 0 ? null : solved.value! / beamVonMises;
+  return { beamVonMises, solvedVonMises: solved.value, ratio, detail: `Beam theory ${n(beamVonMises)}, solved ${n(solved.value!)} ${solved.unit}${ratio === null ? "" : ` (${n(ratio)} times)`}. Assumes one unit system; steps and supports raise the solved value.` };
 }
 
 export function shaftCheckTool(): AppTool {
