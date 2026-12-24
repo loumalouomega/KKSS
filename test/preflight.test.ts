@@ -202,3 +202,9 @@ describe("wedge, pyramid and higher-order shapes", () => {
     expect(found("1 2 3 13 11 12")).toEqual(["1 of 1 higher-order elements have a mid-side node far from the middle of its edge, which distorts them."]);
   });
 });
+
+it("blocks the shell element and material pairs that cannot be solved", () => {
+  const run = (elementBase: string, lawId: string) => runPreflight({ caseSettings: { problemtypeId: "structural", values: { problem: { elementBase } }, assignments: [], materials: [{ smpPath: "Plate", lawId, values: {} }] } } as never)
+    .findings.filter(f => f.check === "shell-law").length;
+  expect([run("ShellThinElement", "shell"), run("ShellThickElementCorotational", "linear_elastic_3d"), run("CSDSG3ThickShellLinearElement", "linear_elastic_3d"), run("CSDSG3ThickShellLinearElement", "shell")]).toEqual([1, 1, 1, 0]);
+});

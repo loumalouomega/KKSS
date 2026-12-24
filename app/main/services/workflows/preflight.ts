@@ -15,7 +15,7 @@ import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
-  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape" | "face-flux";
+  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape" | "face-flux" | "shell-law";
 
 export interface PreflightFinding {
   check: PreflightCheck;
@@ -347,6 +347,18 @@ export function runPreflight(input: PreflightInput): PreflightReport {
   for (const a of assignments.filter(a => /faceHeatFlux$/.test(a.conditionId) && a.values.value !== 0)) {
     checked.push("face-flux");
     findings.push({ check: "face-flux", severity: "blocking", region: a.smpPath, message: `The face heat flux on "${a.smpPath}" has no effect: the solve would run without this heat. Until the case generator is fixed, put the same power into a thin Part as a volume source (W/m³).`, fix: { kind: "studyStage", stage: "case" } });
+  }
+
+  // Shell elements and materials the generated case cannot be solved with (each
+  // pair was run on Kratos 10.4.3): the 8-component shell law suits only the
+  // CS-DSG3 elements, and the 3D law is written without a thickness.
+  const element = record(input.caseSettings) && record(input.caseSettings.values) && record(input.caseSettings.values.problem) ? String(input.caseSettings.values.problem.elementBase) : "";
+  const andes = /^(ShellThinElement(Corotational)?|ShellThickElementCorotational)$/.test(element);
+  for (const m of materials.filter(m => (andes && (m.lawId === "shell" || m.lawId === "linear_elastic_3d")) || (/^CSDSG3/.test(element) && m.lawId === "linear_elastic_3d"))) {
+    checked.push("shell-law");
+    findings.push({ check: "shell-law", severity: "blocking", region: m.smpPath, message: andes
+      ? `The solve would fail: this shell element accepts none of the materials the case generator writes. Use the shell element "Shell thick CS-DSG3" with the Shell material.`
+      : `The solve would fail: the 3D elastic material does not suit this shell element. Use the Shell material on "${m.smpPath}".`, fix: { kind: "studyStage", stage: "case" } });
   }
 
   // A body's own weight needs the body: on a face it pushes only that face's share.

@@ -73,4 +73,27 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 load step
       await close();
     }
   }, 600_000);
+
+  it('solves the published clamped-plate benchmark', async () => {
+    const { root, invoke, solve, lastResult, close } = await liveProject('plate');
+    try {
+      const published = path.join(__dirname, '../doc/public/examples/benchmarks');
+      const mesh = path.join(root, 'plate.mdpa');
+      await fs.copyFile(path.join(published, 'plate.mdpa'), mesh);
+      const state = JSON.parse(await fs.readFile(path.join(published, 'plate.kratoscase.json'), 'utf8')) as Json;
+      const study = await invoke('study_create', { name: 'Clamped plate', source: mesh }) as Study;
+      await invoke('study_attach_mesh', { studyId: study.id, meshPath: mesh });
+      await invoke('study_set_settings', { studyId: study.id, caseSettings: state });
+      const run = await solve(await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true }) as Planned);
+      const u = parseVtk(await fs.readFile(path.resolve(root, await lastResult(study.id, run)), 'utf8')).fields.find(f => f.variable === 'DISPLACEMENT')!.values;
+      let lowest = 0;
+      for (let i = 2; i < u.length; i += 3) lowest = Math.min(lowest, u[i]!);
+      // 0.001265 q a^4 / D, D = E t^3 / (12 (1 - nu^2)).
+      const expected = 0.001265 * 1000 / (210e9 * 0.01 ** 3 / (12 * (1 - 0.3 ** 2)));
+      console.info('centre', -lowest, 'expected', expected, (-lowest / expected - 1) * 100, '%');
+      expect(Math.abs(-lowest / expected - 1)).toBeLessThan(0.01);
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });
