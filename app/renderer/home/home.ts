@@ -11,6 +11,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
+import { settingPaths, sweepBounds, sweepRows } from "./sweepInput";
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { setupUnitPanel } from "./unitPanel";
 import { setupShaftPanel } from "./shaftPanel";
@@ -423,41 +424,15 @@ const parameterSweepModes = (): readonly string[] => [...sweepModes(), t("Latin 
 const sweepMode = (inputs: Record<string, string>): "grid" | "paired" => inputs.combinations === t("Paired lists") ? "paired" : "grid";
 const sweepSampling = (inputs: Record<string, string>): "latinHypercube" | "sobol" | undefined =>
   inputs.combinations === t("Latin Hypercube") ? "latinHypercube" : inputs.combinations === t("Sobol") ? "sobol" : undefined;
-/** Parses `{"name": [values…], …}` into the {name, values} list both preview tools take. */
-function parseSweepObject(raw: string): { name: string; values: unknown[] }[] {
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new Error(t("Enter a valid JSON object.")); }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(t("Enter a valid JSON object."));
-  const entries = Object.entries(parsed as Record<string, unknown>);
-  if (entries.length < 1 || entries.length > 4) throw new Error(t("Sweep 1–4 parameters."));
-  return entries.map(([name, values]) => {
-    if (!Array.isArray(values) || values.length < 1 || values.length > 50) throw new Error(t("Enter 1–50 values in a JSON array."));
-    return { name, values };
-  });
-}
-function parseSweepBounds(raw: string): { path: string; min: number; max: number }[] {
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new Error(t("Enter a valid JSON object.")); }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(t("Enter a valid JSON object."));
-  const entries = Object.entries(parsed as Record<string, unknown>);
-  if (entries.length < 1 || entries.length > 10) throw new Error(t("Sample 1–10 parameters."));
-  return entries.map(([path, spec]) => {
-    let min: unknown, max: unknown;
-    if (Array.isArray(spec) && spec.length === 2) [min, max] = spec;
-    else if (spec && typeof spec === "object" && !Array.isArray(spec)) {
-      const obj = spec as Record<string, unknown>;
-      min = obj.min; max = obj.max;
-    }
-    if (typeof min !== "number" || !Number.isFinite(min) || typeof max !== "number" || !Number.isFinite(max) || min >= max) {
-      throw new Error(t("Each sampled parameter needs [min, max] or {min, max} bounds with min < max."));
-    }
-    return { path, min, max };
-  });
+/** Names the sweep table offers: the study's parameters, then its case settings. */
+function sweepNames(studyId: string): string[] {
+  const study = (workflowSnapshot?.project?.studies as Array<{ id: string; caseSettings?: unknown; parameters?: { name: string }[] }> | undefined)?.find(s => s.id === studyId);
+  return [...(study?.parameters ?? []).map(p => p.name), ...settingPaths(study?.caseSettings)];
 }
 planSweepButton.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan sweep"), [
-    { name: "parameters", label: t("Case settings to sweep as a JSON object (value lists for Grid/Paired, or [min, max] bounds for Latin Hypercube/Sobol):"), value: '{"values.problem.timeStep": [0.05, 0.1, 0.2]}', multiline: true },
+    { name: "parameters", label: t("Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value."), table: { rows: [{ name: "values.problem.timeStep", values: "0.05, 0.1, 0.2" }], suggestions: sweepNames(study.id) } },
     { name: "combinations", label: t("Combine the lists as:"), choices: parameterSweepModes(), value: t("All combinations") },
     { name: "count", label: t("Sampled rows (1–50, for Latin Hypercube or Sobol):"), value: "10" },
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
@@ -473,22 +448,22 @@ planSweepButton.addEventListener("click", () => {
       const seed = Number(inputs.seed);
       if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error(t("Enter an integer between 1 and 50 for sample count."));
       if (!Number.isInteger(seed)) throw new Error(t("Enter an integer for seed."));
-      const parameters = parseSweepBounds(inputs.parameters);
+      const parameters = sweepBounds(inputs.parameters);
       workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy, ...warmStart });
       return;
     }
-    const parameters = parseSweepObject(inputs.parameters).map(entry => ({ path: entry.name, values: entry.values }));
+    const parameters = sweepRows(inputs.parameters, 4).map(entry => ({ path: entry.name, values: entry.values }));
     workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy, ...warmStart });
   });
 });
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan geometry sweep"), [
-    { name: "variables", label: t("CAD document variables to sweep as a JSON object, one array of numbers or expressions per variable (the model must define them):"), value: '{"L": [10, 20, 30]}', multiline: true },
+    { name: "variables", label: t("CAD document variables to sweep; the model must define them."), table: { rows: [{ name: "L", values: "10, 20, 30" }], suggestions: [] } },
     { name: "combinations", label: t("Combine the lists as:"), choices: sweepModes(), value: t("All combinations") },
     holdField(),
   ], inputs => {
-    const variables = parseSweepObject(inputs.variables);
+    const variables = sweepRows(inputs.variables, 4);
     workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs), ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}) });
   });
 });

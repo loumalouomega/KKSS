@@ -1841,5 +1841,13 @@
   "Uniform heat generation between fixed ends": "Generación uniforme de calor entre extremos fijos",
   "Plate with a hole (stress concentration)": "Placa con un agujero (concentración de tensiones)",
   "Structural eigenvalue (cantilever modes)": "Autovalores estructurales (modos del voladizo)",
-  "Undo the turn before": "Deshacer la respuesta anterior"
+  "Undo the turn before": "Deshacer la respuesta anterior",
+  "Sweep 1–{0} parameters.": "Barrido de 1 a {0} parámetros.",
+  "Each row needs a name and 1–50 values separated by commas.": "Cada fila necesita un nombre y de 1 a 50 valores separados por comas.",
+  "For sampling, give each row two numbers: the lowest and the highest.": "Para muestrear, dé en cada fila dos números: el mínimo y el máximo.",
+  "Name": "Nombre",
+  "Add parameter": "Añadir parámetro",
+  "Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value.": "Ajustes del caso o parámetros del estudio que barrer. Para hipercubo latino y Sobol, dé el valor mínimo y el máximo.",
+  "CAD document variables to sweep; the model must define them.": "Variables del documento CAD que barrer; el modelo debe definirlas.",
+  "Values: 1, 2, 3": "Valores: 1, 2, 3"
 }

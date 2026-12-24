@@ -9,6 +9,46 @@ export interface WorkflowField {
   multiline?: boolean;
   /** A tick box, on unless `value` is empty; reads back "1" or "". */
   checkbox?: boolean;
+  /** A name/values table; reads back as JSON [{name, values}]. */
+  table?: { rows: { name: string; values: string }[]; suggestions: readonly string[] };
+}
+
+/** Rows of name and values, with suggestions for the name; ten at most. */
+function tableField(field: WorkflowField, caption: HTMLElement): HTMLElement {
+  const box = document.createElement("div");
+  box.className = "workflow-form-field workflow-form-wide";
+  box.dataset.table = field.name;
+  box.setAttribute("role", "group");
+  box.setAttribute("aria-label", field.label);
+  const list = document.createElement("datalist");
+  list.id = `workflow-names-${field.name}`;
+  list.append(...field.table!.suggestions.map(name => new Option(name, name)));
+  const rows = document.createElement("div");
+  let made = 0;
+  const add = (row = { name: "", values: "" }) => {
+    const n = made++;
+    const line = document.createElement("div");
+    line.className = "sweep-row";
+    const input = (part: "name" | "values", label: string) => {
+      const el = document.createElement("input");
+      el.className = "field"; el.value = row[part]; el.id = `workflow-input-${field.name}-${part}-${n}`;
+      el.setAttribute("aria-label", `${label} ${n + 1}`); el.placeholder = label;
+      return el;
+    };
+    const name = input("name", t("Name"));
+    name.setAttribute("list", list.id);
+    const remove = document.createElement("button");
+    remove.type = "button"; remove.className = "btn-link"; remove.textContent = t("Remove");
+    remove.addEventListener("click", () => { if (rows.children.length > 1) line.remove(); });
+    line.append(name, input("values", t("Values: 1, 2, 3")), remove);
+    rows.append(line);
+  };
+  for (const row of field.table!.rows) add(row);
+  const more = document.createElement("button");
+  more.type = "button"; more.className = "btn-link"; more.textContent = t("Add parameter");
+  more.addEventListener("click", () => { if (rows.children.length < 10) add(); });
+  box.append(caption, list, rows, more);
+  return box;
 }
 
 /** One inline interaction at a time. Values remain mounted after a failed call. */
@@ -55,6 +95,7 @@ export class WorkflowForm {
       const label = document.createElement("label"); label.className = "workflow-form-field";
       if (field.multiline || field.name === "resultPath" || field.name === "region") label.classList.add("workflow-form-wide");
       const caption = document.createElement("span"); caption.textContent = field.label;
+      if (field.table) { this.fields.append(tableField(field, caption)); continue; }
       const input = document.createElement(field.choices ? "select" : field.multiline ? "textarea" : "input");
       input.className = "field";
       input.name = field.name; input.id = `workflow-input-${field.name}`;
@@ -81,6 +122,13 @@ export class WorkflowForm {
       if (context !== this.context()) { this.fail(t("The project changed. Cancel and reopen this form.")); return; }
       const values: Record<string, string> = {};
       for (const field of fields) {
+        if (field.table) {
+          values[field.name] = JSON.stringify([...this.fields.querySelectorAll(`[data-table="${field.name}"] .sweep-row`)].map(row => {
+            const [name, list] = row.querySelectorAll("input");
+            return { name: name!.value, values: list!.value };
+          }));
+          continue;
+        }
         const input = this.fields.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${field.name}"]`)!;
         const value = field.checkbox ? ((input as HTMLInputElement).checked ? "1" : "") : input.value.trim();
         if (!field.optional && !field.checkbox && !value) { this.fail(t("Enter a value for {0}.", {0: field.label})); input.focus(); return; }

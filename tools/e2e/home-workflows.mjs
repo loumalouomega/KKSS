@@ -25,17 +25,17 @@ await scenario('home-workflows', async c => {
   const project = () => JSON.parse(fs.readFileSync(projectFile, 'utf8'));
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
-  await home.locator('#workflow-input-parameters').fill('bad JSON');
-  await form.locator('[type=submit]').click();
-  assert.match(await home.locator('#workflow-form-error').textContent(), /valid JSON object/);
-  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": []}');
+  await home.locator('#workflow-input-parameters-values-0').fill('');
   await form.locator('[type=submit]').click();
   assert.match(await home.locator('#workflow-form-error').textContent(), /1–50/);
+  await home.locator('#workflow-input-parameters-name-0').fill('');
+  await form.locator('[type=submit]').click();
+  assert.match(await home.locator('#workflow-form-error').textContent(), /1–4/);
   await home.keyboard.press('Escape');
   assert.equal(await home.locator('#study-plan-sweep').evaluate(el => document.activeElement === el), true);
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
-  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1, 0.2]}');
+  await home.locator('#workflow-input-parameters-values-0').fill('0.05, 0.1, 0.2');
   // Same-tick repeat submission must not create two previews or enqueue twice.
   await form.evaluate(el => { el.requestSubmit(); el.requestSubmit(); });
   await form.getByRole('button', { name: 'Persist paused plan', exact: true }).waitFor();
@@ -145,7 +145,10 @@ await scenario('home-workflows', async c => {
   const studiesBefore = project().studies.length;
   // Geometry sweep: preview only (nothing is written), two rows, distinct run directories.
   await home.locator('#study-plan-geometry-sweep:enabled').click();
-  await home.locator('#workflow-input-variables').fill('{"L": [10, 20], "W": [1, 2]}');
+  await home.locator('#workflow-input-variables-values-0').fill('10, 20');
+  await form.getByRole('button', { name: 'Add parameter' }).click();
+  await home.locator('#workflow-input-variables-name-1').fill('W');
+  await home.locator('#workflow-input-variables-values-1').fill('1, 2');
   await home.locator('#workflow-input-combinations').selectOption({ index: 1 });
   await form.locator('[type=submit]').click();
   await until(async () => /Queue preview|pre-solve check found problems/.test(await form.textContent()), 'geometry sweep preview');
