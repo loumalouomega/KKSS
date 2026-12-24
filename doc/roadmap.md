@@ -136,8 +136,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh pull request #290, then “Compare an optimised shape at several thresholds” |
-|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh pull request #290 |
+|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -147,14 +146,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 |  
-### Unit-aware derived field calculator in Mesh mode
-
-A study can already check the units of a formula over its result fields, evaluate it, save it and evaluate it again on a later run (**Derived quantity with units…**, `app__result_formula`). What is left is the same check inside Mesh mode's own field calculator, so that a derived field written there carries its unit, plus a preview tool in the Mesh MCP server. Both are built in VSCode-MDPA-Preview#290; what is left is moving to a Mesh version that has them and classifying the new tool. Effort: **S**.
-
-- **First test.** In Mesh mode, derive `yield / VON_MISES_STRESS` with both units given and see the new field reported as dimensionless.
-- **Failure case.** Adding incompatible units (for example `Pa + m`) must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
-- **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server.
-
 ### Ideas for trusting a result {#trust-proposals}
 
 The proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
@@ -258,7 +249,7 @@ These ideas come from what changed in the three programs since they were [first 
 
 ### Check an optimised shape before using it
 
-Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. The densities it needs are saved by VSCode-MDPA-Preview#290; it still waits for that to reach KKSS and for Mesh’s “Compare an optimised shape at several thresholds”.
+Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. It waits for Mesh’s “Compare an optimised shape at several thresholds”.
 
 - **First test.** Optimise a cantilever to half its volume, cut at 50% and solve the result. The study reports the volume kept, the change in tip movement and the peak stress, side by side with the solid part.
 - **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
