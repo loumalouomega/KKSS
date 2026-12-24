@@ -15,7 +15,7 @@ export interface QuickPickItem {
 }
 
 type PickerInit =
-  | { kind: "pick"; title: string; items: QuickPickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string }
+  | { kind: "pick"; title: string; items: QuickPickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
 type PickerReply =
@@ -90,7 +90,7 @@ export function configurePicker(outDir: string): void {
  */
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: false; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
+  options?: { placeHolder?: string; title?: string; canPickMany?: false; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean; onHelp?: (item: T) => void }
 ): Promise<T | undefined>;
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
@@ -98,14 +98,14 @@ export function showQuickPick<T extends QuickPickItem>(
 ): Promise<T[] | undefined>;
 export function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
+  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean; onHelp?: (item: T) => void }
 ): Promise<T | T[] | undefined>;
 export async function showQuickPick<T extends QuickPickItem>(
   items: T[],
-  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; onHelp?: (item: T) => void }
+  options?: { placeHolder?: string; title?: string; canPickMany?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean; onHelp?: (item: T) => void }
 ): Promise<T | T[] | undefined> {
   const reply = await openPicker(
-    { kind: "pick", title: options?.title ?? options?.placeHolder ?? t("Select"), items, multi: options?.canPickMany, filterable: options?.filterable, filterPlaceholder: options?.filterPlaceholder },
+    { kind: "pick", title: options?.title ?? options?.placeHolder ?? t("Select"), items, multi: options?.canPickMany, filterable: options?.filterable, filterPlaceholder: options?.filterPlaceholder, termFilter: options?.termFilter },
     pickerOutDir,
     options?.onHelp
       ? (index) => { const item = items[index]; const onHelp = options.onHelp; if (item && onHelp) onHelp(item); }

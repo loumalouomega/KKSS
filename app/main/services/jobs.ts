@@ -113,7 +113,7 @@ export class JobsService {
   constructor(private readonly deps: {
     hub: Hub;
     hide: () => void;
-    changed: (active: number, visible: boolean, stale: boolean) => void;
+    changed: (active: number, visible: boolean, stale: boolean, stoppable: number) => void;
     notify: (job: KratosJob) => void;
     /** The merged Runs surface's other two owners (roadmap item 23): rows are
      *  fetched on the poll cycle and on refreshRuns(); actions call the owner. */
@@ -151,7 +151,14 @@ export class JobsService {
   publish(): void {
     if (this.disposed) return;
     if (this.target && !this.target.isDestroyed()) this.target.send("jobs:toWebview", this.snapshot());
-    this.deps.changed(countActiveRuns(this.runs, [...this.jobs.values()].filter(activeJob).length), this.visible, this.stale);
+    this.deps.changed(countActiveRuns(this.runs, [...this.jobs.values()].filter(activeJob).length), this.visible, this.stale, this.stoppable().length);
+  }
+  /** Queue and mesh runs that can be stopped now (the toolbar's Stop button). */
+  stoppable(): MergedRun[] {
+    return this.runs.filter(run => run.active && (run.actions.includes("cancel") || run.actions.includes("stop")));
+  }
+  async stopRuns(): Promise<void> {
+    for (const run of this.stoppable()) await this.runAction(run.source === "queue" ? { action: "cancel", source: "queue", taskId: run.taskId } : { action: "stop", source: "mesh", meshRunId: run.meshRunId });
   }
   /** The current merged queue+mesh rows (app__runs_list reads through here). */
   mergedRuns(): MergedRun[] {

@@ -1,3 +1,4 @@
+import { settingSlot } from './settingPath';
 import { table, jsonTwin } from './reportHtml';
 import { figuresHtml, type RenderedFigure } from './reportFigures';
 import { meshSensitivity, type MeshSensitivity } from './refinement';
@@ -20,6 +21,8 @@ export interface QuantityComparison {
 }
 export interface SettingChange { path: string; baseline: Json | null; value: Json | null; baselinePresent: boolean; valuePresent: boolean }
 export interface VariantComparison {
+  /** Sweep rows the user switched off; they were never run. */
+  leftOutByUser?: string[];
   version: 2; parentStudyId: string; parentName: string;
   classification: 'mesh-sensitivity' | 'solver-parameter' | 'mixed' | 'unchanged' | 'incomplete'; rows: VariantRow[];
   differences: { studyId: string; changes: SettingChange[] }[];
@@ -40,12 +43,8 @@ function paths(before: unknown, after: unknown, prefix = ''): string[] {
   return [prefix || '(root)'];
 }
 function valueAt(value: Json, dottedPath: string): { present: boolean; value?: Json } {
-  let current: unknown = value;
-  for (const part of dottedPath.split('.')) {
-    if (!current || typeof current !== 'object' || Array.isArray(current) || !Object.prototype.hasOwnProperty.call(current, part)) return { present: false };
-    current = (current as Record<string, unknown>)[part];
-  }
-  return { present: true, value: current as Json };
+  const slot = settingSlot(value, dottedPath);
+  return slot ? { present: true, value: slot.holder[slot.key] as Json } : { present: false };
 }
 export function compareVariants(parent: Study, candidates: { study: Study; run?: Run; evidence?: Evidence }[]): VariantComparison {
   const quantityMap = new Map<string, { definition: QuantityComparison['definition']; entries: Map<string, { runId?: string; value: number | null; unit: string }> }>();

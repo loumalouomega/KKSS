@@ -165,7 +165,7 @@ await scenario('task-states', async (c) => {
     await form.locator('[type=submit]').click();
     await form.waitFor({ state: 'hidden' });
     await home.locator('#study-plan-sweep').click();
-    await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1]}');
+    await home.locator('#workflow-input-parameters-values-0').fill('0.05, 0.1');
     await form.locator('[type=submit]').click();
     await form.getByRole('button', { name: 'Persist paused plan', exact: true }).waitFor();
     await capture('plan-preview', app, 'home', home);

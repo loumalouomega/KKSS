@@ -475,6 +475,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 
 | Setting | Id | Type | Default | Applies | Store key |
 | --- | --- | --- | --- | --- | --- |
+| Back up and move settings | `advanced.settingsBackup` | action | — | — | — |
 | Flowgraph Asset Override | `kratos.flowgraph.assetPathOverride` | path | empty | nextStart | `kratos.flowgraph.assetPathOverride` |
 
 <!-- reference:settings-reference:end -->
@@ -487,24 +488,30 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 164 | 123 | 41 | 0 |
+| `app` | 205 | 145 | 60 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (164)</summary>
+<details><summary><code>app</code> (205)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
 | `app__check_simulation_environment` | read | — |
+| `app__convert_units` | read | — |
 | `app__goal_seek_iterates` | read | — |
 | `app__goal_seek_next` | read | — |
 | `app__hub_install` | write | — |
 | `app__hub_list` | read | — |
 | `app__materials_list` | read | — |
 | `app__messages_tail` | read | — |
+| `app__pack_export` | write | — |
+| `app__pack_inspect` | read | — |
+| `app__pack_install` | write | — |
+| `app__pack_list` | read | — |
+| `app__pack_remove` | write | — |
 | `app__plan_cluster_arrays` | read | — |
 | `app__plan_component_registration` | read | — |
 | `app__plan_debug_session` | read | — |
@@ -516,22 +523,28 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__plan_ssh_dev_roots` | read | — |
 | `app__plan_update_channels` | read | — |
 | `app__project_pack` | write | — |
+| `app__project_runnable_content` | read | — |
 | `app__project_tree` | read | — |
 | `app__project_unpack` | write | — |
 | `app__queue_adaptive_preview` | write | — |
 | `app__queue_cancel` | write | — |
 | `app__queue_derived_retry_preview` | read | — |
+| `app__queue_difference_preview` | read | — |
+| `app__queue_doubled_loads_preview` | read | — |
 | `app__queue_enqueue` | write | — |
 | `app__queue_geometry_sweep_preview` | read | — |
 | `app__queue_inspect` | read | — |
 | `app__queue_parameter_sweep_preview` | read | — |
 | `app__queue_pause` | write | — |
 | `app__queue_plan_preview` | read | — |
+| `app__queue_planted_mistakes_preview` | read | — |
+| `app__queue_probe_preview` | read | — |
 | `app__queue_reorder` | write | — |
 | `app__queue_resume` | write | — |
 | `app__queue_resume_row` | write | — |
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
+| `app__result_formula` | read | — |
 | `app__run_accessibility_acceptance_audit` | read | — |
 | `app__run_adjoint_gradient` | read | — |
 | `app__run_agent_experiments` | read | — |
@@ -542,9 +555,12 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_calibration_validation` | read | — |
 | `app__run_case_implementation_trace` | read | — |
 | `app__run_change_review` | read | — |
+| `app__run_check` | read | — |
 | `app__run_child_env_audit` | read | — |
 | `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
+| `app__run_compare_reference` | write | — |
+| `app__run_compare_scale` | write | — |
 | `app__run_contact_verification` | read | — |
 | `app__run_container_gpu_acceptance` | read | — |
 | `app__run_dependency_lock` | read | — |
@@ -552,11 +568,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_diagnose` | read | — |
 | `app__run_dimensional_audit` | read | — |
 | `app__run_display_scaling_acceptance` | read | — |
+| `app__run_doubled_loads_check` | read | — |
 | `app__run_error_budget` | read | — |
 | `app__run_experiment_selection` | read | — |
 | `app__run_experimental_alignment` | read | — |
+| `app__run_explain_difference` | read | — |
 | `app__run_fatigue_assessment` | read | — |
 | `app__run_field_differences` | read | — |
+| `app__run_field_rebuild` | write | — |
 | `app__run_figure_recipes` | read | — |
 | `app__run_flow_budget` | read | — |
 | `app__run_fracture_benchmark` | read | — |
@@ -580,6 +599,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_partitioned_coupling` | read | — |
 | `app__run_patch_review` | read | — |
 | `app__run_pdf_evidence_audit` | read | — |
+| `app__run_planted_mistakes_score` | write | — |
+| `app__run_probe_check` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_interest` | read | — |
 | `app__run_quantity_reevaluate` | write | — |
@@ -609,49 +630,69 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_team_session_audit` | read | — |
 | `app__run_thermal_budget` | read | — |
 | `app__run_time_step_policy` | read | — |
+| `app__run_turned_check` | read | — |
 | `app__run_uncertainty_sensitivity` | read | — |
+| `app__run_verification_bundle` | write | — |
 | `app__run_wake_statistics` | read | — |
 | `app__run_workspace_profile_check` | read | — |
 | `app__runs_list` | read | — |
 | `app__search_simulation_manifests` | read | — |
+| `app__sensor_mark` | write | — |
+| `app__sensor_placement` | read | — |
 | `app__session_journal` | read | — |
 | `app__session_record_export` | write | — |
 | `app__session_usage` | read | — |
+| `app__shaft_check` | read | — |
 | `app__skill_load` | read | — |
 | `app__studio_build` | write | — |
 | `app__studio_selection` | read | — |
+| `app__study_assimilate` | write | — |
 | `app__study_assumptions_set` | write | — |
 | `app__study_attach_mesh` | write | — |
 | `app__study_bind_parameter` | write | — |
+| `app__study_calibrate` | write | — |
+| `app__study_check_the_checks` | read | — |
 | `app__study_copy_source_into_project` | write | — |
 | `app__study_create` | write | — |
 | `app__study_duplicate` | write | — |
+| `app__study_formula_save` | write | — |
+| `app__study_highlight_load` | write | — |
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |
 | `app__study_journal_export` | read | — |
 | `app__study_limits_set` | write | — |
 | `app__study_list` | read | — |
+| `app__study_map` | read | — |
 | `app__study_next_step` | read | — |
 | `app__study_open` | write | — |
 | `app__study_parameters` | read | — |
 | `app__study_parameters_set` | write | — |
+| `app__study_prediction_set` | write | — |
 | `app__study_preflight` | read | — |
 | `app__study_region_references` | read | — |
 | `app__study_region_rename` | write | — |
+| `app__study_region_summary` | read | — |
 | `app__study_relink_reference` | write | — |
 | `app__study_relink_source` | write | — |
 | `app__study_replay_preview` | read | — |
 | `app__study_report_definition_set` | write | — |
 | `app__study_select` | write | — |
 | `app__study_set_settings` | write | — |
+| `app__study_shaft_set` | write | — |
+| `app__study_shrink_failure` | write | — |
 | `app__study_snapshot` | write | — |
 | `app__study_snapshot_restore` | write | — |
 | `app__study_snapshots` | read | — |
 | `app__study_template_apply` | write | — |
 | `app__study_template_save` | write | — |
 | `app__study_templates` | read | — |
+| `app__study_transient_from_steady` | write | — |
+| `app__study_turned_copy` | write | — |
+| `app__study_uncertainty_set` | write | — |
+| `app__turn_changes` | read | — |
 | `app__tutorial_fetch` | write | — |
 | `app__tutorial_list` | read | — |
+| `app__tutorial_progress` | read | — |
 | `app__variants_compare` | read | — |
 | `app__variants_compare_export` | write | — |
 | `app__variants_create` | write | — |
@@ -659,6 +700,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__variants_sensitivity` | read | — |
 | `app__vault_note` | write | — |
 | `app__vault_search` | read | — |
+| `app__verification_status` | read | — |
 | `app__view_command` | read | — |
 | `app__view_commands` | read | — |
 | `app__view_snapshot` | read | — |

@@ -45,6 +45,16 @@
         <button id="study-plan-geometry-sweep" class="btn-link" type="button" disabled data-i18n="Plan geometry sweep">Plan geometry sweep</button>
         <button id="study-plan-adaptive" class="btn-link" type="button" disabled data-i18n="Plan adaptive refinement">Plan adaptive refinement</button>
         <button id="study-parameters" class="btn-link" type="button" disabled data-i18n="Parameters">Parameters</button>
+        <button id="study-predict" class="btn-link" type="button" disabled data-i18n="Predict result">Predict result</button>
+        <button id="study-double-loads" class="btn-link" type="button" disabled data-i18n="Check by doubling loads">Check by doubling loads</button>
+        <button id="study-transient" class="btn-link" type="button" disabled data-i18n="Start a transient from this run">Start a transient from this run</button>
+        <button id="study-compare-reference" class="btn-link" type="button" disabled data-i18n="Compare with another solver…">Compare with another solver…</button>
+        <button id="study-shrink" class="btn-link" type="button" disabled data-i18n="Shrink a failing case…">Shrink a failing case…</button>
+        <button id="study-sensors" class="btn-link" type="button" disabled data-i18n="Suggest sensor positions…">Suggest sensor positions…</button>
+        <button id="study-assimilate" class="btn-link" type="button" disabled data-i18n="Correct with measurements…">Correct with measurements…</button>
+        <button id="study-formula" class="btn-link" type="button" disabled data-i18n="Derived quantity with units…">Derived quantity with units…</button>
+        <button id="study-highlight" class="btn-link" type="button" disabled data-i18n="Show what a load acts on…">Show what a load acts on…</button>
+        <button id="study-calibrate" class="btn-link" type="button" disabled data-i18n="Calibrate from measurements…">Calibrate from measurements…</button>
       </div>
       <label id="study-picker-label" hidden><span data-i18n="Study">Study</span>
         <select id="study-picker"></select>
@@ -68,6 +78,7 @@
           <button id="run-output-refresh" class="btn-link" type="button" data-i18n="Refresh">Refresh</button>
         </div>
         <div id="run-output-meta" class="run-output-meta" aria-live="polite"></div>
+        <div id="run-output-chart"></div>
         <pre id="run-output-log" class="run-output-log" aria-label="Solver output" data-i18n-aria-label="Solver output"></pre>
       </details>
       <div id="variant-rows" role="region" aria-label="Variant rows" data-i18n-aria-label="Variant rows"></div>
@@ -84,6 +95,7 @@
         <button id="study-review-run" class="btn-link" type="button" disabled data-i18n="Review run">Review run</button>
         <button id="study-region-refs" class="btn-link" type="button" disabled data-i18n="Region references">Region references</button>
         <button id="study-region-rename" class="btn-link" type="button" disabled data-i18n="Rename region">Rename region</button>
+        <button id="study-compare-scale" class="btn-link" type="button" disabled data-i18n="Compare with one color scale…">Compare with one color scale…</button>
         <button id="study-compare-runs" class="btn-link" type="button" disabled data-i18n="Compare runs">Compare runs</button>
         <button id="study-quantity-runs" class="btn-link" type="button" disabled data-i18n="Quantity across runs">Quantity across runs</button>
         <button id="study-model-form" class="btn-link" type="button" disabled data-i18n="Compare a modelling choice">Compare a modelling choice</button>
@@ -91,6 +103,22 @@
         <button id="study-compare-variants" class="btn-link" type="button" disabled data-i18n="Compare variants">Compare variants</button>
         <button id="study-export-comparison" class="btn-link" type="button" disabled data-i18n="Export comparison">Export comparison</button>
       </div>
+      <details class="workflow-more" id="study-checks">
+        <summary data-i18n="Check and share">Check and share</summary>
+        <div class="workflow-actions">
+        <button id="study-check-run" class="btn-link" type="button" disabled data-i18n="Check this run">Check this run</button>
+        <button id="study-check-doubled" class="btn-link" type="button" disabled data-i18n="Check doubled result">Check doubled result</button>
+        <button id="study-turn" class="btn-link" type="button" disabled data-i18n="Make a turned copy">Make a turned copy</button>
+        <button id="study-probe" class="btn-link" type="button" disabled data-i18n="Check before a long study">Check before a long study</button>
+        <button id="study-probe-read" class="btn-link" type="button" disabled data-i18n="Long-study results">Long-study results</button>
+        <button id="study-check-turned" class="btn-link" type="button" disabled data-i18n="Check turned result">Check turned result</button>
+        <button id="study-map" class="btn-link" type="button" disabled data-i18n="What is out of date?">What is out of date?</button>
+        <button id="study-bundle" class="btn-link" type="button" disabled data-i18n="Package for a colleague">Package for a colleague</button>
+        <button id="study-tutorial" class="btn-link" type="button" disabled data-i18n="Tutorial steps">Tutorial steps</button>
+        <button id="study-difference" class="btn-link" type="button" disabled data-i18n="Plan difference runs">Plan difference runs</button>
+        <button id="study-difference-read" class="btn-link" type="button" disabled data-i18n="Explain difference">Explain difference</button>
+        </div>
+      </details>
       <details class="workflow-more">
         <summary data-i18n="Relink, copy or attach existing files">Relink, copy or attach existing files</summary>
         <div class="workflow-actions">
@@ -122,6 +150,43 @@
       <p id="recovery-note" class="recovery-note" data-i18n="KKSS closed before this was saved. Nothing is restored until you choose.">KKSS closed before this was saved. Nothing is restored until you choose.</p>
       <div id="recovery-list"></div>
     </section>
+    <div id="home-tools">
+    <details id="unit-converter" class="home-section">
+      <summary class="eyebrow" data-i18n="Unit converter">Unit converter</summary>
+      <div class="unit-row">
+        <label><span data-i18n="Value">Value</span><input id="unit-value" class="field" type="text" inputmode="decimal" value="1" /></label>
+        <label><span data-i18n="From">From</span><select id="unit-from" class="field"></select></label>
+        <label><span data-i18n="To">To</span><select id="unit-to" class="field"></select></label>
+        <label id="unit-kind-label" hidden><span data-i18n="Temperature">Temperature</span><select id="unit-kind" class="field">
+          <option value="reading" data-i18n="Reading">Reading</option>
+          <option value="difference" data-i18n="Difference">Difference</option>
+        </select></label>
+      </div>
+      <div class="unit-result">
+        <output id="unit-output" aria-live="polite"></output>
+        <button id="unit-copy" class="btn btn-secondary btn-sm" type="button" data-i18n="Copy">Copy</button>
+      </div>
+    </details>
+    <details id="shaft-check" class="home-section">
+      <summary class="eyebrow" data-i18n="Stepped-shaft check">Stepped-shaft check</summary>
+      <p class="shaft-note" data-i18n="Beam theory before meshing. Use one consistent unit system.">Beam theory before meshing. Use one consistent unit system.</p>
+      <div class="shaft-grid">
+        <label><span data-i18n="Segments (length diameter)">Segments (length diameter)</span><textarea id="shaft-segments" class="field" rows="3">1 0.05</textarea></label>
+        <label><span data-i18n="Forces (position force)">Forces (position force)</span><textarea id="shaft-forces" class="field" rows="3">0.5 -1000</textarea></label>
+        <label><span data-i18n="Torques (position torque)">Torques (position torque)</span><textarea id="shaft-torques" class="field" rows="3"></textarea></label>
+        <label><span data-i18n="Supports">Supports</span><select id="shaft-support" class="field">
+          <option value="simple" data-i18n="Two simple supports">Two simple supports</option>
+          <option value="start" data-i18n="Clamped at the start">Clamped at the start</option>
+          <option value="end" data-i18n="Clamped at the end">Clamped at the end</option>
+        </select></label>
+        <label><span data-i18n="Support positions (blank: both ends)">Support positions (blank: both ends)</span><input id="shaft-positions" class="field" type="text" /></label>
+        <label><span data-i18n="Yield stress (optional)">Yield stress (optional)</span><input id="shaft-yield" class="field" type="text" inputmode="decimal" /></label>
+      </div>
+      <output id="shaft-output" aria-live="polite"></output>
+      <div id="shaft-diagram"></div>
+      <button id="shaft-attach" class="btn btn-secondary btn-sm" type="button" data-i18n="Show beside the selected study's runs">Show beside the selected study's runs</button>
+    </details>
+    </div>
     <section id="recents" class="home-section" hidden>
       <div id="recents-head" class="home-section-head">
         <h2 id="recents-title" class="eyebrow" data-i18n="Recent files">Recent files</h2>

@@ -60,6 +60,8 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   // Rebuild stale previews against the selected study, so it needs one.
   out["study-rebuild-stale"] = study(undefined);
   out["study-parameters"] = study(undefined);
+  out["study-predict"] = study(undefined);
+  out["study-double-loads"] = study(undefined);
 
   out["study-open-geometry"] = study(s.states.geometry === "ready" ? undefined : "geometryNotReady");
   out["study-open-mesh"] = study(meshReady ? undefined : "meshNotReady");
@@ -71,7 +73,27 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-set-case"] = study(meshReady ? undefined : "meshNotReady");
   out["study-import-run"] = study(meshReady ? undefined : "meshNotReady");
   out["study-review-run"] = study(run());
+  out["study-transient"] = study(run());
+  out["study-compare-reference"] = study(run());
+  out["study-shrink"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-calibrate"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-highlight"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-formula"] = study(run());
+  out["study-assimilate"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-sensors"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-check-run"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-check-doubled"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-turn"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-probe"] = study(undefined);
+  out["study-probe-read"] = study(undefined);
+  out["study-check-turned"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-map"] = study(undefined);
+  out["study-bundle"] = study(!s.hasSelectedRun ? "noRun" : undefined);
+  out["study-tutorial"] = study(undefined);
+  out["study-difference"] = study(undefined);
+  out["study-difference-read"] = study(undefined);
   out["study-compare-runs"] = study(!s.hasSelectedRun ? "noRun" : s.runCount < 2 ? "needsTwoRuns" : undefined);
+  out["study-compare-scale"] = study(meshReady ? undefined : "meshNotReady");
   out["study-quantity-runs"] = study(s.monitorCount < 1 ? "noMonitors" : s.runCount < 1 ? "noRun" : undefined);
   out["study-model-form"] = study(s.modelFormCount < 1 ? "noModelForm" : undefined);
   out["study-region-refs"] = study(!s.states.mesh || s.states.mesh === "missing" ? "meshNotReady" : undefined);

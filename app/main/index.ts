@@ -53,7 +53,7 @@ import { nextStepContext, type NextStepContext } from "./services/workflows/chec
 import { suggestIntentFamily } from "./services/workflows/simulationIntent";
 import { readParts } from "./cadSidecars";
 import { exportDiagnostics } from "./services/diagnostics";
-import { exportProjectArchive, importProjectArchive } from "./services/projectArchiveUi";
+import { exportProjectArchive, importProjectArchive, reviewRunnableFolder } from "./services/projectArchiveUi";
 import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
 import { showManual } from "./services/manual";
 import { configurePicker } from "./services/quickPick";
@@ -68,7 +68,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runExampleRequest, runLaunchFile, runOpenFile, runReportUnsupported } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runContextLostOffer, runCreateTab, openSidePair, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
 import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
@@ -81,6 +81,7 @@ import { configureAppearance, windowBackground } from "./services/appearance";
 import { configureSettings, refreshSettingsRows, showSettings } from "./services/settings/settingsWindow";
 import { effective, entryById, registry } from "./services/settings/registry";
 import { isOversizedOpen, sizeMbLabel } from "./services/largeFileGuard";
+import { backupSettings } from "./services/settingsTransfer";
 import { parseHeaderCounts, estimateHeaderBytes, headerBudgetBytes } from "./services/headerEstimate";
 import { MAX_TERMINALS, TerminalService } from "./services/terminal";
 import { OutputPanel } from "./services/outputPanel";
@@ -107,6 +108,10 @@ import { WorkflowService } from "./services/workflows/service";
 import { syncQueueProgress } from "./services/workflows/runOutputCore";
 import { manualLaunchAvailability, resolveThreads } from "./services/workflows/environment";
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
+import { runnableContentTool } from "./services/workflows/runnableContent";
+import { turnChangesTool } from "./services/chat/turnUndo";
+import { managePacks, packTools, turnRuns } from "./services/packsUi";
+import { verificationStatusTool } from "./services/workflows/verificationStatus";
 import { analysisTools } from "./services/workflows/analysisTools";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
 import { sessionTools } from "./services/chat/sessionTools";
@@ -152,6 +157,9 @@ import { RecoveryService } from "./services/recovery";
 import { classifyRestore } from "./services/recoveryCore";
 import type { ListedRecovery } from "./services/recoveryCore";
 import { configureChildEnv, externalProcessEnv } from "./services/childEnv";
+import { markStarted, isSafeModeArgv } from "./services/safeModeCore";
+import { announceSafeMode } from "./services/safeModePrompts";
+import { layoutActions } from "./services/layouts";
 import { parseHeadlessCli } from "./headless/studyRunCore";
 import { runHeadlessStudyCli } from "./headless/studyRunCli";
 import { runHeadlessPlanCli } from "./headless/studyPlanCli";
@@ -196,6 +204,17 @@ const headlessCli = parseHeadlessCli(process.argv);
 if (headlessCli && !app.commandLine.hasSwitch("user-data-dir")) {
   app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-headless-")));
 }
+// Safe mode runs in a throwaway profile, so the normal settings, tool servers,
+// session and trust records are neither read nor written. Administrator-managed
+// settings come from the environment and still apply.
+const safeMode = !headlessCli && isSafeModeArgv(process.argv);
+/** The real profile's failed-start record, resolved before safe mode moves userData. */
+const startRecordPath = path.join(app.getPath("userData"), "startup.json");
+const startRecord = {
+  read: () => { try { return fsSync.readFileSync(startRecordPath, "utf8"); } catch { return undefined; } },
+  write: (text: string) => { fsSync.mkdirSync(path.dirname(startRecordPath), { recursive: true }); fsSync.writeFileSync(startRecordPath, text); },
+};
+if (safeMode) app.setPath("userData", fsSync.mkdtempSync(path.join(tmpdir(), "kkss-safe-")));
 const gotInstanceLock = headlessCli
   ? true
   : process.env.KKSS_ALLOW_MULTIPLE_INSTANCES === "1" || app.requestSingleInstanceLock();
@@ -1927,6 +1946,17 @@ function resetLayout(): void {
   saveSessionSoon();
 }
 
+const layouts = layoutActions({
+  isOpen: (p) => !!main && main[`${p}Visible`](),
+  toggle: (p) => ({ terminal: toggleTerminal, chat: toggleChat, jobs: toggleJobs, study: toggleStudy, project: toggleProject })[p](),
+  setSizes: (sizes) => main?.setPanelSizes(sizes),
+  sizes: () => main!.panelSizes(),
+  read: () => stateStore.get("workspaceLayouts"), viewerPage: () => main?.shell.webContents,
+  write: (value) => void stateStore.update("workspaceLayouts", value),
+  applied: (damaged, viewers) => { if (damaged) toast("warning", t("The saved layout could not be read, so the default one was applied.")); else if (viewers) toast("info", t("Viewer sections and ribbons apply to documents opened from now on.")); saveSessionSoon(); },
+  saved: () => toast("info", t("Layout saved.")),
+});
+
 /** Shows/hides the shared terminal panel, attaching the pty session on first use. */
 function toggleTerminal(): void {
   if (!main || !terminal) return;
@@ -2026,6 +2056,18 @@ function openPalette(): void {
     },
     invokeViewerCommand: (id) => invokeFocusedViewCommand(id),
   });
+}
+
+/** The toolbar's Stop: names what would stop, then stops it through each run's owner. */
+async function confirmStopRuns(): Promise<void> {
+  const running = jobs?.stoppable() ?? [];
+  if (!main || !running.length) return;
+  const { response } = await dialog.showMessageBox(main.win, {
+    type: "warning", buttons: [t("Stop"), t("Cancel")], defaultId: 1, cancelId: 1,
+    message: t("Stop {0} run(s)?", { 0: running.length }),
+    detail: running.map(run => `${run.label} · ${run.state}`).join("\n"),
+  });
+  if (response === 0) await jobs?.stopRuns();
 }
 
 function toggleJobs(): void {
@@ -2151,6 +2193,7 @@ app.whenReady().then(() => {
   });
   // Before the first view: every preload fetches the theme synchronously.
   configureLocale();
+  if (announceSafeMode(safeMode, startRecord)) return;
   configureAppearance();
   configurePerformance();
   recovery = new RecoveryService(path.join(app.getPath("userData"), "recovery"));
@@ -2368,7 +2411,7 @@ app.whenReady().then(() => {
       if (!host || host.currentFile !== file) throw new Error("The result tab changed during navigation.");
       await host.seekReviewFrame(frame, time, contour);
     },
-    captureView: () => captureFocusedView(),
+    captureView: () => captureFocusedView(), openPair: (left, right) => openSidePair({ main: () => main ?? undefined, createTab, meshHosts, setScreen, syncTabs }, left, right),
     viewCatalogue: () => focusedViewCatalogue(),
     printHtmlToPdf: (html) => printHtmlToPdf(html),
     invokeViewCommand: (id, args) => invokeFocusedViewCommand(id, args),
@@ -2414,7 +2457,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), verificationStatusTool(), ...packTools(() => projectRoot.explicit(), app.getVersion()), turnChangesTool(() => chat?.turnChanges() ?? null), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.
@@ -2430,6 +2473,13 @@ app.whenReady().then(() => {
     log: (message) => console.warn("[hooks]", message),
   });
   studyPanel = new StudyPanelService({
+    tutorial: async (studyId, tutorial) => {
+      const r = await callAppTool("app__tutorial_progress", { studyId, ...(tutorial ? { tutorial } : {}) });
+      const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
+      if (r.isError) throw new Error(text);
+      const { tutorial: id, title, steps } = JSON.parse(text) as { tutorial: string; title: string; steps: { title: string; args?: string[]; status: string; detail?: string }[] };
+      return { tutorial: id, title, steps };
+    },
     hide: () => { if (main?.studyVisible()) toggleStudy(); },
     select: async (studyId, runId) => {
       const r = await callAppTool("app__study_select", { studyId, ...(runId ? { runId } : {}) });
@@ -2580,9 +2630,9 @@ app.whenReady().then(() => {
   jobs = new JobsService({
     hub: mcpHub,
     hide: () => { if (main?.jobsVisible()) toggleJobs(); },
-    changed: (active, visible, stale) => {
+    changed: (active, visible, stale, stoppable) => {
       if (main && !main.shell.webContents.isDestroyed())
-        main.shell.webContents.send("shell:toWebview", { type: "jobs", active, visible, stale });
+        main.shell.webContents.send("shell:toWebview", { type: "jobs", active, visible, stale, stoppable });
     },
     notify: (job) => {
       shellToast(job.state === "failed" ? "error" : "info", `Kratos: ${path.basename(job.case_dir)} ${job.state}.`);
@@ -2636,7 +2686,7 @@ app.whenReady().then(() => {
     assistantDefs: assistantDefs ?? undefined,
     openAssistantDir,
     hooks: hookEngine ?? undefined,
-    chatsDir: path.join(app.getPath("userData"), "chats"),
+    chatsDir: path.join(app.getPath("userData"), "chats"), projectRuns: turnRuns(() => workflows!.store(), dir => shell.trashItem(dir)),
     projectRoot: () => projectRoot.explicit(),
     currentFiles: () => ({
       workflowContext: workflows?.context(),
@@ -2694,6 +2744,8 @@ app.whenReady().then(() => {
       reset: () => setUiZoom(DEFAULT_ZOOM),
     },
     resetLayout: () => resetLayout(),
+    applyLayout: (name) => layouts.apply(name),
+    saveLayout: (name) => layouts.save(name),
     spaceMouseConnected: () => activeCadHost()?.isSpaceMouseConnected() ?? false,
     toggleSpaceMouse: () => activeCadHost()?.toggleSpaceMouse(),
     projectRoot: {
@@ -2735,7 +2787,8 @@ app.whenReady().then(() => {
     exportDiagnostics: () => void exportDiagnostics({ statuses: () => mcpHub?.statuses?.(), runFiles: () => workflows?.runDiagnostics() ?? Promise.resolve([]) }),
     reportIssue: () => void reportAppIssue(),
     exportProjectArchive: () => void exportProjectArchive(workflows),
-    importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
+    importProjectArchive: () => void importProjectArchive(workflows, projectRoot), managePacks: () => void managePacks(projectRoot.explicit(), app.getVersion()),
+    reviewRunnableFolder: () => void reviewRunnableFolder(),
     contextHelp: () => {
       const screen = main!.screen();
       // A focused viewer panel (the `panelFocused` embedder reports) names
@@ -2772,6 +2825,7 @@ app.whenReady().then(() => {
   // The OS can toggle full screen itself (title-bar button, F11 on some desktops).
   main.win.on("enter-full-screen", () => refreshMenu());
   main.win.on("leave-full-screen", () => refreshMenu());
+  if (!safeMode) void backupSettings();
   configureSettings(__dirname, {
     setZoom: (factor) => setUiZoom(factor),
     checkSimulationEnvironment: () => { void checkSimulationEnvironment(); },
@@ -2917,6 +2971,7 @@ app.whenReady().then(() => {
       pushRecovery: () => pushRecovery(),
       checkEnvironment: () => { void checkSimulationEnvironment(); },
       callAppTool: (tool, args) => callAppTool(tool, args as never),
+      setUserPrediction: async (args) => { if (!workflows) throw new Error("No project is open."); return workflows.setPrediction(args, "user"); },
       sendWorkflowResult: (value) => sendHome({ type: "workflowResult", value }),
       sendWorkflowError: (message) => sendHome({ type: "workflowError", message }),
       pushWorkflows: () => pushWorkflows(),
@@ -2942,7 +2997,11 @@ app.whenReady().then(() => {
       hasWindow: () => !!main && !main.win.isDestroyed(),
       publishJobs: () => jobs?.publish(),
       pushPanels: () => pushPanels(),
-      markShellUp: () => { shellUp = true; },
+      markShellUp: () => {
+        shellUp = true;
+        if (!safeMode) markStarted(startRecord);
+        else sendShell({ type: "safeMode" });
+      },
       flushShellUpCallbacks: () => { shellUpCallbacks.splice(0).forEach((run) => run()); },
       currentScreen: () => main!.screen(),
       currentZoom: () => main!.zoom(),
@@ -2958,6 +3017,7 @@ app.whenReady().then(() => {
       setScreen: (screen) => setScreen(screen as never),
       toggleTerminal: () => toggleTerminal(),
       toggleJobs: () => toggleJobs(),
+      stopRuns: () => { void confirmStopRuns(); },
       toggleStudy: () => toggleStudy(),
       toggleProject: () => toggleProject(),
       markBellSeen: () => { void stateStore.update(BELL_SEEN_KEY, new Date().toISOString()); },

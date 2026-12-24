@@ -1,4 +1,5 @@
 import { t, translate } from "../shared/i18n";
+import type { LayoutName } from "./services/layouts";
 import { setUpdateChannel, updateChannel } from "./services/updates";
 /**
  * Native application menu. Mirrors the two extensions' contributed commands:
@@ -72,6 +73,9 @@ export interface MenuDeps {
   /** View ▸ Reset Layout (roadmap item 13): window back to the default size
    *  centred on the primary display, unmaximised. */
   resetLayout(): void;
+  /** View ▸ Layouts: apply or overwrite a named workspace layout. */
+  applyLayout(name: LayoutName): void;
+  saveLayout(name: LayoutName): void;
   /** View ▸ 3D Mouse (roadmap item 30): connect/disconnect the focused CAD
    *  tab's WebHID 3D mouse, and whether it is currently connected. */
   spaceMouseConnected(): boolean;
@@ -141,6 +145,8 @@ export interface MenuDeps {
   contextHelp(): void;
   exportProjectArchive(): void;
   importProjectArchive(): void;
+  managePacks(): void;
+  reviewRunnableFolder(): void;
   /** Help ▸ Export Diagnostics… — writes a redacted zip the user chooses; nothing is sent. */
   exportDiagnostics(): void;
   /** Help ▸ Report an Issue… — reviews a prefilled KKSS issue draft in a modal
@@ -463,6 +469,8 @@ export function installMenu(deps: MenuDeps): void {
         },
         { label: t("Export Project Archive…"), click: () => deps.exportProjectArchive() },
         { label: t("Import Project Archive…"), click: () => deps.importProjectArchive() },
+        { label: t("What Can a Folder Run…"), click: () => deps.reviewRunnableFolder() },
+        { label: t("Packs…"), click: () => deps.managePacks() },
         { type: "separator" },
         {
           label: t("Open…"),
@@ -745,6 +753,16 @@ export function installMenu(deps: MenuDeps): void {
             deps.main.setPresentation(!deps.main.presentation());
             installMenu(deps);
           },
+        },
+        {
+          label: t("Layouts"),
+          submenu: [
+            { label: t("Prepare Geometry"), click: () => deps.applyLayout("prepare") },
+            { label: t("Review Results"), click: () => deps.applyLayout("review") },
+            { type: "separator" },
+            { label: t("Save Current as Prepare Geometry"), click: () => deps.saveLayout("prepare") },
+            { label: t("Save Current as Review Results"), click: () => deps.saveLayout("review") },
+          ],
         },
         {
           label: t("Reset Layout"),

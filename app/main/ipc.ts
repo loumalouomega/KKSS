@@ -151,7 +151,7 @@ export interface MemoryWire {
 /** Error classes the chat sidebar renders differently (banner + settings button).
  *  Every member must also appear in transcriptStoreCore.ts's ERROR_KINDS, or a
  *  stored error of that kind silently degrades to "other" when it is read back. */
-export type ChatErrorKind = "auth" | "network" | "noKey" | "context" | "rateLimit" | "other";
+export type ChatErrorKind = "auth" | "network" | "noKey" | "context" | "rateLimit" | "repeat" | "other";
 
 /** Startup/health state of one MCP server backing the chat agent. */
 export interface ChatServerStatus {
@@ -433,6 +433,10 @@ export type ChatToHost =
   | { type: "retryKratos" }
   | { type: "send"; text: string; attachments?: ChatAttachmentInput[] }
   | { type: "stop" }
+  /** Carries on after a turn was stopped for repeating itself. */
+  | { type: "continueRepeat" }
+  /** Takes back the last turn's file changes, or puts them again after that. */
+  | { type: "undoTurn"; earlier?: boolean }
   | { type: "approveTool"; callId: string; decision: "allow" | "allowAlways" | "allowScoped" | "deny" }
   /** Re-runs the blocked call in validate-only mode. Deliberately NOT an
    *  `approveTool` decision: it leaves the gate open so the user answers it
@@ -497,6 +501,7 @@ export interface ChatComposerState {
 
 /** Messages sent to the chat-sidebar renderer. */
 export type ChatToWebview =
+  | { type: "turnChanges"; changes: { state: "undo" | "redo"; files: string[]; notCovered: string[]; runs?: number; earlier?: boolean } | null; error?: string }
   | {
       type: "state";
       entries: ChatWireEntry[];
@@ -685,6 +690,8 @@ export type HomeToHost =
   | { type: "retrySimulationTools"; install: boolean }
   | { type: "installKratosSolver" }
   | { type: "workflow"; tool: string; args: Record<string, unknown> }
+  /** The user's own prediction; kept apart from the assistant's tool, which cannot write as the user. */
+  | { type: "prediction"; studyId: string; prediction: Record<string, unknown> }
   | { type: "queueTaskOutput"; taskId: string; offset?: number }
   | { type: "wizardStart"; kind: "example" | "own" | "ownConfirm"; id?: string; token?: string }
   | { type: "action"; action: HomeAction }
@@ -725,6 +732,7 @@ export type HomeToWebview = { type: "recents"; entries: RecentEntry[] } | Projec
 /** Messages posted by the shell toolbar renderer. */
 export type ShellToHost =
   | { type: "shellReady" }
+  | { type: "stopRuns" }
   | { type: "setMode"; mode: Mode }
   | { type: "goHome" }
   | { type: "toggleTerminal" }
@@ -776,7 +784,7 @@ export interface ShellTabInfo {
 
 /** Messages sent to the shell toolbar renderer. */
 export type ShellToWebview =
-  | { type: "jobs"; active: number; visible: boolean; stale: boolean }
+  | { type: "jobs"; active: number; visible: boolean; stale: boolean; stoppable: number }
   /** Which toggleable side/bottom panels are showing — the toolbar buttons'
    *  pressed state. Jobs has its own message above because it also carries a count. */
   | { type: "panels"; terminal: boolean; chat: boolean; study: boolean; project: boolean; bellUnread?: number }
@@ -786,7 +794,9 @@ export type ShellToWebview =
   | { type: "zoom"; factor: number }
   | { type: "toast"; id: number; kind: "info" | "warning" | "error" | "progress"; text: string; buttons?: string[] }
   | { type: "toastUpdate"; id: number; text?: string; done?: boolean }
-  | ProjectRootInfo;
+  | ProjectRootInfo
+  /** Sent once the shell is up when KKSS runs in safe mode. */
+  | { type: "safeMode" };
 
 /** Messages sent to the tab-strip overlay renderer. */
 export type TabsToWebview =
@@ -867,9 +877,12 @@ export interface StudyPanelState {
   studies: StudyChainInfo[];
   /** The `study_next_step` action for the active study, as plain text. */
   next?: { studyId: string; step: string; action: string };
+  /** Tutorial steps of one study, once asked for. */
+  tutorial?: { studyId: string; tutorial: string; title: string; steps: { title: string; args?: string[]; status: string; detail?: string }[] };
 }
 export type StudyToHost =
   | { type: "studyReady" | "hide" }
+  | { type: "tutorial"; studyId: string; tutorial?: string }
   | { type: "select"; studyId: string; runId?: string }
   | { type: "open"; studyId: string; stage: "geometry" | "mesh" | "case" | "results"; runId?: string };
 

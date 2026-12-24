@@ -1,3 +1,5 @@
+import type { StudyPrediction } from "./prediction";
+import type { ShaftInput } from "./shaftCheck";
 import type { Refinement } from './refinement';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
@@ -69,6 +71,7 @@ export interface StudyReportDefinition {
   figures?: ReportFigureDef[];
 }
 
+export interface SavedFormula { name: string; formula: string; units: Record<string, string>; constants: Record<string, string> }
 /** One term of a conservation balance (verdicts.ts). A quantity term selects
  *  a saved scalar quantity; a setting term reads a numeric dotted
  *  `caseSettings` path from the run. `sign` is the explicit convention (+1
@@ -149,9 +152,14 @@ export interface AdaptationProvenance {
 export interface Run {
   resources?: Resources;
   outputFindings?: string[];
+  /** Comparisons with results other programs produced (referenceCompare.ts). */
+  references?: import('./referenceCompare').ReferenceComparison[];
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
   restartedFrom?: { runId: string; label: number | "latest" };
+  /** Key of the computer that solved it (local solves only) and the mesh's element count, for run-time estimates. */
+  machine?: string;
+  meshElements?: number;
   /** Set when this run's mesh came from an adaptive-refinement cycle. */
   adaptedFrom?: AdaptationProvenance;
   id: string; studyId: string; sourceRevision: string; meshRevision: string;
@@ -171,6 +179,8 @@ export interface Study {
   parameters?: StudyParameter[];
   /** Scalar case-setting paths bound to another study's saved quantity. */
   quantityBindings?: QuantityBinding[];
+  /** Formulas over result fields, evaluated again on later runs. */
+  formulas?: SavedFormula[];
   /** User-typed model assumptions shown in every run review beside the
    *  derived ones (workflows/assumptions.ts). Not fingerprinted: they do not
    *  change any solve, so recording one never stales a run. */
@@ -179,6 +189,17 @@ export interface Study {
    *  quantities in its review (workflows/verdicts.ts). Not fingerprinted,
    *  like assumptions: a limit judges a result, it never changes one. */
   limits?: StudyLimit[];
+  /** What the user (or the assistant, marked so) expected before the run
+   *  (workflows/prediction.ts). Not fingerprinted: it judges nothing. */
+  prediction?: StudyPrediction;
+  /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
+  shaft?: ShaftInput;
+  /** The steady run a transient study was started from (transientStart.ts). */
+  startsFrom?: { studyId: string; runId: string; result: Reference };
+  /** Sweep rows of this study the user switched off before queuing, by name. */
+  leftOutRows?: string[];
+  /** An uncertainty study shown in run reports while the inputs are unchanged (studyUncertainty.ts). */
+  uncertainty?: { input: Json; studyFingerprint: string };
   /** Saved report definition (roadmap item 22d): the figures exports render
    *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
    *  a definition describes presentation of a result, never its inputs. */

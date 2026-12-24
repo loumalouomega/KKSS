@@ -1,0 +1,31 @@
+{
+  "engines": {
+    "gmsh": "0.4.0",
+    "mmg": "0.1.0",
+    "meshio": "21.3.0"
+  },
+  "machine": "7ebaae629aeaebb5",
+  "rows": [
+    {
+      "id": "block-3d",
+      "nodes": 663,
+      "elements": 2492,
+      "minQuality": 0.2999,
+      "ms": 2191
+    },
+    {
+      "id": "block-2d",
+      "nodes": 468,
+      "elements": 932,
+      "minQuality": 0.8979,
+      "ms": 149
+    },
+    {
+      "id": "bracket-2d",
+      "nodes": 436,
+      "elements": 884,
+      "minQuality": 0.5345,
+      "ms": 529
+    }
+  ]
+}

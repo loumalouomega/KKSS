@@ -896,3 +896,6 @@ body {
   #kraty .k-body, #kraty .k-blink { animation: none; }
   #kraty .k-pupils { transition: none; transform: none; }
 }
+
+#turn-changes { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-s-2); padding: var(--ui-s-2) var(--ui-s-3); border-top: 1px solid var(--vscode-panel-border); font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
+#turn-changes-text { white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; flex: 1 1 160px; }

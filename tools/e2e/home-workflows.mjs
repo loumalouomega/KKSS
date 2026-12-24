@@ -25,21 +25,29 @@ await scenario('home-workflows', async c => {
   const project = () => JSON.parse(fs.readFileSync(projectFile, 'utf8'));
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
-  await home.locator('#workflow-input-parameters').fill('bad JSON');
-  await form.locator('[type=submit]').click();
-  assert.match(await home.locator('#workflow-form-error').textContent(), /valid JSON object/);
-  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": []}');
+  const planned = home.locator('#workflow-preview-parameters');
+  await home.locator('#workflow-input-parameters-values-0').fill('0.1, 0.2');
+  assert.match(await planned.textContent(), /2 runs:\n1\. values\.problem\.timeStep=0\.1\n2\./);
+  if (process.env.KKSS_SWEEP_SHOT) await home.screenshot({ path: process.env.KKSS_SWEEP_SHOT });
+  await home.locator('#workflow-input-parameters-values-0').fill('');
   await form.locator('[type=submit]').click();
   assert.match(await home.locator('#workflow-form-error').textContent(), /1–50/);
+  await home.locator('#workflow-input-parameters-name-0').fill('');
+  await form.locator('[type=submit]').click();
+  assert.match(await home.locator('#workflow-form-error').textContent(), /1–4/);
   await home.keyboard.press('Escape');
   assert.equal(await home.locator('#study-plan-sweep').evaluate(el => document.activeElement === el), true);
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
-  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1]}');
+  await home.locator('#workflow-input-parameters-values-0').fill('0.05, 0.1, 0.2');
   // Same-tick repeat submission must not create two previews or enqueue twice.
   await form.evaluate(el => { el.requestSubmit(); el.requestSubmit(); });
   await form.getByRole('button', { name: 'Persist paused plan', exact: true }).waitFor();
   assert.equal(project().studies.length, 1, 'preview does not create variants');
+  const rows = form.locator('input[type=checkbox]');
+  assert.equal(await rows.count(), 3);
+  await rows.nth(1).uncheck();
+  if (process.env.KKSS_ROWS_SHOT) await home.screenshot({ path: process.env.KKSS_ROWS_SHOT });
   await form.getByRole('button', { name: 'Persist paused plan', exact: true }).click();
   await form.getByRole('button', { name: 'Start plan', exact: true }).waitFor();
   assert.equal(project().studies.length, 3);
@@ -120,7 +128,7 @@ await scenario('home-workflows', async c => {
   fs.writeFileSync(regionMesh, 'Begin Nodes\n1 0 0 0\nEnd Nodes\nBegin SubModelPart Inflow\nEnd SubModelPart\n');
   fs.writeFileSync(path.join(c.dir, 'regions.kratoscase.json'), JSON.stringify({ problemtypeId: 'structural', assignments: [{ conditionId: 'c', smpPath: 'Inlet', values: {} }] }));
   await form.waitFor({ state: 'hidden' });
-  await home.locator('.workflow-more summary').click();
+  await home.locator('.workflow-more:not(#study-checks) summary').click();
   await home.locator('#study-attach-mesh:enabled').click();
   await home.locator('#workflow-input-meshPath').fill(regionMesh);
   await form.locator('[type=submit]').click();
@@ -137,13 +145,17 @@ await scenario('home-workflows', async c => {
   await form.waitFor({ state: 'hidden' });
   await home.locator('#study-region-refs:enabled').click();
   await until(async () => /✓ Inflow/.test(await home.locator('#run-review').textContent()), 'rename applied');
+  // The mesh's one region is empty, so these previews arrive as the pre-solve warning.
   const studiesBefore = project().studies.length;
   // Geometry sweep: preview only (nothing is written), two rows, distinct run directories.
   await home.locator('#study-plan-geometry-sweep:enabled').click();
-  await home.locator('#workflow-input-variables').fill('{"L": [10, 20], "W": [1, 2]}');
+  await home.locator('#workflow-input-variables-values-0').fill('10, 20');
+  await form.getByRole('button', { name: 'Add parameter' }).click();
+  await home.locator('#workflow-input-variables-name-1').fill('W');
+  await home.locator('#workflow-input-variables-values-1').fill('1, 2');
   await home.locator('#workflow-input-combinations').selectOption({ index: 1 });
   await form.locator('[type=submit]').click();
-  await until(async () => /Queue preview/.test(await form.textContent()), 'geometry sweep preview');
+  await until(async () => /Queue preview|pre-solve check found problems/.test(await form.textContent()), 'geometry sweep preview');
   assert.match(await form.textContent(), /paired 2 lists → 2 rows/);
   assert.equal(project().studies.length, studiesBefore, 'the geometry preview wrote no studies');
   await form.locator('[type=button]:not([type=submit]), .workflow-cancel').first().click().catch(() => {});
@@ -161,11 +173,11 @@ await scenario('home-workflows', async c => {
   await home.locator('#workflow-input-stopMode').selectOption({ index: 2 });
   await home.locator('#workflow-input-toleranceValue').fill('0.01');
   await form.locator('[type=submit]').click();
-  await until(async () => /Queue preview/.test(await form.textContent()), 'adaptive preview', 60_000);
+  await until(async () => /Queue preview|pre-solve check found problems/.test(await form.textContent()), 'adaptive preview', 60_000);
   assert.match(await form.textContent(), /Adaptive refinement: up to 2 solve cycle/);
   assert.match(await form.textContent(), /Quantity stop/);
   assert.equal(project().studies.length, studiesBefore, 'the adaptive preview wrote no studies');
-  await form.getByRole('button', { name: 'Persist paused plan', exact: true }).click();
+  await form.getByRole('button', { name: /^(Persist paused plan|Run anyway)$/ }).click();
   await form.getByRole('button', { name: 'Start plan', exact: true }).waitFor();
   assert.equal(project().studies.length, studiesBefore + 1, 'persisting creates the cycle-2 study');
   assert.equal(project().queue.paused, true);
@@ -238,6 +250,13 @@ for (const vector of [false, true]) await scenario(vector ? 'limit-vector' : 'li
     activeStudyId: study.id, activeRunId: run.id, studies: [study], queue: { paused: true, tasks: [] } }));
   const app = await c.launch();
   const home = await c.page(app, 'home');
+  // The long-study check offers the case's numbers and plans three extra solves.
+  if (!(await home.locator('#study-checks').evaluate(el => el.open))) await home.locator('#study-checks summary').click();
+  await home.locator('#study-probe:enabled').click();
+  // Without case settings the form says what to do first; with them it lists numbers.
+  const stepped = home.locator('#workflow-input-path, #workflow-input-none');
+  await stepped.waitFor();
+  await home.keyboard.press('Escape');
   await home.locator('#study-review-run:enabled').click();
   const chart = home.locator('.sample-chart');
   const show = chart.getByRole('button', { name: 'Show frame' });

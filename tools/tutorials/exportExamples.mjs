@@ -533,6 +533,11 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     'These packages are maintained separately under `benchmarks/`. See the [verification guide](https://loumalouomega.github.io/KKSS/guide/verification) for the analytical references.', '',
     ...benchmarks.map(({id, title}) => `- [${title}](https://github.com/loumalouomega/KKSS-Examples/tree/master/benchmarks/${id}) · [Download ZIP](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/${id}.zip)`),
     '',
+    '## Models with published answers', '',
+    'Also kept under `benchmarks/`: the input files only, with the expected answer in the linked page.', '',
+    ...[['large-bend', 'Large-bend cantilever', 'tutorial-large-bend'], ['rotating-disc', 'Spinning disc', 'tutorial-rotating-disc'], ['nafems-heat', 'NAFEMS T2, T3 and T4 heat', 'tutorial-nafems'], ['clamped-plate', 'Clamped square plate', 'tutorial-clamped-plate'], ['pressurised-pipe', 'Pressurised thick pipe', 'tutorial-pressurised-pipe']]
+      .map(([id, title, page]) => `- [${title}](https://github.com/loumalouomega/KKSS-Examples/tree/master/benchmarks/${id}) · [Download ZIP](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/${id}.zip) · [Expected answer](https://loumalouomega.github.io/KKSS/guide/${page})`),
+    '',
     '## Tutorial cases',
     '',
   ];

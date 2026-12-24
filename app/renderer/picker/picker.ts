@@ -1,6 +1,7 @@
 import "../localization";
 import { translate } from "../../shared/i18n";
 import { fuzzyFilter } from "../../shared/fuzzyScore";
+import { filterByTerms } from "../../shared/termFilter";
 /**
  * Modal picker renderer — the Electron replacement for VS Code's
  * showQuickPick (kind: "pick"; `multi` backs `canPickMany`) and showInputBox
@@ -14,7 +15,7 @@ interface PickItem {
   disabled?: boolean;
 }
 type PickerInit =
-  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string }
+  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
 declare global {
@@ -42,6 +43,8 @@ let selected = 0;
 let kind: PickerInit["kind"] = "pick";
 let multi = false;
 let filterable = false;
+let termMode = false;
+let emptiedBy: string | undefined;
 const checked = new Set<number>();
 
 const enabledAt = (pos: number): boolean => {
@@ -67,11 +70,11 @@ function moveSelection(dir: 1 | -1): void {
 
 function applyFilter(): void {
   const q = filterable ? inputEl.value : "";
-  const ranked = fuzzyFilter(
-    items.map((_, i) => i),
-    q,
-    (i) => `${items[i].label} ${items[i].description ?? ""}`
-  );
+  const text = (i: number) => `${items[i].label} ${items[i].description ?? ""}`;
+  const all = items.map((_, i) => i);
+  const terms = termMode ? filterByTerms(all, q, text) : undefined;
+  emptiedBy = terms?.emptiedBy;
+  const ranked = terms ? terms.items : fuzzyFilter(all, q, text);
   view = filterable ? ranked.slice(0, MAX_ROWS) : ranked;
   selected = firstEnabled();
   renderList();
@@ -80,6 +83,13 @@ function applyFilter(): void {
 function renderList(): void {
   listEl.innerHTML = "";
   listEl.setAttribute("aria-activedescendant", `picker-option-${selected}`);
+  if (!view.length && emptiedBy !== undefined) {
+    const none = document.createElement("p");
+    none.className = "picker-empty";
+    none.setAttribute("role", "status");
+    none.textContent = translate("Nothing matches. No case is left after “{0}”.", { 0: emptiedBy });
+    listEl.appendChild(none);
+  }
   view.forEach((idx, pos) => {
     const item = items[idx];
     const row = document.createElement("div");
@@ -131,6 +141,7 @@ api.onInit((raw) => {
     items = init.items;
     multi = init.multi === true;
     filterable = init.filterable === true;
+    termMode = init.termFilter === true;
     checked.clear();
     if (filterable) {
       hintEl.textContent = translate("Enter to run · F1 for help · Esc to cancel");

@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 142 cad + 79 mesh tools + 4 in-process mcp__ tools + 164 app__ tools
+    // 142 cad + 79 mesh tools + 4 in-process mcp__ tools + 198 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(514);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(555);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -298,7 +298,7 @@ describe("the table itself", () => {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
     expect(meta).toHaveLength(4);
-    expect(app).toHaveLength(164);
+    expect(app).toHaveLength(205);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
     expect(kratos).toHaveLength(113);
     const pdf = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("pdf__"));
@@ -464,6 +464,9 @@ describe("the table itself", () => {
       .sort();
     expect(writes).toEqual([
       "app__hub_install",
+      "app__pack_export",
+      "app__pack_install",
+      "app__pack_remove",
       "app__project_pack",
       "app__project_unpack",
       "app__queue_adaptive_preview",
@@ -473,33 +476,49 @@ describe("the table itself", () => {
       "app__queue_reorder",
       "app__queue_resume",
       "app__queue_resume_row",
+      "app__run_compare_reference",
+      "app__run_compare_scale",
+      "app__run_field_rebuild",
+      "app__run_planted_mistakes_score",
       "app__run_quantity_evaluate",
       "app__run_quantity_reevaluate",
       "app__run_refinement_set",
       "app__run_review_export",
+      "app__run_verification_bundle",
+      "app__sensor_mark",
       "app__session_record_export",
       "app__studio_build",
+      "app__study_assimilate",
       "app__study_assumptions_set",
       "app__study_attach_mesh",
       "app__study_bind_parameter",
+      "app__study_calibrate",
       "app__study_copy_source_into_project",
       "app__study_create",
       "app__study_duplicate",
+      "app__study_formula_save",
+      "app__study_highlight_load",
       "app__study_import_handoff",
       "app__study_import_run",
       "app__study_limits_set",
       "app__study_open",
       "app__study_parameters_set",
+      "app__study_prediction_set",
       "app__study_region_rename",
       "app__study_relink_reference",
       "app__study_relink_source",
       "app__study_report_definition_set",
       "app__study_select",
       "app__study_set_settings",
+      "app__study_shaft_set",
+      "app__study_shrink_failure",
       "app__study_snapshot",
       "app__study_snapshot_restore",
       "app__study_template_apply",
       "app__study_template_save",
+      "app__study_transient_from_steady",
+      "app__study_turned_copy",
+      "app__study_uncertainty_set",
       "app__tutorial_fetch",
       "app__variants_compare_export",
       "app__variants_create",

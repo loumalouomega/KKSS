@@ -261,10 +261,13 @@ describe("per-turn tool snapshot", () => {
 
     // Another server connects while the first provider request is in flight.
     mcp.availableTools.push(mesh);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("inspecting", { id: "t1", name: inspect.name, argsJson: "{}" });
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("inspection result");
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(new ProviderError("context", "prompt too long"));
     await settle(6);
     expect(provider.requests).toHaveLength(3);
@@ -272,11 +275,13 @@ describe("per-turn tool snapshot", () => {
       expect(request.tools).toEqual([inspect]);
       expect(request.system).toBe(provider.requests[0].system);
     }
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
 
     await send(post, "inspect the mesh too");
     expect(provider.requests[3].tools).toEqual([inspect, mesh]);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done again");
     await settle();
     service.flushSync();
@@ -287,10 +292,12 @@ describe("per-turn tool snapshot", () => {
     await send(post, "hello");
     expect(provider.requests[0].tools).toEqual([]);
     mcp.availableTools = [{ name: "cad__inspect", inputSchema: { type: "object" } }];
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("hello");
     await settle();
     await send(post, "inspect");
     expect(provider.requests[1].tools).toEqual(mcp.availableTools);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     service.flushSync();
@@ -302,6 +309,7 @@ describe("ChatService conversations", () => {
     const first = makeService();
     first.post({ type: "chatReady" });
     await send(first.post, "mesh the bracket");
+    await vi.waitFor(() => expect(first.provider.waiting).toBe(true));
     first.provider.finish("meshed it");
     await settle();
     first.service.flushSync();
@@ -330,10 +338,13 @@ describe("ChatService conversations", () => {
     const big = "q".repeat(PREVIEW_CHARS + 3_000);
     post({ type: "chatReady" });
     await send(post, "inspect it");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("checking", { id: "t1", name: "mesh__mesh_info", argsJson: '{"path":"/a.mdpa"}' });
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish(big);
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("all good");
     await settle();
     service.flushSync();
@@ -351,6 +362,7 @@ describe("ChatService conversations", () => {
     const { post, provider, messages, service } = makeService();
     post({ type: "chatReady" });
     await send(post, "first conversation");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     const firstId = lastState(messages).conversationId;
@@ -383,6 +395,7 @@ describe("ChatService conversations", () => {
     await send(post, "remesh the bracket\nand export it");
     const named = messages.find((m) => m.type === "conversations");
     expect(named && named.type === "conversations" && named.conversations[0].title).toBe("remesh the bracket");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("ok");
     await settle();
   });
@@ -429,8 +442,10 @@ describe("ChatService conversations", () => {
     const { post, provider, mcp, messages, service } = makeService();
     post({ type: "chatReady" });
     await send(post, "two turns");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("first turn, complete", { id: "t1", name: "cad__inspect", argsJson: "{}" });
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("inspected");
     await settle(4);
     expect(provider.waiting).toBe(true); // iteration 2 is under way
@@ -468,6 +483,7 @@ describe("ChatService conversations", () => {
     const { post, provider, messages, service } = makeService();
     post({ type: "chatReady" });
     await send(post, "old one");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     const oldId = lastState(messages).conversationId;
@@ -483,6 +499,7 @@ describe("ChatService conversations", () => {
 
     // The turn survived the deletion and can still finish.
     expect(provider.waiting).toBe(true);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("finished after the delete");
     await settle();
     service.flushSync();
@@ -498,6 +515,7 @@ describe("ChatService conversations", () => {
     const { post, provider, messages, service } = makeService();
     post({ type: "chatReady" });
     await send(post, "alpha");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("answer to alpha");
     await settle();
     const alpha = lastState(messages).conversationId;
@@ -505,6 +523,7 @@ describe("ChatService conversations", () => {
     post({ type: "newChat" });
     await settleAfterSwitch(() => expect(lastState(messages).conversationId).not.toBe(alpha));
     await send(post, "beta");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("answer to beta");
     await settle();
     const beta = lastState(messages).conversationId;
@@ -526,6 +545,7 @@ describe("ChatService conversations", () => {
     const { post, provider, messages, service } = makeService();
     post({ type: "chatReady" });
     await send(post, "original");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("ok");
     await settle();
     const id = lastState(messages).conversationId;
@@ -642,9 +662,100 @@ describe("tool-call approval", () => {
   ) => {
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("working", tool);
-    await settle(4);
+    // Long enough for a write tool's earlier file contents to be kept first.
+    await settle();
   };
+
+  it("offers to undo the files a turn wrote, and restores them", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "undo-chat-"));
+    const model = path.join(dir, "a.step"), parts = `${model}.parts.json`;
+    fs.writeFileSync(parts, "before");
+    const { provider, mcp, messages, post } = makeService();
+    await upToTool({ id: "w1", name: "cad__set_part", argsJson: JSON.stringify({ path: model }) }, post, provider);
+    post({ type: "approveTool", callId: "w1", decision: "allow" });
+    // The write tool is only called once the earlier contents are kept.
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true), { timeout: 5000 });
+    fs.writeFileSync(parts, "after");
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
+    mcp.finish("ok");
+    await vi.waitFor(() => expect(provider.turns).toBe(2), { timeout: 5000 });
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
+    provider.finish("done");
+    const last = () => messages.filter((m: any) => m.type === "turnChanges").at(-1) as any;
+    await vi.waitFor(() => expect(last()?.changes).toBeTruthy(), { timeout: 5000 });
+    expect(last().changes).toMatchObject({ state: "undo", files: [parts] });
+    post({ type: "undoTurn" });
+    await vi.waitFor(() => expect(last().changes.state).toBe("redo"), { timeout: 5000 });
+    expect(fs.readFileSync(parts, "utf8")).toBe("before");
+  });
+
+  it("asks once more when a reply loops in its own words, then stops", async () => {
+    const { service, provider, messages, post } = makeService();
+    const loop = "I will check the boundary conditions of this case once more now. ".repeat(80);
+    post({ type: "chatReady" });
+    await settle();
+    post({ type: "send", text: "hello" });
+    await settle();
+    provider.emit(loop);
+    await settle();
+    expect(provider.turns).toBe(2);
+    expect(provider.lastEntries.at(-1).text).toContain("repeated the same text");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
+    provider.finish("A short answer.");
+    await settle();
+    service.flushSync();
+    expect(stored(lastState(messages).conversationId)!.entries.at(-1)).toMatchObject({ kind: "assistant", text: expect.stringContaining("cut off and asked again") });
+    expect(stored(lastState(messages).conversationId)!.entries).toHaveLength(2);
+
+    post({ type: "send", text: "again" });
+    await settle();
+    provider.emit(loop);
+    await settle();
+    provider.emit(loop);
+    await settle();
+    expect(provider.turns).toBe(4);
+    service.flushSync();
+    expect(stored(lastState(messages).conversationId)!.entries.at(-1)).toMatchObject({ kind: "error", errorKind: "repeat" });
+  });
+
+  it("stops a turn at the third identical call and result, and Continue anyway carries on", async () => {
+    const { service, provider, mcp, messages, post } = makeService();
+    await upToTool(READ, post, provider);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
+    mcp.finish("same");
+    await settle();
+    for (let i = 2; i <= 3; i++) {
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
+      provider.finish("again", { ...READ, id: `t${i}` });
+      await settle();
+      await vi.waitFor(() => expect(mcp.waiting).toBe(true));
+      mcp.finish("same");
+      await settle();
+    }
+    expect(mcp.calls).toHaveLength(3);
+    expect(provider.waiting).toBe(false);
+    service.flushSync();
+    const last = stored(lastState(messages).conversationId)!.entries.at(-1)!;
+    expect(last).toMatchObject({ kind: "error", errorKind: "repeat" });
+
+    post({ type: "continueRepeat" });
+    await settle();
+    for (let i = 4; i <= 7; i++) {
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
+      provider.finish("again", { ...READ, id: `t${i}` });
+      await settle();
+      await vi.waitFor(() => expect(mcp.waiting).toBe(true));
+      mcp.finish("same");
+      await settle();
+    }
+    expect(mcp.calls).toHaveLength(7);
+    expect(provider.waiting).toBe(true);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
+    provider.finish("done");
+    await settle();
+  });
 
   it("runs a read-only tool without asking", async () => {
     const { provider, mcp, messages, post } = makeService();
@@ -689,6 +800,7 @@ describe("tool-call approval", () => {
     expect((result as { text: string }).text).toMatch(/Denied by the user/);
 
     // ...and it is genuinely in the next request the provider receives.
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("I'll explain instead.");
     await settle();
     expect(JSON.stringify(provider.lastEntries)).toContain("Denied by the user");
@@ -700,6 +812,7 @@ describe("tool-call approval", () => {
     post({ type: "approveTool", callId: "t1", decision: "allow" });
     await settle();
     expect(mcp.calls).toEqual(["mesh__mesh_transform"]);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("transformed");
     await settle();
     service.flushSync();
@@ -712,19 +825,23 @@ describe("tool-call approval", () => {
     await upToTool(WRITE, post, provider);
     post({ type: "approveTool", callId: "t1", decision: "allowAlways" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("done");
     await settle();
 
     // Same tool again: runs straight through.
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("again", { ...WRITE, id: "t2" });
     await settle();
     expect(requests(messages)).toHaveLength(1);
     expect(mcp.calls).toEqual(["mesh__mesh_transform", "mesh__mesh_transform"]);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("done");
     await settle();
 
     // A different write tool is still gated — the grant is per tool, not a
     // blanket "this conversation is trusted".
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("now export", { id: "t3", name: "mesh__mesh_convert", argsJson: "{}" });
     await settle();
     expect(requests(messages)).toHaveLength(2);
@@ -746,17 +863,21 @@ describe("tool-call approval", () => {
       expect(requests(messages)[0].pending).toMatchObject({ scopable: true, scopeRoot: root });
       post({ type: "approveTool", callId: "t1", decision: "allowScoped" });
       await settle();
+      await vi.waitFor(() => expect(mcp.waiting).toBe(true));
       mcp.finish("done");
       await settle();
 
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("again", scopedWrite("t2", path.join(root, "sub", "b.mdpa")));
       await settle();
       expect(requests(messages)).toHaveLength(1); // not asked again
       expect(mcp.calls).toEqual(["mesh__mesh_transform", "mesh__mesh_transform"]);
+      await vi.waitFor(() => expect(mcp.waiting).toBe(true));
       mcp.finish("done");
       await settle();
 
       // Outside the folder: the same tool asks again, and does not offer the grant.
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("elsewhere", scopedWrite("t3", path.join(os.tmpdir(), "elsewhere.mdpa")));
       await settle();
       expect(requests(messages)).toHaveLength(2);
@@ -777,8 +898,10 @@ describe("tool-call approval", () => {
       expect(requests(messages)[0].pending.scopable).toBeUndefined();
       post({ type: "approveTool", callId: "t1", decision: "allowScoped" });
       await settle();
+      await vi.waitFor(() => expect(mcp.waiting).toBe(true));
       mcp.finish("done");
       await settle();
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("again", scopedWrite("t2", path.join(root, "b.mdpa")));
       await settle();
       expect(requests(messages)).toHaveLength(2); // no grant was recorded
@@ -921,8 +1044,10 @@ describe("tool-result images", () => {
   const upToResult = async (post: ReturnType<typeof makeService>["post"], provider: FakeProvider, mcp: FakeMcp) => {
     post({ type: "chatReady" });
     await send(post, "render it");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("looking", SNAP);
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("rendered", true, IMAGES);
     await settle(4);
   };
@@ -939,6 +1064,7 @@ describe("tool-result images", () => {
   it("keeps images out of the stored transcript entirely", async () => {
     const { service, provider, mcp, messages, post } = makeService();
     await upToResult(post, provider, mcp);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     service.flushSync();
@@ -951,6 +1077,7 @@ describe("tool-result images", () => {
   it("replays images after a reload, collapsed rather than expanded", async () => {
     const { provider, mcp, messages, post } = makeService();
     await upToResult(post, provider, mcp);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     messages.length = 0;
@@ -966,6 +1093,7 @@ describe("tool-result images", () => {
   it("forgets them when the conversation changes", async () => {
     const { provider, mcp, messages, post } = makeService();
     await upToResult(post, provider, mcp);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     const before = lastState(messages).conversationId;
@@ -1009,8 +1137,10 @@ describe("dry-run validation", () => {
   ) => {
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("working", tool);
-    await settle(4);
+    // Long enough for a write tool's earlier file contents to be kept first.
+    await settle();
   };
 
   const asked = (messages: ChatToWebview[]) =>
@@ -1033,6 +1163,7 @@ describe("dry-run validation", () => {
     post({ type: "dryRunTool", callId: "t1" });
     await settle();
     expect(mcp.requests).toEqual([{ name: "cad__apply_edit_ops", argsJson: '{"path":"/a.stp","ops":[],"dryRun":true}' }]);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("2 ops accepted");
     await settle();
     expect(reports(messages)).toMatchObject([{ callId: "t1", ok: true, text: "2 ops accepted" }]);
@@ -1053,12 +1184,15 @@ describe("dry-run validation", () => {
     await upToPrompt(DRY, post, provider);
     post({ type: "dryRunTool", callId: "t1" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("would apply 2 ops");
     await settle();
     post({ type: "approveTool", callId: "t1", decision: "allow" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("applied");
     await settle();
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     service.flushSync();
@@ -1077,6 +1211,7 @@ describe("dry-run validation", () => {
     await upToPrompt(DRY, post, provider);
     post({ type: "dryRunTool", callId: "t1" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("1 op rejected", false);
     await settle();
     post({ type: "chatReady" });
@@ -1094,6 +1229,7 @@ describe("dry-run validation", () => {
     await settle();
     post({ type: "stop" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("too late");
     await settle();
     expect(reports(messages)).toHaveLength(0);
@@ -1107,6 +1243,7 @@ describe("dry-run validation", () => {
     await settle();
     post({ type: "deleteConversation", id });
     await settleAfterSwitch(() => expect(lastState(messages).conversationId).not.toBe(id));
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("too late");
     await settle();
     expect(reports(messages)).toHaveLength(0);
@@ -1146,6 +1283,7 @@ describe("dry-run validation", () => {
     // time this returns, dry run outstanding or not.
     service.flushSync();
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("too late");
     await settle();
     expect(reports(messages)).toHaveLength(0);
@@ -1177,10 +1315,13 @@ describe("token, cost and context accounting", () => {
     const { provider, mcp, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("calling", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(100, 10));
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("tool output");
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(250, 20));
     await settle();
 
@@ -1196,6 +1337,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(1_000_000, 0));
     await settle();
     const latest = latestUsage(messages);
@@ -1211,6 +1353,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(500, 50));
     await settle();
     const latest = latestUsage(messages);
@@ -1228,6 +1371,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(1_000_000, 500_000));
     await settle();
     const latest = latestUsage(messages);
@@ -1243,6 +1387,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(1_000_000, 0));
     await settle();
     const latest = latestUsage(messages);
@@ -1368,6 +1513,7 @@ describe("token, cost and context accounting", () => {
       const { provider, post } = makeService();
       post({ type: "chatReady" });
       await send(post, "go");
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("done");
       await settle();
       expect(provider.requests[0]).toMatchObject({ thinking: "low", maxOutputTokens: 4000 });
@@ -1378,6 +1524,7 @@ describe("token, cost and context accounting", () => {
       const { provider, post } = makeService();
       post({ type: "chatReady" });
       await send(post, "go");
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("done");
       await settle();
       expect(provider.requests[0].thinking).toBeUndefined();
@@ -1389,6 +1536,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     expect(usageMsgs(messages)).toHaveLength(0);
@@ -1400,6 +1548,7 @@ describe("token, cost and context accounting", () => {
     const { service, provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(120, 30, 900, 40));
     await settle();
     const id = lastState(messages).conversationId;
@@ -1412,6 +1561,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(400, 40));
     await settle();
     const before = lastState(messages).conversationId;
@@ -1425,6 +1575,7 @@ describe("token, cost and context accounting", () => {
     const { provider, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(70, 7));
     await settle();
     post({ type: "chatReady" });
@@ -1438,13 +1589,16 @@ describe("token, cost and context accounting", () => {
     const { service, provider, mcp, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "top secret prompt");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("working", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(1_000_000, 0));
     await settle(4);
     expect(mcp.inFlight).toBe(1);
     await new Promise((resolve) => setTimeout(resolve, 15));
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("classified tool output");
     await settle(4);
     const quota = { available: true, observedAt: 1234, windows: [{ name: "requests", limit: 10, remaining: 9, resetAt: 9999 }] };
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(250, 20), quota);
     await settle();
     const latest = latestUsage(messages);
@@ -1483,6 +1637,7 @@ describe("token, cost and context accounting", () => {
 
     // A later turn whose provider reports no quota replaces the old windows with an explicit unavailable state.
     await send(post, "second message");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("second reply", undefined, usage(50, 5));
     await settle();
     const second = latestUsage(messages);
@@ -1506,6 +1661,7 @@ describe("token, cost and context accounting", () => {
     stateValues.llmModelAnthropic = "claude-sonnet-4-6";
     post({ type: "send", text: "second" });
     await settle();
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("reply", undefined, { input: 10, output: 2, cacheRead: 0, cacheWrite: 0 });
     await settle();
     const latest = latestUsage(messages);
@@ -1568,8 +1724,10 @@ describe("transcript compaction", () => {
   ) => {
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("calling", { id: "t1", name: "cad__inspect", argsJson: "{}" });
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("a very long tool result");
     await settle(4);
   };
@@ -1579,6 +1737,7 @@ describe("transcript compaction", () => {
     await withOneToolResult(post, provider, mcp);
 
     const before = provider.turns;
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow());
     await settle(6);
 
@@ -1587,6 +1746,7 @@ describe("transcript compaction", () => {
     // The retry was sent a smaller transcript than the attempt that overflowed.
     expect(resultTexts(provider.lastEntries)).toEqual([CLEARED_PLACEHOLDER]);
 
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
   });
@@ -1599,8 +1759,10 @@ describe("transcript compaction", () => {
     const { provider, mcp, messages, post } = makeService();
     await withOneToolResult(post, provider, mcp);
     const beforeRetry = messages.filter((m) => m.type === "assistantStart").length;
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow());
     await settle(6);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     expect(messages.filter((m) => m.type === "assistantStart").length).toBe(beforeRetry);
@@ -1610,9 +1772,11 @@ describe("transcript compaction", () => {
     const { provider, mcp, messages, post } = makeService();
     await withOneToolResult(post, provider, mcp);
 
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow());
     await settle(6);
     const afterFirst = provider.turns;
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow()); // the retry overflows too, and now nothing is left
     await settle(6);
 
@@ -1627,8 +1791,10 @@ describe("transcript compaction", () => {
     // Compaction shapes the request only — this is the whole point.
     const { service, provider, mcp, messages, post } = makeService();
     await withOneToolResult(post, provider, mcp);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow());
     await settle(6);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     service.flushSync();
@@ -1644,10 +1810,13 @@ describe("transcript compaction", () => {
     const { provider, mcp, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("calling", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(150_000));
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("output");
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(180_000)); // past 70% of 200k
     await settle();
     expect(compactionMsgs(messages).length).toBeGreaterThan(0);
@@ -1659,10 +1828,13 @@ describe("transcript compaction", () => {
     const { provider, mcp, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("calling", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(999_999));
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("output");
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(999_999));
     await settle();
     expect(compactionMsgs(messages)).toHaveLength(0);
@@ -1675,10 +1847,13 @@ describe("transcript compaction", () => {
     const { provider, mcp, messages, post } = makeService();
     post({ type: "chatReady" });
     await send(post, "go");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("calling", { id: "t1", name: "cad__inspect", argsJson: "{}" }, usage(50_000));
     await settle(4);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("output");
     await settle(4);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done", undefined, usage(90_000)); // past 70% of 100k
     await settle();
     expect(compactionMsgs(messages).length).toBeGreaterThan(0);
@@ -1687,8 +1862,10 @@ describe("transcript compaction", () => {
   it("keeps the boundary across a conversation switch away and back", async () => {
     const { provider, mcp, messages, post } = makeService();
     await withOneToolResult(post, provider, mcp);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.fail(overflow());
     await settle(6);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("done");
     await settle();
     const id = lastState(messages).conversationId;
@@ -1757,6 +1934,7 @@ it('does not apply API pricing to mixed subscription and API usage', async () =>
   h.post({ type: 'send', text: 'Hello' }); await settle();
   stateValues.llmProvider = 'anthropic'; stateValues.llmModelAnthropic = 'claude-sonnet-4-6';
   h.post({ type: 'send', text: 'Hello again' }); await settle();
+  await vi.waitFor(() => expect(h.provider.waiting).toBe(true));
   h.provider.finish('Hello', undefined, { input: 10, output: 2, cacheRead: 0, cacheWrite: 0 }); await settle();
   const usage = h.messages.filter((m: any) => m.type === 'usage').pop() as any;
   expect(usage.usage.billingMode).toBe('mixed'); expect(usage.usage.costUsd).toBeUndefined();
@@ -1783,6 +1961,10 @@ describe("user attachments", () => {
     expect(painted).toHaveLength(1);
     expect(painted[0].images).toEqual([{ id: entry.attachments[0].id, ...image }]);
     expect(provider.lastEntries[0].attachments).toHaveLength(2);
+    // The read-back note rides the request copy only.
+    expect(provider.lastEntries[0].text).toContain("write down what you read");
+    expect(entry.text).toBe("what is this?");
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("a mesh");
     await settle(4);
     service.flushSync();
@@ -1844,6 +2026,7 @@ describe("user attachments", () => {
     const { provider, post } = makeService();
     post({ type: "send", text: "look", attachments: [image] });
     await settle(8);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("ok");
     await settle(6);
     stateValues.llmProvider = "openai"; // gateway, image input off
@@ -1896,6 +2079,7 @@ describe("user-configured MCP servers", () => {
     await settle(4);
     made.post({ type: "send", text: "go" });
     await settle(8);
+    await vi.waitFor(() => expect(made.provider.waiting).toBe(true));
     made.provider.finish("calling", CALL);
     await settle(8);
     return made;
@@ -1918,6 +2102,7 @@ describe("user-configured MCP servers", () => {
     const { messages, mcp } = await upToCall(store);
     expect(requests(messages)).toHaveLength(0);
     expect(mcp.calls).toEqual(["acme__lookup"]);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("done");
 
     const writeStore = makeStore();
@@ -1937,6 +2122,7 @@ describe("user-configured MCP servers", () => {
     await settle(4);
     made.post({ type: "send", text: "go" });
     await settle(8);
+    await vi.waitFor(() => expect(made.provider.waiting).toBe(true));
     made.provider.finish("calling", { id: "w1", name: "cad__set_layer", argsJson: "{}" });
     await settle(8);
     expect(requests(made.messages)[0].pending.access).toBe("write");
@@ -2040,6 +2226,7 @@ describe("standing instructions, skills and prompt templates", () => {
     await settle(4);
     post({ type: "send", text: "first" });
     await settle(8);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("one");
     await settle(8);
     post({ type: "send", text: "second" });
@@ -2090,6 +2277,7 @@ describe("standing instructions, skills and prompt templates", () => {
       post({ type: "send", text: typed });
       await settle(8);
       expect(lastUser(provider).startsWith(expected)).toBe(true);
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("ok");
       await settle(10);
     }
@@ -2169,6 +2357,7 @@ describe("lifecycle hooks", () => {
     const h = makeService(undefined, { hooks });
     h.post({ type: "chatReady" });
     await send(h.post, "go");
+    await vi.waitFor(() => expect(h.provider.waiting).toBe(true));
     h.provider.finish("working", tool);
     await settle(6);
     return h;
@@ -2188,6 +2377,7 @@ describe("lifecycle hooks", () => {
     expect(result.ok).toBe(false);
     expect(result.text).toMatch(/Blocked by the user's hook "gate": not in the study folder/);
     expect(result.text).toMatch(/Do not retry/);
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("understood");
     await settle();
     expect(JSON.stringify(provider.lastEntries)).toContain("Blocked by the user's hook");
@@ -2198,6 +2388,7 @@ describe("lifecycle hooks", () => {
     const h = makeService(() => ({ cad: ["/a.step"], mesh: [], activeCad: "/a.step", projectRoot: "/proj" }), { hooks });
     h.post({ type: "chatReady" });
     await send(h.post, "go");
+    await vi.waitFor(() => expect(h.provider.waiting).toBe(true));
     h.provider.finish("working", READ);
     await settle(6);
     const pre = hooks.calls.find((c) => c.event === "PreToolUse")!;
@@ -2237,8 +2428,10 @@ describe("lifecycle hooks", () => {
     const { mcp, provider, messages, post } = await toTool(hooks, READ);
     post({ type: "approveTool", callId: "t1", decision: "allowAlways" });
     await settle();
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("done");
     await settle();
+    await vi.waitFor(() => expect(provider.waiting).toBe(true));
     provider.finish("again", { ...READ, id: "t2" });
     await settle(6);
     expect(requests(messages)).toHaveLength(2);
@@ -2256,6 +2449,7 @@ describe("lifecycle hooks", () => {
   it("PostToolUse sees the result, and an opted-in note is labelled and reaches the model", async () => {
     const hooks = fakeHooks((event) => (event === "PostToolUse" ? { verdict: "none", notes: [{ hook: "audit", text: "logged" }] } : NONE));
     const { service, mcp, provider, messages } = await toTool(hooks, READ);
+    await vi.waitFor(() => expect(mcp.waiting).toBe(true));
     mcp.finish("2 layers");
     await settle(6);
     const post = hooks.calls.find((c) => c.event === "PostToolUse")!;
@@ -2325,6 +2519,7 @@ describe("lifecycle hooks", () => {
       post({ type: "send", text: "hello" });
       await settle(6);
       expect(provider.turns).toBe(1);
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("hi");
       await settle();
       service.flushSync();
@@ -2342,6 +2537,7 @@ describe("lifecycle hooks", () => {
       await settle(6);
       expect(provider.turns).toBe(1);
       expect(hooks.calls.filter((c) => c.event === "UserPromptSubmit").map((c) => c.ctx.message)).toEqual(["first"]);
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("ok");
       await settle();
       service.flushSync();
@@ -2372,6 +2568,7 @@ describe("lifecycle hooks", () => {
       const { service, provider, messages, post } = makeService(undefined, { hooks });
       post({ type: "send", text: "hello" });
       await settle(4);
+      await vi.waitFor(() => expect(provider.waiting).toBe(true));
       provider.finish("hi");
       await settle(6);
       expect(started).toBe(true);

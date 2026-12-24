@@ -407,3 +407,27 @@ export function runSelectTab(
   deps.syncTabs(args.mode);
   deps.syncSharedLayersFor(args.mode, args.tabId);
 }
+
+/** Two new mesh tabs, left and right of a split view. */
+export function openSidePair(
+  deps: {
+    main(): { setSplitTab(mode: "mesh", left: string, right: string): void; setActiveTab(mode: "mesh", id: string): void } | undefined;
+    createTab(mode: "mesh"): { id: string };
+    meshHosts: ReadonlyMap<string, { openPath(file: string): void }>;
+    setScreen(screen: "mesh"): void;
+    syncTabs(mode: "mesh"): void;
+  },
+  left: string,
+  right: string,
+): Promise<void> {
+  const ids = [left, right].map(file => {
+    const { id } = deps.createTab("mesh");
+    deps.meshHosts.get(id)?.openPath(file);
+    return id;
+  });
+  deps.setScreen("mesh");
+  deps.main()?.setActiveTab("mesh", ids[0]!);
+  deps.main()?.setSplitTab("mesh", ids[0]!, ids[1]!);
+  deps.syncTabs("mesh");
+  return Promise.resolve();
+}

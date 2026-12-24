@@ -12,6 +12,7 @@
  * missing, dimensions conflict or units are incompatible. Returns formulas,
  * inputs, exclusions and SI values; never reads files, solves or writes.
  */
+import { UNITS } from "../../../shared/units";
 import type { AppTool } from "../chat/appTools";
 
 export type QuantityInterestFrame = "reference" | "deformed";
@@ -71,33 +72,6 @@ export interface QuantityInterestOptions {
   comparisons?: QuantityComparisonInput[];
   timeTolerance?: number;
 }
-
-/** Linear unit conversions; temperature is deliberately excluded (affine offset). */
-const UNITS: Record<string, { dimension: string; factor: number }> = {
-  "1": { dimension: "dimensionless", factor: 1 },
-  dimensionless: { dimension: "dimensionless", factor: 1 },
-  "-": { dimension: "dimensionless", factor: 1 },
-  Pa: { dimension: "pressure", factor: 1 },
-  kPa: { dimension: "pressure", factor: 1e3 },
-  MPa: { dimension: "pressure", factor: 1e6 },
-  GPa: { dimension: "pressure", factor: 1e9 },
-  bar: { dimension: "pressure", factor: 1e5 },
-  "m/s": { dimension: "velocity", factor: 1 },
-  "mm/s": { dimension: "velocity", factor: 1e-3 },
-  "cm/s": { dimension: "velocity", factor: 1e-2 },
-  m: { dimension: "length", factor: 1 },
-  cm: { dimension: "length", factor: 1e-2 },
-  mm: { dimension: "length", factor: 1e-3 },
-  N: { dimension: "force", factor: 1 },
-  kN: { dimension: "force", factor: 1e3 },
-  MN: { dimension: "force", factor: 1e6 },
-  "m^2": { dimension: "area", factor: 1 },
-  "cm^2": { dimension: "area", factor: 1e-4 },
-  "mm^2": { dimension: "area", factor: 1e-6 },
-  "m^3": { dimension: "volume", factor: 1 },
-  "cm^3": { dimension: "volume", factor: 1e-6 },
-  "mm^3": { dimension: "volume", factor: 1e-9 },
-};
 
 export interface QuantityEvaluation {
   definitionId: string;

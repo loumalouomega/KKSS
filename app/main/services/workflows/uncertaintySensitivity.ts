@@ -14,6 +14,7 @@
 import { createHash } from "node:crypto";
 import { rankStatsKernel } from "./kkssCore";
 import type { AppTool } from "../chat/appTools";
+import { exceedance, parseLimits, parsePercentiles, percentile, type ExceedanceResult } from "./exceedance";
 
 export type UncertaintyDistributionType = "uniform" | "normal" | "lognormal" | "triangular";
 export interface UncertaintyInputDef {
@@ -56,6 +57,8 @@ export interface UncertaintyOptions {
   varianceBins?: number;
   correlationTolerance?: number;
   includeSampling?: boolean;
+  limits?: Array<{ output: string; limit: number; direction?: "above" | "below" }>;
+  percentiles?: number[];
 }
 
 interface DistributionSpec {
@@ -115,6 +118,8 @@ export interface UncertaintySensitivityReport {
     pendingSampleCount: number;
     pendingSampleIndices: number[];
     pendingTruncated: boolean;
+    percentiles?: Array<{ output: string; values: Array<{ percentile: number; value: number }> }>;
+    exceedances?: ExceedanceResult[];
     outputStatistics: Array<{
       output: string;
       available: boolean;
@@ -689,6 +694,25 @@ function evaluateWith(options: UncertaintyOptions, stats: typeof rankStats): Unc
   }
   if (!analysisAvailable && analysisReason) findings.push(analysisReason);
 
+  // Percentiles and limit exceedance over the successful samples.
+  const limitSpecs = parseLimits(options.limits, declaredOutputs);
+  const percentileList = parsePercentiles(options.percentiles);
+  const percentileRows: Array<{ output: string; values: Array<{ percentile: number; value: number }> }> = [];
+  const exceedances: ExceedanceResult[] = [];
+  if (analysisAvailable) {
+    for (const [outputIndex, output] of declaredOutputs.entries()) {
+      const sorted = [...outputColumns[outputIndex]].sort((a, b) => a - b);
+      if (percentileList.length) percentileRows.push({ output, values: percentileList.map((p) => ({ percentile: p, value: round(percentile(sorted, p)) })) });
+      for (const spec of limitSpecs.filter((s) => s.output === output)) {
+        const result = exceedance(sorted, spec, confidenceLevel, failedSamples.length);
+        exceedances.push(result);
+        findings.push(result.statement);
+      }
+    }
+  } else if (limitSpecs.length || percentileList.length) {
+    findings.push("Percentiles and limit exceedance are unavailable without successful observations.");
+  }
+
   // Variance-based first-order indices for independent inputs.
   let varianceBased: UncertaintySensitivityReport["analysis"]["varianceBased"];
   if (!varianceIndicesEnabled) {
@@ -780,6 +804,8 @@ function evaluateWith(options: UncertaintyOptions, stats: typeof rankStats): Unc
       failedSamples, pendingSampleCount: pendingIndices.length,
       pendingSampleIndices, pendingTruncated,
       outputStatistics, rankCorrelations, varianceBased,
+      ...(percentileRows.length ? { percentiles: percentileRows } : {}),
+      ...(exceedances.length ? { exceedances } : {}),
     },
     findings: [...new Set(findings)],
     formula: "Design: requested samples are bounded by maxSolves and by floor(budget / costPerSolve); effectiveSamples = min(samples, maxSolves, affordable); estimatedCost = effectiveSamples × costPerSolve. Deterministic sampling uses seed-derived mulberry32 uniforms; latinHypercube stratifies each input into N equal-probability strata, monteCarlo draws independently. Rank correlations are induced by Gaussian-copula normals Z = L G (Cholesky of gaussian[r_ij] with gaussian[rho] = 2 sin(pi rho / 6), matching target Spearman rho) and assigning each input's sorted quantile uniforms by the rank order of its Z column (Iman-Conover). Marginal quantiles use inverse CDFs: uniform min + u(max − min), normal mean + sigma Φ⁻¹(u), lognormal exp(mean + sigma Φ⁻¹(u)), triangular inverse-CDF piece. Output mean = Σ y_i / n; sample standard deviation s = sqrt(Σ(y_i − mean)²/(n − 1)); normal-approximation CI = mean ± Φ⁻¹((1 + level)/2) · s/√n. Spearman rank correlation is Pearson correlation of average ranks of the input samples (all effective samples for sample pair checks; successful samples for output sensitivity). Variance-based first-order index for independent inputs uses bins equal-count rank strata and S_i = Var_bin(E[y | input bin]) / Var(y), with residual 1 − Σ S_i; it is a finite-sample/binned estimate, not an exact Sobol integral. Failed samples (marked failed or with any missing/non-finite declared output) are excluded whole and reported with reasons; unobserved sample indices are pending and reproducible with the same seed.",
@@ -804,7 +830,7 @@ export function uncertaintySensitivityTool(): AppTool {
   return {
     name: "app__run_uncertainty_sensitivity",
     description:
-      "Read-only uncertainty propagation and sensitivity design/analysis over explicit input distributions, rank correlations, seed and sample budget. Generates deterministic latinHypercube or monteCarlo samples with optional Gaussian-copula/Iman-Conover rank rearrangement, reports effectiveSamples/cost/truncation and sampleRankCorrelations, excludes failed samples with reasons and lists pending indices for deterministic resume, computes output means with normal-approximation confidence intervals, Spearman rank sensitivity rankings and binned first-order variance-based indices for independent inputs. Accepts observations keyed by sampleIndex and never runs a solver, invents missing outputs or writes.",
+      "Read-only uncertainty propagation and sensitivity design/analysis over explicit input distributions, rank correlations, seed and sample budget. Generates deterministic latinHypercube or monteCarlo samples with optional Gaussian-copula/Iman-Conover rank rearrangement, reports effectiveSamples/cost/truncation and sampleRankCorrelations, excludes failed samples with reasons and lists pending indices for deterministic resume, computes output means with normal-approximation confidence intervals, optional percentiles and, for limits, the fraction of successful samples over each limit with an exact (Clopper-Pearson) interval (zero exceedances are reported as an upper bound, never as zero risk, with the further runs needed), Spearman rank sensitivity rankings and binned first-order variance-based indices for independent inputs. Accepts observations keyed by sampleIndex and never runs a solver, invents missing outputs or writes.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["inputs", "design"],
       properties: {
@@ -857,6 +883,14 @@ export function uncertaintySensitivityTool(): AppTool {
         varianceBins: { type: "integer", minimum: 2, maximum: 50 },
         correlationTolerance: { type: "number", minimum: 0 },
         includeSampling: { type: "boolean" },
+        limits: {
+          type: "array", maxItems: 50,
+          items: {
+            type: "object", additionalProperties: false, required: ["output", "limit"],
+            properties: { output: { type: "string", minLength: 1 }, limit: { type: "number" }, direction: { type: "string", enum: ["above", "below"] } },
+          },
+        },
+        percentiles: { type: "array", maxItems: 20, items: { type: "number", exclusiveMinimum: 0, exclusiveMaximum: 100 } },
       },
     },
     invoke: async (args) => evaluateUncertaintySensitivity(args as unknown as UncertaintyOptions),

@@ -35,6 +35,16 @@
       "enabled": true
     },
     {
+      "path": "File > What Can a Folder Run…",
+      "label": "What Can a Folder Run…",
+      "enabled": true
+    },
+    {
+      "path": "File > Packs…",
+      "label": "Packs…",
+      "enabled": true
+    },
+    {
       "path": "File > Open…",
       "label": "Open…",
       "enabled": true
@@ -612,6 +622,26 @@
     {
       "path": "View > Presentation Mode",
       "label": "Presentation Mode",
+      "enabled": true
+    },
+    {
+      "path": "View > Layouts > Prepare Geometry",
+      "label": "Prepare Geometry",
+      "enabled": true
+    },
+    {
+      "path": "View > Layouts > Review Results",
+      "label": "Review Results",
+      "enabled": true
+    },
+    {
+      "path": "View > Layouts > Save Current as Prepare Geometry",
+      "label": "Save Current as Prepare Geometry",
+      "enabled": true
+    },
+    {
+      "path": "View > Layouts > Save Current as Review Results",
+      "label": "Save Current as Review Results",
       "enabled": true
     },
     {

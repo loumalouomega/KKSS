@@ -588,6 +588,14 @@ function addError(entry: Extract<ChatWireEntry, { kind: "error" }>): void {
     line.textContent = advice;
     el.appendChild(line);
   }
+  if (entry.errorKind === "repeat") {
+    const button = document.createElement("button");
+    button.className = "btn btn-secondary btn-sm repeat-continue";
+    button.textContent = t("Continue anyway");
+    button.addEventListener("click", () => { button.disabled = true; post({ type: "continueRepeat" }); });
+    messages.querySelectorAll(".repeat-continue").forEach((old) => old.remove());
+    el.appendChild(button);
+  }
   if (entry.errorKind === "auth" || entry.errorKind === "noKey") {
     const button = document.createElement("button");
     button.className = "btn btn-primary btn-sm";
@@ -1139,6 +1147,29 @@ document.addEventListener("keydown", (event) => {
 
 // ---- host messages -----------------------------------------------------------
 
+const turnUndo = document.getElementById("turn-undo") as HTMLButtonElement;
+turnUndo.addEventListener("click", () => { turnUndo.disabled = true; post({ type: "undoTurn" }); });
+const turnUndoEarlier = document.getElementById("turn-undo-earlier") as HTMLButtonElement;
+turnUndoEarlier.addEventListener("click", () => { turnUndoEarlier.disabled = true; post({ type: "undoTurn", earlier: true }); });
+
+function renderTurnChanges(changes: Extract<ChatToWebview, { type: "turnChanges" }>["changes"], error?: string): void {
+  const bar = document.getElementById("turn-changes")!;
+  bar.hidden = !changes;
+  if (!changes) return;
+  const names = changes.files.map(f => f.split(/[\\/]/).pop()).join(", ");
+  const lines = [];
+  if (names) lines.push(changes.state === "undo" ? t("The last reply changed: {0}", { 0: names }) : t("Undone: {0}", { 0: names }));
+  if (changes.runs && changes.state === "undo") lines.push(t("Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.", { 0: changes.runs }));
+  if (changes.notCovered.length) lines.push(t("Not covered by undo: {0}", { 0: changes.notCovered.join(", ") }));
+  if (error) lines.push(error);
+  document.getElementById("turn-changes-text")!.textContent = lines.join("\n");
+  turnUndo.hidden = !changes.files.length && !changes.runs;
+  turnUndo.disabled = false;
+  turnUndoEarlier.hidden = !changes.earlier;
+  turnUndoEarlier.disabled = false;
+  turnUndo.textContent = changes.state === "undo" ? t("Undo this turn") : t("Redo");
+}
+
 api.onMessage((raw) => {
   const msg = raw as ChatToWebview;
   switch (msg.type) {
@@ -1170,6 +1201,9 @@ api.onMessage((raw) => {
       scrollDown(true);
       break;
     }
+    case "turnChanges":
+      renderTurnChanges(msg.changes, msg.error);
+      break;
     case "composer":
       renderComposer(msg.composer);
       kraty.setEnabled(msg.composer.kraty);

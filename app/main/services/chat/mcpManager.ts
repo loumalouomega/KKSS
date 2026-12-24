@@ -291,6 +291,7 @@ function initialStatus(spec: ServerSpec): ChatServerStatus {
 export class McpManager {
   private servers: ServerState[];
   private started = false;
+  private readonly ownNodeServers = new WeakSet<Transport>();
   private disposed = false;
   private readonly abort = new AbortController();
   private readonly connecting = new Map<ServerKey, Promise<void>>();
@@ -518,6 +519,7 @@ export class McpManager {
           stderr = (stderr + chunk.toString()).slice(-8192);
         });
         transport = stdio;
+        if (spec.command === process.execPath) this.ownNodeServers.add(stdio);
       }
       server.transport = transport;
       const client = new Client({ name: "kkss-chat", version: "1.0.0" });
@@ -756,6 +758,14 @@ export class McpManager {
   async dispose(): Promise<void> {
     this.disposed = true;
     this.abort.abort();
+    // Quit does not wait for this promise, so the SDK's own delayed kill would never run and
+    // our Node servers (with the CAD kernel worker) would outlive the app. Signal them now.
+    // Only those: the Kratos server and the user's own are left to end on their own.
+    for (const { transport } of this.servers) {
+      if (transport instanceof StdioClientTransport && transport.pid && this.ownNodeServers.has(transport)) {
+        try { process.kill(transport.pid, "SIGTERM"); } catch { /* already gone */ }
+      }
+    }
     await Promise.all(this.servers.map((server) => this.closeServer(server)));
     await Promise.allSettled(this.connecting.values());
   }

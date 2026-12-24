@@ -6,7 +6,7 @@
   "description": "Documentation site for KKSS (Keep Kratos Simple Stupid)",
   "scripts": {
     "docs:dev": "vitepress dev",
-    "docs:build": "vitepress build",
+    "docs:build": "node ../tools/checkExamples.mjs && node ../tools/checkEvidence.mjs && vitepress build",
     "docs:preview": "vitepress preview"
   },
   "devDependencies": {

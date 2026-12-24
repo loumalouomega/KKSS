@@ -2,7 +2,32 @@
 
 Every geometry-to-results [tutorial](/guide/tutorial-geometry-to-results) records what was checked against what when its case was generated and solved. This page collects bounded checks in one table, including an explicit **passed**, **failed**, or **indeterminate** status and the reason for the tolerance. Missing reactions or flux data remain indeterminate; they are never replaced with zero. These are tutorial checks with the tolerances shown, not formal solver certification.
 
-The table comes from the published `verification.json` records. The verification workflow repeats the analytical runs weekly and on demand. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
+The table comes from the published `verification.json` records. The verification workflow re-solves the cases weekly and on demand and compares them with these records, except the fluid-structure benchmark and the wind tunnel, which take hours. Download the [24 tutorial cases](/examples/tutorials/tutorial-cases.zip) or choose a benchmark package below from KKSS-Examples.
+
+## What has been verified, and how far
+
+**Verified** means a result was compared with an analytical or published answer. **Checked in part** means only conservation, boundary values or a trivial state were checked. A case that only ran to the end counts as neither.
+
+<!-- verification:status:begin -->
+| Simulation type | Status | Range covered | Records |
+|---|---|---|---|
+| structural | Verified | Linear static, 3D solids: deflection and stress concentration, against beam and Kirsch-type formulas | end-loaded, plate-hole |
+| structural | Verified | Linear eigenvalue analysis, 3D solids: bending and axial frequencies | eigen-fine, eigen-free-free |
+| structural | Verified | Linear thermal stress and bimetal bending, 3D solids | thermal-stress-free, thermal-stress-clamped, thermal-stress-bimetal |
+| structural | Checked in part | Harmonic response: resonance frequency and amplitude, checked to about a third | shake-table |
+| convectionDiffusion | Verified | Stationary linear conduction, convection and volume generation, 3D | thermal, thermal-convective, thermal-generation, heated-slab |
+| fsi | Verified | 2D partitioned fluid-structure benchmark (Mok): tip deflection against published values | fsi |
+| potentialFlow | Checked in part | A uniform stream only | potential-flow |
+| shallowWater | Checked in part | A still basin only | shallow-water |
+| fluid | Checked in part | Laminar 2D flow: boundary values and volume conservation, no published flow solution | fluid |
+| rans | Checked in part | 2D obstacle channel and tunnel: conservation and drag consistency, no measured benchmark | rans, wind-tunnel |
+| buoyancy | Checked in part | Square cavity heat transfer within 25% of a benchmark | buoyancy-cavity |
+| conjugateHeatTransfer | Checked in part | Coupling convergence and mass conservation only | conjugate-channel |
+| cosim | Checked in part | Coupled channel: boundary values and mass balance only | cosim |
+| twoFluids | Checked in part | Dam break: area conservation and front advance only | two-fluids |
+
+A type or range that is not listed is **not checked**.
+<!-- verification:status:end -->
 
 ## Three-mesh benchmarks
 
@@ -18,6 +43,34 @@ The displacement error drops from 10.21% to 2.05%. Coarse linear tetrahedra can 
 **Slab.** Heat an 18 × 4 × 5 mm solid uniformly at q = 800,000 W/m³ with conductivity k = 1 W/(m·K). Hold the positive X face at 300 K and insulate the other faces. At distance x from the insulated end, the expected rise is q(L² − x²)/(2k), peaking at 129.6 K. Check the peak and every nodal temperature within 2 K. Integrate outward flux −k∇T·n over each end, using the temperature gradient in each adjacent tetrahedron. The insulated end should carry zero and the fixed end should discharge qL = 14,400 W/m², or 0.288 W total. Allow 5% of generated power at each end.
 
 The fine mesh gives a 129.617 K rise. The low observed order (0.23) makes extrapolation sensitive to small changes. Three levels alone cannot establish asymptotic convergence.
+
+## Changed and wrong cases
+
+A claim that rests on one setup can pass by luck. These live tests solve a second setup, and a deliberately wrong one that must miss. The weekly verification workflow runs them; ordinary CI does not. Locally they need Kratos and `KKSS_RUN_TIER4_ACCEPTANCE=1`.
+
+| Claim | Changed case | KKSS | Exact | Wrong case that misses |
+|---|---|---|---|---|
+| Structural, static | Aluminium bar in tension, faces held in their normal direction | within 0.001 % | σL/E, on the contracted face | Pull entered in MPa |
+| Structural, thermal stress | Free expansion of an aluminium bar | 0.033120 m | αΔT·L = 0.033120 m | α in µm/(m·K) |
+| Structural, eigenvalue | First axial frequency, ν = 0 | 70.721 Hz | √(E/ρ)/(4L) = 70.719 Hz | Density in t/m³ |
+| Conduction | Heated slab, another conductivity | 51.846 K | qL²/(2k) = 51.840 K | Source per mm³ |
+| Fluid-structure | Mok benchmark with twice the viscosity | tip 8.38 cm peak, 6.22 cm at 25 s | about 8.3 cm and 6.2 cm, published for the original viscosity | Fluid density in t/m³: 0.91 cm |
+
+The fluid-structure changed case has no exact answer of its own. It shows that the case still passes every check and stays near the published curve. In the wrong case all 500 coupled steps converge, so only the tip movement gives it away.
+
+## Compared with another solver
+
+A cantilever bending under its own weight, solved by Kratos on tetrahedra and by CalculiX 2.21 on hexahedra: the largest displacements are 2.361 mm and 2.474 mm, and no point differs by more than 4.6 %. Two solvers agreeing is not a proof; it rules out mistakes that only one of them would make.
+
+## Benchmarks with answers from outside KKSS
+
+| Case | KKSS | Published or textbook |
+|---|---|---|
+| NAFEMS T2, radiation | 927.008 K | 927 K |
+| NAFEMS T3, transient heat | 36.68 °C | 36.60 °C |
+| NAFEMS T4, convection | 18.27 °C | 18.3 °C |
+| Spinning disc, centre stress | 32.39 MPa | (3+ν)ρω²R²/8 = 32.38 MPa |
+| Spinning disc, largest radial displacement | 66.24 µm | 66.19 µm at r = 0.92 R |
 
 ## Recorded checks
 

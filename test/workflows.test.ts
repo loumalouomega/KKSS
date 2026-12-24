@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { KRATOS_MCP_VERSION } from '../app/main/services/chat/kratosMcpVersion';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
@@ -213,6 +214,26 @@ describe('conservation balances through app__study_limits_set', () => {
   });
 });
 
+describe('written predictions', () => {
+  it("marks the assistant's prediction, never lets it replace the user's, and flags a late one", async () => {
+    const root = await temp();
+    const service = new WorkflowService({ root: () => root, activeMesh: () => undefined,
+      runtime: { discover: async () => ({ command: 'uvx', args: [] }) }, environment: () => ({ python: 'python', env: {} }),
+      open: async () => undefined, changed: () => undefined });
+    const invoke = async (name: string, args: Record<string, unknown>) => service.tools().find(t => t.name === `app__${name}`)!.invoke(args);
+    await fs.writeFile(path.join(root, 'beam.step'), 'geometry');
+    const study = await invoke('study_create', { name: 'Beam', source: path.join(root, 'beam.step') }) as Study;
+    const prediction = { field: 'DISPLACEMENT', component: 'magnitude', value: 1, unit: 'mm', reason: 'hand calculation' };
+    const mine = await invoke('study_prediction_set', { studyId: study.id, prediction }) as { prediction: { author: string } };
+    expect(mine.prediction.author).toBe('assistant');
+    await service.setPrediction({ studyId: study.id, prediction: { ...prediction, value: 2 } }, 'user');
+    await expect(invoke('study_prediction_set', { studyId: study.id, prediction })).rejects.toThrow(/user's own prediction/);
+    await expect(invoke('study_prediction_set', { studyId: study.id, prediction: null })).rejects.toThrow(/user's own prediction/);
+    const stored = (await service.store().read())!.studies.find(s => s.id === study.id)!.prediction!;
+    expect(stored).toMatchObject({ author: 'user', low: 2, high: 2, writtenAfterResult: false });
+  });
+});
+
 describe('continue a stopped run from its restart files', () => {
   /** A study with a mesh on disk, a terminal run beside it, and restart files in the run's solve directory. */
   async function continueProject(root: string, options: { labels: number[]; meshMismatch?: boolean; runState?: Run['state'] } = { labels: [1, 2] }) {
@@ -259,6 +280,82 @@ describe('continue a stopped run from its restart files', () => {
     const fourth = await continueProject(await temp(), { labels: [1], runState: 'uncertain' });
     await expect(fourth.invoke('queue_plan_preview', { studyId: fourth.study.id, reuseMesh: true, continueFrom: { runId: fourth.runId } }))
       .rejects.toThrow(/only a run that has ended/);
+  });
+
+  it('previews a doubled-loads copy and leaves the original untouched', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const settings = { version: 1, problemtypeId: 'structural', values: { problem: { solverType: 'static', analysisType: 'linear' } }, assignments: [{ conditionId: 'surfacePressure', smpPath: 'Load', values: { value: 10 } }], materials: [] };
+    await service.store().update(p => { p.studies.find(x => x.id === study.id)!.caseSettings = settings; });
+    const before = JSON.stringify((await service.store().read())!.studies);
+    const preview = await invoke('queue_doubled_loads_preview', { studyId: study.id }) as { summary: string[]; studyId: string; previewId: string };
+    expect(preview.summary).toContain('surfacePressure on Load: value 10 → 20');
+    // The pre-solve check runs on every preview, not only Plan run.
+    expect(preview.summary[0]).toBe("Checked on the base study's settings, not on each row:");
+    expect(preview.studyId).not.toBe(study.id);
+    expect(JSON.stringify((await service.store().read())!.studies)).toBe(before);
+    await invoke('queue_enqueue', { previewId: preview.previewId });
+    const copy = (await service.store().read())!.studies.find(s => s.id === preview.studyId)!;
+    expect(copy.parentId).toBe(study.id);
+    await expect(invoke('run_doubled_loads_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
+  });
+
+  it('previews one solve for each differing setting', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const settings = (load: number, modulus: number) => ({ version: 1, problemtypeId: 'structural', values: { problem: { solverType: 'static' } }, assignments: [{ conditionId: 'surfacePressure', smpPath: 'Load', values: { value: load } }], materials: [{ smpPath: 'Solid', lawId: 'linear_elastic_3d', values: { YOUNG_MODULUS: modulus } }] });
+    await service.store().update(p => {
+      const base = p.studies.find(x => x.id === study.id)!;
+      base.caseSettings = settings(1, 1);
+      p.studies.push({ ...structuredClone(base), id: 'other-study', name: 'Other', runs: [], caseSettings: settings(2, 2) });
+    });
+    const preview = await invoke('queue_difference_preview', { studyId: study.id, otherStudyId: 'other-study' }) as { summary: string[]; runCount: number };
+    expect(preview.runCount).toBe(2);
+    expect(preview.summary[0]).toBe('2 solves, one for each changed setting alone:');
+    await expect(invoke('run_explain_difference', { studyId: study.id, otherStudyId: 'other-study', field: 'DISPLACEMENT', component: 'y' })).rejects.toThrow(/Save the quantity/);
+  });
+
+  it('creates a turned copy with its own mesh and leaves the original alone', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    await service.store().update(p => { p.studies.find(x => x.id === study.id)!.caseSettings = { problemtypeId: 'structural', assignments: [{ conditionId: 'surfaceLoad', smpPath: 'Load', values: { modulus: 5, direction: [1, 0, 0] } }], materials: [] }; });
+    const before = (await service.store().read())!.studies[0]!;
+    const meshFile = resolveReference(root, before.mesh!);
+    await fs.writeFile(meshFile, 'Begin Nodes\n1 1 2 3\nEnd Nodes\n');
+    await service.store().update(p => { const s = p.studies[0]!; s.mesh!.revision = createHash('sha256').update('Begin Nodes\n1 1 2 3\nEnd Nodes\n').digest('hex'); s.caseMeshRevision = s.mesh!.revision; });
+    const made = await invoke('study_turned_copy', { studyId: study.id }) as { studyId: string };
+    const project = (await service.store().read())!;
+    const copy = project.studies.find(s => s.id === made.studyId)!;
+    expect(await fs.readFile(resolveReference(root, copy.mesh!), 'utf8')).toContain('1 -2 1 3');
+    expect(await fs.readFile(meshFile, 'utf8')).toContain('1 1 2 3');
+    expect((copy.caseSettings as any).assignments[0].values.direction).toEqual([0, 1, 0]);
+    await expect(invoke('run_turned_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
+  });
+
+  it('places sensors from two saved results and refuses a changed one', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const vtk = (a: number, b: number) => ['# vtk DataFile Version 3.0', 'r', 'ASCII', 'DATASET UNSTRUCTURED_GRID', 'POINTS 3 float', '0 0 0 1 0 0 2 0 0', 'CELLS 1 4', '3 0 1 2', 'CELL_TYPES 1', '5', 'POINT_DATA 3', 'SCALARS T float 1', 'LOOKUP_TABLE default', `${a} ${b} ${a + b}`, ''].join('\n');
+    const runs: { studyId: string; runId: string }[] = [];
+    for (const [i, content] of [vtk(1, 0), vtk(0, 1)].entries()) {
+      await fs.writeFile(path.join(root, `r${i}.vtk`), content);
+      await service.store().update(p => { p.studies.find(x => x.id === study.id)!.runs.push({ id: `sensor-${i}`, studyId: study.id, sourceRevision: 's', meshRevision: 'm', settings: {}, directory: `.kkss/runs/sensor-${i}`, state: 'succeeded', artifacts: [{ role: 'result', ownerId: `sensor-${i}`, reference: { kind: 'project', path: `r${i}.vtk`, revision: createHash('sha256').update(content).digest('hex') } }] }); });
+      runs.push({ studyId: study.id, runId: `sensor-${i}` });
+    }
+    const found = await invoke('sensor_placement', { runs, field: 'T', count: 2 }) as { sensors: { nodeIndex: number; remainingError: number }[] };
+    expect(found.sensors).toHaveLength(2);
+    expect(found.sensors[1]!.remainingError).toBeLessThan(1e-6);
+    const out = path.join(root, 'estimate.vtk');
+    const readings = found.sensors.map((s, i) => ({ nodeIndex: s.nodeIndex, value: i + 1 }));
+    const estimate = await invoke('run_field_rebuild', { runs, field: 'T', sensors: readings, outputPath: out, apply: true }) as { patterns: number; misfit: number };
+    expect(estimate).toMatchObject({ patterns: 2 });
+    expect(estimate.misfit).toBeLessThan(1e-9);
+    const text = await fs.readFile(out, 'utf8');
+    expect(text).toContain('T_MAGNITUDE_ESTIMATE');
+    expect(text).toContain('CELL_TYPES');
+    await expect(invoke('run_field_rebuild', { runs, field: 'T', sensors: readings, outputPath: out, apply: true })).rejects.toThrow(/never replaces/);
+    await fs.writeFile(path.join(root, 'r0.vtk'), vtk(2, 2));
+    await expect(invoke('sensor_placement', { runs, field: 'T', count: 1 })).rejects.toThrow(/has changed/);
   });
 
   it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {
@@ -1016,6 +1113,12 @@ describe('shared workflow tools', () => {
     expect(call.outputPath).toBe(outputPath);
     expect(call).not.toHaveProperty('maxElements');
     expect((await validate(gen2)).join('\n')).not.toMatch(/no longer has/);
+    // Elements that would make the solve wrong stop it too: nobody previewed this mesh.
+    const good = await fs.readFile(outputPath, 'utf8');
+    const nodes = 'Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\n';
+    await fs.writeFile(outputPath, `${nodes}Begin Elements Element3D4N\n1 0 1 3 2 4\nEnd Elements\nBegin SubModelPart Inlet\nBegin SubModelPartNodes\n1\nEnd SubModelPartNodes\nEnd SubModelPart\n`);
+    expect((await validate(gen2)).join('\n')).toContain('1 of 1 tetrahedra are inside out (negative volume). The solve was not started.');
+    await fs.writeFile(outputPath, good);
 
     // Persisting attaches the adapted mesh to cycle 2's study and stamps the
     // cycle-2 run with its adaptation provenance.

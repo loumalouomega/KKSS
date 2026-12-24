@@ -19,6 +19,7 @@
  * Pure and Electron-free: no `node:*`, no CAD imports. Tests import this
  * directly.
  */
+import { SETTING_PATH, settingSlot } from './settingPath';
 import { EXPR_CONSTANT_NAMES, EXPR_FUNCTION_INFO, parseSizeExpr } from '../../../../mesh/src/parser/sizeExpr';
 import { fingerprint } from './project';
 import type { Json } from './contracts';
@@ -37,8 +38,6 @@ export interface StudyParameter {
 
 /** Study-parameter and CAD-variable names: an identifier, at most 64 chars. */
 export const PARAMETER_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-/** Dotted document paths, the same shape sweep parameters take. */
-const DOTTED_PATH = /^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/;
 
 const RESERVED = new Set<string>([
   ...EXPR_FUNCTION_INFO.map(f => f.name.toLowerCase()),
@@ -83,7 +82,7 @@ export function parseStudyParameters(raw: unknown): StudyParameter[] {
         }
         return { kind: 'cadVariable', name: target.name };
       }
-      if (typeof target.path !== 'string' || !DOTTED_PATH.test(target.path)) {
+      if (typeof target.path !== 'string' || !SETTING_PATH.test(target.path)) {
         throw new Error(`${targetWhat} needs a dotted document path (letters, digits and underscore, dot-separated).`);
       }
       return { kind: target.kind, path: target.path };
@@ -161,15 +160,13 @@ export interface ParameterRow {
 }
 
 const navigate = (doc: unknown, path: string): { parent: Record<string, unknown>; key: string; current: unknown } | undefined => {
-  const keys = path.split('.');
-  let current: unknown = doc;
-  for (const key of keys.slice(0, -1)) {
-    if (!record(current) || !record((current as Record<string, unknown>)[key])) return undefined;
-    current = (current as Record<string, unknown>)[key];
-  }
-  if (!record(current)) return undefined;
-  const key = keys[keys.length - 1];
-  return { parent: current as Record<string, unknown>, key, current: (current as Record<string, unknown>)[key] };
+  const slot = settingSlot(doc, path);
+  if (slot) return { parent: slot.holder, key: slot.key, current: slot.holder[slot.key] };
+  // A missing last key is reported as "not a number" by the caller, as before.
+  const at = path.lastIndexOf('.');
+  const parent = at < 0 ? doc : settingSlot(doc, path.slice(0, at));
+  const holder = at < 0 ? doc : parent ? (parent as { holder: Record<string, unknown>; key: string }).holder[(parent as { key: string }).key] : undefined;
+  return record(holder) ? { parent: holder as Record<string, unknown>, key: path.slice(at + 1), current: undefined } : undefined;
 };
 
 /**

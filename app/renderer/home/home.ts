@@ -1,4 +1,5 @@
 import "../localization";
+import { differenceText, renderStudyMap, tutorialText, type DifferenceValue, type StudyMapValue, type TutorialValue, probeText, type ProbeValue } from "./studyMapText";
 import { t, translate } from "../../shared/i18n";
 /**
  * Home screen: the config-driven main menu shown on launch (see homeConfig.ts),
@@ -9,12 +10,16 @@ import { t, translate } from "../../shared/i18n";
  * reload replays them. Both arrive pre-formatted because this is a browser
  * bundle with no node:path.
  */
+import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
+import { settingPaths, steppablePaths, sweepBounds, sweepPreview, sweepRows } from "./sweepInput";
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
+import { setupUnitPanel } from "./unitPanel";
+import { setupShaftPanel } from "./shaftPanel";
 import { findingRows, showArgs, verdictRows, type SampleHistory } from "./findings";
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
 import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand, type WizardFamily } from "./wizard";
-import { convergencePlots } from "../../shared/convergencePlots";
+import { convergencePlots, monitorPlots } from "../../shared/convergencePlots";
 import { sensitivityBarSvg, type SensitivityResult } from "../../main/services/workflows/sensitivity";
 import { responseSurfaceSvg, type ResponseSurfaceResult } from "../../main/services/workflows/responseSurface";
 import { SHELL_GLYPHS } from "../glyphs";
@@ -169,7 +174,7 @@ const planAdaptiveButton = document.getElementById("study-plan-adaptive") as HTM
 let workflowSnapshot: { project?: { studies?: { id: string; handoff?: { units?: { length?: string | null } } }[]; queue?: { paused: boolean; tasks: { id: string; kind: string; state: string; runId: string }[] } }; queuePlanRevision?: string } | undefined;
 let runOutputTimer: ReturnType<typeof setInterval> | undefined;
 let runOutputState: { taskId: string; offset: number; text: string } = { taskId: "", offset: 0, text: "" };
-let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | undefined;
+let workflowAction: "show-finding" | "queue-preview" | "queue-enqueue" | "queue-resume" | "region-refs" | "region-preview" | "goal-seek-iterates" | "goal-seek-next" | "parameters-preview" | "study-map" | "tutorial" | "difference" | "probe" | undefined;
 let manualRuntimeAvailable: boolean | undefined;
 let selectedStudy: { id: string; name: string } | undefined;
 let selectedRunId: string | undefined;
@@ -225,7 +230,7 @@ function holdDependents(values: Record<string, string>): boolean { return values
 function meshReady(id: string): boolean {
   return (workflowSnapshot as { readiness?: Record<string, Record<string, string>> } | undefined)?.readiness?.[id]?.mesh === "ready";
 }
-function confirmAction(title: string, detail: string, accept: () => void): void { form.open(title, [], accept, detail); }
+function confirmAction(title: string, detail: string, accept: (values: Record<string, string>) => void, fields: WorkflowField[] = []): void { form.open(title, fields, accept, detail); }
 
 /** Fills the findings list under a run review; each row with a target gets a Show action. */
 function renderFindings(value: unknown): void {
@@ -380,7 +385,7 @@ function renderVerdicts(value: unknown): void {
 
 function workflowCall(tool: string, args: Record<string, unknown>, keepReview = false): void {
   if (workflowPending) return;
-  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview"].includes(tool) ? "queue-preview"
+  workflowAction = keepReview ? "show-finding" : ["queue_plan_preview", "queue_parameter_sweep_preview", "queue_geometry_sweep_preview", "queue_adaptive_preview", "queue_retry_variant_preview", "queue_derived_retry_preview", "queue_doubled_loads_preview", "queue_difference_preview", "queue_probe_preview"].includes(tool) ? "queue-preview"
     : tool === "queue_enqueue" ? "queue-enqueue" : tool === "queue_resume" ? "queue-resume"
     : tool === "goal_seek_iterates" ? "goal-seek-iterates" : tool === "goal_seek_next" ? "goal-seek-next"
     : tool === "study_region_references" ? "region-refs" : tool === "study_region_rename" && args.apply !== true ? "region-preview"
@@ -419,41 +424,16 @@ const parameterSweepModes = (): readonly string[] => [...sweepModes(), t("Latin 
 const sweepMode = (inputs: Record<string, string>): "grid" | "paired" => inputs.combinations === t("Paired lists") ? "paired" : "grid";
 const sweepSampling = (inputs: Record<string, string>): "latinHypercube" | "sobol" | undefined =>
   inputs.combinations === t("Latin Hypercube") ? "latinHypercube" : inputs.combinations === t("Sobol") ? "sobol" : undefined;
-/** Parses `{"name": [values…], …}` into the {name, values} list both preview tools take. */
-function parseSweepObject(raw: string): { name: string; values: unknown[] }[] {
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new Error(t("Enter a valid JSON object.")); }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(t("Enter a valid JSON object."));
-  const entries = Object.entries(parsed as Record<string, unknown>);
-  if (entries.length < 1 || entries.length > 4) throw new Error(t("Sweep 1–4 parameters."));
-  return entries.map(([name, values]) => {
-    if (!Array.isArray(values) || values.length < 1 || values.length > 50) throw new Error(t("Enter 1–50 values in a JSON array."));
-    return { name, values };
-  });
-}
-function parseSweepBounds(raw: string): { path: string; min: number; max: number }[] {
-  let parsed: unknown;
-  try { parsed = JSON.parse(raw); } catch { throw new Error(t("Enter a valid JSON object.")); }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error(t("Enter a valid JSON object."));
-  const entries = Object.entries(parsed as Record<string, unknown>);
-  if (entries.length < 1 || entries.length > 10) throw new Error(t("Sample 1–10 parameters."));
-  return entries.map(([path, spec]) => {
-    let min: unknown, max: unknown;
-    if (Array.isArray(spec) && spec.length === 2) [min, max] = spec;
-    else if (spec && typeof spec === "object" && !Array.isArray(spec)) {
-      const obj = spec as Record<string, unknown>;
-      min = obj.min; max = obj.max;
-    }
-    if (typeof min !== "number" || !Number.isFinite(min) || typeof max !== "number" || !Number.isFinite(max) || min >= max) {
-      throw new Error(t("Each sampled parameter needs [min, max] or {min, max} bounds with min < max."));
-    }
-    return { path, min, max };
-  });
+/** Names the sweep table offers: the study's parameters, then its case settings. */
+function sweepNames(studyId: string): string[] {
+  const study = (workflowSnapshot?.project?.studies as Array<{ id: string; caseSettings?: unknown; parameters?: { name: string }[] }> | undefined)?.find(s => s.id === studyId);
+  return [...(study?.parameters ?? []).map(p => p.name), ...settingPaths(study?.caseSettings)];
 }
 planSweepButton.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan sweep"), [
-    { name: "parameters", label: t("Case settings to sweep as a JSON object (value lists for Grid/Paired, or [min, max] bounds for Latin Hypercube/Sobol):"), value: '{"values.problem.timeStep": [0.05, 0.1, 0.2]}', multiline: true },
+    { name: "parameters", label: t("Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value."), table: { rows: [{ name: "values.problem.timeStep", values: "0.05, 0.1, 0.2" }], suggestions: sweepNames(study.id) },
+      preview: inputs => sweepPreview(inputs.parameters, { mode: sweepMode(inputs), sampling: sweepSampling(inputs), count: Number(inputs.count), seed: Number(inputs.seed) }) },
     { name: "combinations", label: t("Combine the lists as:"), choices: parameterSweepModes(), value: t("All combinations") },
     { name: "count", label: t("Sampled rows (1–50, for Latin Hypercube or Sobol):"), value: "10" },
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
@@ -469,22 +449,23 @@ planSweepButton.addEventListener("click", () => {
       const seed = Number(inputs.seed);
       if (!Number.isInteger(count) || count < 1 || count > 50) throw new Error(t("Enter an integer between 1 and 50 for sample count."));
       if (!Number.isInteger(seed)) throw new Error(t("Enter an integer for seed."));
-      const parameters = parseSweepBounds(inputs.parameters);
+      const parameters = sweepBounds(inputs.parameters);
       workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, sampling, count, seed, ...policy, ...warmStart });
       return;
     }
-    const parameters = parseSweepObject(inputs.parameters).map(entry => ({ path: entry.name, values: entry.values }));
+    const parameters = sweepRows(inputs.parameters, 4).map(entry => ({ path: entry.name, values: entry.values }));
     workflowCall("queue_parameter_sweep_preview", { studyId: study.id, reuseMesh: reuseMesh(inputs), parameters, mode: sweepMode(inputs), ...policy, ...warmStart });
   });
 });
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan geometry sweep"), [
-    { name: "variables", label: t("CAD document variables to sweep as a JSON object, one array of numbers or expressions per variable (the model must define them):"), value: '{"L": [10, 20, 30]}', multiline: true },
+    { name: "variables", label: t("CAD document variables to sweep; the model must define them."), table: { rows: [{ name: "L", values: "10, 20, 30" }], suggestions: [] },
+      preview: inputs => sweepPreview(inputs.variables, { mode: sweepMode(inputs), count: 0, seed: 1 }) },
     { name: "combinations", label: t("Combine the lists as:"), choices: sweepModes(), value: t("All combinations") },
     holdField(),
   ], inputs => {
-    const variables = parseSweepObject(inputs.variables);
+    const variables = sweepRows(inputs.variables, 4);
     workflowCall("queue_geometry_sweep_preview", { studyId: study.id, variables, mode: sweepMode(inputs), ...(holdDependents(inputs) ? { onNotConverged: "hold" } : {}) });
   });
 });
@@ -614,6 +595,194 @@ document.getElementById("study-parameters")!.addEventListener("click", () => {
     workflowCall("study_parameters_set", { studyId: study.id, parameters: parsed });
   });
 });
+document.getElementById("study-double-loads")!.addEventListener("click", () => {
+  if (selectedStudy) workflowCall("queue_doubled_loads_preview", { studyId: selectedStudy.id });
+});
+document.getElementById("study-probe")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const found = (workflowSnapshot?.project?.studies as Array<{ id: string; caseSettings?: unknown }> | undefined)?.find(s => s.id === study.id);
+  const paths = steppablePaths(found?.caseSettings);
+  if (!paths.length) { form.open(t("Check before a long study"), [{ name: "none", label: t("This study has no case settings with a number to step. Set up its case first."), value: "" }], () => undefined); return; }
+  form.open(t("Check before a long study"), [
+    { name: "path", label: t("Three extra solves: one with tighter solver settings, and two with this number stepped up."), choices: paths, value: paths[0]! },
+    { name: "step", label: t("Step, as a share of the number:"), value: "0.05" },
+  ], values => {
+    const step = Number(values.step);
+    if (!(step > 0 && step <= 1)) throw new Error(t("Enter a step above 0 and at most 1."));
+    workflowCall("queue_probe_preview", { studyId: study.id, path: values.path, relativeStep: step });
+  });
+});
+document.getElementById("study-probe-read")!.addEventListener("click", () => {
+  if (!selectedStudy) return;
+  workflowCall("run_probe_check", { studyId: selectedStudy.id });
+  workflowAction = "probe";
+});
+document.getElementById("study-transient")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Start a transient from this run"), [
+    { name: "timeStep", label: t("Time step (s):"), value: "1" },
+    { name: "endTime", label: t("End time (s):"), value: "10" },
+  ], values => workflowCall("study_transient_from_steady", { studyId: study.id, runId, timeStep: Number(values.timeStep), endTime: Number(values.endTime) }),
+    t("Creates a new transient study that starts from the result of this run: a steady heat run, the last state of a flow run, or a static solid. Change its loads before running it."));
+});
+document.getElementById("study-compare-reference")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Compare with another solver…"), [
+    { name: "referencePath", label: t("Result file of the other program (.frd, .vtk …):") },
+    { name: "field", label: t("Field in this run:"), value: "DISPLACEMENT" },
+    { name: "referenceField", label: t("Field in the other file:"), value: "DISP" },
+    { name: "unit", label: t("Unit in this run:"), value: "m" },
+    { name: "referenceUnit", label: t("Unit in the other file:"), value: "m" },
+  ], values => workflowCall("run_compare_reference", { studyId: study.id, runId, ...values }),
+    t("Both results must be of the same problem. A difference does not say which one is right."));
+});
+document.getElementById("study-shrink")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Shrink a failing case…"), [
+    { name: "maxRuns", label: t("Most solver runs:"), value: "60" },
+    { name: "secondsPerRun", label: t("Time limit per run (s):"), value: "120" },
+  ], values => workflowCall("study_shrink_failure", { studyId: study.id, maxRuns: Number(values.maxRuns), secondsPerRun: Number(values.secondsPerRun) }),
+    t("Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."));
+});
+document.getElementById("study-assimilate")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Correct with measurements…"), [
+    { name: "readings", label: t("Readings, one per line: time,x,y,z,value"), multiline: true, value: "" },
+    { name: "initial", label: t("Starting temperature guess:"), value: "" },
+    { name: "spread", label: t("How far off the guess may be:"), value: "" },
+    { name: "noise", label: t("Measurement noise (standard deviation):"), value: "" },
+    { name: "members", label: t("Ensemble members:"), value: "10" },
+    { name: "min", label: t("Lowest possible temperature (optional):"), value: "", optional: true },
+    { name: "max", label: t("Highest possible temperature (optional):"), value: "", optional: true },
+  ], values => workflowCall("study_assimilate", { studyId: study.id, readings: values.readings, initial: Number(values.initial), spread: Number(values.spread), noise: Number(values.noise), members: Number(values.members), ...(values.min?.trim() ? { min: Number(values.min) } : {}), ...(values.max?.trim() ? { max: Number(values.max) } : {}) }),
+    t("For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result."));
+});
+/** "a=1 MPa, b=m" as a record. */
+const assignments = (text: string) => Object.fromEntries((text ?? "").split(",").map(part => part.split("=").map(s => s.trim())).filter(part => part.length === 2 && part[0] && part[1]) as [string, string][]);
+document.getElementById("study-formula")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Derived quantity with units…"), [
+    { name: "formula", label: t("Formula (empty: the saved ones):"), value: "", optional: true },
+    { name: "units", label: t("Field units (NAME=Pa, …):"), value: "", optional: true },
+    { name: "constants", label: t("Constants (yield=250 MPa, …):"), value: "", optional: true },
+    { name: "name", label: t("Save on the study as (optional):"), value: "", optional: true },
+  ], values => {
+    const definition = { formula: values.formula ?? "", units: assignments(values.units), constants: assignments(values.constants) };
+    workflowCall(values.name?.trim() ? "study_formula_save" : "result_formula",
+      values.name?.trim() ? { studyId: study.id, name: values.name, ...definition } : { studyId: study.id, runId, ...definition });
+  }, t("Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked."));
+});
+document.getElementById("study-highlight")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Show what a load acts on…"), [{ name: "region", label: t("Mesh region (SubModelPart):"), value: "" }],
+    values => workflowCall("study_highlight_load", { studyId: study.id, region: values.region }));
+});
+document.getElementById("study-calibrate")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Calibrate from measurements…"), [
+    { name: "parameters", label: t("Values to find, one per line: setting,minimum,maximum"), multiline: true, value: "materials.0.values.YOUNG_MODULUS,50e9,500e9" },
+    { name: "measurements", label: t("Measurements, one per line: x,y,z,field,component,value,fit or check"), multiline: true, value: "0,0,0,DISPLACEMENT,z,0,fit\n0,0,0,DISPLACEMENT,z,0,check" },
+    { name: "maxRuns", label: t("Most solver runs:"), value: "15" },
+  ], values => workflowCall("study_calibrate", { studyId: study.id, parameters: values.parameters, measurements: values.measurements, maxRuns: Number(values.maxRuns) }),
+    t("Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed."));
+});
+document.getElementById("study-sensors")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Suggest sensor positions…"), [
+    { name: "field", label: t("Result field:"), value: "DISPLACEMENT" },
+    { name: "component", label: t("Component:"), choices: ["magnitude", "x", "y", "z"], value: "magnitude" },
+    { name: "count", label: t("Number of sensors:"), value: "2" },
+  ], values => workflowCall("sensor_mark", { studyId: study.id, field: values.field, component: values.component, count: Number(values.count) }),
+    t("Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors."));
+});
+document.getElementById("study-check-run")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
+document.getElementById("study-check-doubled")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_doubled_loads_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
+document.getElementById("study-turn")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const mirror = t("Mirrored in the x = 0 plane"), mm = t("Restated in millimetres (static only)");
+  form.open(t("Make a turned copy"), [{ name: "transform", label: t("Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."), choices: [t("Turned 90° about Z"), mirror, mm], value: t("Turned 90° about Z") }],
+    values => workflowCall("study_turned_copy", { studyId: study.id, ...(values.transform === mirror ? { transform: "mirror" } : values.transform === mm ? { transform: "millimetres" } : {}) }));
+});
+document.getElementById("study-check-turned")!.addEventListener("click", () => {
+  if (selectedStudy && selectedRunId) workflowCall("run_turned_check", { studyId: selectedStudy.id, runId: selectedRunId });
+});
+document.getElementById("study-map")!.addEventListener("click", () => {
+  if (!selectedStudy || workflowPending) return;
+  workflowCall("study_map", { studyId: selectedStudy.id });
+  workflowAction = "study-map";
+});
+document.getElementById("study-bundle")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Package for a colleague"), [{ name: "outputPath", label: t("Save the .zip as (full path):") }],
+    values => workflowCall("run_verification_bundle", { runs: [{ studyId: study.id, runId }], outputPath: values.outputPath, apply: true }));
+});
+document.getElementById("study-tutorial")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const match = t("The one that fits this study");
+  const titles = new Map(Object.entries(TUTORIALS).map(([key, spec]) => [translate(spec.title), key]));
+  form.open(t("Tutorial steps"), [{ name: "tutorial", label: t("Tutorial"), choices: [match, ...titles.keys()], value: match }],
+    values => { form.complete(); showTutorialSteps(study.id, titles.get(values.tutorial)); });
+});
+/** The study whose tutorial steps are on screen; they are asked for again when it changes. */
+let tutorialShown: { studyId: string; tutorial?: string; text: string; seen: string } | undefined;
+/** What the steps depend on. Every call pushes a new snapshot, so only a change here asks again. */
+function studyState(studyId: string): string {
+  return JSON.stringify(((workflowSnapshot?.project?.studies ?? []) as { id: string }[]).find(s => s.id === studyId) ?? null);
+}
+function showTutorialSteps(studyId: string, tutorial = tutorialShown?.studyId === studyId ? tutorialShown.tutorial : undefined): void {
+  if (workflowPending) return;
+  workflowCall("tutorial_progress", { studyId, ...(tutorial ? { tutorial } : {}) });
+  workflowAction = "tutorial";
+  tutorialShown = { studyId, tutorial, text: tutorialShown?.studyId === studyId ? tutorialShown.text : "", seen: studyState(studyId) };
+}
+/** The other studies of the project, offered by name. */
+function otherStudies(studyId: string): { id: string; name: string }[] {
+  return ((workflowSnapshot?.project?.studies ?? []) as { id: string; name: string }[]).filter(s => s.id !== studyId);
+}
+function askDifference(title: string, extra: { name: string; label: string; value?: string }[], accept: (base: string, other: string, values: Record<string, string>) => void): void {
+  const study = selectedStudy; if (!study) return;
+  const others = otherStudies(study.id);
+  const names = others.map((s, i) => `${i + 1}. ${s.name}`);
+  form.open(title, [{ name: "other", label: t("Compare with study:"), choices: names, value: names[0] }, ...extra], values => {
+    const other = others[names.indexOf(values.other!)];
+    if (!other) throw new Error(t("Choose a study to compare with."));
+    accept(study.id, other.id, values);
+  });
+}
+document.getElementById("study-difference")!.addEventListener("click", () => askDifference(t("Plan difference runs"), [],
+  (studyId, otherStudyId) => workflowCall("queue_difference_preview", { studyId, otherStudyId })));
+document.getElementById("study-difference-read")!.addEventListener("click", () => askDifference(t("Explain difference"), [
+  { name: "field", label: t("Field (as saved on the run):"), value: "DISPLACEMENT" },
+  { name: "component", label: t("Component:"), value: "magnitude" },
+], (studyId, otherStudyId, values) => {
+  workflowCall("run_explain_difference", { studyId, otherStudyId, field: values.field, component: values.component });
+  workflowAction = "difference";
+}));
+document.getElementById("study-predict")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Predict result"), [
+    { name: "field", label: t("Field (as saved on the run):"), value: "DISPLACEMENT" },
+    { name: "component", label: t("Component:"), value: "magnitude" },
+    { name: "region", label: t("Region:"), optional: true },
+    { name: "low", label: t("Expected value, or the low end of the range:") },
+    { name: "high", label: t("High end of the range:"), optional: true },
+    { name: "unit", label: t("Unit:"), value: "mm" },
+    { name: "reason", label: t("Why do you expect this?"), multiline: true },
+  ], values => {
+    const low = Number(values.low.replace(",", "."));
+    const high = values.high ? Number(values.high.replace(",", ".")) : low;
+    if (!Number.isFinite(low) || !Number.isFinite(high)) throw new Error(t("Enter a number."));
+    if (workflowPending) return;
+    workflowAction = undefined;
+    workflowPending = true; form.setBusy(true);
+    workflowError.hidden = true;
+    api.post({ type: "prediction", studyId: study.id, prediction: { field: values.field, component: values.component, ...(values.region ? { region: values.region } : {}), low, high, unit: values.unit, reason: values.reason } });
+  });
+});
 for (const [id, tool] of [["study-review-run", "run_review"], ["study-export-review", "run_review_export"]] as const) {
   (document.getElementById(id) as HTMLButtonElement).addEventListener("click", () => {
     if (selectedStudy && selectedRunId) workflowCall(tool, { studyId: selectedStudy.id, runId: selectedRunId });
@@ -632,6 +801,33 @@ document.getElementById("study-region-rename")!.addEventListener("click", () => 
     pendingRename = { studyId: study.id, renames: [{ from: values.from.trim(), to: values.to.trim() }] };
     workflowCall("study_region_rename", { ...pendingRename, apply: false });
   });
+});
+document.getElementById("study-compare-scale")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  // A sweep puts each variant in its own study, so offer the whole family's runs.
+  const studies = (workflowSnapshot as { project?: { studies?: { id: string; name: string; parentId?: string; runs?: { id: string; state?: string }[] }[] } } | undefined)?.project?.studies ?? [];
+  const parent = studies.find(s => s.id === study.id)?.parentId ?? study.id;
+  const runs = studies.filter(s => s.id === parent || s.parentId === parent)
+    .flatMap(s => (s.runs ?? []).filter(r => r.state === "succeeded").map(r => ({ studyId: s.id, runId: r.id, label: `${s.name} · ${r.id.slice(0, 8)}` })));
+  const choices = runs.map(r => r.label);
+  form.open(t("Compare with one color scale…"), [
+    { name: "left", label: t("Left run:"), choices, value: choices[0] ?? "" },
+    { name: "right", label: t("Right run:"), choices, value: choices.at(-1) ?? "" },
+    { name: "field", label: t("Result field:"), value: "DISPLACEMENT" },
+    { name: "component", label: t("Component:"), choices: ["magnitude", "x", "y", "z"], value: "magnitude" },
+    { name: "unit", label: t("Unit to show (optional):"), value: "", optional: true },
+    { name: "leftUnit", label: t("Unit stored by the left run:"), value: "", optional: true },
+    { name: "rightUnit", label: t("Unit stored by the right run:"), value: "", optional: true },
+    { name: "steps", label: t("Result steps, left,right (if they differ):"), value: "", optional: true },
+  ], values => {
+    const left = runs.find(r => r.label === values.left), right = runs.find(r => r.label === values.right);
+    if (!left || !right || left === right) throw new Error(t("Pick two different finished runs."));
+    const steps = values.steps!.split(",").map(s => s.trim()).filter(Boolean);
+    return workflowCall("run_compare_scale", {
+      runs: [{ studyId: left.studyId, runId: left.runId, unit: values.leftUnit || undefined }, { studyId: right.studyId, runId: right.runId, unit: values.rightUnit || undefined }],
+      field: values.field, component: values.component, unit: values.unit || undefined, steps: steps.length ? steps : undefined,
+    });
+  }, t("Opens both results side by side with the same color range. Units are optional: give all three or none."));
 });
 document.getElementById("study-compare-runs")!.addEventListener("click", () => {
   // mesh 5.17.0's in-editor run comparison on study runs: the selected run is
@@ -885,6 +1081,9 @@ function renderWorkflow(raw: unknown): void {
   const value = raw as { project?: { studies?: { id: string; name: string; parentId?: string; handoff?: { units?: { length?: string | null } }; runs?: { id: string; state?: string; artifacts: { role: string }[] }[] }[]; activeStudyId?: string; activeRunId?: string; queue?: { paused: boolean; tasks: { id: string; studyId: string; kind: string; state: string; runId: string }[] } }; readiness?: Record<string, Record<string, string>>; queuePlanRevision?: string; continueable?: Record<string, { labels: number[] }>; environment?: { manual?: { available: boolean }; requirementsComplete?: boolean } };
   manualRuntimeAvailable = value.environment ? !!value.environment.manual?.available && value.environment.requirementsComplete !== false : undefined;
   workflowSnapshot = value;
+  // Only while the steps are still what the report area shows.
+  const shown = tutorialShown;
+  if (shown?.text && studyState(shown.studyId) !== shown.seen && document.getElementById("run-review")!.textContent === shown.text) queueMicrotask(() => showTutorialSteps(shown.studyId, shown.tutorial));
   const hasProject = !!value.project;
   const studies = hasProject ? value.project?.studies ?? [] : [];
   // A selected project folder is enough to create the first optional study;
@@ -964,7 +1163,7 @@ function renderWorkflow(raw: unknown): void {
       }
       // Why did it stop? Read-only diagnosis, and a derived retry that is only a
       // previewed plan over a new study (original run untouched).
-      if (runId && selectedRun && ["failed", "cancelled"].includes(selectedRun.state ?? "")) {
+      if (runId && selectedRun && ["failed", "cancelled", "succeeded"].includes(selectedRun.state ?? "")) {
         const diag = document.createElement("button"); diag.type = "button"; diag.className = "btn-link"; diag.textContent = t("Diagnose");
         diag.addEventListener("click", () => workflowCall("run_diagnose", { studyId: study.id, runId }));
         actions.append(diag);
@@ -1047,6 +1246,7 @@ function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; ru
     runOutputTask.replaceChildren();
     runOutputMeta.textContent = "";
     runOutputLog.textContent = "";
+    document.getElementById("run-output-chart")!.textContent = "";
     runOutputState = { taskId: "", offset: 0, text: "" };
     return;
   }
@@ -1070,6 +1270,24 @@ function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; ru
   updateRunOutputTimer();
 }
 
+/** Residual against step while a solve runs; without a monitor, say so rather than draw a flat line. */
+function renderLiveChart(history: { iteration: number; time: number; residual?: number; converged: boolean | null }[] | undefined, state: string | undefined, step: number | undefined,
+  monitors: Parameters<typeof monitorPlots>[0] = []): void {
+  const chart = document.getElementById("run-output-chart")!;
+  const points = monitorPlots(monitors);
+  if (!history?.some(s => s.residual !== undefined)) {
+    chart.textContent = t("No live convergence stream: this task has no convergence monitor yet, or its solve publishes no residual (linear solves do not).");
+    chart.insertAdjacentHTML("beforeend", points);
+    return;
+  }
+  chart.innerHTML = convergencePlots(history) + points;
+  if (state && ["cancelled", "failed", "uncertain"].includes(state)) {
+    const marker = document.createElement("p");
+    marker.textContent = t("Stopped at step {0} ({1}).", { 0: String(step), 1: translate(state) });
+    chart.prepend(marker);
+  }
+}
+
 function renderRunOutput(raw: unknown): void {
   if (!raw || typeof raw !== "object") return;
   const data = raw as {
@@ -1079,7 +1297,10 @@ function renderRunOutput(raw: unknown): void {
     totalBytes?: number;
     truncated?: boolean;
     remote?: boolean;
-    convergence?: { label: string };
+    state?: string;
+    convergence?: { label: string; step: number };
+    monitors?: Parameters<typeof monitorPlots>[0];
+    history?: { iteration: number; time: number; residual?: number; converged: boolean | null }[];
     resources?: { processCount: number; cpuSeconds: number; rssBytes: number };
     note?: string;
     error?: string;
@@ -1098,6 +1319,7 @@ function renderRunOutput(raw: unknown): void {
     offset: typeof data.offset === "number" ? data.offset : 0,
     text: nextText,
   };
+  renderLiveChart(data.history, data.state, data.convergence?.step, data.monitors);
   const metaParts: string[] = [];
   if (data.convergence?.label) metaParts.push(t("Convergence: {0}", { 0: data.convergence.label }));
   if (data.resources) {
@@ -1238,6 +1460,20 @@ api.onMessage((raw) => {
       } else review.textContent = JSON.stringify(value, null, 2);
       return;
     }
+    if (workflowAction === "study-map" && value && typeof value === "object") {
+      workflowAction = undefined;
+      // The map's own buttons are the ones the panel already has, so they keep their confirmations.
+      renderStudyMap(document.getElementById("run-review") as HTMLElement, value as StudyMapValue,
+        tool => document.getElementById(tool === "app__study_relink_source" ? "study-relink-source" : "study-plan-run")!.click());
+      return;
+    }
+    if ((workflowAction === "tutorial" || workflowAction === "difference" || workflowAction === "probe") && value && typeof value === "object") {
+      const text = workflowAction === "tutorial" ? tutorialText(value as TutorialValue) : workflowAction === "probe" ? probeText(value as ProbeValue) : differenceText(value as DifferenceValue);
+      if (workflowAction === "tutorial" && tutorialShown) tutorialShown.text = text;
+      workflowAction = undefined;
+      (document.getElementById("run-review") as HTMLElement).textContent = text;
+      return;
+    }
     if (workflowAction === "region-refs" && value && typeof value === "object") {
       workflowAction = undefined;
       const report = (value as { report?: { available?: boolean; unavailableReason?: string; regions?: { path: string; status: string; possibleRename?: string; references: { owner: string; label: string }[] }[]; newRegions?: string[] } }).report;
@@ -1287,7 +1523,7 @@ api.onMessage((raw) => {
       return;
     }
     if (workflowAction === "queue-preview" && value && typeof value === "object") {
-      const preview = value as { previewId?: string; summary?: string[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
+      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; variants?: { id: string; name: string; runtimeEstimate?: { available: boolean; seconds?: number } }[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
       workflowAction = undefined;
       if (preview.nothingToDo || preview.nothingToRebuild) {
         const study = selectedStudy, runId = selectedRunId;
@@ -1296,10 +1532,20 @@ api.onMessage((raw) => {
         if (preview.nothingToRebuild && study && runId) confirmAction(t("Re-evaluate quantities"), t("Replay the saved quantities of the previous run on the selected run's current result?"), () => workflowCall("run_quantity_reevaluate", { studyId: study.id, runId }));
         return;
       }
-      const summary = preview.summary?.join("\n") ?? JSON.stringify(value, null, 2);
-      if (preview.previewId) confirmAction(t("Persist paused plan"), t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), () => {
-        workflowCall("queue_enqueue", { previewId: preview.previewId });
-      });
+      let summary = preview.summary?.join("\n") ?? JSON.stringify(value, null, 2);
+      // Ask for the expectation before the first result exists.
+      const planned = selectedStudy && (workflowSnapshot?.project?.studies as Array<{ id: string; prediction?: unknown; runs?: Array<{ state: string }> }> | undefined)?.find(s => s.id === selectedStudy!.id);
+      if (planned && !planned.prediction && !planned.runs?.some(r => r.state === "succeeded")) summary += "\n" + t("What do you expect? Record it with Predict result before starting.");
+      const blocked = (preview.preflight?.blocking.length ?? 0) > 0;
+      // One tick box per sweep row; a row switched off is not created or queued.
+      const rows = (preview.variants?.length ?? 0) > 1 ? preview.variants! : [];
+      const rowBoxes = rows.map(row => ({ name: `row-${row.id}`, label: row.runtimeEstimate?.available ? t("Queue row: {0} (about {1} s)", { 0: row.name, 1: String(Math.round(row.runtimeEstimate.seconds!)) }) : t("Queue row: {0}", { 0: row.name }), checkbox: true, value: "1" }));
+      if (preview.previewId) confirmAction(blocked ? t("Run anyway") : t("Persist paused plan"), blocked
+        ? t("The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?", {0: summary})
+        : t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), picked => {
+        const skipStudyIds = rows.filter(row => !picked[`row-${row.id}`]).map(row => row.id);
+        workflowCall("queue_enqueue", { previewId: preview.previewId, ...(skipStudyIds.length ? { skipStudyIds } : {}) });
+      }, rowBoxes);
       (document.getElementById("run-review") as HTMLElement).textContent = t("Run plan preview:\n{0}", {0: summary});
       return;
     }
@@ -1317,10 +1563,22 @@ api.onMessage((raw) => {
       return;
     }
     const review = document.getElementById("run-review") as HTMLElement;
-    review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
+    const saved = value && typeof value === "object" ? (value as { prediction?: { low?: number; high?: number; unit?: string; writtenAfterResult?: boolean; status?: string; detail?: string } | null }).prediction : undefined;
+    if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
+    else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
+    // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;
   else if (message?.type === "workflowError") { workflowPending = false; form.fail(message.message); workflowError.textContent = message.message; workflowError.hidden = false; }
 });
 
 api.post({ type: "homeReady" });
+
+const shaftInput = setupShaftPanel();
+document.getElementById("shaft-attach")!.addEventListener("click", () => {
+  const study = selectedStudy, shaft = shaftInput();
+  if (study && shaft) workflowCall("study_shaft_set", { studyId: study.id, shaft });
+});
+setupUnitPanel();

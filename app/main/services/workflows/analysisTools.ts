@@ -83,6 +83,8 @@ import { streamedDesktopAcceptanceTool } from "./streamedDesktopAcceptance";
 import { updateChannelsTool } from "./updateChannels";
 import { containerGpuAcceptanceTool } from "./containerGpuAcceptance";
 import { tauriProbeTool } from "./tauriProbe";
+import { shaftCheckTool } from "./shaftCheck";
+import { unitConversionTool } from "./unitConversion";
 
 export function analysisTools(): AppTool[] {
   return [
@@ -105,5 +107,6 @@ export function analysisTools(): AppTool[] {
     mpiVerificationTool(), schedulerVerificationTool(), accessibilityAuditTool(), displayScalingAcceptanceTool(),
     remoteClientVerificationTool(), macosSigningTool(), streamedDesktopAcceptanceTool(), updateChannelsTool(),
     containerGpuAcceptanceTool(), tauriProbeTool(),
+    unitConversionTool(), shaftCheckTool(),
   ];
 }

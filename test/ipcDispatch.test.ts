@@ -74,6 +74,7 @@ function fakeHomeDeps(over: Partial<HomeMessageDeps<FakeItem>> = {}) {
     discardRecovery: async (i) => { events.push(`discard:${i.tag}`); },
     pushRecovery: async () => { events.push("pushRecovery"); },
     checkEnvironment: () => { events.push("env"); },
+    setUserPrediction: async (args) => { void args; return { prediction: null }; },
     callAppTool: async (tool) => {
       events.push(`tool:${tool}`);
       return { content: [{ type: "text", text: "{\"ok\":true}" }] };
@@ -197,6 +198,7 @@ describe("runHomeMessage", () => {
       setScreen: (s) => { events.push(`screen:${s}`); },
       toggleTerminal: () => { events.push("toggleTerminal"); },
       toggleJobs: () => { events.push("toggleJobs"); },
+      stopRuns: () => { events.push("stopRuns"); },
       toggleStudy: () => { events.push("toggleStudy"); },
       toggleProject: () => { events.push("toggleProject"); },
       markBellSeen: () => { events.push("bellSeen"); },

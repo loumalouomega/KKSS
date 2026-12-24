@@ -53,7 +53,8 @@
     "build:kkss-wasm": "node tools/build-kkss-wasm.mjs",
     "bench:wasm": "node tools/bench-wasm.mjs",
     "bench:vault-index": "node tools/bench-vault-index.mjs",
-    "perf": "node tools/perf/run.mjs"
+    "perf": "node tools/perf/run.mjs",
+    "mesh:track": "node tools/meshTracking/run.mjs"
   },
   "devDependencies": {
     "@anthropic-ai/claude-agent-sdk": "0.3.353",

@@ -75,6 +75,7 @@ export interface HomeMessageDeps<Item> {
   pushRecovery: () => Promise<void>;
   checkEnvironment: () => void;
   callAppTool: (tool: string, args: unknown) => Promise<{ isError?: boolean; content: Array<{ type: string; text?: string }> }>;
+  setUserPrediction: (args: Record<string, unknown>) => Promise<unknown>;
   sendWorkflowResult: (value: unknown) => void;
   sendWorkflowError: (message: string) => void;
   pushWorkflows: () => Promise<void>;
@@ -120,6 +121,13 @@ export function runHomeMessage<Item>(deps: HomeMessageDeps<Item>, hasMain: boole
     return;
   }
   if (msg.type === "checkEnvironment") { deps.checkEnvironment(); return; }
+  if (msg.type === "prediction") {
+    void deps.setUserPrediction({ studyId: msg.studyId, prediction: msg.prediction }).then((value) => {
+      deps.sendWorkflowResult(value);
+      void deps.pushWorkflows();
+    }).catch((error) => deps.sendWorkflowError(error instanceof Error ? error.message : String(error)));
+    return;
+  }
   if (msg.type === "workflow") {
     void deps.callAppTool(msg.tool, msg.args).then((result) => {
       if (result.isError) deps.sendWorkflowError(toolResultText(result.content));
@@ -200,6 +208,7 @@ export interface ShellMessageDeps {
   setScreen: (screen: string) => void;
   toggleTerminal: () => void;
   toggleJobs: () => void;
+  stopRuns: () => void;
   toggleStudy: () => void;
   toggleProject: () => void;
   markBellSeen: () => void;
@@ -260,6 +269,9 @@ export function runShellMessage(deps: ShellMessageDeps, fromShell: boolean, raw:
       break;
     case "toggleProject":
       if (fromShell) deps.toggleProject();
+      break;
+    case "stopRuns":
+      if (fromShell) deps.stopRuns();
       break;
     case "bellOpened": {
       if (!fromShell) break;

@@ -12,9 +12,10 @@ body {
 #home {
   display: grid;
   grid-template-columns: minmax(320px, 1fr) minmax(360px, 1fr);
-  grid-template-rows: auto auto auto;
+  /* The workflow row keeps its height when the column is taller than the window: the page scrolls. */
+  grid-template-rows: repeat(5, max-content);
   align-items: start;
-  align-content: center;
+  align-content: safe center;
   justify-items: center;
   height: 100%;
   gap: var(--ui-s-4) clamp(32px, 6vw, 112px);
@@ -122,8 +123,9 @@ body {
 #workflow { grid-row: 2; }
 #recents { grid-row: 3; }
 #recovery { grid-row: 4; max-height: 320px; overflow-y: auto; }
+#home-tools { grid-column: 2; grid-row: 5; display: flex; flex-direction: column; gap: var(--ui-s-3); width: min(100%, 640px); min-width: 0; }
 
-#workflow { max-height: min(68vh, 760px); overflow-y: auto; }
+#workflow { max-height: min(68vh, 760px); overflow-y: auto; overflow-x: hidden; }
 #recents { max-height: 220px; min-height: 0; }
 
 .home-section-head {
@@ -206,6 +208,12 @@ body {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* The plots are drawn 960 units wide and shrunk to the card, so their text is scaled back up. */
+#run-output-chart { min-width: 0; }
+#run-output-chart figure { margin: var(--ui-s-2) 0; }
+#run-output-chart figcaption { font-size: var(--ui-fs-sm); }
+#run-output-chart svg { display: block; height: auto; }
+#run-output-chart svg text { font-size: calc(var(--ui-fs-sm) * 2); }
 .run-output-log {
   margin: var(--ui-s-2) 0 0;
   padding: var(--ui-s-2);
@@ -225,7 +233,7 @@ body {
 @media (max-width: 820px) {
   #home {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-rows: repeat(6, max-content);
     align-content: start;
     justify-items: stretch;
     gap: var(--ui-s-4);
@@ -243,6 +251,7 @@ body {
   #workflow { grid-row: 3; max-height: none; }
   #recents { grid-row: 4; max-height: 260px; }
   #recovery { grid-row: 5; max-height: none; }
+  #home-tools { grid-column: 1; grid-row: 6; width: 100%; }
 }
 
 .recent-btn {
@@ -288,12 +297,14 @@ body {
 .workflow-form input, .workflow-form select, .workflow-form textarea { width: 100%; box-sizing: border-box; }
 .workflow-form textarea { height: auto; min-height: 100px; padding-top: var(--ui-s-2); resize: vertical; }
 .workflow-form-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-form-preview { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; color: var(--vscode-descriptionForeground); }
 .workflow-form .workflow-actions { margin-top: var(--ui-s-3); }
 #workflow-form-error { color: var(--vscode-errorForeground); white-space: pre-wrap; overflow-wrap: anywhere; }
 
 #workflow.workflow-editing > :not(#workflow-form):not(.home-section-head) { display: none; }
 .workflow-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workflow-form-wide { grid-column: 1 / -1; }
+.workflow-form-field.workflow-form-check { display: flex; flex-direction: row; justify-content: flex-start; gap: var(--ui-s-3); align-items: center; }
 .workflow-form-field > span { font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
 @media (max-width: 520px) { .workflow-form-grid { grid-template-columns: minmax(0, 1fr); } }
 
@@ -385,3 +396,32 @@ body {
   margin-right: var(--ui-s-2);
   border-top: 1px dashed currentColor;
 }
+
+/* Unit converter: layout only, controls come from kkss-ui.css. */
+#unit-converter summary { cursor: pointer; }
+#unit-converter .unit-row { display: flex; flex-wrap: wrap; gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#unit-converter .unit-row label { display: flex; flex-direction: column; flex: 1 1 110px; min-width: 0; }
+#unit-converter .unit-result { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#unit-converter output { font-family: var(--vscode-editor-font-family, monospace); overflow-wrap: anywhere; }
+
+/* Plain-text reports set one line per item. */
+#run-review {
+  white-space: pre-wrap;
+}
+
+#shaft-check summary { cursor: pointer; }
+#shaft-check .shaft-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--ui-space-3, 12px); margin-top: var(--ui-space-2, 8px); }
+#shaft-check label { display: flex; flex-direction: column; min-width: 0; }
+#shaft-check textarea { resize: vertical; }
+#shaft-check .shaft-note { opacity: 0.8; }
+#shaft-check output { display: block; margin-top: var(--ui-space-2, 8px); white-space: pre-wrap; }
+#shaft-check svg { width: 100%; max-width: 320px; }
+.shaft-axis { stroke: var(--vscode-foreground); }
+.shaft-moment { fill: none; stroke: var(--vscode-textLink-foreground); stroke-width: 2; }
+.shaft-label { fill: var(--vscode-foreground); font-size: var(--ui-fs-sm); }
+
+.map-node { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--ui-s-2); }
+.map-depth-1 { padding-left: var(--ui-s-4); }
+.map-depth-2 { padding-left: calc(var(--ui-s-4) * 2); }
+.map-depth-3 { padding-left: calc(var(--ui-s-4) * 3); }
+.sweep-row { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr) auto; gap: var(--ui-s-3); margin-bottom: var(--ui-s-2); align-items: center; }

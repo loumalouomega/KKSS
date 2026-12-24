@@ -77,12 +77,12 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 - **Next test.** On a host with `KratosMultiphysics.mpi`, `TrilinosApplication`, `MetisApplication` and `mpirun`/`mpiexec`/`srun`, run a worked tutorial at 2 and 4 ranks (`kratos.mpiRanks`) and compare against its threaded baseline in matching units.
 - **Done when** live 2- and 4-rank receipts record `effectiveRanks`, quantities agree with the threaded baseline within tolerance, a serial-only linear solver is refused before launch, a killed rank produces an `uncertain` receipt (never *succeeded*), and partition imbalance above 1.10 is surfaced clearly. Update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 
-#### Automated tutorial re-verification on submodule updates
+#### Re-verify the two long tutorials automatically
 
-**Ready in KKSS · S.** [Verification](./guide/verification.md) is generated from each tutorial’s `verification.json`, but re-running the solves after a CAD, Mesh or Kratos bump is still manual.
+**Needs a longer-running runner · S.** The weekly verification workflow re-solves and compares every published case except the fluid-structure benchmark and the wind tunnel, which take hours.
 
-- **Next test.** Run a single opt-in script or scheduled CI job that executes the worked tutorials against the pinned Kratos build, regenerates `verification.json` and the verification table, and fails if any asserted check exceeds its limit or drops silently.
-- **Done when** a deliberate tolerance violation or missing `verification.json` fails the run with the case and check name, while unchanged passing runs produce a clean diff. *Chat parity: none* (maintainer/CI check).
+- **Next test.** Run both on a machine allowed several hours and compare them with `tools/tutorials/reverify.mjs`.
+- **Done when** they run on a schedule and fail like the others. *Chat parity: none* (maintainer check).
 
 ### Work across CAD and Mesh {#viewer-work}
 
@@ -129,216 +129,47 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 ### Proposals at a glance
 
-**Start here.** These six give the most for the least work, and each can start now:
+**Start here.** This gives the most for the least work, and can start now:
 
-1. [Write down your prediction first](#write-down-your-prediction-first): one saved value and one comparison.
-2. [Pre-solve sanity checklist](#pre-solve-sanity-checklist-against-live-case-files): the checks exist, and only Home is missing.
-3. [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer): begins with two tests for linear cases.
-4. [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run): the first three checks only.
-5. [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
-6. [Stop the assistant when it repeats itself](#stop-the-assistant-when-it-repeats-itself): small, and it saves the user’s time and tokens.
+- [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Write down your prediction first](#write-down-your-prediction-first) | S | — |
-|  | [Pre-solve sanity checklist against live case files](#pre-solve-sanity-checklist-against-live-case-files) | S–M | — |
-|  | [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer) | M | — |
-|  | [Run the analysis checks on a finished run](#run-the-analysis-checks-on-a-finished-run) | L, first step M | — |
-|  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it) | M | Pre-solve checklist |
-|  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
-|  | [How likely is a limit to be exceeded](#how-likely-is-a-limit-to-be-exceeded) | S–M | — |
-|  | [One-click offline verification bundle export](#one-click-offline-verification-bundle-export) | M | — |
-|  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
-|  | [See what has been verified, and how far](#see-what-has-been-verified-and-how-far) | M | — |
-|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
-|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
-| **Set up a case** | [Explain a SubModelPart before applying a load](#explain-a-submodelpart-before-applying-a-load) | S–M | — |
-|  | [Unit converter](#unit-converter) | S | — |
-|  | [Quick stepped-shaft check](#quick-stepped-shaft-check) | M | — |
-|  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
+| **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
+|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh pull request #290, then “Compare an optimised shape at several thresholds” |
+|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh pull request #290 |
+| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-| **Run and compare** | [How long will this run take](#how-long-will-this-run-take) | S–M | — |
-|  | [Explain why two results differ](#explain-why-two-results-differ) | M | — |
-|  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
-|  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
-|  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
-|  | [Study map: what depends on what](#study-map-what-depends-on-what) | M | — |
-|  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
-|  | [Track how meshes change when an engine is updated](#track-how-meshes-change-when-an-engine-is-updated) | S–M | — |
-|  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
-|  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
-| **Learn from measurements** | [Where to put sensors](#where-to-put-sensors) | M | — |
-|  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
-|  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
-|  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
-| **Assistant** | [Stop the assistant when it repeats itself](#stop-the-assistant-when-it-repeats-itself) | S | — |
-|  | [Undo an assistant turn](#undo-an-assistant-turn) | M | — |
-|  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
-|  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
-| **Exchange and share** | [Find an example by physics, element, load or material](#find-an-example-by-physics-element-load-or-material) | S | — |
-|  | [Shareable packs of problemtypes, materials, sections and macros](#shareable-packs-of-problemtypes-materials-sections-and-macros) | M | — |
+|  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
+|  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
-|  | [See what a received project can run](#see-what-a-received-project-can-run) | S | — |
-| **Workspace and docs** | [Start in safe mode](#start-in-safe-mode) | S | — |
-|  | [Back up, restore and move settings](#back-up-restore-and-move-settings) | S–M | — |
-|  | [Save workspace layouts](#save-workspace-layouts) | S–M | — |
-|  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
-|  | [Tutorials that check each step](#tutorials-that-check-each-step) | M | — |
-|  | [Check downloadable examples on every documentation build](#check-downloadable-examples-on-every-documentation-build) | S | — |
-
-### Pre-solve sanity checklist against live case files
-
-Before launching Kratos, run a fast, deterministic pre-flight check directly against the study’s live `ProjectParameters.json`, `ProjectMaterials.json`, MDPA SubModelParts and handoff manifest. Separate blocking errors (missing material, empty or missing BC region, unrestrained floating body) from advisory warnings (suspected mm-vs-m unit mismatch, missing convergence monitor, coarse mesh) and link each finding to the offending region or setting. Effort: **S–M** for what remains.
-
-- **First test.** Open the [structural cantilever](./guide/tutorial-structural.md), remove the fixed-support SubModelPart or set Young’s modulus to `0`, and verify the checklist blocks launch with the exact region or key named. Restore the support, trigger an advisory warning only, and confirm an explicit **Run anyway** override works.
-- **Failure case.** If a case references an external or unreadable mesh, report the check as **incomplete** with the missing file named rather than marking the case ready.
-- **Assistant parity.** Shipped: the read-only `app__study_preflight` tool runs the missing-region, missing-material, floating-body, reversed-pressure-face and mixed-unit checks and reports unrunnable checks as incomplete. Remaining: show the findings in the Home checklist, block launch on blocking findings with an explicit **Run anyway** override, and add checks for missing convergence monitor, coarse mesh, non-MDPA meshes and a handoff-manifest comparison.
-
-### Live residual and probe-history chart during a solve
-
-Stream bounded, downsampled residual norms and saved monitor-probe points from an active solve’s monitor files into a lightweight live chart in the Jobs/Study view, so engineers can spot stagnation, oscillation or divergence early and click **Stop** without waiting for the run to finish. Effort: **M**.
-
-- **First test.** Run a transient or nonlinear tutorial (such as [fluid channel](./guide/tutorial-fluid.md) or [FSI coupling](./guide/tutorial-fsi.md)), verify live points arrive while solving, trigger cooperative **Stop**, and confirm the chart freezes with a stop marker and clears cleanly on the next run.
-- **Failure case.** A linear solve or a run without a convergence monitor must display **No live convergence stream** with the reason rather than a flat line at zero.
-- **Assistant parity.** Interface-only visualization over existing monitor files and run-status tools (no new assistant write tool required).
-
-### Interactive parametric study matrix (sweeps and design tables)
-
-**Plan sweep** and **Plan geometry sweep** already combine several parameters as a grid or paired lists. Setting sweeps can also use Latin Hypercube or Sobol samples with a seed. The 50-row limit, a disk estimate and comparison tables also ship. What is left is the interface: users still type the parameters as a JSON object.
-
-Replace the JSON box with a table. Users pick each parameter by name, see every row before any study is created, and switch single rows off. Add a run-time estimate once [How long will this run take](#how-long-will-this-run-take) exists. Effort: **M**.
-
-- **First test.** Configure a 2×3 thickness × load sweep on the cantilever case, disable one row, enqueue the remaining five, and confirm only five variant directories are created and comparison tables keep any failed row’s output as `null`.
-- **Failure case.** A row that is switched off is recorded as skipped by the user, not as failed or missing. The existing refusal above 50 rows also counts the rows before any are switched off.
-- **Assistant parity.** Back the UI with the existing `app__*` sweep-preview and enqueue tools so assistant-authored sweeps open in the same reviewable table.
-
+|  
 ### Unit-aware derived field calculator in Mesh mode
 
-Mesh already has a field calculator with a safe formula evaluator, and derives von Mises and principal stresses from a tensor. Some fields also know their physical units. What is left is to join these: check the units of a formula, and save the result as a quantity that a study can evaluate again on its next run, such as a safety margin against yield. Effort: **S–M**.
+A study can already check the units of a formula over its result fields, evaluate it, save it and evaluate it again on a later run (**Derived quantity with units…**, `app__result_formula`). What is left is the same check inside Mesh mode's own field calculator, so that a derived field written there carries its unit, plus a preview tool in the Mesh MCP server. Both are built in VSCode-MDPA-Preview#290; what is left is moving to a Mesh version that has them and classifying the new tool. Effort: **S**.
 
-- **First test.** On the [plate with a hole](./guide/tutorial-plate-hole.md), save a safety margin as yield stress divided by von Mises stress. Its smallest value must sit where the von Mises stress is largest. Solve again on another mesh, and the study evaluates the saved quantity without retyping it.
-- **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
-- **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
-
-### One-click offline verification bundle export
-
-Review reports already export as HTML and JSON, and project archives already carry the inputs with a SHA-256 checksum for each file. What is left is one package that joins the two, so that a colleague can open the report offline and check that it belongs to those exact inputs. Leave out private Studio notes, credentials and paths of this computer. Effort: **M**.
-
-- **First test.** Export a solved 3-mesh refinement study, unpack it under a different path on a clean profile, and confirm the report opens offline, every checksum matches and zero private notes or local absolute paths appear.
-- **Failure case.** If a referenced result file or companion is missing or modified since the review, refuse the export with the drifted file named rather than bundling inconsistent evidence.
-- **Assistant parity.** Expose preview and approval-gated export through the workflow export tools (`toolPolicy.ts` write classification with an explicit destination path).
-
-### Keep critical commands reachable on small screens
-
-Use the [FElupe Studio engine mount](https://github.com/adtzlr/felupe-studio/blob/main/docs/images/engine-mount.png) as a visual reference for the shell: keep the document name in a quiet chip, give the current stage a labelled underline, reserve the strongest filled accent for the next available action (such as **Run**), group secondary tools on a lower-contrast surface with thin dividers, and keep the shell responsible for stage and run state while leaving selection and playback to the active viewer. Effort: **M**.
-
-- **First test.** Capture the [obstacle-flow tutorial](./guide/tutorial-fluid.md) in CAD, mesh and results at 1280 and 800 CSS pixels across light, dark and both high-contrast themes with a long case name. Keep the run state and **Stop** always visible while secondary actions move into a keyboard-accessible overflow menu; switch tabs and verify focus returns to the same control.
-- **Failure case.** Any clipped label, overlapping control or unreachable **Stop** button at 800 CSS px fails the check.
-- **Assistant parity.** Interface-only layout work (no new assistant tool needed).
-
-### Save workspace layouts
-
-Save the open panels, pinned section, sidebar width and ribbon groups as a named layout, starting with **Prepare geometry** and **Review results**. Effort: **S–M**.
-
-- **First test.** Restore a wide-screen layout on a laptop viewport while keeping the last active section accessible; returning to the wide screen recovers the saved arrangement.
-- **Failure case.** Never save model edits, file paths or solver settings inside a layout; a corrupted or unknown layout file must fall back to the default layout with a notice.
-- **Assistant parity.** Interface-only shell preference (no new assistant tool needed).
-
-### Explain a SubModelPart before applying a load
-
-Show direct and inherited entity counts separately and let the user highlight the exact conditions or elements a proposed load or boundary condition would affect. Effort: **S–M**.
-
-- **First test.** Test a parent SubModelPart with elements in one child and conditions in another: the parent shows a mixed icon, counts shared IDs once and previews only eligible entities.
-- **Failure case.** Selecting a node-only SubModelPart for a face traction or pressure load must refuse with an explanation of why a face load cannot be applied.
-- **Assistant parity.** Expose the same direct/inherited entity summary through the read-only Mesh inspection tool so the assistant explains eligibility before proposing a load.
-
-### Compare runs with a common color scale
-
-Choose a field, component, time and units once for two runs, displaying both legends and the exact unit conversion applied. Effort: **M**.
-
-- **First test.** Compare equivalent stresses stored in `Pa` and `MPa`, then remove a time step from one run and verify an explicit time match is required before computing a field difference.
-- **Failure case.** A missing time step, incompatible unit or unmapped region must never be filled with zero; report it as unavailable instead.
-- **Assistant parity.** Share the display comparison state with the read-only viewer display command once available.
-
-### Check downloadable examples on every documentation build
-
-Use the example manifest to verify each case, its downloadable inputs and its upstream attribution on every docs build. Effort: **S**.
-
-- **First test.** In a test copy, remove one mesh file and require the build to fail naming the missing file and case, while keeping raw upstream READMEs unchanged.
-- **Failure case.** A missing attribution, broken download link or modified static README fails the docs check. This check covers publication integrity; solver verification remains a separate test.
-- **Assistant parity.** Build/CI integrity check only (no new assistant tool needed).
+- **First test.** In Mesh mode, derive `yield / VON_MISES_STRESS` with both units given and see the new field reported as dimensionless.
+- **Failure case.** Adding incompatible units (for example `Pa + m`) must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
+- **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server.
 
 ### Ideas for trusting a result {#trust-proposals}
 
-The seven proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program. Start with the prediction record, the checks without a known answer, and the first step of the analysis checks.
+The proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
 
-### Run the analysis checks on a finished run
+### Predict solve times well above the meshes already solved
 
-KKSS registers 82 analysis tools for the assistant, from reaction balances to error budgets. They work on numbers supplied in the call, and Home has no control for any of them. Fill them from a finished run instead, and give Home one **Check this run** button that lists what passed, what failed and what could not be checked. Effort: **L**; the first step is **M**.
+**Plan run** estimates solve time from comparable runs on the same computer. Tried on a real cantilever, a mesh 2.1 times larger than any solved before took 32 to 34 s against a range ending near 33 s, so the preview calls such estimates rough. Geometry sweeps, adaptive cycles and continued runs show no estimate. Effort: **S–M**, with a Kratos install.
 
-Start with three: applied load against reactions (`app__run_load_resultants`), heat in against heat out (`app__run_thermal_budget`) and the change between meshes (`app__run_refinement_study`). Conservation limits on saved quantities already work and stay as they are.
-
-- **First test.** Run **Check this run** on the [structural cantilever](./guide/tutorial-structural.md). The reactions balance the applied load, and the numbers equal those from the same tool called with typed inputs. Delete the reaction output and the check reads **could not be checked**, naming the missing field.
-- **Failure case.** An input that the run does not contain is never guessed or replaced by zero. Each value shown links to the run, field, region and time it came from.
-- **Assistant parity.** The tools accept a run ID as an alternative to typed numbers, so the assistant and the button use the same path.
-
-### Check a result without knowing the answer
-
-Most real parts have no textbook answer. Some changes still have a known effect: in a linear case, doubling every load doubles the displacement. Let the user pick such a test, solve the changed copy and compare the two results. Effort: **M**.
-
-Start with two tests: double all loads and prescribed movements, and turn the whole model by 90 degrees. Changing the unit system and mirroring the model can follow.
-
-- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) set to linear analysis, doubling the loads doubles displacement and reactions, and turning the model leaves the displacement size unchanged, both within the solver tolerance. Then leave one load pointing in its old direction after the turn: the test must fail and show the difference.
-- **Failure case.** A test that does not apply is refused with the reason. Doubling is refused for a non-linear case, and turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**: a wrong Young’s modulus passes every one of these tests.
-- **Assistant parity.** One preview tool returns the changed settings and the expected effect. The run itself goes through the existing queue approval.
-
-### Plant a mistake and see if the checks catch it
-
-A clean review means little if the checks would also have passed a broken case. Copy a good case, add one known mistake at a time and record which check, if any, noticed. Effort: **M**. The tutorial verifier already does this for its own limits by altering finished results; this does it for the pre-solve check and the review that users see.
-
-- **First test.** On copies of the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), remove the support, delete the material, make Young’s modulus 1,000 times too small, and make it 1.5 times too large. The pre-solve check must report the first two as blocking. The report lists what happened to the other two, including any that nothing caught.
-- **Failure case.** The user’s study is never edited. A mistake that leaves the case unchanged is reported as **not planted**, not as caught.
-- **Assistant parity.** Read-only report through the workflow tools. The same planted cases can test whether the assistant finds the mistake.
-
-### Write down your prediction first
-
-Ask “what do you expect?” before the first run. Save the value or range, its unit and a short reason with the study, then show it beside the result. Effort: **S**. Limits say what is allowed, and the lab notebook keeps an expected outcome as free text; neither compares a number written before the solve with the number that came out.
-
-- **First test.** For the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), predict a tip deflection of 0.015 to 0.020 mm, solve, and see the prediction, the result and the ratio in the review and its export. Then enter the same numbers in metres by mistake, and the review points out the factor of 1,000.
-- **Failure case.** A prediction entered or changed after the first result is marked **written after the result**. A prediction with no matching saved quantity reads **not assessed**.
-- **Assistant parity.** The assistant can record a prediction with approval, marked as the assistant’s own. It must not fill in the user’s.
-
-### Explain why two results differ
-
-**Compare variants** lists the settings that changed between two studies. It does not say which one moved the answer. Apply each change alone, solve, and show how much each contributes to the difference. Effort: **M**, on the existing queue.
-
-- **First test.** Compare the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), set to linear analysis, with a copy that has twice the load and twice the Young’s modulus. The deflection is the same in both. The breakdown must show +100% from the load alone, −50% from the stiffness alone, and −50% from the two acting together.
-- **Failure case.** The combined effect is always shown on its own line and never spread over the others. A step that cannot run alone stays empty with the reason. The number of solves is stated before anything starts and stays under the 50-row limit.
-- **Assistant parity.** Extend the sweep preview, so the assistant proposes the same runs that the user approves.
-
-### Shrink a failing case
-
-When a case fails, remove loads, parts, outputs and time steps one by one, keeping each removal only if the same failure remains. The result is a small case that shows the problem, ready for a bug report. Effort: **M–L**.
-
-- **First test.** Take a tutorial with several loads and outputs, and add one process that names a missing SubModelPart. The smallest case keeps that process and drops the unrelated loads and outputs, and still fails with the same message.
-- **Failure case.** A smaller case that fails differently does not count. A failure that does not repeat on a second run is reported as **unstable** and not reduced. The search has a run and time limit, works on copies, and shows every file before it is exported.
-- **Assistant parity.** The assistant can start the search with approval and read each step. `app__run_diagnose` already gives the recorded cause to compare, and the solver log gives the message.
-
-### How long will this run take
-
-A plan preview estimates disk use but not time. Estimate the run time from finished runs of the same kind on this computer, and show a range rather than a single figure. Effort: **S–M**. Runs already record their start, finish, threads and mesh size; the computer they ran on must be added.
-
-- **First test.** Solve the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on four mesh sizes and predict the finest from the other three. Show the estimate, the range and the real time together.
-- **Failure case.** With fewer than three comparable runs, say **not enough runs** instead of guessing. Runs from an imported project, a remote computer or another solver never count as comparable without a warning.
-- **Assistant parity.** Add the estimate to the existing plan preview, so both the user and the assistant see it before approval.
+- **First test.** Predict the finest of four mesh sizes on the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) from the other three, on two computers, and land inside the range.
+- **Failure case.** Very short solves are dominated by start-up time; if the range misses, say so instead of narrowing it.
+- **Assistant parity.** `app__queue_plan_preview` already returns `runtimeEstimate`.
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks, the example search and safe mode: they need no upstream work.
+The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
 
 ### Bring a FreeCAD project into a study
 
@@ -348,52 +179,18 @@ Open a `.FCStd` file in the New simulation wizard and start from the work alread
 - **Failure case.** List every constraint KKSS cannot translate, by name, and keep the case incomplete until each is replaced or dismissed. A file holding several analyses asks which one to use. FreeCAD’s feature history is never re-run, and the wizard says so.
 - **Assistant parity.** A read-only proposal tool returns the same list the wizard shows; applying it uses the existing confirmed wizard and problemtype tools.
 
-### Compare a run with an independent solver’s result
-
-Show how a Kratos run differs from a result another program produced for the same problem. Mesh mode already reads CalculiX `.frd` files and can sample one mesh’s field on another; this adds a guided comparison that records both sources and feeds the report. Effort: **M**.
-
-- **First test.** Compare a Kratos cantilever with a CalculiX `.frd` of the same beam on a different mesh: matching peak displacement, a difference field, and both file fingerprints in the report.
-- **Failure case.** Different units, load cases, field definitions or non-overlapping geometry are named before any number is shown. Agreement is reported as a difference, never as proof that either result is right.
-- **Assistant parity.** Reuse `mesh_compare`; the report step gains an optional reference result. KKSS reads the other program’s output only and never runs that solver.
-
 ### Benchmarks with published answers
 
 Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
 
-- **First test.** Build the radiation case first: one-dimensional conduction with radiation to ambient at one end, solved on three meshes that approach 927 K.
+- **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md), the [spinning disc](./guide/tutorial-rotating-disc.md), the [large-bend cantilever](./guide/tutorial-large-bend.md) and the [clamped square plate](./guide/tutorial-clamped-plate.md) are published. The spinning disc is also solved with **Cyclic symmetry**, and a [pressurised thick pipe](./guide/tutorial-pressurised-pipe.md) is published.
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
 - **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
-- **More candidates.** A pressurised pipe in 2D (2.764 MPa), an axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The bar waits for Mesh’s “Remote force and moment on a face”.
+- **More candidates.** An axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The bar waits for Mesh’s “Remote force and moment on a face”.
 - **From ElmerStudio’s documentation.**
   - A pinned steel beam, 1 m long and 20 mm deep: first frequency 45.8 Hz, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression. It waits for Mesh’s “Frequencies of a part under load”.
-  - A cantilever bent far by a tip load of PL²/EI = 2: the tip moves 0.4935 L sideways and 0.1606 L back. First compare it with the upstream `beam_nonlinear_cantilever` case that KKSS already offers.
-  - A clamped square plate under uniform pressure: 0.001265 qa⁴/D at the centre.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
-
-### Find an example by physics, element, load or material
-
-The tutorial picker searches by title and physics family. Let engineers ask for “transient, shell, pressure load” instead. FreeCAD attaches this kind of description to every one of its analysis examples. Effort: **S**.
-
-- **First test.** Generate the tags from each tutorial’s case files, filter for shell elements with a pressure load, and get only cases that contain both.
-- **Failure case.** If nothing matches, say so and name the filter that removed the last match. A tag that disagrees with the case files fails the documentation tests.
-- **Assistant parity.** The existing tutorial-listing tool gains the same filters.
-
-### Shareable packs of problemtypes, materials, sections and macros
-
-Hub shares whole projects, but a team’s reusable pieces travel as loose files. Define a pack: one archive with a manifest giving its name, version, licence, minimum KKSS version, contents and dependencies. FreeCAD’s `package.xml` addon format is a good model for the fields. Effort: **M**.
-
-- **First test.** Export a material library and a problemtype as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open with their recorded values.
-- **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
-- **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
-
-### Quick stepped-shaft check
-
-Before meshing a shaft, sketch its segments, supports, forces and torques, and see shear, moment and torque diagrams with the stress at each step. FreeCAD’s shaft wizard does this with beam theory. Extend `sanityEstimate.ts`, which already covers cantilevers, slabs and pipe flow. Effort: **M**.
-
-- **First test.** A simply supported shaft with one central force gives a maximum moment of FL/4 and matching bending stress; adding torque gives the hand-calculated combined stress.
-- **Failure case.** Unstable supports, a zero-length segment or a load beyond the shaft’s end are refused. Steps show the nominal stress and warn that no stress-concentration factor is included.
-- **Assistant parity.** Today’s estimates appear only in a finished run’s review, so a check before meshing needs one new read-only tool; the review then shows the same numbers beside the solved ones. The result is advice, never a pass.
 
 ### Licence and author summary in reports and exported projects
 
@@ -411,89 +208,25 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
 
-### Start in safe mode
-
-When a setting, a saved layout or a tool server stops KKSS from starting properly, offer one clean start: default settings, no restored tabs, no extra tool servers. FreeCAD does this by running in a temporary profile (`App/SafeMode.cpp`). KKSS already limits repeated crashes of a single view, but not of the whole app. Effort: **S**.
-
-- **First test.** Save a setting that breaks startup, launch with `--safe-mode`, open a mesh, and confirm the normal settings file is byte-identical afterwards. Then do the same from the offer shown after two failed starts.
-- **Failure case.** Safe mode is shown clearly in the window for as long as it lasts. Administrator-managed settings still apply. Changes made there are not kept, and KKSS says so before the user makes them.
-- **Assistant parity.** None: the assistant’s own servers are among the things switched off.
-
-### Back up, restore and move settings
-
-Keep dated copies of the settings, restore one, or carry them to another computer. FreeCAD keeps a week of backups and lets the user go back to one (`Gui/PreferencePackManager.cpp`). KKSS stores everything in one `state.json`, including encrypted credentials, and has no export. Effort: **S–M**.
-
-- **First test.** Export settings, reset to defaults, import, and get the same theme, shortcuts and Kratos paths. Restore yesterday’s copy and see a list of what will change first.
-- **Failure case.** API keys, tokens and cloud accounts are never exported, and the file lists what was left out. Paths that do not exist on the new computer are flagged rather than applied. A file from a newer KKSS is refused.
-- **Assistant parity.** None: settings stay under the user’s control. The existing `app__run_workspace_profile_check` covers project workspaces, not personal settings.
-
-### Unit converter
-
-A small tool that converts between engineering units and copies the result in the unit the case expects. FreeCAD has one in its Tools menu. Reuse the unit table in `workflows/quantityInterest.ts` instead of adding a second one; it deliberately leaves out temperature, which needs its own rule. Effort: **S**.
-
-- **First test.** 1 MPa shows as 1 N/mm², 10⁶ Pa and 145.04 psi; 7.85 g/cm³ shows as 7,850 kg/m³.
-- **Failure case.** Units of different kinds are refused. Temperature separates a reading from a difference, because 20 °C is 293.15 K but a 20 °C rise is 20 K.
-- **Assistant parity.** A read-only conversion tool, so the assistant uses the same table instead of calculating in its head.
-
-### Tutorials that check each step
-
-Follow a tutorial beside your own work, with each step ticked when it is really done. FreeCAD’s building tutorial was designed this way, but its automatic checks are switched off in the revision reviewed, so only the idea transfers. KKSS already knows whether a study has geometry, a mesh, a case, a run and a review (`workflows/checklist.ts`). Effort: **M**.
-
-- **First test.** The structural cantilever: a step ticks when the named Part, mesh or completed run exists, however the user got there. Closing and reopening KKSS keeps the place.
-- **Failure case.** A step that cannot be checked says **Check this yourself** and never ticks on its own. A wrong value, such as a load on the wrong face, is named instead of just staying unticked. The tutorial never edits the project.
-- **Assistant parity.** The assistant can read the current step and what is missing through one read-only tool.
-
-### Study map: what depends on what
-
-Show geometry, mesh, case, runs, reports and derived studies as a graph, and mark what is out of date after a change. FreeCAD draws its document as a dependency graph (`App/Graphviz.cpp`). KKSS already tracks these states but shows them as separate lists. Effort: **M**.
-
-- **First test.** Edit the geometry of a finished study: mesh, case, run and report are marked out of date, each with its reason, while a copied study is not. Selecting a mark opens the existing action that fixes it.
-- **Failure case.** A link KKSS cannot verify, such as a moved file, shows as unknown and not as up to date. Large projects open on the selected study, not on everything.
-- **Assistant parity.** A read-only tool returns the same graph as data; the study tools keep owning every change.
-
 ### Ideas from the SALOME review {#salome-proposals}
 
-The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work. From the second pass, start with the chance of exceeding a limit and stopping a repeating assistant.
-
-### Where to put sensors
-
-Suggest the few measurement points that say the most about a structure or a flow, from runs that already exist. Test engineers choose these by experience today. SALOME’s ADAO picks them one at a time, each where the fields it has seen are still worst described (`MeasurementsOptimalPositioningTask`), and lets the user rule out places a sensor cannot go. Effort: **M**.
-
-- **First test.** Take a finished sweep of a plate whose results combine two known shapes. Two sensors are enough, and the reported remaining error is zero to rounding.
-- **Failure case.** Too few runs, or runs on different meshes, are refused with the reason. The answer covers only the conditions in those runs, and the report lists them.
-- **Assistant parity.** A read-only tool takes the runs, the field, the number of sensors and the excluded regions, and returns node IDs, positions and the error after each sensor.
-
-### Rebuild a full field from a few sensors
-
-Estimate the whole temperature or displacement field from the readings of a few sensors, using earlier runs as the pattern. This follows ADAO’s `InterpolationByReducedModelTask`. The ROM case types already build a similar basis from sampled runs, so reuse it where one exists. Effort: **M**, after [Where to put sensors](#where-to-put-sensors).
-
-- **First test.** Leave one run out of a sweep, read its values at the chosen sensors only, rebuild the field and compare it with the real one.
-- **Failure case.** A reading outside the range of the earlier runs is flagged, and the field is labelled an estimate wherever it is shown. Fewer sensors than patterns is refused.
-- **Assistant parity.** One tool that previews the error at the sensors, then writes a new field file. It never replaces a solver result.
-
-### Calibrate case parameters against measurements
-
-Find the material or boundary values that make the simulation match a test. `app__run_calibration_validation` fits a straight-line model to numbers the user supplies, and **Goal seek** moves one value towards one target. This adds the missing loop: several bounded values, a measured curve, and a real Kratos run for each guess. ADAO’s `ParameterCalibrationTask` shows the range of methods. Effort: **L**, on the existing queue, goal seek and sensor alignment.
-
-- **First test.** Generate a cantilever deflection with a known stiffness, start from a value 30% off, and recover it within 1% in at most ten runs.
-- **Failure case.** Values that cannot be told apart, such as stiffness and thickness from a single deflection, are reported as such and not given as one confident answer. A failed run stops the loop, and the best result so far is kept.
-- **Assistant parity.** The assistant proposes values, bounds and a run limit. The user approves the plan once, as for a sweep, and part of the measurements is always held back to check the result.
+The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with scoring the assistant’s models: it needs no upstream work.
 
 ### Score the assistant’s CAD models
 
-Measure how well the assistant builds geometry, so that a change of prompt, tool or model can be judged. salome-agent scores itself on [CADSmith](https://github.com/jabarkle/CADSmith), a public set of 95 written part descriptions with reference shapes, using exact volume and the largest distance between surfaces (a match is 0.2 mm or less). Effort: **M**.
+Measure how well the assistant builds geometry, so that a change of prompt, tool or model can be judged. salome-agent scores itself on [CADSmith](https://github.com/jabarkle/CADSmith), a public set of 95 written part descriptions with reference shapes. The scorer exists (`tools/scoreCad.mjs`): it compares candidate STEP files with reference ones by volume and largest surface distance, counts a missing model as a miss and sets listed ambiguous references aside. What is left is producing the candidates by running the assistant. Effort: **S–M**, with an API key.
 
-- **First test.** Run ten descriptions through the headless assistant and score them with CAD’s existing volume and deviation tools. A reference shape scored against itself is a perfect match, and one scaled by 1% is not.
-- **Failure case.** salome-agent’s notes list references that are wrong or ambiguous; keep those apart from real misses. An unfinished model counts as a miss. Check the dataset’s licence before copying any of it into this repository.
+- **First test.** Run ten descriptions through the assistant and score them.
+- **Failure case.** Check the dataset’s licence before copying any of it into this repository.
 - **Assistant parity.** None: this is a maintainer script. Results record the provider, model and tool versions, and running it costs the user’s own tokens, so it stays opt-in.
 
-### Turn a drawing into a checked specification first
+### Check the drawing read-back with real models
 
-When a message includes a drawing or photo, have the assistant write down what it read before it builds anything: shapes, dimensions, units and open questions. salome-agent works this way, marks every estimated number with `~`, and lets numbers in the text win over numbers read from the picture. Chat already accepts images and PDFs, so this adds the step between reading and building. Effort: **M**.
+A message with a picture or document now asks the assistant to write down what it read, with estimates marked, and to wait before building. Whether models follow this has not been tried. Effort: **S**, with an API key.
 
-- **First test.** A dimensioned bracket drawing with one missing dimension: the specification lists every given value, marks the missing one as an estimate, and nothing is built until the user accepts or corrects it.
-- **Failure case.** If the image and the text disagree, show both values. If the drawing cannot be read, ask, and do not invent a part. A provider without image support says so before the step starts.
-- **Assistant parity.** This is an assistant feature. The accepted specification is saved with the study, so later edits and reviews can refer to it.
+- **First test.** Send a hand sketch with one dimension left out and see it listed as an open question, with no geometry created.
+- **Failure case.** If the assistant builds first, record the model and tighten the wording or block writes until the read-back is confirmed.
+- **Assistant parity.** This is assistant behaviour.
 
 ### Bring a SALOME study into KKSS
 
@@ -519,98 +252,17 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
 
-### Track how meshes change when an engine is updated
-
-Record element counts, worst quality and meshing time for a fixed set of models, and show what moved after a Gmsh, MMG or meshio++ update. SMESH’s `Verima` keeps such a database across versions. The [tutorial re-verification](#automated-tutorial-re-verification-on-submodule-updates) item covers solved results; this catches a change in the mesh before any solve. Effort: **S–M**.
-
-- **First test.** Two runs with the same engines give an empty report. Changing one size setting on purpose names the model and the numbers that moved.
-- **Failure case.** Timings from different machines are never compared. A model that no longer meshes is a failure, not a missing row.
-- **Assistant parity.** None: this is a maintainer and CI check.
-
-### How likely is a limit to be exceeded
-
-Answer “how often would this part go over its limit?” when loads, sizes or materials vary. The uncertainty tool already draws the samples and reports the mean, spread and sensitivities, and the design-limit tool checks single histories. Neither gives percentiles or the chance of crossing a limit. SALOME links to OpenTURNS for this kind of question, and ADAO estimates quantiles directly. Effort: **S–M**, as an addition to `app__run_uncertainty_sensitivity`.
-
-- **First test.** For an output that follows a normal distribution, a limit two standard deviations above the mean is exceeded in 2.3% of cases, and the reported interval contains that value.
-- **Failure case.** Fifty runs with no exceedance do not mean zero risk: the report says “below about 6%, at 95% confidence”. When the limit is too rare for the number of runs, it says how many more are needed. Failed runs are listed separately, because they may be the critical ones.
-- **Assistant parity.** The existing tool gains optional limits and percentiles per output. The study report shows the same numbers.
-
-### Check that a case is ready for a long study
-
-Spend three or four runs to find out whether fifty are worth starting. ADAO tests a model before using it: repeat it to see if the answer is stable, then change an input a little and see if the answer follows smoothly. A sweep, goal seek or calibration gives poor advice when small changes drown in solver tolerance or a changed mesh. Effort: **S–M**, on the existing queue.
-
-- **First test.** An elastic cantilever repeats its deflection exactly, and doubling a small load change doubles the response. The same case with a very loose solver tolerance is flagged.
-- **Failure case.** A real jump, such as contact closing or buckling, is reported as a jump at that value and not as noise. If the mesh changes with the input, the report separates that effect or says it cannot.
-- **Assistant parity.** The assistant can propose the check before a sweep and read the result. The extra runs follow the usual queue approval, with their cost shown first.
-
-### Correct a transient run with measurements
-
-Keep a simulation close to a real structure or process while it runs: stop at each measurement, correct the temperature or displacement field, and continue from there. ADAO’s ensemble Kalman filter does this with a group of runs and needs no changes inside the solver. Restart files, warm starts and sensor alignment already exist here. Effort: **L**, and a research question first. It comes after [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).
-
-- **First test.** A heated bar starts from a wrong temperature. Ten runs, corrected with synthetic readings from two sensors, end closer to the true field than ten uncorrected runs, including at places with no sensor.
-- **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
-- **Assistant parity.** The assistant prepares the plan and reads the correction at each step. The corrected fields are labelled as estimates and never replace the plain simulation.
-
-### Undo an assistant turn
-
-Take back everything the assistant changed in its last message with one action, even when it touched the geometry, the mesh settings and the case. Each viewer has its own undo and study snapshots exist, but neither follows a chat turn. salome-agent keeps a record of what each turn built, so `/undo` removes that work and rebuilds what depended on it. Effort: **M**.
-
-- **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly, and **Redo** brings the changes back.
-- **Failure case.** If a file was edited afterwards, by the user or by another program, it is not overwritten: the difference is shown and the user decides file by file. Solver runs, published files and sent messages cannot be taken back, so they are listed as still done.
-- **Assistant parity.** The user presses the button. The assistant can list what a turn changed, but it cannot undo without approval.
-
-### Stop the assistant when it repeats itself
-
-End a stuck turn early and say why, so that it does not use up time and paid tokens. Today a turn with an API provider or Claude Code stops after 25 rounds, whatever happened in them. salome-agent watches the text as it arrives: when 70% of the last 600 words were already said, it stops the call and asks again with one short note about the repeated point. Effort: **S**.
-
-- **First test.** A scripted provider that sends the same tool call and gets the same result three times is stopped at the third. One that reads three different files with the same tool is not.
-- **Failure case.** Waiting for a running job repeats a call on purpose, so status checks do not count. Long tables and code repeat words naturally; tune the limit on real transcripts before switching it on.
-- **Assistant parity.** This changes how the assistant runs, not its tools. The chat shows what was repeated and offers **Continue anyway**.
-
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
 These ideas come from what changed in the three programs since they were [first reviewed](#solver-apps-review). As before, only ideas and reference values are used; no code is copied. Related CAD and mesh ideas are in the CAD-Preview and Mesh roadmaps.
 
-### See what has been verified, and how far
-
-Show, for each type of simulation, whether its results have been checked against a known answer, checked in part, or not checked. The evidence exists in the [verification table](./guide/verification.md), but that table is ordered by case, so nobody can see which problemtypes have no check at all. ElmerStudio keeps such a list, and its build fails when a cited test is missing, skipped or checks nothing. Effort: **M**.
-
-- **First test.** Generate the table from the tutorials’ `verification.json` files. Delete the record for the heated slab: the documentation build fails and names the claim that lost its evidence.
-- **Failure case.** A case that only ran to the end counts as **not checked**. Each “verified” entry names the range it covers, such as linear, static and 3D, so that nobody applies it to a non-linear case.
-- **Assistant parity.** A read-only tool returns the status, so the assistant can say “this type has not been checked” before it proposes a case.
-- **Second step.** For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. The second half shares its cases with [Plant a mistake](#plant-a-mistake-and-see-if-the-checks-catch-it).
-
 ### Check an optimised shape before using it
 
-Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. It waits for Mesh’s “Compare an optimised shape at several thresholds”.
+Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. The densities it needs are saved by VSCode-MDPA-Preview#290; it still waits for that to reach KKSS and for Mesh’s “Compare an optimised shape at several thresholds”.
 
 - **First test.** Optimise a cantilever to half its volume, cut at 50% and solve the result. The study reports the volume kept, the change in tip movement and the peak stress, side by side with the solid part.
 - **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
 - **Assistant parity.** The assistant can prepare the study and read the comparison. Creating it goes through the usual approval.
-
-### Raise the load in steps when a solve fails
-
-A static case with large movement often fails because the whole load arrives at once. Today a proposed retry halves the time step, allows more iterations and switches on line search. With a constant load, a smaller time step still applies everything in the first step. Offer a retry that raises the load from zero, and say how far the previous run got. Effort: **S–M**. It waits for Mesh’s “Apply a load in steps”.
-
-- **First test.** Bend a thin cantilever far enough that one step fails. The proposed retry adds load steps, converges, and matches the 0.4935 L tip movement from [Benchmarks with published answers](#benchmarks-with-published-answers).
-- **Failure case.** If the run stops at 60% of the load, the result is labelled “60% of the load” everywhere and is never compared with a full-load run. That can be a real collapse or buckling, so the message says so instead of only suggesting smaller steps.
-- **Assistant parity.** The existing derived-retry preview gains the new change. No new tool.
-
-### Start a transient run from a steady result
-
-Solve the steady state first, then continue in time from it, so that no computing time goes into the start-up phase. Mesh can already take starting values from another result, but the user has to connect the files by hand. SimWB does the hand-over in one step for rotating flow. Effort: **S–M**.
-
-- **First test.** Take the heated slab at steady state and start a transient run with nothing changed: the temperature must stay the same. Then switch the heat off and compare the cooling with the known solution.
-- **Failure case.** If a field that the transient run needs is missing from the steady result, or the steady run did not converge, the study says which and does not start. Different meshes are allowed, but the study shows that the values were interpolated.
-- **Assistant parity.** An option on the existing study tools creates the linked study. The run record names the steady result it started from, and becomes stale when that result changes.
-
-### See what a received project can run
-
-Before opening a project from someone else, list everything in it that can run code. Today the guide asks the user to [review the extracted scripts](./guide/project-hub.md) by hand. The queue writes its own `MainKratos.py`, so a queued study does not run the one that came with the project. A script started from the Terminal or Studio does run, and project problemtypes load, in a sandbox, when the folder is opened. Effort: **S**.
-
-- **First test.** A shared folder with a changed `MainKratos.py`, one project problemtype and one assistant hook lists all three, each with what starts it. An archive with only meshes and settings says that nothing in it runs.
-- **Failure case.** The list says what was found, not that the project is safe. A script that loads another file indirectly is marked as such, because the list cannot follow it.
-- **Assistant parity.** The assistant can read the list. It still cannot trust a folder; that stays with the user.
 
 ## Simulation priorities
 
@@ -670,14 +322,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
-- **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
-- **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
-- **[Pre-solve checklist](#pre-solve-sanity-checklist-against-live-case-files) + [checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Plant a mistake and see if the checks catch it](#plant-a-mistake-and-see-if-the-checks-catch-it).** The first version can score the pre-solve check alone; scoring the checks on results needs both.
-- **[How long will this run take](#how-long-will-this-run-take) → [study matrix](#interactive-parametric-study-matrix-sweeps-and-design-tables) run-time estimate.** The table itself can ship first.
-- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [Check a result without knowing the answer](#check-a-result-without-knowing-the-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
-- **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → Mesh “Compare an optimised shape at several thresholds” → [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it).** The last two can start without the first two, but a shape that lost its bolt holes is rarely useful.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
@@ -750,7 +395,7 @@ Source review of [FreeCAD](https://github.com/FreeCAD/FreeCAD) at `85822bc` and 
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, example search, shareable packs, stepped-shaft check, licence summary, IFC building frames |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, shareable packs, stepped-shaft check, licence summary, IFC building frames |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | FreeCAD documents and FEM set-ups, ISO 286 fits, balloons and parts lists, broken views, weld and surface-finish symbols, missing-constraint check, steel sections, variable import, path patterns, FreeCAD parts library, author and licence per Part, history-derived references, IFC, blend curves |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Linear buckling, bearing/gear/belt loads, rotated supports, load direction from geometry, switching conditions off, FreeCAD material cards, reinforcement demand, stress triaxiality, electrostatics |
 
@@ -758,7 +403,7 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Safe mode, settings backup, unit converter, step-checked tutorials, study map |
+| Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Settings backup, step-checked tutorials, study map |
 | CAD-Preview roadmap | Two-sided and tapered extrusion, multi-edge sweeps, model edges in sketches, patterns at points, joints with three or more members, dimension chains, stepped sections, section hatching, exploded sheet views, PDF sheets |
 | Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts, resistive heating |
 
@@ -782,7 +427,7 @@ A second pass on the same day read the parts the first one skimmed: the full ope
 
 | Where the second-pass findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Chance of exceeding a limit, readiness check before a long study, correcting a transient run, undoing an assistant turn, stopping a repeating assistant |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Readiness check before a long study, correcting a transient run, undoing an assistant turn |
 | CAD-Preview roadmap | Swept stacks of solids, chart of feature sizes, matching an existing mesh, fitted block models |
 | Mesh roadmap | Round surfaces when refining, mid-side nodes on the real surface, line-over-time map, sewing open borders |
 
@@ -800,7 +445,7 @@ The main finding is that KKSS has many checks but few ways to use them on a real
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas for trusting a result](#trust-proposals) | Checks on a finished run, checks without a known answer, planted mistakes, recorded predictions, explaining a difference, shrinking a failing case, run-time estimate |
+| Here, under [Ideas for trusting a result](#trust-proposals) | Checks on a finished run, checks without a known answer, planted mistakes, explaining a difference, shrinking a failing case, run-time estimate |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Design rules saved with the model, how far a variable can go, a fillet or chamfer size that works |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | How a loose part can move, a ranked list of hot spots, load sliders, lines along the principal stress |
 
@@ -814,7 +459,7 @@ This was source and documentation reading, plus keyword searches of the three ap
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the second review](#solver-apps-proposals) | What has been verified, checking an optimised shape, load steps after a failure, transient from steady, what a received project can run; four more cases for the published benchmarks |
+| Here, under [Ideas from the second review](#solver-apps-proposals) | What has been verified, checking an optimised shape, load steps after a failure, transient from steady, four more cases for the published benchmarks |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Load areas on a face, structured quads on stepped and ring faces, mirror-symmetric meshes, refinement within an element limit, wall layers that fit, whether parts come apart, keep and keep-empty regions, quads that follow the shape, matching edge divisions |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Frequencies under load, load steps, keep or empty regions, comparing optimised shapes, supports that only push, energy balance, flow mesh scorecard |
 

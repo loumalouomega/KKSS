@@ -15,7 +15,8 @@ function measure() {
   const label = (el) => `${el.tagName.toLowerCase()}${el.id ? '#' + el.id : ''}${el.className && typeof el.className === 'string' ? '.' + el.className.trim().split(/\s+/).join('.') : ''}`;
   const visible = (el) => {
     const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
-    return r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]');
+    // checkVisibility also covers the unrendered body of a closed <details>, which still has a box.
+    return el.checkVisibility() && r.width > 0 && r.height > 0 && cs.visibility !== 'hidden' && cs.display !== 'none' && !el.closest('[hidden]');
   };
   // A control is clipped when it leaves the viewport horizontally and no scrollable ancestor can bring it back.
   const scrollable = (el) => {

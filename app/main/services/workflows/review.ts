@@ -1,4 +1,7 @@
+import { loadShare, loadShareNote } from './loadRamp';
+import { parseMdpaGeometry, shapeFindings } from './preflight';
 import { createHash } from 'node:crypto';
+import { describeReference } from './referenceCompare';
 import { createReadStream } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 import { wasmEnvelope } from './kkssCore';
@@ -10,6 +13,9 @@ import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
 import { materialDivergenceFindings } from './simulationIntent';
 import { deriveModelAssumptions } from './assumptions';
+import { reviewPrediction, type PredictionReview } from './prediction';
+import { compareShaft, type ShaftComparison } from './shaftCheck';
+import { uncertaintyLines } from './studyUncertainty';
 import { computeVerdicts, type Verdict } from './verdicts';
 import { figuresHtml, type RenderedFigure } from './reportFigures';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
@@ -179,6 +185,8 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     findings.push({ severity: 'unavailable', message: `Solver convergence monitor is truncated, unsupported or empty (${monitor.invalid} invalid record(s)).`, target: 'results' });
   } else {
     if (verdict.state === 'unavailable') findings.push({ severity: 'unavailable', message: 'The monitor does not establish numerical convergence of every step; linear solves, unpublished criteria and incomplete runs remain unavailable.', target: 'results' });
+    const share = loadShare(run.settings, convergence.samples);
+    if (share !== undefined) findings.push({ severity: 'warning', message: loadShareNote(share), target: 'results' });
     if (verdict.state === 'diverged') findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
@@ -186,6 +194,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     severity: 'unavailable',
     message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
   });
+  for (const comparison of run.references ?? []) findings.push({ severity: 'unavailable', message: describeReference(comparison), target: 'results' });
   if (run.adaptedFrom) findings.push({
     severity: 'unavailable',
     message: `This run's mesh was adapted from run ${run.adaptedFrom.runId.slice(0, 8)} (${run.adaptedFrom.mode} on "${run.adaptedFrom.variable}", size [${run.adaptedFrom.hMin}, ${run.adaptedFrom.hMax}]${run.adaptedFrom.elementCounts ? `, ${run.adaptedFrom.elementCounts.before} → ${run.adaptedFrom.elementCounts.after} elements` : ''}); the predecessor's result is its source, not this run's result.`, target: 'mesh',
@@ -224,6 +233,12 @@ export interface Review {
    *  this run's saved quantities (workflows/verdicts.ts). Absent when the
    *  study carries no limits. */
   verdicts?: Verdict[];
+  /** The study's written prediction beside this run's matching saved quantity. */
+  prediction?: PredictionReview;
+  /** Beam theory beside the solved run, only for a study whose shaft was described. */
+  shaft?: ShaftComparison;
+  /** Chance of exceeding each limit, from the study's recorded uncertainty study. */
+  uncertainty?: string[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
@@ -235,8 +250,16 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   // density that no longer matches the pick) is a finding, never silently
   // resolved — the run was solved with the case material.
   evidence.findings.push(...materialDivergenceFindings(study.intent, run.settings));
+  // A geometry sweep row has its own mesh, which no plan preview has seen.
+  if (study.geometry && meshText) evidence.findings.push(...shapeFindings(parseMdpaGeometry(meshText), false).findings.map(f => ({ severity: 'warning' as const, message: f.message, target: 'mesh' as const })));
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
   const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : undefined;
+  // Written after an earlier result counts as hindsight even if it was not flagged when saved.
+  const firstResult = Math.min(...(study.runs ?? []).flatMap(r => r.state === 'succeeded' && r.finishedAt !== undefined ? [r.finishedAt] : []), Infinity);
+  const prediction = study.prediction
+    ? reviewPrediction({ ...study.prediction, writtenAfterResult: study.prediction.writtenAfterResult || study.prediction.writtenAt > firstResult }, evidence.quantities)
+    : undefined;
+  const chances = uncertaintyLines(study);
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
@@ -249,6 +272,9 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     ...(sanity.estimates.length > 0 ? { sanityEstimates: sanity.estimates } : {}),
     ...(assumptions.length > 0 ? { assumptions } : {}),
     ...(verdicts ? { verdicts } : {}),
+    ...(prediction ? { prediction } : {}),
+    ...(study.shaft ? { shaft: compareShaft(study.shaft, evidence.quantities) } : {}),
+    ...(chances?.length ? { uncertainty: chances } : {}),
   };
 }
 export function escapeHtml(value: string): string {
@@ -258,6 +284,9 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples, wasmEnvelope);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
+    + (review.shaft ? table('Beam theory', ['Comparison'], [[review.shaft.detail]]) : '')
+    + (review.uncertainty ? table('Chance of exceeding a limit', ['Result'], review.uncertainty.map(line => [line])) : '')
+    + (review.prediction ? table('Your prediction', ['Written by', 'Reason', 'Status', 'Comparison'], [[`${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}`, review.prediction.reason, review.prediction.status, review.prediction.detail]]) : '')
     + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])
@@ -315,6 +344,11 @@ export function summarizeRunReview(review: Review): string {
     for (const v of review.verdicts) {
       lines.push(`- ${v.label}: ${v.status} — ${v.detail} [verdicts]`);
     }
+  }
+  if (review.shaft) lines.push(`Beam theory: ${review.shaft.detail} [shaft]`);
+  for (const line of review.uncertainty ?? []) lines.push(`Uncertainty: ${line} [uncertainty]`);
+  if (review.prediction) {
+    lines.push(`Prediction (${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}): ${review.prediction.detail} Reason: ${review.prediction.reason} [prediction]`);
   }
   if (review.assumptions && review.assumptions.length > 0) {
     lines.push(`Model assumptions (${review.assumptions.length}):`);

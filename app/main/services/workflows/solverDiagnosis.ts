@@ -8,6 +8,7 @@
  * missing evidence reads `unknown`, never a guess.
  */
 import type { Run } from './contracts';
+import { loadShare, loadShareNote, rampChanges } from './loadRamp';
 
 export type StopCause = 'succeeded' | 'cancelled' | 'guard' | 'diverged' | 'stagnated' | 'failed-without-monitor' | 'uncertain' | 'running' | 'unknown';
 export interface SettingChange { path: string; from: unknown; to: unknown; reason: string }
@@ -42,6 +43,10 @@ function trend(values: number[]): SolverDiagnosis['residualTrend'] {
   return Math.abs(v[v.length - 1] - v[0]) <= 1e-9 * Math.max(1, Math.abs(v[0])) ? 'flat' : 'unavailable';
 }
 
+/** A run with the evidence to diagnose it by: the freshly read monitor file when it has one, else what was saved on the run. */
+export const withEvidence = (run: Run, read: NonNullable<Run['evidence']>): Run =>
+  ({ ...run, evidence: read.convergence.samples.length || !run.evidence ? read : run.evidence });
+
 export function diagnoseRun(run: Run, restartLabels: number[] = []): SolverDiagnosis {
   const samples = run.evidence?.convergence.samples ?? [];
   const monitor = run.evidence?.convergence.state ?? 'unavailable';
@@ -53,7 +58,8 @@ export function diagnoseRun(run: Run, restartLabels: number[] = []): SolverDiagn
   const residualTrend = trend(residuals);
   let cause: StopCause;
   let summary: string;
-  if (run.state === 'succeeded') { cause = 'succeeded'; summary = 'The run ended with exit success; numerical convergence is judged by the monitor, not the exit code.'; }
+  // An exit without error does not mean the steps converged; the monitor's verdict decides that.
+  if (run.state === 'succeeded' && !failed && monitor !== 'diverged') { cause = 'succeeded'; summary = 'The run ended with exit success; numerical convergence is judged by the monitor, not the exit code.'; }
   else if (run.state === 'running' || run.state === 'waiting' || run.state === 'dispatching') { cause = 'running'; summary = `The run is ${run.state}; nothing to diagnose yet.`; }
   else if (run.state === 'uncertain') { cause = 'uncertain'; summary = 'The launch outcome is uncertain (the runner could not confirm what happened); it is never retried automatically.'; }
   else if (guard) { cause = 'guard'; summary = `A run guard stopped the run (${guard.kind}): ${guard.detail}`; evidence.push(`receipt.guard = ${guard.kind}`); }
@@ -88,7 +94,12 @@ export function diagnoseRun(run: Run, restartLabels: number[] = []): SolverDiagn
     cutbacks, ...(smallest !== undefined ? { smallestTimeStep: smallest } : {}),
     note: 'Derived from per-step monitor samples; per-iteration residuals are not recorded, so Newton-level stagnation or oscillation inside a step cannot be told apart.',
   };
-  if (cause === 'diverged' && problem) {
+  const ramp = cause === 'diverged' ? rampChanges(run.settings) : undefined;
+  const share = loadShare(run.settings, samples);
+  if (share !== undefined) { summary = `${summary} ${loadShareNote(share)}`; evidence.push(`converged load share = ${share}`); }
+  if (ramp?.refused) evidence.push(ramp.refused);
+  if (ramp && !ramp.refused) changes.push(...ramp.changes);
+  else if (cause === 'diverged' && problem) {
     if (typeof problem.timeStep === 'number' && problem.timeStep > 0) changes.push({ path: 'values.problem.timeStep', from: problem.timeStep, to: problem.timeStep / 2, reason: 'Halve the step so each increment is smaller.' });
     if (typeof problem.maxIteration === 'number' && problem.maxIteration > 0 && hitCap !== false) changes.push({ path: 'values.problem.maxIteration', from: problem.maxIteration, to: Math.min(100, problem.maxIteration * 2), reason: 'Allow more Newton iterations per step.' });
     if (problem.lineSearch === false) changes.push({ path: 'values.problem.lineSearch', from: false, to: true, reason: 'Damp the Newton update.' });

@@ -141,7 +141,7 @@ const num = (value: unknown, fallback: number): number =>
 
 // Must list every ChatErrorKind: a kind missing here is not rejected, it is
 // silently rewritten to "other" on read, so the banner loses its explanation.
-const ERROR_KINDS: ChatErrorKind[] = ["auth", "network", "noKey", "context", "rateLimit", "other"];
+const ERROR_KINDS: ChatErrorKind[] = ["auth", "network", "noKey", "context", "rateLimit", "repeat", "other"];
 
 /** Usage totals off disk, or `undefined` if absent or unusable. A malformed
  *  value costs the totals, never the conversation. */

@@ -1,0 +1,823 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "tutorials/adaptive-l",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "bracket.brep",
+        "bracket.brep.edits.json",
+        "bracket.brep.mesh.json",
+        "bracket.brep.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_adapted1.mdpa",
+        "mesh_adapted1_case.mdpa",
+        "mesh_adapted2.mdpa",
+        "mesh_adapted2_case.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/adaptive-l.zip"
+    },
+    {
+      "id": "tutorials/buoyancy-cavity",
+      "files": [
+        "BuoyancyMaterials.json",
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "cavity.brep",
+        "cavity.brep.edits.json",
+        "cavity.brep.mesh.json",
+        "cavity.brep.parts.json",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/buoyancy-cavity.zip"
+    },
+    {
+      "id": "tutorials/conjugate-channel",
+      "files": [
+        "BuoyancyMaterials.json",
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "SolidMaterials.json",
+        "channel.brep",
+        "channel.brep.edits.json",
+        "channel.brep.mesh.json",
+        "channel.brep.parts.json",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_Fluid.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/conjugate-channel.zip"
+    },
+    {
+      "id": "tutorials/cosim",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratosCoSim.py",
+        "ProjectParametersCFD.json",
+        "ProjectParametersCSM.json",
+        "ProjectParametersCoSim.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "coupled-channel.brep",
+        "coupled-channel.brep.edits.json",
+        "coupled-channel.brep.mesh.json",
+        "coupled-channel.brep.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_Fluid.mdpa",
+        "mesh_Structural.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/cosim.zip"
+    },
+    {
+      "id": "tutorials/eigen",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "cantilever.stp",
+        "cantilever.stp.edits.json",
+        "cantilever.stp.mesh.json",
+        "cantilever.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/eigen.zip"
+    },
+    {
+      "id": "tutorials/eigen-coarse",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "cantilever-coarse.stp",
+        "cantilever-coarse.stp.edits.json",
+        "cantilever-coarse.stp.mesh.json",
+        "cantilever-coarse.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/eigen-coarse.zip"
+    },
+    {
+      "id": "tutorials/eigen-fine",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "cantilever-fine.stp",
+        "cantilever-fine.stp.edits.json",
+        "cantilever-fine.stp.mesh.json",
+        "cantilever-fine.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/eigen-fine.zip"
+    },
+    {
+      "id": "tutorials/eigen-free-free",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "freefree-bar.stp",
+        "freefree-bar.stp.edits.json",
+        "freefree-bar.stp.mesh.json",
+        "freefree-bar.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/eigen-free-free.zip"
+    },
+    {
+      "id": "tutorials/end-loaded",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/end-loaded-coarse",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/end-loaded-fine",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/fluid",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "obstacle-channel.brep",
+        "obstacle-channel.brep.edits.json",
+        "obstacle-channel.brep.mesh.json",
+        "obstacle-channel.brep.parts.json",
+        "obstacle-channel.svg",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/fluid.zip"
+    },
+    {
+      "id": "tutorials/fsi",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_Fluid.mdpa",
+        "mesh_Structural.mdpa",
+        "mok-channel.brep",
+        "mok-channel.brep.edits.json",
+        "mok-channel.brep.mesh.json",
+        "mok-channel.brep.parts.json",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/fsi.zip"
+    },
+    {
+      "id": "tutorials/heated-slab",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/heated-slab-coarse",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/heated-slab-fine",
+      "files": [
+        "verification.json"
+      ]
+    },
+    {
+      "id": "tutorials/plate-hole",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "plate-hole.brep",
+        "plate-hole.brep.edits.json",
+        "plate-hole.brep.mesh.json",
+        "plate-hole.brep.parts.json",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/plate-hole.zip"
+    },
+    {
+      "id": "tutorials/potential-flow",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "recipe.json",
+        "rectangle.brep",
+        "rectangle.brep.edits.json",
+        "rectangle.brep.mesh.json",
+        "rectangle.brep.parts.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/potential-flow.zip"
+    },
+    {
+      "id": "tutorials/rans",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "obstacle-channel.brep",
+        "obstacle-channel.brep.edits.json",
+        "obstacle-channel.brep.mesh.json",
+        "obstacle-channel.brep.parts.json",
+        "obstacle-channel.svg",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/rans.zip"
+    },
+    {
+      "id": "tutorials/shake-table",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "cantilever-shake.stp",
+        "cantilever-shake.stp.edits.json",
+        "cantilever-shake.stp.mesh.json",
+        "cantilever-shake.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "kkss_multistage_stages.py",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/shake-table.zip"
+    },
+    {
+      "id": "tutorials/shallow-water",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "TopographyMaterials.json",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "recipe.json",
+        "rectangle.brep",
+        "rectangle.brep.edits.json",
+        "rectangle.brep.mesh.json",
+        "rectangle.brep.parts.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/shallow-water.zip"
+    },
+    {
+      "id": "tutorials/structural",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "cantilever.stp",
+        "cantilever.stp.edits.json",
+        "cantilever.stp.mesh.json",
+        "cantilever.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/structural.zip"
+    },
+    {
+      "id": "tutorials/thermal",
+      "files": [
+        "ConvectionDiffusionMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "body.stp",
+        "body.stp.mesh.json",
+        "body.stp.parts.json",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal.zip"
+    },
+    {
+      "id": "tutorials/thermal-convective",
+      "files": [
+        "ConvectionDiffusionMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "convective-bar.stp",
+        "convective-bar.stp.edits.json",
+        "convective-bar.stp.mesh.json",
+        "convective-bar.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal-convective.zip"
+    },
+    {
+      "id": "tutorials/thermal-generation",
+      "files": [
+        "ConvectionDiffusionMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "generation-bar.stp",
+        "generation-bar.stp.edits.json",
+        "generation-bar.stp.mesh.json",
+        "generation-bar.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal-generation.zip"
+    },
+    {
+      "id": "tutorials/thermal-stress-bimetal",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "bimetal.brep",
+        "bimetal.brep.edits.json",
+        "bimetal.brep.mesh.json",
+        "bimetal.brep.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal-stress-bimetal.zip"
+    },
+    {
+      "id": "tutorials/thermal-stress-clamped",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "clamped-bar.stp",
+        "clamped-bar.stp.edits.json",
+        "clamped-bar.stp.mesh.json",
+        "clamped-bar.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal-stress-clamped.zip"
+    },
+    {
+      "id": "tutorials/thermal-stress-free",
+      "files": [
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "StructuralMaterials.json",
+        "free-bar.stp",
+        "free-bar.stp.edits.json",
+        "free-bar.stp.mesh.json",
+        "free-bar.stp.parts.json",
+        "kkss-convergence-v2.jsonl",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/thermal-stress-free.zip"
+    },
+    {
+      "id": "tutorials/two-fluids",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "mesh.kratoscase.json",
+        "mesh.mdpa",
+        "mesh_case.mdpa",
+        "recipe.json",
+        "tank.brep",
+        "tank.brep.edits.json",
+        "tank.brep.mesh.json",
+        "tank.brep.parts.json",
+        "verification.json"
+      ],
+      "zip": "tutorials/two-fluids.zip"
+    },
+    {
+      "id": "tutorials/wind-tunnel",
+      "files": [
+        "FluidMaterials.json",
+        "LICENSE",
+        "MainKratos.py",
+        "ProjectParameters.json",
+        "README.txt",
+        "recipe.json",
+        "sphere.brep",
+        "sphere.brep.edits.json",
+        "sphere.brep.mesh.json",
+        "sphere.brep.parts.json",
+        "tunnel.kratoscase.json",
+        "tunnel.kratosvwt.json",
+        "tunnel.mdpa",
+        "tunnel_body.stl",
+        "tunnel_case.mdpa",
+        "verification.json"
+      ],
+      "zip": "tutorials/wind-tunnel.zip"
+    },
+    {
+      "id": "kratos/cantilever",
+      "files": [
+        "MainKratos.py",
+        "Materials.json",
+        "ProjectParameters.json",
+        "mesh.mdpa",
+        "vtk_output/Structure_0_1.vtk"
+      ]
+    },
+    {
+      "id": "kratos/lid_driven_cavity",
+      "files": [
+        "MainKratos.py",
+        "Materials.json",
+        "ProjectParameters.json",
+        "mesh.mdpa",
+        "vtk_output/FluidModelPart_0_30.vtk"
+      ]
+    },
+    {
+      "id": "kratos/multistage_load_steps",
+      "files": [
+        "MainKratos.py",
+        "Materials.json",
+        "ProjectParameters.json",
+        "mesh.mdpa",
+        "vtk_stage_1/Structure_0_1.vtk",
+        "vtk_stage_2/Structure_0_1.vtk"
+      ]
+    },
+    {
+      "id": "kratos-upstream/beam_eigenvalue_analysis",
+      "files": [
+        "README.md",
+        "data/Mode_1.png",
+        "data/Mode_2.png",
+        "data/Mode_3.png",
+        "geometry/beam.brep",
+        "geometry/beam.brep.edits.json",
+        "geometry/beam.stp",
+        "source/Beam_Eigenfrequencies.mdpa",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/StructuralMaterials.json"
+      ],
+      "pinned": {
+        "README.md": "c3884abfa8545afac44e4fc4772da19b7b0c21a6bf483498ea2d7a56136df38e"
+      }
+    },
+    {
+      "id": "kratos-upstream/beam_nonlinear_cantilever",
+      "files": [
+        "README.md",
+        "data/CantU.PNG",
+        "data/CantV.PNG",
+        "data/Cantphi.PNG",
+        "data/system.jpg",
+        "data/uConverg.PNG",
+        "geometry/beam.brep",
+        "geometry/beam.brep.edits.json",
+        "geometry/beam.stp",
+        "source/Beam_nonlinear_cantilever.mdpa",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/StructuralMaterials.json"
+      ],
+      "pinned": {
+        "README.md": "9ca05fce9ad4016d9f5e60499536d9abcca6842dd103def08548e21e16a0b377"
+      }
+    },
+    {
+      "id": "kratos-upstream/beam_roll_up",
+      "files": [
+        "README.md",
+        "data/RollUpSystem.JPG",
+        "geometry/beam.brep",
+        "geometry/beam.brep.edits.json",
+        "geometry/beam.stp",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/StructuralMaterials.json",
+        "source/beam_roll_up.mdpa"
+      ],
+      "pinned": {
+        "README.md": "b953c7e02e74bbd19ed62416a70d7c443e0b72a93e64b612c9dd5a2f144406ff"
+      }
+    },
+    {
+      "id": "kratos-upstream/body_fitted_cylinder_100Re",
+      "files": [
+        "README.md",
+        "geometry/channel-cylinder.brep",
+        "geometry/channel-cylinder.brep.edits.json",
+        "geometry/channel-cylinder.stp",
+        "source/FluidMaterials.json",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/test_cylinder_100Re.mdpa"
+      ],
+      "pinned": {
+        "README.md": "d5399a2d7c41b9fe4131df554b22913241abcdf61d9894e9e2032a4c370eb466"
+      }
+    },
+    {
+      "id": "kratos-upstream/consolidation_2D",
+      "files": [
+        "README.md",
+        "geometry/soil-block.brep",
+        "geometry/soil-block.brep.edits.json",
+        "geometry/soil-block.stp",
+        "source/MainKratos.py",
+        "source/PoroMaterials.json",
+        "source/ProjectParameters.json",
+        "source/consolidation_2D.cnd",
+        "source/consolidation_2D.geo",
+        "source/consolidation_2D.lin",
+        "source/consolidation_2D.mdpa",
+        "source/consolidation_2D.msh",
+        "source/consolidation_2D.prb",
+        "source/consolidation_2D.prj",
+        "source/consolidation_2D.tree"
+      ],
+      "pinned": {
+        "README.md": "6384076124172a6cd5678bb2cbe5225ad6c92fd5888c2f64ab8c65f51077cb03"
+      }
+    },
+    {
+      "id": "kratos-upstream/low_mach_thermally_driven_cavity",
+      "files": [
+        "README.md",
+        "geometry/cavity.brep",
+        "geometry/cavity.brep.edits.json",
+        "geometry/cavity.stp",
+        "source/FluidMaterials.json",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/low_mach_cavity.mdpa"
+      ],
+      "pinned": {
+        "README.md": "292c28082dc8fe813573a3e2c3d18f3af06a63a4050051a3e591668bc460f89d"
+      }
+    },
+    {
+      "id": "kratos-upstream/naca0012_potential_incompressible_flow",
+      "files": [
+        "README.md",
+        "data/Cp_distribution_airfoil.png",
+        "data/Cp_distribution_x.png",
+        "data/naca0012_lift_curve.png",
+        "geometry/naca0012-domain.brep",
+        "geometry/naca0012-domain.brep.edits.json",
+        "geometry/naca0012-domain.stp",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/naca0012.mdpa"
+      ],
+      "pinned": {
+        "README.md": "8bd1b3f1708e96e662ff643b8ad6dc5de4e18ff52176d68a862afc10d389d243"
+      }
+    },
+    {
+      "id": "kratos-upstream/naca0012_transonic_scheme",
+      "files": [
+        "README.md",
+        "data/Airfoils_Cp_distributions.png",
+        "data/Airfoils_Cp_x.png",
+        "data/residual_norm_histogram.png",
+        "geometry/naca0012-domain.brep",
+        "geometry/naca0012-domain.brep.edits.json",
+        "geometry/naca0012-domain.stp",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/naca0012.mdpa"
+      ],
+      "pinned": {
+        "README.md": "24012c01edd6160aae220fdc87d91042165152f107679eb231c7b303a3d5b9db"
+      }
+    },
+    {
+      "id": "kratos-upstream/press_fit",
+      "files": [
+        "README.md",
+        "data/mesh_2d.png",
+        "data/setup.png",
+        "data/solution_2d.png",
+        "data/solution_3d.png",
+        "geometry/press-fit-2d.brep",
+        "geometry/press-fit-2d.brep.edits.json",
+        "geometry/press-fit-2d.stp",
+        "source/2D/MainKratos.py",
+        "source/2D/ProjectParameters.json",
+        "source/2D/StructuralMaterials.json",
+        "source/2D/press_fit.mdpa",
+        "source/2D/press_fit_coarse.mdpa",
+        "source/2D/press_fit_medium_refined.mdpa",
+        "source/2D/press_fit_refined.mdpa",
+        "source/3D/MainKratos.py",
+        "source/3D/ProjectParameters.json",
+        "source/3D/StructuralMaterials.json",
+        "source/3D/press_fit.mdpa",
+        "source/3D/press_fit_coarse.mdpa",
+        "source/3D/press_fit_refine.mdpa"
+      ],
+      "pinned": {
+        "README.md": "f5834366e9185a75855975f63eb5817adcf358d6aae9ce4e4f47cbcaa3c0add9"
+      }
+    },
+    {
+      "id": "kratos-upstream/self_contact",
+      "files": [
+        "README.md",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/StructuralMaterials.json",
+        "source/self_contact.mdpa"
+      ],
+      "pinned": {
+        "README.md": "9ff1fdd2094e4894079360741658fbb816af88848321858a2b93eaa6f5dde659"
+      }
+    },
+    {
+      "id": "kratos-upstream/solitary_wave",
+      "files": [
+        "README.md",
+        "data/gauges.png",
+        "geometry/wave-channel.brep",
+        "geometry/wave-channel.brep.edits.json",
+        "geometry/wave-channel.stp",
+        "source/MainKratos.py",
+        "source/ProjectParameters.json",
+        "source/TopographyMaterials.json",
+        "source/gauges.py",
+        "source/line_graph.py",
+        "source/shape.py",
+        "source/solitary_wave.gid/solitary_wave.cnd",
+        "source/solitary_wave.gid/solitary_wave.geo",
+        "source/solitary_wave.gid/solitary_wave.lin",
+        "source/solitary_wave.gid/solitary_wave.prj",
+        "source/solitary_wave.gid/solitary_wave.spd",
+        "source/solitary_wave.gid/solitary_wave.tree",
+        "source/solitary_wave.mdpa",
+        "source/solitary_wave_quadrilaterals.mdpa"
+      ],
+      "pinned": {
+        "README.md": "4b15121dcef00690959351be827b7f17e543f334afa95377c02fac0981699b63"
+      }
+    },
+    {
+      "id": "kratos-upstream/undrained_soil_column_2D",
+      "files": [
+        "README.md",
+        "data/height-pressure.png",
+        "data/load.png",
+        "data/soil-column_geometry.png",
+        "geometry/soil-column.brep",
+        "geometry/soil-column.brep.edits.json",
+        "geometry/soil-column.stp",
+        "source/MainKratos.py",
+        "source/PoroMaterials.json",
+        "source/ProjectParameters.json",
+        "source/undrained_soil_column_2D.cnd",
+        "source/undrained_soil_column_2D.geo",
+        "source/undrained_soil_column_2D.lin",
+        "source/undrained_soil_column_2D.mdpa",
+        "source/undrained_soil_column_2D.msh",
+        "source/undrained_soil_column_2D.prb",
+        "source/undrained_soil_column_2D.prj",
+        "source/undrained_soil_column_2D.tree"
+      ],
+      "pinned": {
+        "README.md": "b21780b6aafb6a839bda1a98bdecf19b99d2f4e87531dd082a2dd6cb61dda998"
+      }
+    }
+  ]
+}

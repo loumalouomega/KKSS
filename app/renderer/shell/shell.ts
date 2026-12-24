@@ -117,6 +117,9 @@ rootBtn.addEventListener("click", () => api.post({ type: "chooseProjectRoot" }))
 api.onMessage((raw) => {
   const msg = raw as ShellToWebview;
   switch (msg.type) {
+    case "safeMode":
+      document.getElementById("safe-mode-chip")!.hidden = false;
+      break;
     case "screen":
       screen = msg.screen;
       renderMode();
@@ -198,11 +201,17 @@ jobsBtn.addEventListener("click", () => api.post({ type: "toggleJobs" }));
 const bellBtn = byId<HTMLButtonElement>("bell-btn");
 bellBtn.innerHTML = withLabel(glyph("bell"), t("Alerts"));
 bellBtn.addEventListener("click", () => api.post({ type: "bellOpened" }));
+// Early in the toolbar, so a narrow window can never scroll it out of sight.
+const runStopBtn = byId<HTMLButtonElement>("run-stop-btn");
+runStopBtn.addEventListener("click", () => api.post({ type: "stopRuns" }));
 api.onMessage((raw) => {
   const msg = raw as ShellToWebview;
   if (msg.type !== "jobs") return;
   jobsBtn.innerHTML = withLabel(jobsIcon, msg.active ? t("Jobs ({0})", {0: msg.active}) : t("Jobs"));
   jobsBtn.setAttribute("aria-pressed", String(msg.visible));
+  runStopBtn.hidden = !msg.stoppable;
+  runStopBtn.textContent = t("■ Stop run ({0})", {0: msg.stoppable});
+  runStopBtn.title = t("A solve is running. Stop it…");
   jobsBtn.title = msg.stale ? t("Kratos jobs — status unavailable; showing last known count") : t("Kratos background jobs");
 });
 

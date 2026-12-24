@@ -4,6 +4,8 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Solving and results
 
+- **Cyclic symmetry needs matching cut faces.** Both cut faces must have their nodes in the same places after rotation, which meshing from CAD does not guarantee. When they differ the case is refused, and the message blames the sector angle even if the angle is right. For a sector that is also mirror-symmetric, hold each cut face in its normal direction instead.
+- **The thermal face heat flux has no effect.** The case generator (VSCode-MDPA-Preview) writes it on the boundary faces, while Kratos reads it from the nodes, so the solve runs without that heat. The pre-solve check blocks it; put the same power into a thin Part as a volume source instead.
 - **Convergence is never inferred from process exit.** A solve is reported *succeeded* only with solver-published records; linear solves, unsupported criteria and interrupted runs show an explicit *unavailable* reason instead. A plan preview can hold dependents when a solve's monitor reads diverged; a monitor that reads *unavailable* never holds. A plan preview can also carry run guards (wall-clock, divergence, plateau): a fired guard stops the run through the cooperative-stop path, review reads *stopped by guard*, and dependents hold instead of blocking.
 - **XDMF/HDF5 results written by Kratos 10.4.2–10.4.4 cannot be read back yet.** The solver writes a correct index with the documented settings, but the bundled meshio++ rejects Kratos's multi-file temporal layout. Use VTK or GiD output meanwhile.
 - **MPI runs are single-node and only stand-in verified.** No live MPI-enabled Kratos run has been recorded; multi-node launches are not supported.
@@ -101,6 +103,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 ## Formats
 
 - **`.3mf` is display-only in Pre-Processing.** CAD-Preview loads it through Three.js but has no host triangle parser for it, so meshing, measuring, region fit, Mesh Health, printability, silhouette/drawing exports and B-rep promotion refuse it by name; Post-Processing reads and writes `.3mf` natively. Collada (`.dae`), AMF, USD, VRML and FBX are host-comparable since CAD-Preview 4.2 (host-side Three.js loaders), so they accept the same triangle operations as STL/OBJ/PLY/glTF; they remain import-only (no same-format writer), and VRML can also be exported from a B-rep source.
+- **Very large Parts stop the MDPA export.** When one Part holds roughly 100,000 or more mesh entries, CAD-Preview’s MDPA writer fails with *Maximum call stack size exceeded* (an upstream defect in `cad/src/mdpaWriter.ts`). A coarser mesh, or splitting the Part, avoids it.
 - **The Models activity-bar view is not ported** (no workspace tree; the home screen and Open dialog cover it).
 
 ## Remote sessions and platforms

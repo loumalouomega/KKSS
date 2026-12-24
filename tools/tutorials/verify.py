@@ -12,6 +12,18 @@ import importlib.metadata
 _MUTATE = None
 
 
+def result_series(folder):
+    """The frames of one model part, in step order. A case may also write smaller
+    files beside them (a wall or an interface), which are not its result."""
+    series = {}
+    for path in folder.glob('*.vtk'):
+        series.setdefault(path.stem.rsplit('_', 2)[0], []).append(path)
+    if not series:
+        return []
+    main = max(series.values(), key=lambda files: max(f.stat().st_size for f in files))
+    return sorted(main, key=lambda p: int(p.stem.rsplit('_', 1)[1]))
+
+
 def vtk(file):
     tokens = file.read_text().split()
     assert 'ASCII' in tokens[:12], 'Expected ASCII VTK'
@@ -515,7 +527,7 @@ def verify_rans(directory):
     for name in ('Domain', 'Inlet', 'Outlet', 'Walls', 'Obstacle'):
         assert f'Begin SubModelPart {name}\n' in mdpa, f'Missing named region {name} in generated MDPA'
     parameters = json.loads((directory / 'ProjectParameters.json').read_text())
-    files = sorted((directory / 'vtk_output').glob('*.vtk'), key=lambda p: int(p.stem.rsplit('_', 1)[1]))
+    files = result_series(directory / 'vtk_output')
     assert files, 'No solver results'
     p, cells, fields = vtk(files[-1])
     for name in ('VELOCITY', 'PRESSURE', 'TURBULENT_KINETIC_ENERGY', 'TURBULENT_VISCOSITY', 'RANS_Y_PLUS'):
@@ -970,7 +982,7 @@ def verify_wind_tunnel(directory):
     recipe = json.loads((directory / 'recipe.json').read_text())
     plan, report = recipe['plan'], recipe['report']
     parameters = json.loads((directory / 'ProjectParameters.json').read_text())
-    files = sorted((directory / 'vtk_output').glob('*.vtk'), key=lambda p: int(p.stem.rsplit('_', 1)[1]))
+    files = result_series(directory / 'vtk_output')
     assert files, 'No solver results'
     p, cells, fields = vtk(files[-1])
     checks = {}
@@ -1087,7 +1099,7 @@ def _verify(case, directory):
         return verify_shake_table(directory)
     directory = pathlib.Path(directory)
     parameters = json.loads((directory / 'ProjectParameters.json').read_text())
-    files = sorted((directory / 'vtk_output').glob('*.vtk'), key=lambda p: int(p.stem.rsplit('_', 1)[1]))
+    files = result_series(directory / 'vtk_output')
     assert files, 'No solver results'
     p, cells, fields = vtk(files[-1])
     checks = {}
