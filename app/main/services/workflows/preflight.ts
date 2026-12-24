@@ -8,13 +8,14 @@
  * `advisory` (suspected unit mix). A check that cannot be evaluated is
  * `incomplete` with its reason and never reads as ready.
  */
+import { tetShape } from "./meshShape";
 import type { AppTool } from "../chat/appTools";
 import { auditRestraints, type RestraintInput } from "./restraintAudit";
 import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
-  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff";
+  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape";
 
 export interface PreflightFinding {
   check: PreflightCheck;
@@ -42,7 +43,7 @@ export interface PreflightReport {
 
 export interface MdpaGeometry {
   nodes: Map<number, [number, number, number]>;
-  elements: { id: number; nodes: number[] }[];
+  elements: { id: number; nodes: number[]; tet?: boolean }[];
   conditions: { id: number; nodes: number[] }[];
   regions: Map<string, { nodes: Set<number>; elements: Set<number>; conditions: Set<number> }>;
 }
@@ -56,7 +57,7 @@ const record = (v: Json): v is Record<string, Json> => typeof v === "object" && 
 export function parseMdpaGeometry(text: string): MdpaGeometry {
   const geometry: MdpaGeometry = { nodes: new Map(), elements: [], conditions: [], regions: new Map() };
   const stack: string[] = [];
-  let block: { keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" } | undefined;
+  let block: { tet?: boolean; keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" } | undefined;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("//", 1)[0].trim();
     if (!line) continue;
@@ -72,7 +73,8 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
       const kind = keyword === "Nodes" ? "nodes" : keyword === "Elements" ? "elements" : keyword === "Conditions" ? "conditions"
         : keyword === "SubModelPartNodes" ? "smpNodes" : keyword === "SubModelPartElements" ? "smpElements"
           : keyword === "SubModelPartConditions" ? "smpConditions" : "other";
-      block = { keyword, kind };
+      const tet = kind === "elements" && /3D4N$/.test(name ?? "") && !/Shell|Membrane/.test(name ?? "");
+      block = { keyword, kind, ...(tet ? { tet } : {}) };
       continue;
     }
     if (/^End\s+SubModelPart\b/.test(line) && !block) { stack.pop(); continue; }
@@ -87,7 +89,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
         if (parts.length >= 4) geometry.nodes.set(id, [Number(parts[1]), Number(parts[2]), Number(parts[3])]);
         break;
       }
-      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number) }); break;
+      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(block.tet ? { tet: true } : {}) }); break;
       case "conditions": geometry.conditions.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number) }); break;
       case "smpNodes": if (region) for (const p of parts) region.nodes.add(Number(p)); break;
       case "smpElements": if (region) for (const p of parts) region.elements.add(Number(p)); break;
@@ -253,6 +255,19 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     }
   } else if (staticSolve && !geometry) {
     incomplete.push({ check: "floating-body", reason: "Needs the MDPA mesh geometry." });
+  }
+
+  // Shape of the tetrahedra.
+  const tets = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
+  if (geometry && tets.length) {
+    checked.push("mesh-shape");
+    const shape = tetShape(geometry.nodes, tets.map(e => e.nodes));
+    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
+    if (shape.insideOut) say(`${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`);
+    if (shape.flat) say(`${shape.flat} of ${shape.total} tetrahedra are nearly flat, which spoils the solution around them. Improve or refine the mesh there.`);
+    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural" && shape.everyNodeOnSurface) {
+      say("The mesh is one element thick everywhere (every node is on the surface). Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.");
+    }
   }
 
   // Reversed pressure faces.
