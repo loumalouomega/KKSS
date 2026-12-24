@@ -76,7 +76,7 @@ import { placeSensors } from './sensorPlacement';
 import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
-import { compareTurned, turnMdpa, turnSettings, type Transform } from './turnedCopy';
+import { compareCopy, copyMdpa, copySettings, type Copy } from './turnedCopy';
 import { CHECKED_TUTORIALS, guessTutorial, tutorialProgress } from './tutorialProgress';
 import { TUTORIALS } from './tutorialSpecs';
 import { parseMdpaGeometry } from './preflight';
@@ -1854,22 +1854,23 @@ export class WorkflowService {
     return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true };
   }
   /** A new study on a copy of the mesh turned 90° about Z, with the loads turned too (turnedCopy.ts). */
-  private async createTurnedCopy(studyId: string, transform: Transform = 'turn'): Promise<unknown> {
+  private async createTurnedCopy(studyId: string, transform: Copy = 'turn'): Promise<unknown> {
     return this.change(async (p, store) => {
       const source = this.study(p, studyId);
       if (!source.mesh || (await readiness(store.root, source)).mesh !== 'ready') throw new Error('The study needs a current mesh.');
       const file = resolveReference(store.root, source.mesh);
       if (!file.toLowerCase().endsWith('.mdpa')) throw new Error('Only MDPA meshes can be turned here.');
-      const turned = turnSettings(source.caseSettings, transform);
-      const copy = duplicateStudy(source, `${source.name} ${transform === 'turn' ? 'turned 90°' : 'mirrored'}`, true, turned.settings as Record<string, any>);
+      const turned = copySettings(source.caseSettings, transform);
+      const how = { turn: ['turned 90°', 'Every node: (x, y, z) → (−y, x, z).'], mirror: ['mirrored', 'Every node: (x, y, z) → (−x, y, z); element node order reversed.'], millimetres: ['in millimetres', 'Every node coordinate × 1000 (mm, N, t, s; stress in MPa).'] }[transform];
+      const copy = duplicateStudy(source, `${source.name} ${how[0]}`, true, turned.settings as Record<string, any>);
       const target = path.join(store.root, '.kkss', 'sources', `${copy.id}-turned.mdpa`);
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await writeFileAtomic(target, turnMdpa(await fs.readFile(file, 'utf8'), transform));
+      await writeFileAtomic(target, copyMdpa(await fs.readFile(file, 'utf8'), transform));
       copy.mesh = reference(store.root, target, await fileRevision(target));
       copy.caseMeshRevision = copy.mesh.revision;
       delete copy.handoff; delete copy.intent;
       p.studies.push(copy);
-      return { studyId: copy.id, name: copy.name, changes: [transform === 'turn' ? 'Every node: (x, y, z) → (−y, x, z).' : 'Every node: (x, y, z) → (−x, y, z); element node order reversed.', ...turned.changes], note: 'Run it, save the same quantities (both x and y for a component), then use the turned check. Re-meshing this copy from its geometry would undo the turn.' };
+      return { studyId: copy.id, name: copy.name, changes: [how[1], ...turned.changes], note: 'Run it, save the same quantities (both x and y for a component), then use the turned check. Re-meshing this copy from its geometry would undo the turn.' };
     });
   }
   private async checkTurned(studyId: string, runId: string): Promise<unknown> {
@@ -1880,14 +1881,14 @@ export class WorkflowService {
     if (!run || run.state !== 'succeeded' || !parent?.mesh || !copy.mesh) throw new Error('Pick a succeeded run of a turned copy.');
     const read = (ref: Study['source']) => fs.readFile(resolveReference(store.root, ref), 'utf8');
     const [original, changed] = [await read(parent.mesh), await read(copy.mesh)];
-    const transform = (['turn', 'mirror'] as const).find(kind => {
-      try { return turnMdpa(original, kind) === changed; } catch { return false; }
+    const transform = (['turn', 'mirror', 'millimetres'] as const).find(kind => {
+      try { return copyMdpa(original, kind) === changed; } catch { return false; }
     });
     const meshIsTurned = run.meshRevision === copy.mesh.revision && !!transform;
-    const source = [...parent.runs].reverse().find(r => r.state === 'succeeded' && r.meshRevision === parent.mesh!.revision && fingerprint(turnSettings(r.settings, transform).settings) === fingerprint(run.settings));
+    const source = !transform ? undefined : [...parent.runs].reverse().find(r => r.state === 'succeeded' && r.meshRevision === parent.mesh!.revision && fingerprint(copySettings(r.settings, transform!).settings) === fingerprint(run.settings));
     if (!meshIsTurned || !source) throw new Error('This run is not the turned twin of a succeeded run of its original.');
     const quantities = async (s: string, r: string) => (await this.buildRunReview(s, r)).review.evidence.quantities ?? [];
-    return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareTurned(await quantities(parent.id, source.id), await quantities(studyId, runId), undefined, transform) };
+    return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareCopy(await quantities(parent.id, source.id), await quantities(studyId, runId), transform!) };
   }
   /** Compares a doubled-loads run with the parent run it was doubled from. */
   private async checkDoubledLoads(studyId: string, runId: string): Promise<unknown> {
@@ -4369,8 +4370,8 @@ export class WorkflowService {
       }),
       tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.advised(text(args, 'studyId'), this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined))),
       tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
-      tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z (or, with transform "mirror", mirrored in the x = 0 plane), with loads and supports changed too. Refused with the reason for anything it does not know how to change. It solves nothing.', { studyId: str, transform: { enum: ['turn', 'mirror'] } }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'), args.transform === 'mirror' ? 'mirror' : 'turn')),
-      tool('run_turned_check', 'Read-only: compare the saved quantities of a turned copy\'s run with its original run (magnitudes and von Mises equal, x and y traded). Never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkTurned(text(args, 'studyId'), text(args, 'runId'))),
+      tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z (or, with transform "mirror", mirrored in the x = 0 plane, or with "millimetres", restated in mm, N, t, s and MPa; static only), with loads, supports and material values changed to match. Refused with the reason for anything it does not know how to change. It solves nothing.', { studyId: str, transform: { enum: ['turn', 'mirror', 'millimetres'] } }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'), args.transform === 'mirror' || args.transform === 'millimetres' ? args.transform : 'turn')),
+      tool('run_turned_check', 'Read-only: compare the saved quantities of a turned copy\'s run with its original run (turned: x and y traded; in millimetres: displacements × 1000, stresses ÷ 1e6, reactions equal). Never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkTurned(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_check', 'Read-only checks of a succeeded run. Load balance (static structural): the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. For a stationary thermal run it is a heat balance: volume sources and face fluxes against the summed REACTION_FLUX (values[0], W). Mesh change: how much each saved quantity changed between this run and earlier runs of the study on other meshes with the same settings, with an extrapolated value from three meshes. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),
       tool('queue_difference_preview', 'Preview the solves that explain why two studies on one mesh give different answers: each differing case setting applied alone to the first study. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str, otherStudyId: str }, ['studyId', 'otherStudyId'], args => this.previewDifference(text(args, 'studyId'), text(args, 'otherStudyId'))),

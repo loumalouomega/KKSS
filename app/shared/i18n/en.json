@@ -1864,5 +1864,6 @@
   "This study has no case settings with a number to step. Set up its case first.": "This study has no case settings with a number to step. Set up its case first.",
   "Three extra solves: one with tighter solver settings, and two with this number stepped up.": "Three extra solves: one with tighter solver settings, and two with this number stepped up.",
   "Step, as a share of the number:": "Step, as a share of the number:",
-  "Enter a step above 0 and at most 1.": "Enter a step above 0 and at most 1."
+  "Enter a step above 0 and at most 1.": "Enter a step above 0 and at most 1.",
+  "Restated in millimetres (static only)": "Restated in millimetres (static only)"
 }

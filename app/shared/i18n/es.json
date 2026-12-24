@@ -1864,5 +1864,6 @@
   "This study has no case settings with a number to step. Set up its case first.": "Este estudio no tiene ningún ajuste del caso con un número que variar. Configura primero su caso.",
   "Three extra solves: one with tighter solver settings, and two with this number stepped up.": "Tres resoluciones adicionales: una con ajustes del solver más estrictos y dos con este número aumentado.",
   "Step, as a share of the number:": "Paso, como fracción del número:",
-  "Enter a step above 0 and at most 1.": "Introduce un paso mayor que 0 y como máximo 1."
+  "Enter a step above 0 and at most 1.": "Introduce un paso mayor que 0 y como máximo 1.",
+  "Restated in millimetres (static only)": "Reescrita en milímetros (solo estático)"
 }

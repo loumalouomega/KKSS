@@ -623,9 +623,9 @@ document.getElementById("study-check-doubled")!.addEventListener("click", () => 
 });
 document.getElementById("study-turn")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
-  const mirror = t("Mirrored in the x = 0 plane");
-  form.open(t("Make a turned copy"), [{ name: "transform", label: t("Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."), choices: [t("Turned 90° about Z"), mirror], value: t("Turned 90° about Z") }],
-    values => workflowCall("study_turned_copy", { studyId: study.id, ...(values.transform === mirror ? { transform: "mirror" } : {}) }));
+  const mirror = t("Mirrored in the x = 0 plane"), mm = t("Restated in millimetres (static only)");
+  form.open(t("Make a turned copy"), [{ name: "transform", label: t("Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."), choices: [t("Turned 90° about Z"), mirror, mm], value: t("Turned 90° about Z") }],
+    values => workflowCall("study_turned_copy", { studyId: study.id, ...(values.transform === mirror ? { transform: "mirror" } : values.transform === mm ? { transform: "millimetres" } : {}) }));
 });
 document.getElementById("study-check-turned")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_turned_check", { studyId: selectedStudy.id, runId: selectedRunId });

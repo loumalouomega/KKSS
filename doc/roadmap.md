@@ -136,7 +136,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the mesh shape check](#widen-the-mesh-shape-check) | S–M | — |
-|  | [More checks without a known answer](#more-checks-without-a-known-answer) | M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
@@ -233,14 +232,6 @@ Choose a field, component, time and units once for two runs, displaying both leg
 ### Ideas for trusting a result {#trust-proposals}
 
 The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
-
-### More checks without a known answer
-
-Home’s **Check by doubling loads** copies a linear static case with every load doubled, and **Make a turned copy** turns the whole model 90 degrees about Z or mirrors it. Both have been confirmed on real cantilever solves. Changing the unit system is not offered. Effort: **M**.
-
-- **First test.** Solve a copy of the case restated in millimetres and see the displacements agree after conversion.
-- **Failure case.** Turning by other angles is refused when a support acts along a global axis. A pass is reported as **consistent**, never as **correct**.
-- **Assistant parity.** Extend the existing previews and checks.
 
 ### Score the run review against planted mistakes
 
@@ -495,7 +486,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Apply a load in steps” → [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails).** The retry can only propose a setting that the case can hold.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.

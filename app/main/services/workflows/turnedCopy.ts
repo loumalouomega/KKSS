@@ -7,6 +7,7 @@
  */
 import type { Json, Quantity } from "./contracts";
 import type { EffectReport, EffectRow } from "./knownEffect";
+import { compareMillimetres, millimetreMdpa, millimetreSettings } from "./unitCopy";
 
 const record = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 /** Loads given as a modulus along a global direction. */
@@ -16,6 +17,7 @@ const UNDIRECTED = new Set(["parts", "surfacePressure"]);
 const negate = (token: string): string => Number(token) === 0 ? token : token.startsWith("-") ? token.slice(1) : `-${token.replace(/^\+/, "")}`;
 
 export type Transform = "turn" | "mirror";
+export type Copy = Transform | "millimetres";
 
 /** Node order that keeps an element's orientation right in the mirrored model. */
 function mirroredOrder(kind: string, name: string): number[] {
@@ -131,3 +133,9 @@ export function compareTurned(original: readonly Quantity[], turned: readonly Qu
     note: "Consistent means the two solves agree with a turned or mirrored model, not that either is correct. `doubled` holds the copy's value.",
   };
 }
+
+/** The three restatements of a case that have a known answer. */
+export const copyMdpa = (text: string, copy: Copy): string => copy === "millimetres" ? millimetreMdpa(text) : turnMdpa(text, copy);
+export const copySettings = (settings: Json, copy: Copy) => copy === "millimetres" ? millimetreSettings(settings) : turnSettings(settings, copy);
+export const compareCopy = (original: readonly Quantity[], copied: readonly Quantity[], copy: Copy): EffectReport =>
+  copy === "millimetres" ? compareMillimetres(original, copied) : compareTurned(original, copied, undefined, copy);

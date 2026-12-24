@@ -254,6 +254,8 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 **Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness. The same action can mirror the model in the x = 0 plane instead, for linear tetrahedra, triangles, quadrilaterals and hexahedra.
 
+The third choice restates a static case in millimetres, newtons, tonnes and seconds (stress in MPa), converting the mesh, loads, supports and material values. On the checked run, displacements should read 1000 times larger, stresses a million times smaller and reactions the same. A value whose unit KKSS does not know, such as a formula or a plasticity parameter, stops the copy with its name. A copy that disagrees points to a setting that depends on the unit system, such as an absolute tolerance.
+
 ## Undo an assistant turn
 
 After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. If any of them changed since, nothing is touched and you are told which. Tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It is forgotten when KKSS closes. The last five such turns are kept: after an undo, **Undo the turn before** goes one further back.
