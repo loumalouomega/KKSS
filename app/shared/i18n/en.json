@@ -1911,5 +1911,9 @@
   "Values to find, one per line: setting,minimum,maximum": "Values to find, one per line: setting,minimum,maximum",
   "Measurements, one per line: x,y,z,field,component,value,fit or check": "Measurements, one per line: x,y,z,field,component,value,fit or check",
   "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.",
-  "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.": "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone."
+  "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.": "Undo also removes {0} queued run(s), moving their files to the trash. That cannot be redone.",
+  "Suggest sensor positions…": "Suggest sensor positions…",
+  "Result field:": "Result field:",
+  "Number of sensors:": "Number of sensors:",
+  "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.": "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors."
 }

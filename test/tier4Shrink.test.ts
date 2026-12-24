@@ -109,4 +109,27 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
       await close();
     }
   }, 600_000);
+
+  it('marks two sensors that describe a sweep of two load shapes completely', async () => {
+    const { root, invoke, solve, cantilever, close } = await liveProject('sensors');
+    try {
+      const { study, state } = await cantilever({ conditionId: 'surfaceLoad', values: { modulus: 1000, direction: [0, 0, -1] } }, 0.8);
+      // Each variant mixes the same two load cases (along z and along y) differently.
+      const rows = [[0, 1, 0], [0, 1, -1]].map((direction, i) => {
+        const settings = structuredClone(state);
+        (settings.assignments[2] as unknown as { values: { direction: number[] } }).values.direction = direction;
+        return { name: `mix ${i}`, settings };
+      });
+      const preview = await invoke('queue_variants_preview', { studyId: study.id, reuseMesh: true, rows }) as { previewId: string; variants: Array<{ runId: string }> };
+      await solve(preview);
+      const out = await invoke('sensor_mark', { studyId: study.id, field: 'DISPLACEMENT', component: 'x', count: 2 }) as { marked: string; summary: string; sensors: Array<{ remainingError: number }> };
+      console.info(out.summary);
+      expect(out.sensors).toHaveLength(2);
+      expect(out.sensors[1]!.remainingError).toBeLessThan(1e-4);
+      expect(out.marked).toContain(path.join(root, '.kkss', 'sensors'));
+      expect(await fs.readFile(out.marked, 'utf8')).toMatch(/SENSOR/);
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });

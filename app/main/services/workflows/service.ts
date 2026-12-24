@@ -73,6 +73,7 @@ import { meshChange, type MeshChange, type MeshLevel } from './meshChange';
 import { rebuildField } from './fieldRebuild';
 import { writeVtkLegacyTs } from '../../../../mesh/src/parser/writers/vtkLegacyWriter';
 import { placeSensors } from './sensorPlacement';
+import { groupRuns, writeSensorMarks } from './sensorMarks';
 import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
@@ -3966,8 +3967,9 @@ export class WorkflowService {
       note: 'An estimate from earlier runs, not a solver result: it can only show patterns those runs had.',
     };
   }
-  private async sensorPlacement(args: Record<string, unknown>): Promise<unknown> {
-    const { values, used, coords, meshFile, field, component } = await this.runValues(args);
+  private async sensorPlacement(args: Record<string, unknown>, mark = false): Promise<unknown> {
+    if (mark) args = { ...args, runs: groupRuns((await this.store().read())!, text(args, 'studyId')) };
+    const { values, used, coords, meshFile, model, field, component } = await this.runValues(args);
     const excludedRegions = Array.isArray(args.excludeRegions) ? args.excludeRegions.map(String) : [];
     const blocked = new Set<string>();
     const key = (x: number, y: number, z: number) => [x, y, z].map(v => Math.fround(v).toPrecision(5)).join(' ');
@@ -3982,7 +3984,10 @@ export class WorkflowService {
     }
     const xyz = (n: number) => [coords[3 * n]!, coords[3 * n + 1]!, coords[3 * n + 2]!] as const;
     const sensors = placeSensors(values, Number(args.count), n => !blocked.has(key(...xyz(n))));
+    const marked = mark ? await writeSensorMarks(this.store().root, model, sensors.map(s => s.index), field) : undefined;
+    if (marked) await this.deps.open(marked);
     return {
+      ...(marked ? { marked, sensorMarks: true, summary: [`${sensors.length} sensor position(s) for ${field} ${component}, from ${used.length} runs. They are shown in the mesh view, coloured by rank in the SENSOR field.`, ...sensors.map((s, i) => `${i + 1}: ${xyz(s.index).map(v => v.toPrecision(4)).join(', ')} (unexplained after it: ${(100 * s.remaining).toPrecision(2)} %)`), 'This covers only the conditions in those runs.'].join('\n') } : {}),
       field, component, runs: used, excludedRegions,
       sensors: sensors.map(s => ({ nodeIndex: s.index + 1, position: xyz(s.index), remainingError: s.remaining })),
       note: 'remainingError is the largest part of any node still unexplained, relative to the largest value. It covers only the conditions in these runs.',
@@ -4844,6 +4849,7 @@ export class WorkflowService {
       }),
       tool('run_field_rebuild', 'Estimate a whole nodal field from a few sensor readings, as the mix of earlier succeeded runs (same mesh) that fits them. Give runs, field, component and sensors [{nodeIndex, value}] (node indices as app__sensor_placement returns them). Without apply it only reports the fit and the readings outside the runs; with outputPath (.vtk, new) and apply true it writes the estimate. It is never a solver result.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, sensors: { type: 'array', minItems: 1, items: { type: 'object', properties: { nodeIndex: { type: 'integer', minimum: 1 }, value: { type: 'number' } }, required: ['nodeIndex', 'value'], additionalProperties: false } }, outputPath: str, apply: { type: 'boolean' } }, ['runs', 'field', 'sensors'], args => this.fieldRebuild(args)),
       tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
+      tool('sensor_mark', 'Suggest measurement points from the succeeded runs of a study and its variants (at least two, on one mesh) and show them: writes a copy of the result mesh with a marker at each point and a SENSOR field holding its rank under .kkss/sensors, and opens it in Post-Processing. excludeRegions names mesh regions where a sensor cannot go. The points only cover the conditions in those runs.', { studyId: str, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['studyId', 'field', 'count'], args => this.sensorPlacement(args, true)),
       tool('queue_probe_preview', 'Before a long study, preview three cheap extra solves on the study mesh: the same case under tighter solver tolerances, and one numeric case setting stepped up once and twice by relativeStep (default 0.05). Then enqueue, solve, save the quantities of interest on each and call app__run_probe_check.', { studyId: str, path: str, relativeStep: { type: 'number', exclusiveMinimum: 0, maximum: 1 } }, ['studyId', 'path'], args => this.previewProbe(text(args, 'studyId'), text(args, 'path'), typeof args.relativeStep === 'number' ? args.relativeStep : 0.05)),
       tool('run_probe_check', 'Read-only: from the solved probe runs, say for each saved quantity whether changes drown in noise or the answer is not smooth. It never says a case is correct.', { studyId: str }, ['studyId'], async args => {
         const { parent, comparison } = await this.buildVariantComparison(text(args, 'studyId'));

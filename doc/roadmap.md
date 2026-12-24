@@ -145,7 +145,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
-| **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
@@ -243,15 +242,7 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 ### Ideas from the SALOME review {#salome-proposals}
 
-The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work.
-
-### Show suggested sensors on the model
-
-`app__sensor_placement` returns node positions and the error left after each sensor, from the VTK results of earlier runs on one mesh. It has no Home control, does not mark the points in the viewer and has only been tested on made-up results. Effort: **S–M**.
-
-- **First test.** Take a finished sweep of a plate whose results combine two known shapes, see two suggested points marked on it and a remaining error of zero to rounding.
-- **Failure case.** Too few runs, or runs on different meshes, are refused with the reason.
-- **Assistant parity.** The read-only tool exists.
+The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with scoring the assistant’s models: it needs no upstream work.
 
 ### Score the assistant’s CAD models
 
