@@ -1915,5 +1915,14 @@
   "Suggest sensor positions…": "Sugerir posiciones de sensores…",
   "Result field:": "Campo de resultados:",
   "Number of sensors:": "Número de sensores:",
-  "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.": "Usa las ejecuciones terminadas de este estudio y sus variantes, que deben compartir la malla. Hacen falta al menos tantas ejecuciones como sensores."
+  "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.": "Usa las ejecuciones terminadas de este estudio y sus variantes, que deben compartir la malla. Hacen falta al menos tantas ejecuciones como sensores.",
+  "Compare with one color scale…": "Comparar con una escala de color…",
+  "Unit to show (optional):": "Unidad a mostrar (opcional):",
+  "Unit stored by the left run:": "Unidad guardada por la ejecución izquierda:",
+  "Unit stored by the right run:": "Unidad guardada por la ejecución derecha:",
+  "Result steps, left,right (if they differ):": "Pasos de resultado, izquierda,derecha (si difieren):",
+  "Opens both results side by side with the same color range. Units are optional: give all three or none.": "Abre ambos resultados en paralelo con el mismo rango de color. Las unidades son opcionales: indique las tres o ninguna.",
+  "Left run:": "Ejecución izquierda:",
+  "Right run:": "Ejecución derecha:",
+  "Pick two different finished runs.": "Elija dos ejecuciones terminadas distintas."
 }

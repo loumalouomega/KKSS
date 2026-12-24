@@ -136,7 +136,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
@@ -176,14 +175,6 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **First test.** For a parent with elements in one child and conditions in another, only the conditions light up.
 - **Failure case.** A node-only part highlights nothing and says why.
 - **Assistant parity.** The counts are already available.
-
-### Compare runs with a common color scale
-
-Choose a field, component, time and units once for two runs, displaying both legends and the exact unit conversion applied. Effort: **M**.
-
-- **First test.** Compare equivalent stresses stored in `Pa` and `MPa`, then remove a time step from one run and verify an explicit time match is required before computing a field difference.
-- **Failure case.** A missing time step, incompatible unit or unmapped region must never be filled with zero; report it as unavailable instead.
-- **Assistant parity.** Share the display comparison state with the read-only viewer display command once available.
 
 ### Ideas for trusting a result {#trust-proposals}
 

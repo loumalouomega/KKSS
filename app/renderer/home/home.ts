@@ -769,6 +769,33 @@ document.getElementById("study-region-rename")!.addEventListener("click", () => 
     workflowCall("study_region_rename", { ...pendingRename, apply: false });
   });
 });
+document.getElementById("study-compare-scale")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  // A sweep puts each variant in its own study, so offer the whole family's runs.
+  const studies = (workflowSnapshot as { project?: { studies?: { id: string; name: string; parentId?: string; runs?: { id: string; state?: string }[] }[] } } | undefined)?.project?.studies ?? [];
+  const parent = studies.find(s => s.id === study.id)?.parentId ?? study.id;
+  const runs = studies.filter(s => s.id === parent || s.parentId === parent)
+    .flatMap(s => (s.runs ?? []).filter(r => r.state === "succeeded").map(r => ({ studyId: s.id, runId: r.id, label: `${s.name} · ${r.id.slice(0, 8)}` })));
+  const choices = runs.map(r => r.label);
+  form.open(t("Compare with one color scale…"), [
+    { name: "left", label: t("Left run:"), choices, value: choices[0] ?? "" },
+    { name: "right", label: t("Right run:"), choices, value: choices.at(-1) ?? "" },
+    { name: "field", label: t("Result field:"), value: "DISPLACEMENT" },
+    { name: "component", label: t("Component:"), choices: ["magnitude", "x", "y", "z"], value: "magnitude" },
+    { name: "unit", label: t("Unit to show (optional):"), value: "", optional: true },
+    { name: "leftUnit", label: t("Unit stored by the left run:"), value: "", optional: true },
+    { name: "rightUnit", label: t("Unit stored by the right run:"), value: "", optional: true },
+    { name: "steps", label: t("Result steps, left,right (if they differ):"), value: "", optional: true },
+  ], values => {
+    const left = runs.find(r => r.label === values.left), right = runs.find(r => r.label === values.right);
+    if (!left || !right || left === right) throw new Error(t("Pick two different finished runs."));
+    const steps = values.steps!.split(",").map(s => s.trim()).filter(Boolean);
+    return workflowCall("run_compare_scale", {
+      runs: [{ studyId: left.studyId, runId: left.runId, unit: values.leftUnit || undefined }, { studyId: right.studyId, runId: right.runId, unit: values.rightUnit || undefined }],
+      field: values.field, component: values.component, unit: values.unit || undefined, steps: steps.length ? steps : undefined,
+    });
+  }, t("Opens both results side by side with the same color range. Units are optional: give all three or none."));
+});
 document.getElementById("study-compare-runs")!.addEventListener("click", () => {
   // mesh 5.17.0's in-editor run comparison on study runs: the selected run is
   // the left side, the form picks the right side from the study's other runs.
@@ -1507,7 +1534,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

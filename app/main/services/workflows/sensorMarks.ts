@@ -46,16 +46,20 @@ export function markedModel(model: MdpaModel, nodes: readonly number[]): MdpaMod
   };
 }
 
+/** A camera that shows the whole model and leaves room for the Field panel on the right. */
+export function framingCamera(model: Pick<MdpaModel, "bounds">) {
+  const { min, max } = model.bounds;
+  const centre = [0, 1, 2].map(i => (min[i]! + max[i]!) / 2);
+  const radius = Math.hypot(...[0, 1, 2].map(i => max[i]! - min[i]!)) / 2 || 1;
+  // Aimed a little to the right of the model, which is where the panel sits.
+  const focalPoint = centre.map((c, i) => c + 0.55 * radius * [0.825, 0, -0.565][i]!);
+  return { position: focalPoint.map((c, i) => c + radius * [2.6, 2.2, 3.8][i]!), focalPoint, viewUp: [0, 1, 0], parallelScale: radius };
+}
+
 export async function writeSensorMarks(root: string, model: MdpaModel, nodes: readonly number[], field: string): Promise<string> {
   const file = path.join(root, ".kkss", "sensors", `${field.replace(/[^\w-]+/g, "_")}-sensors.vtk`);
   await writeFileAtomic(file, writeVtkLegacyTs(markedModel(model, nodes)));
   // Opens coloured by rank; the viewer's own view file, so it fits the camera itself.
-  const { min, max } = model.bounds;
-  const centre = [0, 1, 2].map(i => (min[i]! + max[i]!) / 2);
-  const radius = Math.hypot(...[0, 1, 2].map(i => max[i]! - min[i]!)) / 2 || 1;
-  // Aimed a little to the right of the model, which leaves room for the Field panel there.
-  const focalPoint = centre.map((c, i) => c + 0.55 * radius * [0.825, 0, -0.565][i]!);
-  const camera = { position: focalPoint.map((c, i) => c + radius * [2.6, 2.2, 3.8][i]!), focalPoint, viewUp: [0, 1, 0], parallelScale: radius };
-  await writeFileAtomic(file.replace(/\.vtk$/, ".kratosview.json"), JSON.stringify({ version: 1, layers: [], view: { bookmarks: [], fieldPanel: true, panes: [{ field: { selectedKey: "Nodal:SENSOR", modes: ["contour"] }, camera }] } }, null, 2));
+  await writeFileAtomic(file.replace(/\.vtk$/, ".kratosview.json"), JSON.stringify({ version: 1, layers: [], view: { bookmarks: [], fieldPanel: true, panes: [{ field: { selectedKey: "Nodal:SENSOR", modes: ["contour"] }, camera: framingCamera(model) }] } }, null, 2));
   return file;
 }

@@ -90,6 +90,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-difference"] = study(undefined);
   out["study-difference-read"] = study(undefined);
   out["study-compare-runs"] = study(!s.hasSelectedRun ? "noRun" : s.runCount < 2 ? "needsTwoRuns" : undefined);
+  out["study-compare-scale"] = study(meshReady ? undefined : "meshNotReady");
   out["study-quantity-runs"] = study(s.monitorCount < 1 ? "noMonitors" : s.runCount < 1 ? "noRun" : undefined);
   out["study-model-form"] = study(s.modelFormCount < 1 ? "noModelForm" : undefined);
   out["study-region-refs"] = study(!s.states.mesh || s.states.mesh === "missing" ? "meshNotReady" : undefined);

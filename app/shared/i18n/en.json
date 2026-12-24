@@ -1915,5 +1915,14 @@
   "Suggest sensor positions…": "Suggest sensor positions…",
   "Result field:": "Result field:",
   "Number of sensors:": "Number of sensors:",
-  "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.": "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors."
+  "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.": "Uses the finished runs of this study and its variants, which must share one mesh. You need at least as many runs as sensors.",
+  "Compare with one color scale…": "Compare with one color scale…",
+  "Unit to show (optional):": "Unit to show (optional):",
+  "Unit stored by the left run:": "Unit stored by the left run:",
+  "Unit stored by the right run:": "Unit stored by the right run:",
+  "Result steps, left,right (if they differ):": "Result steps, left,right (if they differ):",
+  "Opens both results side by side with the same color range. Units are optional: give all three or none.": "Opens both results side by side with the same color range. Units are optional: give all three or none.",
+  "Left run:": "Left run:",
+  "Right run:": "Right run:",
+  "Pick two different finished runs.": "Pick two different finished runs."
 }

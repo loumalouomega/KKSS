@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 200 | 144 | 56 | 0 |
+| `app` | 201 | 144 | 57 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (200)</summary>
+<details><summary><code>app</code> (201)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -559,6 +559,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_claim_evidence` | read | — |
 | `app__run_compare` | read | — |
 | `app__run_compare_reference` | write | — |
+| `app__run_compare_scale` | write | — |
 | `app__run_contact_verification` | read | — |
 | `app__run_container_gpu_acceptance` | read | — |
 | `app__run_dependency_lock` | read | — |

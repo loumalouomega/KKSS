@@ -133,3 +133,24 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
     }
   }, 600_000);
 });
+
+describe.skipIf(!process.env.KKSS_RUN_TIER4_ACCEPTANCE)('common color scale on real runs', () => {
+  it('writes two comparable copies of a solved sweep', async () => {
+    const { service, invoke, solve, cantilever, close } = await liveProject('scale');
+    try {
+      const { study, state } = await cantilever({ conditionId: 'surfaceLoad', values: { modulus: 1000, direction: [0, 0, -1] } }, 0.8);
+      const settings = structuredClone(state);
+      (settings.assignments[2] as unknown as { values: { modulus: number } }).values.modulus = 2000;
+      const preview = await invoke('queue_variants_preview', { studyId: study.id, reuseMesh: true, rows: [{ name: 'double', settings }] }) as { previewId: string; variants: Array<{ studyId: string; runId: string }> };
+      await solve(preview);
+      const studies = (await service.store().read())!.studies.filter(x => x.id === study.id || x.parentId === study.id);
+      const runs = studies.map(x => ({ studyId: x.id, runId: x.runs.at(-1)!.id, unit: 'm' }));
+      expect(runs).toHaveLength(2);
+      const out = await invoke('run_compare_scale', { runs, field: 'DISPLACEMENT', unit: 'mm' }) as { summary: string; runs: Array<{ copy: string }> };
+      console.info(out.summary);
+      expect(out.summary).toContain('in mm');
+    } finally {
+      await close();
+    }
+  }, 600_000);
+});

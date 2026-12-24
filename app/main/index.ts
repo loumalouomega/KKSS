@@ -68,7 +68,7 @@ import { crashRecoveryAction, crashViewLabel, viewKeyOf } from "./services/recov
 import { cycleTabIndex, steppedPresetIndex, tabIndexAt } from "./services/tabCycle";
 import { runConfirmDiscardTab, runExampleRequest, runLaunchFile, runOpenFile, runReportUnsupported } from "./services/openPipeline";
 import { dropPathsOf, initialStateOf, runDropFiles, runHomeMessage, runShellMessage, runTabsMessage } from "./services/ipcDispatch";
-import { runCloseTab, runContextLostOffer, runCreateTab, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
+import { runCloseTab, runContextLostOffer, runCreateTab, openSidePair, runMeshExportSync, runOpenLatestResults, runSelectTab, runSyncTabs, runWindowClose, screenStateOf } from "./services/tabOrchestration";
 import { homeRecentEntries, projectRootPayloadOf, runCheckSimulationEnvironment, runChooseProjectRoot, runInstallKratosSolver, runPushRecovery, runRestoreRecovery, runWizardStart } from "./services/homeActions";
 import { runCaptureFocusedView, runFocusedViewCatalogue, runInvokeFocusedViewCommand } from "./services/focusedView";
 import { currentSessionOf, runRestoreSession } from "./services/sessionRestore";
@@ -2411,7 +2411,7 @@ app.whenReady().then(() => {
       if (!host || host.currentFile !== file) throw new Error("The result tab changed during navigation.");
       await host.seekReviewFrame(frame, time, contour);
     },
-    captureView: () => captureFocusedView(),
+    captureView: () => captureFocusedView(), openPair: (left, right) => openSidePair({ main: () => main ?? undefined, createTab, meshHosts, setScreen, syncTabs }, left, right),
     viewCatalogue: () => focusedViewCatalogue(),
     printHtmlToPdf: (html) => printHtmlToPdf(html),
     invokeViewCommand: (id, args) => invokeFocusedViewCommand(id, args),
