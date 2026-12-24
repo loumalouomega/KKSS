@@ -2931,6 +2931,10 @@ so the new buttons arrive with the bump).
 - **Plan advice** (`workflows/planAdvice.ts`): a plan preview carries the pre-solve check (Home asks **Run anyway** when it blocks) and a run-time estimate (`runTime.ts`) from comparable local runs on this computer (`machineKey.ts`). Neither may stop planning by failing.
 - **Settings transfer** (`services/settingsTransferCore.ts`): only registry settings travel. Keep secrets, cloud accounts, the MCP server, `llm.toolApproval` and `llm.hooks` excluded, so an imported file cannot loosen what the assistant may do.
 
+## Packs
+
+`workflows/packs.ts` carries data libraries and, since File ▸ Packs, problemtypes and a macro library. Script files (`packScript`) are written to `.kkss/packs/<name>/` on install, where nothing reads them; only `enablePackScripts`, called from the user’s menu (`services/packsUi.ts`), moves them into place. Never give the assistant or the meta server a way to call it. Updating a pack is remove then install, so its scripts start off again.
+
 ## Localization, focus and performance checks
 
 The KKSS-owned interface locale uses `app/shared/i18n/en.json` as stable typed

@@ -110,7 +110,7 @@ import { manualLaunchAvailability, resolveThreads } from "./services/workflows/e
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { runnableContentTool } from "./services/workflows/runnableContent";
 import { turnChangesTool } from "./services/chat/turnUndo";
-import { packTools } from "./services/workflows/packs";
+import { managePacks, packTools } from "./services/packsUi";
 import { verificationStatusTool } from "./services/workflows/verificationStatus";
 import { analysisTools } from "./services/workflows/analysisTools";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
@@ -2787,7 +2787,7 @@ app.whenReady().then(() => {
     exportDiagnostics: () => void exportDiagnostics({ statuses: () => mcpHub?.statuses?.(), runFiles: () => workflows?.runDiagnostics() ?? Promise.resolve([]) }),
     reportIssue: () => void reportAppIssue(),
     exportProjectArchive: () => void exportProjectArchive(workflows),
-    importProjectArchive: () => void importProjectArchive(workflows, projectRoot),
+    importProjectArchive: () => void importProjectArchive(workflows, projectRoot), managePacks: () => void managePacks(projectRoot.explicit(), app.getVersion()),
     reviewRunnableFolder: () => void reviewRunnableFolder(),
     contextHelp: () => {
       const screen = main!.screen();

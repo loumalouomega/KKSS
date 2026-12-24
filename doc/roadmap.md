@@ -151,7 +151,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
-|  | [Problemtypes and macros in shareable packs](#problemtypes-and-macros-in-shareable-packs) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
@@ -227,14 +226,6 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
   - A clamped square plate under uniform pressure: 0.001265 qa⁴/D at the centre.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
-
-### Problemtypes and macros in shareable packs
-
-`app__pack_*` shares material and mesh preset libraries as data-only packs. Problemtypes, macros and sections are left out because they run, and there is no control outside the assistant. Effort: **M**.
-
-- **First test.** Export a problemtype and a material library as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open.
-- **Failure case.** Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
-- **Assistant parity.** The assistant cannot enable scripts.
 
 ### Licence and author summary in reports and exported projects
 
