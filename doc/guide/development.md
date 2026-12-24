@@ -767,3 +767,7 @@ Home’s `WorkflowForm` renders one inline action panel using the shared input/b
 ### Home wizard and goal seek
 
 Home IPC adds `wizardStart {kind: "example" | "own", id?}` (HomeToHost) and `wizardDone` / `nextStep` (HomeToWebview). `pushWorkflows()` also pushes `WorkflowService.activeNextStep()` and caches `nextStepContext()` for the chat's synchronous `currentFiles().nextStep`; the suffix line stays out of `SYSTEM_PROMPT`. `services/examples.ts` exports `extractExample()` (returns the entry path without opening it); `app/renderer/home/wizard.ts` mirrors the `EXAMPLES` ids with a family table pinned by `test/wizard.test.ts`. Goal seek is `workflows/goalSeek.ts` (`SeekSpec.start`) plus the read-only `app__goal_seek_iterates`; Home chains it with `app__goal_seek_next` and every suggested value goes through the normal one-value sweep confirmation.
+
+## Scoring CAD models
+
+`node tools/scoreCad.mjs <folder> --provider NAME --model NAME` (after `npm run build:app`) compares each `<folder>/candidate/*.step` with the file of the same name in `reference/`: a match needs surfaces within 0.2 mm and a volume within 0.5 %. A missing candidate is a miss, and `excluded.json` sets doubtful references aside. It calls no language model; making the candidates is up to you.

@@ -142,7 +142,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
-|  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
+|  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
@@ -214,10 +214,10 @@ The first nine proposals below come from the [SALOME review](#salome-review), an
 
 ### Score the assistant’s CAD models
 
-Measure how well the assistant builds geometry, so that a change of prompt, tool or model can be judged. salome-agent scores itself on [CADSmith](https://github.com/jabarkle/CADSmith), a public set of 95 written part descriptions with reference shapes, using exact volume and the largest distance between surfaces (a match is 0.2 mm or less). Effort: **M**.
+Measure how well the assistant builds geometry, so that a change of prompt, tool or model can be judged. salome-agent scores itself on [CADSmith](https://github.com/jabarkle/CADSmith), a public set of 95 written part descriptions with reference shapes. The scorer exists (`tools/scoreCad.mjs`): it compares candidate STEP files with reference ones by volume and largest surface distance, counts a missing model as a miss and sets listed ambiguous references aside. What is left is producing the candidates by running the assistant. Effort: **S–M**, with an API key.
 
-- **First test.** Run ten descriptions through the headless assistant and score them with CAD’s existing volume and deviation tools. A reference shape scored against itself is a perfect match, and one scaled by 1% is not.
-- **Failure case.** salome-agent’s notes list references that are wrong or ambiguous; keep those apart from real misses. An unfinished model counts as a miss. Check the dataset’s licence before copying any of it into this repository.
+- **First test.** Run ten descriptions through the assistant and score them.
+- **Failure case.** Check the dataset’s licence before copying any of it into this repository.
 - **Assistant parity.** None: this is a maintainer script. Results record the provider, model and tool versions, and running it costs the user’s own tokens, so it stays opt-in.
 
 ### Check the drawing read-back with real models
