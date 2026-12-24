@@ -102,6 +102,7 @@ import { applyCompaction, nextCount } from "./compaction";
 import { RepeatGuard, TextLoopGuard, askUnlessLooping, type LoopAttempt, LOOP_MESSAGE, cutLoop, repeatMessage, type Repeat } from "./repetition";
 import { TurnUndo, type TurnChanges } from "./turnUndo";
 import { TurnHistory } from "./turnHistory";
+import { readBack } from "./drawingReadBack";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
 import { createOpenAiCompatProvider, DEFAULT_GO_BASE_URL, DEFAULT_GO_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_BASE_URL, DEFAULT_ZEN_MODEL } from "./providers/openaiCompat";
 
@@ -1813,7 +1814,7 @@ export class ChatService {
       for (let i = copy.length - 1; i >= 0; i--) {
         const entry = copy[i];
         if (entry.kind === "user") {
-          copy[i] = { ...entry, text: entry.text + this.contextSuffix() };
+          copy[i] = { ...entry, text: entry.text + this.contextSuffix() + readBack(entry) };
           break;
         }
       }

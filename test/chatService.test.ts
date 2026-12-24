@@ -1865,6 +1865,9 @@ describe("user attachments", () => {
     expect(painted).toHaveLength(1);
     expect(painted[0].images).toEqual([{ id: entry.attachments[0].id, ...image }]);
     expect(provider.lastEntries[0].attachments).toHaveLength(2);
+    // The read-back note rides the request copy only.
+    expect(provider.lastEntries[0].text).toContain("write down what you read");
+    expect(entry.text).toBe("what is this?");
     provider.finish("a mesh");
     await settle(4);
     service.flushSync();

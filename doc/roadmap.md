@@ -165,7 +165,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
 |  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
-|  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
+|  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
 |  | [Problemtypes and macros in shareable packs](#problemtypes-and-macros-in-shareable-packs) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
@@ -401,13 +401,13 @@ Measure how well the assistant builds geometry, so that a change of prompt, tool
 - **Failure case.** salome-agent’s notes list references that are wrong or ambiguous; keep those apart from real misses. An unfinished model counts as a miss. Check the dataset’s licence before copying any of it into this repository.
 - **Assistant parity.** None: this is a maintainer script. Results record the provider, model and tool versions, and running it costs the user’s own tokens, so it stays opt-in.
 
-### Turn a drawing into a checked specification first
+### Check the drawing read-back with real models
 
-When a message includes a drawing or photo, have the assistant write down what it read before it builds anything: shapes, dimensions, units and open questions. salome-agent works this way, marks every estimated number with `~`, and lets numbers in the text win over numbers read from the picture. Chat already accepts images and PDFs, so this adds the step between reading and building. Effort: **M**.
+A message with a picture or document now asks the assistant to write down what it read, with estimates marked, and to wait before building. Whether models follow this has not been tried. Effort: **S**, with an API key.
 
-- **First test.** A dimensioned bracket drawing with one missing dimension: the specification lists every given value, marks the missing one as an estimate, and nothing is built until the user accepts or corrects it.
-- **Failure case.** If the image and the text disagree, show both values. If the drawing cannot be read, ask, and do not invent a part. A provider without image support says so before the step starts.
-- **Assistant parity.** This is an assistant feature. The accepted specification is saved with the study, so later edits and reviews can refer to it.
+- **First test.** Send a hand sketch with one dimension left out and see it listed as an open question, with no geometry created.
+- **Failure case.** If the assistant builds first, record the model and tighten the wording or block writes until the read-back is confirmed.
+- **Assistant parity.** This is assistant behaviour.
 
 ### Bring a SALOME study into KKSS
 
