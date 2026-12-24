@@ -88,7 +88,10 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 transient
         return [await read('VELOCITY', 'magnitude', 'max', 'm/s'), await read('VELOCITY', 'magnitude', 'mean', 'm/s'), await read('PRESSURE', 'scalar', 'max', 'Pa')];
       };
       const before = await fields(settled.id, first);
-      const made = await invoke('study_transient_from_steady', { studyId: settled.id, runId: first, timeStep: 0.1, endTime: 0.2 }) as { studyId: string };
+      const made = await invoke('study_transient_from_steady', { studyId: settled.id, runId: first, timeStep: 0.1, endTime: 0.2 }) as { studyId: string; note: string };
+      console.info(made.note);
+      expect(made.note).toContain('velocity changed by');
+      expect(made.note).not.toContain('had not settled');
       const after = await fields(made.studyId, await solve(await invoke('queue_plan_preview', { studyId: made.studyId, reuseMesh: true }) as Planned));
       console.info('flow', before, after);
       for (const [i, value] of before.entries()) expect(Math.abs(after[i]! - value)).toBeLessThan(0.02 * Math.abs(value));

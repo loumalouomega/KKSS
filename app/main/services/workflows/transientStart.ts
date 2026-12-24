@@ -39,3 +39,37 @@ export function transientFromSteady(caseSettings: Json, resultFile: string, time
   ];
   return settings as Json;
 }
+
+/** Change between the last two saved results above which a flow is said not to have settled. */
+export const SETTLED_SHARE = 0.01;
+
+function velocities(vtk: string): number[] | undefined {
+  const head = /(^|\n)VELOCITY 3 (\d+)\s+\S+[ \t\r]*\n/.exec(vtk);
+  if (!head) return undefined;
+  const count = 3 * Number(head[2]);
+  const values = vtk.slice(head.index + head[0].length).split(/\s+/, count).map(Number);
+  return values.length === count && values.every(Number.isFinite) ? values : undefined;
+}
+
+/**
+ * The largest velocity change between two ASCII VTK results, as a share of the
+ * largest speed; undefined when they cannot be compared node by node.
+ */
+export function flowChange(before: string, last: string): number | undefined {
+  const a = velocities(before), b = velocities(last);
+  if (!a || !b || a.length !== b.length) return undefined;
+  let change = 0, speed = 0;
+  for (let i = 0; i < b.length; i += 3) {
+    change = Math.max(change, Math.hypot(b[i]! - a[i]!, b[i + 1]! - a[i + 1]!, b[i + 2]! - a[i + 2]!));
+    speed = Math.max(speed, Math.hypot(b[i]!, b[i + 1]!, b[i + 2]!));
+  }
+  return speed ? change / speed : undefined;
+}
+
+export function settledNote(change: number | undefined): string {
+  if (change === undefined) return " Whether the flow had settled could not be checked.";
+  const share = `${(100 * change).toPrecision(2)} %`;
+  return change > SETTLED_SHARE
+    ? ` The flow had not settled: the velocity still changed by ${share} between the last two saved results, so this does not start from a steady state.`
+    : ` The velocity changed by ${share} between the last two saved results.`;
+}

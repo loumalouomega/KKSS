@@ -368,9 +368,9 @@ A static case with large movement often fails because the whole load arrives at 
 
 ### Start a transient run from a steady result
 
-**Start a transient from this run** does this for heat and flow cases on the same mesh: a heat run keeps its temperatures and then follows the known cooling solution, and a settled flow stays as it was. It does not do structural cases, does not offer a different mesh, and does not check that a flow run had settled. Effort: **S–M**.
+**Start a transient from this run** does this for heat and flow cases on the same mesh: a heat run keeps its temperatures and then follows the known cooling solution, and a settled flow stays as it was. It warns when a flow run had not settled, but does not do structural cases or offer a different mesh. Effort: **S–M**.
 
-- **First test.** Start a flow run from an unsettled one and be told that it had not settled.
+- **First test.** Start a structural vibration from a static result and see the undamped swing about the loaded shape.
 - **Failure case.** A start from a result on a different mesh never silently copies values between nodes that do not match.
 - **Assistant parity.** Extend `app__study_transient_from_steady`.
 

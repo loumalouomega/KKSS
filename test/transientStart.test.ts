@@ -1,4 +1,5 @@
-import { expect, it } from "vitest";
+import { flowChange, settledNote } from "../app/main/services/workflows/transientStart";
+import { describe, expect, it } from "vitest";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -38,4 +39,14 @@ it("says when the steady result a study starts from is no longer the current one
     expect(await startDrift(root, study, [])).toContain("is gone");
     expect(buildChecklist({ geometry: "ready", mesh: "ready", case: "stale" }, undefined, "Solved again.").steps.find(s => s.id === "case")).toMatchObject({ state: "redo", why: "Solved again." });
   } finally { await fs.rm(root, { recursive: true, force: true }); }
+});
+
+describe("whether a flow had settled", () => {
+  const vtk = (u: number) => `POINTS 2 float\nFIELD FieldData 1\nVELOCITY 3 2  float\n${u} 0 0\n2 0 0\n`;
+  it("measures the largest change against the largest speed and says so", () => {
+    expect(flowChange(vtk(1), vtk(1.5))).toBeCloseTo(0.25);
+    expect(settledNote(flowChange(vtk(1), vtk(1.5)))).toContain("had not settled");
+    expect(settledNote(flowChange(vtk(1), vtk(1.001)))).not.toContain("had not settled");
+    expect(flowChange("no velocity", vtk(1))).toBeUndefined();
+  });
 });
