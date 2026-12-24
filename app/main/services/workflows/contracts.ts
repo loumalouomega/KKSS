@@ -71,6 +71,7 @@ export interface StudyReportDefinition {
   figures?: ReportFigureDef[];
 }
 
+export interface SavedFormula { name: string; formula: string; units: Record<string, string>; constants: Record<string, string> }
 /** One term of a conservation balance (verdicts.ts). A quantity term selects
  *  a saved scalar quantity; a setting term reads a numeric dotted
  *  `caseSettings` path from the run. `sign` is the explicit convention (+1
@@ -178,6 +179,8 @@ export interface Study {
   parameters?: StudyParameter[];
   /** Scalar case-setting paths bound to another study's saved quantity. */
   quantityBindings?: QuantityBinding[];
+  /** Formulas over result fields, evaluated again on later runs. */
+  formulas?: SavedFormula[];
   /** User-typed model assumptions shown in every run review beside the
    *  derived ones (workflows/assumptions.ts). Not fingerprinted: they do not
    *  change any solve, so recording one never stales a run. */

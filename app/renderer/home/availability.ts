@@ -78,6 +78,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-shrink"] = study(meshReady ? undefined : "meshNotReady");
   out["study-calibrate"] = study(meshReady ? undefined : "meshNotReady");
   out["study-highlight"] = study(meshReady ? undefined : "meshNotReady");
+  out["study-formula"] = study(run());
   out["study-assimilate"] = study(meshReady ? undefined : "meshNotReady");
   out["study-sensors"] = study(meshReady ? undefined : "meshNotReady");
   out["study-check-run"] = study(!s.hasSelectedRun ? "noRun" : undefined);

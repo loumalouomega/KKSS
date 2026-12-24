@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 203 | 144 | 59 | 0 |
+| `app` | 205 | 145 | 60 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (203)</summary>
+<details><summary><code>app</code> (205)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -544,6 +544,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_resume_row` | write | — |
 | `app__queue_retry_variant_preview` | read | — |
 | `app__queue_variants_preview` | read | — |
+| `app__result_formula` | read | — |
 | `app__run_accessibility_acceptance_audit` | read | — |
 | `app__run_adjoint_gradient` | read | — |
 | `app__run_agent_experiments` | read | — |
@@ -654,6 +655,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_copy_source_into_project` | write | — |
 | `app__study_create` | write | — |
 | `app__study_duplicate` | write | — |
+| `app__study_formula_save` | write | — |
 | `app__study_highlight_load` | write | — |
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |

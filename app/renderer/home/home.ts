@@ -655,6 +655,21 @@ document.getElementById("study-assimilate")!.addEventListener("click", () => {
   ], values => workflowCall("study_assimilate", { studyId: study.id, readings: values.readings, initial: Number(values.initial), spread: Number(values.spread), noise: Number(values.noise), members: Number(values.members) }),
     t("For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result."));
 });
+/** "a=1 MPa, b=m" as a record. */
+const assignments = (text: string) => Object.fromEntries((text ?? "").split(",").map(part => part.split("=").map(s => s.trim())).filter(part => part.length === 2 && part[0] && part[1]) as [string, string][]);
+document.getElementById("study-formula")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Derived quantity with units…"), [
+    { name: "formula", label: t("Formula (empty: the saved ones):"), value: "", optional: true },
+    { name: "units", label: t("Field units (NAME=Pa, …):"), value: "", optional: true },
+    { name: "constants", label: t("Constants (yield=250 MPa, …):"), value: "", optional: true },
+    { name: "name", label: t("Save on the study as (optional):"), value: "", optional: true },
+  ], values => {
+    const definition = { formula: values.formula ?? "", units: assignments(values.units), constants: assignments(values.constants) };
+    workflowCall(values.name?.trim() ? "study_formula_save" : "result_formula",
+      values.name?.trim() ? { studyId: study.id, name: values.name, ...definition } : { studyId: study.id, runId, ...definition });
+  }, t("Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked."));
+});
 document.getElementById("study-highlight")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Show what a load acts on…"), [{ name: "region", label: t("Mesh region (SubModelPart):"), value: "" }],
@@ -1550,7 +1565,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

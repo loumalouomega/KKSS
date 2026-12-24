@@ -137,7 +137,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
-|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
+|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -151,11 +151,11 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  
 ### Unit-aware derived field calculator in Mesh mode
 
-Mesh already has a field calculator with a safe formula evaluator, and derives von Mises and principal stresses from a tensor. Some fields also know their physical units. What is left is to join these: check the units of a formula, and save the result as a quantity that a study can evaluate again on its next run, such as a safety margin against yield. Effort: **S–M**.
+A study can already check the units of a formula over its result fields, evaluate it, save it and evaluate it again on a later run (**Derived quantity with units…**, `app__result_formula`). What is left is the same check inside Mesh mode's own field calculator, so that a derived field written there carries its unit, plus a preview tool in the Mesh MCP server. Effort: **S**, in Mesh.
 
-- **First test.** On the [plate with a hole](./guide/tutorial-plate-hole.md), save a safety margin as yield stress divided by von Mises stress. Its smallest value must sit where the von Mises stress is largest. Solve again on another mesh, and the study evaluates the saved quantity without retyping it.
-- **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
-- **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
+- **First test.** In Mesh mode, derive `yield / VON_MISES_STRESS` with both units given and see the new field reported as dimensionless.
+- **Failure case.** Adding incompatible units (for example `Pa + m`) must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
+- **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server.
 
 ### Keep viewer arrangement in a layout
 
