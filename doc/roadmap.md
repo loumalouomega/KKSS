@@ -136,7 +136,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh: saved densities, then “Compare an optimised shape at several thresholds” |
+|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh pull request #290, then “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh pull request #290 |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
@@ -258,7 +258,7 @@ These ideas come from what changed in the three programs since they were [first 
 
 ### Check an optimised shape before using it
 
-Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. It waits for Mesh’s “A topology run saves no densities” (without them there is no shape to check) and “Compare an optimised shape at several thresholds”.
+Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. The densities it needs are saved by VSCode-MDPA-Preview#290; it still waits for that to reach KKSS and for Mesh’s “Compare an optimised shape at several thresholds”.
 
 - **First test.** Optimise a cantilever to half its volume, cut at 50% and solve the result. The study reports the volume kept, the change in tip movement and the peak stress, side by side with the solid part.
 - **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
