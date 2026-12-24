@@ -1951,9 +1951,9 @@ const layouts = layoutActions({
   toggle: (p) => ({ terminal: toggleTerminal, chat: toggleChat, jobs: toggleJobs, study: toggleStudy, project: toggleProject })[p](),
   setSizes: (sizes) => main?.setPanelSizes(sizes),
   sizes: () => main!.panelSizes(),
-  read: () => stateStore.get("workspaceLayouts"),
+  read: () => stateStore.get("workspaceLayouts"), viewerPage: () => main?.shell.webContents,
   write: (value) => void stateStore.update("workspaceLayouts", value),
-  applied: (damaged) => { if (damaged) toast("warning", t("The saved layout could not be read, so the default one was applied.")); saveSessionSoon(); },
+  applied: (damaged, viewers) => { if (damaged) toast("warning", t("The saved layout could not be read, so the default one was applied.")); else if (viewers) toast("info", t("Viewer sections and ribbons apply to documents opened from now on.")); saveSessionSoon(); },
   saved: () => toast("info", t("Layout saved.")),
 });
 

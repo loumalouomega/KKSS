@@ -222,7 +222,7 @@ Ask the assistant for an uncertainty study with limits: `app__run_uncertainty_se
 
 ## Workspace layouts
 
-**View ▸ Layouts** switches between **Prepare Geometry** and **Review Results**: which panels are open (terminal, assistant, jobs, study, project) and how big they are. Arrange the window and choose **Save Current as…** to replace either one. A layout holds no documents, paths or settings. A saved layout that cannot be read falls back to the built-in one, with a notice.
+**View ▸ Layouts** switches between **Prepare Geometry** and **Review Results**: which panels are open (terminal, assistant, jobs, study, project), how big they are, and the viewers’ pinned section and ribbon arrangement. Arrange the window and choose **Save Current as…** to replace either one. A layout holds no documents, paths or settings. The viewers’ part applies to documents opened after you choose the layout; changing a pin or ribbon in a viewer that was already open saves that viewer’s arrangement over it. The two built-in layouts leave the viewers as they are. A saved layout that cannot be read falls back to the built-in one, with a notice.
 
 ## Check a result by doubling the loads
 

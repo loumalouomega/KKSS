@@ -1939,5 +1939,6 @@
   "Field units (NAME=Pa, …):": "Unidades de campos (NOMBRE=Pa, …):",
   "Constants (yield=250 MPa, …):": "Constantes (yield=250 MPa, …):",
   "Save on the study as (optional):": "Guardar en el estudio como (opcional):",
-  "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.": "Las componentes de un vector son NOMBRE_x, NOMBRE_y, NOMBRE_z. Un campo sin unidad indicada se evalúa, pero se marca como no comprobado."
+  "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.": "Las componentes de un vector son NOMBRE_x, NOMBRE_y, NOMBRE_z. Un campo sin unidad indicada se evalúa, pero se marca como no comprobado.",
+  "Viewer sections and ribbons apply to documents opened from now on.": "Las secciones y cintas de los visores se aplican a los documentos que se abran a partir de ahora."
 }

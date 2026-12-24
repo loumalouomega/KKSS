@@ -147,7 +147,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
-| **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  
 ### Unit-aware derived field calculator in Mesh mode
 
@@ -156,14 +155,6 @@ A study can already check the units of a formula over its result fields, evaluat
 - **First test.** In Mesh mode, derive `yield / VON_MISES_STRESS` with both units given and see the new field reported as dimensionless.
 - **Failure case.** Adding incompatible units (for example `Pa + m`) must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
 - **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server.
-
-### Keep viewer arrangement in a layout
-
-**View ▸ Layouts** saves which panels are open and their sizes. It does not keep a viewer’s own arrangement: its pinned section and ribbon groups. Effort: **S–M**, after both viewers can report and set these from outside.
-
-- **First test.** Apply a layout and get back the same pinned section in Mesh and the same ribbon groups in CAD.
-- **Failure case.** A layout never holds model edits, file paths or solver settings.
-- **Assistant parity.** None: an interface preference.
 
 ### Ideas for trusting a result {#trust-proposals}
 
