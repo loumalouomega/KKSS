@@ -28,4 +28,38 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
       await close();
     }
   }, 600_000);
+
+  it('cuts the mesh down to one Part when the failure does not need the other', async () => {
+    const { root, invoke, cantilever, studyOf, close } = await liveProject('shrink-parts');
+    try {
+      const { study, state } = await cantilever({ conditionId: 'surfaceLoad', values: { modulus: 1000, direction: [0, 0, -1] } }, 1.5);
+      // The meshed beam with its elements shared out between two Parts, by which half they sit in.
+      const text = await fs.readFile(path.resolve(root, (await studyOf(study.id)).mesh!.path), 'utf8');
+      const x = new Map((/Begin Nodes\n([\s\S]*?)End Nodes/.exec(text)![1]!).trim().split('\n').map(line => { const v = line.trim().split(/\s+/).map(Number); return [v[0]!, v[1]!]; }));
+      const halves: Record<'First' | 'Second', number[]> = { First: [], Second: [] };
+      for (const line of /Begin Elements \S+\n([\s\S]*?)End Elements/.exec(text)![1]!.trim().split('\n')) {
+        const [id, , ...nodes] = line.trim().split(/\s+/).map(Number);
+        halves[nodes.reduce((sum, n) => sum + x.get(n)!, 0) < 0 ? 'First' : 'Second'].push(id!);
+      }
+      const parts = Object.entries(halves).map(([name, ids]) => `Begin SubModelPart ${name}\nBegin SubModelPartElements\n${ids.join('\n')}\nEnd SubModelPartElements\nEnd SubModelPart\n`).join('');
+      await fs.writeFile(path.join(root, 'halves.mdpa'), `${text}\n${parts}`);
+      await invoke('study_attach_mesh', { studyId: study.id, meshPath: path.join(root, 'halves.mdpa') });
+      state.assignments = [{ conditionId: 'parts', smpPath: 'First', values: {} }, { conditionId: 'parts', smpPath: 'Second', values: {} },
+        { conditionId: 'displacement', smpPath: 'Nowhere', values: { value: [0, 0, 0], constrained: true } }] as never;
+      state.materials = ['First', 'Second'].map(smpPath => ({ ...state.materials[0]!, smpPath }));
+      await invoke('study_set_settings', { studyId: study.id, caseSettings: state as unknown as Json });
+      const out = await invoke('study_shrink_failure', { studyId: study.id }) as { status: string; failure: string; removed: string[]; directory: string; summary: string };
+      console.info(out.summary);
+      expect(out.status).toBe('reduced');
+      expect(out.failure).toContain('Nowhere');
+      expect(out.removed.filter(r => r.startsWith('part '))).toHaveLength(1);
+      const kept = out.removed.includes('part First') ? 'Second' : 'First';
+      const mesh = await fs.readFile(path.join(out.directory, 'mesh.mdpa'), 'utf8');
+      expect(mesh).toContain(`Begin SubModelPart ${kept}`);
+      expect(mesh).not.toContain(`Begin SubModelPart ${kept === 'First' ? 'Second' : 'First'}`);
+      expect(mesh.length).toBeLessThan(text.length);
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });

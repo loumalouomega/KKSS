@@ -205,9 +205,9 @@ The six proposals below are KKSS’s own. They come from [reading the three code
 
 ### Shrink a failing case
 
-**Shrink a failing case…** drops loads and supports and halves the end time while the same failure remains. It does not reduce the mesh or remove Parts, materials, monitors or outputs, so a failure in a large model stays large to share. Effort: **M**.
+**Shrink a failing case…** cuts whole Parts out of the mesh, drops loads and supports and halves the end time while the same failure remains. It does not thin the mesh inside a Part, remove monitors or outputs, or cut Parts out of a mesh with geometry or constraint blocks. Effort: **M**.
 
-- **First test.** Take a tutorial with several Parts, break one, and get a case whose mesh holds only that Part, still failing with the same message.
+- **First test.** A case with one large Part that fails becomes a much smaller mesh with the same message.
 - **Failure case.** A smaller case that fails differently does not count.
 - **Assistant parity.** Extend `app__study_shrink_failure`.
 

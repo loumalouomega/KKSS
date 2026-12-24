@@ -3,6 +3,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
 import type { Json } from "./contracts";
+import { dropPart } from "./shrinkMesh";
 import { failureSignature, shrinkCase, type Attempt, type ShrinkOutcome } from "./shrinkCase";
 
 export interface ShrinkRunDeps {
@@ -13,12 +14,17 @@ export interface ShrinkRunDeps {
 
 export async function shrinkStudy(deps: ShrinkRunDeps, input: { directory: string; meshPath: string; caseSettings: Json; maxRuns: number; secondsPerRun: number }): Promise<ShrinkOutcome & { directory: string; files: string[] }> {
   const { directory } = input;
-  const write = async (name: string, settings: Json): Promise<{ folder: string; error?: string }> => {
+  const mesh = await fs.readFile(input.meshPath, "utf8");
+  const cut = (dropped: string[]) => dropped.reduce<{ text: string; emptied: string[] }>((at, part) => {
+    const next = dropPart(at.text, part);
+    return { text: next.text, emptied: [...at.emptied, ...next.emptied] };
+  }, { text: mesh, emptied: [] });
+  const write = async (name: string, settings: Json, dropped: string[]): Promise<{ folder: string; error?: string }> => {
     const folder = path.join(directory, name);
     await fs.rm(folder, { recursive: true, force: true });
     await fs.mkdir(folder, { recursive: true });
     const meshPath = path.join(folder, "mesh.mdpa");
-    await fs.copyFile(input.meshPath, meshPath);
+    await fs.writeFile(meshPath, cut(dropped).text);
     try {
       const problemtype = (settings as { problemtypeId?: string }).problemtypeId;
       await deps.call("mesh__case_write_state", { meshPath, state: settings });
@@ -26,9 +32,9 @@ export async function shrinkStudy(deps: ShrinkRunDeps, input: { directory: strin
       return { folder };
     } catch (error) { return { folder, error: error instanceof Error ? error.message : String(error) }; }
   };
-  const attempt = async (settings: Json, run: number): Promise<Attempt> => {
+  const attempt = async (settings: Json, run: number, dropped: string[]): Promise<Attempt> => {
     deps.progress?.(`Run ${run} of at most ${input.maxRuns}`);
-    const made = await write("trial", settings);
+    const made = await write("trial", settings, dropped);
     // A case the generator refuses is a failure too: its message is what must remain.
     if (made.error) return { failed: true, ...failureSignature(`Error: ${made.error}`) };
     return new Promise(resolve => {
@@ -39,11 +45,12 @@ export async function shrinkStudy(deps: ShrinkRunDeps, input: { directory: strin
       });
     });
   };
-  const outcome = await shrinkCase(input.caseSettings, attempt, { maxRuns: input.maxRuns, stopped: deps.stopped });
+  const outcome = await shrinkCase(input.caseSettings, attempt, { maxRuns: input.maxRuns, stopped: deps.stopped,
+    cut: dropped => { try { return cut(dropped).emptied; } catch { return null; } } });
   const failed = outcome.status !== "does not fail";
   await fs.rm(path.join(directory, "trial"), { recursive: true, force: true });
   if (!failed) return { ...outcome, directory, files: [] };
-  const smallest = await write("smallest", outcome.settings);
+  const smallest = await write("smallest", outcome.settings, outcome.dropped);
   return { ...outcome, directory: smallest.folder, files: (await fs.readdir(smallest.folder)).sort() };
 }
 
