@@ -1113,6 +1113,12 @@ describe('shared workflow tools', () => {
     expect(call.outputPath).toBe(outputPath);
     expect(call).not.toHaveProperty('maxElements');
     expect((await validate(gen2)).join('\n')).not.toMatch(/no longer has/);
+    // Elements that would make the solve wrong stop it too: nobody previewed this mesh.
+    const good = await fs.readFile(outputPath, 'utf8');
+    const nodes = 'Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\nEnd Nodes\n';
+    await fs.writeFile(outputPath, `${nodes}Begin Elements Element3D4N\n1 0 1 3 2 4\nEnd Elements\nBegin SubModelPart Inlet\nBegin SubModelPartNodes\n1\nEnd SubModelPartNodes\nEnd SubModelPart\n`);
+    expect((await validate(gen2)).join('\n')).toContain('1 of 1 tetrahedra are inside out (negative volume). The solve was not started.');
+    await fs.writeFile(outputPath, good);
 
     // Persisting attaches the adapted mesh to cycle 2's study and stamps the
     // cycle-2 run with its adaptation provenance.

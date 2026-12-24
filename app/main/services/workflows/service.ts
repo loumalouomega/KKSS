@@ -79,8 +79,8 @@ import { buildBundle } from './verificationBundle';
 import { compareCopy, copyMdpa, copySettings, type Copy } from './turnedCopy';
 import { CHECKED_TUTORIALS, guessTutorial, tutorialProgress } from './tutorialProgress';
 import { TUTORIALS } from './tutorialSpecs';
-import { parseMdpaGeometry } from './preflight';
-import { readPreflightMesh } from './preflightMesh';
+import { parseMdpaGeometry, preflightLines } from './preflight';
+import { brokenRowMesh, readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyMissedCopies, studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { noticedByReview } from './plantedMistakes';
@@ -88,7 +88,6 @@ import { flowChange, settledNote, startFields, transientFromSteady } from './tra
 import { describeShrink, shrinkStudy } from './shrinkRun';
 import { progress } from '../outputBus';
 import { compareWithReference, describeReference, type ReferenceComparison } from './referenceCompare';
-import { preflightLines } from './preflight';
 import { recordUncertainty } from './studyUncertainty';
 import { judgeProbeGroup, probeRows } from './longStudyProbe';
 import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
@@ -683,7 +682,7 @@ export class WorkflowService {
         return { reason: `Region listing unavailable for this mesh: ${error instanceof Error ? error.message : String(error)}` };
       }
     }
-    return { reason: 'Region listing is only available for MDPA meshes, non-MDPA meshes with an adjacent CAD handoff manifest, or with the mesh MCP server connected.' };
+    return { reason: 'Region listing is only available for MDPA meshes, mesh that is not MDPAes with an adjacent CAD handoff manifest, or with the mesh MCP server connected.' };
   }
   /** References held outside caseSettings: monitors/view layers beside the mesh,
    *  saved quantities of earlier runs. */
@@ -2841,6 +2840,7 @@ export class WorkflowService {
           errors.push(`${why} no longer has ${lost.map(row => row.path).join(', ')}, which the case still references (matched by name only); the solve was not started.`);
         }
       } else errors.push(`Regions could not be compared for this ${task.args.meshProducedBy === 'adapt' ? 'adapted' : 'geometry'} row (${listing.reason ?? 'unknown reason'}); the solve was not started.`);
+      errors.push(...await brokenRowMesh(validationMesh));
     }
     const validation = await this.queuedTool(task, 'mesh__case_validate', { meshPath: validationMesh, problemtype, state }).catch(error => {
       errors.push(error instanceof Error ? error.message : String(error)); return undefined;
@@ -4821,7 +4821,7 @@ export class WorkflowService {
           }
           return { start: await valueAt(selected), iterates, ...(skipped.length ? { skipped } : {}) };
         }),
-      tool('study_preflight', 'Read-only pre-solve sanity check of a study\'s recorded case settings against its attached MDPA mesh: blocking findings for a region missing from the mesh or empty, a missing or non-positive material, a floating or under-constrained body and a reversed pressure face; advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, non-MDPA or unreadable mesh, mesh too large) is listed as incomplete and the status is never ready. It never solves, writes or changes the study.', { studyId: str }, ['studyId'], async args => {
+      tool('study_preflight', 'Read-only pre-solve sanity check of a study\'s recorded case settings against its attached MDPA mesh (a VTK or STL mesh has only its element shapes checked): blocking findings for a region missing from the mesh or empty, a missing or non-positive material, a floating or under-constrained body and a reversed pressure face; advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, unreadable mesh, one that is not MDPA, mesh too large) is listed as incomplete and the status is never ready. It never solves, writes or changes the study.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project studies.');
         const study = this.study(project, text(args, 'studyId'));

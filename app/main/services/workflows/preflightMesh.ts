@@ -2,15 +2,25 @@
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileRevision, fingerprint, resolveReference } from './project';
-import { parseMdpaGeometry, runPreflight, type PreflightReport } from './preflight';
+import { parseMdpaGeometry, runPreflight, shapeFindings, type MdpaGeometry, type PreflightReport } from './preflight';
+import { readShapeGeometry, SHAPE_EXTENSIONS } from './meshShapeRead';
 import { summarizeRegion } from './regionSummary';
 import { missedCopies, plantMistakes } from './plantedMistakes';
 import { analysisPool } from './analysisPool';
 import type { Study } from './contracts';
 
-export async function readPreflightMesh(meshFile: string | undefined): Promise<{ mdpaText?: string; meshUnavailableReason?: string }> {
+export async function readPreflightMesh(meshFile: string | undefined): Promise<{ mdpaText?: string; shapeGeometry?: MdpaGeometry; meshUnavailableReason?: string }> {
   if (!meshFile) return { meshUnavailableReason: 'This study has no attached mesh, so the geometry checks did not run.' };
-  if (path.extname(meshFile).toLowerCase() !== '.mdpa') return { meshUnavailableReason: `${path.basename(meshFile)} is not an MDPA mesh; the geometry checks need MDPA text.` };
+  const extension = path.extname(meshFile).toLowerCase();
+  const name = path.basename(meshFile);
+  if (SHAPE_EXTENSIONS.includes(extension)) {
+    try {
+      return { shapeGeometry: await readShapeGeometry(meshFile), meshUnavailableReason: `${name} is not an MDPA mesh, so only its element shapes were checked; regions, supports and pressure faces need MDPA.` };
+    } catch (error) {
+      return { meshUnavailableReason: `Cannot check ${name}: ${error instanceof Error ? error.message : String(error)}.` };
+    }
+  }
+  if (extension !== '.mdpa') return { meshUnavailableReason: `${name} is not an MDPA, VTK or STL mesh, so the geometry checks did not run.` };
   const before = await fileRevision(meshFile);
   try {
     const mdpaText = await fs.readFile(meshFile, 'utf8');
@@ -19,6 +29,13 @@ export async function readPreflightMesh(meshFile: string | undefined): Promise<{
   } catch (error) {
     return { meshUnavailableReason: `Cannot read ${path.basename(meshFile)}: ${error instanceof Error ? error.message : String(error)}` };
   }
+}
+
+/** Nobody previews a sweep or adapted row's mesh, so elements that would make its solve wrong stop it. */
+export async function brokenRowMesh(meshFile: string): Promise<string[]> {
+  const { mdpaText } = await readPreflightMesh(meshFile);
+  const broken = mdpaText === undefined ? [] : shapeFindings(parseMdpaGeometry(mdpaText), false).broken;
+  return broken.length ? [`${broken.join(' ')} The solve was not started.`] : [];
 }
 
 export async function studyPreflight(root: string, study: Study, read?: Awaited<ReturnType<typeof readPreflightMesh>>): Promise<unknown> {

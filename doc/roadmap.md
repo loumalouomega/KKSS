@@ -135,8 +135,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Widen the mesh shape check](#widen-the-mesh-shape-check) | S–M | — |
-|  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
+| **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
@@ -159,14 +158,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 | **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
 |  
-### Widen the mesh shape check
-
-The pre-solve check flags badly shaped solid, shell and 2D elements in MDPA meshes, judging higher-order elements by their corners and mid-side nodes. It does not read a mesh that is not MDPA, or check a geometry sweep beyond the base study. Effort: **S–M**.
-
-- **First test.** An STL or VTK mesh with an inside-out tetrahedron is flagged.
-- **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
-- **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
-
 ### Unit-aware derived field calculator in Mesh mode
 
 Mesh already has a field calculator with a safe formula evaluator, and derives von Mises and principal stresses from a tensor. Some fields also know their physical units. What is left is to join these: check the units of a formula, and save the result as a quantity that a study can evaluate again on its next run, such as a safety margin against yield. Effort: **S–M**.

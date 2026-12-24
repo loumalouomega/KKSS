@@ -161,6 +161,8 @@ const problemOf = (settings: Json): Record<string, Json> => {
 
 export interface PreflightInput {
   caseSettings: Json;
+  /** Elements of a mesh that is not MDPA: only their shapes can be checked. */
+  shapeGeometry?: MdpaGeometry;
   /** MDPA text; undefined when the mesh is absent, unreadable or not MDPA. */
   mdpaText?: string;
   /** Why no geometry is available (named file, unreadable mesh, non-MDPA format). */
@@ -183,6 +185,53 @@ function unitSystemOf(speed: number): "m-N-s" | "mm-N-s" | "unknown" {
   if (speed >= 50 && speed <= 2e4) return "m-N-s";
   if (speed >= 5e4 && speed <= 2e7) return "mm-N-s";
   return "unknown";
+}
+
+/** Inside-out, folded, badly shaped and one-element-thick findings for the mesh's elements. */
+export function shapeFindings(geometry: MdpaGeometry, structural: boolean): { findings: PreflightFinding[]; checked: boolean; broken: string[] } {
+  const findings: PreflightFinding[] = [];
+  const broken: string[] = [];
+  let checked = false;
+  const tets = geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
+  for (const [kind, name] of [["hex", "hexahedra"], ["wedge", "wedges"], ["pyramid", "pyramids"], ["face", "shell or 2D elements"]] as const) {
+    const elements = geometry.elements.filter(e => e.shape === kind);
+    if (!elements.length) continue;
+    checked = true;
+    const shape = cornerShape(geometry.nodes, elements.map(e => e.nodes.slice(0, e.corners)), kind);
+    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
+    if (shape.folded) {
+      const message = `${shape.folded} of ${shape.total} ${name} are folded over or inside out.`;
+      say(message);
+      broken.push(message);
+    }
+    if (shape.skewed) say(`${shape.skewed} of ${shape.total} ${name} are badly skewed, which spoils the solution around them. Improve or refine the mesh there.`);
+  }
+
+  const curved = geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.edgeNodes) : [];
+  if (curved.length) {
+    checked = true;
+    const stray = strayMidNodes(geometry.nodes, curved as Required<(typeof curved)[number]>[]);
+    if (stray) findings.push({ check: "mesh-shape", severity: "advisory", message: `${stray} of ${curved.length} higher-order elements have a mid-side node far from the middle of its edge, which distorts them.`, fix: { kind: "studyStage", stage: "mesh" } });
+  }
+
+  if (tets.length) {
+    checked = true;
+    const shape = tetShape(geometry.nodes, tets.map(e => e.nodes.slice(0, 4)));
+    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
+    if (shape.insideOut) {
+      const message = `${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`;
+      say(message);
+      broken.push(message);
+    }
+    if (shape.flat) say(`${shape.flat} of ${shape.total} tetrahedra are nearly flat, which spoils the solution around them. Improve or refine the mesh there.`);
+    // Quadratic tetrahedra bend well even one element thick.
+    if (structural && !tets.some(e => e.quadratic)) {
+      const advice = "Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.";
+      if (shape.everyNodeOnSurface) say(`The mesh is one element thick everywhere (every node is on the surface). ${advice}`);
+      else if (shape.thinShare > THIN_SHARE) say(`The mesh is one element thick over ${Math.round(100 * shape.thinShare)} % of its surface${thinRegion(geometry, shape.thin.map(i => tets[i]!.id))}. ${advice}`);
+    }
+  }
+  return { findings, checked, broken };
 }
 
 export function runPreflight(input: PreflightInput): PreflightReport {
@@ -306,37 +355,12 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     if (region && region.nodes.size && !region.elements.size) findings.push({ check: "region", severity: "advisory", region: a.smpPath, message: `Self weight is set on "${a.smpPath}", which holds no elements: only the elements touching its nodes get part of the weight, so most of it is missing. Set it on the solid Part instead.`, fix: { kind: "studyStage", stage: "case" } });
   }
 
-  // Shape of the tetrahedra.
-  const tets = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
-  for (const [kind, name] of [["hex", "hexahedra"], ["wedge", "wedges"], ["pyramid", "pyramids"], ["face", "shell or 2D elements"]] as const) {
-    const elements = geometry?.elements.filter(e => e.shape === kind) ?? [];
-    if (!geometry || !elements.length) continue;
-    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
-    const shape = cornerShape(geometry.nodes, elements.map(e => e.nodes.slice(0, e.corners)), kind);
-    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
-    if (shape.folded) say(`${shape.folded} of ${shape.total} ${name} are folded over or inside out.`);
-    if (shape.skewed) say(`${shape.skewed} of ${shape.total} ${name} are badly skewed, which spoils the solution around them. Improve or refine the mesh there.`);
-  }
-
-  const curved = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.edgeNodes) : [];
-  if (geometry && curved.length) {
-    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
-    const stray = strayMidNodes(geometry.nodes, curved as Required<(typeof curved)[number]>[]);
-    if (stray) findings.push({ check: "mesh-shape", severity: "advisory", message: `${stray} of ${curved.length} higher-order elements have a mid-side node far from the middle of its edge, which distorts them.`, fix: { kind: "studyStage", stage: "mesh" } });
-  }
-
-  if (geometry && tets.length) {
-    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
-    const shape = tetShape(geometry.nodes, tets.map(e => e.nodes.slice(0, 4)));
-    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
-    if (shape.insideOut) say(`${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`);
-    if (shape.flat) say(`${shape.flat} of ${shape.total} tetrahedra are nearly flat, which spoils the solution around them. Improve or refine the mesh there.`);
-    // Quadratic tetrahedra bend well even one element thick.
-    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural" && !tets.some(e => e.quadratic)) {
-      const advice = "Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.";
-      if (shape.everyNodeOnSurface) say(`The mesh is one element thick everywhere (every node is on the surface). ${advice}`);
-      else if (shape.thinShare > THIN_SHARE) say(`The mesh is one element thick over ${Math.round(100 * shape.thinShare)} % of its surface${thinRegion(geometry, shape.thin.map(i => tets[i]!.id))}. ${advice}`);
-    }
+  const shape = geometry ?? input.shapeGeometry;
+  if (shape) {
+    const structural = record(input.caseSettings) && input.caseSettings.problemtypeId === "structural";
+    const found = shapeFindings(shape, structural);
+    findings.push(...found.findings);
+    if (found.checked) checked.push("mesh-shape");
   }
 
   // Reversed pressure faces.
@@ -414,7 +438,7 @@ export function runPreflight(input: PreflightInput): PreflightReport {
       "A floating body means rigid-body modes survive the prescribed displacements (rigid-mode projection; internal mechanisms are not detected).",
       "A pressure facet is reversed when its node-order normal points into the single adjacent solid element, so a positive pressure would not compress; facets shared by two elements or none are not classified.",
       "The unit check compares sqrt(E/ρ) with typical m-N-s and mm-tonne-N-s ranges; it is advisory and cannot prove the units right.",
-      "An unreadable or non-MDPA mesh makes the geometry checks incomplete, never ready.",
+      "An unreadable or mesh that is not MDPA makes the geometry checks incomplete, never ready.",
     ],
   };
 }
@@ -433,7 +457,7 @@ export function preflightTool(run: (args: Record<string, unknown>) => Promise<un
   return {
     name: "app__study_preflight",
     description:
-      "Read-only pre-solve sanity check of a study's recorded case settings against its attached MDPA mesh: blocking findings for a region missing from the mesh or empty, a material missing for a part (or non-positive Young's modulus/density), a floating or under-constrained body (rigid-mode projection of the displacement supports), and a reversed pressure face (winding normal pointing into the solid); advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, unreadable or non-MDPA mesh, mesh too large) is listed as incomplete and the status is never ready. Never solves, writes or changes the study.",
+      "Read-only pre-solve sanity check of a study's recorded case settings against its attached MDPA mesh (a VTK or STL mesh has only its element shapes checked): blocking findings for a region missing from the mesh or empty, a material missing for a part (or non-positive Young's modulus/density), a floating or under-constrained body (rigid-mode projection of the displacement supports), and a reversed pressure face (winding normal pointing into the solid); advisory findings for a suspected mixed-unit system. Each finding names the region or key. A check that cannot run (no mesh, unreadable or mesh that is not MDPA, mesh too large) is listed as incomplete and the status is never ready. Never solves, writes or changes the study.",
     inputSchema: { type: "object", additionalProperties: false, required: ["studyId"], properties: { studyId: { type: "string" } } },
     invoke: run,
   };

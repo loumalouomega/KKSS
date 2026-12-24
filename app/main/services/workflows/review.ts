@@ -1,3 +1,4 @@
+import { parseMdpaGeometry, shapeFindings } from './preflight';
 import { createHash } from 'node:crypto';
 import { describeReference } from './referenceCompare';
 import { createReadStream } from 'node:fs';
@@ -246,6 +247,8 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   // density that no longer matches the pick) is a finding, never silently
   // resolved — the run was solved with the case material.
   evidence.findings.push(...materialDivergenceFindings(study.intent, run.settings));
+  // A geometry sweep row has its own mesh, which no plan preview has seen.
+  if (study.geometry && meshText) evidence.findings.push(...shapeFindings(parseMdpaGeometry(meshText), false).findings.map(f => ({ severity: 'warning' as const, message: f.message, target: 'mesh' as const })));
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
   const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : undefined;
   // Written after an earlier result counts as hindsight even if it was not flagged when saved.

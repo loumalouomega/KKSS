@@ -1134,7 +1134,7 @@ Mesh mode also provides **Selection** and **Properties** in the ribbon's **Inspe
 
 ### Pre-solve preflight
 
-The assistant tool `app__study_preflight` checks a study's recorded case settings against its attached MDPA mesh before any solve, and names the region or key behind every finding. **Blocking**: a region missing from or empty in the mesh, a missing or non-positive material, a floating or under-constrained body (rigid motion survives the supports) and a reversed pressure face (facet normals pointing into the solid). **Advisory**: a suspected mixed unit system. A check that cannot run — no mesh, an unreadable or non-MDPA mesh, or a mesh above the size limit — is reported as **incomplete**, so a case is never marked ready on missing evidence. The check is read-only.
+The assistant tool `app__study_preflight` checks a study's recorded case settings against its attached MDPA mesh before any solve, and names the region or key behind every finding. **Blocking**: a region missing from or empty in the mesh, a missing or non-positive material, a floating or under-constrained body (rigid motion survives the supports) and a reversed pressure face (facet normals pointing into the solid). **Advisory**: a suspected mixed unit system. Element shapes are also checked (inside out, folded, badly skewed). A VTK or STL mesh has only those shapes checked, and the rest is reported as not done. A geometry sweep row or an adapted mesh with inside-out or folded elements is not solved. A check that cannot run — no mesh, an unreadable or unsupported mesh, or a mesh above the size limit — is reported as **incomplete**, so a case is never marked ready on missing evidence. The check is read-only.
 
 ### Would the check notice a mistake?
 
