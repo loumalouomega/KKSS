@@ -3,6 +3,7 @@ import { sanitizeSelection, type SelectionSummary } from "../services/selectionS
 import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../../../mesh/src/parser/embedderContract";
 import { isNavPreset, NAV_PRESETS } from "../../../mesh/src/parser/embedderContract";
 import { MESH_VIEW_COMMAND_DENYLIST } from "../services/viewCommands";
+import { ViewRequestCorrelator } from "../services/viewRequestCorrelator";
 /**
  * Mesh mode host — reuses the submodule's MdpaEditorProvider and
  * VtkEditorProvider classes UNMODIFIED. Their `vscode` import is satisfied by
@@ -373,6 +374,16 @@ export class MeshHost {
     void this.currentPanel.webview.postMessage({ type: "embedderInvoke", action });
     return { sent: true, id };
   }
+  private readonly fieldRequests = new ViewRequestCorrelator("field");
+  /** Ask this tab's viewer to show a field, component and colour range (mesh
+   *  `setFieldDisplay`); it answers with what it actually showed. */
+  showField(request: { field?: string; component?: string | number; range?: [number, number] | null }): Promise<Record<string, unknown>> {
+    if (!this.currentPanel || !this.currentFile) throw new Error("No mesh document is open in the focused tab.");
+    const requestId = this.fieldRequests.nextId();
+    const reply = this.fieldRequests.await<Record<string, unknown>>(requestId, 5000, "The mesh viewer did not answer; its document may still be loading.");
+    void this.currentPanel.webview.postMessage({ type: "setFieldDisplay", requestId, ...request });
+    return reply;
+  }
   /** Per-tab checkpoint identity; stable for this host's lifetime. */
   private readonly checkpointId = `mesh-${Date.now().toString(36)}-${Math.random().toString(16).slice(2, 8)}`;
   private checkpointTimer: NodeJS.Timeout | undefined;
@@ -629,6 +640,11 @@ export class MeshHost {
       if (pending?.requestId !== undefined && reply.requestId === pending.requestId && reply.version === 1) {
         pending.finish(reply.ok === true ? undefined : typeof reply.error === "string" ? reply.error : "Contour selection failed.");
       }
+      return;
+    }
+    if (msg?.type === "fieldDisplayResult") {
+      const { type: _type, requestId, ...result } = msg as Record<string, unknown> & { type?: string };
+      this.fieldRequests.settle(typeof requestId === "string" ? requestId : undefined, result);
       return;
     }
     if (msg?.type === "kkss-focus") {
