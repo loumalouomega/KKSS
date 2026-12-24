@@ -138,8 +138,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
-| **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
-|  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
+| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | A Mesh initial displacement condition (structural) |
@@ -166,14 +165,6 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **First test.** Apply a layout and get back the same pinned section in Mesh and the same ribbon groups in CAD.
 - **Failure case.** A layout never holds model edits, file paths or solver settings.
 - **Assistant parity.** None: an interface preference.
-
-### Highlight what a load would act on
-
-`app__study_region_summary` counts what a SubModelPart holds, and the pre-solve check blocks a pressure on a node-only part. The viewer does not yet show it: a mixed icon in the tree and a highlight of the exact conditions a proposed load would use need the Mesh viewer. Effort: **S–M**, after Mesh offers a way to highlight a set from outside.
-
-- **First test.** For a parent with elements in one child and conditions in another, only the conditions light up.
-- **Failure case.** A node-only part highlights nothing and says why.
-- **Assistant parity.** The counts are already available.
 
 ### Ideas for trusting a result {#trust-proposals}
 

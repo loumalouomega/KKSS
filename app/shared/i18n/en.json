@@ -1931,5 +1931,7 @@
   "How far off the guess may be:": "How far off the guess may be:",
   "Measurement noise (standard deviation):": "Measurement noise (standard deviation):",
   "Ensemble members:": "Ensemble members:",
-  "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result.": "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result."
+  "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result.": "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result.",
+  "Show what a load acts on…": "Show what a load acts on…",
+  "Mesh region (SubModelPart):": "Mesh region (SubModelPart):"
 }

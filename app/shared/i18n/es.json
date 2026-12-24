@@ -1931,5 +1931,7 @@
   "How far off the guess may be:": "Cuánto puede fallar la suposición:",
   "Measurement noise (standard deviation):": "Ruido de medida (desviación típica):",
   "Ensemble members:": "Miembros del conjunto:",
-  "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result.": "Para estudios de calor transitorio. Ejecuta el solver miembros × (instantes de medida + 1) veces. El resultado es una estimación, no un resultado de simulación."
+  "For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result.": "Para estudios de calor transitorio. Ejecuta el solver miembros × (instantes de medida + 1) veces. El resultado es una estimación, no un resultado de simulación.",
+  "Show what a load acts on…": "Mostrar dónde actúa una carga…",
+  "Mesh region (SubModelPart):": "Región de la malla (SubModelPart):"
 }
