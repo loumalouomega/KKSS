@@ -3,7 +3,8 @@
  *
  * Before each write tool runs, the files its arguments name (and their
  * sidecars) are kept in memory. Undo puts them back, only while every one of
- * them still holds what the turn left there. A tool whose writes cannot be
+ * them still holds what the turn left there. A folder an argument names is kept
+ * file by file, so files the turn adds to it go too. A tool whose writes cannot be
  * named beforehand is reported as not covered, never guessed.
  */
 import * as fs from "node:fs/promises";
@@ -14,6 +15,7 @@ import { scopedCallPaths } from "./toolPaths";
 
 const FILE_LIMIT = 20 * 1024 * 1024;
 const TOTAL_LIMIT = 100 * 1024 * 1024;
+const FOLDER_LIMIT = 500;
 /** App tools whose only write is the project's study file. */
 const PROJECT_TOOLS = /^app__study_(?!turned_copy|template|snapshot|journal|open|select)/;
 
@@ -25,6 +27,8 @@ export interface TurnChanges { state: "undo" | "redo"; files: string[]; notCover
 export class TurnUndo {
   private readonly files = new Map<string, Kept>();
   private readonly missed = new Set<string>();
+  /** Folders named by an argument, and whether each existed before the turn. */
+  private readonly folders = new Map<string, boolean>();
   private size = 0;
   private state: "open" | "undo" | "redo" = "open";
 
@@ -39,28 +43,65 @@ export class TurnUndo {
     }
   }
 
+  private async keep(file: string): Promise<void> {
+    if (this.files.has(file)) return;
+    try {
+      const before = await this.read(file);
+      if (this.size + (before?.length ?? 0) > TOTAL_LIMIT) throw new Error("not kept");
+      this.size += before?.length ?? 0;
+      this.files.set(file, { before, after: null });
+    } catch { this.missed.add(path.basename(file)); }
+  }
+
+  /** Every file and folder under a folder, deepest folders last. Links are not followed. */
+  private async walk(folder: string): Promise<{ files: string[]; folders: string[] }> {
+    const files: string[] = [], folders = [folder];
+    for (let i = 0; i < folders.length; i++) {
+      for (const entry of await fs.readdir(folders[i]!, { withFileTypes: true })) {
+        const full = path.join(folders[i]!, entry.name);
+        if (entry.isDirectory()) folders.push(full);
+        else if (entry.isFile()) files.push(full);
+        if (files.length + folders.length > FOLDER_LIMIT) throw new Error("not kept");
+      }
+    }
+    return { files, folders };
+  }
+
+  private isFolder = (target: string): Promise<boolean> => fs.stat(target).then(s => s.isDirectory(), () => false);
+
   /** Call before a write tool runs. */
   async before(name: string, argsJson: string, projectRoot: string | undefined): Promise<void> {
     let targets = scopedCallPaths(name, argsJson);
     if (!targets && projectRoot && PROJECT_TOOLS.test(name)) targets = [path.join(projectRoot, ".kkss", "project.json")];
     if (!targets) { this.missed.add(name); return; }
     for (const target of targets) {
+      if (await this.isFolder(target)) {
+        if (this.folders.has(target)) continue;
+        try {
+          for (const file of (await this.walk(target)).files) await this.keep(file);
+          this.folders.set(target, true);
+        } catch { this.missed.add(path.basename(target)); }
+        continue;
+      }
       const stem = target.slice(0, target.length - path.extname(target).length);
       const related = [target, ...CAD_SIDECAR_SUFFIXES.map(s => target + s), ...[MESH_VIEW_SIDECAR, MESH_MONITORS_SIDECAR, MESH_RULES_SIDECAR].map(s => stem + s)];
-      for (const file of related) {
-        if (this.files.has(file)) continue;
-        try {
-          const before = await this.read(file);
-          if (this.size + (before?.length ?? 0) > TOTAL_LIMIT) throw new Error("not kept");
-          this.size += before?.length ?? 0;
-          this.files.set(file, { before, after: null });
-        } catch { this.missed.add(path.basename(file)); }
-      }
+      for (const file of related) await this.keep(file);
     }
   }
 
   /** Call once the turn is over. Returns what changed, or null when nothing did. */
   async finish(): Promise<TurnChanges | null> {
+    // A folder the turn made: the path was not there before and holds files now.
+    for (const [file, kept] of this.files) {
+      if (kept.before === null && await this.isFolder(file)) { this.files.delete(file); this.folders.set(file, false); }
+    }
+    for (const folder of this.folders.keys()) {
+      try {
+        for (const file of (await this.walk(folder)).files) if (!this.files.has(file)) this.files.set(file, { before: null, after: null });
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "ENOENT") this.missed.add(path.basename(folder));
+      }
+    }
     for (const [file, kept] of this.files) {
       try { kept.after = await this.read(file); }
       catch { this.files.delete(file); this.missed.add(path.basename(file)); continue; }
@@ -87,6 +128,11 @@ export class TurnUndo {
       if (content === null) await fs.rm(file, { force: true });
       // A plain write on purpose: open tabs then see an outside change and offer to reload.
       else { await fs.mkdir(path.dirname(file), { recursive: true }); await fs.writeFile(file, content); }
+    }
+    // Folders the turn made go once they are empty.
+    if (undoing) for (const [folder, existed] of this.folders) {
+      if (existed) continue;
+      for (const sub of (await this.walk(folder).catch(() => ({ folders: [] as string[] }))).folders.reverse()) await fs.rmdir(sub).catch(() => undefined);
     }
     this.state = undoing ? "redo" : "undo";
     return this.changes()!;

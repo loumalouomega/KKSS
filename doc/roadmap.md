@@ -340,9 +340,9 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 
 ### Extend undo of an assistant turn
 
-**Undo this turn** restores the files an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or write elsewhere (it names them), it keeps the last five such turns of one conversation, and they are lost when KKSS closes. Effort: **S–M**.
+**Undo this turn** restores the files and folders an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or whose paths cannot be read from their arguments (it names them), it keeps the last five such turns of one conversation, and they are lost when KKSS closes. Effort: **S–M**.
 
-- **First test.** One turn runs a tool that is not covered today, such as a mesh export, and **Undo this turn** removes what it wrote. A turn that adds a hole and a Part is already restored byte for byte with the real CAD server (`test/turnUndoRuntime.test.ts`).
+- **First test.** Undo still works after KKSS is closed and opened again.
 - **Failure case.** A file changed after the turn blocks the whole undo.
 - **Assistant parity.** `app__turn_changes` lists what a turn changed; only the user can undo.
 

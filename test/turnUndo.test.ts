@@ -40,4 +40,22 @@ describe("turn undo", () => {
     expect(await undo.finish()).toEqual({ state: "undo", files: [], notCovered: ["mesh__case_run"] });
     await expect(undo.swap()).rejects.toThrow(/nothing to take back/);
   });
+  it("takes back what a tool wrote into a folder, and the folders it made", async () => {
+    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "undo-"));
+    const out = path.join(dir, "parts"), made = path.join(dir, "case"), old = path.join(out, "old.vtk");
+    await fs.mkdir(out);
+    await fs.writeFile(old, "before");
+    const undo = new TurnUndo();
+    await undo.before("mesh__mesh_split", JSON.stringify({ path: path.join(dir, "a.mdpa"), outputDir: out }), dir);
+    await undo.before("mesh__mesh_split", JSON.stringify({ path: path.join(dir, "a.mdpa"), outputDir: made }), dir);
+    await fs.writeFile(old, "after");
+    await fs.writeFile(path.join(out, "new.vtk"), "new");
+    await fs.mkdir(path.join(made, "sub"), { recursive: true });
+    await fs.writeFile(path.join(made, "sub/x.vtk"), "x");
+    expect((await undo.finish())!.notCovered).toEqual([]);
+    await undo.swap();
+    expect([await read(old), await read(path.join(out, "new.vtk")), await fs.stat(made).catch(() => null)]).toEqual(["before", null, null]);
+    await undo.swap();
+    expect([await read(old), await read(path.join(made, "sub/x.vtk"))]).toEqual(["after", "x"]);
+  });
 });
