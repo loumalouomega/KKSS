@@ -77,13 +77,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 - **Next test.** On a host with `KratosMultiphysics.mpi`, `TrilinosApplication`, `MetisApplication` and `mpirun`/`mpiexec`/`srun`, run a worked tutorial at 2 and 4 ranks (`kratos.mpiRanks`) and compare against its threaded baseline in matching units.
 - **Done when** live 2- and 4-rank receipts record `effectiveRanks`, quantities agree with the threaded baseline within tolerance, a serial-only linear solver is refused before launch, a killed rank produces an `uncertain` receipt (never *succeeded*), and partition imbalance above 1.10 is surfaced clearly. Update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 
-#### Re-verify the two long tutorials automatically
-
-**Needs a longer-running runner · S.** The weekly verification workflow re-solves and compares every published case except the fluid-structure benchmark and the wind tunnel, which take hours.
-
-- **Next test.** Run both on a machine allowed several hours and compare them with `tools/tutorials/reverify.mjs`.
-- **Done when** they run on a schedule and fail like the others. *Chat parity: none* (maintainer check).
-
 ### Work across CAD and Mesh {#viewer-work}
 
 *Scope:* the shell, a CAD tab and a mesh tab should look and behave like one application: the same controls, commands reachable the same way, one language and consistent keys.
