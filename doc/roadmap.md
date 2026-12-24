@@ -178,9 +178,9 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  
 ### Widen the pre-solve check
 
-Every plan preview runs the check, once on the base study’s settings. It does not check each row of a sweep, and does not look for a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest. Effort: **S–M**.
+Every plan preview runs the check, and a variant or parameter sweep runs it on each row and names the rows that fail. It does not look for a coarse mesh, non-MDPA geometry or a mismatch with the handoff manifest, and a geometry sweep is checked only against the base study. Effort: **S–M**.
 
-- **First test.** A sweep whose third row breaks the case names that row.
+- **First test.** A mesh that disagrees with its handoff manifest is reported before the run.
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 

@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import type { Json, Study, Run } from './contracts';
 import { resolveReference } from './project';
 import { mdpaCountsStreaming } from './meshCounts';
-import { studyPreflight } from './preflightMesh';
+import { readPreflightMesh, studyPreflight } from './preflightMesh';
 import { preflightLines, type PlanPreflight, type PreflightReport } from './preflight';
 import { estimateRunTime, runTimeLine, type RunTimeEstimate } from './runTime';
 import { machineKey } from './machineKey';
@@ -23,6 +23,30 @@ async function preflightFor(root: string, study: Study, caseState: Json): Promis
     const report = await studyPreflight(root, { ...study, caseSettings: caseState }) as PreflightReport;
     const of = (severity: string) => report.findings.filter(f => f.severity === severity).map(f => f.message);
     return { status: report.status, blocking: of('blocking'), advisory: of('advisory'), incomplete: report.incomplete.map(i => i.reason) };
+  } catch { return undefined; }
+}
+
+/**
+ * The check on every row of a sweep. A finding all rows share is said once;
+ * any other names its rows. Advisory: a failure never stops planning.
+ */
+export async function preflightRows(root: string, rows: readonly Study[]): Promise<PlanPreflight | undefined> {
+  try {
+    const meshes = new Map<string, Awaited<ReturnType<typeof readPreflightMesh>>>();
+    const found = { blocking: new Map<string, string[]>(), advisory: new Map<string, string[]>(), incomplete: new Map<string, string[]>() };
+    const add = (into: Map<string, string[]>, message: string, row: string) => into.set(message, [...new Set([...(into.get(message) ?? []), row])]);
+    for (const row of rows) {
+      const file = row.mesh ? resolveReference(root, row.mesh) : '';
+      let mesh = meshes.get(file);
+      if (!mesh) meshes.set(file, mesh = await readPreflightMesh(file || undefined));
+      const report = await studyPreflight(root, row, mesh) as PreflightReport;
+      for (const f of report.findings) add(f.severity === 'blocking' ? found.blocking : found.advisory, f.message, row.name);
+      for (const i of report.incomplete) add(found.incomplete, i.reason, row.name);
+    }
+    const lines = (from: Map<string, string[]>) => [...from].map(([message, names]) =>
+      names.length === rows.length ? message : `${names.join(', ')}: ${message}`);
+    const blocking = lines(found.blocking), advisory = lines(found.advisory), incomplete = lines(found.incomplete);
+    return { status: blocking.length ? 'blocked' : incomplete.length ? 'incomplete' : 'ready', blocking, advisory, incomplete };
   } catch { return undefined; }
 }
 

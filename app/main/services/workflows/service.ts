@@ -78,7 +78,8 @@ import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
-import { elementCount, planAdvice, withPreflight } from './planAdvice';
+import { preflightLines } from './preflight';
+import { elementCount, planAdvice, preflightRows, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun } from './solverDiagnosis';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
@@ -2119,9 +2120,10 @@ export class WorkflowService {
         };
     const estimateLines = this.applyBudget(combined, `The ${rows.length}-row sweep's combined output:`);
     const studyRevision = studyInputFingerprint(source);
+    const preflight = await preflightRows(store.root, built.map(plan => plan.study));
     const holdNote = built.map(plan => plan.holdNote).find(Boolean);
     const guardNote = built.map(plan => plan.guardNote).find(Boolean);
-    const summary = [`${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${effectiveReuse ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
+    const summary = [...preflightLines(preflight), `${tasks.length} tasks for ${rows.length} variants`, `Mesh: ${effectiveReuse ? 'reuse immutable source mesh' : 'regenerate for each variant'}`,
       ...(warmStart ? ['Warm start: every row saves restart files and each row after the first loads the previous row\'s latest restart (resolved at generation time, same mesh byte for byte); a failed predecessor holds the chain.'] : []),
       ...(holdNote ? [holdNote] : []),
       ...(guardNote ? [guardNote] : []),
@@ -2129,7 +2131,7 @@ export class WorkflowService {
       ...built.map(({ study, runId, rowVariables }) => `${study.name}: ${changedJsonPaths(baselineSettings, study.caseSettings).join(', ') || 'no setting differences'}${Object.keys(rowVariables).length ? `; CAD variables ${Object.entries(rowVariables).map(([name, expression]) => `${name} = ${expression}`).join(', ')}` : ''} → .kkss/runs/${runId}`)];
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies: built.map(plan => plan.study) });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
-    return { previewId, studyId, runCount: rows.length, reuseMesh: effectiveReuse, summary, outputEstimate: combined, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings) })) };
+    return { previewId, studyId, runCount: rows.length, reuseMesh: effectiveReuse, summary, ...(preflight ? { preflight } : {}), outputEstimate: combined, variants: built.map(({ study, runId }) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings) })) };
   }
   private async previewGeometrySweep(studyId: string, variables: { name: unknown; values: unknown }[], mode: SweepMode = 'grid', onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     if (!Array.isArray(variables) || variables.length < 1) throw new Error('Provide at least one variable.');

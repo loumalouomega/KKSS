@@ -1108,6 +1108,8 @@ The assistant tool `app__study_preflight` checks a study's recorded case setting
 
 ### Would the check notice a mistake?
 
+A variant or parameter sweep runs the pre-solve check on every row and names the rows that fail.
+
 Ask the assistant to check the checks: `app__study_check_the_checks` plants one known mistake at a time in a copy of the case (support or material removed, stiffness or density in the wrong scale, loads removed) and reports which of them the pre-solve check notices. Your study is not edited. A missed mistake means the check would let it through.
 
 ### What does a SubModelPart hold?
