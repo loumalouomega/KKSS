@@ -27,7 +27,7 @@ import { MpiRunner, runLocalSh, type MpiSolveSpec } from './mpiRunner';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mpiPlanArgs, mpiResources, type MpiLauncher } from './mpiReceipt';
-import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseLatestConvergence, parsePsTree, parseWindowsProcessTree, PS_TREE_COMMAND, WIN_TREE_SCRIPT, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
+import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseConvergenceHistory, liveSamples, parsePsTree, parseWindowsProcessTree, PS_TREE_COMMAND, WIN_TREE_SCRIPT, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
 import {
   budgetRefusal,
   budgetSummary,
@@ -3323,11 +3323,13 @@ export class WorkflowService {
       const logRes = await remote.ssh(remote.host, remoteTailCommand(`${remoteDir}/stdout.log`, offset, maxBytes)).catch(() => undefined);
       const parsedLog = logRes?.code === 0 ? parseRemoteTailOutput(logRes.stdout) : undefined;
       let convergence: LiveConvergenceSummary | undefined;
+      let history: LiveConvergenceSummary[] = [];
       for (const convName of ['kkss-convergence-v2.jsonl', 'kkss-convergence-v1.jsonl']) {
         const convRes = await remote.ssh(remote.host, remoteTailCommand(`${remoteDir}/input/${convName}`, 0, 64_000)).catch(() => undefined);
         const parsedConv = convRes?.code === 0 ? parseRemoteTailOutput(convRes.stdout) : undefined;
         if (parsedConv?.chunk) {
-          convergence = parseLatestConvergence(parsedConv.chunk);
+          history = parseConvergenceHistory(parsedConv.chunk);
+          convergence = history.at(-1);
           if (convergence) break;
         }
       }
@@ -3351,7 +3353,7 @@ export class WorkflowService {
         offset: parsedLog ? parsedLog.totalBytes : offset,
         totalBytes: parsedLog?.totalBytes ?? 0,
         truncated: parsedLog ? parsedLog.startOffset > 0 : false,
-        ...(convergence ? { convergence } : {}),
+        ...(convergence ? { convergence, history: liveSamples(history) } : {}),
         ...(resources ? { resources } : {}),
         ...(!parsedLog ? { note: 'No remote stdout.log yet.' } : {}),
       };
@@ -3401,11 +3403,11 @@ export class WorkflowService {
           const handle = await fs.open(convPath, 'r');
           try {
             const { size } = await handle.stat();
-            const len = Math.min(size, 64_000);
+            const len = Math.min(size, 256_000);
             const buf = Buffer.alloc(len);
             if (len > 0) await handle.read(buf, 0, len, size - len);
-            const latest = parseLatestConvergence(buf.toString('utf8'));
-            if (latest) { base.convergence = latest; break; }
+            const history = parseConvergenceHistory(buf.toString('utf8'));
+            if (history.length) { base.convergence = history.at(-1); base.history = liveSamples(history); break; }
           } finally { await handle.close(); }
         } catch { /* optional */ }
       }

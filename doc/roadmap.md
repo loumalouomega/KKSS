@@ -156,7 +156,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | **Run and compare** | [Check the run-time estimate against real solves](#check-the-run-time-estimate-against-real-solves) | S | A Kratos install |
 |  | [Explain a difference on real solves](#explain-a-difference-on-real-solves) | S–M | — |
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
-|  | [Live residual and probe-history chart during a solve](#live-residual-and-probe-history-chart-during-a-solve) | M | — |
+|  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
 |  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
@@ -184,13 +184,13 @@ Every plan preview runs the check, once on the base study’s settings. It does 
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 
-### Live residual and probe-history chart during a solve
+### Probe histories and a real solve for the live chart
 
-Stream bounded, downsampled residual norms and saved monitor-probe points from an active solve’s monitor files into a lightweight live chart in the Jobs/Study view, so engineers can spot stagnation, oscillation or divergence early and click **Stop** without waiting for the run to finish. Effort: **M**.
+Home’s **Run output** panel now plots the residual of a running solve, and says when there is no stream. Saved monitor-probe points are not plotted, and it has only been fed made-up monitor files. Effort: **S–M**.
 
-- **First test.** Run a transient or nonlinear tutorial (such as [fluid channel](./guide/tutorial-fluid.md) or [FSI coupling](./guide/tutorial-fsi.md)), verify live points arrive while solving, trigger cooperative **Stop**, and confirm the chart freezes with a stop marker and clears cleanly on the next run.
-- **Failure case.** A linear solve or a run without a convergence monitor must display **No live convergence stream** with the reason rather than a flat line at zero.
-- **Assistant parity.** Interface-only visualization over existing monitor files and run-status tools (no new assistant write tool required).
+- **First test.** Run the [fluid channel](./guide/tutorial-fluid.md), see points arrive while solving, press **Cancel task**, and see the chart stop with a marker and clear on the next run. Add the monitor probes beside it.
+- **Failure case.** A linear solve shows **No live convergence stream** rather than a flat line.
+- **Assistant parity.** Interface only.
 
 ### Interactive parametric study matrix (sweeps and design tables)
 

@@ -28,6 +28,11 @@ export interface LiveConvergenceSummary {
   label: string;
 }
 
+export interface LiveSample { iteration: number; time: number; residual?: number; converged: boolean | null }
+
+export const liveSamples = (history: readonly LiveConvergenceSummary[]): LiveSample[] =>
+  history.map(h => ({ iteration: h.step, time: h.time, converged: h.converged, ...(h.residual !== undefined ? { residual: h.residual } : {}) }));
+
 export interface LiveProcessResources {
   pid: number;
   processCount: number;
@@ -48,6 +53,8 @@ export interface TaskRunOutput {
   totalBytes: number;
   /** True when the log exceeded MAX_RUN_OUTPUT_BYTES and earlier bytes were omitted. */
   truncated: boolean;
+  /** Steps from the convergence monitor, for the live chart. */
+  history?: LiveSample[];
   /** True when the log was read over the remote ssh channel. */
   remote: boolean;
   /** Latest convergence step record from the versioned monitor, if published. */
@@ -102,7 +109,15 @@ export function formatResidual(value: number): string {
  * line while the solver is mid-write. Returns undefined if no valid step exists.
  */
 export function parseLatestConvergence(text: string): LiveConvergenceSummary | undefined {
-  let latest: LiveConvergenceSummary | undefined;
+  return parseConvergenceHistory(text).at(-1);
+}
+
+/** Most steps kept for the live chart. */
+export const MAX_LIVE_SAMPLES = 1000;
+
+/** The valid step records of a monitor file, newest last, bounded. */
+export function parseConvergenceHistory(text: string): LiveConvergenceSummary[] {
+  const history: LiveConvergenceSummary[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
     const line = rawLine.trim();
     if (!line) continue;
@@ -124,16 +139,17 @@ export function parseLatestConvergence(text: string): LiveConvergenceSummary | u
     const label = residual !== undefined
       ? `step ${value.iteration}, residual ${formatResidual(residual)}`
       : `step ${value.iteration}`;
-    latest = {
+    history.push({
       step: value.iteration,
       time: value.time,
       ...(residual !== undefined ? { residual } : {}),
       converged: value.converged as boolean | null,
       adapter: value.adapter,
       label,
-    };
+    });
+    if (history.length > MAX_LIVE_SAMPLES) history.shift();
   }
-  return latest;
+  return history;
 }
 
 /**

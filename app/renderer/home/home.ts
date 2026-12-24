@@ -1139,6 +1139,7 @@ function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; ru
     runOutputTask.replaceChildren();
     runOutputMeta.textContent = "";
     runOutputLog.textContent = "";
+    document.getElementById("run-output-chart")!.textContent = "";
     runOutputState = { taskId: "", offset: 0, text: "" };
     return;
   }
@@ -1162,6 +1163,21 @@ function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; ru
   updateRunOutputTimer();
 }
 
+/** Residual against step while a solve runs; without a monitor, say so rather than draw a flat line. */
+function renderLiveChart(history: { iteration: number; time: number; residual?: number; converged: boolean | null }[] | undefined, state: string | undefined, step: number | undefined): void {
+  const chart = document.getElementById("run-output-chart")!;
+  if (!history?.some(s => s.residual !== undefined)) {
+    chart.textContent = t("No live convergence stream: this task has no monitor yet, or its solve publishes no residual (linear solves do not).");
+    return;
+  }
+  chart.innerHTML = convergencePlots(history);
+  if (state && ["cancelled", "failed", "uncertain"].includes(state)) {
+    const marker = document.createElement("p");
+    marker.textContent = t("Stopped at step {0} ({1}).", { 0: String(step), 1: translate(state) });
+    chart.prepend(marker);
+  }
+}
+
 function renderRunOutput(raw: unknown): void {
   if (!raw || typeof raw !== "object") return;
   const data = raw as {
@@ -1171,7 +1187,9 @@ function renderRunOutput(raw: unknown): void {
     totalBytes?: number;
     truncated?: boolean;
     remote?: boolean;
-    convergence?: { label: string };
+    state?: string;
+    convergence?: { label: string; step: number };
+    history?: { iteration: number; time: number; residual?: number; converged: boolean | null }[];
     resources?: { processCount: number; cpuSeconds: number; rssBytes: number };
     note?: string;
     error?: string;
@@ -1190,6 +1208,7 @@ function renderRunOutput(raw: unknown): void {
     offset: typeof data.offset === "number" ? data.offset : 0,
     text: nextText,
   };
+  renderLiveChart(data.history, data.state, data.convergence?.step);
   const metaParts: string[] = [];
   if (data.convergence?.label) metaParts.push(t("Convergence: {0}", { 0: data.convergence.label }));
   if (data.resources) {

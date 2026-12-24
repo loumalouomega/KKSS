@@ -266,6 +266,10 @@ If a reply starts saying the same text over and over, KKSS cuts it off and asks 
 
 Ask the assistant. `app__sensor_placement` takes a few succeeded runs on one mesh, a nodal field and a number of sensors, and returns the points that tell the runs apart best, with the error left after each one. You can exclude mesh regions where a sensor cannot go. The answer covers only the conditions in those runs.
 
+## Live residual chart
+
+While a solve runs, **Run output** on Home plots the residual from the solver’s convergence monitor. A solve without a residual, such as a linear one, shows **No live convergence stream**. After a cancel or failure the chart stays with the step it stopped at.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.
