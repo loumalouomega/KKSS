@@ -15,7 +15,7 @@ import { summarizeRegion } from "./regionSummary";
 
 export type PreflightSeverity = "blocking" | "advisory";
 export type PreflightCheck =
-  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape" | "face-flux" | "shell-law";
+  | "mesh" | "region" | "material" | "floating-body" | "pressure-face" | "units" | "handoff" | "mesh-shape" | "face-flux" | "shell-law" | "whole-limit";
 
 export interface PreflightFinding {
   check: PreflightCheck;
@@ -359,6 +359,14 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     findings.push({ check: "shell-law", severity: "blocking", region: m.smpPath, message: andes
       ? `The solve would fail: this shell element accepts none of the materials the case generator writes. Use the shell element "Shell thick CS-DSG3" with the Shell material.`
       : `The solve would fail: the 3D elastic material does not suit this shell element. Use the Shell material on "${m.smpPath}".`, fix: { kind: "studyStage", stage: "case" } });
+  }
+
+  // An optimisation limit given as a whole number: Kratos reads it as an integer and stops.
+  const collections = record(input.caseSettings) && input.caseSettings.problemtypeId === "optimization" && record(input.caseSettings.collections) ? input.caseSettings.collections : undefined;
+  for (const c of Array.isArray(collections?.constraints) ? collections.constraints : []) {
+    if (!record(c) || !record(c.values) || c.values.refMode !== "value" || !Number.isInteger(c.values.refValue)) continue;
+    checked.push("whole-limit");
+    findings.push({ check: "whole-limit", severity: "blocking", message: `The solve would fail: the limit "${String(c.name)}" is a whole number, which Kratos 10.4 rejects. Change it slightly, for example to ${String(c.values.refValue)}.5.`, fix: { kind: "studyStage", stage: "case" } });
   }
 
   // A body's own weight needs the body: on a face it pushes only that face's share.

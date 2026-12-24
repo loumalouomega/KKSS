@@ -208,3 +208,9 @@ it("blocks the shell element and material pairs that cannot be solved", () => {
     .findings.filter(f => f.check === "shell-law").length;
   expect([run("ShellThinElement", "shell"), run("ShellThickElementCorotational", "linear_elastic_3d"), run("CSDSG3ThickShellLinearElement", "linear_elastic_3d"), run("CSDSG3ThickShellLinearElement", "shell")]).toEqual([1, 1, 1, 0]);
 });
+
+it("blocks an optimisation limit that is a whole number", () => {
+  const run = (refValue: number) => runPreflight({ caseSettings: { problemtypeId: "optimization", collections: { constraints: [{ name: "half", values: { refMode: "value", refValue } }] } } } as never)
+    .findings.filter(f => f.check === "whole-limit").length;
+  expect([run(1403600), run(1403600.5)]).toEqual([1, 0]);
+});
