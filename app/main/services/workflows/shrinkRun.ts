@@ -3,8 +3,8 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
 import type { Json } from "./contracts";
-import { dropPart } from "./shrinkMesh";
-import { failureSignature, shrinkCase, type Attempt, type ShrinkOutcome } from "./shrinkCase";
+import { cutMesh } from "./shrinkMesh";
+import { failureSignature, shrinkCase, type Attempt, type Removal, type ShrinkOutcome } from "./shrinkCase";
 
 export interface ShrinkRunDeps {
   call(tool: string, args: Record<string, unknown>): Promise<Record<string, unknown>>;
@@ -15,11 +15,12 @@ export interface ShrinkRunDeps {
 export async function shrinkStudy(deps: ShrinkRunDeps, input: { directory: string; meshPath: string; caseSettings: Json; maxRuns: number; secondsPerRun: number }): Promise<ShrinkOutcome & { directory: string; files: string[] }> {
   const { directory } = input;
   const mesh = await fs.readFile(input.meshPath, "utf8");
-  const cut = (dropped: string[]) => dropped.reduce<{ text: string; emptied: string[] }>((at, part) => {
-    const next = dropPart(at.text, part);
+  const cut = (dropped: Removal[]) => dropped.reduce<{ text: string; emptied: string[] }>((at, removal) => {
+    if ("outputs" in removal) return at;
+    const next = cutMesh(at.text, removal);
     return { text: next.text, emptied: [...at.emptied, ...next.emptied] };
   }, { text: mesh, emptied: [] });
-  const write = async (name: string, settings: Json, dropped: string[]): Promise<{ folder: string; error?: string }> => {
+  const write = async (name: string, settings: Json, dropped: Removal[]): Promise<{ folder: string; error?: string }> => {
     const folder = path.join(directory, name);
     await fs.rm(folder, { recursive: true, force: true });
     await fs.mkdir(folder, { recursive: true });
@@ -29,10 +30,15 @@ export async function shrinkStudy(deps: ShrinkRunDeps, input: { directory: strin
       const problemtype = (settings as { problemtypeId?: string }).problemtypeId;
       await deps.call("mesh__case_write_state", { meshPath, state: settings });
       await deps.call("mesh__case_generate", { meshPath, problemtype, state: settings, casePath: path.join(folder, "mesh.kratoscase.json") });
+      if (dropped.some(d => "outputs" in d)) {
+        const file = path.join(folder, "ProjectParameters.json");
+        const parameters = JSON.parse(await fs.readFile(file, "utf8"));
+        await fs.writeFile(file, JSON.stringify({ ...parameters, output_processes: {} }, null, 2));
+      }
       return { folder };
     } catch (error) { return { folder, error: error instanceof Error ? error.message : String(error) }; }
   };
-  const attempt = async (settings: Json, run: number, dropped: string[]): Promise<Attempt> => {
+  const attempt = async (settings: Json, run: number, dropped: Removal[]): Promise<Attempt> => {
     deps.progress?.(`Run ${run} of at most ${input.maxRuns}`);
     const made = await write("trial", settings, dropped);
     // A case the generator refuses is a failure too: its message is what must remain.

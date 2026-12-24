@@ -143,7 +143,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-|  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
@@ -192,15 +191,7 @@ Choose a field, component, time and units once for two runs, displaying both leg
 
 ### Ideas for trusting a result {#trust-proposals}
 
-The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
-
-### Shrink a failing case
-
-**Shrink a failing case…** cuts whole Parts out of the mesh, drops loads and supports and halves the end time while the same failure remains. It does not thin the mesh inside a Part, remove monitors or outputs, or cut Parts out of a mesh with geometry or constraint blocks. Effort: **M**.
-
-- **First test.** A case with one large Part that fails becomes a much smaller mesh with the same message.
-- **Failure case.** A smaller case that fails differently does not count.
-- **Assistant parity.** Extend `app__study_shrink_failure`.
+The proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
 
 ### Predict solve times well above the meshes already solved
 

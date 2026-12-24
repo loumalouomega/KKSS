@@ -639,7 +639,7 @@ document.getElementById("study-compare-reference")!.addEventListener("click", ()
 document.getElementById("study-shrink")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Shrink a failing case…"), [
-    { name: "maxRuns", label: t("Most solver runs:"), value: "25" },
+    { name: "maxRuns", label: t("Most solver runs:"), value: "60" },
     { name: "secondsPerRun", label: t("Time limit per run (s):"), value: "120" },
   ], values => workflowCall("study_shrink_failure", { studyId: study.id, maxRuns: Number(values.maxRuns), secondsPerRun: Number(values.secondsPerRun) }),
     t("Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."));

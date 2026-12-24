@@ -62,4 +62,23 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
       await close();
     }
   }, 600_000);
+
+  it('halves a single large Part and still fails the same way', async () => {
+    const { root, invoke, cantilever, studyOf, close } = await liveProject('shrink-half');
+    try {
+      const { study, state } = await cantilever({ conditionId: 'surfaceLoad', values: { modulus: 1000, direction: [0, 0, -1] } }, 0.6);
+      const text = await fs.readFile(path.resolve(root, (await studyOf(study.id)).mesh!.path), 'utf8');
+      // A material the solver rejects: the failure does not depend on the shape.
+      state.materials = [{ ...state.materials[0]!, values: { ...(state.materials[0] as { values: Record<string, number> }).values, POISSON_RATIO: 0.5 } }] as never;
+      await invoke('study_set_settings', { studyId: study.id, caseSettings: state as unknown as Json });
+      const out = await invoke('study_shrink_failure', { studyId: study.id, maxRuns: 40 }) as { status: string; failure: string; removed: string[]; directory: string; summary: string };
+      console.info(out.summary);
+      expect(out.status).toBe('reduced');
+      expect(out.removed.filter(r => r.includes(' half of Solid')).length).toBeGreaterThan(1);
+      const small = await fs.readFile(path.join(out.directory, 'mesh.mdpa'), 'utf8');
+      expect(small.length).toBeLessThan(text.length / 2);
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });
