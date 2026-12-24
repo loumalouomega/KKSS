@@ -435,6 +435,8 @@ export type ChatToHost =
   | { type: "stop" }
   /** Carries on after a turn was stopped for repeating itself. */
   | { type: "continueRepeat" }
+  /** Takes back the last turn's file changes, or puts them again after that. */
+  | { type: "undoTurn" }
   | { type: "approveTool"; callId: string; decision: "allow" | "allowAlways" | "allowScoped" | "deny" }
   /** Re-runs the blocked call in validate-only mode. Deliberately NOT an
    *  `approveTool` decision: it leaves the gate open so the user answers it
@@ -499,6 +501,7 @@ export interface ChatComposerState {
 
 /** Messages sent to the chat-sidebar renderer. */
 export type ChatToWebview =
+  | { type: "turnChanges"; changes: { state: "undo" | "redo"; files: string[]; notCovered: string[] } | null; error?: string }
   | {
       type: "state";
       entries: ChatWireEntry[];

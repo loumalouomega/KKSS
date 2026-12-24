@@ -250,6 +250,10 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 **Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness.
 
+## Undo an assistant turn
+
+After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. If any of them changed since, nothing is touched and you are told which. Tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It covers the last such reply and is forgotten when KKSS closes.
+
 ## When a reply repeats itself
 
 If a reply starts saying the same text over and over, KKSS cuts it off and asks once more. A second loop ends the turn with **Continue anyway**. Long tables and lists with different values are not treated as repeats.

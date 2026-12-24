@@ -646,6 +646,27 @@ describe("tool-call approval", () => {
     await settle(4);
   };
 
+  it("offers to undo the files a turn wrote, and restores them", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "undo-chat-"));
+    const model = path.join(dir, "a.step"), parts = `${model}.parts.json`;
+    fs.writeFileSync(parts, "before");
+    const { provider, mcp, messages, post } = makeService();
+    await upToTool({ id: "w1", name: "cad__set_part", argsJson: JSON.stringify({ path: model }) }, post, provider);
+    post({ type: "approveTool", callId: "w1", decision: "allow" });
+    await settle(6);
+    fs.writeFileSync(parts, "after");
+    mcp.finish("ok");
+    await settle(6);
+    provider.finish("done");
+    await settle(8);
+    const last = () => messages.filter((m: any) => m.type === "turnChanges").at(-1) as any;
+    expect(last().changes).toMatchObject({ state: "undo", files: [parts] });
+    post({ type: "undoTurn" });
+    await settle(8);
+    expect(fs.readFileSync(parts, "utf8")).toBe("before");
+    expect(last().changes.state).toBe("redo");
+  });
+
   it("asks once more when a reply loops in its own words, then stops", async () => {
     const { service, provider, messages, post } = makeService();
     const loop = "I will check the boundary conditions of this case once more now. ".repeat(80);

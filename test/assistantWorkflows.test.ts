@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs";
 import * as os from "node:os";
+import { turnChangesTool } from "../app/main/services/chat/turnUndo";
 import { verificationStatusTool } from "../app/main/services/workflows/verificationStatus";
 import { runnableContentTool } from "../app/main/services/workflows/runnableContent";
 import * as path from "node:path";
@@ -81,7 +82,7 @@ describe("SYSTEM_PROMPT static tool & parameter check", () => {
       onProjectChange: () => {},
     });
     const liveAppTools = new Set(
-      [...tutorialTools, ...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), runnableContentTool(() => undefined), verificationStatusTool(), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
+      [...tutorialTools, ...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), runnableContentTool(() => undefined), verificationStatusTool(), turnChangesTool(() => null), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
     );
 
     const exactMatches = [...SYSTEM_PROMPT.matchAll(/\b((?:app|cad|mesh|kratos|pdf|mcp)__[a-z0-9_]+)(?![a-z0-9_*])/g)].map(

@@ -1147,6 +1147,24 @@ document.addEventListener("keydown", (event) => {
 
 // ---- host messages -----------------------------------------------------------
 
+const turnUndo = document.getElementById("turn-undo") as HTMLButtonElement;
+turnUndo.addEventListener("click", () => { turnUndo.disabled = true; post({ type: "undoTurn" }); });
+
+function renderTurnChanges(changes: Extract<ChatToWebview, { type: "turnChanges" }>["changes"], error?: string): void {
+  const bar = document.getElementById("turn-changes")!;
+  bar.hidden = !changes;
+  if (!changes) return;
+  const names = changes.files.map(f => f.split(/[\\/]/).pop()).join(", ");
+  const lines = [];
+  if (names) lines.push(changes.state === "undo" ? t("The last reply changed: {0}", { 0: names }) : t("Undone: {0}", { 0: names }));
+  if (changes.notCovered.length) lines.push(t("Not covered by undo: {0}", { 0: changes.notCovered.join(", ") }));
+  if (error) lines.push(error);
+  document.getElementById("turn-changes-text")!.textContent = lines.join("\n");
+  turnUndo.hidden = !changes.files.length;
+  turnUndo.disabled = false;
+  turnUndo.textContent = changes.state === "undo" ? t("Undo this turn") : t("Redo");
+}
+
 api.onMessage((raw) => {
   const msg = raw as ChatToWebview;
   switch (msg.type) {
@@ -1178,6 +1196,9 @@ api.onMessage((raw) => {
       scrollDown(true);
       break;
     }
+    case "turnChanges":
+      renderTurnChanges(msg.changes, msg.error);
+      break;
     case "composer":
       renderComposer(msg.composer);
       kraty.setEnabled(msg.composer.kraty);

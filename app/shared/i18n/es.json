@@ -1810,5 +1810,9 @@
   "Fix the support": "Fije el apoyo",
   "Press on the load face": "Aplique la presión en la cara cargada",
   "Solve the case": "Resuelva el caso",
-  "Look at the displacement and stress": "Observe el desplazamiento y la tensión"
+  "Look at the displacement and stress": "Observe el desplazamiento y la tensión",
+  "The last reply changed: {0}": "La última respuesta cambió: {0}",
+  "Undone: {0}": "Deshecho: {0}",
+  "Not covered by undo: {0}": "No cubierto por deshacer: {0}",
+  "Undo this turn": "Deshacer este turno"
 }

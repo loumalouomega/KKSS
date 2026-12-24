@@ -1810,5 +1810,9 @@
   "Fix the support": "Fix the support",
   "Press on the load face": "Press on the load face",
   "Solve the case": "Solve the case",
-  "Look at the displacement and stress": "Look at the displacement and stress"
+  "Look at the displacement and stress": "Look at the displacement and stress",
+  "The last reply changed: {0}": "The last reply changed: {0}",
+  "Undone: {0}": "Undone: {0}",
+  "Not covered by undo: {0}": "Not covered by undo: {0}",
+  "Undo this turn": "Undo this turn"
 }

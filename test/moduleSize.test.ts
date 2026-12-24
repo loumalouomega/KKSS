@@ -43,8 +43,9 @@ const ALLOWLIST: Record<string, number> = {
   // +6 for the advised() wrapper on the other plan previews; +7 for app__study_map (logic in studyMap.ts); the difference preview and
   // explanation (logic in differenceBreakdown.ts); app__tutorial_progress (tutorialProgress.ts); the turned copy and its check (turnedCopy.ts); the bundle export (verificationBundle.ts).
   "app/main/services/workflows/service.ts": 4586,
-  // Reviewed: the reply-loop retry (logic in repetition.ts) added 15 lines.
-  "app/main/services/chat/chatService.ts": 2015,
+  // Reviewed: the reply-loop retry (logic in repetition.ts) added 15 lines, turn
+  // undo (logic in turnUndo.ts) 32.
+  "app/main/services/chat/chatService.ts": 2047,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3222,
 };

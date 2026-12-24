@@ -166,7 +166,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
-|  | [Undo an assistant turn](#undo-an-assistant-turn) | M | — |
+|  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
 |  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
 |  | [Shareable packs of problemtypes, materials, sections and macros](#shareable-packs-of-problemtypes-materials-sections-and-macros) | M | — |
@@ -478,13 +478,13 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 - **Failure case.** The correction must not hide a wrong model: if every step needs a push in the same direction, the report says the model is biased. A corrected field that breaks a physical limit, such as a negative concentration, stops the run.
 - **Assistant parity.** The assistant prepares the plan and reads the correction at each step. The corrected fields are labelled as estimates and never replace the plain simulation.
 
-### Undo an assistant turn
+### Extend undo of an assistant turn
 
-Take back everything the assistant changed in its last message with one action, even when it touched the geometry, the mesh settings and the case. Each viewer has its own undo and study snapshots exist, but neither follows a chat turn. salome-agent keeps a record of what each turn built, so `/undo` removes that work and rebuilds what depended on it. Effort: **M**.
+**Undo this turn** restores the files an assistant reply wrote through tools whose paths are known, and study settings. It does not cover tools that run things or write elsewhere (it names them), it keeps only the last such turn, and it is lost when KKSS closes. Effort: **S–M**.
 
-- **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly, and **Redo** brings the changes back.
-- **Failure case.** If a file was edited afterwards, by the user or by another program, it is not overwritten: the difference is shown and the user decides file by file. Solver runs, published files and sent messages cannot be taken back, so they are listed as still done.
-- **Assistant parity.** The user presses the button. The assistant can list what a turn changed, but it cannot undo without approval.
+- **First test.** One turn adds a hole, renames a Part and changes a load. **Undo this turn** restores all three files exactly with the real CAD server, and the open viewer reloads.
+- **Failure case.** A file changed after the turn blocks the whole undo.
+- **Assistant parity.** `app__turn_changes` lists what a turn changed; only the user can undo.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
