@@ -158,7 +158,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 | **Workspace and docs** | [Keep viewer arrangement in a layout](#keep-viewer-arrangement-in-a-layout) | S–M | A viewer layout command |
-|  | [Keep critical commands reachable on small screens](#keep-critical-commands-reachable-on-small-screens) | M | — |
 |  
 ### Widen the mesh shape check
 
@@ -175,14 +174,6 @@ Mesh already has a field calculator with a safe formula evaluator, and derives v
 - **First test.** On the [plate with a hole](./guide/tutorial-plate-hole.md), save a safety margin as yield stress divided by von Mises stress. Its smallest value must sit where the von Mises stress is largest. Solve again on another mesh, and the study evaluates the saved quantity without retyping it.
 - **Failure case.** Adding incompatible units (for example `Pa + m`) or naming a missing component must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
 - **Assistant parity.** Add a read-only preview of a formula and its units to the Mesh MCP server, so the assistant can check one without writing a result file.
-
-### Keep critical commands reachable on small screens
-
-The toolbar shows **Stop run** near its left edge while a solve runs, checked at 800 px, so it can never scroll out of view. The rest of the toolbar still scrolls sideways when narrow: secondary tools are not moved into an overflow menu, the current stage has no labelled underline, and the other themes and a long case name have not been checked in all three views. Use the [FElupe Studio engine mount](https://github.com/adtzlr/felupe-studio/blob/main/docs/images/engine-mount.png) as a visual reference. Effort: **M**.
-
-- **First test.** Capture the [obstacle-flow tutorial](./guide/tutorial-fluid.md) in CAD, mesh and results at 1280 and 800 CSS pixels across light, dark and both high-contrast themes with a long case name. Secondary actions sit in a keyboard-accessible overflow menu; switch tabs and verify focus returns to the same control.
-- **Failure case.** Any clipped label, overlapping control or unreachable **Stop** button at 800 CSS px fails the check.
-- **Assistant parity.** Interface-only layout work (no new assistant tool needed).
 
 ### Keep viewer arrangement in a layout
 

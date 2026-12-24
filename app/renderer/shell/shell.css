@@ -173,7 +173,7 @@ body {
 
 /* Compact the existing buttons in place, keeping their names, focus and
    shortcuts. Job and alert counts stay readable at laptop widths. */
-@container (max-width: 1250px) {
+@container (max-width: 1350px) {
   #shell {
     padding-inline: var(--ui-s-2);
     gap: var(--ui-s-0);
