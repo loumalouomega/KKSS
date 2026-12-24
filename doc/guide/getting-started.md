@@ -286,7 +286,7 @@ Ask the assistant to run an uncertainty study with a limit and keep it on a stud
 
 ## Before a long study
 
-Ask the assistant to check that the case is ready. It plans three extra solves (an exact repeat, and one setting stepped once and twice), and after they run it says for each saved quantity whether small changes drown in noise or the answer is not smooth. **Looks ready** speaks only for those four solves.
+Ask the assistant to check that the case is ready. It plans three extra solves (the same case under tighter solver settings, and one setting stepped once and twice), and after they run it says for each saved quantity whether small changes drown in noise or the answer is not smooth. **Looks ready** speaks only for those four solves.
 
 ## Drawings and photos in chat
 

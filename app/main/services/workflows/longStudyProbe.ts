@@ -1,13 +1,15 @@
 /**
- * Is a case ready for a long study? Three extra solves beside the base one: an
- * exact repeat, and the input stepped once and twice. Small changes must not
- * drown in noise, and the answer must follow the input smoothly.
+ * Is a case ready for a long study? Three extra solves beside the base one: the
+ * same input under tighter solver settings, and the input stepped once and
+ * twice. Small changes must not drown in solver noise, and the answer must
+ * follow the input smoothly. An exact repeat would show nothing: a solver gives
+ * the same unconverged answer twice.
  */
 import { settingSlot } from "./settingPath";
 import type { QuantityComparison, VariantRow } from "./comparison";
 import type { Json, Study } from "./contracts";
 
-export const PROBE_NAMES = ["ready-repeat", "ready-step", "ready-two-steps"] as const;
+export const PROBE_NAMES = ["ready-tighter", "ready-step", "ready-two-steps"] as const;
 /** Noise above this share of one step's effect drowns it. */
 const NOISE_SHARE = 0.1;
 /** How far the second step may be from twice the first. */
@@ -15,10 +17,21 @@ const BEND_SHARE = 0.5;
 
 export interface ProbeRow { quantity: string; verdict: "looks-ready" | "noisy" | "not-smooth" | "no-effect" | "not-judged"; detail: string }
 
-export function judgeProbe(quantity: string, base: number | null, repeat: number | null, one: number | null, two: number | null): ProbeRow {
-  if ([base, repeat, one, two].some(v => v === null || !Number.isFinite(v))) return { quantity, verdict: "not-judged", detail: "Needs this quantity saved on the base run and all three probe runs." };
-  const [noise, first, second] = [Math.abs(repeat! - base!), one! - base!, two! - base!];
-  const said = `repeat differs by ${noise}, one step changes it by ${first}, two steps by ${second}`;
+/** Tolerances a hundred times smaller and ten times the iterations. */
+function tighten(settings: Record<string, Json>): void {
+  const values = settings.values, problem = values && typeof values === "object" && !Array.isArray(values) ? values.problem : undefined;
+  if (!problem || typeof problem !== "object" || Array.isArray(problem)) return;
+  for (const [key, v] of Object.entries(problem)) {
+    if (typeof v !== "number") continue;
+    if (/Tol(erance)?$/.test(key)) problem[key] = v / 100;
+    else if (/^(linear)?[mM]axIteration$/.test(key)) problem[key] = v * 10;
+  }
+}
+
+export function judgeProbe(quantity: string, base: number | null, tighter: number | null, one: number | null, two: number | null): ProbeRow {
+  if ([base, tighter, one, two].some(v => v === null || !Number.isFinite(v))) return { quantity, verdict: "not-judged", detail: "Needs this quantity saved on the base run and all three probe runs." };
+  const [noise, first, second] = [Math.abs(tighter! - base!), one! - base!, two! - base!];
+  const said = `tighter solver settings change it by ${noise}, one step changes it by ${first}, two steps by ${second}`;
   if (first === 0 && second === 0) return { quantity, verdict: "no-effect", detail: `The input does not move this quantity: ${said}.` };
   if (noise > NOISE_SHARE * Math.abs(first)) return { quantity, verdict: "noisy", detail: `The change is drowned in noise: ${said}. Tighten the solver tolerance or take a larger step.` };
   if (Math.abs(second - 2 * first) > BEND_SHARE * Math.abs(first)) return { quantity, verdict: "not-smooth", detail: `The answer does not follow the input smoothly: ${said}.` };
@@ -45,8 +58,9 @@ export function probeRows(study: Study, path: string, step: number): { name: str
     const holder = slot?.holder, last = slot?.key ?? "";
     const value = holder?.[last];
     if (!settings || !holder || typeof value !== "number" || value === 0) throw new Error(`"${path}" is not a non-zero number in the case settings.`);
-    // The repeat keeps the value; the others step it once and twice.
-    holder[last] = i === 0 ? value : value * (1 + i * step);
+    // The first keeps the value and solves harder; the others step it once and twice.
+    if (i === 0) tighten(settings);
+    else holder[last] = value * (1 + i * step);
     return { name: `${study.name} ${name}`, settings };
   });
 }
