@@ -77,13 +77,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 - **Next test.** On a host with `KratosMultiphysics.mpi`, `TrilinosApplication`, `MetisApplication` and `mpirun`/`mpiexec`/`srun`, run a worked tutorial at 2 and 4 ranks (`kratos.mpiRanks`) and compare against its threaded baseline in matching units.
 - **Done when** live 2- and 4-rank receipts record `effectiveRanks`, quantities agree with the threaded baseline within tolerance, a serial-only linear solver is refused before launch, a killed rank produces an `uncertain` receipt (never *succeeded*), and partition imbalance above 1.10 is surfaced clearly. Update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 
-#### Re-verify the two long tutorials automatically
-
-**Needs a longer-running runner · S.** The weekly verification workflow re-solves and compares every published case except the fluid-structure benchmark and the wind tunnel, which take hours.
-
-- **Next test.** Run both on a machine allowed several hours and compare them with `tools/tutorials/reverify.mjs`.
-- **Done when** they run on a schedule and fail like the others. *Chat parity: none* (maintainer check).
-
 ### Work across CAD and Mesh {#viewer-work}
 
 *Scope:* the shell, a CAD tab and a mesh tab should look and behave like one application: the same controls, commands reachable the same way, one language and consistent keys.
@@ -94,7 +87,7 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 | **One language across the window**<br>CAD and Mesh translations (mesh item 15 + CAD *Multilingual user interface*) · M | Shipped: shell `en`/`es`, CAD 4.7+ `en`/`es` webview catalogue (`viewerDefaults.uiLocale`) and Mesh `fr`/`de`/`pt-BR`. Remaining: add `fr`, `de` and `pt-BR` shell catalogues (`test/verificationQuality.test.ts` key and interpolation parity over all five), pass the resolved locale to `meshPage()`/`applyLocale()`, and extend CAD host strings as upstream grows. Run e2e with a pseudo-locale and `layoutAudit.mjs` at the longest locale; missing keys must fall back cleanly to English without raw key strings. Require native review before dropping the preview tag. |
 | **Shared up-axis and linked cameras**<br>Mesh up-axis embedder input + cross-mode split · M in KKSS | Shipped: shared Navigation Preset across both viewers, matching view-snap keys and within-mode side-by-side split. Remaining: (a) pass `cadUpAxis` to Mesh once it exposes an up-axis input; (b) cross-mode split showing CAD beside its exported mesh with linked camera orbiting via the handoff manifest’s unit and scale (including mm-to-m). Refuse an unrelated mesh with a similar filename instead of guessing. |
 | **Assistant control of the displayed field, component and range**<br>Viewer display embedder command · S | Shipped: `app__view_snapshot`, selection context suffix, `app__view_commands`/`app__view_command` (read-class) and host-direct `zoomToSelection`. Remaining: add field/component/range setting to the `app__view_*` allowlist (read-class presentation control, prompt sentence, scripted-provider e2e and AI tutorial "show me" step). Each call reports what it applied or lists available fields when missing; solver data stays unchanged. |
-| **Host-side 3MF triangle operations**<br>CAD or meshio++ 3MF triangle parser · S | Shipped: Post-Processing reads/writes `.3mf` natively; Collada, AMF, USD, VRML and FBX are host-comparable since CAD 4.2; `kratos.run.launchMode: terminal` ships via node-pty (`kratos.preview.autoSave` stays N/A). Remaining: `.3mf` in Pre-Processing is display-only (Three.js) and refuses host triangle ops. Close when a host parser covers `.3mf`, non-manifold/unitless inputs fail with named diagnostics, and the [display-only warning](./guide/file-formats.md) is removed. |
+| **Host-side 3MF triangle operations**<br>CAD or meshio++ 3MF triangle parser · S | Shipped: Post-Processing reads/writes `.3mf` natively; Collada, AMF, USD, VRML and FBX are host-comparable since CAD 4.2; `kratos.run.launchMode: terminal` ships via node-pty (`kratos.preview.autoSave` stays N/A). The assistant’s CAD tools already read `.3mf` through meshio++’s boundary surface. Remaining: CAD’s interactive panels, and KKSS’s port of them, still refuse it as display-only. Close when a host parser covers `.3mf`, non-manifold/unitless inputs fail with named diagnostics, and the [display-only warning](./guide/file-formats.md) is removed. |
 
 The shortcut and camera changes affect presentation only (no new assistant write tools; the context suffix already carries the user’s locale). Keep tool identifiers, setting IDs and file formats untranslated. Existing assistant tools should use the same 3MF parser as the host.
 
@@ -136,8 +129,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
-| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
+| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD splitting the pipe tee into blocks |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
@@ -228,7 +220,7 @@ Guide the user from a defect size to a yes-or-no answer: insert the crack, solve
 
 ### Pipe-tee study with hexahedra
 
-Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD’s “Pipe tee with chamfer or fillet” and its later split into blocks, checked by “Hex-readiness check”.
+Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD can split its pipe tee into blocks, checked by “Hex-readiness check”. CAD already builds the tee; naming its wall, ends and bore is CAD’s “Parts and thinner ends for the pipe tee”.
 
 - **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
@@ -237,14 +229,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
 These ideas come from what changed in the three programs since they were [first reviewed](#solver-apps-review). As before, only ideas and reference values are used; no code is copied. Related CAD and mesh ideas are in the CAD-Preview and Mesh roadmaps.
-
-### Check an optimised shape before using it
-
-Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. It waits for Mesh’s “Compare an optimised shape at several thresholds”.
-
-- **First test.** Optimise a cantilever to half its volume, cut at 50% and solve the result. The study reports the volume kept, the change in tip movement and the peak stress, side by side with the solid part.
-- **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
-- **Assistant parity.** The assistant can prepare the study and read the comparison. Creating it goes through the usual approval.
 
 ## Simulation priorities
 
@@ -261,7 +245,7 @@ The next step is independent reproduction on a second machine using the download
 | Engineering question | Proposed workflow | Evidence to collect and first acceptance case |
 | --- | --- | --- |
 | <span id="case-design"></span>Is the model physically consistent? | Case preparation → [solver diagnostics](#numerical-controls) | Flag a floating body, a reversed pressure face, a missing material and a mixed-unit input with distinct pre-solve diagnoses. |
-| <span id="numerical-controls"></span>Why did the solve stop? | Solver diagnostics → derived retry | Relate residuals and step cuts to the last accepted increment; distinguish cancellation from divergence and create a derived run with a visible settings diff. Shipped: read-only `app__run_diagnose` (cause, last accepted/first failed step, restart labels, proposed settings diff). Home's **Diagnose** and **Derived retry** buttons and `app__queue_derived_retry_preview` create the reviewed derived run, and `tools/e2e/solver-diagnosis.mjs` drives them on a seeded diverged run. Remaining: a live solver run that actually diverges (the acceptance uses recorded monitor evidence), and per-iteration residual correlation, which needs the monitor to record Newton iterations. |
+| <span id="numerical-controls"></span>Why did the solve stop? | Solver diagnostics → derived retry | Relate residuals and step cuts to the last accepted increment; distinguish cancellation from divergence and create a derived run with a visible settings diff. Shipped: read-only `app__run_diagnose` (cause, last accepted/first failed step, restart labels, proposed settings diff). Home's **Diagnose** and **Derived retry** buttons and `app__queue_derived_retry_preview` create the reviewed derived run, and `tools/e2e/solver-diagnosis.mjs` drives them on a seeded diverged run. A real solve that diverges and then succeeds on the proposed retry is covered by `test/tier4LoadRamp.test.ts`. Remaining: per-iteration residual correlation. On Kratos 10.4.3 the Newton loop runs in C++ and does not call a Python override of the convergence criterion, so recording each iteration needs a Kratos-side hook. |
 | <span id="solid-mechanics"></span>Which load or mode governs? | Solid mechanics → [field review](#field-review) | Recover beam section forces, follow a mode crossing and identify the governing load combination. |
 | <span id="fluids-thermal"></span>Is the pressure drop or heat rate credible? | Fluids and thermal analysis → [verification](#verification) | Resolve pipe friction and wall resistance with independently refined space and time steps; report mass and energy imbalance. |
 | <span id="coupled-simulation"></span>What crosses a solver interface? | Coupled simulation → [field review](#field-review) | Transfer loads across unequal meshes; check force, moment and work balance during an FSI step before measuring coupling error. |
@@ -303,9 +287,9 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Linear buckling analysis” → Euler buckling benchmark.** `app__run_buckling_path` only reviews buckling data it is given; nothing here can compute a load factor until Mesh offers the solver type.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
-- **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
+- **CAD “Hex-readiness check” → CAD splitting the pipe tee into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
-- **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → Mesh “Compare an optimised shape at several thresholds” → [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it).** The last two can start without the first two, but a shape that lost its bolt holes is rarely useful.
+- **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
 ## How this file works

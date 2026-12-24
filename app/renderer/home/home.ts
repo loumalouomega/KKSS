@@ -1161,6 +1161,15 @@ function renderWorkflow(raw: unknown): void {
         });
         actions.append(cont);
       }
+      // A finished topology run: solve what one density cut leaves (optimisedCut.ts).
+      const settingsOf = (study as { caseSettings?: { problemtypeId?: string } }).caseSettings;
+      if (runId && selectedRun?.state === "succeeded" && settingsOf?.problemtypeId === "optimization") {
+        const check = document.createElement("button"); check.type = "button"; check.className = "btn-link"; check.textContent = t("Check this shape");
+        check.addEventListener("click", () => form.open(t("Check this shape"), [{ name: "threshold", label: t("Density to cut at, as a share of full material:"), value: "0.5" }],
+          values => workflowCall("study_from_cut", { studyId: study.id, runId, threshold: Number(values.threshold) }),
+          t("Makes two new static studies with the same supports and loads: the solid part and the cut shape. A cut that leaves loose pieces or removes part of a support or loaded face makes nothing.")));
+        actions.append(check);
+      }
       // Why did it stop? Read-only diagnosis, and a derived retry that is only a
       // previewed plan over a new study (original run untouched).
       if (runId && selectedRun && ["failed", "cancelled", "succeeded"].includes(selectedRun.state ?? "")) {

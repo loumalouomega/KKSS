@@ -324,6 +324,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__run_doubled_loads_check: "read",
   app__run_planted_mistakes_score: "write",
   app__study_transient_from_steady: "write",
+  app__study_from_cut: "write",
   app__queue_planted_mistakes_preview: "read",
   app__study_region_summary: "read",
   app__study_check_the_checks: "read",

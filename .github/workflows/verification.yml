@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: 'Space-separated case ids (default: every case but the two that take hours, fsi and wind-tunnel)'
+        description: 'Space-separated case ids (default: every case; the wind tunnel, which takes hours, runs in its own job)'
         required: false
         default: ''
   schedule:
@@ -56,12 +56,12 @@ jobs:
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
           KKSS_VERIFY_CONTROLS: '1'
-          CASES: ${{ inputs.cases || '--skip=fsi,wind-tunnel' }}
+          CASES: ${{ inputs.cases || '--skip=wind-tunnel' }}
         run: node tools/tutorials/generate.mjs $CASES
       - name: Compare with the published records
         if: ${{ !cancelled() }}
         env:
-          CASES: ${{ inputs.cases || '--skip=fsi,wind-tunnel' }}
+          CASES: ${{ inputs.cases || '--skip=wind-tunnel' }}
         run: node tools/tutorials/reverify.mjs node_modules/.cache/tutorials-* $CASES
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
@@ -92,5 +92,54 @@ jobs:
         if: always()
         with:
           name: tutorial-verification
+          path: ${{ runner.temp }}/tutorial-verification/**
+          if-no-files-found: warn
+
+  # About three hours of solving on four cores, so it has its own time limit instead of holding up the others.
+  wind-tunnel:
+    if: ${{ !inputs.cases }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          submodules: recursive
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cad/package-lock.json
+            mesh/package-lock.json
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - name: Install submodule dependencies
+        run: npm run submodules:install
+      - name: Build (submodules + app)
+        run: npm run build
+      - name: Install the pinned Kratos runtime
+        run: |
+          python -m venv "$RUNNER_TEMP/kratos"
+          "$RUNNER_TEMP/kratos/bin/pip" install --require-hashes --only-binary :all: -r docker/kratos/requirements.lock
+      - name: Generate, solve and verify
+        env:
+          KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
+          KKSS_VERIFY_CONTROLS: '1'
+        run: node tools/tutorials/generate.mjs wind-tunnel
+      - name: Compare with the published record
+        if: ${{ !cancelled() }}
+        run: node tools/tutorials/reverify.mjs node_modules/.cache/tutorials-* wind-tunnel
+      - name: Stage verification artifacts
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutorial-verification"
+          cp -r node_modules/.cache/tutorials-*/. "$RUNNER_TEMP/tutorial-verification/" 2>/dev/null || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: tutorial-verification-wind-tunnel
           path: ${{ runner.temp }}/tutorial-verification/**
           if-no-files-found: warn
