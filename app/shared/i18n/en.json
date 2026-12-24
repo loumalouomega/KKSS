@@ -1817,5 +1817,6 @@
   "Undo this turn": "Undo this turn",
   "Show beside the selected study's runs": "Show beside the selected study's runs",
   "No live convergence stream: this task has no monitor yet, or its solve publishes no residual (linear solves do not).": "No live convergence stream: this task has no monitor yet, or its solve publishes no residual (linear solves do not).",
-  "Stopped at step {0} ({1}).": "Stopped at step {0} ({1})."
+  "Stopped at step {0} ({1}).": "Stopped at step {0} ({1}).",
+  "Queue row: {0}": "Queue row: {0}"
 }

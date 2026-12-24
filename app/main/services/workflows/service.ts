@@ -79,6 +79,7 @@ import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { preflightLines } from './preflight';
+import { withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun } from './solverDiagnosis';
@@ -2246,7 +2247,7 @@ export class WorkflowService {
         : { mode, count: expansion.count, summary: expansion.summary },
     };
   }
-  private async enqueuePreview(previewId: string): Promise<{ planRevision: string; tasks: Task[] }> {
+  private async enqueuePreview(previewId: string, skipStudies: string[] = []): Promise<{ planRevision: string; tasks: Task[]; skipped: string[] }> {
     const preview = this.previews.get(previewId);
     if (!preview) throw new Error('That queue preview expired. Preview the concrete plan again.');
     const store = this.store(), project = await store.read();
@@ -2254,10 +2255,11 @@ export class WorkflowService {
     if (!project || !study || studyInputFingerprint(study) !== preview.studyRevision) {
       throw new Error('Study inputs changed after preview. Build and approve a new concrete plan.');
     }
+    const kept = withoutRows(preview.tasks, preview.studies ?? [], skipStudies);
     this.previews.delete(previewId);
-    const revision = await this.queue.enqueue(store, preview.tasks, preview.studies);
+    const revision = await this.queue.enqueue(store, kept.tasks, preview.studies ? kept.studies : undefined);
     await this.snapshot(); this.deps.changed();
-    return { planRevision: revision, tasks: preview.tasks };
+    return { planRevision: revision, tasks: kept.tasks, skipped: kept.skipped };
   }
   /**
    * Headless `study plan`: the same previews Home shows, as a portable
@@ -4482,8 +4484,8 @@ export class WorkflowService {
           ...(args.maxElements !== undefined ? { maxElements: Number(args.maxElements) } : {}),
         }, onNotConvergedPolicy(args), args.guards === undefined ? undefined : parseGuards(args.guards), stop));
       }),
-      tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision.',
-        { previewId: str }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'))),
+      tool('queue_enqueue', 'Persist a previously previewed task plan in the paused queue. No runner is called until queue_resume approves its exact plan revision. skipStudyIds leaves out rows of a sweep preview (the variant ids).',
+        { previewId: str, skipStudyIds: { type: 'array', items: str } }, ['previewId'], args => this.enqueuePreview(text(args, 'previewId'), Array.isArray(args.skipStudyIds) ? args.skipStudyIds.map(String) : [])),
       tool('queue_inspect', 'Read the persistent queue and its task receipts. Set tail=true to also include a bounded display-only stdout tail, latest versioned convergence record and live solver CPU/memory for a solve task.',
         { taskId: str, tail: { type: 'boolean' }, maxBytes: { type: 'integer', minimum: 1, maximum: MAX_RUN_OUTPUT_BYTES } }, [], async args => {
           const queue = (await this.store().read())?.queue ?? { paused: true, tasks: [] };

@@ -35,11 +35,15 @@ await scenario('home-workflows', async c => {
   assert.equal(await home.locator('#study-plan-sweep').evaluate(el => document.activeElement === el), true);
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
-  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1]}');
+  await home.locator('#workflow-input-parameters').fill('{"values.problem.timeStep": [0.05, 0.1, 0.2]}');
   // Same-tick repeat submission must not create two previews or enqueue twice.
   await form.evaluate(el => { el.requestSubmit(); el.requestSubmit(); });
   await form.getByRole('button', { name: 'Persist paused plan', exact: true }).waitFor();
   assert.equal(project().studies.length, 1, 'preview does not create variants');
+  const rows = form.locator('input[type=checkbox]');
+  assert.equal(await rows.count(), 3);
+  await rows.nth(1).uncheck();
+  if (process.env.KKSS_ROWS_SHOT) await home.screenshot({ path: process.env.KKSS_ROWS_SHOT });
   await form.getByRole('button', { name: 'Persist paused plan', exact: true }).click();
   await form.getByRole('button', { name: 'Start plan', exact: true }).waitFor();
   assert.equal(project().studies.length, 3);

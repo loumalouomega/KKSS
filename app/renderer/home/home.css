@@ -297,6 +297,7 @@ body {
 #workflow.workflow-editing > :not(#workflow-form):not(.home-section-head) { display: none; }
 .workflow-form-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .workflow-form-wide { grid-column: 1 / -1; }
+.workflow-form-field.workflow-form-check { display: flex; flex-direction: row; justify-content: flex-start; gap: var(--ui-s-3); align-items: center; }
 .workflow-form-field > span { font-size: var(--ui-fs-sm); color: var(--vscode-descriptionForeground); }
 @media (max-width: 520px) { .workflow-form-grid { grid-template-columns: minmax(0, 1fr); } }
 

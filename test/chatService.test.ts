@@ -643,7 +643,8 @@ describe("tool-call approval", () => {
     post({ type: "chatReady" });
     await send(post, "go");
     provider.finish("working", tool);
-    await settle(4);
+    // Long enough for a write tool's earlier file contents to be kept first.
+    await settle();
   };
 
   it("offers to undo the files a turn wrote, and restores them", async () => {
@@ -1090,7 +1091,8 @@ describe("dry-run validation", () => {
     post({ type: "chatReady" });
     await send(post, "go");
     provider.finish("working", tool);
-    await settle(4);
+    // Long enough for a write tool's earlier file contents to be kept first.
+    await settle();
   };
 
   const asked = (messages: ChatToWebview[]) =>

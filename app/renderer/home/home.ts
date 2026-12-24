@@ -228,7 +228,7 @@ function holdDependents(values: Record<string, string>): boolean { return values
 function meshReady(id: string): boolean {
   return (workflowSnapshot as { readiness?: Record<string, Record<string, string>> } | undefined)?.readiness?.[id]?.mesh === "ready";
 }
-function confirmAction(title: string, detail: string, accept: () => void): void { form.open(title, [], accept, detail); }
+function confirmAction(title: string, detail: string, accept: (values: Record<string, string>) => void, fields: WorkflowField[] = []): void { form.open(title, fields, accept, detail); }
 
 /** Fills the findings list under a run review; each row with a target gets a Show action. */
 function renderFindings(value: unknown): void {
@@ -1412,7 +1412,7 @@ api.onMessage((raw) => {
       return;
     }
     if (workflowAction === "queue-preview" && value && typeof value === "object") {
-      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
+      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; variants?: { id: string; name: string }[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
       workflowAction = undefined;
       if (preview.nothingToDo || preview.nothingToRebuild) {
         const study = selectedStudy, runId = selectedRunId;
@@ -1426,11 +1426,15 @@ api.onMessage((raw) => {
       const planned = selectedStudy && (workflowSnapshot?.project?.studies as Array<{ id: string; prediction?: unknown; runs?: Array<{ state: string }> }> | undefined)?.find(s => s.id === selectedStudy!.id);
       if (planned && !planned.prediction && !planned.runs?.some(r => r.state === "succeeded")) summary += "\n" + t("What do you expect? Record it with Predict result before starting.");
       const blocked = (preview.preflight?.blocking.length ?? 0) > 0;
+      // One tick box per sweep row; a row switched off is not created or queued.
+      const rows = (preview.variants?.length ?? 0) > 1 ? preview.variants! : [];
+      const rowBoxes = rows.map(row => ({ name: `row-${row.id}`, label: t("Queue row: {0}", { 0: row.name }), checkbox: true, value: "1" }));
       if (preview.previewId) confirmAction(blocked ? t("Run anyway") : t("Persist paused plan"), blocked
         ? t("The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?", {0: summary})
-        : t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), () => {
-        workflowCall("queue_enqueue", { previewId: preview.previewId });
-      });
+        : t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), picked => {
+        const skipStudyIds = rows.filter(row => !picked[`row-${row.id}`]).map(row => row.id);
+        workflowCall("queue_enqueue", { previewId: preview.previewId, ...(skipStudyIds.length ? { skipStudyIds } : {}) });
+      }, rowBoxes);
       (document.getElementById("run-review") as HTMLElement).textContent = t("Run plan preview:\n{0}", {0: summary});
       return;
     }

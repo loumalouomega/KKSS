@@ -7,6 +7,8 @@ export interface WorkflowField {
   optional?: boolean;
   choices?: readonly string[];
   multiline?: boolean;
+  /** A tick box, on unless `value` is empty; reads back "1" or "". */
+  checkbox?: boolean;
 }
 
 /** One inline interaction at a time. Values remain mounted after a failed call. */
@@ -56,6 +58,12 @@ export class WorkflowForm {
       const input = document.createElement(field.choices ? "select" : field.multiline ? "textarea" : "input");
       input.className = "field";
       input.name = field.name; input.id = `workflow-input-${field.name}`;
+      if (field.checkbox && input instanceof HTMLInputElement) {
+        input.type = "checkbox"; input.className = ""; input.checked = field.value !== "";
+        label.classList.add("workflow-form-check");
+        label.append(input, caption); this.fields.append(label);
+        continue;
+      }
       input.required = !field.optional;
       if (input instanceof HTMLSelectElement) for (const value of field.choices!) {
         const option = document.createElement("option"); option.value = value; option.textContent = value; input.append(option);
@@ -74,8 +82,8 @@ export class WorkflowForm {
       const values: Record<string, string> = {};
       for (const field of fields) {
         const input = this.fields.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${field.name}"]`)!;
-        const value = input.value.trim();
-        if (!field.optional && !value) { this.fail(t("Enter a value for {0}.", {0: field.label})); input.focus(); return; }
+        const value = field.checkbox ? ((input as HTMLInputElement).checked ? "1" : "") : input.value.trim();
+        if (!field.optional && !field.checkbox && !value) { this.fail(t("Enter a value for {0}.", {0: field.label})); input.focus(); return; }
         values[field.name] = value;
       }
       try { accept(values); } catch (error) { this.fail(error instanceof Error ? error.message : String(error)); }

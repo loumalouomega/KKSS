@@ -196,10 +196,10 @@ Home’s **Run output** panel now plots the residual of a running solve, and say
 
 **Plan sweep** and **Plan geometry sweep** already combine several parameters as a grid or paired lists. Setting sweeps can also use Latin Hypercube or Sobol samples with a seed. The 50-row limit, a disk estimate and comparison tables also ship. What is left is the interface: users still type the parameters as a JSON object.
 
-Replace the JSON box with a table. Users pick each parameter by name, see every row before any study is created, and switch single rows off. Show the plan preview’s run-time estimate beside each row. Effort: **M**.
+Replace the JSON box with a table. Users pick each parameter by name. Rows can now be switched off before a sweep is queued; still to add are the plan preview’s run-time estimate beside each row and a record in the study that the user left a row out. Effort: **M**.
 
-- **First test.** Configure a 2×3 thickness × load sweep on the cantilever case, disable one row, enqueue the remaining five, and confirm only five variant directories are created and comparison tables keep any failed row’s output as `null`.
-- **Failure case.** A row that is switched off is recorded as skipped by the user, not as failed or missing. The existing refusal above 50 rows also counts the rows before any are switched off.
+- **First test.** Configure a 2×3 thickness × load sweep on the cantilever case in the table, without typing JSON, and confirm the comparison tables keep any failed row’s output as `null`.
+- **Failure case.** The existing refusal above 50 rows counts the rows before any are switched off.
 - **Assistant parity.** Back the UI with the existing `app__*` sweep-preview and enqueue tools so assistant-authored sweeps open in the same reviewable table.
 
 ### Unit-aware derived field calculator in Mesh mode
