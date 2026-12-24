@@ -85,7 +85,11 @@ After building, `node tools/check-wasm.mjs` checks the seven runtime copies unde
 
 Native menu enabled states are rebuilt after every screen switch, including file-open routing. Rebuilding only when recent files changed left mesh actions disabled on the first mesh open because that notification preceded the mode change. The smoke suite checks packing availability after file open and CAD/mesh switches.
 
-### Submodule release maintenance
+#### CAD beside its mesh
+
+`services/linkedViews.ts` pairs a CAD tab with a mesh tab from the export's handoff manifest (source path, hash, unit scale) and relays the viewers' own `cameraChanged`/`setCamera` messages through `webContents.ipc`, so neither host nor viewer changes. The CAD view's lens is 45° and the mesh view's 30°, which the relay allows for. `MainWindow.setLinkedPair` owns the two-pane layout.
+
+## Submodule release maintenance
 
 Latest round (CAD 4.9.x, mesh 6.9.x): cad's `runMeshSweep` takes a `pipeline` (KKSS passes a placeholder because every size runs on its own compute worker, `cadMeshSweep.ts`); the Variables-panel `variableSweepRequest`/`variableSweepCancel` pair is ported in `cadHost.ts` over `services/cadVariableSweep.ts`; `cad/dist/compute-worker.js` is staged beside `out/main.js` and `out/cad-runtime/dist/`, and mesh's `streamlineSeedWorker.js`/`seriesStepWorker.js` beside `out/main.js`; `cadPreview.parallelJobs` is a registry row whose env twin `CAD_PREVIEW_PARALLEL_JOBS` reaches the cad MCP child. Drawing-sheet `detailViews` stay MCP-only (KKSS has no sheet form).
 

@@ -116,6 +116,9 @@ export interface MainWindow {
   clearSplitTab: (mode: Mode) => void;
   /** The live split pair `[leftId, rightId]` for a mode, if one is showing. */
   splitPair: (mode: Mode) => readonly [string, string] | undefined;
+  /** The CAD tab shown beside its exported mesh, if any. */
+  linkedPair: () => { cad: string; mesh: string } | undefined;
+  setLinkedPair: (pair: { cad: string; mesh: string } | undefined, onClear?: () => void) => void;
   /** Last active mode — stays valid while the home screen is shown. */
   mode: () => Mode;
   screen: () => Screen;
@@ -207,6 +210,17 @@ export function createMainWindow(
   };
 
   const findTab = (mode: Mode, id: string): Tab | undefined => findTabIn(registry, mode, id);
+
+  // A CAD tab beside the mesh exported from it (services/linkedViews.ts): both
+  // show, CAD on the left, while either mode is on screen with its half focused.
+  let linked: { cad: string; mesh: string } | undefined;
+  let unlink: (() => void) | undefined;
+  const linkedViews = (): [WebContentsView, WebContentsView] | undefined => {
+    if (!linked || (currentScreen !== "cad" && currentScreen !== "mesh")) return undefined;
+    if (registry.active[currentScreen] !== linked[currentScreen]) return undefined;
+    const cad = findTab("cad", linked.cad)?.view, mesh = findTab("mesh", linked.mesh)?.view;
+    return cad && mesh ? [cad, mesh] : undefined;
+  };
 
   const home = new WebContentsView({
     webPreferences: {
@@ -387,6 +401,8 @@ export function createMainWindow(
         activeTab?.view.setBounds(m.body);
       }
     }
+    const beside = linkedViews();
+    beside?.forEach((view, i) => view.setBounds(i === 0 ? splitLeft : splitRight));
     editor.setBounds(m.body);
     terminal?.setBounds(m.terminal);
     // Right panels: stacked when tall enough (layoutMetrics' split), else
@@ -487,9 +503,9 @@ export function createMainWindow(
     if (hubExpanded && projectShown && project && !presentation) return [shell, project];
     const activeView = registry.tabs[currentMode].find(t => t.id === registry.active[currentMode])?.view;
     const pair = currentScreen === "editor" ? undefined : splitPairOf(currentMode);
-    const contents = pair
+    const contents = linkedViews() ?? (pair
       ? pair.map(id => findTab(currentMode, id)?.view)
-      : [currentScreen === "editor" ? editor : activeView];
+      : [currentScreen === "editor" ? editor : activeView]);
     if (presentation) return contents.filter((v): v is WebContentsView => !!v && !v.webContents.isDestroyed());
     // The tab strip is an overlay view of its own now: it joins the F6 order
     // right after the shell, floating over the content's menu-bar row.
@@ -592,7 +608,8 @@ export function createMainWindow(
       const pair = splitPairOf(mode);
       for (const t of registry.tabs[mode]) {
         t.view.setVisible(isTabVisible(currentScreen, mode, t.id, active)
-          || (currentScreen === mode && !!pair && pair.includes(t.id)));
+          || (currentScreen === mode && !!pair && pair.includes(t.id))
+          || !!linkedViews()?.includes(t.view));
       }
     }
   };
@@ -617,6 +634,7 @@ export function createMainWindow(
     const { tab, wasActive } = closed;
     const pair = splitPairs[mode];
     if (pair?.includes(tabId)) splitPairs[mode] = undefined;
+    if (linked?.[mode] === tabId) setLinkedPair(undefined);
     const hadFocus = tab.view.webContents.isFocused();
     closing.add(tab.view);
     win.contentView.removeChildView(tab.view);
@@ -638,6 +656,18 @@ export function createMainWindow(
 
   const reorderTab = (mode: Mode, tabId: string, toIndex: number): void => {
     moveTabInRegistry(registry, mode, tabId, toIndex);
+  };
+
+  const setLinkedPair = (next: { cad: string; mesh: string } | undefined, onClear?: () => void): void => {
+    unlink?.();
+    unlink = onClear;
+    linked = next;
+    if (next) {
+      activateTab(registry, "cad", next.cad);
+      splitPairs.cad = splitPairs.mesh = undefined;
+    }
+    applyTabVisibility();
+    layout();
   };
 
   const setSplitTab = (mode: Mode, leftId: string, rightId: string): void => {
@@ -854,6 +884,8 @@ export function createMainWindow(
     setSplitTab,
     clearSplitTab,
     splitPair: (mode) => splitPairOf(mode),
+    linkedPair: () => linked,
+    setLinkedPair,
     mode: () => currentMode,
     screen: () => currentScreen,
     setScreen,

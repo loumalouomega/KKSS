@@ -54,6 +54,8 @@ export interface MenuDeps {
    *  singleton (KKSS supports several concurrently open tabs per mode). */
   activeCadHost(): CadHost | undefined;
   activeMeshHost(): MeshHost | undefined;
+  /** View ▸ CAD Beside This Mesh. */
+  toggleLinkedViews(): void;
   editor: EditorService;
   openStudio: () => void;
   setScreen(screen: Screen): void;
@@ -763,6 +765,13 @@ export function installMenu(deps: MenuDeps): void {
             { label: t("Save Current as Prepare Geometry"), click: () => deps.saveLayout("prepare") },
             { label: t("Save Current as Review Results"), click: () => deps.saveLayout("review") },
           ],
+        },
+        {
+          label: withReason(t("CAD Beside This Mesh"), deps.main.linkedPair() ? undefined : needsMeshDocument(avail())),
+          type: "checkbox",
+          checked: !!deps.main.linkedPair(),
+          enabled: !!deps.main.linkedPair() || !needsMeshDocument(avail()),
+          click: () => deps.toggleLinkedViews(),
         },
         {
           label: t("Reset Layout"),

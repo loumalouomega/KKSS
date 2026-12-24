@@ -1945,5 +1945,10 @@
   "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.": "Las componentes de un vector son NOMBRE_x, NOMBRE_y, NOMBRE_z. Un campo sin unidad indicada se evalúa, pero se marca como no comprobado.",
   "Viewer sections and ribbons apply to documents opened from now on.": "Las secciones y cintas de los visores se aplican a los documentos que se abran a partir de ahora.",
   "Lowest possible temperature (optional):": "Temperatura mínima posible (opcional):",
-  "Highest possible temperature (optional):": "Temperatura máxima posible (opcional):"
+  "Highest possible temperature (optional):": "Temperatura máxima posible (opcional):",
+  "CAD Beside This Mesh": "CAD junto a esta malla",
+  "Open an exported mesh in Post-Processing first.": "Abra primero una malla exportada en Posprocesado.",
+  "This mesh has no export manifest, so KKSS cannot tell which model it came from. Export it from the CAD view with its manifest.": "Esta malla no tiene manifiesto de exportación, así que KKSS no puede saber de qué modelo procede. Expórtela desde la vista CAD con su manifiesto.",
+  "Open {0} in Pre-Processing first: the mesh was exported from it.": "Abra primero {0} en Preprocesado: la malla se exportó de él.",
+  "{0} changed since this mesh was exported. Export it again.": "{0} ha cambiado desde que se exportó esta malla. Expórtela de nuevo."
 }
