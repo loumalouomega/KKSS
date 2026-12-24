@@ -77,6 +77,31 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 published
   }, 900_000);
 });
 
+describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 changed and wrong cases', () => {
+  // The verified heated slab, with another conductivity, against its formula
+  // T = 300 + q(L² − x²)/(2k); then the source entered per mm³ instead of per m³.
+  it('a changed slab matches its formula and a wrong-units source does not', async () => {
+    const live = await liveProject('slab');
+    try {
+      const [q, k, length] = [800_000, 2.5, 0.018];
+      const slab = async (name: string, source: number) => {
+        const file = await heat(live, name, [length, 0.004, 0.005], 0.0012, { Held: 'face-5' }, { solverType: 'stationary' },
+          [{ conditionId: 'heatFlux', smpPath: 'Solid', values: { value: source } }, { conditionId: 'temperature', smpPath: 'Held', values: { value: 300 } }],
+          { DENSITY: 7850, CONDUCTIVITY: k, SPECIFIC_HEAT: 460 });
+        // The insulated end, along one corner edge.
+        return await probe(file, [-length / 2, -0.002], 0) - 300;
+      };
+      const exact = q * length * length / (2 * k);
+      const changed = await slab('changed', q), wrong = await slab('wrong', q * 1e-9);
+      console.info('slab', changed, wrong, exact);
+      expect(Math.abs(changed - exact) / exact).toBeLessThan(0.01);
+      expect(Math.abs(wrong - exact) / exact).toBeGreaterThan(0.5);
+    } finally {
+      await live.close();
+    }
+  }, 900_000);
+});
+
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark NAFEMS T2', () => {
   it('reaches 927 K at the radiating end on three meshes', async () => {
     const { root, invoke, solve, lastResult, cadCall, close } = await liveProject('t2');

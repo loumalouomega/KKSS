@@ -380,9 +380,9 @@ These ideas come from what changed in the three programs since they were [first 
 
 ### Run changed and wrong cases for each verified claim
 
-The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Each claim rests on one setup. For each verified entry, also run a changed case and a deliberately wrong one, as ElmerStudio does. Effort: **M**, on a machine with Kratos.
+The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Heat conduction also has a changed case and a wrong one in a live test (`test/tier4Benchmark.test.ts`). The other verified entries still rest on one setup. For each, also run a changed case and a deliberately wrong one, as ElmerStudio does, and put both on the page. Effort: **M**, on a machine with Kratos.
 
-- **First test.** The heated slab with another conductivity still matches its formula, and the same slab with the source in the wrong units fails.
+- **First test.** A clamped bar with another expansion coefficient still matches EαΔT, and the coefficient in the wrong units fails.
 - **Failure case.** A wrong case that passes is reported, and the claim is downgraded to checked in part.
 - **Assistant parity.** `app__verification_status` already reports the status.
 
