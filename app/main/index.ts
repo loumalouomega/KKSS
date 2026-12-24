@@ -2461,6 +2461,12 @@ app.whenReady().then(() => {
     log: (message) => console.warn("[hooks]", message),
   });
   studyPanel = new StudyPanelService({
+    tutorial: async (studyId) => {
+      const r = await callAppTool("app__tutorial_progress", { studyId, tutorial: "structural" });
+      const text = r.content.map((b) => (b.type === "text" ? b.text : "")).join(" ");
+      if (r.isError) throw new Error(text);
+      return (JSON.parse(text) as { steps: { title: string; status: string; detail?: string }[] }).steps;
+    },
     hide: () => { if (main?.studyVisible()) toggleStudy(); },
     select: async (studyId, runId) => {
       const r = await callAppTool("app__study_select", { studyId, ...(runId ? { runId } : {}) });

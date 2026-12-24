@@ -4,6 +4,7 @@ import type { StudyChainInfo, StudyPanelState, StudyStageInfo, StudyToHost } fro
 import { glyph } from "../glyphs";
 import { stageLabel, nextLabel, stateLabel } from "./studyView";
 import { runForResults } from "../../main/services/studyPanelCore";
+import { tutorialText, type TutorialValue } from "../home/studyMapText";
 
 declare global {
   interface Window { studyApi: { post(message: StudyToHost): void; onMessage(handler: (message: StudyPanelState) => void): void } }
@@ -50,7 +51,7 @@ function stageRow(chain: StudyChainInfo, stage: StudyStageInfo): HTMLLIElement {
   return li;
 }
 
-function chainView(chain: StudyChainInfo, next: StudyPanelState["next"]): HTMLElement {
+function chainView(chain: StudyChainInfo, next: StudyPanelState["next"], tutorial: StudyPanelState["tutorial"]): HTMLElement {
   const root = document.createElement("section");
   root.className = "study";
   root.dataset.active = String(chain.active);
@@ -72,6 +73,15 @@ function chainView(chain: StudyChainInfo, next: StudyPanelState["next"]): HTMLEl
   stages.className = "stages";
   for (const stage of chain.stages) stages.append(stageRow(chain, stage));
   root.append(stages);
+  if (chain.active) {
+    root.append(button(t("Tutorial steps"), `${t("Tutorial steps")}: ${chain.name}`, true, () => api.post({ type: "tutorial", studyId: chain.id })));
+    if (tutorial?.studyId === chain.id) {
+      const steps = document.createElement("p");
+      steps.className = "tutorial";
+      steps.textContent = tutorialText(tutorial as TutorialValue);
+      root.append(steps);
+    }
+  }
   if (chain.runs.length) {
     const heading = document.createElement("p");
     heading.className = "hint";
@@ -107,7 +117,7 @@ function render(state: StudyPanelState): void {
   list.replaceChildren();
   empty.hidden = state.hasProject && state.studies.length > 0;
   if (!empty.hidden) empty.textContent = state.hasProject ? t("No studies in this project yet. Create one from Home.") : t("No project folder is set. Choose one on Home to see its studies.");
-  for (const chain of state.studies) list.append(chainView(chain, state.next));
+  for (const chain of state.studies) list.append(chainView(chain, state.next, state.tutorial));
 }
 
 api.onMessage(render);

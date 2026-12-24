@@ -53,3 +53,4 @@ main {
 .run[data-active="true"] .run-id { font-weight: 600; }
 
 .btn-link:disabled { opacity: 0.45; cursor: default; }
+.tutorial { white-space: pre-wrap; }

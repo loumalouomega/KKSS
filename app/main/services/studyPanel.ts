@@ -17,6 +17,7 @@ export interface StudyPanelDeps {
   hide: () => void;
   select: (studyId: string, runId?: string) => Promise<void>;
   open: (studyId: string, stage: "geometry" | "mesh" | "case" | "results", runId?: string) => Promise<void>;
+  tutorial: (studyId: string) => Promise<NonNullable<StudyPanelState["tutorial"]>["steps"]>;
   /** Reports a failed action to the user. */
   fail: (message: string) => void;
 }
@@ -27,6 +28,7 @@ export function parseStudyMessage(raw: unknown): StudyToHost | undefined {
   const m = raw as Record<string, unknown>;
   switch (m.type) {
     case "studyReady": case "hide": return { type: m.type };
+    case "tutorial": return id(m.studyId) ? { type: "tutorial", studyId: m.studyId } : undefined;
     case "select": return id(m.studyId) && (m.runId === undefined || id(m.runId)) ? { type: "select", studyId: m.studyId, ...(m.runId ? { runId: m.runId as string } : {}) } : undefined;
     case "open": return id(m.studyId) && typeof m.stage === "string" && STAGES.has(m.stage) && (m.runId === undefined || id(m.runId))
       ? { type: "open", studyId: m.studyId, stage: m.stage as "geometry" | "mesh" | "case" | "results", ...(m.runId ? { runId: m.runId as string } : {}) }
@@ -39,6 +41,9 @@ export class StudyPanelService {
   private target?: WebContents;
   private state: StudyPanelState = { type: "state", hasProject: false, studies: [] };
   private disposed = false;
+  /** The study whose tutorial steps are shown; recomputed on every workflow change. */
+  private tutorialFor?: string;
+  private tutorial?: StudyPanelState["tutorial"];
   private onIpc = (event: IpcMainEvent, raw: unknown): void => {
     if (this.disposed || !this.target || event.sender !== this.target) return;
     const msg = parseStudyMessage(raw);
@@ -46,15 +51,25 @@ export class StudyPanelService {
     if (msg.type === "studyReady") this.publish();
     else if (msg.type === "hide") this.deps.hide();
     else if (msg.type === "select") void this.run(() => this.deps.select(msg.studyId, msg.runId));
+    else if (msg.type === "tutorial") { this.tutorialFor = msg.studyId; void this.refreshTutorial(); }
     else if (msg.type === "open") void this.run(() => this.deps.open(msg.studyId, msg.stage, msg.runId));
   };
   constructor(private readonly deps: StudyPanelDeps) { ipcMain.on("study:toHost", this.onIpc); }
   attach(target: WebContents): void { this.target = target; }
   /** Called whenever the workflow state changes, visible or not, so a reopened panel is current. */
-  update(state: StudyPanelState): void { this.state = state; this.publish(); }
+  update(state: StudyPanelState): void { this.state = state; this.publish(); if (this.tutorialFor) void this.refreshTutorial(); }
+  private async refreshTutorial(): Promise<void> {
+    const studyId = this.tutorialFor!;
+    await this.run(async () => {
+      // A study that is gone takes its steps with it.
+      if (!this.state.studies.some(s => s.id === studyId)) { this.tutorialFor = this.tutorial = undefined; return; }
+      this.tutorial = { studyId, steps: await this.deps.tutorial(studyId) };
+      this.publish();
+    });
+  }
   publish(): void {
     if (this.disposed || !this.target || this.target.isDestroyed()) return;
-    this.target.send("study:toWebview", this.state);
+    this.target.send("study:toWebview", { ...this.state, ...(this.tutorial ? { tutorial: this.tutorial } : {}) });
   }
   private async run(action: () => Promise<void>): Promise<void> {
     try { await action(); } catch (error) { this.deps.fail(error instanceof Error ? error.message : String(error)); }
