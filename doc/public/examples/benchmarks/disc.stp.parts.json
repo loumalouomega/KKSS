@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "source": "disc.stp",
+  "parts": [
+    {
+      "id": "1668d45c-e131-4d96-9618-d678f4d4cd9c",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "fec235f8-87fd-4741-bb70-9d6d4c5506dc",
+      "name": "CutX",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-2"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "f495aec1-4201-40f8-bfdc-383b166bdceb",
+      "name": "CutY",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-4"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "3c1329cc-140e-4cbf-a2f8-1cebe5c1f6ab",
+      "name": "Bottom",
+      "color": "#f58231",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

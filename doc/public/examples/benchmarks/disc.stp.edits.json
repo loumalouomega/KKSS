@@ -1,0 +1,58 @@
+{
+  "version": 1,
+  "source": "disc.stp",
+  "ops": [
+    {
+      "op": "scale",
+      "targets": [
+        "solid-0"
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "factors": [
+        1,
+        1,
+        0.01
+      ]
+    },
+    {
+      "op": "translate",
+      "targets": [
+        "solid-0"
+      ],
+      "vec": [
+        1.5,
+        2,
+        0
+      ]
+    },
+    {
+      "op": "addCylinder",
+      "center": [
+        0,
+        0,
+        -0.1
+      ],
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "radius": 1,
+      "height": 0.2
+    },
+    {
+      "op": "boolean",
+      "kind": "intersect",
+      "a": [
+        "solid-1"
+      ],
+      "b": [
+        "solid-0"
+      ]
+    }
+  ]
+}
