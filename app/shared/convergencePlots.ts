@@ -32,30 +32,41 @@ export function selectEnvelope(values: Float64Array, width: number): Float64Arra
   return Float64Array.from(selected);
 }
 
+function plot(samples: Sample[], values: Float64Array, label: string, accelerate?: Envelope): string {
+  const width = values.length <= 3360 ? 1 : Math.ceil(values.length / 840);
+  const points = (width > 1 ? accelerate?.(values, width) : undefined) ?? selectEnvelope(values, width);
+  if (!points.length) return `<p>${escape(label)}: unavailable.</p>`;
+  let min = Infinity, max = -Infinity;
+  for (const point of points) {
+    const value = values[point < 0 ? -point - 1 : point];
+    min = Math.min(min, value);
+    max = Math.max(max, value);
+  }
+  const x = (i: number) => values.length === 1 ? 480 : 60 + 840 * i / (values.length - 1);
+  // Solver round-off must not be stretched to look like a change.
+  const flat = max - min <= 1e-9 * Math.max(Math.abs(max), Math.abs(min));
+  const y = (v: number) => flat ? 80 : 125 - 90 * (v - min) / (max - min);
+  let previous = -1;
+  const marks = Array.from(points, point => {
+    const i = point < 0 ? -point - 1 : point;
+    const v = values[i];
+    const line = point >= 0 && previous >= 0 ? `<line x1="${x(previous)}" y1="${y(values[previous])}" x2="${x(i)}" y2="${y(v)}" stroke="currentColor"/>` : '';
+    previous = i;
+    return `${line}<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="currentColor"><title>${escape(`Step ${samples[i].iteration}, time ${samples[i].time ?? 'unavailable'}: ${v}`)}</title></circle>`;
+  }).join('');
+  return `<figure><figcaption>${escape(label)}</figcaption><svg role="img" aria-label="${escape(label)}" viewBox="0 0 960 160" style="width:100%;max-width:960px"><text x="5" y="20" fill="currentColor">${min.toExponential(3)} – ${max.toExponential(3)}</text>${marks}<text x="60" y="155" fill="currentColor">${width > 1 ? 'Sampled steps with extrema' : 'Recorded solution steps'}. Missing values leave gaps</text></svg></figure>`;
+}
+
+/** Monitor points against the sample they were saved at; the ids are the user's own monitor ids. */
+export function monitorPlots(series: { id: string; component: number; values: (number | null)[] }[]): string {
+  const several = new Set(series.filter(s => s.component > 0).map(s => s.id));
+  return series.map(s => plot(s.values.map((_, i) => ({ iteration: i + 1, converged: null })),
+    Float64Array.from(s.values, v => v ?? NaN), `Monitor ${s.id}${several.has(s.id) ? ` [${'XYZ'[s.component]}]` : ''}`)).join('');
+}
+
 export function convergencePlots(samples: Sample[], accelerate?: Envelope): string {
   if (!samples.length) return '<p>Convergence history is unavailable.</p>';
-  const chart = (values: Float64Array, label: string): string => {
-    const width = values.length <= 3360 ? 1 : Math.ceil(values.length / 840);
-    const points = (width > 1 ? accelerate?.(values, width) : undefined) ?? selectEnvelope(values, width);
-    if (!points.length) return `<p>${escape(label)}: unavailable.</p>`;
-    let min = Infinity, max = -Infinity;
-    for (const point of points) {
-      const value = values[point < 0 ? -point - 1 : point];
-      min = Math.min(min, value);
-      max = Math.max(max, value);
-    }
-    const x = (i: number) => values.length === 1 ? 480 : 60 + 840 * i / (values.length - 1);
-    const y = (v: number) => max === min ? 80 : 125 - 90 * (v - min) / (max - min);
-    let previous = -1;
-    const marks = Array.from(points, point => {
-      const i = point < 0 ? -point - 1 : point;
-      const v = values[i];
-      const line = point >= 0 && previous >= 0 ? `<line x1="${x(previous)}" y1="${y(values[previous])}" x2="${x(i)}" y2="${y(v)}" stroke="currentColor"/>` : '';
-      previous = i;
-      return `${line}<circle cx="${x(i)}" cy="${y(v)}" r="3" fill="currentColor"><title>${escape(`Step ${samples[i].iteration}, time ${samples[i].time ?? 'unavailable'}: ${v}`)}</title></circle>`;
-    }).join('');
-    return `<figure><figcaption>${escape(label)}</figcaption><svg role="img" aria-label="${escape(label)}" viewBox="0 0 960 160" style="width:100%;max-width:960px"><text x="5" y="20" fill="currentColor">${min.toExponential(3)} – ${max.toExponential(3)}</text>${marks}<text x="60" y="155" fill="currentColor">${width > 1 ? 'Sampled steps with extrema' : 'Recorded solution steps'}. Missing values leave gaps</text></svg></figure>`;
-  };
+  const chart = (values: Float64Array, label: string): string => plot(samples, values, label, accelerate);
   const criteria = new Set<string>();
   for (const s of samples) {
     if (s.residual !== undefined) criteria.add(s.criterion ?? 'undeclared');

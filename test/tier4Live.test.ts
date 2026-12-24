@@ -64,4 +64,25 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 live run 
       await close();
     }
   }, 600_000);
+
+  it('reads the saved monitor points the solver wrote during the run', async () => {
+    const { root, service, invoke, solve, studyOf, cantilever, close } = await liveProject('monitor');
+    try {
+      const { study } = await cantilever({ conditionId: 'selfWeight', values: { modulus: 9.81, direction: [0, 0, -1] } });
+      const mesh = path.resolve(root, (await studyOf(study.id)).mesh!.path);
+      await fs.writeFile(mesh.replace(/\.mdpa$/, '.kratosmonitors.json'), JSON.stringify({ version: 1, monitors: [
+        { id: 'sag', name: 'Largest displacement', source: { type: 'region', kind: 'Nodal', variable: 'DISPLACEMENT', operation: 'max' } },
+      ] }));
+      const runId = await solve(await invoke('queue_plan_preview', { studyId: study.id, reuseMesh: true }) as Planned);
+      const task = (await service.store().read())!.queue.tasks.find(t => t.runId === runId && t.kind === 'solve')!;
+      const output = await service.queueTaskOutput(task.id);
+      expect(output.monitors, output.note).toBeDefined();
+      // A vector's max with no component picked is its largest magnitude.
+      const sag = output.monitors!.find(s => s.id === 'sag')!;
+      expect(sag.values.at(-1)!).toBeGreaterThan(0);
+      console.info('monitor series', JSON.stringify(output.monitors));
+    } finally {
+      await close();
+    }
+  }, 600_000);
 });

@@ -27,7 +27,7 @@ import { MpiRunner, runLocalSh, type MpiSolveSpec } from './mpiRunner';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mpiPlanArgs, mpiResources, type MpiLauncher } from './mpiReceipt';
-import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseConvergenceHistory, liveSamples, parsePsTree, parseWindowsProcessTree, PS_TREE_COMMAND, WIN_TREE_SCRIPT, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
+import { capUtf8Tail, MAX_RUN_OUTPUT_BYTES, parseConvergenceHistory, liveSamples, monitorSeries, parsePsTree, parseWindowsProcessTree, PS_TREE_COMMAND, WIN_TREE_SCRIPT, type LiveConvergenceSummary, type LiveProcessResources, type TaskRunOutput } from './runOutputCore';
 import {
   budgetRefusal,
   budgetSummary,
@@ -468,6 +468,14 @@ export class WorkflowService {
       });
     });
     return series.length ? series : undefined;
+  }
+  /** The solver-live monitor hook is generated only when the monitor file sits beside the run's mesh. */
+  private async copyMonitors(task: Task, meshPath: string, root: string): Promise<void> {
+    const study = (await this.store().read())?.studies.find(s => s.id === task.studyId);
+    if (!study?.mesh) return;
+    const source = resolveReference(root, study.mesh);
+    const target = path.join(path.dirname(meshPath), `${meshStem(meshPath)}.kratosmonitors.json`);
+    await fs.copyFile(path.join(path.dirname(source), `${meshStem(source)}.kratosmonitors.json`), target).catch(() => undefined);
   }
   /** Stops a run for a fired guard through the normal cancel path and records the guard on the receipt. */
   private async stopForGuard(task: Task, store: ProjectStore, guard: { kind: 'wallClock' | 'divergence' | 'plateau'; detail: string }): Promise<Receipt> {
@@ -3019,6 +3027,7 @@ export class WorkflowService {
           await fs.mkdir(path.dirname(meshPath), { recursive: true });
           await fs.copyFile(sourcePath, meshPath, fsConstants.COPYFILE_EXCL);
         }
+        await this.copyMonitors(task, meshPath, root);
         await this.queuedTool(task, 'mesh__case_write_state', { meshPath, state });
         const generated = await this.queuedTool(task, 'mesh__case_generate', { meshPath, problemtype, state, casePath });
         const written = Array.isArray(generated.written) ? generated.written.filter((value): value is string => typeof value === 'string') : [];
@@ -3520,6 +3529,13 @@ export class WorkflowService {
         } catch { /* optional */ }
       }
       if (base.convergence) break;
+    }
+
+    // Saved monitor points from the solver-live hook (display only; a solve without monitors writes none).
+    for (const dir of convDirs) {
+      const text = await fs.readFile(path.join(dir, 'kkss-live-monitors-v1.jsonl'), 'utf8').catch(() => undefined);
+      const series = text ? monitorSeries(text) : [];
+      if (series.length) { base.monitors = series; break; }
     }
 
     // Process-tree CPU time and RSS (trusted only with matching start time)

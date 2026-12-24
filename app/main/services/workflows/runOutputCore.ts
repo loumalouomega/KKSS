@@ -10,6 +10,8 @@ import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKrato
 import type { EntryLevel, ProgressRegistry } from '../outputCore';
 
 /** Same 100 kB cap that `WorkflowService.runDiagnostics` applies to solver logs. */
+import { parseLiveMonitorJsonl } from '../../../../mesh/src/problemtype/liveMonitors';
+
 export const MAX_RUN_OUTPUT_BYTES = 100_000;
 
 /** Default tolerance when matching a PID's start time against its receipt. */
@@ -29,6 +31,23 @@ export interface LiveConvergenceSummary {
 }
 
 export interface LiveSample { iteration: number; time: number; residual?: number; converged: boolean | null }
+
+export interface LiveMonitorSeries { id: string; component: number; values: (number | null)[] }
+
+/** The solver's saved monitor points, one series per monitor component; long runs keep every nth and the last. */
+export function monitorSeries(text: string, most = 400): LiveMonitorSeries[] {
+  const rows = new Map<string, ((number | null)[] | null)[]>();
+  for (const row of parseLiveMonitorJsonl(text).rows) {
+    const list = rows.get(row.monitor);
+    if (list) list.push(row.values); else rows.set(row.monitor, [row.values]);
+  }
+  return [...rows].slice(0, 8).flatMap(([id, all]) => {
+    const step = Math.max(1, Math.ceil(all.length / most));
+    const kept = all.filter((_, i) => i % step === 0 || i === all.length - 1);
+    const width = Math.min(3, Math.max(0, ...kept.map(v => v?.length ?? 0)));
+    return Array.from({ length: width }, (_, component) => ({ id, component, values: kept.map(v => v?.[component] ?? null) }));
+  });
+}
 
 export const liveSamples = (history: readonly LiveConvergenceSummary[]): LiveSample[] =>
   history.map(h => ({ iteration: h.step, time: h.time, converged: h.converged, ...(h.residual !== undefined ? { residual: h.residual } : {}) }));
@@ -55,6 +74,8 @@ export interface TaskRunOutput {
   truncated: boolean;
   /** Steps from the convergence monitor, for the live chart. */
   history?: LiveSample[];
+  /** Saved monitor points written by the solver, for the live chart (local solves only). */
+  monitors?: LiveMonitorSeries[];
   /** True when the log was read over the remote ssh channel. */
   remote: boolean;
   /** Latest convergence step record from the versioned monitor, if published. */

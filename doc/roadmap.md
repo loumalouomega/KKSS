@@ -146,7 +146,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-|  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
@@ -170,14 +169,6 @@ The pre-solve check flags inside-out or flat tetrahedra, and a structural mesh t
 - **First test.** A plate of hexahedra or shells with a badly distorted element is flagged.
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
-
-### Probe histories and a real solve for the live chart
-
-Home’s **Run output** panel now plots the residual of a running solve, and says when there is no stream. A live test on a real solve (`test/tier4Live.test.ts`) shows residual points arriving while Kratos runs, and cancel stopping it. The drawn chart has been looked at on a real solve. Saved monitor-probe points are not plotted. Effort: **S–M**.
-
-- **First test.** Run the [fluid channel](./guide/tutorial-fluid.md), see points arrive while solving, press **Cancel task**, and see the chart stop with a marker and clear on the next run. Add the monitor probes beside it.
-- **Failure case.** A linear solve shows **No live convergence stream** rather than a flat line.
-- **Assistant parity.** Interface only.
 
 ### Unit-aware derived field calculator in Mesh mode
 

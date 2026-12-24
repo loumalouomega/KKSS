@@ -1815,7 +1815,7 @@
   "Not covered by undo: {0}": "No cubierto por deshacer: {0}",
   "Undo this turn": "Deshacer este turno",
   "Show beside the selected study's runs": "Mostrar junto a los cálculos del estudio seleccionado",
-  "No live convergence stream: this task has no monitor yet, or its solve publishes no residual (linear solves do not).": "No hay convergencia en directo: esta tarea aún no tiene monitor o su cálculo no publica residuos (los lineales no lo hacen).",
+  "No live convergence stream: this task has no convergence monitor yet, or its solve publishes no residual (linear solves do not).": "No hay convergencia en directo: esta tarea aún no tiene monitor de convergencia o su cálculo no publica residuos (los lineales no lo hacen).",
   "Stopped at step {0} ({1}).": "Detenido en el paso {0} ({1}).",
   "Queue row: {0}": "Encolar fila: {0}",
   "Queue row: {0} (about {1} s)": "Encolar fila: {0} (unos {1} s)",

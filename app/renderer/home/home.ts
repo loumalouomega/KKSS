@@ -19,7 +19,7 @@ import { findingRows, showArgs, verdictRows, type SampleHistory } from "./findin
 import { HOME_BUTTONS } from "./homeConfig";
 import { homeAvailability, REASON_TEXT } from "./availability";
 import { WIZARD_FAMILIES, checklistRows, examplesFor, type NextStepPayload, type StepCommand, type WizardFamily } from "./wizard";
-import { convergencePlots } from "../../shared/convergencePlots";
+import { convergencePlots, monitorPlots } from "../../shared/convergencePlots";
 import { sensitivityBarSvg, type SensitivityResult } from "../../main/services/workflows/sensitivity";
 import { responseSurfaceSvg, type ResponseSurfaceResult } from "../../main/services/workflows/responseSurface";
 import { SHELL_GLYPHS } from "../glyphs";
@@ -1174,13 +1174,16 @@ function syncRunOutputPanel(tasks: { id: string; kind: string; state: string; ru
 }
 
 /** Residual against step while a solve runs; without a monitor, say so rather than draw a flat line. */
-function renderLiveChart(history: { iteration: number; time: number; residual?: number; converged: boolean | null }[] | undefined, state: string | undefined, step: number | undefined): void {
+function renderLiveChart(history: { iteration: number; time: number; residual?: number; converged: boolean | null }[] | undefined, state: string | undefined, step: number | undefined,
+  monitors: Parameters<typeof monitorPlots>[0] = []): void {
   const chart = document.getElementById("run-output-chart")!;
+  const points = monitorPlots(monitors);
   if (!history?.some(s => s.residual !== undefined)) {
-    chart.textContent = t("No live convergence stream: this task has no monitor yet, or its solve publishes no residual (linear solves do not).");
+    chart.textContent = t("No live convergence stream: this task has no convergence monitor yet, or its solve publishes no residual (linear solves do not).");
+    chart.insertAdjacentHTML("beforeend", points);
     return;
   }
-  chart.innerHTML = convergencePlots(history);
+  chart.innerHTML = convergencePlots(history) + points;
   if (state && ["cancelled", "failed", "uncertain"].includes(state)) {
     const marker = document.createElement("p");
     marker.textContent = t("Stopped at step {0} ({1}).", { 0: String(step), 1: translate(state) });
@@ -1199,6 +1202,7 @@ function renderRunOutput(raw: unknown): void {
     remote?: boolean;
     state?: string;
     convergence?: { label: string; step: number };
+    monitors?: Parameters<typeof monitorPlots>[0];
     history?: { iteration: number; time: number; residual?: number; converged: boolean | null }[];
     resources?: { processCount: number; cpuSeconds: number; rssBytes: number };
     note?: string;
@@ -1218,7 +1222,7 @@ function renderRunOutput(raw: unknown): void {
     offset: typeof data.offset === "number" ? data.offset : 0,
     text: nextText,
   };
-  renderLiveChart(data.history, data.state, data.convergence?.step);
+  renderLiveChart(data.history, data.state, data.convergence?.step, data.monitors);
   const metaParts: string[] = [];
   if (data.convergence?.label) metaParts.push(t("Convergence: {0}", { 0: data.convergence.label }));
   if (data.resources) {

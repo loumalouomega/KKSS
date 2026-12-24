@@ -280,6 +280,8 @@ Give it the readings at those points and `app__run_field_rebuild` estimates the 
 
 While a solve runs, **Run output** on Home plots the residual from the solver’s convergence monitor. A solve without a residual, such as a linear one, shows **No live convergence stream**. After a cancel or failure the chart stays with the step it stopped at.
 
+Saved monitors are plotted under it, one chart per monitor and component. Put them on the study’s mesh in Post-Processing before planning the run: the run copies `<mesh>.kratosmonitors.json` beside its own mesh, and the solver records them as it steps. Point and strain-gauge monitors are read from saved result frames instead, so they do not appear live, and neither do monitors of a solve on a remote host.
+
 ## Share libraries as a pack
 
 Ask the assistant to export your material libraries (`.kratos/materials`) and mesh preset library as a pack, then install it in another project. A pack holds data only, never problemtypes or macros. Installing is refused as a whole if it needs a newer KKSS or another pack, or would overwrite a file. Removing a pack keeps any file you changed.
