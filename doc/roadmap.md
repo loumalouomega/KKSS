@@ -290,7 +290,7 @@ Show how a Kratos run differs from a result another program produced for the sam
 
 Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
 
-- **First test.** Build the radiation case first: one-dimensional conduction with radiation to ambient at one end, solved on three meshes that approach 927 K.
+- **First test.** The radiation case already gives 927.008 K on three meshes in a live test (`test/tier4Benchmark.test.ts`). Publish it as a tutorial, then build the rotating disc, deriving its value first.
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
 - **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
 - **More candidates.** A pressurised pipe in 2D (2.764 MPa), an axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The bar waits for Mesh’s “Remote force and moment on a face”.

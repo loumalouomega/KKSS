@@ -74,7 +74,7 @@ export async function liveProject(label: string) {
         await invoke('run_quantity_evaluate', { studyId, runId, resultPath, field: 'DISPLACEMENT', kind: 'Nodal', component, region: 'global', reduction, unit: 'm' });
       }
     };
-    /** A meshed, solved cantilever (18 long, one end held) with one load on the other end. */
+    /** A meshed, solved cantilever (18 long, held at one end) with one load on its long face-1. */
     const cantilever = async (load: { conditionId: string; values: Record<string, unknown> }, size = 0.8) => {
       const geometry = path.join(root, 'cantilever.stp');
       await fs.copyFile(path.join(repository, 'cad', 'examples', 'STP', 'block.stp'), geometry);
