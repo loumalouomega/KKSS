@@ -136,7 +136,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -238,14 +237,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 
 These ideas come from what changed in the three programs since they were [first reviewed](#solver-apps-review). As before, only ideas and reference values are used; no code is copied. Related CAD and mesh ideas are in the CAD-Preview and Mesh roadmaps.
 
-### Check an optimised shape before using it
-
-Topology optimisation ends in a cloud of densities, not a part. The shape depends on where the density is cut, and a stiff shape can still break at a sharp corner. After the user picks a cut, build a new static study from that shape with the same supports and loads, then compare its stress, movement and stiffness with the original part. SimWB offers this as **Check this shape**. Effort: **M**. It waits for Mesh’s “Compare an optimised shape at several thresholds”.
-
-- **First test.** Optimise a cantilever to half its volume, cut at 50% and solve the result. The study reports the volume kept, the change in tip movement and the peak stress, side by side with the solid part.
-- **Failure case.** If the cut removes part of a support or a loaded face, or leaves loose pieces, the study is not created and the reason is shown. Loads are never moved to the nearest remaining surface without asking.
-- **Assistant parity.** The assistant can prepare the study and read the comparison. Creating it goes through the usual approval.
-
 ## Simulation priorities
 
 For current solver coverage, see the [problemtype chooser](./guide/choosing-a-problemtype.md) and [verification results](./guide/verification.md). Each path below starts with a small reference case that can expose a wrong result even when Kratos exits successfully.
@@ -305,7 +296,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
-- **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → Mesh “Compare an optimised shape at several thresholds” → [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it).** The last two can start without the first two, but a shape that lost its bolt holes is rarely useful.
+- **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
 ## How this file works

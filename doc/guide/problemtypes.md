@@ -171,6 +171,12 @@ The figures below come from a **real run**: OptimizationApplication's own 3D-hoo
 
 Worked inputs: `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/archara/shape_only/` (`archara.mdpa`, `ProjectParameters.json`, `implicit_vertex_morphing/optimization_parameters.json`) is a shape-optimization starting point; `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/3d_hook/` (`hook.mdpa`, `materials_3D.json`, `primal_parameters_main.json`) is the 3D equivalent.
 
+## Checking the optimised shape in KKSS
+
+For a finished topology study, **Check this shape** on the Home screen (or `app__study_from_cut`) asks for a density cut, a share of full material. It creates two static studies with the same supports, loads and material: the solid part, and only the elements above the cut. Plan and run both, then [compare them](./getting-started.md). Less material cannot be stiffer, so read the extra movement and the peak stress against the weight saved.
+
+The check is refused, and creates nothing, when the cut leaves loose pieces or removes part of a support or loaded face; loads are never moved to another surface. An optimiser that was free to remove material under the load usually ends this way. It handles cases with one material region. The cut surface follows the density on the nodes and is not smoothed, so peak stresses at sharp corners depend on the mesh.
+
 ## Exporting the optimized shape as CAD
 
 A finished run ends in a real solid: the Optimization panel's **Export CAD** button (or the Kratos Runs row's **Export Optimized Geometry as CAD…**, or the assistant's `case_optimization_cad` tool) writes the run's final shape as STEP through the same `.step` auto-fit pipeline as a mesh export — **shape** mode writes the moved final design-field frame; **topology** contours the density field at a threshold first — with the `<stem>.cad.json` B-rep companion beside it. See [Mesh to CAD](tutorial-mesh-to-cad#5-from-an-optimization-run).

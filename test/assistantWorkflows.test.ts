@@ -45,6 +45,7 @@ const { studioTools } = await import("../app/main/services/studio/host");
 const { hubTools } = await import("../app/main/services/projectHub");
 const { outputTools } = await import("../app/main/services/chat/outputTools");
 const { analysisTools } = await import("../app/main/services/workflows/analysisTools");
+const { optimisedCutTool } = await import("../app/main/services/workflows/optimisedCut");
 const { sessionTools } = await import("../app/main/services/chat/sessionTools");
 const { tutorialTools } = await import("../app/main/services/liveTutorials");
 
@@ -83,7 +84,7 @@ describe("SYSTEM_PROMPT static tool & parameter check", () => {
       onProjectChange: () => {},
     });
     const liveAppTools = new Set(
-      [...tutorialTools, ...wf.tools(), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), runnableContentTool(() => undefined), verificationStatusTool(), turnChangesTool(() => null), ...packTools(() => undefined, "1.0.0"), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
+      [...tutorialTools, ...wf.tools(), optimisedCutTool(() => undefined), ...analysisTools(), ...sessionTools({ usage: () => ({}), record: () => ({ record: {}, digest: "x" }) }), ...defs.tools(), runnableContentTool(() => undefined), verificationStatusTool(), turnChangesTool(() => null), ...packTools(() => undefined, "1.0.0"), ...hubTools(() => undefined), ...studioTools(), ...outputTools()].map((t) => t.name)
     );
 
     const exactMatches = [...SYSTEM_PROMPT.matchAll(/\b((?:app|cad|mesh|kratos|pdf|mcp)__[a-z0-9_]+)(?![a-z0-9_*])/g)].map(

@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 205 | 145 | 60 | 0 |
+| `app` | 206 | 145 | 61 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 80 | 30 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (205)</summary>
+<details><summary><code>app</code> (206)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -656,6 +656,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_create` | write | — |
 | `app__study_duplicate` | write | — |
 | `app__study_formula_save` | write | — |
+| `app__study_from_cut` | write | — |
 | `app__study_highlight_load` | write | — |
 | `app__study_import_handoff` | write | — |
 | `app__study_import_run` | write | — |
