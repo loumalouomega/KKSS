@@ -67,7 +67,7 @@ jobs:
         env:
           KKSS_RUN_TIER4_ACCEPTANCE: '1'
           KKSS_TIER4_PYTHON: ${{ runner.temp }}/kratos/bin/python
-        run: npx vitest run test/tier4Benchmark.test.ts test/tier4Changed.test.ts test/tier4Disc.test.ts
+        run: npx vitest run test/tier4Benchmark.test.ts test/tier4Changed.test.ts test/tier4Disc.test.ts test/tier4Live.test.ts
       # Kept on failure too: the case inputs, solver log, verification.json and failure.log of every case, so a failing case
       # can be reproduced without re-running the whole job. Staged under RUNNER_TEMP first: the generated cases live in
       # the gitignored node_modules/.cache, which the upload glob does not descend into.
