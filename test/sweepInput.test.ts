@@ -13,7 +13,7 @@ describe("sweep table input", () => {
     expect(sweepBounds(raw(["a.b", "0, 1"]))).toEqual([{ path: "a.b", min: 0, max: 1 }]);
     expect(() => sweepBounds(raw(["a.b", "1, 0"]))).toThrow(/lowest/);
   });
-  it("suggests nested single values only", () => {
-    expect(settingPaths({ problemtypeId: "x", values: { problem: { timeStep: 1, list: [1] } } })).toEqual(["values.problem.timeStep"]);
+  it("suggests nested single values, list items by number", () => {
+    expect(settingPaths({ problemtypeId: "x", values: { problem: { timeStep: 1, list: [1] } } })).toEqual(["values.problem.timeStep", "values.problem.list.0"]);
   });
 });

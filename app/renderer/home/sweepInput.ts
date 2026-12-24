@@ -25,7 +25,7 @@ export function sweepBounds(raw: string): { path: string; min: number; max: numb
 
 /** Dotted paths of the single values in a study's case settings, for suggestions. */
 export function settingPaths(settings: unknown, prefix = "", depth = 0): string[] {
-  if (!settings || typeof settings !== "object" || Array.isArray(settings) || depth > 4) return [];
+  if (!settings || typeof settings !== "object" || depth > 4) return [];
   return Object.entries(settings).flatMap(([key, v]) => {
     const path = prefix ? `${prefix}.${key}` : key;
     return typeof v === "number" || typeof v === "string" || typeof v === "boolean" ? (prefix ? [path] : []) : settingPaths(v, path, depth + 1);

@@ -3,6 +3,7 @@
  * exact repeat, and the input stepped once and twice. Small changes must not
  * drown in noise, and the answer must follow the input smoothly.
  */
+import { settingSlot } from "./settingPath";
 import type { QuantityComparison, VariantRow } from "./comparison";
 import type { Json, Study } from "./contracts";
 
@@ -40,11 +41,8 @@ export function judgeProbeGroup(rows: readonly VariantRow[], quantities: readonl
 export function probeRows(study: Study, path: string, step: number): { name: string; settings: Json }[] {
   return PROBE_NAMES.map((name, i) => {
     const settings = structuredClone(study.caseSettings) as Record<string, Json> | null;
-    const keys = path.split(".");
-    let target: Json = settings;
-    for (const key of keys.slice(0, -1)) target = target && typeof target === "object" && !Array.isArray(target) ? target[key] ?? null : null;
-    const holder = target && typeof target === "object" && !Array.isArray(target) ? target : undefined;
-    const last = keys[keys.length - 1]!;
+    const slot = settingSlot(settings, path);
+    const holder = slot?.holder, last = slot?.key ?? "";
     const value = holder?.[last];
     if (!settings || !holder || typeof value !== "number" || value === 0) throw new Error(`"${path}" is not a non-zero number in the case settings.`);
     // The repeat keeps the value; the others step it once and twice.

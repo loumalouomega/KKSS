@@ -15,6 +15,12 @@ export interface Rebuilt {
   outside: number[];
 }
 
+/**
+ * Differences smaller than this, relative to the largest run, are rounding in
+ * the result files, not a pattern. Fitting them would amplify sensor errors.
+ */
+const NOISE = 1e-5;
+
 /** Modified Gram-Schmidt; a column that adds nothing is left out. */
 function orthogonalise(columns: readonly Float64Array[]): { q: Float64Array[]; r: number[][]; kept: number[] } {
   const q: Float64Array[] = [], r: number[][] = [], kept: number[] = [];
@@ -28,7 +34,7 @@ function orthogonalise(columns: readonly Float64Array[]): { q: Float64Array[]; r
       return dot;
     });
     const size = Math.hypot(...v);
-    if (size <= 1e-8 * scale) return;
+    if (size <= NOISE * scale) return;
     q.push(v.map(x => x / size));
     r.push([...along, size]);
     kept.push(index);

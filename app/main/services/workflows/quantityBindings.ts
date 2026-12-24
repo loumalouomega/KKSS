@@ -7,6 +7,7 @@
  * validates numeric targets and unit compatibility, and reports staleness
  * when study A's result revision changes.
  */
+import { settingSlot } from "./settingPath";
 import type { Json, Quantity, Study } from "./contracts";
 
 export interface BoundQuantityRef {
@@ -36,14 +37,9 @@ export function validateNumericSettingsPath(
   dottedPath: string
 ): { ok: true; current: number } | { ok: false; reason: string } {
   if (!dottedPath.trim()) return { ok: false, reason: "targetPath must be non-empty." };
-  const segments = dottedPath.split(".");
-  let cur: unknown = caseSettings;
-  for (const seg of segments) {
-    if (!isObj(cur) || !(seg in cur)) {
-      return { ok: false, reason: `Path "${dottedPath}" does not exist in caseSettings.` };
-    }
-    cur = cur[seg];
-  }
+  const slot = settingSlot(caseSettings, dottedPath);
+  if (!slot) return { ok: false, reason: `Path "${dottedPath}" does not exist in caseSettings.` };
+  const cur = slot.holder[slot.key];
   if (typeof cur !== "number" || !Number.isFinite(cur)) {
     return {
       ok: false,

@@ -68,6 +68,7 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { SETTING_PATH, settingSlot } from './settingPath';
 import { rebuildField } from './fieldRebuild';
 import { writeVtkLegacyTs } from '../../../../mesh/src/parser/writers/vtkLegacyWriter';
 import { placeSensors } from './sensorPlacement';
@@ -1629,12 +1630,8 @@ export class WorkflowService {
         bindingNotes.push(`Bound ${b.targetPath} waits for study "${b.sourceStudyId}" solve task ${pendingSourceSolve.id}`);
       } else {
         // Apply resolved value into caseState copy for the plan without mutating stored study.caseSettings.
-        const segs = b.targetPath.split('.');
-        let cur: unknown = caseState;
-        for (let i = 0; i < segs.length - 1; i++) {
-          if (object(cur)) cur = cur[segs[i]!];
-        }
-        if (object(cur)) cur[segs[segs.length - 1]!] = resolved.value;
+        const slot = settingSlot(caseState, b.targetPath);
+        if (slot) slot.holder[slot.key] = resolved.value;
         if (pendingSourceSolve) extraGenerateDeps.push(pendingSourceSolve.id);
         bindingNotes.push(`Bound ${b.targetPath} = ${resolved.value} (from study "${resolved.sourceStudyName}")`);
       }
@@ -2222,7 +2219,7 @@ export class WorkflowService {
     const resolutions = new Map<string, 'parameter' | 'path'>();
     for (const name of names) {
       if (paramByName.has(name)) { resolutions.set(name, 'parameter'); continue; }
-      if (!/^[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)*$/.test(name)) throw new Error('Sweep names a study parameter or a dotted case-settings path.');
+      if (!SETTING_PATH.test(name)) throw new Error('Sweep names a study parameter or a dotted case-settings path.');
       resolutions.set(name, 'path');
     }
     const sampledExpansion = sampled ? expandSampledSweep(sampled.parameters, sampled.sampling, sampled.count, sampled.seed) : undefined;
@@ -2242,15 +2239,9 @@ export class WorkflowService {
           assignments[key] = value;
           continue;
         }
-        const keys = key.split('.');
-        let target = settings;
-        for (const part of keys.slice(0, -1)) {
-          if (!object(target[part])) throw new Error(`Parameter path "${key}" does not exist in the case settings.`);
-          target = target[part] as Record<string, unknown>;
-        }
-        const last = keys[keys.length - 1];
-        if (!(last in target)) throw new Error(`Parameter path "${key}" does not exist in the case settings.`);
-        target[last] = value;
+        const slot = settingSlot(settings, key);
+        if (!slot) throw new Error(`Parameter path "${key}" does not exist in the case settings.`);
+        slot.holder[slot.key] = value;
       }
       return { name: row.label, settings: settings as Json, ...(Object.keys(assignments).length ? { assignments } : {}) };
     });
@@ -4635,11 +4626,8 @@ export class WorkflowService {
             return { found: true, value: typeof value === 'number' && Number.isFinite(value) ? value : null };
           };
           const numberAt = (study: Study): number | null => {
-            let current: unknown = study.caseSettings;
-            for (const part of dotted.split('.')) {
-              if (!current || typeof current !== 'object' || Array.isArray(current) || !Object.prototype.hasOwnProperty.call(current, part)) return null;
-              current = (current as Record<string, unknown>)[part];
-            }
+            const slot = settingSlot(study.caseSettings, dotted);
+            const current = slot?.holder[slot.key];
             return typeof current === 'number' && Number.isFinite(current) ? current : null;
           };
           const valueAt = async (study: Study): Promise<number | null> => {

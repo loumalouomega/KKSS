@@ -13,6 +13,10 @@ describe("field from a few sensors", () => {
     expect(out.misfit).toBeLessThan(1e-12);
     expect(out.outside).toEqual([]);
   });
+  it("does not count rounding in the files as a pattern", () => {
+    const rounded = (s: number) => a.map(v => Number((s * v / 3).toPrecision(8)));
+    expect(rebuildField([rounded(1), rounded(2), rounded(7)], [{ node: 4, value: 5 }]).patterns).toBe(1);
+  });
   it("flags a reading outside the runs and shows a misfit", () => {
     const out = rebuildField([a, b], [{ node: 0, value: 100 }, { node: 2, value: 3 }, { node: 4, value: 0 }]);
     expect(out.outside).toEqual([0]);

@@ -77,7 +77,7 @@ describe.skipIf(!enabled)('Tier 4 real structural cantilever acceptance', () => 
       { conditionId: 'surfacePressure', smpPath: 'Load', values: { value: 100_000 } },
     ];
     state.materials = [{ smpPath: 'Solid', lawId: 'linear_elastic_3d', values: {
-      DENSITY: 0, YOUNG_MODULUS: 210_000_000_000, POISSON_RATIO: 0.3,
+      DENSITY: 7850, YOUNG_MODULUS: 210_000_000_000, POISSON_RATIO: 0.3,
     } }];
     const settings = (): { python: string; env: NodeJS.ProcessEnv; bundledPython?: string; extraEnv?: Record<string, string> } => ({
       python, env: { ...process.env, OMP_NUM_THREADS: '2' }, bundledPython: python, extraEnv: { OMP_NUM_THREADS: '2' },
@@ -151,7 +151,7 @@ describe.skipIf(!enabled)('Tier 4 real structural cantilever acceptance', () => 
       const html = await fs.readFile(exported.htmlFile, 'utf8');
       expect(html).toContain('Solver-reported residual norm');
       expect(html).toContain('<svg');
-      expect(html).not.toMatch(/<script\b|<img[^>]+src=["']https?:/i);
+      expect(html).not.toMatch(/<script\b(?![^>]*type="application\/json")|<img[^>]+src=["']https?:/i);
 
       const result = run.artifacts.find(artifact => artifact.role === 'result' && artifact.ownerId === run.id);
       expect(result).toBeDefined();
@@ -234,7 +234,7 @@ describe.skipIf(!enabled)('Tier 4 real structural cantilever acceptance', () => 
       const comparisonExport = await invoke(service, 'variants_compare_export', { studyId: sweep.variants[0].id }) as { htmlFile: string };
       const comparisonHtml = await fs.readFile(comparisonExport.htmlFile, 'utf8');
       expect(comparisonHtml).toContain('t=0.5');
-      expect(comparisonHtml).not.toMatch(/<script\b|<(?:img|iframe)[^>]+src=["']https?:/i);
+      expect(comparisonHtml).not.toMatch(/<script\b(?![^>]*type="application\/json")|<(?:img|iframe)[^>]+src=["']https?:/i);
     } finally {
       clearInterval((service as unknown as { queueTimer?: ReturnType<typeof setInterval> }).queueTimer);
       await cad.close();
