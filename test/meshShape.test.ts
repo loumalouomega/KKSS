@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import { tetShape } from "../app/main/services/workflows/meshShape";
+import { cornerShape, tetShape } from "../app/main/services/workflows/meshShape";
 import { parseMdpaGeometry, runPreflight } from "../app/main/services/workflows/preflight";
 
 /** Unit cubes, six tetrahedra each, wherever `filled` says. */
@@ -54,5 +54,37 @@ describe("tetrahedron shape", () => {
     const of = (problemtypeId: string) => runPreflight({ caseSettings: { problemtypeId }, mdpaText }).findings.filter(f => f.check === "mesh-shape");
     expect(of("structural")).toEqual([expect.objectContaining({ severity: "advisory", message: expect.stringContaining("one element thick") })]);
     expect(of("fluid")).toEqual([]);
+  });
+});
+
+describe("hexahedron and shell corner quality", () => {
+  type P = [number, number, number];
+  const cube: P[] = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0, 0, 1], [1, 0, 1], [1, 1, 1], [0, 1, 1]];
+  const map = (points: P[]) => new Map(points.map((p, i) => [i + 1, p]));
+  const hex = [[1, 2, 3, 4, 5, 6, 7, 8]];
+
+  it("passes a cube and flags a collapsed or folded corner", () => {
+    expect(cornerShape(map(cube), hex, "hex")).toEqual({ total: 1, folded: 0, skewed: 0 });
+    const squashed = cube.map((p, i) => i === 6 ? [0.4, 0.4, 0.2] as P : p);
+    expect(cornerShape(map(squashed), hex, "hex").skewed + cornerShape(map(squashed), hex, "hex").folded).toBe(1);
+    const inverted = cube.map((p, i) => i === 6 ? [-0.5, -0.5, -0.5] as P : p);
+    expect(cornerShape(map(inverted), hex, "hex").folded).toBe(1);
+  });
+
+  it("flags a sliver triangle and a concave quadrilateral, and passes good ones", () => {
+    const points: P[] = [[0, 0, 0], [1, 0, 0], [1, 1, 0], [0, 1, 0], [0.5, 0.01, 0], [0.9, 0.9, 0], [0.2, 0.2, 0]];
+    const nodes = map(points);
+    expect(cornerShape(nodes, [[1, 2, 3, 4], [1, 2, 3]], "face")).toEqual({ total: 2, folded: 0, skewed: 0 });
+    expect(cornerShape(nodes, [[1, 2, 5]], "face")).toEqual({ total: 1, folded: 0, skewed: 1 });
+    // The third corner is pushed inside, so it turns the other way.
+    expect(cornerShape(nodes, [[1, 2, 7, 4]], "face").folded).toBe(1);
+  });
+
+  it("names a distorted shell element in the pre-solve check", () => {
+    const mdpa = ["Begin Nodes", "1 0 0 0", "2 1 0 0", "3 1 1 0", "4 0 1 0", "5 0.5 0.01 0", "End Nodes",
+      "Begin Elements ShellThinElementCorotational3D3N", "1 1 1 2 3", "2 1 1 2 5", "End Elements"].join("\n");
+    const report = runPreflight({ caseSettings: { problemtypeId: "structural", assignments: [], materials: [], values: {} }, mdpaText: mdpa });
+    expect(report.checked).toContain("mesh-shape");
+    expect(report.findings.map(f => f.message).join(" ")).toContain("1 of 2 shell or 2D elements are badly skewed");
   });
 });

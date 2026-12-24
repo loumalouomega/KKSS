@@ -8,7 +8,7 @@
  * `advisory` (suspected unit mix). A check that cannot be evaluated is
  * `incomplete` with its reason and never reads as ready.
  */
-import { tetShape } from "./meshShape";
+import { cornerShape, tetShape } from "./meshShape";
 import type { AppTool } from "../chat/appTools";
 import { auditRestraints, type RestraintInput } from "./restraintAudit";
 import { summarizeRegion } from "./regionSummary";
@@ -43,7 +43,7 @@ export interface PreflightReport {
 
 export interface MdpaGeometry {
   nodes: Map<number, [number, number, number]>;
-  elements: { id: number; nodes: number[]; tet?: boolean }[];
+  elements: { id: number; nodes: number[]; tet?: boolean; shape?: "hex" | "face" }[];
   conditions: { id: number; nodes: number[] }[];
   regions: Map<string, { nodes: Set<number>; elements: Set<number>; conditions: Set<number> }>;
 }
@@ -69,7 +69,7 @@ const record = (v: Json): v is Record<string, Json> => typeof v === "object" && 
 export function parseMdpaGeometry(text: string): MdpaGeometry {
   const geometry: MdpaGeometry = { nodes: new Map(), elements: [], conditions: [], regions: new Map() };
   const stack: string[] = [];
-  let block: { tet?: boolean; keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" } | undefined;
+  let block: { tet?: boolean; shape?: "hex" | "face"; keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" } | undefined;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("//", 1)[0].trim();
     if (!line) continue;
@@ -85,8 +85,10 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
       const kind = keyword === "Nodes" ? "nodes" : keyword === "Elements" ? "elements" : keyword === "Conditions" ? "conditions"
         : keyword === "SubModelPartNodes" ? "smpNodes" : keyword === "SubModelPartElements" ? "smpElements"
           : keyword === "SubModelPartConditions" ? "smpConditions" : "other";
-      const tet = kind === "elements" && /3D4N$/.test(name ?? "") && !/Shell|Membrane/.test(name ?? "");
-      block = { keyword, kind, ...(tet ? { tet } : {}) };
+      const surface = /Shell|Membrane/.test(name ?? "");
+      const tet = kind === "elements" && /3D4N$/.test(name ?? "") && !surface;
+      const shape = kind !== "elements" ? undefined : /3D8N$/.test(name ?? "") ? "hex" : (surface ? /3D[34]N$/ : /2D[34]N$/).test(name ?? "") ? "face" : undefined;
+      block = { keyword, kind, ...(tet ? { tet } : {}), ...(shape ? { shape } : {}) };
       continue;
     }
     if (/^End\s+SubModelPart\b/.test(line) && !block) { stack.pop(); continue; }
@@ -101,7 +103,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
         if (parts.length >= 4) geometry.nodes.set(id, [Number(parts[1]), Number(parts[2]), Number(parts[3])]);
         break;
       }
-      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(block.tet ? { tet: true } : {}) }); break;
+      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(block.tet ? { tet: true } : {}), ...(block.shape ? { shape: block.shape } : {}) }); break;
       case "conditions": geometry.conditions.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number) }); break;
       case "smpNodes": if (region) for (const p of parts) region.nodes.add(Number(p)); break;
       case "smpElements": if (region) for (const p of parts) region.elements.add(Number(p)); break;
@@ -282,8 +284,18 @@ export function runPreflight(input: PreflightInput): PreflightReport {
 
   // Shape of the tetrahedra.
   const tets = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
+  for (const [kind, name] of [["hex", "hexahedra"], ["face", "shell or 2D elements"]] as const) {
+    const elements = geometry?.elements.filter(e => e.shape === kind) ?? [];
+    if (!geometry || !elements.length) continue;
+    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
+    const shape = cornerShape(geometry.nodes, elements.map(e => e.nodes), kind);
+    const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
+    if (shape.folded) say(`${shape.folded} of ${shape.total} ${name} are folded over or inside out.`);
+    if (shape.skewed) say(`${shape.skewed} of ${shape.total} ${name} are badly skewed, which spoils the solution around them. Improve or refine the mesh there.`);
+  }
+
   if (geometry && tets.length) {
-    checked.push("mesh-shape");
+    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
     const shape = tetShape(geometry.nodes, tets.map(e => e.nodes));
     const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
     if (shape.insideOut) say(`${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`);
