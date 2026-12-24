@@ -142,7 +142,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
-|  | [Show the chance of exceeding a limit in the study report](#show-the-chance-of-exceeding-a-limit-in-the-study-report) | M | — |
 |  | [Verify the offline bundle on a solved study](#verify-the-offline-bundle-on-a-solved-study) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
@@ -433,14 +432,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
-
-### Show the chance of exceeding a limit in the study report
-
-`app__run_uncertainty_sensitivity` already takes limits and percentiles and reports an exact interval for each, listing failed runs apart. What is left is that the study report and Home know nothing about an uncertainty study. Effort: **M**, once a study can keep one.
-
-- **First test.** Run a sweep, record it as an uncertainty study with a limit, and see the same percentage and interval in the exported report.
-- **Failure case.** A report made before the study was recorded, or from a sweep whose inputs have changed since, shows no number at all.
-- **Assistant parity.** The existing tool supplies the numbers; recording a study needs the usual approval.
 
 ### Check that a case is ready for a long study
 

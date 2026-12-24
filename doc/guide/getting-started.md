@@ -274,6 +274,10 @@ While a solve runs, **Run output** on Home plots the residual from the solver’
 
 Ask the assistant to export your material libraries (`.kratos/materials`) and mesh preset library as a pack, then install it in another project. A pack holds data only, never problemtypes or macros. Installing is refused as a whole if it needs a newer KKSS or another pack, or would overwrite a file. Removing a pack keeps any file you changed.
 
+## Chance of exceeding a limit in reports
+
+Ask the assistant to run an uncertainty study with a limit and keep it on a study (`app__study_uncertainty_set`). Run reviews and their exports then show the percentage over the limit with its confidence interval. Once the study’s inputs change, the number is no longer shown.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

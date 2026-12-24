@@ -191,6 +191,8 @@ export interface Study {
   shaft?: ShaftInput;
   /** Sweep rows of this study the user switched off before queuing, by name. */
   leftOutRows?: string[];
+  /** An uncertainty study shown in run reports while the inputs are unchanged (studyUncertainty.ts). */
+  uncertainty?: { input: Json; studyFingerprint: string };
   /** Saved report definition (roadmap item 22d): the figures exports render
    *  when asked (`workflows/reportFigures.ts`). Not fingerprinted either:
    *  a definition describes presentation of a result, never its inputs. */

@@ -80,6 +80,7 @@ import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { preflightLines } from './preflight';
+import { recordUncertainty } from './studyUncertainty';
 import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, rowEstimatesFor, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
@@ -4657,6 +4658,10 @@ export class WorkflowService {
         return { studyId: study.id, tutorial, title: TUTORIALS[tutorial]!.title, steps };
       }),
       tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
+      tool('study_uncertainty_set', 'Keep an uncertainty study on a study (the app__run_uncertainty_sensitivity input with limits and observations), so run reviews show the chance of exceeding each limit while the study inputs are unchanged. uncertainty: null removes it.', { studyId: str, uncertainty: { type: ['object', 'null'] } }, ['studyId', 'uncertainty'], async args => {
+        await this.change(p => recordUncertainty(this.study(p, text(args, 'studyId')), args.uncertainty));
+        return { studyId: text(args, 'studyId'), recorded: args.uncertainty !== null };
+      }),
       tool('study_shaft_set', 'Record the stepped shaft this study models (the app__shaft_check input), so every run review shows beam theory beside the solved von Mises maximum. shaft: null removes it. It solves and judges nothing.', { studyId: str, shaft: { type: ['object', 'null'] } }, ['studyId', 'shaft'], args => this.setShaft(args)),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();

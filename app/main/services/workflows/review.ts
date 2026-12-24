@@ -12,6 +12,7 @@ import { materialDivergenceFindings } from './simulationIntent';
 import { deriveModelAssumptions } from './assumptions';
 import { reviewPrediction, type PredictionReview } from './prediction';
 import { compareShaft, type ShaftComparison } from './shaftCheck';
+import { uncertaintyLines } from './studyUncertainty';
 import { computeVerdicts, type Verdict } from './verdicts';
 import { figuresHtml, type RenderedFigure } from './reportFigures';
 /** Conservative MDPA summary: count records, never infer mesh quality. */
@@ -230,6 +231,8 @@ export interface Review {
   prediction?: PredictionReview;
   /** Beam theory beside the solved run, only for a study whose shaft was described. */
   shaft?: ShaftComparison;
+  /** Chance of exceeding each limit, from the study's recorded uncertainty study. */
+  uncertainty?: string[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
@@ -248,6 +251,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   const prediction = study.prediction
     ? reviewPrediction({ ...study.prediction, writtenAfterResult: study.prediction.writtenAfterResult || study.prediction.writtenAt > firstResult }, evidence.quantities)
     : undefined;
+  const chances = uncertaintyLines(study);
   return {
     version: 1, projectRevision, studyId: study.id, studyName: study.name,
     sourceRevision: run.sourceRevision, meshRevision: run.meshRevision,
@@ -262,6 +266,7 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
     ...(verdicts ? { verdicts } : {}),
     ...(prediction ? { prediction } : {}),
     ...(study.shaft ? { shaft: compareShaft(study.shaft, evidence.quantities) } : {}),
+    ...(chances?.length ? { uncertainty: chances } : {}),
   };
 }
 export function escapeHtml(value: string): string {
@@ -272,6 +277,7 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
   const plot = convergencePlots(samples, wasmEnvelope);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
     + (review.shaft ? table('Beam theory', ['Comparison'], [[review.shaft.detail]]) : '')
+    + (review.uncertainty ? table('Chance of exceeding a limit', ['Result'], review.uncertainty.map(line => [line])) : '')
     + (review.prediction ? table('Your prediction', ['Written by', 'Reason', 'Status', 'Comparison'], [[`${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}`, review.prediction.reason, review.prediction.status, review.prediction.detail]]) : '')
     + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
@@ -332,6 +338,7 @@ export function summarizeRunReview(review: Review): string {
     }
   }
   if (review.shaft) lines.push(`Beam theory: ${review.shaft.detail} [shaft]`);
+  for (const line of review.uncertainty ?? []) lines.push(`Uncertainty: ${line} [uncertainty]`);
   if (review.prediction) {
     lines.push(`Prediction (${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}): ${review.prediction.detail} Reason: ${review.prediction.reason} [prediction]`);
   }
