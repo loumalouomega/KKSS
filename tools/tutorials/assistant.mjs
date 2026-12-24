@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { launchApp, appWindow, closeApp, quitApp, until, sleep, softwareGL, root } from '../e2eShared.mjs';
 import { cases } from './cases.mjs';
 import { python } from './mcp.mjs';
+import { meshCommand } from '../viewerCommands.mjs';
 
 const geometryPrompt = 'Inspect the absolute cantilever STEP path and report its dimensions and entity ids. Do not edit it.';
 const previewPrompt = 'Preview scaling solid-0 by [6, 1, 1] about the origin on the absolute cantilever STEP path.';
@@ -21,6 +22,7 @@ const generatePrompt = 'Generate the Kratos case files for the absolute structur
 const runPrompt = 'Start the structural Kratos case in the background with Python 3.12, two OpenMP threads, and waitSeconds zero.';
 const statusPrompt = 'Check the mesh Kratos run status.';
 const evaluatePrompt = 'Evaluate maximum Z displacement at the final result time in millimetres.';
+const showPrompt = 'Show me the von Mises stress on the result that is open.';
 
 function recordTool(name, args) { return { id: `tutorial-${name}-${Math.random().toString(36).slice(2, 8)}`, type: 'function', function: { name, arguments: JSON.stringify(args) } }; }
 
@@ -75,6 +77,7 @@ async function scriptedCapture(out) {
       : lastUser.startsWith('Start the structural') ? 'run'
       : lastUser.startsWith('Check the mesh Kratos') ? 'status'
       : lastUser.startsWith('Evaluate maximum Z') ? 'evaluate'
+      : lastUser.startsWith('Show me the von Mises') ? 'show'
       : undefined;
     if (!key) { res.writeHead(400); res.end('Unknown scripted prompt'); return; }
     const stage = { key, workDir, reply: '' };
@@ -94,6 +97,7 @@ async function scriptedCapture(out) {
       generate: [callFor('mesh__case_generate', { meshPath, problemtype: 'structural' })],
       run: [callFor('mesh__case_run', { meshPath, python, extraEnv: { OMP_NUM_THREADS: '2' }, waitSeconds: 0 })],
       status: [callFor('mesh__case_status', { meshPath })],
+      show: [callFor('app__view_field', { field: 'VON_MISES_STRESS' })],
       evaluate: () => {
         const run = JSON.parse(fs.readFileSync(path.join(workDir, 'mesh.kratosrun.json'), 'utf8'));
         const resultFiles = fs.readdirSync(path.join(workDir, 'vtk_output')).filter(name => name.endsWith('.vtk'));
@@ -117,6 +121,7 @@ async function scriptedCapture(out) {
       : key === 'generate' ? 'ProjectParameters.json, the materials file and MainKratos.py were generated.'
       : key === 'run' ? 'The solver was dispatched in the background. I will check its run record next.'
       : key === 'status' ? 'The run record has been checked. The solver result is ready for a field evaluation.'
+      : key === 'show' ? 'The open result is now coloured by von Mises stress. The colours are what the solver wrote; rotate the model to see the clamped end.'
       : 'The requested field quantity is evaluated from the solver result.';
     stage.meshPath = meshPath;
     providerCalls.push({ key, request, stage, actions });
@@ -129,7 +134,7 @@ async function scriptedCapture(out) {
     res.end('data: [DONE]\n\n');
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  fs.writeFileSync(path.join(profile, 'state.json'), JSON.stringify({ uiTheme: 'dark', llmProvider: 'openai', llmModelOpenai: 'tutorial-script', llmOpenaiBaseUrl: `http://127.0.0.1:${server.address().port}/v1`, llmToolApproval: 'always', 'kratos.pythonPath': python, 'kratos.extraEnv': { OMP_NUM_THREADS: '2' } }));
+  fs.writeFileSync(path.join(profile, 'state.json'), JSON.stringify({ uiTheme: 'dark', llmProvider: 'openai', llmModelOpenai: 'tutorial-script', llmOpenaiBaseUrl: `http://127.0.0.1:${server.address().port}/v1`, llmToolApproval: 'always', 'kratos.preview.renderer': 'vtkjs', 'kratos.pythonPath': python, 'kratos.extraEnv': { OMP_NUM_THREADS: '2' } }));
   let app;
   try {
     app = (await launchApp(geometry, { userDataDir: profile, extraArgs: [...softwareGL, '--force-device-scale-factor=2'], env: { OMP_NUM_THREADS: '2' } })).app;
@@ -205,6 +210,24 @@ async function scriptedCapture(out) {
     assert.ok(interactionLog.length >= 12);
     await chat.screenshot({ path: path.join(out, 'tutorial-ai-chat.png') });
 
+    // "Show me": open the final result, then let the assistant pick the field on screen.
+    const results = fs.readdirSync(path.join(workDir, 'vtk_output')).filter(name => name.endsWith('.vtk'));
+    results.sort((a, b) => Number(a.match(/_(\d+(?:\.\d+)?)\.vtk$/)?.[1] ?? 0) - Number(b.match(/_(\d+(?:\.\d+)?)\.vtk$/)?.[1] ?? 0));
+    await app.evaluate(({ app: electron }, file) => electron.emit('open-file', { preventDefault() {} }, file), path.join(workDir, 'vtk_output', results.at(-1)));
+    const view = await appWindow(app, '/renderer/mesh/', Date.now() + 60_000);
+    await view.locator('canvas').first().waitFor();
+    await sleep(3000);
+    await prompt(showPrompt);
+    const shown = providerCalls.filter(c => c.key === 'show').at(-1).request.messages.at(-1);
+    assert.match(String(shown.content), /"ok"\s*:\s*true/, 'the viewer must accept the field');
+    // Close the chat so the view takes the whole window, then frame the model.
+    await shell.locator('#chat-btn').click();
+    await sleep(800);
+    await meshCommand(view, 'reset');
+    await sleep(1500);
+    await view.screenshot({ path: path.join(out, 'tutorial-ai-show.png') });
+    await shell.locator('#chat-btn').click();
+
     await chat.locator('#new-btn').click();
     await idle();
     await quitApp(app);
@@ -236,7 +259,9 @@ async function scriptedCapture(out) {
       '> **User:** Export a first-order 0.8 mm tetrahedral mesh to metres, inspect the structural defaults and prepare the case.',
       '> **Assistant:** The named-region MDPA mesh is exported. The structural defaults were read, then the case state and generated Kratos files were saved beside it.',
       '> **User:** Start the solve in the background, check its status, and evaluate final maximum Z displacement.',
-      `> **Assistant:** The solver finished. Maximum Z displacement is ${report.checks.max_abs_z_displacement_mm.toFixed(9)} mm, compared with ${report.checks.beam_reference_mm.toFixed(9)} mm from the beam reference (${(report.checks.beam_displacement_relative_error.measured * 100).toFixed(2)}% error). VON_MISES_STRESS was written.`, '',
+      `> **Assistant:** The solver finished. Maximum Z displacement is ${report.checks.max_abs_z_displacement_mm.toFixed(9)} mm, compared with ${report.checks.beam_reference_mm.toFixed(9)} mm from the beam reference (${(report.checks.beam_displacement_relative_error.measured * 100).toFixed(2)}% error). VON_MISES_STRESS was written.`,
+      '> **User:** Show me the von Mises stress on the result that is open.',
+      '> **Assistant:** The open result is now coloured by von Mises stress.', '',
       'The geometry and result checks match the values published in the manual structural tutorial.', '',
     ].join('\n');
     fs.writeFileSync(path.join(root, 'doc/guide/tutorial-ai-transcript.md'), transcript);
