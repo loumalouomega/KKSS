@@ -40,6 +40,11 @@
       "enabled": true
     },
     {
+      "path": "File > Packs…",
+      "label": "Packs…",
+      "enabled": true
+    },
+    {
       "path": "File > Open…",
       "label": "Open…",
       "enabled": true
