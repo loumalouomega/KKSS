@@ -68,6 +68,17 @@ export function estimateRunTime(runs: readonly Run[], machine: string, settings:
 
 const duration = (s: number): string => s < 90 ? `${s < 10 ? s.toFixed(1) : Math.round(s)} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`;
 
+/** A few words for one sweep row, empty when there is no estimate. */
+export const rowTime = (estimate: RunTimeEstimate): string => estimate.available ? `about ${duration(estimate.seconds)}` : "";
+
+/** The sweep's total, or why there is none. */
+export function sweepTimeLine(rows: readonly RunTimeEstimate[]): string {
+  const missing = rows.find(r => !r.available);
+  if (missing && !missing.available) return `Solve time: no estimate for every row, ${missing.reason}.`;
+  const total = rows.reduce((sum, r) => sum + (r.available ? r.seconds : 0), 0);
+  return `Solve time: about ${duration(total)} for all ${rows.length} rows one after another, from earlier runs on this computer.`;
+}
+
 /** The plan preview's line. */
 export function runTimeLine(estimate: RunTimeEstimate): string {
   const other = estimate.otherComputerRuns ? ` ${estimate.otherComputerRuns} run(s) from another computer are not counted.` : "";

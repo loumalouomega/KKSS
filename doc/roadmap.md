@@ -196,7 +196,7 @@ Home’s **Run output** panel now plots the residual of a running solve, and say
 
 **Plan sweep** and **Plan geometry sweep** already combine several parameters as a grid or paired lists. Setting sweeps can also use Latin Hypercube or Sobol samples with a seed. The 50-row limit, a disk estimate and comparison tables also ship. What is left is the interface: users still type the parameters as a JSON object.
 
-Replace the JSON box with a table. Users pick each parameter by name. Rows can now be switched off before a sweep is queued; still to add are the plan preview’s run-time estimate beside each row and a record in the study that the user left a row out. Effort: **M**.
+Replace the JSON box with a table. Users pick each parameter by name. Rows can now be switched off before a sweep is queued; still to add are a record in the study that the user left a row out. Effort: **M**.
 
 - **First test.** Configure a 2×3 thickness × load sweep on the cantilever case in the table, without typing JSON, and confirm the comparison tables keep any failed row’s output as `null`.
 - **Failure case.** The existing refusal above 50 rows counts the rows before any are switched off.
@@ -296,7 +296,7 @@ When a case fails, remove loads, parts, outputs and time steps one by one, keepi
 
 ### Check the run-time estimate against real solves
 
-**Plan run** estimates solve time from comparable runs on the same computer. It has only been tested on made-up timings, and sweeps and other plans do not show it. Effort: **S**, on a machine with Kratos.
+**Plan run** estimates solve time from comparable runs on the same computer. It has only been tested on made-up timings. Variant and parameter sweeps show it for each row; geometry sweeps, adaptive cycles and continued runs do not. Effort: **S**, on a machine with Kratos.
 
 - **First test.** Solve the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on four mesh sizes and predict the finest from the other three. The real time lies inside the range shown.
 - **Failure case.** Very short solves are dominated by start-up time; if the range misses there, say so instead of narrowing it.

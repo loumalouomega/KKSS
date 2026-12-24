@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { rowTime, sweepTimeLine } from "../app/main/services/workflows/runTime";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -17,5 +18,14 @@ describe("pre-solve check over sweep rows", () => {
     expect(result?.blocking).toEqual([expect.stringMatching(/^three: Region "gone"/)]);
     const none = await preflightRows(root, [{ ...row("one", "fixed"), mesh: null } as unknown as Study]);
     expect(none?.status).toBe("incomplete");
+  });
+});
+
+describe("sweep solve time", () => {
+  const known = (seconds: number) => ({ available: true as const, seconds, lowSeconds: seconds, highSeconds: seconds, runs: 3, extrapolated: false, otherComputerRuns: 0 });
+  it("adds the rows, and gives no total when one is unknown", () => {
+    expect(sweepTimeLine([known(30), known(40)])).toContain("about 70 s for all 2 rows");
+    expect(sweepTimeLine([known(30), { available: false, reason: "not enough runs", runs: 0, otherComputerRuns: 0 }])).toContain("no estimate for every row, not enough runs");
+    expect(rowTime(known(30))).toBe("about 30 s");
   });
 });

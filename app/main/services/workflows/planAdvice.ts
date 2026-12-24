@@ -5,7 +5,7 @@ import { resolveReference } from './project';
 import { mdpaCountsStreaming } from './meshCounts';
 import { readPreflightMesh, studyPreflight } from './preflightMesh';
 import { preflightLines, type PlanPreflight, type PreflightReport } from './preflight';
-import { estimateRunTime, runTimeLine, type RunTimeEstimate } from './runTime';
+import { estimateRunTime, runTimeLine, sweepTimeLine, type RunTimeEstimate } from './runTime';
 import { machineKey } from './machineKey';
 
 /** Element count of a mesh reference, from the MDPA text. */
@@ -48,6 +48,13 @@ export async function preflightRows(root: string, rows: readonly Study[]): Promi
     const blocking = lines(found.blocking), advisory = lines(found.advisory), incomplete = lines(found.incomplete);
     return { status: blocking.length ? 'blocked' : incomplete.length ? 'incomplete' : 'ready', blocking, advisory, incomplete };
   } catch { return undefined; }
+}
+
+/** One estimate per sweep row, sized on the mesh attached to the base study. */
+export async function rowEstimatesFor(root: string, runs: readonly Run[], source: Study, rows: readonly { caseState: Json; threads: unknown }[]): Promise<{ estimates: RunTimeEstimate[]; line: string }> {
+  const attached = source.mesh ? await elementCount(root, source.mesh) : undefined;
+  const estimates = rows.map(row => estimateRunTime(runs, machineKey(), row.caseState, attached, typeof row.threads === 'number' ? row.threads : 1));
+  return { estimates, line: sweepTimeLine(estimates) };
 }
 
 /** The same check for the other plan previews, run once on the base study's settings. */

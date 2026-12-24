@@ -1412,7 +1412,7 @@ api.onMessage((raw) => {
       return;
     }
     if (workflowAction === "queue-preview" && value && typeof value === "object") {
-      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; variants?: { id: string; name: string }[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
+      const preview = value as { preflight?: { blocking: string[] }; previewId?: string; summary?: string[]; variants?: { id: string; name: string; runtimeEstimate?: { available: boolean; seconds?: number } }[]; tasks?: { kind: string; id: string; runId: string }[]; runId?: string; nothingToDo?: boolean; nothingToRebuild?: boolean; reevaluate?: unknown[] };
       workflowAction = undefined;
       if (preview.nothingToDo || preview.nothingToRebuild) {
         const study = selectedStudy, runId = selectedRunId;
@@ -1428,7 +1428,7 @@ api.onMessage((raw) => {
       const blocked = (preview.preflight?.blocking.length ?? 0) > 0;
       // One tick box per sweep row; a row switched off is not created or queued.
       const rows = (preview.variants?.length ?? 0) > 1 ? preview.variants! : [];
-      const rowBoxes = rows.map(row => ({ name: `row-${row.id}`, label: t("Queue row: {0}", { 0: row.name }), checkbox: true, value: "1" }));
+      const rowBoxes = rows.map(row => ({ name: `row-${row.id}`, label: row.runtimeEstimate?.available ? t("Queue row: {0} (about {1} s)", { 0: row.name, 1: String(Math.round(row.runtimeEstimate.seconds!)) }) : t("Queue row: {0}", { 0: row.name }), checkbox: true, value: "1" }));
       if (preview.previewId) confirmAction(blocked ? t("Run anyway") : t("Persist paused plan"), blocked
         ? t("The pre-solve check found problems that will likely make this solve wrong or fail.\n\n{0}\n\nPersist this paused plan anyway?", {0: summary})
         : t("Queue preview\n\n{0}\n\nPersist this paused plan?", {0: summary}), picked => {
