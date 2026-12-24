@@ -1,0 +1,22 @@
+{
+  "version": 1,
+  "source": "nafems-t2.stp",
+  "ops": [
+    {
+      "op": "scale",
+      "targets": [
+        "solid-0"
+      ],
+      "center": [
+        0,
+        0,
+        0
+      ],
+      "factors": [
+        0.03333333333333333,
+        0.004,
+        0.004
+      ]
+    }
+  ]
+}

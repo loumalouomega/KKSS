@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "nafems-t3.stp",
+  "parts": [
+    {
+      "id": "ec885627-3762-478a-afb7-5f10ec569467",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "deabf11f-d905-4665-a5be-be79f5d3b44b",
+      "name": "Left",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "39119b4b-6411-4f95-a4c9-0d87744485e3",
+      "name": "Right",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

@@ -89,6 +89,7 @@ export default defineConfig({
               { text: 'Conduction', link: '/guide/tutorial-thermal' },
               { text: 'Convective End', link: '/guide/tutorial-thermal-convective' },
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
+              { text: 'NAFEMS Heat Benchmarks', link: '/guide/tutorial-nafems' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },

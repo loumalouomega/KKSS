@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "source": "nafems-t2.stp",
+  "parts": [
+    {
+      "id": "f577b6d6-eefd-4e60-af52-3c2c2f936efa",
+      "name": "Solid",
+      "color": "#e6194b",
+      "volumes": [
+        "solid-0"
+      ],
+      "surfaces": [],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "5ddf2860-e44a-4e8d-86aa-2fa1703b6542",
+      "name": "Hot",
+      "color": "#3cb44b",
+      "volumes": [],
+      "surfaces": [
+        "face-3"
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "e3ebbba3-5e2f-409f-a790-0aa3ebdc46d2",
+      "name": "Radiating",
+      "color": "#4363d8",
+      "volumes": [],
+      "surfaces": [
+        "face-5"
+      ],
+      "lines": [],
+      "points": []
+    }
+  ]
+}

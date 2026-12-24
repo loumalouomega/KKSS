@@ -213,6 +213,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Conduction", path: "guide/tutorial-thermal.html" },
   { title: "Convective End", path: "guide/tutorial-thermal-convective.html" },
   { title: "Heat Generation", path: "guide/tutorial-thermal-generation.html" },
+  { title: "NAFEMS Heat Benchmarks", path: "guide/tutorial-nafems.html" },
   { title: "Plate with a Hole", path: "guide/tutorial-plate-hole.html" },
   { title: "Adaptive Refinement (L-Bracket)", path: "guide/tutorial-adaptive-l.html" },
   { title: "Shake-Table Sweep", path: "guide/tutorial-shake-table.html" },

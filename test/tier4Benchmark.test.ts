@@ -22,15 +22,24 @@ async function probe(file: string, at: [number, number], axis: 0 | 1): Promise<n
   return above.s === below.s ? below.t : below.t + (above.t - below.t) * (at[axis] - below.s) / (above.s - below.s);
 }
 
+/** Copies a published benchmark model (doc/public/examples/benchmarks) into the project. */
+async function published(root: string, name: string): Promise<string> {
+  for (const suffix of ['', '.edits.json', '.parts.json']) await fs.copyFile(path.join(__dirname, '../doc/public/examples/benchmarks', `${name}.stp${suffix}`), path.join(root, `${name}.stp${suffix}`));
+  return path.join(root, `${name}.stp`);
+}
+
 /** A box of the given size with one heat case, meshed and solved at `size`. */
-async function heat(live: Awaited<ReturnType<typeof liveProject>>, name: string, size: [number, number, number], mesh: number, parts: Record<string, string>, problem: Record<string, unknown>, assignments: unknown[], material: Record<string, number>): Promise<string> {
+async function heat(live: Awaited<ReturnType<typeof liveProject>>, name: string, model: { size: [number, number, number]; parts: Record<string, string> } | 'published', mesh: number, problem: Record<string, unknown>, assignments: unknown[], material: Record<string, number>): Promise<string> {
   const { root, invoke, solve, lastResult, cadCall } = live;
-  const geometry = path.join(root, `${name}.stp`);
-  await fs.copyFile(path.join(__dirname, '../cad/examples/STP/block.stp'), geometry);
-  // The source block is 3 × 4 × 5.
-  await cadCall('apply_edit_ops', { path: geometry, ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [size[0] / 3, size[1] / 4, size[2] / 5] }] });
-  await cadCall('set_part', { path: geometry, name: 'Solid', volumes: ['solid-0'] });
-  for (const [part, face] of Object.entries(parts)) await cadCall('set_part', { path: geometry, name: part, surfaces: [face] });
+  const geometry = model === 'published' ? await published(root, name) : path.join(root, `${name}.stp`);
+  if (model !== 'published') {
+    await fs.copyFile(path.join(__dirname, '../cad/examples/STP/block.stp'), geometry);
+    // The source block is 3 × 4 × 5.
+    const [x, y, z] = model.size;
+    await cadCall('apply_edit_ops', { path: geometry, ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [x / 3, y / 4, z / 5] }] });
+    await cadCall('set_part', { path: geometry, name: 'Solid', volumes: ['solid-0'] });
+    for (const [part, face] of Object.entries(model.parts)) await cadCall('set_part', { path: geometry, name: part, surfaces: [face] });
+  }
   const state = defaultCaseState(convectionDiffusion.decl);
   Object.assign(state.values.problem, problem);
   state.output = { ...state.output, nodalVariables: ['TEMPERATURE'] } as never;
@@ -48,7 +57,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 published
     try {
       const convection = { ambientTemperature: 0, addRadiation: false, addConvection: true, convectionCoefficient: 750 };
       // 0.6 wide, 1.0 high; hot bottom, insulated left, convection right and top.
-      const file = await heat(live, 'plate', [0.6, 1.0, 0.024], 0.012, { Bottom: 'face-2', Right: 'face-5', Top: 'face-4' },
+      const file = await heat(live, 'nafems-t4', 'published', 0.012,
         { solverType: 'stationary' },
         [{ conditionId: 'temperature', smpPath: 'Bottom', values: { value: 100 } }, { conditionId: 'thermalFace', smpPath: 'Right', values: convection }, { conditionId: 'thermalFace', smpPath: 'Top', values: convection }],
         { DENSITY: 7850, CONDUCTIVITY: 52, SPECIFIC_HEAT: 460 });
@@ -63,7 +72,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 published
   it('NAFEMS T3: a sinusoidal end temperature gives 36.60 °C at x = 0.08, t = 32 s', async () => {
     const live = await liveProject('t3');
     try {
-      const file = await heat(live, 'rod', [0.1, 0.01, 0.01], 0.0025, { Left: 'face-3', Right: 'face-5' },
+      const file = await heat(live, 'nafems-t3', 'published', 0.0025,
         { solverType: 'transient', startTime: 0, timeStep: 0.25, endTime: 32 },
         [{ conditionId: 'initialTemperature', smpPath: 'Solid', values: { value: 0 } }, { conditionId: 'temperature', smpPath: 'Left', values: { value: 0 } }, { conditionId: 'temperature', smpPath: 'Right', values: { value: '100*sin(pi*t/40)' } }],
         { DENSITY: 7200, CONDUCTIVITY: 35, SPECIFIC_HEAT: 440.5 });
@@ -85,7 +94,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 changed a
     try {
       const [q, k, length] = [800_000, 2.5, 0.018];
       const slab = async (name: string, source: number) => {
-        const file = await heat(live, name, [length, 0.004, 0.005], 0.0012, { Held: 'face-5' }, { solverType: 'stationary' },
+        const file = await heat(live, name, { size: [length, 0.004, 0.005], parts: { Held: 'face-5' } }, 0.0012, { solverType: 'stationary' },
           [{ conditionId: 'heatFlux', smpPath: 'Solid', values: { value: source } }, { conditionId: 'temperature', smpPath: 'Held', values: { value: 300 } }],
           { DENSITY: 7850, CONDUCTIVITY: k, SPECIFIC_HEAT: 460 });
         // The insulated end, along one corner edge.
@@ -104,15 +113,10 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 changed a
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark NAFEMS T2', () => {
   it('reaches 927 K at the radiating end on three meshes', async () => {
-    const { root, invoke, solve, lastResult, cadCall, close } = await liveProject('t2');
+    const { root, invoke, solve, lastResult, close } = await liveProject('t2');
     try {
-      const geometry = path.join(root, 'bar.stp');
-      await fs.copyFile(path.join(__dirname, '../cad/examples/STP/block.stp'), geometry);
       // A 0.1 m bar; the sides are insulated, so the cross-section does not matter.
-      await cadCall('apply_edit_ops', { path: geometry, ops: [{ op: 'scale', targets: ['solid-0'], center: [0, 0, 0], factors: [1 / 30, 0.004, 0.004] }] });
-      await cadCall('set_part', { path: geometry, name: 'Solid', volumes: ['solid-0'] });
-      await cadCall('set_part', { path: geometry, name: 'Hot', surfaces: ['face-3'] });
-      await cadCall('set_part', { path: geometry, name: 'Radiating', surfaces: ['face-5'] });
+      const geometry = await published(root, 'nafems-t2');
       const state = defaultCaseState(convectionDiffusion.decl);
       Object.assign(state.values.problem, { solverType: 'stationary', analysisType: 'non_linear', computeReactions: true, maxIteration: 30 });
       state.output = { ...state.output, nodalVariables: ['TEMPERATURE', 'REACTION_FLUX'] } as never;
