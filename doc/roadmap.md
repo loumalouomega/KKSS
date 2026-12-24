@@ -146,7 +146,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
-|  | [Check the shaft comparison on a solved shaft](#check-the-shaft-comparison-on-a-solved-shaft) | M | — |
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -319,14 +318,6 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 - **First test.** Export a problemtype and a material library as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open.
 - **Failure case.** Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
 - **Assistant parity.** The assistant cannot enable scripts.
-
-### Check the shaft comparison on a solved shaft
-
-**Show beside the selected study’s runs** (or `app__study_shaft_set`) puts beam theory beside the solved von Mises maximum in every run review. No solved shaft has been compared, units are assumed to match, and only the stress is compared. Effort: **S**, on a machine with Kratos.
-
-- **First test.** A solved stepped shaft shows a solved stress near the beam value away from the steps.
-- **Failure case.** A study whose shaft was not described shows no comparison.
-- **Assistant parity.** The tool exists.
 
 ### Licence and author summary in reports and exported projects
 

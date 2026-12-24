@@ -148,7 +148,7 @@ export function compareShaft(shaft: ShaftInput, quantities: readonly Quantity[])
   const n = (v: number) => String(Number(v.toPrecision(5)));
   if (!solved) return { beamVonMises, solvedVonMises: null, ratio: null, detail: `Beam theory gives ${n(beamVonMises)}. Save the maximum VON_MISES_STRESS on this run to compare.` };
   const ratio = beamVonMises === 0 ? null : solved.value! / beamVonMises;
-  return { beamVonMises, solvedVonMises: solved.value, ratio, detail: `Beam theory ${n(beamVonMises)}, solved ${n(solved.value!)} ${solved.unit}${ratio === null ? "" : ` (${n(ratio)} times)`}. Assumes one unit system; steps and supports raise the solved value.` };
+  return { beamVonMises, solvedVonMises: solved.value, ratio, detail: `Beam theory ${n(beamVonMises)}, solved ${n(solved.value!)} ${solved.unit}${ratio === null ? "" : ` (${n(ratio)} times)`}. Assumes one unit system; ${ratio !== null && ratio < 1 ? "a solved value below beam theory usually means the mesh is too coarse at the peak, so refine it" : "steps and supports raise the solved value"}.` };
 }
 
 export function shaftCheckTool(): AppTool {

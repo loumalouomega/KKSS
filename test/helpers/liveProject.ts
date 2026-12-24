@@ -100,5 +100,5 @@ export async function liveProject(label: string) {
       await mesh.close();
       if (process.env.KEEP_TIER4_ACCEPTANCE !== '1') await fs.rm(root, { recursive: true, force: true });
     };
-    return { root, service, invoke, solve, studyOf, lastResult, measure, cantilever, close };
+    return { root, service, invoke, solve, studyOf, lastResult, measure, cantilever, cadCall, close };
 }
