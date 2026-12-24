@@ -142,7 +142,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-|  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
+|  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | A Mesh initial displacement condition (structural) |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | M | Real measurements or a second model |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
@@ -305,7 +305,7 @@ A static case with large movement often fails because the whole load arrives at 
 
 ### Start a transient run from a steady result
 
-**Start a transient from this run** does this for heat and flow cases on the same mesh: a heat run keeps its temperatures and then follows the known cooling solution, and a settled flow stays as it was. It warns when a flow run had not settled, but does not do structural cases or offer a different mesh. Effort: **S–M**.
+**Start a transient from this run** does this for heat and flow cases on the same mesh: a heat run keeps its temperatures and then follows the known cooling solution, and a settled flow stays as it was. It warns when a flow run had not settled, but does not do structural cases or offer a different mesh. Effort: **S–M**. The structural case waits for Mesh: it has initial velocity and acceleration conditions but none for initial displacement, and its displacement support holds for the whole run.
 
 - **First test.** Start a structural vibration from a static result and see the undamped swing about the loaded shape.
 - **Failure case.** A start from a result on a different mesh never silently copies values between nodes that do not match.
