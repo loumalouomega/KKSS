@@ -636,6 +636,14 @@ document.getElementById("study-compare-reference")!.addEventListener("click", ()
   ], values => workflowCall("run_compare_reference", { studyId: study.id, runId, ...values }),
     t("Both results must be of the same problem. A difference does not say which one is right."));
 });
+document.getElementById("study-shrink")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Shrink a failing case…"), [
+    { name: "maxRuns", label: t("Most solver runs:"), value: "25" },
+    { name: "secondsPerRun", label: t("Time limit per run (s):"), value: "120" },
+  ], values => workflowCall("study_shrink_failure", { studyId: study.id, maxRuns: Number(values.maxRuns), secondsPerRun: Number(values.secondsPerRun) }),
+    t("Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."));
+});
 document.getElementById("study-check-run")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });
@@ -1480,8 +1488,8 @@ api.onMessage((raw) => {
     const saved = value && typeof value === "object" ? (value as { prediction?: { low?: number; high?: number; unit?: string; writtenAfterResult?: boolean; status?: string; detail?: string } | null }).prediction : undefined;
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
-    // A comparison with another program reads as its sentence, not as raw numbers.
-    else if (typeof (value as { comparison?: unknown; summary?: unknown } | null)?.comparison === "object" && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

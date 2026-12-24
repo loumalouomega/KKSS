@@ -1877,5 +1877,9 @@
   "Field in the other file:": "Field in the other file:",
   "Unit in this run:": "Unit in this run:",
   "Unit in the other file:": "Unit in the other file:",
-  "Both results must be of the same problem. A difference does not say which one is right.": "Both results must be of the same problem. A difference does not say which one is right."
+  "Both results must be of the same problem. A difference does not say which one is right.": "Both results must be of the same problem. A difference does not say which one is right.",
+  "Shrink a failing case…": "Shrink a failing case…",
+  "Most solver runs:": "Most solver runs:",
+  "Time limit per run (s):": "Time limit per run (s):",
+  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."
 }

@@ -85,6 +85,8 @@ import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyMissedCopies, studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { noticedByReview } from './plantedMistakes';
 import { transientFromSteady } from './transientStart';
+import { describeShrink, shrinkStudy } from './shrinkRun';
+import { progress } from '../outputBus';
 import { compareWithReference, describeReference, type ReferenceComparison } from './referenceCompare';
 import { preflightLines } from './preflight';
 import { recordUncertainty } from './studyUncertainty';
@@ -1926,6 +1928,22 @@ export class WorkflowService {
       target.references = [...(target.references ?? []).filter(c => c.reference.path !== comparison.reference.path || c.field !== comparison.field), comparison].slice(-10);
     });
     return { studyId, runId, comparison, summary: describeReference(comparison) };
+  }
+  private async shrinkFailure(args: Record<string, unknown>): Promise<unknown> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project.');
+    const study = this.study(project, text(args, 'studyId'));
+    if (study.caseSettings === null) throw new Error('This study has no case settings.');
+    if (!study.mesh || path.extname(study.mesh.path).toLowerCase() !== '.mdpa' || (await readiness(store.root, study)).mesh !== 'ready') throw new Error('The study needs a current MDPA mesh.');
+    const limit = (value: unknown, fallback: number, low: number, high: number) => Math.min(high, Math.max(low, Math.floor(Number(value) || fallback)));
+    const environment = this.deps.environment();
+    let stopped = false;
+    const item = progress.begin({ source: 'kratos', label: `Shrinking "${study.name}"`, cancel: () => { stopped = true; } });
+    try {
+      const outcome = await shrinkStudy({ call: (name, input) => this.invokeMcp(name, input), python: environment.python, env: { ...environment.env, ...environment.extraEnv }, stopped: () => stopped, progress: label => progress.update(item, { label: `Shrinking "${study.name}": ${label}` }) },
+        { directory: path.join(store.root, '.kkss', 'shrink', randomUUID().slice(0, 8)), meshPath: resolveReference(store.root, study.mesh), caseSettings: study.caseSettings, maxRuns: limit(args.maxRuns, 25, 3, 60), secondsPerRun: limit(args.secondsPerRun, 120, 10, 3600) });
+      return { studyId: study.id, ...outcome, shrink: true, summary: describeShrink(outcome) };
+    } finally { progress.finish(item, stopped ? 'cancelled' : 'done'); }
   }
   /** A new transient study that starts from a solved steady one (transientStart.ts). */
   private async transientStudy(studyId: string, runId: string, timeStep: number, endTime: number): Promise<unknown> {
@@ -4511,6 +4529,7 @@ export class WorkflowService {
         reduction: { enum: ['min', 'max', 'minAbs', 'maxAbs', 'mean', 'std', 'median', 'sum', 'count', 'q1', 'q3', 'iqr'] }, unit: str,
       }, ['studyId', 'runId', 'field', 'kind', 'component', 'reduction', 'unit'], args => this.evaluateRunQuantity(args)),
       tool('run_compare_reference', 'Compare a succeeded run\'s result with a result another program wrote for the same problem (CalculiX .frd, VTK and other mesh formats), on a different mesh if need be. Give the field name in each file and the unit of both (nothing is converted). Refused when the units differ, a field is missing or the geometries do not overlap. The comparison is recorded on the run and shown in its review; a difference never says which result is right.', { studyId: str, runId: str, referencePath: str, field: str, referenceField: str, unit: str, referenceUnit: str }, ['studyId', 'runId', 'referencePath', 'field', 'referenceField', 'unit', 'referenceUnit'], args => this.compareReference(args)),
+      tool('study_shrink_failure', 'Reduce a failing case to a small one that still fails the same way, for a bug report: removes loads, supports and halves the end time one at a time, keeping a removal only if the same solver (or case generator) message remains. Runs the solver many times on copies under .kkss/shrink (about maxRuns × one solve); the study is not changed. A failure that does not repeat is reported as unstable.', { studyId: str, maxRuns: { type: 'integer', minimum: 3, maximum: 60 }, secondsPerRun: { type: 'integer', minimum: 10, maximum: 3600 } }, ['studyId'], args => this.shrinkFailure(args)),
       tool('run_quantity_reevaluate', 'Replay the saved quantity definitions of an earlier run (fromRunId, default: the study\'s previous run) on the target run\'s current attached result. Each definition is evaluated through the same revision-checked path as app__run_quantity_evaluate; one failure never stops the others and no value is copied or interpolated between runs.', { studyId: str, runId: str, fromRunId: str }, ['studyId', 'runId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project.');

@@ -214,11 +214,11 @@ The six proposals below are KKSS’s own. They come from [reading the three code
 
 ### Shrink a failing case
 
-When a case fails, remove loads, parts, outputs and time steps one by one, keeping each removal only if the same failure remains. The result is a small case that shows the problem, ready for a bug report. Effort: **M–L**.
+**Shrink a failing case…** drops loads and supports and halves the end time while the same failure remains. It does not reduce the mesh or remove Parts, materials, monitors or outputs, so a failure in a large model stays large to share. Effort: **M**.
 
-- **First test.** Take a tutorial with several loads and outputs, and add one process that names a missing SubModelPart. The smallest case keeps that process and drops the unrelated loads and outputs, and still fails with the same message.
-- **Failure case.** A smaller case that fails differently does not count. A failure that does not repeat on a second run is reported as **unstable** and not reduced. The search has a run and time limit, works on copies, and shows every file before it is exported.
-- **Assistant parity.** The assistant can start the search with approval and read each step. `app__run_diagnose` already gives the recorded cause to compare, and the solver log gives the message.
+- **First test.** Take a tutorial with several Parts, break one, and get a case whose mesh holds only that Part, still failing with the same message.
+- **Failure case.** A smaller case that fails differently does not count.
+- **Assistant parity.** Extend `app__study_shrink_failure`.
 
 ### Predict solve times well above the meshes already solved
 

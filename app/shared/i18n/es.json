@@ -1877,5 +1877,9 @@
   "Field in the other file:": "Campo en el otro archivo:",
   "Unit in this run:": "Unidad en esta ejecución:",
   "Unit in the other file:": "Unidad en el otro archivo:",
-  "Both results must be of the same problem. A difference does not say which one is right.": "Los dos resultados deben ser del mismo problema. Una diferencia no dice cuál es correcto."
+  "Both results must be of the same problem. A difference does not say which one is right.": "Los dos resultados deben ser del mismo problema. Una diferencia no dice cuál es correcto.",
+  "Shrink a failing case…": "Reducir un caso que falla…",
+  "Most solver runs:": "Máximo de ejecuciones del solucionador:",
+  "Time limit per run (s):": "Tiempo máximo por ejecución (s):",
+  "Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel.": "Ejecuta el solucionador muchas veces sobre copias para hallar un caso pequeño que falla igual. El estudio no cambia. El progreso y un botón para detener están en el panel inferior."
 }

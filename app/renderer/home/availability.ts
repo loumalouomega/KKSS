@@ -75,6 +75,7 @@ export function homeAvailability(s: HomeAvailabilityState): HomeAvailability {
   out["study-review-run"] = study(run());
   out["study-transient"] = study(run());
   out["study-compare-reference"] = study(run());
+  out["study-shrink"] = study(meshReady ? undefined : "meshNotReady");
   out["study-check-run"] = study(!s.hasSelectedRun ? "noRun" : undefined);
   out["study-check-doubled"] = study(!s.hasSelectedRun ? "noRun" : undefined);
   out["study-turn"] = study(meshReady ? undefined : "meshNotReady");
