@@ -1,6 +1,6 @@
 /**
- * Shape checks on linear tetrahedra, before a solve: inside-out or very flat
- * elements, and a solid that is only one element thick.
+ * Shape checks on element corners, before a solve: inside-out, folded or very
+ * flat elements, and a tetrahedron solid that is only one element thick.
  */
 type Point = [number, number, number];
 
@@ -74,25 +74,30 @@ function thinWalls(nodes: ReadonlyMap<number, Point>, outer: readonly { ids: num
 const HEX_CORNERS = [[1, 3, 4], [2, 0, 5], [3, 1, 6], [0, 2, 7], [7, 5, 0], [4, 6, 1], [5, 7, 2], [6, 4, 3]];
 /** Below this a hexahedron corner is badly skewed (1 for a cube). */
 const SKEWED_HEX = 0.2;
+/** The same for wedges and the four base corners of pyramids. */
+const WEDGE_CORNERS = [[1, 2, 3], [2, 0, 4], [0, 1, 5], [5, 4, 0], [3, 5, 1], [4, 3, 2]];
+const PYRAMID_CORNERS = [[1, 3, 4], [2, 0, 4], [3, 1, 4], [0, 2, 4]];
+const SOLIDS = { hex: { nodes: 8, corners: HEX_CORNERS }, wedge: { nodes: 6, corners: WEDGE_CORNERS }, pyramid: { nodes: 5, corners: PYRAMID_CORNERS } };
 /** Sine of 15 degrees: a flat element with a sharper (or flatter) corner than that is badly shaped. */
 const SKEWED_FACE = 0.26;
 
 /**
- * Corner quality of hexahedra and of shell or 2D triangles and quadrilaterals:
- * how many are folded over (a corner turns the wrong way) and how many are badly skewed.
+ * Corner quality of hexahedra, wedges, pyramids and of shell or 2D triangles and
+ * quadrilaterals: how many are folded over (a corner turns the wrong way) and how
+ * many are badly skewed. Elements hold corner nodes only.
  */
-export function cornerShape(nodes: ReadonlyMap<number, Point>, elements: readonly (readonly number[])[], kind: "hex" | "face"): { total: number; folded: number; skewed: number } {
+export function cornerShape(nodes: ReadonlyMap<number, Point>, elements: readonly (readonly number[])[], kind: keyof typeof SOLIDS | "face"): { total: number; folded: number; skewed: number } {
   let total = 0, folded = 0, skewed = 0;
   const minus = (a: Point, b: Point): Point => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
   const cross = (a: Point, b: Point): Point => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
   const dot = (a: Point, b: Point) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
   for (const element of elements) {
     const p = element.map(n => nodes.get(n)) as Point[];
-    if (p.some(v => !v) || (kind === "hex" ? p.length !== 8 : p.length !== 3 && p.length !== 4)) continue;
+    if (p.some(v => !v) || (kind === "face" ? p.length !== 3 && p.length !== 4 : p.length !== SOLIDS[kind].nodes)) continue;
     total++;
     let corners: number[];
-    if (kind === "hex") {
-      corners = HEX_CORNERS.map((near, i) => {
+    if (kind !== "face") {
+      corners = SOLIDS[kind].corners.map((near, i) => {
         const [a, b, c] = near.map(n => minus(p[n]!, p[i]!)) as [Point, Point, Point];
         return dot(a, cross(b, c)) / (Math.hypot(...a) * Math.hypot(...b) * Math.hypot(...c) || 1);
       });
@@ -107,7 +112,26 @@ export function cornerShape(nodes: ReadonlyMap<number, Point>, elements: readonl
     }
     const worst = Math.min(...corners);
     if (worst < 0) folded++;
-    else if (worst < (kind === "hex" ? SKEWED_HEX : SKEWED_FACE)) skewed++;
+    else if (worst < (kind === "face" ? SKEWED_FACE : SKEWED_HEX)) skewed++;
   }
   return { total, folded, skewed };
+}
+
+/** A mid-side node further than this share of its edge from the middle distorts the element (singular at 0.25). */
+const OFF_MIDDLE = 0.2;
+
+/**
+ * Elements with a mid-side node far from the middle of every edge. `edgeNodes`
+ * of each element follow its `corners`; matching by nearest edge needs no node order.
+ */
+export function strayMidNodes(nodes: ReadonlyMap<number, Point>, elements: readonly { nodes: readonly number[]; corners: number; edgeNodes: number }[]): number {
+  let stray = 0;
+  for (const { nodes: ids, corners, edgeNodes } of elements) {
+    const p = ids.slice(0, corners + edgeNodes).map(n => nodes.get(n));
+    if (p.length !== corners + edgeNodes || p.some(v => !v)) continue;
+    const ends = p.slice(0, corners) as Point[];
+    if ((p.slice(corners) as Point[]).some(mid => !ends.some((a, i) => ends.slice(i + 1).some(b =>
+      Math.hypot(...mid.map((x, k) => x - (a[k]! + b[k]!) / 2)) <= OFF_MIDDLE * Math.hypot(...a.map((x, k) => x - b[k]!)))))) stray++;
+  }
+  return stray;
 }

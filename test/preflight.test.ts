@@ -175,3 +175,30 @@ describe("handoff mismatch", () => {
     expect(of(["Body", "Load"])[0]).toMatchObject({ severity: "advisory", message: expect.stringContaining('"Load"') });
   });
 });
+
+describe("wedge, pyramid and higher-order shapes", () => {
+  const nodes = "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n4 0 0 1\n5 1 0 1\n6 0 1 1\n7 1 1 0\n8 0.5 0.5 0.7\n9 1 0.02 0\nEnd Nodes\n";
+  const report = (name: string, elements: string) =>
+    runPreflight({ caseSettings: {}, mdpaText: `${nodes}Begin Elements ${name}\n${elements}\nEnd Elements\n` })
+      .findings.filter(f => f.check === "mesh-shape").map(f => f.message);
+
+  it("flags folded and skewed wedges and passes a good one", () => {
+    expect(report("SmallDisplacementElement3D6N", "1 1 1 2 3 4 5 6")).toEqual([]);
+    expect(report("SmallDisplacementElement3D6N", "1 1 1 3 2 4 6 5")).toEqual(["1 of 1 wedges are folded over or inside out."]);
+    expect(report("SmallDisplacementElement3D6N", "1 1 1 2 9 4 5 6")[0]).toContain("wedges are badly skewed");
+  });
+
+  it("judges pyramids, and higher-order elements by their corners", () => {
+    expect(report("Element3D5N", "1 1 1 2 7 3 8")).toEqual([]);
+    expect(report("Element3D5N", "1 1 1 3 7 2 8")).toEqual(["1 of 1 pyramids are folded over or inside out."]);
+    expect(report("Element3D10N", "1 1 1 3 2 4 5 5 5 5 5 5")).toContain("1 of 1 tetrahedra are inside out (negative volume).");
+  });
+
+  it("flags a mid-side node dragged far from its edge", () => {
+    // Node 10 is the middle of edge 1-2; node 7 is nowhere near it.
+    const mids = "Begin Nodes\n1 0 0 0\n2 1 0 0\n3 0 1 0\n10 0.5 0 0\n11 0.5 0.5 0\n12 0 0.5 0\n13 0.9 -0.4 0\nEnd Nodes\n";
+    const found = (element: string) => runPreflight({ caseSettings: {}, mdpaText: `${mids}Begin Elements ShellElement3D6N\n1 1 ${element}\nEnd Elements\n` }).findings.map(f => f.message);
+    expect(found("1 2 3 10 11 12")).toEqual([]);
+    expect(found("1 2 3 13 11 12")).toEqual(["1 of 1 higher-order elements have a mid-side node far from the middle of its edge, which distorts them."]);
+  });
+});

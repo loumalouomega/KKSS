@@ -161,9 +161,9 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  
 ### Widen the mesh shape check
 
-The pre-solve check flags inside-out, folded or badly skewed tetrahedra, hexahedra, shells and 2D elements in MDPA meshes, and a structural tetrahedron mesh that is one element thick. It does not judge wedges, pyramids or higher-order elements, read a mesh that is not MDPA, or check a geometry sweep beyond the base study. Effort: **S–M**.
+The pre-solve check flags badly shaped solid, shell and 2D elements in MDPA meshes, judging higher-order elements by their corners and mid-side nodes. It does not read a mesh that is not MDPA, or check a geometry sweep beyond the base study. Effort: **S–M**.
 
-- **First test.** A mesh of wedges with a badly distorted element is flagged.
+- **First test.** An STL or VTK mesh with an inside-out tetrahedron is flagged.
 - **Failure case.** A check that cannot run is reported as **incomplete** with the file named, never as ready.
 - **Assistant parity.** Same previews and `app__study_preflight`; no new tool.
 

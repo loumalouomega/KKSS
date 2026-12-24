@@ -8,7 +8,7 @@
  * `advisory` (suspected unit mix). A check that cannot be evaluated is
  * `incomplete` with its reason and never reads as ready.
  */
-import { cornerShape, tetShape } from "./meshShape";
+import { cornerShape, strayMidNodes, tetShape } from "./meshShape";
 import type { AppTool } from "../chat/appTools";
 import { auditRestraints, type RestraintInput } from "./restraintAudit";
 import { summarizeRegion } from "./regionSummary";
@@ -43,7 +43,7 @@ export interface PreflightReport {
 
 export interface MdpaGeometry {
   nodes: Map<number, [number, number, number]>;
-  elements: { id: number; nodes: number[]; tet?: boolean; shape?: "hex" | "face" }[];
+  elements: { id: number; nodes: number[]; tet?: boolean; shape?: Shape; corners?: number; quadratic?: boolean; edgeNodes?: number }[];
   conditions: { id: number; nodes: number[] }[];
   regions: Map<string, { nodes: Set<number>; elements: Set<number>; conditions: Set<number> }>;
 }
@@ -65,11 +65,32 @@ export const PREFLIGHT_LIMITS = { nodes: 50_000, elements: 50_000 };
 type Json = unknown;
 const record = (v: Json): v is Record<string, Json> => typeof v === "object" && v !== null && !Array.isArray(v);
 
+type Shape = "hex" | "wedge" | "pyramid" | "face";
+
+/**
+ * What the element name says about its shape: the corner count and whether it
+ * has mid-side nodes. Higher-order elements are judged by their corners.
+ */
+function elementShape(name: string): { tet?: boolean; shape?: Shape; corners?: number; quadratic?: boolean; edgeNodes?: number } {
+  const [, space, count] = /([23])D(\d+)N$/.exec(name) ?? [];
+  const n = Number(count);
+  if (!count) return {};
+  if (space === "2" || /Shell|Membrane/.test(name)) {
+    const corners = n === 3 || n === 6 ? 3 : n === 4 || n === 8 || n === 9 ? 4 : 0;
+    return corners ? { shape: "face", corners, ...(n > corners ? { edgeNodes: corners } : {}) } : {};
+  }
+  if (n === 4 || n === 10) return { tet: true, corners: 4, ...(n === 10 ? { quadratic: true, edgeNodes: 6 } : {}) };
+  if (n === 8 || n === 20 || n === 27) return { shape: "hex", corners: 8, ...(n > 8 ? { edgeNodes: 12 } : {}) };
+  if (n === 6 || n === 15) return { shape: "wedge", corners: 6, ...(n === 15 ? { edgeNodes: 9 } : {}) };
+  if (n === 5 || n === 13) return { shape: "pyramid", corners: 5, ...(n === 13 ? { edgeNodes: 8 } : {}) };
+  return {};
+}
+
 /** Reads nodes, element/condition connectivity and SubModelPart membership from MDPA text. */
 export function parseMdpaGeometry(text: string): MdpaGeometry {
   const geometry: MdpaGeometry = { nodes: new Map(), elements: [], conditions: [], regions: new Map() };
   const stack: string[] = [];
-  let block: { tet?: boolean; shape?: "hex" | "face"; keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" } | undefined;
+  let block: (ReturnType<typeof elementShape> & { keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" }) | undefined;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("//", 1)[0].trim();
     if (!line) continue;
@@ -85,10 +106,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
       const kind = keyword === "Nodes" ? "nodes" : keyword === "Elements" ? "elements" : keyword === "Conditions" ? "conditions"
         : keyword === "SubModelPartNodes" ? "smpNodes" : keyword === "SubModelPartElements" ? "smpElements"
           : keyword === "SubModelPartConditions" ? "smpConditions" : "other";
-      const surface = /Shell|Membrane/.test(name ?? "");
-      const tet = kind === "elements" && /3D4N$/.test(name ?? "") && !surface;
-      const shape = kind !== "elements" ? undefined : /3D8N$/.test(name ?? "") ? "hex" : (surface ? /3D[34]N$/ : /2D[34]N$/).test(name ?? "") ? "face" : undefined;
-      block = { keyword, kind, ...(tet ? { tet } : {}), ...(shape ? { shape } : {}) };
+      block = { keyword, kind, ...(kind === "elements" ? elementShape(name ?? "") : {}) };
       continue;
     }
     if (/^End\s+SubModelPart\b/.test(line) && !block) { stack.pop(); continue; }
@@ -103,7 +121,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
         if (parts.length >= 4) geometry.nodes.set(id, [Number(parts[1]), Number(parts[2]), Number(parts[3])]);
         break;
       }
-      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(block.tet ? { tet: true } : {}), ...(block.shape ? { shape: block.shape } : {}) }); break;
+      case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(({ keyword: _, kind: __, ...shape }) => shape)(block) }); break;
       case "conditions": geometry.conditions.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number) }); break;
       case "smpNodes": if (region) for (const p of parts) region.nodes.add(Number(p)); break;
       case "smpElements": if (region) for (const p of parts) region.elements.add(Number(p)); break;
@@ -290,23 +308,31 @@ export function runPreflight(input: PreflightInput): PreflightReport {
 
   // Shape of the tetrahedra.
   const tets = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
-  for (const [kind, name] of [["hex", "hexahedra"], ["face", "shell or 2D elements"]] as const) {
+  for (const [kind, name] of [["hex", "hexahedra"], ["wedge", "wedges"], ["pyramid", "pyramids"], ["face", "shell or 2D elements"]] as const) {
     const elements = geometry?.elements.filter(e => e.shape === kind) ?? [];
     if (!geometry || !elements.length) continue;
     if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
-    const shape = cornerShape(geometry.nodes, elements.map(e => e.nodes), kind);
+    const shape = cornerShape(geometry.nodes, elements.map(e => e.nodes.slice(0, e.corners)), kind);
     const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
     if (shape.folded) say(`${shape.folded} of ${shape.total} ${name} are folded over or inside out.`);
     if (shape.skewed) say(`${shape.skewed} of ${shape.total} ${name} are badly skewed, which spoils the solution around them. Improve or refine the mesh there.`);
   }
 
+  const curved = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.edgeNodes) : [];
+  if (geometry && curved.length) {
+    if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
+    const stray = strayMidNodes(geometry.nodes, curved as Required<(typeof curved)[number]>[]);
+    if (stray) findings.push({ check: "mesh-shape", severity: "advisory", message: `${stray} of ${curved.length} higher-order elements have a mid-side node far from the middle of its edge, which distorts them.`, fix: { kind: "studyStage", stage: "mesh" } });
+  }
+
   if (geometry && tets.length) {
     if (!checked.includes("mesh-shape")) checked.push("mesh-shape");
-    const shape = tetShape(geometry.nodes, tets.map(e => e.nodes));
+    const shape = tetShape(geometry.nodes, tets.map(e => e.nodes.slice(0, 4)));
     const say = (message: string) => findings.push({ check: "mesh-shape", severity: "advisory", message, fix: { kind: "studyStage", stage: "mesh" } });
     if (shape.insideOut) say(`${shape.insideOut} of ${shape.total} tetrahedra are inside out (negative volume).`);
     if (shape.flat) say(`${shape.flat} of ${shape.total} tetrahedra are nearly flat, which spoils the solution around them. Improve or refine the mesh there.`);
-    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural") {
+    // Quadratic tetrahedra bend well even one element thick.
+    if (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural" && !tets.some(e => e.quadratic)) {
       const advice = "Linear tetrahedra like this are much too stiff in bending: use at least two or three elements through the thickness.";
       if (shape.everyNodeOnSurface) say(`The mesh is one element thick everywhere (every node is on the surface). ${advice}`);
       else if (shape.thinShare > THIN_SHARE) say(`The mesh is one element thick over ${Math.round(100 * shape.thinShare)} % of its surface${thinRegion(geometry, shape.thin.map(i => tets[i]!.id))}. ${advice}`);
