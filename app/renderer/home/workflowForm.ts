@@ -11,6 +11,8 @@ export interface WorkflowField {
   checkbox?: boolean;
   /** A name/values table; reads back as JSON [{name, values}]. */
   table?: { rows: { name: string; values: string }[]; suggestions: readonly string[] };
+  /** Text kept up to date below the field while the form is edited. */
+  preview?: (values: Record<string, string>) => string;
 }
 
 /** Rows of name and values, with suggestions for the name; ten at most. */
@@ -112,6 +114,18 @@ export class WorkflowForm {
       input.value = field.value ?? "";
       label.append(caption, input); this.fields.append(label);
     }
+    const previews = fields.filter(field => field.preview).map(field => {
+      const output = document.createElement("output");
+      output.className = "workflow-form-preview workflow-form-wide";
+      output.id = `workflow-preview-${field.name}`;
+      const after = field.table ? this.fields.querySelector(`[data-table="${field.name}"]`)! : this.fields.querySelector(`[name="${field.name}"]`)!.parentElement!;
+      after.after(output);
+      return () => { output.textContent = field.preview!(this.read(fields)); };
+    });
+    const refresh = () => { for (const update of previews) update(); };
+    this.fields.oninput = this.fields.onchange = refresh;
+    this.fields.onclick = event => { if ((event.target as HTMLElement).tagName === "BUTTON") refresh(); };
+    refresh();
     this.submit.textContent = title;
     const actions = document.createElement("div"); actions.className = "workflow-actions"; actions.append(this.submit, this.cancel);
     this.panel.replaceChildren(heading, summary, this.fields, this.error, actions);
@@ -120,24 +134,27 @@ export class WorkflowForm {
       event.preventDefault(); if (this.pending) return;
       this.error.textContent = "";
       if (context !== this.context()) { this.fail(t("The project changed. Cancel and reopen this form.")); return; }
-      const values: Record<string, string> = {};
+      const values = this.read(fields);
       for (const field of fields) {
-        if (field.table) {
-          values[field.name] = JSON.stringify([...this.fields.querySelectorAll(`[data-table="${field.name}"] .sweep-row`)].map(row => {
-            const [name, list] = row.querySelectorAll("input");
-            return { name: name!.value, values: list!.value };
-          }));
-          continue;
-        }
-        const input = this.fields.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${field.name}"]`)!;
-        const value = field.checkbox ? ((input as HTMLInputElement).checked ? "1" : "") : input.value.trim();
-        if (!field.optional && !field.checkbox && !value) { this.fail(t("Enter a value for {0}.", {0: field.label})); input.focus(); return; }
-        values[field.name] = value;
+        if (field.optional || field.checkbox || field.table || values[field.name]) continue;
+        this.fail(t("Enter a value for {0}.", {0: field.label}));
+        this.fields.querySelector<HTMLElement>(`[name="${field.name}"]`)!.focus();
+        return;
       }
       try { accept(values); } catch (error) { this.fail(error instanceof Error ? error.message : String(error)); }
     };
     (this.fields.querySelector<HTMLElement>("input, select, textarea") ?? this.submit).focus();
     this.panel.scrollIntoView({ block: "nearest" });
+  }
+  private read(fields: WorkflowField[]): Record<string, string> {
+    return Object.fromEntries(fields.map(field => {
+      if (field.table) return [field.name, JSON.stringify([...this.fields.querySelectorAll(`[data-table="${field.name}"] .sweep-row`)].map(row => {
+        const [name, list] = row.querySelectorAll("input");
+        return { name: name!.value, values: list!.value };
+      }))];
+      const input = this.fields.querySelector<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(`[name="${field.name}"]`)!;
+      return [field.name, field.checkbox ? ((input as HTMLInputElement).checked ? "1" : "") : input.value.trim()];
+    }));
   }
   setBusy(value: boolean): void {
     this.pending = value; this.fields.disabled = value; this.submit.disabled = value; this.cancel.disabled = value;

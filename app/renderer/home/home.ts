@@ -11,7 +11,7 @@ import { t, translate } from "../../shared/i18n";
  * bundle with no node:path.
  */
 import { TUTORIALS } from "../../main/services/workflows/tutorialSpecs";
-import { settingPaths, steppablePaths, sweepBounds, sweepRows } from "./sweepInput";
+import { settingPaths, steppablePaths, sweepBounds, sweepPreview, sweepRows } from "./sweepInput";
 import { WorkflowForm, type WorkflowField } from "./workflowForm";
 import { setupUnitPanel } from "./unitPanel";
 import { setupShaftPanel } from "./shaftPanel";
@@ -432,7 +432,8 @@ function sweepNames(studyId: string): string[] {
 planSweepButton.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan sweep"), [
-    { name: "parameters", label: t("Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value."), table: { rows: [{ name: "values.problem.timeStep", values: "0.05, 0.1, 0.2" }], suggestions: sweepNames(study.id) } },
+    { name: "parameters", label: t("Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value."), table: { rows: [{ name: "values.problem.timeStep", values: "0.05, 0.1, 0.2" }], suggestions: sweepNames(study.id) },
+      preview: inputs => sweepPreview(inputs.parameters, { mode: sweepMode(inputs), sampling: sweepSampling(inputs), count: Number(inputs.count), seed: Number(inputs.seed) }) },
     { name: "combinations", label: t("Combine the lists as:"), choices: parameterSweepModes(), value: t("All combinations") },
     { name: "count", label: t("Sampled rows (1–50, for Latin Hypercube or Sobol):"), value: "10" },
     { name: "seed", label: t("Seed (integer, for Latin Hypercube or Sobol):"), value: "1" },
@@ -459,7 +460,8 @@ planSweepButton.addEventListener("click", () => {
 document.getElementById("study-plan-geometry-sweep")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   form.open(t("Plan geometry sweep"), [
-    { name: "variables", label: t("CAD document variables to sweep; the model must define them."), table: { rows: [{ name: "L", values: "10, 20, 30" }], suggestions: [] } },
+    { name: "variables", label: t("CAD document variables to sweep; the model must define them."), table: { rows: [{ name: "L", values: "10, 20, 30" }], suggestions: [] },
+      preview: inputs => sweepPreview(inputs.variables, { mode: sweepMode(inputs), count: 0, seed: 1 }) },
     { name: "combinations", label: t("Combine the lists as:"), choices: sweepModes(), value: t("All combinations") },
     holdField(),
   ], inputs => {

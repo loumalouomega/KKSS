@@ -25,6 +25,10 @@ await scenario('home-workflows', async c => {
   const project = () => JSON.parse(fs.readFileSync(projectFile, 'utf8'));
   assert.equal(project().studies.length, 1);
   await home.locator('#study-plan-sweep').click();
+  const planned = home.locator('#workflow-preview-parameters');
+  await home.locator('#workflow-input-parameters-values-0').fill('0.1, 0.2');
+  assert.match(await planned.textContent(), /2 runs:\n1\. values\.problem\.timeStep=0\.1\n2\./);
+  if (process.env.KKSS_SWEEP_SHOT) await home.screenshot({ path: process.env.KKSS_SWEEP_SHOT });
   await home.locator('#workflow-input-parameters-values-0').fill('');
   await form.locator('[type=submit]').click();
   assert.match(await home.locator('#workflow-form-error').textContent(), /1–50/);

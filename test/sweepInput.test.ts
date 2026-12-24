@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { settingPaths, steppablePaths, sweepBounds, sweepRows } from "../app/renderer/home/sweepInput";
+import { settingPaths, steppablePaths, sweepPreview, sweepBounds, sweepRows } from "../app/renderer/home/sweepInput";
 
 const raw = (...rows: [string, string][]) => JSON.stringify(rows.map(([name, values]) => ({ name, values })));
 
@@ -20,4 +20,11 @@ describe("sweep table input", () => {
 
 it("offers only non-zero numbers to step, Young's modulus first", () => {
   expect(steppablePaths({ values: { a: 1, b: 0, c: "x" }, materials: [{ values: { YOUNG_MODULUS: 2 } }] })).toEqual(["materials.0.values.YOUNG_MODULUS", "values.a"]);
+});
+
+it("lists the rows while the table is edited, and says why it cannot", () => {
+  const raw = (values: string) => JSON.stringify([{ name: "a", values }, { name: "b", values: "1, 2" }]);
+  expect(sweepPreview(raw("3, 4"), { mode: "grid", count: 10, seed: 1 }).split("\n")).toEqual(["4 runs:", "1. a=3, b=1", "2. a=3, b=2", "3. a=4, b=1", "4. a=4, b=2"]);
+  expect(sweepPreview(raw("3, 4, 5"), { mode: "paired", count: 10, seed: 1 })).toMatch(/equal length/);
+  expect(sweepPreview(raw(""), { mode: "grid", count: 10, seed: 1 })).toMatch(/name and 1–50 values/);
 });

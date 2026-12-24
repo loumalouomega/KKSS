@@ -291,6 +291,7 @@ body {
 .workflow-form input, .workflow-form select, .workflow-form textarea { width: 100%; box-sizing: border-box; }
 .workflow-form textarea { height: auto; min-height: 100px; padding-top: var(--ui-s-2); resize: vertical; }
 .workflow-form-summary { white-space: pre-wrap; overflow-wrap: anywhere; }
+.workflow-form-preview { display: block; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 120px; overflow-y: auto; color: var(--vscode-descriptionForeground); }
 .workflow-form .workflow-actions { margin-top: var(--ui-s-3); }
 #workflow-form-error { color: var(--vscode-errorForeground); white-space: pre-wrap; overflow-wrap: anywhere; }
 

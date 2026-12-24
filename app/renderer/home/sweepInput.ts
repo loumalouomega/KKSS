@@ -1,4 +1,5 @@
 /** The sweep table's text, turned into what the preview tools take. */
+import { expandSampledSweep, expandSweep, type SweepSampling } from "../../main/services/workflows/sweepExpansion";
 import { t } from "../../shared/i18n";
 
 export interface SweepRow { name: string; values: string }
@@ -21,6 +22,18 @@ export function sweepBounds(raw: string): { path: string; min: number; max: numb
     if (values.length !== 2 || typeof min !== "number" || typeof max !== "number" || min >= max) throw new Error(t("For sampling, give each row two numbers: the lowest and the highest."));
     return { path: name, min, max };
   });
+}
+
+/** The rows the table would plan right now, or why it cannot yet. Uses the planner's own expansion. */
+export function sweepPreview(raw: string, how: { mode: "grid" | "paired"; sampling?: SweepSampling; count: number; seed: number }): string {
+  try {
+    const result = how.sampling
+      ? expandSampledSweep(sweepBounds(raw).map(({ path, min, max }) => ({ name: path, min, max })), how.sampling, how.count, how.seed)
+      : expandSweep(sweepRows(raw, 4) as Parameters<typeof expandSweep>[0], how.mode);
+    return [t("{0} runs:", { 0: result.count }), ...result.rows.map((row, i) => `${i + 1}. ${row.label}`)].join("\n");
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
 }
 
 /** Dotted paths of the single values in a study's case settings, for suggestions. */

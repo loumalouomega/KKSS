@@ -147,7 +147,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-|  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
@@ -180,14 +179,6 @@ Home’s **Run output** panel now plots the residual of a running solve, and say
 - **First test.** Run the [fluid channel](./guide/tutorial-fluid.md), see points arrive while solving, press **Cancel task**, and see the chart stop with a marker and clear on the next run. Add the monitor probes beside it.
 - **Failure case.** A linear solve shows **No live convergence stream** rather than a flat line.
 - **Assistant parity.** Interface only.
-
-### Interactive parametric study matrix (sweeps and design tables)
-
-Sweeps are entered as a table of names and values, single rows can be switched off before queuing, and comparisons name the rows left out. What is left is seeing every row while still editing the table. Effort: **S–M**.
-
-- **First test.** Change a value in the table and see the list of rows update before planning.
-- **Failure case.** The existing refusal above 50 rows counts the rows before any are switched off.
-- **Assistant parity.** Assistant-authored sweeps open in the same reviewable table.
 
 ### Unit-aware derived field calculator in Mesh mode
 
