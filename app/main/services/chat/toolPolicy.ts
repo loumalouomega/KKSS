@@ -854,6 +854,7 @@ export const DRY_RUN_PARAM: Readonly<Record<string, string>> = {
   cad__run_parametric_script: "dryRun",
   cad__run_saved_script: "dryRun",
   cad__import_svg: "dryRun",
+  app__project_pack: "dryRun",
 };
 
 /**

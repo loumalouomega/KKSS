@@ -11,6 +11,8 @@
  * dialogs, sidecar IO and error posts. cadExportText.ts re-exports this
  * module so existing imports keep working.
  */
+import { effectiveOrigins, originRecordPath, serializeOriginRecord } from "../../../cad/src/partOrigins";
+import { modelOrigins } from "../../../cad/src/partOriginsFile";
 import * as path from "node:path";
 import { partitionManifestJson, partitionManifestName, partitionWarnings, PARTITION_LAYOUT_NOTE, rankFileName, type PartitionReport } from "../../../cad/src/mdpaPartition";
 import { meshExportFormat, constraintExportWarning } from "../../../cad/src/meshExportFormats";
@@ -530,6 +532,8 @@ export async function runMeasureExact(
 
 /** Effects of the BOM computation, injected (cadHost wires the real ones). */
 export interface BomDeps extends OcctPanelDeps {
+  /** Adds each row's stated origins: the Part's own and those of the file it sits in. */
+  withOrigins: (rows: BomRow[], parts: Part[]) => Promise<BomRow[]>;
   readParts: () => Promise<Part[]>;
   computeBom: (bytes: Uint8Array, format: string, ops: EditOp[], parts: Part[]) => Promise<{ rows: BomRow[]; warnings: string[] }>;
 }
@@ -540,6 +544,12 @@ export interface BomDeps extends OcctPanelDeps {
  * warnings posted as status and merged into the result. The error post
  * stays with the caller.
  */
+/** The provider's rule: a row states the Part's own origins and those of the file it sits in. */
+export const bomOrigins = (modelPath: string): BomDeps["withOrigins"] => async (rows, parts) => {
+  const ofModel = await modelOrigins(modelPath);
+  return rows.map((row) => ({ ...row, origins: effectiveOrigins(parts.find((p) => p.name === row.name)?.origins, ofModel) }));
+};
+
 export async function runBom(
   deps: BomDeps,
   args: { requestId: string; route: FileRoute | undefined },
@@ -558,7 +568,7 @@ export async function runBom(
   deps.post({
     type: "bomResult",
     requestId: args.requestId,
-    rows: result.rows,
+    rows: await deps.withOrigins(result.rows, parts),
     warnings: [...scadWarnings, ...result.warnings],
   });
 }
@@ -1184,6 +1194,7 @@ export async function runStandardPartsInsert(
     return;
   }
   await deps.writeFile(savePath, downloaded.value.bytes);
+  await deps.writeFile(originRecordPath(savePath), Buffer.from(serializeOriginRecord([{ source: downloaded.value.pageUrl }])));
   deps.post({ type: "standardPartsInsertResult", requestId: args.requestId, path: savePath });
   deps.onOpenRequest(savePath);
 }

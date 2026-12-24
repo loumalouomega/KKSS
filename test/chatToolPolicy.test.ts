@@ -664,6 +664,7 @@ describe("the table itself", () => {
       expect(classifyTool(name)).not.toBe("unknown");
     }
     expect(Object.keys(DRY_RUN_PARAM).sort()).toEqual([
+      "app__project_pack",
       "cad__apply_edit_ops",
       "cad__import_svg",
       "cad__run_parametric_script",

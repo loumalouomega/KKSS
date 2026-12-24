@@ -19,7 +19,8 @@ export async function exportProjectArchive(workflows: WorkflowService | undefine
     if (!workflows) throw new Error(t("Choose a project folder on Home first."));
     const out = await showSaveDialog({ title: t("Export Project Archive…"), defaultPath: "project.kkss.zip", filters: [{ name: "Zip", extensions: ["zip"] }] });
     if (!out) return;
-    const include = await dialog.showMessageBox({ type: "question", buttons: [t("Sources and meshes only"), t("Include run files"), t("Cancel")], defaultId: 0, cancelId: 2, message: t("What should the archive contain?") });
+    const preview = (await workflows.projectPack({ outputPath: out, dryRun: true })) as { rightsSummary: string };
+    const include = await dialog.showMessageBox({ type: "question", buttons: [t("Sources and meshes only"), t("Include run files"), t("Cancel")], defaultId: 0, cancelId: 2, message: t("What should the archive contain?"), detail: preview.rightsSummary });
     if (include.response === 2) return;
     const r = (await workflows.projectPack({ outputPath: out, includeRuns: include.response === 1 })) as PackResult;
     toast(r.missing.length ? "warning" : "info", t("Archive written to {0}: {1} files, {2} missing, {3} external references not packed.", { 0: path.basename(r.archive), 1: r.files, 2: r.missing.length, 3: r.external.length }));

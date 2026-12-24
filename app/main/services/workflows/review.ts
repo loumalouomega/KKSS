@@ -12,6 +12,7 @@ import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts'
 import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';
 import { materialDivergenceFindings } from './simulationIntent';
+import type { RightsRow } from './rights';
 import { deriveModelAssumptions } from './assumptions';
 import { reviewPrediction, type PredictionReview } from './prediction';
 import { compareShaft, type ShaftComparison } from './shaftCheck';
@@ -239,6 +240,8 @@ export interface Review {
   shaft?: ShaftComparison;
   /** Chance of exceeding each limit, from the study's recorded uncertainty study. */
   uncertainty?: string[];
+  /** Author and licence of the study's geometry, parts and materials, as their files state it. */
+  rights?: RightsRow[];
 }
 export function makeReview(projectRevision: number, study: Study, run: Run, meshText?: string, convergenceText?: string, savedQuantities: Quantity[] = [], staleQuantityCount = 0, extras: ReviewEvidenceExtras = {}): Review {
   const evidence = buildEvidence(run, meshText, convergenceText, savedQuantities, staleQuantityCount, extras);
@@ -287,6 +290,7 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
     + (review.shaft ? table('Beam theory', ['Comparison'], [[review.shaft.detail]]) : '')
     + (review.uncertainty ? table('Chance of exceeding a limit', ['Result'], review.uncertainty.map(line => [line])) : '')
     + (review.prediction ? table('Your prediction', ['Written by', 'Reason', 'Status', 'Comparison'], [[`${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}`, review.prediction.reason, review.prediction.status, review.prediction.detail]]) : '')
+    + (review.rights?.length ? table('Authors and licences (as the files state them)', ['Kind', 'Name', 'Source', 'Author', 'Licence'], review.rights.map(r => [r.kind, r.name, r.source, r.author, r.conflict ? `${r.licence} (sources disagree)` : r.licence])) : '')
     + table('Provenance', ['Property', 'Recorded value'], [['Run', review.run.id], ['Source revision', review.sourceRevision], ['Mesh revision', review.meshRevision], ['Settings', review.settings], ['Threads requested', review.resources?.requestedThreads], ['Threads effective', review.resources?.effectiveThreads], ['Peak memory (solver process tree)', review.resources?.peakRssBytes === undefined ? 'unavailable: not measured for this run (remote, container, scheduler or an unsampled local run)' : formatRssBytes(review.resources.peakRssBytes)], ['Refinement', review.refinement], ...(review.restartedFrom ? [['Continues run', `${review.restartedFrom.runId} (restart label ${review.restartedFrom.label})`]] : []), ...(review.adaptedFrom ? [['Adapted from run', `${review.adaptedFrom.runId} (${review.adaptedFrom.mode} on ${review.adaptedFrom.variable}, size [${review.adaptedFrom.hMin}, ${review.adaptedFrom.hMax}]${review.adaptedFrom.elementCounts ? `, ${review.adaptedFrom.elementCounts.before} → ${review.adaptedFrom.elementCounts.after} elements` : ''})`]] : [])])
     + table('Mesh statistics and quality', ['Property', 'Value'], [['Nodes', review.evidence.mesh.nodes], ['Elements', review.evidence.mesh.elements], ['Conditions', review.evidence.mesh.conditions], ['Quality', review.evidence.mesh.quality]])
     + table('Preparation', ['Role', 'Path', 'Revision', 'State'], review.evidence.preparation?.files.map(f => [f.role, f.reference.path, f.reference.revision, f.state]) ?? [])

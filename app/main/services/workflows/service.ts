@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { writeFileAtomic } from '../atomicWrite';
 import { buildChecklist, type ChecklistStep } from './checklist';
 import { nextIterate, type SeekSpec, type Iterate } from './goalSeek';
+import { collectRights, rightsReport } from './rights';
 import { buildArchive, collectProjectReferences, packagedProject, planUnpack, readZip, unresolvedExternal, safeRelative, referencesForRole } from './projectArchive';
 import type { AppTool } from '../chat/appTools';
 import { checkEnvironment, checkRemoteEnvironment, resolveThreads, type EnvironmentReport } from './environment';
@@ -1190,7 +1191,7 @@ export class WorkflowService {
       monitor,
       meshCounts, meshStatisticsUnavailableReason,
       meshQuality, meshQualityUnavailableReason, preparation,
-    });
+    }); review.rights = await collectRights(store.root, [study]);
     if (!resultArtifacts.length) review.evidence.findings.push({ severity: 'unavailable', message: 'No result artifact is attached to this run.' });
     if (staleResults) review.evidence.findings.push({ severity: 'unavailable', message: `${staleResults} result artifact(s) are missing or differ from their recorded content revision.` });
     const ownSolve = project.queue.tasks.find(t => t.runId === run.id && t.kind === 'solve');
@@ -3324,8 +3325,7 @@ export class WorkflowService {
     return this.deps.materialLibraryPaths?.() ?? [...DEFAULT_MATERIAL_LIBRARY_PATHS];
   }
 
-  /** `app__materials_list`: built-in presets plus the project library under
-   *  the explicit project root, each row with its source (materialsList.ts). */
+  /** `app__materials_list`: built-ins plus the project library, each row with its source. */
   materialsList(): unknown {
     return listMaterials(this.deps.root(), this.materialLibraryPaths());
   }
@@ -3367,10 +3367,11 @@ export class WorkflowService {
       };
       await walk(run.directory);
     }
-    const copy = packagedProject(project, includeRuns);
-    files.push({ path: '.kkss/project.json', data: new TextEncoder().encode(JSON.stringify(copy, null, 2) + '\n') });
+    const report = { archive: out, includesRuns: includeRuns, external, missing, ...(await rightsReport(store.root, project.studies)) };
+    if (args.dryRun === true) return { written: false, files: files.length, bytes: total, ...report };
+    const copy = packagedProject(project, includeRuns); files.push({ path: '.kkss/project.json', data: new TextEncoder().encode(JSON.stringify(copy, null, 2) + '\n') });
     await writeFileAtomic(out, buildArchive(project, files, external, includeRuns, new Date().toISOString()));
-    return { archive: out, files: files.length, bytes: total, includesRuns: includeRuns, external, missing };
+    return { files: files.length, bytes: total, ...report };
   }
 
   /** The one relink code path: `app__study_relink_source` and the archive-import prompt both call it. */
@@ -4763,7 +4764,7 @@ export class WorkflowService {
             responseSurfaces: filtered.map(t => computeResponseSurface(t, axes)),
           };
         }),
-      tool('project_pack', 'Pack the project (.kkss/project.json plus every project-contained source, mesh, case input and, with includeRuns, run files) into one archive with SHA-256 hashes. External references are listed, never packed.', { outputPath: str, includeRuns: { type: 'boolean' } }, ['outputPath'], args => this.projectPack(args)),
+      tool('project_pack', 'Pack the project (.kkss/project.json plus every project-contained source, mesh, case input and, with includeRuns, run files) into one archive with SHA-256 hashes. External references are listed, never packed. The result lists the author and licence of each geometry file, part and material as their files state them; dryRun returns that list without writing.', { outputPath: str, includeRuns: { type: 'boolean' }, dryRun: { type: 'boolean' } }, ['outputPath'], args => this.projectPack(args)),
       tool('project_unpack', 'Unpack a project archive into an empty destination folder after verifying every hash. Damaged or missing members are reported; nothing existing is overwritten and external references missing on this machine are returned as unresolvedExternal (studyId, role, path); a missing study source is repointed with app__study_relink_source once the unpacked folder is the selected project.', { archivePath: str, destination: str }, ['archivePath', 'destination'], args => this.projectUnpack(args)),
       tool('goal_seek_next', 'Read-only, stateless goal-seek step. Give the target, relTolerance, lower/upper bounds, maxStep, initialStep, maxSolves and the iterates solved so far ({x, y, state, converged}; take y from app__variants_compare parameterTables, null if missing, and converged from the row). Returns reached, next (the value to run next as a one-value app__queue_parameter_sweep_preview), stopped (an iterate failed, was uncertain, had no value, or did not converge) or notReached. It never solves anything and never interpolates an answer.',
         { target: { type: 'number' }, relTolerance: { type: 'number' }, lower: { type: 'number' }, upper: { type: 'number' }, maxStep: { type: 'number' }, initialStep: { type: 'number' }, maxSolves: { type: 'integer' }, start: { type: 'number' },

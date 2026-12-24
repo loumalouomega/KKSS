@@ -31,6 +31,8 @@ export const CAD_SIDECAR = {
    * the other six, so it syncs with its document like any other sidecar.
    */
   scadOverrides: ".scad-params.json",
+  /** Where a downloaded file came from (cad `partOrigins.ts`), written beside it. */
+  origin: ".origin.json",
 } as const;
 
 export const CAD_SIDECAR_SUFFIXES: readonly string[] = Object.values(CAD_SIDECAR);
