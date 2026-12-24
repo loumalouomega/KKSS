@@ -68,6 +68,8 @@ import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryRefer
 import { appliedForce, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
+import { placeSensors } from './sensorPlacement';
+import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
 import { compareTurned, turnMdpa, turnSettings } from './turnedCopy';
@@ -3738,6 +3740,62 @@ export class WorkflowService {
     return { studyId: updated.id, prediction: updated.prediction ?? null };
   }
 
+  /** Sensor nodes from the last result file of each chosen run (sensorPlacement.ts). Reads only. */
+  private async sensorPlacement(args: Record<string, unknown>): Promise<unknown> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const wanted = Array.isArray(args.runs) ? args.runs.filter(object) as { studyId?: unknown; runId?: unknown }[] : [];
+    if (wanted.length < 2 || wanted.length > 60) throw new Error('Choose 2 to 60 runs.');
+    const field = text(args, 'field'), component = typeof args.component === 'string' ? args.component.toLowerCase() : 'magnitude';
+    const values: number[][] = [], used: { studyId: string; runId: string; study: string; file: string }[] = [];
+    let coords: Float32Array | undefined;
+    let meshFile: string | undefined;
+    for (const w of wanted) {
+      const study = this.study(project, String(w.studyId)), run = study.runs.find(r => r.id === w.runId);
+      if (!run || run.state !== 'succeeded') throw new Error('Choose succeeded runs only.');
+      const last = run.artifacts.filter(a => a.role === 'result' && a.ownerId === run.id && a.reference.path.toLowerCase().endsWith('.vtk'))
+        .sort((a, b) => a.reference.path.localeCompare(b.reference.path, undefined, { numeric: true })).at(-1);
+      if (!last) throw new Error(`Run of ${study.name} has no VTK result file.`);
+      const file = resolveReference(store.root, last.reference);
+      if (await fileRevision(file) !== last.reference.revision) throw new Error(`Refused: ${path.basename(file)} has changed since the run.`);
+      const model = await parseVtkFile(file);
+      if (coords && (model.coords.length !== coords.length || model.coords.some((v, i) => Math.abs(v - coords![i]!) > 1e-6 * (1 + Math.abs(v))))) throw new Error('The runs are on different meshes.');
+      coords ??= model.coords;
+      meshFile ??= study.mesh && resolveReference(store.root, study.mesh);
+      const data = model.fields.find(f => f.variable === field && f.kind === 'Nodal');
+      if (!data) throw new Error(`Run of ${study.name} has no nodal ${field}.`);
+      const axis = ['x', 'y', 'z'].indexOf(component);
+      if (data.components > 1 && axis < 0 && component !== 'magnitude') throw new Error('component must be x, y, z or magnitude.');
+      const column = new Array<number>(model.nodeCount).fill(Number.NaN);
+      const at = new Map(Array.from(model.nodeIds, (id, i) => [id, i]));
+      data.ids.forEach((id, row) => {
+        const v = data.values.subarray(row * data.components, (row + 1) * data.components);
+        column[at.get(id)!] = data.components === 1 ? v[0]! : axis >= 0 ? v[axis]! : Math.hypot(...v);
+      });
+      values.push(column);
+      used.push({ studyId: study.id, runId: run.id, study: study.name, file: last.reference.path });
+    }
+    const excludedRegions = Array.isArray(args.excludeRegions) ? args.excludeRegions.map(String) : [];
+    const blocked = new Set<string>();
+    const key = (x: number, y: number, z: number) => [x, y, z].map(v => Math.fround(v).toPrecision(5)).join(' ');
+    if (excludedRegions.length) {
+      if (!meshFile || !meshFile.toLowerCase().endsWith('.mdpa')) throw new Error('Excluding regions needs an MDPA mesh.');
+      const geometry = parseMdpaGeometry(await fs.readFile(meshFile, 'utf8'));
+      for (const name of excludedRegions) {
+        const region = geometry.regions.get(name);
+        if (!region) throw new Error(`No region "${name}" in the mesh.`);
+        for (const id of region.nodes) { const p = geometry.nodes.get(id); if (p) blocked.add(key(p[0]!, p[1]!, p[2]!)); }
+      }
+    }
+    const xyz = (n: number) => [coords![3 * n]!, coords![3 * n + 1]!, coords![3 * n + 2]!] as const;
+    const sensors = placeSensors(values, Number(args.count), n => !blocked.has(key(...xyz(n))));
+    return {
+      field, component, runs: used, excludedRegions,
+      sensors: sensors.map(s => ({ nodeIndex: s.index + 1, position: xyz(s.index), remainingError: s.remaining })),
+      note: 'remainingError is the largest part of any node still unexplained, relative to the largest value. It covers only the conditions in these runs.',
+    };
+  }
+
   private async setShaft(args: Record<string, unknown>): Promise<unknown> {
     const shaft = args.shaft === null ? undefined : args.shaft as ShaftInput;
     if (shaft !== undefined) checkShaft(shaft);
@@ -4586,6 +4644,7 @@ export class WorkflowService {
         const regions = study.mesh ? (await this.meshRegions(resolveReference(store.root, study.mesh))).regions : [];
         return { studyId: study.id, steps: tutorialProgress(text(args, 'tutorial'), study, regions, (await readiness(store.root, study)).geometry === 'ready') };
       }),
+      tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
       tool('study_shaft_set', 'Record the stepped shaft this study models (the app__shaft_check input), so every run review shows beam theory beside the solved von Mises maximum. shaft: null removes it. It solves and judges nothing.', { studyId: str, shaft: { type: ['object', 'null'] } }, ['studyId', 'shaft'], args => this.setShaft(args)),
       tool('study_next_step', 'Read-only: the geometry → mesh → (CAD intent) → case → run → review checklist of a study with each step done / todo / redo / blocked and the single next action (with the tool that performs it, where one exists). When the study mesh carries CAD simulation intent (Part materials/roles from the handoff manifest), an intent step reports how many suggestions are still unapplied and names any Part whose intent drifted. Derived from the recorded revisions; it computes and runs nothing.', { studyId: str }, ['studyId'], async args => {
         const store = this.store(), project = await store.read();

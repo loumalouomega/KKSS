@@ -332,6 +332,23 @@ describe('continue a stopped run from its restart files', () => {
     await expect(invoke('run_turned_check', { studyId: copy.id, runId: 'none' })).rejects.toThrow(/succeeded run/);
   });
 
+  it('places sensors from two saved results and refuses a changed one', async () => {
+    const root = await temp();
+    const { invoke, study, service } = await continueProject(root, { labels: [] });
+    const vtk = (a: number, b: number) => ['# vtk DataFile Version 3.0', 'r', 'ASCII', 'DATASET UNSTRUCTURED_GRID', 'POINTS 3 float', '0 0 0 1 0 0 2 0 0', 'CELLS 1 4', '3 0 1 2', 'CELL_TYPES 1', '5', 'POINT_DATA 3', 'SCALARS T float 1', 'LOOKUP_TABLE default', `${a} ${b} ${a + b}`, ''].join('\n');
+    const runs: { studyId: string; runId: string }[] = [];
+    for (const [i, content] of [vtk(1, 0), vtk(0, 1)].entries()) {
+      await fs.writeFile(path.join(root, `r${i}.vtk`), content);
+      await service.store().update(p => { p.studies.find(x => x.id === study.id)!.runs.push({ id: `sensor-${i}`, studyId: study.id, sourceRevision: 's', meshRevision: 'm', settings: {}, directory: `.kkss/runs/sensor-${i}`, state: 'succeeded', artifacts: [{ role: 'result', ownerId: `sensor-${i}`, reference: { kind: 'project', path: `r${i}.vtk`, revision: createHash('sha256').update(content).digest('hex') } }] }); });
+      runs.push({ studyId: study.id, runId: `sensor-${i}` });
+    }
+    const found = await invoke('sensor_placement', { runs, field: 'T', count: 2 }) as { sensors: { nodeIndex: number; remainingError: number }[] };
+    expect(found.sensors).toHaveLength(2);
+    expect(found.sensors[1]!.remainingError).toBeLessThan(1e-6);
+    await fs.writeFile(path.join(root, 'r0.vtk'), vtk(2, 2));
+    await expect(invoke('sensor_placement', { runs, field: 'T', count: 1 })).rejects.toThrow(/has changed/);
+  });
+
   it('previews a derived retry as a new study with a visible old → new diff and leaves the original untouched', async () => {
     const root = await temp();
     const { invoke, study, runId, service } = await continueProject(root, { labels: [], runState: 'failed' });

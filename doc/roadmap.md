@@ -161,7 +161,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
-| **Learn from measurements** | [Where to put sensors](#where-to-put-sensors) | M | — |
+| **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
 |  | [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) | M | Where to put sensors |
 |  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
@@ -381,17 +381,17 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with sensor placement and scoring the assistant’s models: they need no upstream work.
 
-### Where to put sensors
+### Show suggested sensors on the model
 
-Suggest the few measurement points that say the most about a structure or a flow, from runs that already exist. Test engineers choose these by experience today. SALOME’s ADAO picks them one at a time, each where the fields it has seen are still worst described (`MeasurementsOptimalPositioningTask`), and lets the user rule out places a sensor cannot go. Effort: **M**.
+`app__sensor_placement` returns node positions and the error left after each sensor, from the VTK results of earlier runs on one mesh. It has no Home control, does not mark the points in the viewer and has only been tested on made-up results. Effort: **S–M**.
 
-- **First test.** Take a finished sweep of a plate whose results combine two known shapes. Two sensors are enough, and the reported remaining error is zero to rounding.
-- **Failure case.** Too few runs, or runs on different meshes, are refused with the reason. The answer covers only the conditions in those runs, and the report lists them.
-- **Assistant parity.** A read-only tool takes the runs, the field, the number of sensors and the excluded regions, and returns node IDs, positions and the error after each sensor.
+- **First test.** Take a finished sweep of a plate whose results combine two known shapes, see two suggested points marked on it and a remaining error of zero to rounding.
+- **Failure case.** Too few runs, or runs on different meshes, are refused with the reason.
+- **Assistant parity.** The read-only tool exists.
 
 ### Rebuild a full field from a few sensors
 
-Estimate the whole temperature or displacement field from the readings of a few sensors, using earlier runs as the pattern. This follows ADAO’s `InterpolationByReducedModelTask`. The ROM case types already build a similar basis from sampled runs, so reuse it where one exists. Effort: **M**, after [Where to put sensors](#where-to-put-sensors).
+Estimate the whole temperature or displacement field from the readings of a few sensors, using earlier runs as the pattern. This follows ADAO’s `InterpolationByReducedModelTask`. The ROM case types already build a similar basis from sampled runs, so reuse it where one exists. Effort: **M**, after `app__sensor_placement`, which now exists.
 
 - **First test.** Leave one run out of a sweep, read its values at the chosen sensors only, rebuild the field and compare it with the real one.
 - **Failure case.** A reading outside the range of the earlier runs is flagged, and the field is labelled an estimate wherever it is shown. Fewer sensors than patterns is refused.
@@ -571,7 +571,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **[Where to put sensors](#where-to-put-sensors) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
+- **[Show suggested sensors on the model](#show-suggested-sensors-on-the-model) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
 - **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.

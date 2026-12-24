@@ -262,6 +262,10 @@ If a reply starts saying the same text over and over, KKSS cuts it off and asks 
 
 **Check and share ▸ Package for a colleague** (or `app__run_verification_bundle`) makes one zip with each run’s report, the exact geometry, mesh and result files, and a SHA-256 for each. It refuses, naming the file, if any has changed since the run. Local paths are replaced in the reports. The checksums show the files belong together, not that the result is right.
 
+## Where to put sensors
+
+Ask the assistant. `app__sensor_placement` takes a few succeeded runs on one mesh, a nodal field and a number of sensors, and returns the points that tell the runs apart best, with the error left after each one. You can exclude mesh regions where a sensor cannot go. The answer covers only the conditions in those runs.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.
