@@ -141,7 +141,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
-|  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | M | Real measurements or a second model |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
@@ -252,14 +251,6 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
-
-### Correct a transient run with measurements
-
-**Correct with measurements** does this for transient heat: a group of runs is moved towards sensor readings at each measurement time. It does not correct displacements, loads or material values, always rebuilds the whole field from 4 to 40 members without localisation, and has only been tried on readings produced by the same model. Effort: **M**, with real measurements or a second model.
-
-- **First test.** Take readings from a model with a different heat transfer coefficient and check that the report says the model is biased.
-- **Failure case.** A corrected field that breaks a physical limit stops the run.
-- **Assistant parity.** `app__study_assimilate` exists.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 

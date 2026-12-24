@@ -652,7 +652,9 @@ document.getElementById("study-assimilate")!.addEventListener("click", () => {
     { name: "spread", label: t("How far off the guess may be:"), value: "" },
     { name: "noise", label: t("Measurement noise (standard deviation):"), value: "" },
     { name: "members", label: t("Ensemble members:"), value: "10" },
-  ], values => workflowCall("study_assimilate", { studyId: study.id, readings: values.readings, initial: Number(values.initial), spread: Number(values.spread), noise: Number(values.noise), members: Number(values.members) }),
+    { name: "min", label: t("Lowest possible temperature (optional):"), value: "", optional: true },
+    { name: "max", label: t("Highest possible temperature (optional):"), value: "", optional: true },
+  ], values => workflowCall("study_assimilate", { studyId: study.id, readings: values.readings, initial: Number(values.initial), spread: Number(values.spread), noise: Number(values.noise), members: Number(values.members), ...(values.min?.trim() ? { min: Number(values.min) } : {}), ...(values.max?.trim() ? { max: Number(values.max) } : {}) }),
     t("For transient heat studies. Runs the solver members × (measurement times + 1) times. The result is an estimate, not a simulation result."));
 });
 /** "a=1 MPa, b=m" as a record. */

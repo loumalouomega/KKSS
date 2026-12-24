@@ -1940,5 +1940,7 @@
   "Constants (yield=250 MPa, …):": "Constants (yield=250 MPa, …):",
   "Save on the study as (optional):": "Save on the study as (optional):",
   "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.": "Vector components are NAME_x, NAME_y, NAME_z. A field without a stated unit is evaluated but reported as unchecked.",
-  "Viewer sections and ribbons apply to documents opened from now on.": "Viewer sections and ribbons apply to documents opened from now on."
+  "Viewer sections and ribbons apply to documents opened from now on.": "Viewer sections and ribbons apply to documents opened from now on.",
+  "Lowest possible temperature (optional):": "Lowest possible temperature (optional):",
+  "Highest possible temperature (optional):": "Highest possible temperature (optional):"
 }
