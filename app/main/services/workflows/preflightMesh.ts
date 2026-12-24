@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { fileRevision, fingerprint, resolveReference } from './project';
 import { parseMdpaGeometry, runPreflight, type PreflightReport } from './preflight';
 import { summarizeRegion } from './regionSummary';
-import { plantMistakes } from './plantedMistakes';
+import { missedCopies, plantMistakes } from './plantedMistakes';
 import { analysisPool } from './analysisPool';
 import type { Study } from './contracts';
 
@@ -38,6 +38,11 @@ export async function studyPlantedMistakes(root: string, study: Study): Promise<
   return { studyId: study.id, name: study.name, ...plantMistakes({ caseSettings: study.caseSettings, ...mesh }) };
 }
 
+/** The study's case settings with each mistake the pre-solve check misses. */
+export async function studyMissedCopies(root: string, study: Study): Promise<ReturnType<typeof missedCopies>> {
+  const mesh = await readPreflightMesh(study.mesh ? resolveReference(root, study.mesh) : undefined);
+  return missedCopies({ caseSettings: study.caseSettings, ...mesh });
+}
 export async function studyRegionSummary(root: string, study: Study, region: string): Promise<unknown> {
   const mesh = await readPreflightMesh(study.mesh ? resolveReference(root, study.mesh) : undefined);
   if (mesh.mdpaText === undefined) throw new Error(mesh.meshUnavailableReason);

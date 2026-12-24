@@ -231,7 +231,11 @@ export function runPreflight(input: PreflightInput): PreflightReport {
 
   // Floating body (static structural cases with a displacement support).
   const supports = assignments.filter(a => a.conditionId === "displacement");
-  const isStructural = supports.length > 0 || assignments.some(a => a.conditionId === "surfacePressure");
+  // A structural case with no support at all is the most floating of all, so the problem type decides.
+  const otherSupport = supports.length === 0 && assignments.some(a => /spring|rotation|link/i.test(String(a.conditionId)));
+  const isStructural = supports.length > 0 || assignments.some(a => a.conditionId === "surfacePressure")
+    || (record(input.caseSettings) && input.caseSettings.problemtypeId === "structural" && !otherSupport);
+  if (otherSupport) incomplete.push({ check: "floating-body", reason: "The case is held only by springs, rotations or links, which the rigid-mode check does not read." });
   const analysis = String(problem.solverType ?? problem.analysisType ?? "static").toLowerCase();
   const staticSolve = isStructural && !/eigen|modal|dynamic/.test(analysis);
   if (staticSolve && geometry) {

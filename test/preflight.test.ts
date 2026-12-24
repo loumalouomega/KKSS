@@ -3,7 +3,7 @@ import * as fs from "node:fs";
 import * as path from "node:path";
 import { parseMdpaGeometry, preflightLines, runPreflight } from "../app/main/services/workflows/preflight";
 import { summarizeRegion } from "../app/main/services/workflows/regionSummary";
-import { plantMistakes } from "../app/main/services/workflows/plantedMistakes";
+import { missedCopies, noticedByReview, plantMistakes } from "../app/main/services/workflows/plantedMistakes";
 
 const dir = path.join(__dirname, "../doc/public/examples/tutorials/structural");
 const mdpa = fs.readFileSync(path.join(dir, "mesh.mdpa"), "utf8");
@@ -81,6 +81,29 @@ describe("study preflight", () => {
     const report = runPreflight({ caseSettings: settings(), meshUnavailableReason: "mesh.mdpa could not be read" });
     expect(report.status).toBe("incomplete");
     expect(report.incomplete[0].reason).toContain("mesh.mdpa");
+  });
+});
+
+describe("scoring the run review", () => {
+  it("solves only what the pre-solve check lets through, and counts only new warnings and worse verdicts", () => {
+    const ids = missedCopies({ caseSettings: settings(), mdpaText: mdpa }).map(m => m.id);
+    expect(ids).toContain("young-half-again");
+    expect(ids).not.toContain("no-support");
+    const review = (status: string, ...findings: [string, string][]) => ({ verdicts: [{ label: "tip", status, detail: "d" }], evidence: { findings: findings.map(([severity, message]) => ({ severity, message })) } });
+    expect(noticedByReview(review("pass", ["warning", "old"]), review("fail", ["warning", "old"], ["unavailable", "x"], ["warning", "new"]))).toEqual(['Limit "tip" now reads fail: d', "new"]);
+    expect(noticedByReview(review("fail"), review("fail"))).toEqual([]);
+  });
+});
+
+describe("a structural case with no support", () => {
+  it("is blocked, not ready, when the load is not a pressure", () => {
+    const base = settings();
+    const loads = [{ conditionId: "surfaceLoad", smpPath: "Load", values: { modulus: 1, direction: [0, -1, 0] } }];
+    const run = (assignments: unknown[]) => runPreflight({ caseSettings: { ...base, assignments: [...base.assignments.filter((a: { conditionId: string }) => a.conditionId === "parts"), ...assignments] }, mdpaText: mdpa });
+    expect(run(loads).findings.filter(f => f.check === "floating-body")).toEqual([expect.objectContaining({ severity: "blocking", message: expect.stringContaining("Floating body") })]);
+    const sprung = run([...loads, { conditionId: "spring", smpPath: "Load", values: {} }]);
+    expect(sprung.findings.filter(f => f.check === "floating-body")).toEqual([]);
+    expect(sprung.status).not.toBe("ready");
   });
 });
 

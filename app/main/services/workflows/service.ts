@@ -82,7 +82,8 @@ import { TUTORIALS } from './tutorialSpecs';
 import { parseMdpaGeometry } from './preflight';
 import { readPreflightMesh } from './preflightMesh';
 import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
-import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
+import { studyMissedCopies, studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
+import { noticedByReview } from './plantedMistakes';
 import { preflightLines } from './preflight';
 import { recordUncertainty } from './studyUncertainty';
 import { judgeProbeGroup, probeRows } from './longStudyProbe';
@@ -1889,6 +1890,58 @@ export class WorkflowService {
     if (!meshIsTurned || !source) throw new Error('This run is not the turned twin of a succeeded run of its original.');
     const quantities = async (s: string, r: string) => (await this.buildRunReview(s, r)).review.evidence.quantities ?? [];
     return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareCopy(await quantities(parent.id, source.id), await quantities(studyId, runId), transform!) };
+  }
+  /** One solve per planted mistake that the pre-solve check misses, on fresh copies. */
+  private async previewPlanted(studyId: string): Promise<Record<string, unknown>> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('Create a study before planning a run.');
+    const source = this.study(project, studyId);
+    const missed = await studyMissedCopies(store.root, source);
+    if (!missed.length) return { studyId, runCount: 0, note: 'The pre-solve check notices every planted mistake, so there is nothing to solve.' };
+    const studies: Study[] = [], tasks: Task[] = [], variants: { studyId: string; runId: string }[] = [];
+    for (const mistake of missed) {
+      const copy = duplicateStudy(source, `${source.name} planted: ${mistake.id}`, true, mistake.settings as Record<string, any>);
+      if (source.limits) copy.limits = structuredClone(source.limits);
+      const built = await this.buildQueueTasks(store, copy, true, copy.caseSettings);
+      tasks.push(...built.tasks);
+      variants.push({ studyId: copy.id, runId: built.runId });
+      studies.push(copy);
+    }
+    const previewId = randomUUID();
+    const summary = ['Copies of the study, each with one mistake the pre-solve check does not notice; the original is unchanged.',
+      ...missed.map(m => `· ${m.description}`), `${missed.length} solves. Then score them against the original run.`];
+    this.previews.set(previewId, { projectRevision: project.revision, studyRevision: studyInputFingerprint(source), studyId: source.id, tasks, summary, studies });
+    while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
+    return { previewId, studyId: source.id, tasks, summary, variants, runCount: missed.length, reuseMesh: true };
+  }
+  /** Did the run review of each broken copy say something the original's did not? */
+  private async scorePlanted(studyId: string): Promise<unknown> {
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project studies.');
+    const source = this.study(project, studyId);
+    const missed = await studyMissedCopies(store.root, source);
+    const original = [...source.runs].reverse().find(r => r.state === 'succeeded' && fingerprint(r.settings) === fingerprint(source.caseSettings));
+    if (!original) throw new Error('Solve the study as it is first, and save the quantities its limits use.');
+    const saved = original.evidence?.quantities ?? [];
+    const mistakes = [];
+    for (const mistake of missed) {
+      const copy = [...project.studies].reverse().find(s => s.parentId === source.id && fingerprint(s.caseSettings) === fingerprint(mistake.settings));
+      const run = copy?.runs.at(-1);
+      const row = { id: mistake.id, description: mistake.description };
+      if (!copy || !run || run.state !== 'succeeded') {
+        mistakes.push({ ...row, outcome: run && (run.state === 'failed' || run.state === 'cancelled') ? 'solve-failed' : 'not-run', noticed: [] });
+        continue;
+      }
+      const have = new Set((run.evidence?.quantities ?? []).map(q => fingerprint([q.field, q.component, q.region, q.reduction, q.time])));
+      for (const q of saved.filter(q => !have.has(fingerprint([q.field, q.component, q.region, q.reduction, q.time])))) {
+        try { await this.evaluateRunQuantity({ studyId: copy.id, runId: run.id, field: q.field, kind: q.kind, component: q.component, region: q.region, reduction: q.reduction, unit: q.unit, time: q.time }); }
+        catch { /* A quantity that cannot be evaluated leaves its limit not assessed. */ }
+      }
+      const noticed = noticedByReview((await this.buildRunReview(source.id, original.id)).review, (await this.buildRunReview(copy.id, run.id)).review);
+      mistakes.push({ ...row, outcome: noticed.length ? 'noticed' : 'missed', noticed });
+    }
+    return { studyId, originalRunId: original.id, mistakes, limits: source.limits?.length ?? 0,
+      note: source.limits?.length ? 'Noticed means a limit read worse or the review raised a new warning. It does not mean the review would have told you the cause.' : 'The study has no limits, so the review has little to notice a wrong value with. Add limits and score again.' };
   }
   /** Compares a doubled-loads run with the parent run it was doubled from. */
   private async checkDoubledLoads(studyId: string, runId: string): Promise<unknown> {
@@ -4369,6 +4422,8 @@ export class WorkflowService {
         return diagnoseRun(run, listRestartLabels(path.resolve(store.root, run.directory, 'solve')));
       }),
       tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.advised(text(args, 'studyId'), this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined))),
+      tool('queue_planted_mistakes_preview', 'Preview one solve for each planted mistake that the pre-solve check misses, on NEW copies of the study. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.previewPlanted(text(args, 'studyId'))),
+      tool('run_planted_mistakes_score', 'After the planted copies are solved: evaluate the original run\'s saved quantities on each and report whether the run review notices the mistake (a limit reads worse, or a new warning). A failed solve is reported as failed, never as noticed. It saves those quantities on the copies.', { studyId: str }, ['studyId'], args => this.scorePlanted(text(args, 'studyId'))),
       tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
       tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z (or, with transform "mirror", mirrored in the x = 0 plane, or with "millimetres", restated in mm, N, t, s and MPa; static only), with loads, supports and material values changed to match. Refused with the reason for anything it does not know how to change. It solves nothing.', { studyId: str, transform: { enum: ['turn', 'mirror', 'millimetres'] } }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'), args.transform === 'mirror' || args.transform === 'millimetres' ? args.transform : 'turn')),
       tool('run_turned_check', 'Read-only: compare the saved quantities of a turned copy\'s run with its original run (turned: x and y traded; in millimetres: displacements × 1000, stresses ÷ 1e6, reactions equal). Never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkTurned(text(args, 'studyId'), text(args, 'runId'))),

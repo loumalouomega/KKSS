@@ -137,7 +137,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the mesh shape check](#widen-the-mesh-shape-check) | S–M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes) | M | — |
 |  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
 |  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
@@ -223,14 +222,6 @@ Choose a field, component, time and units once for two runs, displaying both leg
 ### Ideas for trusting a result {#trust-proposals}
 
 The six proposals below are KKSS’s own. They come from [reading the three code bases](#own-ideas-review) with the roadmap’s main question in mind, not from another program.
-
-### Score the run review against planted mistakes
-
-`app__study_check_the_checks` plants mistakes in a copy of a case and scores the pre-solve check. The review of a solved run is not scored. Effort: **M**, one solve for each mistake.
-
-- **First test.** On the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever), make Young’s modulus 1.5 times too large, which the pre-solve check misses, and report whether the review’s limits or verdicts notice.
-- **Failure case.** The user’s study is never edited. A solve that fails is reported as failed, not as a caught mistake.
-- **Assistant parity.** Extend the same read-only report; the extra solves follow the usual queue approval.
 
 ### Shrink a failing case
 

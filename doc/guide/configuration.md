@@ -488,14 +488,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 193 | 143 | 50 | 0 |
+| `app` | 195 | 144 | 51 | 0 |
 | `cad` | 142 | 61 | 81 | 77 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 79 | 29 | 50 | 38 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (193)</summary>
+<details><summary><code>app</code> (195)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -537,6 +537,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__queue_parameter_sweep_preview` | read | — |
 | `app__queue_pause` | write | — |
 | `app__queue_plan_preview` | read | — |
+| `app__queue_planted_mistakes_preview` | read | — |
 | `app__queue_probe_preview` | read | — |
 | `app__queue_reorder` | write | — |
 | `app__queue_resume` | write | — |
@@ -595,6 +596,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__run_partitioned_coupling` | read | — |
 | `app__run_patch_review` | read | — |
 | `app__run_pdf_evidence_audit` | read | — |
+| `app__run_planted_mistakes_score` | write | — |
 | `app__run_probe_check` | read | — |
 | `app__run_quantity_evaluate` | write | — |
 | `app__run_quantity_interest` | read | — |
