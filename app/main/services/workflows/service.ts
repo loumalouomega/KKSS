@@ -81,6 +81,7 @@ import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { preflightLines } from './preflight';
 import { recordUncertainty } from './studyUncertainty';
+import { judgeProbeGroup, probeRows } from './longStudyProbe';
 import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, rowEstimatesFor, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
@@ -2137,6 +2138,12 @@ export class WorkflowService {
     this.previews.set(previewId, { projectRevision: project.revision, studyRevision, studyId, tasks, summary, studies: built.map(plan => plan.study) });
     while (this.previews.size > 25) this.previews.delete(this.previews.keys().next().value!);
     return { previewId, studyId, runCount: rows.length, reuseMesh: effectiveReuse, summary, ...(preflight ? { preflight } : {}), outputEstimate: combined, variants: built.map(({ study, runId }, i) => ({ id: study.id, name: study.name, runId, destination: `.kkss/runs/${runId}`, differences: changedJsonPaths(baselineSettings, study.caseSettings), runtimeEstimate: times.estimates[i] })) };
+  }
+  private async previewProbe(studyId: string, settingPath: string, step: number): Promise<Record<string, unknown>> {
+    const project = await this.store().read();
+    if (!project) throw new Error('Create a study before planning probe runs.');
+    const source = this.study(project, studyId);
+    return this.advised(studyId, this.previewVariantQueue(studyId, true, probeRows(source, settingPath, step)));
   }
   private async previewGeometrySweep(studyId: string, variables: { name: unknown; values: unknown }[], mode: SweepMode = 'grid', onNotConverged?: 'hold' | 'continue', guards?: RunGuards): Promise<Record<string, unknown>> {
     if (!Array.isArray(variables) || variables.length < 1) throw new Error('Provide at least one variable.');
@@ -4658,6 +4665,11 @@ export class WorkflowService {
         return { studyId: study.id, tutorial, title: TUTORIALS[tutorial]!.title, steps };
       }),
       tool('sensor_placement', 'Read-only: the few measurement points that say most about a nodal field, from at least two succeeded runs on one mesh (their last VTK result). Returns node index, position and the error left after each sensor. excludeRegions names mesh regions where a sensor cannot go.', { runs: { type: 'array', minItems: 2, items: { type: 'object', properties: { studyId: str, runId: str }, required: ['studyId', 'runId'], additionalProperties: false } }, field: str, component: str, count: { type: 'integer', minimum: 1 }, excludeRegions: { type: 'array', items: str } }, ['runs', 'field', 'count'], args => this.sensorPlacement(args)),
+      tool('queue_probe_preview', 'Before a long study, preview three cheap extra solves on the study mesh: an exact repeat, and one numeric case setting stepped up once and twice by relativeStep (default 0.05). Then enqueue, solve, save the quantities of interest on each and call app__run_probe_check.', { studyId: str, path: str, relativeStep: { type: 'number', exclusiveMinimum: 0, maximum: 1 } }, ['studyId', 'path'], args => this.previewProbe(text(args, 'studyId'), text(args, 'path'), typeof args.relativeStep === 'number' ? args.relativeStep : 0.05)),
+      tool('run_probe_check', 'Read-only: from the solved probe runs, say for each saved quantity whether changes drown in noise or the answer is not smooth. It never says a case is correct.', { studyId: str }, ['studyId'], async args => {
+        const { parent, comparison } = await this.buildVariantComparison(text(args, 'studyId'));
+        return { studyId: parent.id, quantities: judgeProbeGroup(comparison.rows, comparison.quantities, parent.id) };
+      }),
       tool('study_uncertainty_set', 'Keep an uncertainty study on a study (the app__run_uncertainty_sensitivity input with limits and observations), so run reviews show the chance of exceeding each limit while the study inputs are unchanged. uncertainty: null removes it.', { studyId: str, uncertainty: { type: ['object', 'null'] } }, ['studyId', 'uncertainty'], async args => {
         await this.change(p => recordUncertainty(this.study(p, text(args, 'studyId')), args.uncertainty));
         return { studyId: text(args, 'studyId'), recorded: args.uncertainty !== null };

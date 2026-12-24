@@ -278,6 +278,10 @@ Ask the assistant to export your material libraries (`.kratos/materials`) and me
 
 Ask the assistant to run an uncertainty study with a limit and keep it on a study (`app__study_uncertainty_set`). Run reviews and their exports then show the percentage over the limit with its confidence interval. Once the study’s inputs change, the number is no longer shown.
 
+## Before a long study
+
+Ask the assistant to check that the case is ready. It plans three extra solves (an exact repeat, and one setting stepped once and twice), and after they run it says for each saved quantity whether small changes drown in noise or the answer is not smooth. **Looks ready** speaks only for those four solves.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

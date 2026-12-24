@@ -157,7 +157,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Interactive parametric study matrix (sweeps and design tables)](#interactive-parametric-study-matrix-sweeps-and-design-tables) | M | — |
 |  | [Probe histories and a real solve for the live chart](#probe-histories-and-a-real-solve-for-the-live-chart) | M | — |
 |  | [Shrink a failing case](#shrink-a-failing-case) | M–L | — |
-|  | [Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) | S–M | — |
+|  | [Try the long-study check on real solves](#try-the-long-study-check-on-real-solves) | S–M | — |
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
@@ -433,13 +433,13 @@ Provide a worked example that goes from a pipe tee to a flow or pressure result 
 - **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
 - **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
 
-### Check that a case is ready for a long study
+### Try the long-study check on real solves
 
-Spend three or four runs to find out whether fifty are worth starting. ADAO tests a model before using it: repeat it to see if the answer is stable, then change an input a little and see if the answer follows smoothly. A sweep, goal seek or calibration gives poor advice when small changes drown in solver tolerance or a changed mesh. Effort: **S–M**, on the existing queue.
+`app__queue_probe_preview` and `app__run_probe_check` repeat a solve, step one setting twice and say whether a saved quantity is noisy or not smooth. Its thresholds have only been tried on made-up numbers, and it has no Home control. Effort: **S**, on a machine with Kratos.
 
-- **First test.** An elastic cantilever repeats its deflection exactly, and doubling a small load change doubles the response. The same case with a very loose solver tolerance is flagged.
-- **Failure case.** A real jump, such as contact closing or buckling, is reported as a jump at that value and not as noise. If the mesh changes with the input, the report separates that effect or says it cannot.
-- **Assistant parity.** The assistant can propose the check before a sweep and read the result. The extra runs follow the usual queue approval, with their cost shown first.
+- **First test.** On the cantilever, a normal tolerance reads **looks ready** and a very loose one reads **noisy**.
+- **Failure case.** A quantity not saved on all four runs is **not judged**.
+- **Assistant parity.** Both tools exist.
 
 ### Correct a transient run with measurements
 
@@ -553,7 +553,7 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **[Show suggested sensors on the model](#show-suggested-sensors-on-the-model) → [Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors).** Both use the same patterns taken from earlier runs.
 - **[Rebuild a full field from a few sensors](#rebuild-a-full-field-from-a-few-sensors) → [Correct a transient run with measurements](#correct-a-transient-run-with-measurements).** One field must be estimated well before a run is corrected with it at every step.
-- **[Check that a case is ready for a long study](#check-that-a-case-is-ready-for-a-long-study) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
+- **[Try the long-study check on real solves](#try-the-long-study-check-on-real-solves) → [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements).** Calibration can start without it, but its answer is only as good as the case’s response to small changes.
 - **[Checks on a finished run](#run-the-analysis-checks-on-a-finished-run) → [Score the run review against planted mistakes](#score-the-run-review-against-planted-mistakes).** The review can only be scored on the checks it runs.
 - **Mesh “Supports in rotated or cylindrical axes” → turning a model by any angle in [More checks without a known answer](#more-checks-without-a-known-answer).** Turns of 90 degrees need nothing new.
 - **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
