@@ -137,7 +137,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh: saved densities, then “Compare an optimised shape at several thresholds” |
-|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh |
+|  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S | Mesh pull request #290 |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD “Pipe tee with chamfer or fillet” |
 |  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
@@ -149,7 +149,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  
 ### Unit-aware derived field calculator in Mesh mode
 
-A study can already check the units of a formula over its result fields, evaluate it, save it and evaluate it again on a later run (**Derived quantity with units…**, `app__result_formula`). What is left is the same check inside Mesh mode's own field calculator, so that a derived field written there carries its unit, plus a preview tool in the Mesh MCP server. Effort: **S**, in Mesh.
+A study can already check the units of a formula over its result fields, evaluate it, save it and evaluate it again on a later run (**Derived quantity with units…**, `app__result_formula`). What is left is the same check inside Mesh mode's own field calculator, so that a derived field written there carries its unit, plus a preview tool in the Mesh MCP server. Both are built in VSCode-MDPA-Preview#290; what is left is moving to a Mesh version that has them and classifying the new tool. Effort: **S**.
 
 - **First test.** In Mesh mode, derive `yield / VON_MISES_STRESS` with both units given and see the new field reported as dimensionless.
 - **Failure case.** Adding incompatible units (for example `Pa + m`) must be refused with a clear reason. A field whose units are unknown is reported as unchecked, not as correct.
