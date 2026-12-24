@@ -7,6 +7,7 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- feat: the assistant can colour a mesh file open in Pre-Processing by one of its scalar fields (`app__view_field`).
 - feat: **View ▸ CAD Beside This Mesh** shows a model beside the mesh exported from it, with the two cameras moving together.
 - feat: **The pipe tee names its faces and takes thinner ends.** A tee added to a model with no Parts gets Parts for its wall, three ends and bore; **End wall**, **Tip wall** and **Taper** thin the ends for butt welding.
 - feat: **3MF works with the CAD Pre-Processing panels.** Mesh Health, region fit, Promote to B-rep, Repair, Fit to CAD, draft and printability read the meshio++ boundary surface.
