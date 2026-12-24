@@ -625,6 +625,17 @@ document.getElementById("study-transient")!.addEventListener("click", () => {
   ], values => workflowCall("study_transient_from_steady", { studyId: study.id, runId, timeStep: Number(values.timeStep), endTime: Number(values.endTime) }),
     t("Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it."));
 });
+document.getElementById("study-compare-reference")!.addEventListener("click", () => {
+  const study = selectedStudy, runId = selectedRunId; if (!study || !runId) return;
+  form.open(t("Compare with another solver…"), [
+    { name: "referencePath", label: t("Result file of the other program (.frd, .vtk …):") },
+    { name: "field", label: t("Field in this run:"), value: "DISPLACEMENT" },
+    { name: "referenceField", label: t("Field in the other file:"), value: "DISP" },
+    { name: "unit", label: t("Unit in this run:"), value: "m" },
+    { name: "referenceUnit", label: t("Unit in the other file:"), value: "m" },
+  ], values => workflowCall("run_compare_reference", { studyId: study.id, runId, ...values }),
+    t("Both results must be of the same problem. A difference does not say which one is right."));
+});
 document.getElementById("study-check-run")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });
@@ -1469,6 +1480,8 @@ api.onMessage((raw) => {
     const saved = value && typeof value === "object" ? (value as { prediction?: { low?: number; high?: number; unit?: string; writtenAfterResult?: boolean; status?: string; detail?: string } | null }).prediction : undefined;
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
+    // A comparison with another program reads as its sentence, not as raw numbers.
+    else if (typeof (value as { comparison?: unknown; summary?: unknown } | null)?.comparison === "object" && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

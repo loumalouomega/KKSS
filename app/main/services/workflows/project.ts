@@ -42,7 +42,8 @@ export function parseProject(raw: unknown): Project {
   const ids = new Set<string>();
   for (const study of raw.studies) {
     if (!record(study) || typeof study.id !== 'string' || ids.has(study.id) || typeof study.name !== 'string' || !record(study.source) || !Array.isArray(study.runs)) throw new Error('Invalid or duplicate study.');
-    if (study.startsFrom !== undefined && (typeof study.startsFrom?.studyId !== 'string' || typeof study.startsFrom.runId !== 'string' || typeof study.startsFrom.result?.path !== 'string' || typeof study.startsFrom.result.revision !== 'string')) throw new Error('Invalid study start reference.');
+    const from = study.startsFrom as Partial<NonNullable<Study['startsFrom']>> | undefined;
+    if (from !== undefined && (typeof from.studyId !== 'string' || typeof from.runId !== 'string' || typeof from.result?.path !== 'string' || typeof from.result.revision !== 'string')) throw new Error('Invalid study start reference.');
     if (study.assumptions !== undefined && (!Array.isArray(study.assumptions) || study.assumptions.some(a => typeof a !== 'string'))) throw new Error('Invalid study assumptions.');
     if (study.prediction !== undefined) { if (!record(study.prediction)) throw new Error('Invalid study prediction.'); parsePrediction(study.prediction); }
     if (study.shaft !== undefined) checkShaft(study.shaft as ShaftInput);

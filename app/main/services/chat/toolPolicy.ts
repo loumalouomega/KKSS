@@ -182,6 +182,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // rendered as Markdown — facts only, never a judgement. Read: both run
   // directories are only read.
   app__run_compare: "read",
+  app__run_compare_reference: "write",
   app__runs_list: "read",
   app__view_snapshot: "read",
   app__view_commands: "read",

@@ -151,6 +151,8 @@ export interface AdaptationProvenance {
 export interface Run {
   resources?: Resources;
   outputFindings?: string[];
+  /** Comparisons with results other programs produced (referenceCompare.ts). */
+  references?: import('./referenceCompare').ReferenceComparison[];
   refinement?: Refinement;
   /** Set on a run whose solve continued from another run's restart files (roadmap item: continue a stopped run). */
   restartedFrom?: { runId: string; label: number | "latest" };

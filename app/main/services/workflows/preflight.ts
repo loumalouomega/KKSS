@@ -282,6 +282,12 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     findings.push({ check: "face-flux", severity: "blocking", region: a.smpPath, message: `The face heat flux on "${a.smpPath}" has no effect: the solve would run without this heat. Until the case generator is fixed, put the same power into a thin Part as a volume source (W/m³).`, fix: { kind: "studyStage", stage: "case" } });
   }
 
+  // A body's own weight needs the body: on a face it pushes only that face's share.
+  for (const a of assignments.filter(a => a.conditionId === "selfWeight" && a.values.modulus !== 0)) {
+    const region = geometry?.regions.get(a.smpPath);
+    if (region && region.nodes.size && !region.elements.size) findings.push({ check: "region", severity: "advisory", region: a.smpPath, message: `Self weight is set on "${a.smpPath}", which holds no elements: only the elements touching its nodes get part of the weight, so most of it is missing. Set it on the solid Part instead.`, fix: { kind: "studyStage", stage: "case" } });
+  }
+
   // Shape of the tetrahedra.
   const tets = geometry && geometry.elements.length <= PREFLIGHT_LIMITS.elements ? geometry.elements.filter(e => e.tet) : [];
   for (const [kind, name] of [["hex", "hexahedra"], ["face", "shell or 2D elements"]] as const) {

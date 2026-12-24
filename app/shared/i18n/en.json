@@ -1870,5 +1870,12 @@
   "Start a transient from this run": "Start a transient from this run",
   "Time step (s):": "Time step (s):",
   "End time (s):": "End time (s):",
-  "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.": "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it."
+  "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.": "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.",
+  "Compare with another solver…": "Compare with another solver…",
+  "Result file of the other program (.frd, .vtk …):": "Result file of the other program (.frd, .vtk …):",
+  "Field in this run:": "Field in this run:",
+  "Field in the other file:": "Field in the other file:",
+  "Unit in this run:": "Unit in this run:",
+  "Unit in the other file:": "Unit in the other file:",
+  "Both results must be of the same problem. A difference does not say which one is right.": "Both results must be of the same problem. A difference does not say which one is right."
 }

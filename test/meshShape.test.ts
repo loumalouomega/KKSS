@@ -88,3 +88,14 @@ describe("hexahedron and shell corner quality", () => {
     expect(report.findings.map(f => f.message).join(" ")).toContain("1 of 2 shell or 2D elements are badly skewed");
   });
 });
+
+describe("self weight on a face", () => {
+  it("is flagged, and on the solid it is not", () => {
+    const mdpa = ["Begin Nodes", "1 0 0 0", "2 1 0 0", "3 0 1 0", "4 0 0 1", "End Nodes", "Begin Elements SmallDisplacementElement3D4N", "1 1 1 2 3 4", "End Elements",
+      "Begin SubModelPart Solid", "Begin SubModelPartNodes", "1 2 3 4", "End SubModelPartNodes", "Begin SubModelPartElements", "1", "End SubModelPartElements", "End SubModelPart",
+      "Begin SubModelPart Face", "Begin SubModelPartNodes", "1 2 3", "End SubModelPartNodes", "End SubModelPart"].join("\n");
+    const messages = (smpPath: string) => runPreflight({ caseSettings: { problemtypeId: "structural", materials: [], values: {}, assignments: [{ conditionId: "selfWeight", smpPath, values: { modulus: 9.81 } }] }, mdpaText: mdpa }).findings.map(f => f.message).join(" ");
+    expect(messages("Face")).toContain("most of it is missing");
+    expect(messages("Solid")).not.toContain("Self weight");
+  });
+});

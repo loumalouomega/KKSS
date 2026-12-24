@@ -85,6 +85,7 @@ import { compareDoubled, doubleLoads, isDoubledCopy } from './knownEffect';
 import { studyMissedCopies, studyPlantedMistakes, studyPreflight, studyRegionSummary } from './preflightMesh';
 import { noticedByReview } from './plantedMistakes';
 import { transientFromSteady } from './transientStart';
+import { compareWithReference, describeReference, type ReferenceComparison } from './referenceCompare';
 import { preflightLines } from './preflight';
 import { recordUncertainty } from './studyUncertainty';
 import { judgeProbeGroup, probeRows } from './longStudyProbe';
@@ -1899,6 +1900,32 @@ export class WorkflowService {
     if (!meshIsTurned || !source) throw new Error('This run is not the turned twin of a succeeded run of its original.');
     const quantities = async (s: string, r: string) => (await this.buildRunReview(s, r)).review.evidence.quantities ?? [];
     return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareCopy(await quantities(parent.id, source.id), await quantities(studyId, runId), transform!) };
+  }
+  private async compareReference(args: Record<string, unknown>): Promise<unknown> {
+    const studyId = text(args, 'studyId'), runId = text(args, 'runId');
+    const store = this.store(), project = await store.read();
+    if (!project) throw new Error('No project.');
+    const run = this.study(project, studyId).runs.find(r => r.id === runId);
+    if (run?.state !== 'succeeded') throw new Error('Pick a succeeded run of this study.');
+    const result = run.artifacts.filter(a => a.role === 'result' && a.reference.path.endsWith('.vtk'))
+      .sort((a, b) => a.reference.path.localeCompare(b.reference.path, undefined, { numeric: true })).at(-1)?.reference;
+    if (!result) throw new Error('That run has no VTK result to compare.');
+    const resultPath = resolveReference(store.root, result), referencePath = path.resolve(store.root, text(args, 'referencePath'));
+    if (await fileRevision(resultPath) !== result.revision) throw new Error('The result file has changed since the run.');
+    const revision = await fileRevision(referencePath).catch(() => { throw new Error(`Cannot read ${referencePath}.`); });
+    const call = (name: string, input: Record<string, unknown>) => this.invokeMcp(name, input);
+    const outputPath = path.join(store.root, '.kkss', 'runs', runId, 'compare', `${text(args, 'field').replace(/[^A-Za-z0-9_]/g, '_')}-${revision.slice(0, 8)}.vtk`);
+    await fs.mkdir(path.dirname(outputPath), { recursive: true });
+    const compared = await compareWithReference(call, { outputPath, resultPath, referencePath, field: text(args, 'field'), referenceField: text(args, 'referenceField'), unit: text(args, 'unit'), referenceUnit: text(args, 'referenceUnit') });
+    if (await fileRevision(referencePath) !== revision) throw new Error('The reference file changed while it was read. Try again.');
+    const comparison: ReferenceComparison = { comparedAt: Date.now(), result: structuredClone(result), reference: reference(store.root, referencePath, revision), ...compared,
+      ...(compared.differenceFile ? { differenceFile: path.relative(store.root, compared.differenceFile).split(path.sep).join('/') } : {}) };
+    await this.change(p => {
+      const target = this.study(p, studyId).runs.find(r => r.id === runId);
+      if (!target) throw new Error('The run is gone.');
+      target.references = [...(target.references ?? []).filter(c => c.reference.path !== comparison.reference.path || c.field !== comparison.field), comparison].slice(-10);
+    });
+    return { studyId, runId, comparison, summary: describeReference(comparison) };
   }
   /** A new transient study that starts from a solved steady one (transientStart.ts). */
   private async transientStudy(studyId: string, runId: string, timeStep: number, endTime: number): Promise<unknown> {
@@ -4483,6 +4510,7 @@ export class WorkflowService {
         timeStep: { type: 'integer' }, time: { type: 'number' },
         reduction: { enum: ['min', 'max', 'minAbs', 'maxAbs', 'mean', 'std', 'median', 'sum', 'count', 'q1', 'q3', 'iqr'] }, unit: str,
       }, ['studyId', 'runId', 'field', 'kind', 'component', 'reduction', 'unit'], args => this.evaluateRunQuantity(args)),
+      tool('run_compare_reference', 'Compare a succeeded run\'s result with a result another program wrote for the same problem (CalculiX .frd, VTK and other mesh formats), on a different mesh if need be. Give the field name in each file and the unit of both (nothing is converted). Refused when the units differ, a field is missing or the geometries do not overlap. The comparison is recorded on the run and shown in its review; a difference never says which result is right.', { studyId: str, runId: str, referencePath: str, field: str, referenceField: str, unit: str, referenceUnit: str }, ['studyId', 'runId', 'referencePath', 'field', 'referenceField', 'unit', 'referenceUnit'], args => this.compareReference(args)),
       tool('run_quantity_reevaluate', 'Replay the saved quantity definitions of an earlier run (fromRunId, default: the study\'s previous run) on the target run\'s current attached result. Each definition is evaluated through the same revision-checked path as app__run_quantity_evaluate; one failure never stops the others and no value is copied or interpolated between runs.', { studyId: str, runId: str, fromRunId: str }, ['studyId', 'runId'], async args => {
         const store = this.store(), project = await store.read();
         if (!project) throw new Error('No project.');

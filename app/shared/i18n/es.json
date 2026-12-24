@@ -1870,5 +1870,12 @@
   "Start a transient from this run": "Iniciar un transitorio desde esta ejecución",
   "Time step (s):": "Paso de tiempo (s):",
   "End time (s):": "Tiempo final (s):",
-  "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.": "Crea un estudio transitorio nuevo que parte de las temperaturas de esta ejecución térmica estacionaria. Cambie sus cargas antes de ejecutarlo."
+  "Creates a new transient study that starts from the temperatures of this steady heat run. Change its loads before running it.": "Crea un estudio transitorio nuevo que parte de las temperaturas de esta ejecución térmica estacionaria. Cambie sus cargas antes de ejecutarlo.",
+  "Compare with another solver…": "Comparar con otro programa…",
+  "Result file of the other program (.frd, .vtk …):": "Archivo de resultados del otro programa (.frd, .vtk …):",
+  "Field in this run:": "Campo en esta ejecución:",
+  "Field in the other file:": "Campo en el otro archivo:",
+  "Unit in this run:": "Unidad en esta ejecución:",
+  "Unit in the other file:": "Unidad en el otro archivo:",
+  "Both results must be of the same problem. A difference does not say which one is right.": "Los dos resultados deben ser del mismo problema. Una diferencia no dice cuál es correcto."
 }

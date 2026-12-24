@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 142 cad + 79 mesh tools + 4 in-process mcp__ tools + 196 app__ tools
+    // 142 cad + 79 mesh tools + 4 in-process mcp__ tools + 197 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(546);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(547);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -298,7 +298,7 @@ describe("the table itself", () => {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
     expect(meta).toHaveLength(4);
-    expect(app).toHaveLength(196);
+    expect(app).toHaveLength(197);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
     expect(kratos).toHaveLength(113);
     const pdf = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("pdf__"));
@@ -476,6 +476,7 @@ describe("the table itself", () => {
       "app__queue_reorder",
       "app__queue_resume",
       "app__queue_resume_row",
+      "app__run_compare_reference",
       "app__run_field_rebuild",
       "app__run_planted_mistakes_score",
       "app__run_quantity_evaluate",

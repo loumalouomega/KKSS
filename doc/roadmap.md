@@ -137,9 +137,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | --- | --- | --- | --- |
 | **Trust a result** | [Widen the mesh shape check](#widen-the-mesh-shape-check) | S–M | — |
 |  | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Mesh “Linear buckling analysis”; prestressed beam: Mesh “Frequencies of a part under load” |
-|  | [Compare a run with an independent solver’s result](#compare-a-run-with-an-independent-solver-s-result) | M | — |
 |  | [Compare runs with a common color scale](#compare-runs-with-a-common-color-scale) | M | — |
-|  | [Run changed and wrong cases for each verified claim](#run-changed-and-wrong-cases-for-each-verified-claim) | M | A Kratos install |
 |  | [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it) | M | Mesh “Compare an optimised shape at several thresholds” |
 |  | [Unit-aware derived field calculator in Mesh mode](#unit-aware-derived-field-calculator-in-mesh-mode) | S–M | — |
 | **Set up a case** | [Highlight what a load would act on](#highlight-what-a-load-would-act-on) | S–M | A Mesh highlight command |
@@ -241,14 +239,6 @@ Open a `.FCStd` file in the New simulation wizard and start from the work alread
 - **First test.** Open FreeCAD’s `FEMExample.FCStd`, a box with one fixed face and a force. Confirm the proposed support, load and steel card one at a time, solve, and compare the peak displacement with the result stored in the same file.
 - **Failure case.** List every constraint KKSS cannot translate, by name, and keep the case incomplete until each is replaced or dismissed. A file holding several analyses asks which one to use. FreeCAD’s feature history is never re-run, and the wizard says so.
 - **Assistant parity.** A read-only proposal tool returns the same list the wizard shows; applying it uses the existing confirmed wizard and problemtype tools.
-
-### Compare a run with an independent solver’s result
-
-Show how a Kratos run differs from a result another program produced for the same problem. Mesh mode already reads CalculiX `.frd` files and can sample one mesh’s field on another; this adds a guided comparison that records both sources and feeds the report. Effort: **M**.
-
-- **First test.** Compare a Kratos cantilever with a CalculiX `.frd` of the same beam on a different mesh: matching peak displacement, a difference field, and both file fingerprints in the report.
-- **Failure case.** Different units, load cases, field definitions or non-overlapping geometry are named before any number is shown. Agreement is reported as a difference, never as proof that either result is right.
-- **Assistant parity.** Reuse `mesh_compare`; the report step gains an optional reference result. KKSS reads the other program’s output only and never runs that solver.
 
 ### Benchmarks with published answers
 
@@ -368,14 +358,6 @@ Keep a simulation close to a real structure or process while it runs: stop at ea
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
 These ideas come from what changed in the three programs since they were [first reviewed](#solver-apps-review). As before, only ideas and reference values are used; no code is copied. Related CAD and mesh ideas are in the CAD-Preview and Mesh roadmaps.
-
-### Run changed and wrong cases for each verified claim
-
-The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Heat conduction and the three structural entries also have a changed case and a wrong one in live tests (`test/tier4Benchmark.test.ts`, `test/tier4Changed.test.ts`). The page lists them. The weekly workflow runs them. The fluid-structure entry still rests on one setup. For each, also run a changed case and a deliberately wrong one, as ElmerStudio does, and put both on the page. Effort: **M**, on a machine with Kratos.
-
-- **First test.** The Mok benchmark with another fluid viscosity still converges to a plausible tip deflection, and a density in the wrong units fails.
-- **Failure case.** A wrong case that passes is reported, and the claim is downgraded to checked in part.
-- **Assistant parity.** `app__verification_status` already reports the status.
 
 ### Check an optimised shape before using it
 

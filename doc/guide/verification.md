@@ -54,8 +54,13 @@ A claim that rests on one setup can pass by luck. These live tests solve a secon
 | Structural, thermal stress | Free expansion of an aluminium bar | 0.033120 m | αΔT·L = 0.033120 m | α in µm/(m·K) |
 | Structural, eigenvalue | First axial frequency, ν = 0 | 70.721 Hz | √(E/ρ)/(4L) = 70.719 Hz | Density in t/m³ |
 | Conduction | Heated slab, another conductivity | 51.846 K | qL²/(2k) = 51.840 K | Source per mm³ |
+| Fluid-structure | Mok benchmark with twice the viscosity | tip 8.38 cm peak, 6.22 cm at 25 s | about 8.3 cm and 6.2 cm, published for the original viscosity | Fluid density in t/m³: 0.91 cm |
 
-The fluid-structure claim has no second setup yet.
+The fluid-structure changed case has no exact answer of its own. It shows that the case still passes every check and stays near the published curve. In the wrong case all 500 coupled steps converge, so only the tip movement gives it away.
+
+## Compared with another solver
+
+A cantilever bending under its own weight, solved by Kratos on tetrahedra and by CalculiX 2.21 on hexahedra: the largest displacements are 2.361 mm and 2.474 mm, and no point differs by more than 4.6 %. Two solvers agreeing is not a proof; it rules out mistakes that only one of them would make.
 
 ## Benchmarks with answers from outside KKSS
 

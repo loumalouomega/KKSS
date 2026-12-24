@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { describeReference } from './referenceCompare';
 import { createReadStream } from 'node:fs';
 import { StringDecoder } from 'node:string_decoder';
 import { wasmEnvelope } from './kkssCore';
@@ -189,6 +190,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     severity: 'unavailable',
     message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
   });
+  for (const comparison of run.references ?? []) findings.push({ severity: 'unavailable', message: describeReference(comparison), target: 'results' });
   if (run.adaptedFrom) findings.push({
     severity: 'unavailable',
     message: `This run's mesh was adapted from run ${run.adaptedFrom.runId.slice(0, 8)} (${run.adaptedFrom.mode} on "${run.adaptedFrom.variable}", size [${run.adaptedFrom.hMin}, ${run.adaptedFrom.hMax}]${run.adaptedFrom.elementCounts ? `, ${run.adaptedFrom.elementCounts.before} → ${run.adaptedFrom.elementCounts.after} elements` : ''}); the predecessor's result is its source, not this run's result.`, target: 'mesh',
