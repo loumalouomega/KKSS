@@ -1,6 +1,7 @@
 name: Verification
 
-# Re-solves the single-physics tutorial cases on the pinned Kratos build and fails when a measured error leaves its limit
+# Re-solves the tutorial cases on the pinned Kratos build and fails when a measured error leaves its limit, or a published record
+# is missing or lost a check
 # (the roadmap's verification item). Opt-in: a manual run, or weekly. Ordinary CI never solves anything.
 #
 # The runtime is installed from docker/kratos/requirements.lock — the same hash-locked pins the `-kratos` image installs,
@@ -9,9 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       cases:
-        description: 'Space-separated case ids (default: five single-physics cases and six analytical benchmarks)'
+        description: 'Space-separated case ids (default: every case)'
         required: false
-        default: structural fluid thermal potential-flow shallow-water end-loaded-coarse end-loaded end-loaded-fine heated-slab-coarse heated-slab heated-slab-fine
+        default: ''
   schedule:
     - cron: '17 4 * * 1'
 
@@ -53,8 +54,13 @@ jobs:
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
           KKSS_VERIFY_CONTROLS: '1'
-          CASES: ${{ inputs.cases || 'structural fluid thermal potential-flow shallow-water end-loaded-coarse end-loaded end-loaded-fine heated-slab-coarse heated-slab heated-slab-fine' }}
+          CASES: ${{ inputs.cases }}
         run: node tools/tutorials/generate.mjs $CASES
+      - name: Compare with the published records
+        if: ${{ !cancelled() }}
+        env:
+          CASES: ${{ inputs.cases }}
+        run: node tools/tutorials/reverify.mjs node_modules/.cache/tutorials-* $CASES
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
       - name: Solver-side controls
