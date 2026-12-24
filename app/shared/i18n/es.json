@@ -1771,7 +1771,6 @@
   "Check turned result": "Comprobar el resultado girado",
   "What is out of date?": "¿Qué está desactualizado?",
   "Package for a colleague": "Empaquetar para un colega",
-  "Create a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too? The original is unchanged.": "¿Crear un estudio nuevo con una copia de la malla girada 90° alrededor de Z, con las cargas y los apoyos también girados? El original no cambia.",
   "Save the .zip as (full path):": "Guardar el .zip como (ruta completa):",
   "up to date": "al día",
   "out of date": "desactualizado",
@@ -1849,5 +1848,8 @@
   "Add parameter": "Añadir parámetro",
   "Case settings or study parameters to sweep. For Latin Hypercube and Sobol, give the lowest and highest value.": "Ajustes del caso o parámetros del estudio que barrer. Para hipercubo latino y Sobol, dé el valor mínimo y el máximo.",
   "CAD document variables to sweep; the model must define them.": "Variables del documento CAD que barrer; el modelo debe definirlas.",
-  "Values: 1, 2, 3": "Valores: 1, 2, 3"
+  "Values: 1, 2, 3": "Valores: 1, 2, 3",
+  "Mirrored in the x = 0 plane": "Reflejado en el plano x = 0",
+  "Turned 90° about Z": "Girado 90° alrededor de Z",
+  "Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged.": "Crear un estudio nuevo sobre una copia de la malla, con las cargas y los apoyos cambiados también. El original no cambia."
 }

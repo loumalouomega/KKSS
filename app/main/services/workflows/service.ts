@@ -72,7 +72,7 @@ import { placeSensors } from './sensorPlacement';
 import { parseVtkFile } from '../../../../mesh/src/parser/vtkLegacyParser';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
-import { compareTurned, turnMdpa, turnSettings } from './turnedCopy';
+import { compareTurned, turnMdpa, turnSettings, type Transform } from './turnedCopy';
 import { CHECKED_TUTORIALS, guessTutorial, tutorialProgress } from './tutorialProgress';
 import { TUTORIALS } from './tutorialSpecs';
 import { parseMdpaGeometry } from './preflight';
@@ -1838,22 +1838,22 @@ export class WorkflowService {
     return { previewId, studyId: derived.id, sourceStudyId: source.id, runId: built.runId, tasks: built.tasks, summary, runCount: 1, reuseMesh: true };
   }
   /** A new study on a copy of the mesh turned 90° about Z, with the loads turned too (turnedCopy.ts). */
-  private async createTurnedCopy(studyId: string): Promise<unknown> {
+  private async createTurnedCopy(studyId: string, transform: Transform = 'turn'): Promise<unknown> {
     return this.change(async (p, store) => {
       const source = this.study(p, studyId);
       if (!source.mesh || (await readiness(store.root, source)).mesh !== 'ready') throw new Error('The study needs a current mesh.');
       const file = resolveReference(store.root, source.mesh);
       if (!file.toLowerCase().endsWith('.mdpa')) throw new Error('Only MDPA meshes can be turned here.');
-      const turned = turnSettings(source.caseSettings);
-      const copy = duplicateStudy(source, `${source.name} turned 90°`, true, turned.settings as Record<string, any>);
+      const turned = turnSettings(source.caseSettings, transform);
+      const copy = duplicateStudy(source, `${source.name} ${transform === 'turn' ? 'turned 90°' : 'mirrored'}`, true, turned.settings as Record<string, any>);
       const target = path.join(store.root, '.kkss', 'sources', `${copy.id}-turned.mdpa`);
       await fs.mkdir(path.dirname(target), { recursive: true });
-      await writeFileAtomic(target, turnMdpa(await fs.readFile(file, 'utf8')));
+      await writeFileAtomic(target, turnMdpa(await fs.readFile(file, 'utf8'), transform));
       copy.mesh = reference(store.root, target, await fileRevision(target));
       copy.caseMeshRevision = copy.mesh.revision;
       delete copy.handoff; delete copy.intent;
       p.studies.push(copy);
-      return { studyId: copy.id, name: copy.name, changes: ['Every node: (x, y, z) → (−y, x, z).', ...turned.changes], note: 'Run it, save the same quantities (both x and y for a component), then use the turned check. Re-meshing this copy from its geometry would undo the turn.' };
+      return { studyId: copy.id, name: copy.name, changes: [transform === 'turn' ? 'Every node: (x, y, z) → (−y, x, z).' : 'Every node: (x, y, z) → (−x, y, z); element node order reversed.', ...turned.changes], note: 'Run it, save the same quantities (both x and y for a component), then use the turned check. Re-meshing this copy from its geometry would undo the turn.' };
     });
   }
   private async checkTurned(studyId: string, runId: string): Promise<unknown> {
@@ -1863,11 +1863,15 @@ export class WorkflowService {
     const parent = project.studies.find(s => s.id === copy.parentId);
     if (!run || run.state !== 'succeeded' || !parent?.mesh || !copy.mesh) throw new Error('Pick a succeeded run of a turned copy.');
     const read = (ref: Study['source']) => fs.readFile(resolveReference(store.root, ref), 'utf8');
-    const meshIsTurned = run.meshRevision === copy.mesh.revision && turnMdpa(await read(parent.mesh)) === await read(copy.mesh);
-    const source = [...parent.runs].reverse().find(r => r.state === 'succeeded' && r.meshRevision === parent.mesh!.revision && fingerprint(turnSettings(r.settings).settings) === fingerprint(run.settings));
+    const [original, changed] = [await read(parent.mesh), await read(copy.mesh)];
+    const transform = (['turn', 'mirror'] as const).find(kind => {
+      try { return turnMdpa(original, kind) === changed; } catch { return false; }
+    });
+    const meshIsTurned = run.meshRevision === copy.mesh.revision && !!transform;
+    const source = [...parent.runs].reverse().find(r => r.state === 'succeeded' && r.meshRevision === parent.mesh!.revision && fingerprint(turnSettings(r.settings, transform).settings) === fingerprint(run.settings));
     if (!meshIsTurned || !source) throw new Error('This run is not the turned twin of a succeeded run of its original.');
     const quantities = async (s: string, r: string) => (await this.buildRunReview(s, r)).review.evidence.quantities ?? [];
-    return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareTurned(await quantities(parent.id, source.id), await quantities(studyId, runId)) };
+    return { studyId, runId, originalStudyId: parent.id, originalRunId: source.id, ...compareTurned(await quantities(parent.id, source.id), await quantities(studyId, runId), undefined, transform) };
   }
   /** Compares a doubled-loads run with the parent run it was doubled from. */
   private async checkDoubledLoads(studyId: string, runId: string): Promise<unknown> {
@@ -4327,7 +4331,7 @@ export class WorkflowService {
       }),
       tool('queue_derived_retry_preview', 'Preview a derived retry of a failed, guard-stopped or diverged run: a NEW study over the same mesh whose case settings carry the diff proposed by app__run_diagnose (or an explicit changes list of {path, to}); the summary shows every setting old → new. This does not persist or launch anything and the original run and study stay unchanged; enqueue and start remain separate confirmations. Refused when no change is proposed or a path is not an existing setting.', { studyId: str, runId: str, changes: { type: 'array', items: { type: 'object', additionalProperties: false, required: ['path', 'to'], properties: { path: str, to: {} } } } }, ['studyId', 'runId'], args => this.advised(text(args, 'studyId'), this.previewDerivedRetry(text(args, 'studyId'), text(args, 'runId'), Array.isArray(args.changes) ? (args.changes as { path: string; to: unknown }[]) : undefined))),
       tool('queue_doubled_loads_preview', 'Preview a check with a known answer for a LINEAR static structural study: a NEW study over the same mesh with every load and prescribed movement doubled, so displacements, reactions and stresses should double. Refused with the reason for non-linear cases or loads it cannot scale. Nothing is persisted or launched; enqueue and start stay separate confirmations.', { studyId: str }, ['studyId'], args => this.advised(text(args, 'studyId'), this.previewDoubledLoads(text(args, 'studyId')))),
-      tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z, with loads and supports turned too. Refused with the reason for anything it does not know how to turn. It solves nothing.', { studyId: str }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'))),
+      tool('study_turned_copy', 'Check with a known answer: create a NEW structural study on a copy of the MDPA mesh turned 90° about Z (or, with transform "mirror", mirrored in the x = 0 plane), with loads and supports changed too. Refused with the reason for anything it does not know how to change. It solves nothing.', { studyId: str, transform: { enum: ['turn', 'mirror'] } }, ['studyId'], args => this.createTurnedCopy(text(args, 'studyId'), args.transform === 'mirror' ? 'mirror' : 'turn')),
       tool('run_turned_check', 'Read-only: compare the saved quantities of a turned copy\'s run with its original run (magnitudes and von Mises equal, x and y traded). Never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkTurned(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_doubled_loads_check', 'Read-only: compare the saved quantities of a doubled-loads copy\'s run with its original run. Reports consistent or inconsistent per quantity, never that a result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkDoubledLoads(text(args, 'studyId'), text(args, 'runId'))),
       tool('run_check', 'Read-only check of a succeeded static structural run: the applied load (pressure, surface and point loads on its mesh) against the summed REACTION of its last result file. Each check is balanced, unbalanced or could-not-check with the reason; nothing is guessed, saved or solved. A balance does not show the result is correct.', { studyId: str, runId: str }, ['studyId', 'runId'], args => this.checkRun(text(args, 'studyId'), text(args, 'runId'))),

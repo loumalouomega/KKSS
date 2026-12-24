@@ -248,7 +248,7 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 ## Check by turning the model
 
-**Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness.
+**Check and share ▸ Make a turned copy** (or `app__study_turned_copy`) makes a new study on a copy of the mesh turned 90° about Z, with loads and supports turned too. Run it, save the same quantities, and **Check turned result** (`app__run_turned_check`) compares the two: magnitudes and von Mises should match, and x and y should trade places. Save both x and y to compare a component. Like doubling, it shows consistency, never correctness. The same action can mirror the model in the x = 0 plane instead, for linear tetrahedra, triangles, quadrilaterals and hexahedra.
 
 ## Undo an assistant turn
 
