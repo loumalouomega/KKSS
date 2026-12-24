@@ -110,6 +110,7 @@ import { manualLaunchAvailability, resolveThreads } from "./services/workflows/e
 import { registerAppTools, callAppTool } from "./services/chat/appTools";
 import { runnableContentTool } from "./services/workflows/runnableContent";
 import { turnChangesTool } from "./services/chat/turnUndo";
+import { packTools } from "./services/workflows/packs";
 import { verificationStatusTool } from "./services/workflows/verificationStatus";
 import { analysisTools } from "./services/workflows/analysisTools";
 import { disposeAnalysisPool } from "./services/workflows/analysisPool";
@@ -2444,7 +2445,7 @@ app.whenReady().then(() => {
     if (replaceDocument.isRunning()) return "a document open/replace is in progress";
     return undefined;
   };
-  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), verificationStatusTool(), turnChangesTool(() => chat?.turnChanges() ?? null), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
+  registerAppTools([...tutorialTools, ...workflows.tools(), ...analysisTools(), ...sessionTools({ usage: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionUsage(); }, record: () => { if (!chat) throw new Error("Chat is not ready."); return chat.sessionRecord(); } }), ...studioTools(), ...hubTools(() => projectRoot.explicit(), path.join(__dirname, "examples")), runnableContentTool(() => projectRoot.explicit()), verificationStatusTool(), ...packTools(() => projectRoot.explicit(), app.getVersion()), turnChangesTool(() => chat?.turnChanges() ?? null), ...assistantDefs.tools(), ...outputTools(), sessionJournal.tool(busyReason)]);
   // Lifecycle hooks: commands the user (or a trusted project folder) runs around
   // tool calls and turns. One engine shared by the sidebar and the HTTP endpoint,
   // so its children are tracked — and killed at quit — in one place.

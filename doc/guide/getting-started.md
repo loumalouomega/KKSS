@@ -270,6 +270,10 @@ Ask the assistant. `app__sensor_placement` takes a few succeeded runs on one mes
 
 While a solve runs, **Run output** on Home plots the residual from the solver’s convergence monitor. A solve without a residual, such as a linear one, shows **No live convergence stream**. After a cancel or failure the chart stays with the step it stopped at.
 
+## Share libraries as a pack
+
+Ask the assistant to export your material libraries (`.kratos/materials`) and mesh preset library as a pack, then install it in another project. A pack holds data only, never problemtypes or macros. Installing is refused as a whole if it needs a newer KKSS or another pack, or would overwrite a file. Removing a pack keeps any file you changed.
+
 ## Unit converter
 
 Open **Unit converter** on the Home screen to convert pressures, densities, lengths, forces, masses, velocities, areas, volumes, times, energies, powers and temperatures, and copy the result. **To** only lists units of the same kind. A temperature is either a **Reading** (20 °C is 293.15 K) or a **Difference** (a 20 °C rise is 20 K). The assistant uses the same table through `app__convert_units`.

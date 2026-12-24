@@ -168,7 +168,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
 |  | [Turn a drawing into a checked specification first](#turn-a-drawing-into-a-checked-specification-first) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | M | — |
-|  | [Shareable packs of problemtypes, materials, sections and macros](#shareable-packs-of-problemtypes-materials-sections-and-macros) | M | — |
+|  | [Problemtypes and macros in shareable packs](#problemtypes-and-macros-in-shareable-packs) | M | — |
 |  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
@@ -337,13 +337,13 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
 
-### Shareable packs of problemtypes, materials, sections and macros
+### Problemtypes and macros in shareable packs
 
-Hub shares whole projects, but a team’s reusable pieces travel as loose files. Define a pack: one archive with a manifest giving its name, version, licence, minimum KKSS version, contents and dependencies. FreeCAD’s `package.xml` addon format is a good model for the fields. Effort: **M**.
+`app__pack_*` shares material and mesh preset libraries as data-only packs. Problemtypes, macros and sections are left out because they run, and there is no control outside the assistant. Effort: **M**.
 
-- **First test.** Export a material library and a problemtype as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open with their recorded values.
-- **Failure case.** A pack that needs a newer KKSS, lacks a dependency or would overwrite a file is refused before anything is written. Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
-- **Assistant parity.** Listing and inspecting packs is read-only. Installing and enabling need confirmation, and the assistant cannot enable scripts.
+- **First test.** Export a problemtype and a material library as a pack, install it in a clean profile, use both, then remove the pack and confirm that studies which used it still open.
+- **Failure case.** Problemtype scripts and macros stay off until the user reviews and enables them, and an update that changes a script asks again.
+- **Assistant parity.** The assistant cannot enable scripts.
 
 ### Check the shaft comparison on a solved shaft
 
