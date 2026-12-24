@@ -44,6 +44,29 @@ The displacement error drops from 10.21% to 2.05%. Coarse linear tetrahedra can 
 
 The fine mesh gives a 129.617 K rise. The low observed order (0.23) makes extrapolation sensitive to small changes. Three levels alone cannot establish asymptotic convergence.
 
+## Changed and wrong cases
+
+A claim that rests on one setup can pass by luck. These live tests solve a second setup, and a deliberately wrong one that must miss. They run only where Kratos is installed (`KKSS_RUN_TIER4_ACCEPTANCE=1`), not in the weekly workflow.
+
+| Claim | Changed case | KKSS | Exact | Wrong case that misses |
+|---|---|---|---|---|
+| Structural, static | Aluminium bar in tension, faces held in their normal direction | within 0.001 % | σL/E, on the contracted face | Pull entered in MPa |
+| Structural, thermal stress | Free expansion of an aluminium bar | 0.033120 m | αΔT·L = 0.033120 m | α in µm/(m·K) |
+| Structural, eigenvalue | First axial frequency, ν = 0 | 70.721 Hz | √(E/ρ)/(4L) = 70.719 Hz | Density in t/m³ |
+| Conduction | Heated slab, another conductivity | 51.846 K | qL²/(2k) = 51.840 K | Source per mm³ |
+
+The fluid-structure claim has no second setup yet.
+
+## Benchmarks with answers from outside KKSS
+
+| Case | KKSS | Published or textbook |
+|---|---|---|
+| NAFEMS T2, radiation | 927.008 K | 927 K |
+| NAFEMS T3, transient heat | 36.68 °C | 36.60 °C |
+| NAFEMS T4, convection | 18.27 °C | 18.3 °C |
+| Spinning disc, centre stress | 32.39 MPa | (3+ν)ρω²R²/8 = 32.38 MPa |
+| Spinning disc, largest radial displacement | 66.24 µm | 66.19 µm at r = 0.92 R |
+
 ## Recorded checks
 
 <!-- verification:table:begin -->

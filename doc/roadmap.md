@@ -380,7 +380,7 @@ These ideas come from what changed in the three programs since they were [first 
 
 ### Run changed and wrong cases for each verified claim
 
-The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Heat conduction and the three structural entries also have a changed case and a wrong one in live tests (`test/tier4Benchmark.test.ts`, `test/tier4Changed.test.ts`). The fluid-structure entry still rests on one setup, and the page does not yet show the extra cases. For each, also run a changed case and a deliberately wrong one, as ElmerStudio does, and put both on the page. Effort: **M**, on a machine with Kratos.
+The [verification page](./guide/verification.md) now lists what was checked for each type, and the documentation build fails when a claim loses its record. Heat conduction and the three structural entries also have a changed case and a wrong one in live tests (`test/tier4Benchmark.test.ts`, `test/tier4Changed.test.ts`). The page lists them. The fluid-structure entry still rests on one setup, and the weekly workflow does not run the extra cases. For each, also run a changed case and a deliberately wrong one, as ElmerStudio does, and put both on the page. Effort: **M**, on a machine with Kratos.
 
 - **First test.** The Mok benchmark with another fluid viscosity still converges to a plausible tip deflection, and a density in the wrong units fails.
 - **Failure case.** A wrong case that passes is reported, and the claim is downgraded to checked in part.
