@@ -644,6 +644,15 @@ document.getElementById("study-shrink")!.addEventListener("click", () => {
   ], values => workflowCall("study_shrink_failure", { studyId: study.id, maxRuns: Number(values.maxRuns), secondsPerRun: Number(values.secondsPerRun) }),
     t("Runs the solver many times on copies to find a small case that fails the same way. The study is not changed. Progress and a stop button are in the bottom panel."));
 });
+document.getElementById("study-calibrate")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  form.open(t("Calibrate from measurements…"), [
+    { name: "parameters", label: t("Values to find, one per line: setting,minimum,maximum"), multiline: true, value: "materials.0.values.YOUNG_MODULUS,50e9,500e9" },
+    { name: "measurements", label: t("Measurements, one per line: x,y,z,field,component,value,fit or check"), multiline: true, value: "0,0,0,DISPLACEMENT,z,0,fit\n0,0,0,DISPLACEMENT,z,0,check" },
+    { name: "maxRuns", label: t("Most solver runs:"), value: "15" },
+  ], values => workflowCall("study_calibrate", { studyId: study.id, parameters: values.parameters, measurements: values.measurements, maxRuns: Number(values.maxRuns) }),
+    t("Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed."));
+});
 document.getElementById("study-check-run")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });
@@ -1489,7 +1498,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

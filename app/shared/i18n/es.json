@@ -1906,5 +1906,9 @@
   "All rights reserved": "Todos los derechos reservados",
   "Licence of these files": "Licencia de estos archivos",
   "Pack written to {0}.": "Paquete escrito en {0}.",
-  "Removed {0}: {1} files deleted, {2} changed files kept.": "{0} quitado: {1} archivos borrados, {2} archivos modificados conservados."
+  "Removed {0}: {1} files deleted, {2} changed files kept.": "{0} quitado: {1} archivos borrados, {2} archivos modificados conservados.",
+  "Calibrate from measurements…": "Calibrar con mediciones…",
+  "Values to find, one per line: setting,minimum,maximum": "Valores a encontrar, uno por línea: ajuste,mínimo,máximo",
+  "Measurements, one per line: x,y,z,field,component,value,fit or check": "Mediciones, una por línea: x,y,z,campo,componente,valor,fit o check",
+  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Resuelve copias del caso hasta que coincida con tus mediciones y comprueba el resultado con las líneas marcadas como check. El estudio no se modifica."
 }

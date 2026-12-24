@@ -232,7 +232,7 @@ describe("the table itself", () => {
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(548);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(549);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -298,7 +298,7 @@ describe("the table itself", () => {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
     expect(meta).toHaveLength(4);
-    expect(app).toHaveLength(198);
+    expect(app).toHaveLength(199);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
     expect(kratos).toHaveLength(113);
     const pdf = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("pdf__"));
@@ -489,6 +489,7 @@ describe("the table itself", () => {
       "app__study_assumptions_set",
       "app__study_attach_mesh",
       "app__study_bind_parameter",
+      "app__study_calibrate",
       "app__study_copy_source_into_project",
       "app__study_create",
       "app__study_duplicate",

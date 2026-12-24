@@ -140,7 +140,7 @@ function parseOptionalString(value: unknown, path: string, maxLength = 120): str
 }
 
 /** Symmetric Jacobi eigendecomposition: returns eigenvalues descending and matching eigenvectors. */
-function symmetricEigen(matrix: number[][]): { values: number[]; vectors: number[][] } {
+export function symmetricEigen(matrix: number[][]): { values: number[]; vectors: number[][] } {
   const n = matrix.length;
   const a = matrix.map(row => [...row]);
   const v: number[][] = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));

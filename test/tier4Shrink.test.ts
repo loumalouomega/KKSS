@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject } from './helpers/liveProject';
+import { readPoints } from '../app/main/services/workflows/calibrateRun';
+import type { CalibrationOutcome } from '../app/main/services/workflows/calibrate';
 import type { Json } from '../app/main/services/workflows/contracts';
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a failing case', () => {
@@ -77,6 +79,32 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 shrink a 
       expect(out.removed.filter(r => r.includes(' half of Solid')).length).toBeGreaterThan(1);
       const small = await fs.readFile(path.join(out.directory, 'mesh.mdpa'), 'utf8');
       expect(small.length).toBeLessThan(text.length / 2);
+    } finally {
+      await close();
+    }
+  }, 600_000);
+
+  it('recovers a stiffness 30% off from deflections, checked on a held-back point', async () => {
+    const { root, invoke, cantilever, lastResult, studyOf, close } = await liveProject('calibrate');
+    try {
+      const { study, runId, state } = await cantilever({ conditionId: 'surfaceLoad', values: { modulus: 1000, direction: [0, 0, -1] } }, 0.5);
+      // The measurements are the deflections of the solve with the true stiffness.
+      const vtk = await fs.readFile(path.resolve(root, await lastResult(study.id, runId)), 'utf8');
+      const places = [3, 9, -3].map(x => ({ x, y: 0.5, z: 0.5 }));
+      const points = places.map(p => ({ ...p, field: 'DISPLACEMENT', component: 'z' as const, value: 0 }));
+      const truth = readPoints(vtk, points);
+      const wrong = structuredClone(state);
+      (wrong.materials[0] as { values: { YOUNG_MODULUS: number } }).values.YOUNG_MODULUS = 147e9;
+      await invoke('study_set_settings', { studyId: study.id, caseSettings: wrong as unknown as Json });
+      const out = await invoke('study_calibrate', { studyId: study.id, maxRuns: 10,
+        parameters: [{ path: 'materials.0.values.YOUNG_MODULUS', min: 50e9, max: 500e9 }],
+        measurements: points.map((p, i) => ({ ...p, value: truth[i], holdout: i === 2 })) }) as CalibrationOutcome & { summary: string };
+      console.info(out.summary);
+      expect(out.status).toBe('fitted');
+      expect(out.runs).toBeLessThanOrEqual(10);
+      expect(Math.abs(out.best!.values['materials.0.values.YOUNG_MODULUS']! / 210e9 - 1)).toBeLessThan(0.01);
+      expect(Math.abs(out.heldBack[0]!.errorPercent!)).toBeLessThan(1);
+      expect((await studyOf(study.id)).caseSettings).toEqual(wrong);
     } finally {
       await close();
     }

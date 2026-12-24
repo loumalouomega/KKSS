@@ -146,7 +146,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Start a transient run from a steady result](#start-a-transient-run-from-a-steady-result) | S–M | — |
 |  | [Raise the load in steps when a solve fails](#raise-the-load-in-steps-when-a-solve-fails) | S–M | Mesh “Apply a load in steps” |
 | **Learn from measurements** | [Show suggested sensors on the model](#show-suggested-sensors-on-the-model) | M | — |
-|  | [Calibrate case parameters against measurements](#calibrate-case-parameters-against-measurements) | L | Better after the readiness check |
 |  | [Correct a transient run with measurements](#correct-a-transient-run-with-measurements) | L | Rebuild a full field |
 |  | [Extend undo of an assistant turn](#extend-undo-of-an-assistant-turn) | M | — |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
@@ -254,14 +253,6 @@ The first nine proposals below come from the [SALOME review](#salome-review), an
 - **First test.** Take a finished sweep of a plate whose results combine two known shapes, see two suggested points marked on it and a remaining error of zero to rounding.
 - **Failure case.** Too few runs, or runs on different meshes, are refused with the reason.
 - **Assistant parity.** The read-only tool exists.
-
-### Calibrate case parameters against measurements
-
-Find the material or boundary values that make the simulation match a test. `app__run_calibration_validation` fits a straight-line model to numbers the user supplies, and **Goal seek** moves one value towards one target. This adds the missing loop: several bounded values, a measured curve, and a real Kratos run for each guess. ADAO’s `ParameterCalibrationTask` shows the range of methods. Effort: **L**, on the existing queue, goal seek and sensor alignment.
-
-- **First test.** Generate a cantilever deflection with a known stiffness, start from a value 30% off, and recover it within 1% in at most ten runs.
-- **Failure case.** Values that cannot be told apart, such as stiffness and thickness from a single deflection, are reported as such and not given as one confident answer. A failed run stops the loop, and the best result so far is kept.
-- **Assistant parity.** The assistant proposes values, bounds and a run limit. The user approves the plan once, as for a sweep, and part of the measurements is always held back to check the result.
 
 ### Score the assistant’s CAD models
 

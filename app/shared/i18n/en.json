@@ -1906,5 +1906,9 @@
   "All rights reserved": "All rights reserved",
   "Licence of these files": "Licence of these files",
   "Pack written to {0}.": "Pack written to {0}.",
-  "Removed {0}: {1} files deleted, {2} changed files kept.": "Removed {0}: {1} files deleted, {2} changed files kept."
+  "Removed {0}: {1} files deleted, {2} changed files kept.": "Removed {0}: {1} files deleted, {2} changed files kept.",
+  "Calibrate from measurements…": "Calibrate from measurements…",
+  "Values to find, one per line: setting,minimum,maximum": "Values to find, one per line: setting,minimum,maximum",
+  "Measurements, one per line: x,y,z,field,component,value,fit or check": "Measurements, one per line: x,y,z,field,component,value,fit or check",
+  "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed.": "Solves copies of the case until it matches your measurements, and checks the result against the lines marked check. The study is not changed."
 }
