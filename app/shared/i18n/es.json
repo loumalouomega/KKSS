@@ -1840,5 +1840,6 @@
   "Heat conduction with a convective end": "Conducción de calor con un extremo convectivo",
   "Uniform heat generation between fixed ends": "Generación uniforme de calor entre extremos fijos",
   "Plate with a hole (stress concentration)": "Placa con un agujero (concentración de tensiones)",
-  "Structural eigenvalue (cantilever modes)": "Autovalores estructurales (modos del voladizo)"
+  "Structural eigenvalue (cantilever modes)": "Autovalores estructurales (modos del voladizo)",
+  "Undo the turn before": "Deshacer la respuesta anterior"
 }

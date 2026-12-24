@@ -45,7 +45,7 @@ const ALLOWLIST: Record<string, number> = {
   "app/main/services/workflows/service.ts": 4668,
   // Reviewed: the reply-loop retry (logic in repetition.ts) added 15 lines, turn
   // undo (logic in turnUndo.ts) 32.
-  "app/main/services/chat/chatService.ts": 2047,
+  "app/main/services/chat/chatService.ts": 2051,
   // The app orchestrator: tabs, screens, panels, quit.
   "app/main/index.ts": 3223,
 };

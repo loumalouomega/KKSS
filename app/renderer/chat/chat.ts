@@ -1149,6 +1149,8 @@ document.addEventListener("keydown", (event) => {
 
 const turnUndo = document.getElementById("turn-undo") as HTMLButtonElement;
 turnUndo.addEventListener("click", () => { turnUndo.disabled = true; post({ type: "undoTurn" }); });
+const turnUndoEarlier = document.getElementById("turn-undo-earlier") as HTMLButtonElement;
+turnUndoEarlier.addEventListener("click", () => { turnUndoEarlier.disabled = true; post({ type: "undoTurn", earlier: true }); });
 
 function renderTurnChanges(changes: Extract<ChatToWebview, { type: "turnChanges" }>["changes"], error?: string): void {
   const bar = document.getElementById("turn-changes")!;
@@ -1162,6 +1164,8 @@ function renderTurnChanges(changes: Extract<ChatToWebview, { type: "turnChanges"
   document.getElementById("turn-changes-text")!.textContent = lines.join("\n");
   turnUndo.hidden = !changes.files.length;
   turnUndo.disabled = false;
+  turnUndoEarlier.hidden = !changes.earlier;
+  turnUndoEarlier.disabled = false;
   turnUndo.textContent = changes.state === "undo" ? t("Undo this turn") : t("Redo");
 }
 

@@ -252,7 +252,7 @@ Home’s **Stepped-shaft check** (and `app__shaft_check`) applies beam theory to
 
 ## Undo an assistant turn
 
-After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. If any of them changed since, nothing is touched and you are told which. Tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It covers the last such reply and is forgotten when KKSS closes.
+After a reply that changed files, the sidebar shows what changed with **Undo this turn**, then **Redo**. It restores the files the tools named, their sidecars and the study settings. If any of them changed since, nothing is touched and you are told which. Tools that run something, or write where KKSS cannot tell beforehand, are listed as **not covered**. It is forgotten when KKSS closes. The last five such turns are kept: after an undo, **Undo the turn before** goes one further back.
 
 ## When a reply repeats itself
 

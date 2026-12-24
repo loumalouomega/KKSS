@@ -1840,5 +1840,6 @@
   "Heat conduction with a convective end": "Heat conduction with a convective end",
   "Uniform heat generation between fixed ends": "Uniform heat generation between fixed ends",
   "Plate with a hole (stress concentration)": "Plate with a hole (stress concentration)",
-  "Structural eigenvalue (cantilever modes)": "Structural eigenvalue (cantilever modes)"
+  "Structural eigenvalue (cantilever modes)": "Structural eigenvalue (cantilever modes)",
+  "Undo the turn before": "Undo the turn before"
 }

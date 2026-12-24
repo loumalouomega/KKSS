@@ -101,6 +101,7 @@ import { buildSessionRecord, recordDigest } from "./sessionMetrics";
 import { applyCompaction, nextCount } from "./compaction";
 import { RepeatGuard, TextLoopGuard, askUnlessLooping, type LoopAttempt, LOOP_MESSAGE, cutLoop, repeatMessage, type Repeat } from "./repetition";
 import { TurnUndo, type TurnChanges } from "./turnUndo";
+import { TurnHistory } from "./turnHistory";
 import { createAnthropicProvider, DEFAULT_ANTHROPIC_MODEL } from "./providers/anthropic";
 import { createOpenAiCompatProvider, DEFAULT_GO_BASE_URL, DEFAULT_GO_MODEL, DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_BASE_URL, DEFAULT_ZEN_MODEL } from "./providers/openaiCompat";
 
@@ -741,7 +742,7 @@ export class ChatService {
           this.abort?.abort();
           break;
         case "undoTurn":
-          void this.swapTurn();
+          void this.swapTurn(msg.earlier === true);
           break;
         case "continueRepeat":
           if (this.busy || this.promptHooking) break;
@@ -1581,21 +1582,21 @@ export class ChatService {
   private turnDefsSuffix = "";
   private turnToolProfileLine = "";
 
-  /** The last turn that changed files, and the one still running. */
-  private undo: { convoId: string; turn: TurnUndo } | null = null;
+  /** The turns that changed files (of one conversation), and the one still running. */
+  private undo: { convoId: string; turns: TurnHistory } | null = null;
   private turnUndo: TurnUndo | null = null;
   private undoNote = "";
 
   turnChanges(): TurnChanges | null {
-    return this.undo && this.undo.convoId === this.ensureActive().id ? this.undo.turn.changes() : null;
+    return this.undo && this.undo.convoId === this.ensureActive().id ? this.undo.turns.changes() : null;
   }
 
-  private async swapTurn(): Promise<void> {
+  private async swapTurn(earlier = false): Promise<void> {
     if (this.busy || this.promptHooking || !this.turnChanges()) return;
     try {
-      const changes = await this.undo!.turn.swap();
+      const changes = await this.undo!.turns.swap(earlier);
       this.undoNote = changes.state === "redo" ? `\n\n[The user undid the previous turn's file changes: ${changes.files.join(", ")}. Re-read before relying on them.]` : "";
-      this.send({ type: "turnChanges", changes });
+      this.send({ type: "turnChanges", changes: this.turnChanges() });
     } catch (error) {
       this.send({ type: "turnChanges", changes: this.turnChanges(), error: error instanceof Error ? error.message : String(error) });
     }
@@ -1988,7 +1989,10 @@ export class ChatService {
       this.undoNote = "";
       const turnUndo = this.turnUndo;
       this.turnUndo = null;
-      if (turnUndo && await turnUndo.finish()) this.undo = { convoId: convo.id, turn: turnUndo };
+      if (turnUndo && await turnUndo.finish()) {
+        if (this.undo?.convoId !== convo.id) this.undo = { convoId: convo.id, turns: new TurnHistory() };
+        this.undo.turns.add(turnUndo);
+      }
       if (convo.alive) this.send({ type: "turnChanges", changes: this.turnChanges() });
       outputProgress.finish(tracked, outcome === "stopped" ? "cancelled" : outcome === "error" ? "failed" : "done");
       turnMetric.completedAt = Date.now();
