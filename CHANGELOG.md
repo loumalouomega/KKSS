@@ -7,7 +7,6 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
-
 - feat: **3MF works with the CAD Pre-Processing panels.** Mesh Health, region fit, Promote to B-rep, Repair, Fit to CAD, draft and printability read the meshio++ boundary surface.
 - feat: the Keyboard Shortcuts window lists the mesh viewer's keys beside CAD's.
 - feat: the assistant can choose the field, component and colour range a mesh view shows.
