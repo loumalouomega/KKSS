@@ -39,7 +39,7 @@ export async function studiesFromCut(store: ProjectStore, studyId: string, runId
   const settings = run.settings as State | undefined;
   if (settings?.problemtypeId !== "optimization" || run.state !== "succeeded") throw new Error("Only a succeeded structural optimisation run can be cut.");
   const caseDir = path.join(store.root, ".kkss", "runs", runId, "input");
-  const caseMesh = caseMeshOf(caseDir);
+  const caseMesh = await fs.stat(caseDir).then(() => caseMeshOf(caseDir), () => undefined);
   if (!caseMesh) throw new Error("The run’s case folder no longer holds its mesh.");
   // Refuses loose pieces and cut-through supports or loads, before anything is created.
   const { row, model } = await cutShape(caseDir, { densityField: "DENSITY", threshold });
