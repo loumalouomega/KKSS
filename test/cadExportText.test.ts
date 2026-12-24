@@ -1320,12 +1320,14 @@ describe("occt panel handlers (hole table / exact measure / BOM)", () => {
   });
 
   it("BOM: no-parts short-circuit, then scad warning posted + merged into rows post", async () => {
-    const empty = fakePanelDeps({ readParts: async () => [], computeBom: async () => ({ rows: [], warnings: [] }) });
+    const withOrigins = async (rows: unknown[]) => rows.map((r) => ({ ...(r as object), origins: [] }));
+    const empty = fakePanelDeps({ withOrigins, readParts: async () => [], computeBom: async () => ({ rows: [], warnings: [] }) });
     await runBom(empty.base as never, { requestId: "r2", route: routeFile("/m/case.stp") });
     expect(empty.posts).toHaveLength(1);
     expect(empty.posts[0]).toMatchObject({ type: "bomResult", warnings: [BOM_NO_PARTS_WARNING] });
 
     const full = fakePanelDeps({
+      withOrigins,
       readParts: async () => [{ name: "P" } as Part],
       computeBom: async () => ({ rows: [{ part: "P" }], warnings: ["bom-warn"] }),
     });
@@ -1730,7 +1732,7 @@ describe("meshio ops + standard parts + text import", () => {
     const events: string[] = [];
     const posts: Array<{ type: string; path?: string | null }> = [];
     const base = {
-      download: async () => ({ available: true, value: { bytes: Buffer.from("STEP") } }),
+      download: async () => ({ available: true, value: { bytes: Buffer.from("STEP"), pageUrl: "https://step.parts/p/1" } }),
       showSaveDialog: async () => "/parts/bolt.step",
       writeFile: async (p: string) => { events.push(`write:${p}`); },
       onOpenRequest: (p: string) => { events.push(`open:${p}`); },
@@ -1739,7 +1741,7 @@ describe("meshio ops + standard parts + text import", () => {
     const args = { requestId: "r1", id: "p1", docPath: "/models/case.stp", suggestedName: "bolt.step" };
     expect(standardPartsInsertDefaultPath(args.docPath, args.suggestedName)).toBe("/models/bolt.step");
     await runStandardPartsInsert(base as never, args);
-    expect(events).toEqual(["write:/parts/bolt.step", "open:/parts/bolt.step"]);
+    expect(events).toEqual(["write:/parts/bolt.step", "write:/parts/bolt.step.origin.json", "open:/parts/bolt.step"]);
     expect(posts[0].path).toBe("/parts/bolt.step");
 
     posts.length = 0; events.length = 0;

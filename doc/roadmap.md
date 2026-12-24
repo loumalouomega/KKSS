@@ -142,7 +142,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
-|  | [Licence and author summary in reports and exported projects](#licence-and-author-summary-in-reports-and-exported-projects) | S | CAD “Author and licence per Part” |
 |  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 |  
@@ -182,14 +181,6 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
   - A pinned steel beam, 1 m long and 20 mm deep: first frequency 45.8 Hz, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression. It waits for Mesh’s “Frequencies of a part under load”.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
-
-### Licence and author summary in reports and exported projects
-
-List who made each downloaded part and material, and under what licence, in the study report and before a project is exported or shared. This matters in practice: FreeCAD’s parts library is offered under CC-BY 3.0, yet 1,778 of its 3,237 documents say “All rights reserved” in their own metadata. Effort: **S**, after CAD’s “Author and licence per Part”.
-
-- **First test.** Export a study with one step.parts component, one library material and one part of unknown origin, and see all three listed with their source.
-- **Failure case.** Unclear or conflicting rights are named before export and shown as “unknown”. KKSS reports what the files say and does not judge whether sharing is allowed.
-- **Assistant parity.** Add the summary to the study report and to the confirmation shown by `app__project_pack`; no new tool is needed.
 
 ### Building frame from IFC to a solved case
 
@@ -313,7 +304,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
 - **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD “Pipe tee with chamfer or fillet” split into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **CAD “Author and licence per Part” → [Licence and author summary](#licence-and-author-summary-in-reports-and-exported-projects).** The report can only repeat what each Part records.
 - **Mesh “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Mesh “Keep or empty regions in topology optimisation” → Mesh “Compare an optimised shape at several thresholds” → [Check an optimised shape before using it](#check-an-optimised-shape-before-using-it).** The last two can start without the first two, but a shape that lost its bolt holes is rarely useful.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
