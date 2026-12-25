@@ -489,7 +489,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 147 | 65 | 82 | 78 |
+| `cad` | 148 | 66 | 82 | 78 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 81 | 30 | 51 | 39 |
@@ -709,7 +709,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (147)</summary>
+<details><summary><code>cad</code> (148)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -734,6 +734,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__check_mesh_quality` | read | — |
 | `cad__check_pose_sweep` | read | — |
 | `cad__check_printability` | read | — |
+| `cad__check_sketch` | read | — |
 | `cad__check_tetrahedra` | read | — |
 | `cad__check_tolerance` | read | — |
 | `cad__clip_mesh` | write | paths: `path`, `outputPath` |
