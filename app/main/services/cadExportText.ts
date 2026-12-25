@@ -625,10 +625,11 @@ export function drawingSheetRefusal(route: FileRoute): string | null {
 }
 
 /** Drawing-sheet format quick-pick rows (SVG/DXF). */
-export function drawingSheetFormatChoices(): Array<{ label: string; description: string; format: "svg" | "dxf" }> {
+export function drawingSheetFormatChoices(): Array<{ label: string; description: string; format: "svg" | "dxf" | "pdf" }> {
   return [
     { label: "SVG", description: "vector drawing, prints at the sheet's physical size", format: "svg" },
     { label: "DXF", description: "layers 0 / HIDDEN / DIMENSIONS / BORDER / TITLE", format: "dxf" },
+    { label: "PDF", description: "one vector page at the sheet's true size", format: "pdf" },
   ];
 }
 
@@ -904,7 +905,7 @@ export function remeshAlreadyExistsMessage(target: string): string {
  */
 export function drawingSheetOptionsOf(args: {
   views: DrawingSheetView[];
-  format: "svg" | "dxf";
+  format: "svg" | "dxf" | "pdf";
   paper: PaperSize;
   annotations: DimensionSource[];
   layerFilter?: LayerDrawSubset[];
@@ -1506,7 +1507,7 @@ export const SHEET_SECTION_LAYER_NOTE = "Section views cannot combine with a lay
 
 /** Effects of the drawing-sheet export, injected (cadHost owns the picks). */
 export interface ExportSheetDeps {
-  pickFormat: () => Promise<{ format: "svg" | "dxf" } | undefined>;
+  pickFormat: () => Promise<{ format: "svg" | "dxf" | "pdf" } | undefined>;
   pickPaper: () => Promise<{ paper: PaperSize } | undefined>;
   pickSectionChoice: () => Promise<{ section: boolean } | undefined>;
   pickSectionParent: () => Promise<{ view: "front" | "top" | "right" | "iso-ftr" } | undefined>;
@@ -1585,7 +1586,7 @@ export async function runExportSheet(
   const holePick =
     args.route.strategy === "occt" ? await deps.pickHoleCallouts() : undefined;
   if (args.route.strategy === "occt" && !holePick) return;
-  await deps.promptSaveAndWrite(format, format === "dxf" ? "DXF Drawing" : "SVG Drawing", async () => {
+  await deps.promptSaveAndWrite(format, format === "dxf" ? "DXF Drawing" : format === "pdf" ? "PDF Drawing" : "SVG Drawing", async () => {
     const scadWarnings: string[] = [];
     const src = await deps.readOcctSource(scadWarnings);
     for (const w of scadWarnings) deps.postStatus(w);
