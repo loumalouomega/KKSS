@@ -154,6 +154,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   mesh__mesh_contact_pairs: ["path", "outputPath"],
   mesh__mesh_adapt: ["path", "outputPath", "sizeMapPath"],
   mesh__mesh_frequency_response: ["path", "outputPath"],
+  mesh__mesh_free_motions: ["path", "outputPath"],
   mesh__mesh_convert: ["path", "outputPath"],
   mesh__mesh_derive: ["path", "outputPath"],
   mesh__mesh_export_table: ["path", "outputPath"],

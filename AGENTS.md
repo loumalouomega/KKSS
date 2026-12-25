@@ -465,10 +465,10 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**21.3.0**, the version both submodules lock
-  and the one KKSS stages; cad 4.8.0 and mesh 6.9.0 both declare `^21.3.0`,
-  so the pairing is verified by `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`
-  as well as by the pins agreeing — re-run both after either bump;
+  `@meshioplusplus/wasm` package (**22.0.0**, mesh's pin and the one KKSS
+  stages; cad still declares `^21.3.0`, so the pairing is verified only by
+  `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`, re-run both
+  after either bump;
   since 10.20 the package has the field-only `.dex`/`.ip`/`.mff` formats —
   point fields, no geometry — the write-only SVG/TikZ figure formats exposed in
   the export menu's "Figures" group, and, since it statically links HDF5/netCDF,
@@ -2056,6 +2056,8 @@ release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 141 CAD + 76 mesh + 4 aggregation + 113 kratos + 12
 pdf, plus 162 app-owned tools, 508 policy rows) and the 3.18.0 notes below.
+
+**CAD `29bb94f` and Mesh `82a23938` (meshio++ 22.0.0).** CAD adds keep-solid/keep-empty Part roles, extrude both ways, Pattern at Points and the wall-layer fit check; the host answers its `wallFitRequest` through `cadWallFit.ts`. Mesh adds repair, remote force, cylinder loads, hot spots, `mesh_free_motions` (write, scoped to `path`/`outputPath`; 559 policy rows: 142 CAD + 81 mesh + 4 mcp + 207 app + 113 kratos + 12 pdf), factor sliders in load combinations and a side-by-side topology cut view. CAD still declares meshio++ `^21.3.0` while the staged tree is mesh's 22.0.0, so both runtime tests are the gate.
 
 **Shorter ribbons (CAD-Preview#246, VSCode-MDPA-Preview#286).** Each ribbon section shows its everyday commands and lists the rest behind its name, with pins instead of stars. While the ribbon is shown the floating toolbar is gone and its menu parts live in the section lists.
 

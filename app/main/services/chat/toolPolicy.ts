@@ -678,6 +678,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // required) and optionally a CAD size map.
   mesh__case_modes: "write",
   mesh__mesh_frequency_response: "write",
+  // Writes a mesh only when outputPath is given.
+  mesh__mesh_free_motions: "write",
   mesh__mesh_adapt: "write",
 
   // ---- mesh 6.6.0 companion operations ------------------------------------

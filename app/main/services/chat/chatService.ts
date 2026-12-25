@@ -429,7 +429,7 @@ createSubModelPartFromSelection (explicit per-kind ids or a seed resolved at app
 Shared property edits affect every referencing entity; clone and reassign for a selective change. Deleting \
 entities also cleans orphan nodes and narrows fields and SubModelParts. The viewer exposes Selection sets, \
 Advanced > Properties editor, and Inspect > Probe line; mesh_probe samples the same distance-versus-value profile. \
-mesh_field_integrate gives cell-measure-weighted totals and means per region, mesh_flow_balance computes \
+mesh_free_motions lists how each connected body can still move under given supports (supports only, nothing is solved; write tool when outputPath is given), mesh_field_integrate gives cell-measure-weighted totals and means per region, mesh_flow_balance computes \
 signed section flux and pressure drops, including allSteps scans and optional pressureDensity/pressureReference \
 for explicit kinematic-pressure-to-Pa reporting (mass-flux density is never reused implicitly), \
 mesh_curvature reports surface curvature and its Gauss–Bonnet check, \

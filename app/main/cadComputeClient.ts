@@ -352,6 +352,7 @@ export const cadCompute = {
   // triangles any source reduces to (the worker spreads printabilityHost, and
   // kernelActivity.ts keys it to OCCT).
   checkPrintability: rpc<typeof printabilityHost.checkPrintability>("checkPrintability"),
+  checkWallLayers: rpc<typeof printabilityHost.checkWallLayers>("checkWallLayers"),
   // cad 3.28.0's Draft panel: the same facts-only kernel path as check_draft,
   // plus the per-corner draft overlay the webview colours the view with.
   // kernelActivity.ts keys it to OCCT, so cadKernelStatus needs no alias.
