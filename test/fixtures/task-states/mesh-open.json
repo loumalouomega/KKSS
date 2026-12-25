@@ -655,6 +655,11 @@
       "enabled": true
     },
     {
+      "path": "View > CAD Beside This Mesh",
+      "label": "CAD Beside This Mesh",
+      "enabled": true
+    },
+    {
       "path": "View > Reset Layout",
       "label": "Reset Layout",
       "enabled": true

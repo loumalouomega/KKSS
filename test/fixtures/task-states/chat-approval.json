@@ -645,6 +645,11 @@
       "enabled": true
     },
     {
+      "path": "View > CAD Beside This Mesh (open a mesh first)",
+      "label": "CAD Beside This Mesh (open a mesh first)",
+      "enabled": false
+    },
+    {
       "path": "View > Reset Layout",
       "label": "Reset Layout",
       "enabled": true

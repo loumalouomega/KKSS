@@ -1,4 +1,5 @@
 import { finishOpen } from "./services/performance";
+import { cadFieldMessage, type FieldRequest } from "./services/viewFieldTool";
 import { sanitizeSelection, type SelectionSummary } from "./services/selectionSummary";
 import { diffPartIdentities } from "./services/partIdentity";
 /**
@@ -470,11 +471,9 @@ export class CadHost {
   viewWebContents(): WebContentsView["webContents"] {
     return this.view.webContents;
   }
-  /** Pending embedder catalogue/run round-trips (`app__view_commands` /
-   *  `app__view_command`, roadmap item 33), keyed by requestId. */
+  /** Pending embedder round-trips (`app__view_command*`, `app__view_field`), by requestId. */
   private readonly viewRequests = new ViewRequestCorrelator("kkss-view");
-  /** The viewer's embedder command catalogue, as reported (unfiltered — the
-   *  presentation filter lives in services/viewCommands.ts). */
+  /** The viewer's command catalogue, unfiltered (services/viewCommands.ts filters it). */
   async requestCommandCatalogue(): Promise<Array<{ id: string; title: string; category: string; available: boolean; reason?: string }>> {
     if (!this.doc) throw new Error("No CAD document is open in the focused tab.");
     const requestId = this.viewRequests.nextId();
@@ -490,6 +489,11 @@ export class CadHost {
     this.post({ type: "runCommand", id, requestId });
     return reply;
   }
+  async showField(request: FieldRequest): Promise<Record<string, unknown>> {
+    if (!this.doc) throw new Error("No CAD document is open in the focused tab.");
+    const requestId = this.viewRequests.nextId(), message = cadFieldMessage(request, requestId);
+    const reply = this.viewRequests.await<Record<string, unknown>>(requestId, 5000, "The CAD view did not answer in time."); this.post(message); return reply;
+  }
   /** Frame the current selection (the viewer's own `zoomToSelection`). */
   zoomToSelection(): void {
     if (this.doc) this.post({ type: "zoomToSelection" });
@@ -497,14 +501,12 @@ export class CadHost {
   private configState(): ConfigurationState {
     return configStateOf(this.currentConfigurations, this.currentActiveConfiguration);
   }
-  /** The ops every replay consumes: `currentEdits` with the ACTIVE configuration's suppressed indices overlaid (clones
-   *  carrying `suppressed: true`). `currentEdits` itself — persisted, posted back and rebound — is never touched, so the
-   *  user's own suppress toggle stays independent of the configuration's (cad 3.38.0, provider.effectiveEdits). */
+  /** The ops every replay consumes: `currentEdits` with the active configuration's suppressed indices overlaid.
+   *  `currentEdits` itself is never touched, so the user's own suppress toggle stays independent (provider.effectiveEdits). */
   private effectiveEdits(): EditOp[] {
     return effectiveEditsOf(this.currentEdits, this.currentConfigurations, this.currentActiveConfiguration);
   }
-  /** Saving bakes the replayed tail into the source and moves the watermark past every op, so a tail op the active
-   *  configuration suppresses would vanish from every configuration. Returns the refusal text, or null. */
+  /** Refusal when a save would bake away a tail op the active configuration suppresses, or null. */
   private configSuppressionSaveRefusal(): string | null {
     return configSuppressionSaveRefusalOf(this.currentEdits, this.currentConfigurations, this.currentActiveConfiguration, this.currentBakedThrough);
   }
@@ -1357,13 +1359,11 @@ export class CadHost {
       return;
     }
     if (msg.type === "selectionChanged") {
-      // The embedder selection report: kept (sanitized) for the chat context
-      // suffix, so "this face" resolves to ids the tools accept.
+      // Kept (sanitized) for the chat context suffix, so "this face" resolves to ids.
       this.selection = sanitizeSelection(msg);
       return;
     }
     if (msg.type === "commandCatalogue") {
-      // Reply to `app__view_commands` (roadmap item 33).
       this.viewRequests.settle(msg.requestId, Array.isArray(msg.commands) ? msg.commands : []);
       return;
     }
@@ -1371,9 +1371,9 @@ export class CadHost {
       this.viewRequests.settle(msg.requestId, { ok: msg.ok === true, ...(typeof msg.reason === "string" ? { reason: msg.reason } : {}) });
       return;
     }
+    if (msg.type === "colorFieldSelection") return void this.viewRequests.settle(msg.requestId, { ok: msg.ok, field: msg.field, kind: msg.kind, available: msg.available, reason: msg.reason });
     if (msg.type === "ready") {
-      // First, before any early return: the status bar shows readiness even for
-      // a blank tab (provider.ts posts it ahead of the `!route` check too).
+      // Before any early return: a blank tab's status bar shows readiness too.
       this.post({ type: "kernelStatus", state: kernelState() });
       if (!this.doc) {
         this.post({ type: "status", text: "No file open — use Open… in the toolbar" });

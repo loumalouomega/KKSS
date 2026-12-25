@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { parseFieldRequest, viewFieldTool } from "../app/main/services/viewFieldTool";
+import { cadFieldMessage, parseFieldRequest, viewFieldTool } from "../app/main/services/viewFieldTool";
 
 describe("app__view_field", () => {
   it("passes a well-formed request on and returns the viewer's answer", async () => {
@@ -20,5 +20,17 @@ describe("app__view_field", () => {
     for (const bad of [{ field: "" }, { component: "w" }, { component: 0 }, { range: [1, 1] }, { range: [0] }, { range: [0, "1"] }]) {
       expect(() => parseFieldRequest(bad as Record<string, unknown>)).toThrow();
     }
+  });
+});
+
+describe("cadFieldMessage", () => {
+  it("names the field and its location as the CAD viewer takes them", () => {
+    expect(cadFieldMessage(parseFieldRequest({ field: "T (Nodal, scalar)" }), "r")).toEqual({ type: "setColorField", requestId: "r", field: "T", kind: "point" });
+    expect(cadFieldMessage({ field: "Elemental:q" }, "r")).toMatchObject({ field: "q", kind: "cell" });
+    expect(cadFieldMessage({ field: "T" }, "r")).not.toHaveProperty("kind");
+  });
+  it("refuses what a CAD view cannot do", () => {
+    expect(() => cadFieldMessage({ field: "T", range: [0, 1] }, "r")).toThrow(/scalar field only/);
+    expect(() => cadFieldMessage({}, "r")).toThrow(/field is required/);
   });
 });

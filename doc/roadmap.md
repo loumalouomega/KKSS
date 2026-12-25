@@ -85,7 +85,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 | --- | --- |
 | **One language across the window**<br>CAD and Mesh translations (mesh item 15 + CAD *Multilingual user interface*) · M | Shipped: shell `en`/`es`, CAD 4.7+ `en`/`es` webview catalogue (`viewerDefaults.uiLocale`) and Mesh `fr`/`de`/`pt-BR`. Remaining: add `fr`, `de` and `pt-BR` shell catalogues (`test/verificationQuality.test.ts` key and interpolation parity over all five), pass the resolved locale to `meshPage()`/`applyLocale()`, and extend CAD host strings as upstream grows. Run e2e with a pseudo-locale and `layoutAudit.mjs` at the longest locale; missing keys must fall back cleanly to English without raw key strings. Require native review before dropping the preview tag. |
 | **Shared up-axis**<br>Mesh up-axis embedder input · S in KKSS | Shipped: shared Navigation Preset across both viewers, matching view-snap keys, within-mode side-by-side split and **CAD Beside This Mesh** with linked cameras from the handoff manifest. Remaining: pass `cadUpAxis` to Mesh once it exposes an up-axis input. |
-| **Assistant control of the displayed field, component and range**<br>CAD colour-by-field · S | Shipped for mesh views as `app__view_field`, beside `app__view_snapshot`, the selection context and `app__view_command`, with a “show me” step in the [AI tutorial](./guide/tutorial-ai-simulation.md). Remaining: the same for CAD’s colour-by-field, which has no embedder command yet. |
 
 The shortcut and camera changes affect presentation only (no new assistant write tools; the context suffix already carries the user’s locale). Keep tool identifiers, setting IDs and file formats untranslated.
 
@@ -275,7 +274,6 @@ A few items must land in order, and getting the order wrong causes rework:
 
 - **XDMF/HDF5 read-back → remote XDMF field review.** Remote XDMF/HDF5 results are only reviewable once meshio++ reads Kratos’s temporal XDMF; VTK and GiD discovery already have live acceptance.
 - **CAD simulation intent + mesh item 72 suggestions → CAD Parts picker presets.** The study store, wizard proposal, checklist step and shared project material library have shipped; only the CAD picker surface remains.
-- **CAD colour-by-field embedder command → assistant control in CAD.** `app__view_field` covers mesh views; CAD’s colour-by-field selector has no embedder contract yet.
 - **More interface languages → layout and accessibility audits.** New locales and any later layout change re-audit every page across the canonical design layer shared by all three repositories.
 - **Cross-mode split → linked camera across modes.** The within-mode split has shipped (drag reorder, pair persistence, halved body bounds); linking a camera across modes additionally needs the screen model to show CAD and Mesh at once.
 - **CAD “Open FreeCAD documents” → CAD “FreeCAD FEM set-ups as Parts, roles and materials” → [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study).** The viewer must read the file and its face references reliably before KKSS can propose a case from them.
