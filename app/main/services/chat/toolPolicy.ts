@@ -491,6 +491,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__set_variables: "write",
   cad__import_variables: "write",
   cad__feature_sizes: "read",
+  cad__check_hex_readiness: "read",
   cad__find_variable_range: "read",
   cad__find_waterline: "read",
   cad__set_part: "write",
