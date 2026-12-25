@@ -472,7 +472,7 @@ describe("drawing sheet gate and choices", () => {
   });
 
   it("labels the format and paper picks", () => {
-    expect(drawingSheetFormatChoices().map((c) => c.format)).toEqual(["svg", "dxf"]);
+    expect(drawingSheetFormatChoices().map((c) => c.format)).toEqual(["svg", "dxf", "pdf"]);
     expect(drawingPaperChoices(["fit", "A3", "A4"])).toEqual([
       { label: "Fit (1:1)", description: "sheet sized to the views at full scale", paper: "fit" },
       { label: "A3", description: "landscape — largest standard scale that fits", paper: "A3" },
