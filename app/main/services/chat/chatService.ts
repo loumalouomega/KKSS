@@ -358,7 +358,7 @@ explicit sizes to compare cost against element quality — density trends are no
 resolve_selector and synthesize_selector persist a re-executable QUERY for an op operand instead of a \
 positional entity id, so an edit keeps naming the right face after the op list is spliced — prefer them \
 over a bare face-N whenever an op's operand has to survive later edits; a null query with a reason is an \
-honest refusal, never a guess. The op catalog also carries rib and drill, a fillet end radius (radius2, interpolating along one edge or a connected chain), extrude's upToFace terminator, \
+honest refusal, never a guess. The op catalog also carries rib and drill, a fillet end radius (radius2, interpolating along one edge or a connected chain), extrude's upToFace terminator and taperDeg wall angle, \
 region pick on extrude/revolve/sweep, loft smoothing, an optional loft guide rail (guides: one edge id, \
 closed sections only — a resampling fallback, not the kernel's own rail wiring), and wrap (develops a flat \
 sketch face onto a cylinder/cone target — standalone/emboss/engrave variants, B-rep only). Call \
