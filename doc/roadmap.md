@@ -52,7 +52,7 @@ These are starting points for the next round of work (as of KKSS 4.1.0). Check t
 
 On Kratos 10.4.2–10.4.4, `single_mesh_xdmf_output_process` has two defects: its XDMF step ignores `mock_hdf5_file_io` and opens the mesh file for real in `exclusive` mode, and `TimeLabel()` rewrites `e-` to `e*`, collapsing the time axis of any file stem ending in `e`. Settings that avoid both — `file_settings` `{file_name: "<model_part_name>_results-<time>", file_access_mode: "read_write"}` plus `HDF5_USE_FILE_LOCKING=FALSE` — write a correct index (nine distinct times, `DISPLACEMENT`, nine `.h5` companions, mesh duplicated under `/ModelData`, a `Time` on every grid).
 
-The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carries no mesh grid`. Probes (`tools/workflows/xdmfProbe.mjs`) show the gap is the temporal collection itself, not Kratos’s nesting: a Kratos-layout (per-step spatial collections), a flat multi-file series and a minimal single-file temporal index are all refused. KKSS 3.18+ stages 21.3.0 with the same reader surface; record the exact version tested when repeating the probe.
+The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carries no mesh grid`. Probes (`tools/workflows/xdmfProbe.mjs`) show the gap is the temporal collection itself, not Kratos’s nesting: a Kratos-layout (per-step spatial collections), a flat multi-file series and a minimal single-file temporal index are all refused. KKSS 3.18+ stages 21.3.0 with the same reader surface; record the exact version tested when repeating the probe. meshio++ 22.0.0 (tried 2026-12-25 with the mesh server over that package) refuses all three layouts with the same error.
 
 </details>
 
