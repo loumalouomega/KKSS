@@ -603,6 +603,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // are facts only; the iterative CAD fit writes a solid at outputPath (options
   // can carry a stepPath, so it stays unscoped).
   mesh__mesh_check_tetrahedra: "read",
+  mesh__mesh_flow_scorecard: "read",
   mesh__mesh_measure: "read",
   mesh__mesh_mass_properties: "read",
   mesh__mesh_geodesic_path: "read",

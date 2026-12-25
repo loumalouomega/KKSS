@@ -75,6 +75,10 @@ it.skipIf(!fs.existsSync(server))('bundled mesh MCP preserves selection, edits a
     const intersections = await call('mesh_intersections', { path: source });
     expect(JSON.stringify(intersections)).toMatch(/clean/);
     expect(JSON.stringify(intersections)).not.toMatch(/"clean":false/);
+    // mesh 6.11 roadmap batch: the flow scorecard answers on the staged server,
+    // and field transfer offers keeping the total.
+    const scorecard = await call('mesh_flow_scorecard', { path: source });
+    expect(JSON.stringify(scorecard)).toMatch(/not_checked/);
     // mesh 5.32.0 (meshio++ 18.3): STEP/IGES read controls, per-run quantity
     // plots against a case parameter, and the run-comparison quantity.
     expect(tools.find(t => t.name === 'mesh_info')?.inputSchema.properties).toHaveProperty('cadRead');
