@@ -489,7 +489,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 143 | 61 | 82 | 78 |
+| `cad` | 146 | 64 | 82 | 78 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 81 | 30 | 51 | 39 |
@@ -709,7 +709,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (143)</summary>
+<details><summary><code>cad</code> (146)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -756,11 +756,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__export_technical_drawing` | write | paths: `path`, `outputPath` |
 | `cad__export_tessellated_stl` | write | paths: `path`, `outputPath`, `libraryPath` |
 | `cad__extract_flow_volume` | write | paths: `path`, `outputPath` |
+| `cad__feature_sizes` | read | — |
 | `cad__find_interfaces` | read | — |
 | `cad__find_mesh_intersections` | read | — |
 | `cad__find_small_features` | read | — |
 | `cad__find_symmetry` | read | — |
 | `cad__find_symmetry_plane` | read | — |
+| `cad__find_variable_range` | read | — |
+| `cad__find_waterline` | read | — |
 | `cad__fit_cad_iterate` | write | paths: `path`, `outputPath` |
 | `cad__fit_mesh_curves` | write | paths: `path`, `outputPath` |
 | `cad__fit_mesh_region` | write | paths: `path` |
