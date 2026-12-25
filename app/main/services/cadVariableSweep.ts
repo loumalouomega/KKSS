@@ -1,4 +1,5 @@
 import { evaluateVariables, resolveEditOps, type ParamVariable } from "../../../cad/src/editVariables";
+import { probedModel, variableRangeOf, type RangePart, type VariableRange } from "../../../cad/src/variableRange";
 import type { EditOp } from "../../../cad/src/editOps";
 import type { FileRoute } from "../../../cad/src/fileRouter";
 
@@ -58,4 +59,35 @@ export async function runVariableSweep(
     rows.push(row);
   }
   return { cancelled, rows };
+}
+
+/** Effects of the Variables-panel range search (`variableRangeRequest`). */
+export interface VariableRangeDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  variables: () => ParamVariable[];
+  tailOps: () => EditOp[];
+  parts: () => RangePart[];
+  loadBRep: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<Parameters<typeof probedModel>[0]>;
+}
+
+/**
+ * How far one variable can move before the model stops being the same kind of
+ * model. Rebuilds in memory; nothing is persisted. Mirrors `provider.ts`.
+ */
+export async function runVariableRange(
+  deps: VariableRangeDeps,
+  args: { route: FileRoute | undefined; variable: string },
+): Promise<{ current: number; lower: VariableRange["lower"]; upper: VariableRange["upper"] }> {
+  if (!args.route || args.route.strategy !== "occt") throw new Error("Finding a variable's range needs a B-rep source.");
+  const src = await deps.readOcctSource([]);
+  const vars = deps.variables();
+  const ops = deps.tailOps();
+  const current = evaluateVariables(vars).values[args.variable];
+  if (!Number.isFinite(current)) throw new Error(`Unknown variable '${args.variable}'.`);
+  const { lower, upper } = await variableRangeOf(current, deps.parts(), async (value) => {
+    const overridden = vars.map((v) => (v.name === args.variable ? { ...v, expr: String(value) } : v));
+    const resolved = resolveEditOps(ops, evaluateVariables(overridden).values);
+    return probedModel(await deps.loadBRep(src.bytes, src.format, resolved.ops), resolved.issues);
+  });
+  return { current, lower, upper };
 }

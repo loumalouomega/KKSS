@@ -261,7 +261,7 @@ import {
 } from "../../cad/src/processLimits";
 import { compileParametricScript } from "../../cad/src/parametricScript";
 import { evaluateVariables } from "../../cad/src/editVariables";
-import { runVariableSweep } from "./services/cadVariableSweep";
+import { runVariableRange, runVariableSweep } from "./services/cadVariableSweep";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
 import { answerWallFit } from "./cadWallFit";
@@ -2033,6 +2033,23 @@ export class CadHost {
         }, { requestId: msg.requestId, route: doc.route, entityId: msg.entityId });
       } catch (err) {
         this.post({ type: "massPropertiesError", requestId: msg.requestId, message: (err as Error).message });
+      }
+      return;
+    }
+
+    if (msg.type === "variableRangeRequest") {
+      try {
+        const route = doc.route;
+        const range = await runVariableRange({
+          readOcctSource: (warnings) => this.readOcctSource(doc.path, route!.format, warnings),
+          variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
+          tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
+          parts: () => this.currentParts,
+          loadBRep: (bytes, format, ops) => cadCompute.loadBRep(this.runtimePath, bytes, format as OcctSourceFormat, ops),
+        }, { route, variable: msg.variable });
+        this.post({ type: "variableRangeResult", requestId: msg.requestId, ...range });
+      } catch (err) {
+        this.post({ type: "variableRangeError", requestId: msg.requestId, message: (err as Error).message });
       }
       return;
     }
