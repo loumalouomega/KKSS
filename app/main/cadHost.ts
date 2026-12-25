@@ -261,7 +261,7 @@ import {
 } from "../../cad/src/processLimits";
 import { compileParametricScript } from "../../cad/src/parametricScript";
 import { evaluateVariables } from "../../cad/src/editVariables";
-import { runVariableRange, runVariableSweep } from "./services/cadVariableSweep";
+import { answerVariablesRequest } from "./services/cadVariableSweep";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
 import { answerWallFit } from "./cadWallFit";
@@ -2037,45 +2037,24 @@ export class CadHost {
       return;
     }
 
-    if (msg.type === "variableRangeRequest") {
-      try {
-        const route = doc.route;
-        const range = await runVariableRange({
-          readOcctSource: (warnings) => this.readOcctSource(doc.path, route!.format, warnings),
-          variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
-          tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
-          parts: () => this.currentParts,
-          loadBRep: (bytes, format, ops) => cadCompute.loadBRep(this.runtimePath, bytes, format as OcctSourceFormat, ops),
-        }, { route, variable: msg.variable });
-        this.post({ type: "variableRangeResult", requestId: msg.requestId, ...range });
-      } catch (err) {
-        this.post({ type: "variableRangeError", requestId: msg.requestId, message: (err as Error).message });
-      }
-      return;
-    }
-
     if (msg.type === "variableSweepCancel") {
       this.cancelledVariableSweeps.add(msg.requestId);
       return;
     }
 
-    if (msg.type === "variableSweepRequest") {
-      try {
-        const route = doc.route;
-        const result = await runVariableSweep({
-          readOcctSource: (warnings) => this.readOcctSource(doc.path, route!.format, warnings),
-          variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
-          tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
-          computeVolume: async (bytes, format, ops) =>
-            (await cadCompute.computeMassProperties(this.runtimePath, bytes, format as OcctSourceFormat, ops, null)).volume ?? null,
-          isCancelled: () => this.cancelledVariableSweeps.has(msg.requestId),
-        }, { route, points: msg.points });
-        this.cancelledVariableSweeps.delete(msg.requestId);
-        this.post({ type: "variableSweepResult", requestId: msg.requestId, axisName: msg.axisName, ...result });
-      } catch (err) {
-        this.cancelledVariableSweeps.delete(msg.requestId);
-        this.post({ type: "variableSweepError", requestId: msg.requestId, message: (err as Error).message });
-      }
+    if (msg.type === "variableSweepRequest" || msg.type === "variableRangeRequest") {
+      await answerVariablesRequest(msg, {
+        route: doc.route,
+        readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
+        variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
+        tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
+        parts: () => this.currentParts,
+        loadBRep: (bytes, format, ops) => cadCompute.loadBRep(this.runtimePath, bytes, format as OcctSourceFormat, ops),
+        computeVolume: async (bytes, format, ops) =>
+          (await cadCompute.computeMassProperties(this.runtimePath, bytes, format as OcctSourceFormat, ops, null)).volume ?? null,
+        cancelled: this.cancelledVariableSweeps,
+        post: (message) => this.post(message),
+      });
       return;
     }
 

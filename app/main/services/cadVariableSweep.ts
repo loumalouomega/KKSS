@@ -2,6 +2,7 @@ import { evaluateVariables, resolveEditOps, type ParamVariable } from "../../../
 import { probedModel, variableRangeOf, type RangePart, type VariableRange } from "../../../cad/src/variableRange";
 import type { EditOp } from "../../../cad/src/editOps";
 import type { FileRoute } from "../../../cad/src/fileRouter";
+import type { HostToWebview, WebviewToHost } from "../../../cad/src/protocol";
 
 /** Effects of the Variables-panel sweep (cad 4.9.x `variableSweepRequest`), injected so the loop is testable. */
 export interface VariableSweepDeps {
@@ -90,4 +91,36 @@ export async function runVariableRange(
     return probedModel(await deps.loadBRep(src.bytes, src.format, resolved.ops), resolved.issues);
   });
   return { current, lower, upper };
+}
+
+/** Both Variables-panel requests: the sweep and the range search. */
+export async function answerVariablesRequest(
+  msg: Extract<WebviewToHost, { type: "variableSweepRequest" | "variableRangeRequest" }>,
+  deps: Omit<VariableSweepDeps, "isCancelled"> & VariableRangeDeps & {
+    route: FileRoute | undefined;
+    cancelled: Set<string>;
+    post: (message: HostToWebview) => void;
+  },
+): Promise<void> {
+  const { requestId } = msg;
+  if (msg.type === "variableRangeRequest") {
+    try {
+      const range = await runVariableRange(deps, { route: deps.route, variable: msg.variable });
+      deps.post({ type: "variableRangeResult", requestId, ...range });
+    } catch (err) {
+      deps.post({ type: "variableRangeError", requestId, message: (err as Error).message });
+    }
+    return;
+  }
+  try {
+    const result = await runVariableSweep(
+      { ...deps, isCancelled: () => deps.cancelled.has(requestId) },
+      { route: deps.route, points: msg.points },
+    );
+    deps.post({ type: "variableSweepResult", requestId, axisName: msg.axisName, ...result });
+  } catch (err) {
+    deps.post({ type: "variableSweepError", requestId, message: (err as Error).message });
+  } finally {
+    deps.cancelled.delete(requestId);
+  }
 }
