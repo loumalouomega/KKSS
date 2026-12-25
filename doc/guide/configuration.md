@@ -489,7 +489,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 142 | 61 | 81 | 77 |
+| `cad` | 143 | 61 | 82 | 78 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 81 | 30 | 51 | 39 |
@@ -709,7 +709,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (142)</summary>
+<details><summary><code>cad</code> (143)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -780,6 +780,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__iga_sample` | read | — |
 | `cad__import_dxf` | write | paths: `path`, `dxfPath` |
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
+| `cad__import_variables` | write | paths: `path` |
 | `cad__inspect` | read | — |
 | `cad__inspect_meshio_fields` | read | — |
 | `cad__inspect_step_pmi` | read | — |

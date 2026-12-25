@@ -489,6 +489,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__save_parametric_script: "write",
   cad__run_saved_script: "write",
   cad__set_variables: "write",
+  cad__import_variables: "write",
   cad__set_part: "write",
   cad__set_plane: "write",
   cad__set_layer: "write",

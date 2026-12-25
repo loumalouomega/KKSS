@@ -104,6 +104,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__set_part: ["path"],
   cad__set_plane: ["path"],
   cad__set_variables: ["path"],
+  cad__import_variables: ["path"],
   cad__transform_mesh: ["path", "outputPath"],
   // cad 4.0.0: the sketch solve persists into the edits sidecar, the NACA
   // section/wing append ops, the wake region its mesh options + .geo; both
