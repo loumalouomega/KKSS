@@ -264,6 +264,7 @@ import { evaluateVariables } from "../../cad/src/editVariables";
 import { runVariableSweep } from "./services/cadVariableSweep";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
+import { answerWallFit } from "./cadWallFit";
 import { cadCompute, kernelState, onKernelState, runOwnedJob, jobStatus, cancelOwnedJob } from "./cadComputeClient";
 import { runCadMeshSweep } from "./cadMeshSweep";
 import { toKkssUrl, allowRoot } from "./protocol";
@@ -2929,6 +2930,19 @@ export class CadHost {
           this.post({ type: "symmetryError", requestId: msg.requestId, message: (err as Error).message });
         }
       }
+      return;
+    }
+
+    if (msg.type === "wallFitRequest") {
+      const epoch = this.epoch;
+      const reply = await answerWallFit(msg, doc.route && {
+        brep: doc.route.strategy === "occt",
+        read: async () => {
+          const src = await this.readOcctSource(doc.path, doc.route!.format, []);
+          return { kind: "brep", bytes: src.bytes, format: src.format as "step", ops: replayTail(this.effectiveEdits(), this.currentBakedThrough) };
+        },
+      }, this.runtimePath);
+      if (epoch === this.epoch) this.post(reply);
       return;
     }
 

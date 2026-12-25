@@ -489,6 +489,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__save_parametric_script: "write",
   cad__run_saved_script: "write",
   cad__set_variables: "write",
+  cad__import_variables: "write",
   cad__set_part: "write",
   cad__set_plane: "write",
   cad__set_layer: "write",
@@ -678,6 +679,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // required) and optionally a CAD size map.
   mesh__case_modes: "write",
   mesh__mesh_frequency_response: "write",
+  // Writes a mesh only when outputPath is given.
+  mesh__mesh_free_motions: "write",
   mesh__mesh_adapt: "write",
 
   // ---- mesh 6.6.0 companion operations ------------------------------------

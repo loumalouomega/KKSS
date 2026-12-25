@@ -104,6 +104,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__set_part: ["path"],
   cad__set_plane: ["path"],
   cad__set_variables: ["path"],
+  cad__import_variables: ["path"],
   cad__transform_mesh: ["path", "outputPath"],
   // cad 4.0.0: the sketch solve persists into the edits sidecar, the NACA
   // section/wing append ops, the wake region its mesh options + .geo; both
@@ -154,6 +155,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   mesh__mesh_contact_pairs: ["path", "outputPath"],
   mesh__mesh_adapt: ["path", "outputPath", "sizeMapPath"],
   mesh__mesh_frequency_response: ["path", "outputPath"],
+  mesh__mesh_free_motions: ["path", "outputPath"],
   mesh__mesh_convert: ["path", "outputPath"],
   mesh__mesh_derive: ["path", "outputPath"],
   mesh__mesh_export_table: ["path", "outputPath"],

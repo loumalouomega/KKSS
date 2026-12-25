@@ -489,10 +489,10 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 142 | 61 | 81 | 77 |
+| `cad` | 143 | 61 | 82 | 78 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 80 | 30 | 50 | 38 |
+| `mesh` | 81 | 30 | 51 | 39 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (207)</summary>
@@ -709,7 +709,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (142)</summary>
+<details><summary><code>cad</code> (143)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -780,6 +780,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__iga_sample` | read | — |
 | `cad__import_dxf` | write | paths: `path`, `dxfPath` |
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
+| `cad__import_variables` | write | paths: `path` |
 | `cad__inspect` | read | — |
 | `cad__inspect_meshio_fields` | read | — |
 | `cad__inspect_step_pmi` | read | — |
@@ -989,7 +990,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (80)</summary>
+<details><summary><code>mesh</code> (81)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -1038,6 +1039,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_fit_primitives` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_flow_balance` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_formula_preview` | read | — |
+| `mesh__mesh_free_motions` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_frequency_response` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_geodesic_path` | read | — |
 | `mesh__mesh_graph` | write | paths: `path`, `outputPath` |
