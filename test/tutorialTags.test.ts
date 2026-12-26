@@ -19,6 +19,8 @@ describe("tutorial tags", () => {
   it("finds the contact benchmarks by material, formulation and load", () => {
     const ids = (query: string) => filterByTerms(rows, query, r => r.text).items.map(r => r.id);
     expect(ids("frictionless, hyperelastic")).toEqual(["double_arch", "shallow_ironing_3D"]);
+    expect(ids("nonlinear, torsion")).toEqual(["beam_nonlinear_cantilever3D_bathe"]);
+    expect(ids("truss, prescribed displacement")).toEqual(["truss_snap_through"]);
     expect(ids("mortar, surface load")).toEqual(["hertz"]);
     expect(ids("mortar, hyperelastic")).toHaveLength(4);
   });

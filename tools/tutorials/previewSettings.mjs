@@ -22,6 +22,8 @@ const setups = {
   naca0012_potential_incompressible_flow: ['PRESSURE_COEFFICIENT', 'front'],
   naca0012_transonic_scheme: ['VELOCITY', 'front'],
   beam_roll_up: ['DISPLACEMENT', 'front'],
+  beam_nonlinear_cantilever3D_bathe: ['DISPLACEMENT'],
+  truss_snap_through: ['DISPLACEMENT', 'front'],
   beam_nonlinear_cantilever: ['DISPLACEMENT', 'front'],
   beam_eigenvalue_analysis: ['1_EigenFrequency_[Hz]_0.559591_DISPLACEMENT', 'front'],
   solitary_wave: ['FREE_SURFACE_ELEVATION', 'front'],

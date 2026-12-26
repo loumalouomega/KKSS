@@ -1,7 +1,7 @@
 {
-  "revision": "aebfad33fbb03abab7101bb9f56d8cef24e15e7d",
-  "bytes": 109008,
-  "sha256": "0296ed85eddcee6f54e19b6b51cb5efa30da23ed58ec10e35c4c50f9eda9378d",
+  "revision": "72bb840449decf890edf84f89e9547f7b335970c",
+  "bytes": 114057,
+  "sha256": "3a345bab84d25f0fd55790afc338007039a197b43b5ca6141c7c9aec51bdac1e",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -169,6 +169,12 @@
       "bytes": 51026
     },
     {
+      "id": "beam_nonlinear_cantilever3D_bathe",
+      "title": "Bathe and Bolourchi curved cantilever",
+      "family": "Structural mechanics",
+      "bytes": 51203
+    },
+    {
       "id": "beam_roll_up",
       "title": "Beam roll-up",
       "family": "Structural mechanics",
@@ -245,6 +251,12 @@
       "title": "Solitary wave",
       "family": "Shallow water",
       "bytes": 537709
+    },
+    {
+      "id": "truss_snap_through",
+      "title": "Two-bar truss snap-through",
+      "family": "Structural mechanics",
+      "bytes": 46818
     },
     {
       "id": "undrained_soil_column_2D",
