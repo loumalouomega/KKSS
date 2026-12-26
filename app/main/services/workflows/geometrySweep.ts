@@ -54,3 +54,67 @@ export function overrideVariable(existing: DocumentVariable[], name: string, exp
   }
   return existing.map(variable => variable.name === name ? { name: variable.name, expr } : { name: variable.name, expr: variable.expr });
 }
+
+/** The range `cad__find_variable_range` reports: only the first failure on each side. */
+export interface SweptRange {
+  lower: { lastWorking: number; failsAt?: number; reason?: string };
+  upper: { lastWorking: number; failsAt?: number; reason?: string };
+}
+
+const list = (values: number[]) => values.join(', ');
+
+/**
+ * What to say about one swept variable before any study exists. Values at or
+ * beyond a seen failure are warned about; values further out than the search
+ * reached are named as untried. Expressions are not judged.
+ */
+export function rangeWarnings(name: string, expressions: string[], range: SweptRange): string[] {
+  const values = expressions.map(Number).filter(Number.isFinite);
+  const lines: string[] = [];
+  const untried: number[] = [];
+  for (const side of ['lower', 'upper'] as const) {
+    const { failsAt, lastWorking, reason } = range[side];
+    const beyond = values.filter(value => (side === 'upper' ? value > lastWorking : value < lastWorking));
+    if (failsAt === undefined) { untried.push(...beyond); continue; }
+    const failing = beyond.filter(value => (side === 'upper' ? value >= failsAt : value <= failsAt));
+    if (failing.length) lines.push(`Warning: ${name} = ${list(failing)} ${side === 'upper' ? 'at or above' : 'at or below'} ${failsAt}, where the model first stops working: ${reason ?? 'no reason given'}.`);
+  }
+  if (untried.length) lines.push(`${name} = ${list(untried)} is outside the range that was tried; it was not checked.`);
+  return lines;
+}
+
+/**
+ * Ask the CAD engine for each numeric variable's working range and return the
+ * lines to add to a sweep preview. A check that cannot run says so and never
+ * stops the plan.
+ */
+export async function sweepRangeLines(
+  variables: { name: string; expressions: string[] }[],
+  findRange: (name: string) => Promise<SweptRange>,
+): Promise<string[]> {
+  const lines: string[] = [];
+  for (const { name, expressions } of variables) {
+    if (!expressions.some(expression => Number.isFinite(Number(expression)))) continue;
+    try {
+      lines.push(...rangeWarnings(name, expressions, await findRange(name)));
+    } catch (err) {
+      lines.push(`The working range of ${name} was not checked: ${err instanceof Error ? err.message.split('\n')[0] : String(err)}`);
+    }
+  }
+  return lines;
+}
+
+/** Adds the working-range lines to a sweep preview the user has yet to approve. */
+export async function addSweepRanges(
+  variables: { name: unknown; values: unknown }[],
+  sourcePath: () => Promise<string>,
+  invoke: (tool: string, args: Record<string, unknown>) => Promise<unknown>,
+  planned: Promise<Record<string, unknown>>,
+): Promise<Record<string, unknown>> {
+  const preview = await planned;
+  const path = await sourcePath();
+  const lines = await sweepRangeLines(variables.map(entry => variableExpressions(entry.name, entry.values)),
+    async variable => await invoke('cad__find_variable_range', { path, variable }) as SweptRange);
+  if (Array.isArray(preview.summary)) preview.summary.splice(1, 0, ...lines);
+  return preview;
+}

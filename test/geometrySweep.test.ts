@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { geometryDestination, overrideVariable, sidecarCandidates, variableExpressions } from "../app/main/services/workflows/geometrySweep";
+import { geometryDestination, overrideVariable, sidecarCandidates, variableExpressions, rangeWarnings, sweepRangeLines } from "../app/main/services/workflows/geometrySweep";
 
 describe("variableExpressions", () => {
   it("turns numbers and expressions into text", () => {
@@ -34,5 +34,20 @@ describe("sidecars and variable override", () => {
     expect(vars[0].expr).toBe("10");
     expect(() => overrideVariable(vars, "H", "1")).toThrow(/defines no variable "H".*L, W/);
     expect(() => overrideVariable([], "H", "1")).toThrow(/defines no variable/);
+  });
+});
+
+describe('variable range warnings', () => {
+  const range = { lower: { lastWorking: 5, failsAt: 4.9, reason: 'no solid left' }, upper: { lastWorking: 40 } };
+  it('warns about rows past a failure and names untried rows', () => {
+    expect(rangeWarnings('L', ['3', '10', '60'], range)).toEqual([
+      'Warning: L = 3 at or below 4.9, where the model first stops working: no solid left.',
+      'L = 60 is outside the range that was tried; it was not checked.',
+    ]);
+    expect(rangeWarnings('L', ['10', '2*W'], range)).toEqual([]);
+  });
+  it('says when a range cannot be checked and skips pure expressions', async () => {
+    const lines = await sweepRangeLines([{ name: 'L', expressions: ['1'] }, { name: 'W', expressions: ['2*L'] }], async () => { throw new Error('CAD is unavailable.\nmore'); });
+    expect(lines).toEqual(['The working range of L was not checked: CAD is unavailable.']);
   });
 });
