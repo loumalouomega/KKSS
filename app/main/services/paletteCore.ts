@@ -218,6 +218,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Large-Bend Cantilever", path: "guide/tutorial-large-bend.html" },
   { title: "Clamped Square Plate", path: "guide/tutorial-clamped-plate.html" },
   { title: "Pressurised Pipe", path: "guide/tutorial-pressurised-pipe.html" },
+  { title: "Twisted Elliptical Bar", path: "guide/tutorial-elliptical-bar.html" },
   { title: "Plate with a Hole", path: "guide/tutorial-plate-hole.html" },
   { title: "Adaptive Refinement (L-Bracket)", path: "guide/tutorial-adaptive-l.html" },
   { title: "Shake-Table Sweep", path: "guide/tutorial-shake-table.html" },
