@@ -1,8 +1,10 @@
 /** Tags generated from each tutorial's case files (tools/tutorials/tags.mjs). */
 import tags from "./tutorialTags.json";
 
-// These contact cases live in the separately pinned KKSS-Examples repository.
-const contactTags: Record<string, string[]> = {
+// These cases live in the separately pinned KKSS-Examples repository.
+const nativeTags: Record<string, string[]> = {
+  beam_nonlinear_cantilever3D_bathe: ["3d", "static", "nonlinear", "beam", "torsion", "point load"],
+  truss_snap_through: ["3d", "static", "nonlinear", "truss", "symmetry", "prescribed displacement"],
   press_fit_2D: ["frictional", "hyperelastic", "mortar", "2d", "static", "quadrilateral", "plane strain"],
   press_fit_3D: ["frictional", "hyperelastic", "mortar", "3d", "static", "hexahedron"],
   self_contact: ["self-contact", "frictionless", "mortar", "3d", "static", "tetrahedron", "linear elastic"],
@@ -12,5 +14,5 @@ const contactTags: Record<string, string[]> = {
 };
 
 export function tutorialTags(id: string): string[] {
-  return (tags as Record<string, string[]>)[id] ?? contactTags[id] ?? [];
+  return (tags as Record<string, string[]>)[id] ?? nativeTags[id] ?? [];
 }

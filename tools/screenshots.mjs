@@ -731,6 +731,10 @@ async function sessionTutorialPicker() {
     await search.fill("frictionless, hyperelastic");
     if (await cards.count() !== 2) throw new Error("Missing hyperelastic contact cases");
     await family.selectOption("");
+    await search.fill("nonlinear, torsion");
+    await page.getByText("Bathe and Bolourchi curved cantilever", { exact: true }).waitFor();
+    await search.fill("truss, prescribed displacement");
+    await page.getByText("Two-bar truss snap-through", { exact: true }).waitFor();
     await search.fill("static, pressure load");
     await page.getByText("Structural cantilever", { exact: true }).waitFor();
     await search.fill("static, pressure load, nonexistent");
