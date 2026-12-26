@@ -1,3 +1,4 @@
+import { rangeWarnings } from "../app/main/services/workflows/geometrySweep";
 import { describe, expect, it } from "vitest";
 import { TOOL_ACCESS } from "../app/main/services/chat/toolPolicy";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -169,6 +170,21 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       const pmi = await client.callTool({ name: "inspect_step_pmi", arguments: { path: model } });
       expect(pmi.isError, JSON.stringify(pmi.content)).not.toBe(true);
       expect(facts(pmi).supported).toBe(true);
+
+      // The geometry-sweep preview reads this tool's shape: a fillet radius
+      // that the block cannot take past some size.
+      const driven = path.join(dir, "driven.stp");
+      fs.copyFileSync(model, driven);
+      for (const [name, args] of [
+        ["set_variables", { path: driven, variables: [{ name: "r", expr: "0.5" }] }],
+        ["apply_edit_ops", { path: driven, ops: [{ op: "fillet", edges: ["edge-0"], radius: 0.5, exprs: { radius: "r" } }] }],
+      ] as const) {
+        const applied = await client.callTool({ name, arguments: args });
+        expect(applied.isError, JSON.stringify(applied.content)).not.toBe(true);
+      }
+      const found = await client.callTool({ name: "find_variable_range", arguments: { path: driven, variable: "r" } });
+      expect(found.isError, JSON.stringify(found.content)).not.toBe(true);
+      expect(rangeWarnings("r", ["0.5", "50"], facts(found))[0]).toContain("Warning: r = 50 at or above");
 
       // cad 4.0.0's sketch solve: PlaneGCS now stages beside the worker
       // (out/planegcs via kernel-worker too). A 3-long line, fixed at its
