@@ -1,4 +1,6 @@
 import "../localization";
+import type { TutorialGallery } from "../../shared/tutorialGallery";
+import { renderGallery } from "./gallery";
 import { translate } from "../../shared/i18n";
 import { fuzzyFilter } from "../../shared/fuzzyScore";
 import { filterByTerms } from "../../shared/termFilter";
@@ -15,6 +17,7 @@ interface PickItem {
   disabled?: boolean;
 }
 type PickerInit =
+  | TutorialGallery
   | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
@@ -136,6 +139,10 @@ function toggle(index: number): void {
 api.onInit((raw) => {
   const init = raw as PickerInit;
   kind = init.kind;
+  if (init.kind === "gallery") {
+    renderGallery(init, (index) => api.post(index === undefined ? { type: "cancel" } : { type: "picked", index }));
+    return;
+  }
   titleEl.textContent = init.title;
   if (init.kind === "pick") {
     items = init.items;
@@ -167,6 +174,7 @@ api.onInit((raw) => {
 });
 
 window.addEventListener("keydown", (e) => {
+  if (kind === "gallery") return;
   if (e.key === "F1" && kind === "pick") {
     // Help for the highlighted row; the picker stays open (main decides
     // whether the caller supplied a help handler at all).

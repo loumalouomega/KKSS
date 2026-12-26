@@ -16,6 +16,12 @@ describe("tutorial tags", () => {
     expect(found).toContain("structural");
     expect(found).not.toContain("fluid");
   });
+  it("finds the contact benchmarks by material, formulation and load", () => {
+    const ids = (query: string) => filterByTerms(rows, query, r => r.text).items.map(r => r.id);
+    expect(ids("frictionless, hyperelastic")).toEqual(["double_arch", "shallow_ironing_3D"]);
+    expect(ids("mortar, surface load")).toEqual(["hertz"]);
+    expect(ids("mortar, hyperelastic")).toHaveLength(4);
+  });
   it("names the term that removed the last match", () => {
     expect(filterByTerms(rows, "transient, shell, pressure load", (r) => r.text)).toEqual({ items: [], emptiedBy: "shell" });
   });

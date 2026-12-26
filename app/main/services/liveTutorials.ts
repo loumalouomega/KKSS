@@ -5,7 +5,7 @@ import type { AppTool } from "./chat/appTools";
 import { showOpenDialog } from "./dialogs";
 import { toast } from "./notifications";
 import { projectRoot } from "./projectRoot";
-import { showQuickPick } from "./quickPick";
+import { showTutorialGallery } from "./quickPick";
 import { filterByTerms } from "../../shared/termFilter";
 import { tutorialTags } from "./tutorialTags";
 import { compareCantilever, downloadTutorial, tutorials, type Tutorial } from "./tutorialDownload";
@@ -39,16 +39,9 @@ async function fetchCase(item: Tutorial) {
 
 export async function browseTutorials(open: (file: string) => Promise<unknown>) {
   try {
-    const choice = await showQuickPick(
-      tutorials.map((item) => ({
-        label: item.title,
-        description: [item.family, size(item.bytes), ...tutorialTags(item.id)].join(" · "),
-        item,
-      })),
-      { title: t("Download a tutorial…"), filterable: true, termFilter: true, filterPlaceholder: t("e.g. transient, shell, pressure load") },
-    );
+    const choice = await showTutorialGallery(tutorials.map(item => ({ ...item, tags: tutorialTags(item.id) })));
     if (!choice) return;
-    const result = await fetchCase(choice.item);
+    const result = await fetchCase(choice);
     if (!result) return;
     const { target, mesh, report, native } = result;
     const baseline = report.scope
@@ -56,7 +49,7 @@ export async function browseTutorials(open: (file: string) => Promise<unknown>) 
       : JSON.stringify(report.checks, null, 2);
     const { response } = await dialog.showMessageBox({
       type: "info",
-      message: choice.label,
+      message: choice.title,
       defaultId: 1,
       cancelId: 1,
       buttons: [native ? t("Set project root and open mesh") : t("Open mesh"), t("Done")],
@@ -66,7 +59,7 @@ export async function browseTutorials(open: (file: string) => Promise<unknown>) 
         t(
           "1. Read README.md and check the Kratos requirements.\n2. Open the mesh, review the saved case and run it.\n3. Compare the final results with verification.json.",
         ),
-        choice.item.id === "structural"
+        choice.id === "structural"
           ? t("Use Help ▸ Examples ▸ Check cantilever result… on the final VTK frame.")
           : "",
         t("Recorded results"),

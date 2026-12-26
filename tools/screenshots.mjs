@@ -710,14 +710,56 @@ async function sessionTutorialPicker() {
   try {
     const deadline = Date.now() + 60000;
     await appWindow(app, "/renderer/shell/", deadline);
-    await menu(app, "Download a tutorial…");
+    await menu(app, "Example gallery…");
     const page = await appWindow(app, "/renderer/picker/", deadline);
-    await page.getByText("Structural cantilever", {exact: true}).first().waitFor();
+    await page.getByText("Structural cantilever", { exact: true }).first().waitFor();
+    await app.evaluate(({ BrowserWindow }) => {
+      BrowserWindow.getAllWindows().find(win => win.webContents.getURL().includes("/renderer/picker/")).setContentSize(1020, 752);
+    });
+    const cards = page.locator(".gallery-card");
+    await page.locator(".gallery-card img").evaluateAll(images => Promise.all(images.map(img => img.decode())));
+    if (!(await cards.evaluateAll(items => items.every(card => card.offsetHeight > 150)))) {
+      throw new Error("Gallery cards collapsed");
+    }
+    await page.mouse.move(2, 2);
     await shoot(page, "examples-picker.png");
-    await page.locator("#picker-input").fill("NACA 0012");
+    const search = page.locator("#gallery-search");
+    const family = page.locator("#gallery-family");
+    await family.selectOption("Contact mechanics");
+    await page.getByText("Hertz contact on a rigid plane", { exact: true }).waitFor();
+    await shoot(page, "examples-contact.png");
+    await search.fill("frictionless, hyperelastic");
+    if (await cards.count() !== 2) throw new Error("Missing hyperelastic contact cases");
+    await family.selectOption("");
+    await search.fill("static, pressure load");
+    await page.getByText("Structural cantilever", { exact: true }).waitFor();
+    await search.fill("static, pressure load, nonexistent");
+    await page.locator("#gallery-cards p").filter({ hasText: "nonexistent" }).waitFor();
+    await search.fill("");
+    await page.locator("#gallery-family").selectOption("Potential flow");
+    await page.getByText("Structural cantilever", { exact: true }).first().waitFor({ state: "detached" });
+    await page.locator("#gallery-search").fill("no matches here");
+    await page.locator("#gallery-cards p").waitFor();
+    await page.locator("#gallery-search").fill("NACA 0012");
     await page.getByText("Transonic NACA 0012", { exact: true }).waitFor();
-    await page.getByText("Structural cantilever", {exact: true}).first().waitFor({ state: "detached" });
-    await Promise.race([page.waitForEvent("close"), page.keyboard.press("Escape")]);
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowRight");
+    if (await cards.count() !== 2 || !await cards.nth(1).evaluate(card => card === document.activeElement)) {
+      throw new Error("Gallery filtering or navigation failed");
+    }
+    // Exercise the filtered selection without granting network access.
+    await app.evaluate(({ app, dialog }) => {
+      dialog.showOpenDialog = async () => ({ canceled: false, filePaths: [app.getPath("temp")] });
+      dialog.showMessageBox = async options => {
+        app.galleryConfirmation = options.detail;
+        return { response: 1 };
+      };
+    });
+    await Promise.race([page.waitForEvent("close"), page.keyboard.press("Enter")]);
+    const confirmation = await app.evaluate(({ app }) => app.galleryConfirmation);
+    if (!confirmation?.includes("naca0012_transonic_scheme")) {
+      throw new Error("Filtered selection did not request the transonic case");
+    }
   } finally { await closeApp(app); }
 }
 

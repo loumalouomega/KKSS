@@ -41,7 +41,7 @@ Node), plus `--no-sandbox --enable-unsafe-swiftshader` under xvfb.
 
 ## Live tutorials
 
-Keep the offline list and index digest pinned together with `node tools/tutorials/pinCatalog.mjs ../KKSS-Examples` after reviewing the committed export. Preserve the separate native folder and network confirmations for assistant downloads. Never open a tutorial as a download side effect. Exercise `test/tutorialDownload.test.ts` and the `--tutorial-picker-only` screenshot scenario.
+Keep the offline list and index digest pinned together with `node tools/tutorials/pinCatalog.mjs ../KKSS-Examples` after reviewing the committed export. Preserve the separate native folder and network confirmations for assistant downloads. Never open a tutorial as a download side effect. Keep one offline preview per case (see `tools/tutorials/previewShots.mjs`). Exercise `test/tutorialDownload.test.ts` and the `--tutorial-picker-only` screenshot scenario.
 
 ## Three-mesh verification
 

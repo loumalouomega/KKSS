@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; style-src kkss:; script-src kkss:" />
+        content="default-src 'none'; img-src kkss:; style-src kkss:; script-src kkss:" />
   <link href="../theme/vscode-vars.css" rel="stylesheet" />
   <link href="../theme/kkss-ui.css" rel="stylesheet" />
   <link href="./picker.css" rel="stylesheet" />
@@ -16,6 +16,19 @@
     <div id="picker-list" role="listbox" tabindex="0" aria-labelledby="picker-title"></div>
     <div id="picker-hint" data-i18n="Enter to confirm · Esc to cancel">Enter to confirm · Esc to cancel</div>
   </div>
+  <main id="gallery" hidden role="dialog" aria-modal="true" aria-labelledby="gallery-title">
+    <header>
+      <h1 id="gallery-title"></h1>
+      <span id="gallery-count" role="status"></span>
+      <button id="gallery-close" type="button" aria-label="Close" data-i18n-aria-label="Close">×</button>
+    </header>
+    <div class="gallery-filters">
+      <input id="gallery-search" class="field" type="search" />
+      <select id="gallery-family" class="field"></select>
+    </div>
+    <div id="gallery-cards"></div>
+    <footer id="gallery-hint"></footer>
+  </main>
   <script src="./picker.js"></script>
 </body>
 </html>

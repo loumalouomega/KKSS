@@ -338,9 +338,9 @@ If a setting, a saved layout or a tool server stops KKSS from starting properly,
 
 ## Download a tutorial
 
-Choose **Help ▸ Examples ▸ Download a tutorial…**. Search by title or physics family. Browsing is offline. The named cases below the separator still use bundled archives.
+Choose **Help ▸ Examples ▸ Example gallery…**. Each card shows a screenshot of the model or its results, the physics family and the download size. Browse offline, search by title or case ID, or filter by physics family. Press ↓ from the search box to focus the first match, use the arrow keys to move between cards and press Enter to choose one. Press Esc to close the gallery. The named cases below the separator still use bundled archives.
 
-![Searchable tutorial picker showing case sizes and physics families](/screenshots/examples-picker.png)
+![Example gallery with model screenshots, case sizes and physics families](/screenshots/examples-picker.png)
 
 1. Select **Structural cantilever**, choose a parent folder and confirm the download from GitHub. KKSS creates a new `structural` folder. Choose a different parent if that folder already exists.
 2. Review the saved results. Choose **Done** to inspect the files first, or **Open mesh**. Downloading never starts a solver. For projects with a local JavaScript problemtype, review `.kratos/problemtypes/example.js` before agreeing to set the project root and open the mesh.
@@ -353,7 +353,11 @@ If a transfer fails, KKSS reports the case and failing file and discards the sta
 
 ### Find a tutorial by what is in it
 
-Each tutorial row in the picker lists its tags, read from the case files: physics, analysis type (static, transient, stationary, eigenvalue, harmonic), element shape, loads and boundary conditions, and material. Type terms separated by commas, such as `static, pressure load`; a case must contain all of them. When nothing matches, the picker names the term that removed the last case. Cases without case files (the upstream Kratos examples) are tagged only by family.
+Hover over a gallery card to see all its tags. KKSS reads these from the case files and includes physics, analysis type (static, transient, stationary, eigenvalue, harmonic), element shape, loads and boundary conditions, and material. Type terms separated by commas, such as `static, pressure load`; a case must contain all of them. When nothing matches, the gallery names the term that removed the last case. Some upstream cases have only a physics family.
+
+Select **Contact mechanics** to compare the two press fits, self-contact and three contact benchmarks. Search for `frictionless, hyperelastic` to see Double Arch and Shallow Ironing. In Double Arch, enable **frictional** and regenerate the solver inputs to compare frictional and frictionless reactions. In Hertz, compare the magnitude of the peak compressive pressure with the analytical estimate. Shallow Ironing follows the first two sliding increments. See each project's README for the verified load range and mesh scale.
+
+![Contact mechanics gallery with the arch, hemisphere, indenter, press fits and self-contact](/screenshots/examples-contact.png)
 
 ## About & updates
 
