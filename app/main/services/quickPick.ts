@@ -4,7 +4,8 @@ import { t } from "../../shared/i18n";
  * showQuickPick (single- or multi-select, `canPickMany`) and showInputBox,
  * backed by app/renderer/picker/.
  */
-import { BrowserWindow, dialog, ipcMain } from "electron";
+import type { TutorialGallery, GalleryEntry } from "../../shared/tutorialGallery";
+import { BrowserWindow, dialog, ipcMain, screen } from "electron";
 import * as path from "path";
 
 export interface QuickPickItem {
@@ -15,6 +16,7 @@ export interface QuickPickItem {
 }
 
 type PickerInit =
+  | TutorialGallery
   | { kind: "pick"; title: string; items: QuickPickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
@@ -31,12 +33,15 @@ function openPicker(
   onHelp?: (index: number) => void
 ): Promise<PickerReply | undefined> {
   return new Promise((resolve) => {
+    const gallery = init.kind === "gallery";
+    const area = gallery ? screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workAreaSize : undefined;
     const height = init.kind === "input" ? 150 : Math.min(420, 110 + init.items.length * 30);
     const win = new BrowserWindow({
-      width: 460,
-      height,
+      width: area ? Math.min(1020, area.width) : 460,
+      height: area ? Math.min(752, area.height) : height,
       frame: false,
-      resizable: false,
+      resizable: gallery,
+      ...(gallery ? { minWidth: 380, minHeight: 360 } : {}),
       alwaysOnTop: true,
       skipTaskbar: true,
       webPreferences: {
@@ -117,6 +122,12 @@ export async function showQuickPick<T extends QuickPickItem>(
     return reply.indexes.map((index) => items[index]).filter((item): item is T => item !== undefined);
   }
   return undefined;
+}
+
+/** Gallery replies select an existing local record, never a renderer-provided URL or path. */
+export async function showTutorialGallery(items: GalleryEntry[]): Promise<GalleryEntry | undefined> {
+  const reply = await openPicker({ kind: "gallery", title: t("Example gallery"), items }, pickerOutDir);
+  return reply?.type === "picked" && Number.isInteger(reply.index) ? items[reply.index] : undefined;
 }
 
 export async function showInputBox(options: {

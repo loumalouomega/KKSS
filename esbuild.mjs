@@ -521,6 +521,9 @@ async function copyArtifacts() {
     ["app/renderer/tabs/tabs.css", out("renderer/tabs/tabs.css")],
     ["app/renderer/picker/picker.html", out("renderer/picker/picker.html")],
     ["app/renderer/picker/picker.css", out("renderer/picker/picker.css")],
+    ...fs.readdirSync(path.join(__dirname, "app/renderer/picker/previews"))
+      .filter(name => name.endsWith(".png"))
+      .map(name => [`app/renderer/picker/previews/${name}`, out(`renderer/picker/previews/${name}`)]),
     ["app/renderer/home/index.html", out("renderer/home/index.html")],
     ["app/renderer/home/home.css", out("renderer/home/home.css")],
     ["app/renderer/about/about.html", out("renderer/about/about.html")],

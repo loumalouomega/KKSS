@@ -1042,7 +1042,7 @@ export function installMenu(deps: MenuDeps): void {
         {
           label: t("Examples"),
           submenu: [
-            { label: t("Download a tutorial…"), click: () => deps.browseTutorials() },
+            { label: t("Example gallery…"), click: () => deps.browseTutorials() },
             { label: t("Check cantilever result…"), click: () => deps.checkCantilever() },
             { type: "separator" },
             ...EXAMPLES.map((e) => ({ label: t(e.label), click: () => deps.openExample(e.id) })),

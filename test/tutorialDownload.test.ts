@@ -32,6 +32,19 @@ afterEach(async () => {
 });
 
 describe("live tutorials", () => {
+  it("ships a distinct offline PNG preview for each catalog entry", async () => {
+    const hashes = new Set<string>();
+    for (const { id } of tutorials) {
+      const file = ["structural", "fluid", "thermal"].includes(id)
+        ? `project/previews/hub-${id}-dark.png`
+        : `picker/previews/${id}.png`;
+      const png = await fs.readFile(path.join("app/renderer", file));
+      expect(png.subarray(0, 8).toString("hex"), file).toBe("89504e470d0a1a0a");
+      hashes.add(createHash("sha256").update(png).digest("hex"));
+    }
+    expect(hashes.size).toBe(tutorials.length);
+  });
+
   it("lists projects offline and stages a complete case without running its driver", async () => {
     expect(tutorials.map((t) => t.id)).toEqual(expect.arrayContaining([id, "beam_roll_up"]));
     root = await fs.mkdtemp(path.join(os.tmpdir(), "live-"));
