@@ -3,6 +3,10 @@ import tags from "./tutorialTags.json";
 
 // These cases live in the separately pinned KKSS-Examples repository.
 const nativeTags: Record<string, string[]> = {
+  mac_donald_shock: ["2d", "transient", "hydraulics", "channel", "discharge", "water depth"],
+  backward_step: ["2d", "transient", "hydraulics", "free surface", "reflection", "channel"],
+  compressible_sod_shock_tube: ["2d", "transient", "compressible", "euler", "density", "riemann"],
+  fluid_pumping_2D: ["2d", "transient", "soil", "injection", "pore pressure", "elastic joints"],
   beam_nonlinear_cantilever3D_bathe: ["3d", "static", "nonlinear", "beam", "torsion", "point load"],
   truss_snap_through: ["3d", "static", "nonlinear", "truss", "symmetry", "prescribed displacement"],
   press_fit_2D: ["frictional", "hyperelastic", "mortar", "2d", "static", "quadrilateral", "plane strain"],

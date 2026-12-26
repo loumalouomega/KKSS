@@ -22,6 +22,9 @@ function frontView(x, y, radius) {
 }
 
 const views = {
+  mac_donald_shock: frontView(66.67, 2.5, 6),
+  backward_step: frontView(5, 0.5, 1.15),
+  compressible_sod_shock_tube: frontView(0.52, 0.05, 0.145),
   beam_roll_up: frontView(0, 0.055, 0.075),
   solitary_wave: frontView(4, 0.5, 2.1),
   naca0012_potential_incompressible_flow: frontView(0.5, 0, 0.42),
@@ -100,7 +103,10 @@ for (const [id, settings] of Object.entries(previewSettings)) {
         .readdirSync(dir)
         .filter((f) => f.endsWith('.vtk'))
         .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
-      source = path.join(dir, frames.at(-1));
+      // Show the pulse crossing the expansion, before it reflects from the outlet.
+      const frame = id === 'backward_step' ? frames.find(name => name.endsWith('_120.vtk')) : frames.at(-1);
+      if (!frame) throw new Error(`Missing preview frame for ${id}`);
+      source = path.join(dir, frame);
     }
     const file = path.join(scratch, path.basename(source));
     fs.copyFileSync(source, file);

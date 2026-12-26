@@ -24,6 +24,14 @@ describe("tutorial tags", () => {
     expect(ids("mortar, surface load")).toEqual(["hertz"]);
     expect(ids("mortar, hyperelastic")).toHaveLength(4);
   });
+  it.each([
+    ["hydraulics, discharge", "mac_donald_shock"],
+    ["hydraulics, reflection", "backward_step"],
+    ["compressible, riemann", "compressible_sod_shock_tube"],
+    ["injection, pore pressure", "fluid_pumping_2D"],
+  ])("finds the flow case for %s", (query, id) => {
+    expect(filterByTerms(rows, query, r => r.text).items.map(r => r.id)).toEqual([id]);
+  });
   it("names the term that removed the last match", () => {
     expect(filterByTerms(rows, "transient, shell, pressure load", (r) => r.text)).toEqual({ items: [], emptiedBy: "shell" });
   });

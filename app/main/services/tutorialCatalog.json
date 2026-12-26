@@ -1,7 +1,7 @@
 {
-  "revision": "72bb840449decf890edf84f89e9547f7b335970c",
-  "bytes": 114057,
-  "sha256": "3a345bab84d25f0fd55790afc338007039a197b43b5ca6141c7c9aec51bdac1e",
+  "revision": "60fb30b3f07f28f9f2f06b505fdb6cfd99ee84b6",
+  "bytes": 124052,
+  "sha256": "3fc391d7d0ceb37e07b80332045e64f54ef3fde2fb6a6a224634179833fdac37",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -157,6 +157,12 @@
       "bytes": 9752248
     },
     {
+      "id": "backward_step",
+      "title": "Wave past a backward step",
+      "family": "Shallow water",
+      "bytes": 120125
+    },
+    {
       "id": "beam_eigenvalue_analysis",
       "title": "Cantilever frequencies",
       "family": "Structural mechanics",
@@ -187,6 +193,12 @@
       "bytes": 669611
     },
     {
+      "id": "compressible_sod_shock_tube",
+      "title": "Sod shock tube",
+      "family": "Fluid dynamics",
+      "bytes": 178142
+    },
+    {
       "id": "consolidation_2D",
       "title": "Soil consolidation",
       "family": "Poromechanics",
@@ -199,6 +211,12 @@
       "bytes": 984455
     },
     {
+      "id": "fluid_pumping_2D",
+      "title": "Pumping into a fracture network",
+      "family": "Poromechanics",
+      "bytes": 129631
+    },
+    {
       "id": "hertz",
       "title": "Hertz contact on a rigid plane",
       "family": "Contact mechanics",
@@ -209,6 +227,12 @@
       "title": "Thermally driven low-Mach cavity",
       "family": "Fluid dynamics",
       "bytes": 384934
+    },
+    {
+      "id": "mac_donald_shock",
+      "title": "Mac Donald hydraulic jump",
+      "family": "Shallow water",
+      "bytes": 103925
     },
     {
       "id": "naca0012_potential_incompressible_flow",
