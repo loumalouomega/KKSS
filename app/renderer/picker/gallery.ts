@@ -4,7 +4,7 @@ import type { TutorialGallery } from "../../shared/tutorialGallery";
 
 /** Keep the first screen varied. Filtering always returns the original catalog index. */
 const featured = ["structural", "fluid", "thermal", "adaptive-l", "two-fluids", "eigen", "double_arch", "hertz", "shallow_ironing_3D"];
-const hubImages = new Set(["structural", "fluid", "thermal"]);
+const hubImages = new Set(["fluid", "thermal"]);
 
 export function renderGallery(init: TutorialGallery, finish: (index?: number) => void): void {
   const panel = document.querySelector<HTMLElement>("#gallery")!;

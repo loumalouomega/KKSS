@@ -380,3 +380,26 @@ export async function partsShot(cad, file) {
   await cad.screenshot({ path: file, timeout: 60_000 });
   return (await cad.locator('#parts-body .part-name, #parts-body').first().innerText()).replace(/\s+/g, ' ').trim();
 }
+
+/** Picks the field that moves the mesh in Deformed mode. */
+export async function setDeformBy(page, field) {
+  const deform = page.locator('#field-panel').getByText('Deform by', { exact: true }).locator('xpath=..').locator('select');
+  assert.equal(await deform.count(), 1, 'the Deform by selector is not on the Field panel');
+  const value = await deform.locator('option').evaluateAll(
+    (els, n) => els.find((e) => e.textContent.trim().startsWith(`${n} (`))?.value ?? null,
+    field,
+  );
+  assert.ok(value !== null, `${field} is not offered by Deform by`);
+  await deform.selectOption(value);
+}
+
+/** Sets the display-only warp exactly: the slider's own step is too coarse for small values. */
+export async function setWarp(page, scale) {
+  await page.locator('#field-panel .field-row').filter({ has: page.locator('label', { hasText: 'Warp scale' }) })
+    .locator('input.field-slider').evaluate((el, v) => {
+      el.step = 'any';
+      el.max = String(Math.max(Number(el.max), v));
+      el.value = String(v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }, scale);
+}
