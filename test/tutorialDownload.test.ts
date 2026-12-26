@@ -33,6 +33,11 @@ afterEach(async () => {
 });
 
 describe("live tutorials", () => {
+  it("offers the seven verified section tutorials and excludes the upstream-only case", () => {
+    const beams = tutorials.filter(({id}) => id.startsWith("timoshenko_"));
+    expect(beams).toHaveLength(7);
+    expect(beams.some(({id}) => id === "timoshenko_large_rotation")).toBe(false);
+  });
   it("deforms every contact preview with the solved displacement vector", () => {
     const contacts = tutorials.filter(({ family }) => family === "Contact mechanics");
     expect(contacts.length).toBeGreaterThan(0);

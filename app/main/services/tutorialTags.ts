@@ -3,6 +3,13 @@ import tags from "./tutorialTags.json";
 
 // These cases live in the separately pinned KKSS-Examples repository.
 const nativeTags: Record<string, string[]> = {
+  timoshenko_box: ["3d", "beam", "bending", "axial", "hollow section"],
+  timoshenko_cantilever: ["2d", "beam", "shear", "cantilever"],
+  timoshenko_deep: ["2d", "beam", "shear", "deep"],
+  timoshenko_portal: ["2d", "beam", "frame", "ipe"],
+  timoshenko_reinforced: ["2d", "beam", "composite", "reinforced concrete", "steel"],
+  timoshenko_shaft: ["3d", "beam", "shaft", "torsion"],
+  timoshenko_supported: ["2d", "beam", "ipe", "bending moment"],
   mac_donald_shock: ["2d", "transient", "hydraulics", "channel", "discharge", "water depth"],
   backward_step: ["2d", "transient", "hydraulics", "free surface", "reflection", "channel"],
   compressible_sod_shock_tube: ["2d", "transient", "compressible", "euler", "density", "riemann"],
