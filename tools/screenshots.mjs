@@ -731,6 +731,13 @@ async function sessionTutorialPicker() {
     await search.fill("frictionless, hyperelastic");
     if (await cards.count() !== 2) throw new Error("Missing hyperelastic contact cases");
     await family.selectOption("");
+    await search.fill("hydraulics, channel");
+    await page.getByText("Wave past a backward step", { exact: true }).waitFor();
+    await page.getByText("Mac Donald hydraulic jump", { exact: true }).waitFor();
+    await search.fill("compressible, riemann");
+    await page.getByText("Sod shock tube", { exact: true }).waitFor();
+    await search.fill("injection, pore pressure");
+    await page.getByText("Pumping into a fracture network", { exact: true }).waitFor();
     await search.fill("nonlinear, torsion");
     await page.getByText("Bathe and Bolourchi curved cantilever", { exact: true }).waitFor();
     await search.fill("truss, prescribed displacement");

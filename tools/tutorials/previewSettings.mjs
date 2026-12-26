@@ -1,5 +1,9 @@
 // Offline gallery capture settings for solved results and mesh-only cards.
 const setups = {
+  mac_donald_shock: ['HEIGHT', 'front'],
+  backward_step: ['FREE_SURFACE_ELEVATION', 'front'],
+  compressible_sod_shock_tube: ['DENSITY', 'front'],
+  fluid_pumping_2D: ['LIQUID_PRESSURE', 'front'],
   structural: ['DISPLACEMENT', 'top'],
   double_arch: ['DISPLACEMENT', 'front'],
   hertz: ['DISPLACEMENT'],
