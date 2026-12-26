@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Updated mesh to 6.12.0 and FlowGraph to 1.1.0, including companion file generation and preflight status.
+- Fixed toolbar overflow at narrow widths in Spanish.
+
 ## [4.2.0] - 2026-12-26
 
 - Added **Find command…** to locate and highlight toolbar and viewer controls without running commands.

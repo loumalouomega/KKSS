@@ -2049,6 +2049,8 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
+Mesh 6.12.0 (`3ad27e82`) bundles FlowGraph 1.1.0. Its provider forwards companion exports, preflight and notices through the existing KKSS mesh host.
+
 **CAD 4.10.0 (`a54019e3`) and mesh 6.11.0 (`4bf2d4b1`) on kkss.dev.** CAD surface diagnosis and repair run on the compute worker. The new repair output must be a new STL. Policy now covers 150 CAD + 82 mesh + 4 MCP + 207 app + 113 Kratos + 12 PDF = 568 tools. Both locks resolve meshio++ 23.0.0. Keep existing CSS repairs and artifact staging. The command finder uses the submodules' own ribbon catalogues. Verify navigation without dispatch in both viewers with `--command-finder-only`.
 
 CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
