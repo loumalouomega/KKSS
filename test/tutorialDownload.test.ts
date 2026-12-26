@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import { compareCantilever, downloadTutorial, tutorials } from "../app/main/services/tutorialDownload";
+import { previewSettings } from "../tools/tutorials/previewSettings.mjs";
 import pin from "../app/main/services/tutorialCatalog.json";
 
 const digest = (data: string) => createHash("sha256").update(data).digest("hex");
@@ -32,10 +33,29 @@ afterEach(async () => {
 });
 
 describe("live tutorials", () => {
+  it("deforms every contact preview with the solved displacement vector", () => {
+    const contacts = tutorials.filter(({ family }) => family === "Contact mechanics");
+    expect(contacts.length).toBeGreaterThan(0);
+    for (const { id } of contacts) {
+      expect(previewSettings[id], id).toMatchObject({
+        vector: "DISPLACEMENT",
+        modes: ["Deformed", "Contour"],
+      });
+      expect(previewSettings[id].scale, id).toBeGreaterThan(0);
+    }
+  });
+
+  it("separates contour colours from the vector moving the mesh", () => {
+    expect(previewSettings["plate-hole"]).toMatchObject({ field: "VON_MISES_STRESS", vector: "DISPLACEMENT" });
+    const mode = previewSettings.beam_eigenvalue_analysis;
+    expect(mode.vector).toBe(mode.field);
+    expect(previewSettings["thermal-generation"].modes).toEqual(["Contour"]);
+  });
+
   it("ships a distinct offline PNG preview for each catalog entry", async () => {
     const hashes = new Set<string>();
     for (const { id } of tutorials) {
-      const file = ["structural", "fluid", "thermal"].includes(id)
+      const file = ["fluid", "thermal"].includes(id)
         ? `project/previews/hub-${id}-dark.png`
         : `picker/previews/${id}.png`;
       const png = await fs.readFile(path.join("app/renderer", file));

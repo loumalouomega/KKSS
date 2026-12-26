@@ -18,7 +18,7 @@ import { LAST_SHIPPED, eigenResultsDir, resultsDir, root } from './results.mjs';
 import { CATALOG } from './shots.mjs';
 import {
   canvasShot, command, fieldNames, fit, gotoFrame, launchWindow, loadPlotRecipe, openFieldPanel, plotShot, plotTraces,
-  pngSize, resetRange, resetView, setField, setModes, setRange, setScalarBar, waitForDocument,
+  pngSize, resetRange, resetView, setDeformBy, setWarp, setField, setModes, setRange, setScalarBar, waitForDocument,
 } from './capture.mjs';
 
 export const screenshots = path.join(root, 'doc/public/screenshots');
@@ -82,28 +82,6 @@ function firstFile(caseDir, results, family) {
   const families = [...results.families.entries()];
   const [, frames] = family ? families.find(([name]) => name.startsWith(family)) : families[0];
   return path.join(caseDir, 'vtk_output', frames[0].name);
-}
-
-/** Picks the field that moves the mesh in Deformed mode. */
-async function setDeformBy(page, field) {
-  const deform = page.locator('#field-panel').getByText('Deform by', { exact: true }).locator('xpath=..').locator('select');
-  assert.equal(await deform.count(), 1, 'the Deform by selector is not on the Field panel');
-  const value = await deform.locator('option').evaluateAll(
-    (els, n) => els.find((e) => e.textContent.trim().startsWith(`${n} (`))?.value ?? null,
-    field,
-  );
-  assert.ok(value !== null, `${field} is not offered by Deform by`);
-  await deform.selectOption(value);
-}
-
-/** Sets the display-only warp exactly: the slider's own step is too coarse for small values. */
-async function setWarp(page, scale) {
-  await page.locator('#field-panel .field-row').filter({ has: page.locator('label', { hasText: 'Warp scale' }) })
-    .locator('input.field-slider').evaluate((el, v) => {
-      el.step = 'any';
-      el.value = String(v);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-    }, scale);
 }
 
 /** Runs the field entries of one case in one viewer session per document. */

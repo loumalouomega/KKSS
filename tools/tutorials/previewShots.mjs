@@ -5,57 +5,45 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import { previewSettings } from './previewSettings.mjs';
 import { root, closeApp, sleep, launchApp, appWindow, softwareGL } from '../e2eShared.mjs';
-import { setField, setModes, setScalarBar, resetView, command, fit } from './capture.mjs';
+import { setDeformBy, setWarp, setField, setModes, setScalarBar, resetView, command, fit } from './capture.mjs';
 
 const out = path.join(root, 'app/renderer/picker/previews');
 const projects = process.env.KKSS_PREVIEW_CASES;
 const examples = process.env.KKSS_EXAMPLES ?? path.resolve(root, '../KKSS-Examples');
-const setups = {
-  double_arch: ['DISPLACEMENT', 'front'],
-  hertz: ['DISPLACEMENT'],
-  shallow_ironing_3D: ['DISPLACEMENT', 'front'],
-  'shallow-water': ['HEIGHT', 'front'],
-  'plate-hole': ['VON_MISES_STRESS', 'front'],
-  'thermal-generation': ['TEMPERATURE'],
-  'thermal-convective': ['TEMPERATURE'],
-  'adaptive-l': ['DISPLACEMENT', 'front'],
-  'thermal-stress-bimetal': ['DISPLACEMENT'],
-  'thermal-stress-free': ['DISPLACEMENT'],
-  'thermal-stress-clamped': ['VON_MISES_STRESS'],
-  body_fitted_cylinder_100Re: ['VELOCITY', 'front', 2],
-  low_mach_thermally_driven_cavity: ['TEMPERATURE', 'front'],
-  press_fit_2D: ['DISPLACEMENT', 'front', 1],
-  press_fit_3D: ['DISPLACEMENT'],
-  self_contact: ['DISPLACEMENT'],
-  consolidation_2D: ['LIQUID_PRESSURE', 'front'],
-  undrained_soil_column_2D: ['LIQUID_PRESSURE', 'front'],
-  naca0012_potential_incompressible_flow: ['PRESSURE_COEFFICIENT', 'front'],
-  naca0012_transonic_scheme: ['VELOCITY', 'front'],
-  beam_roll_up: ['DISPLACEMENT', 'front'],
-  beam_nonlinear_cantilever: ['DISPLACEMENT', 'front'],
-  beam_eigenvalue_analysis: ['1_EigenFrequency_[Hz]_0.559591_DISPLACEMENT', 'front'],
-  solitary_wave: ['FREE_SURFACE_ELEVATION', 'front'],
-  'shake-table': ['DISPLACEMENT'],
-  'eigen-coarse': [],
-  'eigen-fine': [],
-  'eigen-free-free': [],
-  'buoyancy-cavity': [],
-  'conjugate-channel': [],
-};
+function frontView(x, y, radius) {
+  return {
+    position: [x, y, radius * 3.86],
+    focalPoint: [x, y, 0],
+    viewUp: [0, 1, 0],
+    parallelScale: radius,
+  };
+}
 
-// Centre the camera on the wave crest or the airfoil in the far-field domain.
 const views = {
-  beam_roll_up: [0, 0.055, 0.075],
-  solitary_wave: [4, 0.5, 2.1],
-  naca0012_potential_incompressible_flow: [0.5, 0, 0.42],
-  naca0012_transonic_scheme: [0.5, 0, 0.42],
+  beam_roll_up: frontView(0, 0.055, 0.075),
+  solitary_wave: frontView(4, 0.5, 2.1),
+  naca0012_potential_incompressible_flow: frontView(0.5, 0, 0.42),
+  naca0012_transonic_scheme: frontView(0.5, 0, 0.42),
+  // Look down the strip so its compressed S profile remains visible.
+  self_contact: {
+    position: [0.15, 0.1, 0.365],
+    focalPoint: [0.06, 0.04, 0.05],
+    viewUp: [0, 1, 0],
+    parallelScale: 0.077,
+  },
+  // The support is in the xy plane. Keep the loaded hemisphere above it.
+  hertz: {
+    position: [11.25, -22.5, 9.5],
+    focalPoint: [0, 0, 2.25],
+    viewUp: [0, 0, 1],
+    parallelScale: 6.35,
+  },
 };
-// Display-only warp factors for the slender beam views.
-const warp = { beam_roll_up: 1, beam_nonlinear_cantilever: 500, beam_eigenvalue_analysis: 5 };
 const selected = process.argv.slice(2);
 // Reuse existing case-specific field captures, downsampling for the picker.
-// The three Project Hub images are reused directly from the app bundle.
+// The two Project Hub images are reused directly from the app bundle.
 const existing = {
   eigen: 'mode-1',
   'potential-flow': 'results',
@@ -91,7 +79,8 @@ for (const [id, shot] of Object.entries(existing)) {
     path.join(out, id + '.png'),
   ]);
 }
-for (const [id, [field, view, zoom = 0]] of Object.entries(setups)) {
+for (const [id, settings] of Object.entries(previewSettings)) {
+  const { field, view, zoom, modes, vector, scale } = settings;
   if (selected.length && !selected.includes(id)) continue;
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'kkss-tutorial-card-'));
   let app;
@@ -132,17 +121,10 @@ for (const [id, [field, view, zoom = 0]] of Object.entries(setups)) {
     await sleep(500);
     if (field) {
       await setField(page, field);
-      await setModes(page, id.startsWith('beam_') ? ['Deformed', 'Contour'] : ['Contour']);
-      if (warp[id]) {
-        await page
-          .locator('#field-panel .field-row')
-          .filter({ has: page.locator('label', { hasText: 'Warp scale' }) })
-          .locator('input.field-slider')
-          .evaluate((el, scale) => {
-            el.max = Math.max(Number(el.max), scale);
-            el.value = String(scale);
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-          }, warp[id]);
+      await setModes(page, modes);
+      if (vector) {
+        await setDeformBy(page, vector);
+        await setWarp(page, scale);
       }
       await setScalarBar(page, false);
     }
@@ -150,28 +132,9 @@ for (const [id, [field, view, zoom = 0]] of Object.entries(setups)) {
     if (view) await command(page, 'view ' + view);
     else await page.keyboard.press('i');
     await fit(page);
-    if (id === 'hertz') {
-      // The support is in the xy plane. Keep the loaded hemisphere above it.
-      await page.evaluate(() => window.postMessage({
-        type: 'setCamera',
-        camera: { position: [9, -18, 8], focalPoint: [0, 0, 2.8], viewUp: [0, 0, 1], parallelScale: 5.3 },
-      }, '*'));
-    }
     if (views[id]) {
       await page.evaluate(
-        ([x, y, r]) =>
-          window.postMessage(
-            {
-              type: 'setCamera',
-              camera: {
-                position: [x, y, r * 3.86],
-                focalPoint: [x, y, 0],
-                viewUp: [0, 1, 0],
-                parallelScale: r,
-              },
-            },
-            '*',
-          ),
+        (camera) => window.postMessage({ type: 'setCamera', camera }, '*'),
         views[id],
       );
     }

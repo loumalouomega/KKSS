@@ -355,7 +355,9 @@ If a transfer fails, KKSS reports the case and failing file and discards the sta
 
 Hover over a gallery card to see all its tags. KKSS reads these from the case files and includes physics, analysis type (static, transient, stationary, eigenvalue, harmonic), element shape, loads and boundary conditions, and material. Type terms separated by commas, such as `static, pressure load`; a case must contain all of them. When nothing matches, the gallery names the term that removed the last case. Some upstream cases have only a physics family.
 
-Select **Contact mechanics** to compare the two press fits, self-contact and three contact benchmarks. Search for `frictionless, hyperelastic` to see Double Arch and Shallow Ironing. In Double Arch, enable **frictional** and regenerate the solver inputs to compare frictional and frictionless reactions. In Hertz, compare the magnitude of the peak compressive pressure with the analytical estimate. Shallow Ironing follows the first two sliding increments. See each project's README for the verified load range and mesh scale.
+Select **Contact mechanics** to compare the two press fits, self-contact and three contact benchmarks. The solid colours show displacement magnitude on the deformed shape. The wireframe marks the original position. Double Arch magnifies the motion 25× and Shallow Ironing 4×. The other four contact cases use the actual displacements.
+
+Search for `frictionless, hyperelastic` to see Double Arch and Shallow Ironing. In Double Arch, enable **frictional** and regenerate the solver inputs to compare frictional and frictionless reactions. In Hertz, compare the magnitude of the peak compressive pressure with the analytical estimate. Shallow Ironing follows the first two sliding increments. See each project's README for the verified load range and mesh scale.
 
 ![Contact mechanics gallery with the arch, hemisphere, indenter, press fits and self-contact](/screenshots/examples-contact.png)
 
