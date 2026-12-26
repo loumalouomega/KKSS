@@ -208,6 +208,20 @@ body {
   #shell .btn, #mode-toggle > button {
     padding-inline: var(--ui-s-1);
   }
+  /* Stop run needs the room a long translation takes: fold the other mode to
+     its icon while a solve is running. */
+  #shell:has(> #run-stop-btn:not([hidden])) #mode-toggle button:not(.active) {
+    .btn-label {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .toolbar-icon {
+      display: inline-flex;
+    }
+  }
 }
 @container (max-width: 710px) {
   :is(#open-btn, #mode-toggle button:not(.active)) .btn-label {
