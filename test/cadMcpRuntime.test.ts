@@ -126,6 +126,19 @@ describe.skipIf(!fs.existsSync(server))("bundled CAD MCP runtime", () => {
       expect(listed.find((t) => t.name === "diagnostics_report")?.inputSchema.properties).toHaveProperty("opIndex");
       expect(listed.find((t) => t.name === "iga_refine")?.inputSchema.properties).toHaveProperty("cadRead");
 
+      const hole = path.join(dir, "holed-cube.stl");
+      const repaired = path.join(dir, "closed.stl");
+      fs.copyFileSync(path.join(root, "cad/examples/STL/holed-cube.stl"), hole);
+      const original = fs.readFileSync(hole);
+      const diagnose = (file: string) => client.callTool({ name: "diagnose_mesh", arguments: { path: file } });
+      expect(facts(await diagnose(hole)).watertight).toBe(false);
+      const repair = await client.callTool({
+        name: "repair_mesh_surface", arguments: { path: hole, outputPath: repaired, options: { closeLargeHoles: true } },
+      });
+      expect(repair.isError, JSON.stringify(repair.content)).not.toBe(true);
+      expect(facts(await diagnose(repaired)).watertight).toBe(true);
+      expect(fs.readFileSync(hole)).toEqual(original);
+
       // cad 3.36.0 (meshio++ 18.1): graph facts over the same skin, the ICP
       // registration of a mesh onto itself (identity, RMS ~0) and a design-table
       // configuration through the revision-guarded edit path.

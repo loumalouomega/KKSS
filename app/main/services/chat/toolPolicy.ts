@@ -476,6 +476,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__decompose_to_primitives: "write",
   cad__fit_mesh_region: "write",
   cad__promote_mesh_to_brep: "write",
+  cad__diagnose_mesh: "read",
+  cad__repair_mesh_surface: "write",
   cad__repair_mesh: "write",
   cad__export_technical_drawing: "write",
   cad__export_svg_silhouette: "write",

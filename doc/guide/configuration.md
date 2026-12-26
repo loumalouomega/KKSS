@@ -489,7 +489,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 148 | 66 | 82 | 78 |
+| `cad` | 150 | 67 | 83 | 79 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 82 | 31 | 51 | 39 |
@@ -709,7 +709,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (148)</summary>
+<details><summary><code>cad</code> (150)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -748,6 +748,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__delete_joint` | write | paths: `path` |
 | `cad__delete_named_pose` | write | paths: `path` |
 | `cad__describe_capabilities` | read | — |
+| `cad__diagnose_mesh` | read | — |
 | `cad__diagnostics_report` | read | — |
 | `cad__download_standard_part` | write | paths: `outputPath` |
 | `cad__estimate_mesh_budget` | read | — |
@@ -828,6 +829,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__render_ops_prefix` | read | — |
 | `cad__render_snapshot` | read | — |
 | `cad__repair_mesh` | write | paths: `path`, `outputPath` |
+| `cad__repair_mesh_surface` | write | paths: `path`, `outputPath` |
 | `cad__resolve_selector` | read | — |
 | `cad__run_parametric_script` | write | — |
 | `cad__run_saved_script` | write | — |

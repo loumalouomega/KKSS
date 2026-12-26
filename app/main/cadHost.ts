@@ -265,6 +265,7 @@ import { answerVariablesRequest } from "./services/cadVariableSweep";
 import type { MeshGenerationInput } from "../../cad/src/gmshService";
 import { sweepOutputName, SWEEP_NOTE, validateSweepSizes, type MeshSweepOutcome } from "../../cad/src/meshSweep";
 import { answerWallFit } from "./cadWallFit";
+import { surfaceRepair } from "./services/cadSurfaceRepair";
 import { cadCompute, kernelState, onKernelState, runOwnedJob, jobStatus, cancelOwnedJob } from "./cadComputeClient";
 import { runCadMeshSweep } from "./cadMeshSweep";
 import { toKkssUrl, allowRoot } from "./protocol";
@@ -2769,6 +2770,14 @@ export class CadHost {
     if (msg.type === "promoteToBrepButtonClicked") {
       await this.handlePromoteToBrep(msg.mergeFacets === true);
       return;
+    }
+
+    if (msg.type === "meshDiagnoseRequest" || msg.type === "meshRepairRequest") {
+      return surfaceRepair(msg, this.doc?.path ?? "", this.runtimePath, async () => {
+        const format = this.requireComparableMesh("Repair", "Open a supported mesh surface to repair it.");
+        const bytes = await this.panelMesh().read();
+        return { bytes, format, external: await this.gltfBuffers(format, bytes) };
+      }, this.post);
     }
 
     if (msg.type === "repairMeshButtonClicked") {

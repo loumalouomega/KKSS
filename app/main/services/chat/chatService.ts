@@ -346,7 +346,7 @@ It also reads .foam OpenFOAM cases and .msh/.inp/.unv/.su2/\
 .mesh/.post.msh as geometry-only boundary surfaces through meshio++ — these mostly open in post mode by \
 default (it reads them natively, fields and all), except .msh2, which only cad can open at all. Beyond geometry it \
 reports and repairs: recognize_primitives and fit_mesh_region name the analytic surface under a face or a \
-grown mesh region (each with its own residual), check_mesh_health then promote_mesh_to_brep turns a clean \
+grown mesh region (each with its own residual), diagnose_mesh locates surface defects, repair_mesh_surface writes a new STL at outputPath, check_mesh_health then promote_mesh_to_brep turns a clean \
 skin mesh into a solid (mergeFacets builds one planar face per near-coplanar facet instead of one per triangle), repair_mesh makes a broken one watertight with fTetWild first, generate_bom and \
 check_tolerance answer part-count and fit questions, hit_test resolves a ray to an entity without a browser, \
 and export_svg_silhouette / export_technical_drawing produce 2D SVG or DXF (the latter with hidden-line \

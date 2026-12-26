@@ -24,7 +24,8 @@ const ALLOWLIST: Record<string, number> = {
   // to services/cadVariableSweep.ts; the cancellation set and message wiring stay).
   // +2 reviewed for the "Ribbon Commands" setting (its key and its viewerDefaults field).
   // +14 reviewed for cad's "Check the layers fit" message wiring (logic in cadWallFit.ts).
-  "app/main/cadHost.ts": 3974,
+  // +9 for the CAD 4.10 Repair panel dispatch.
+  "app/main/cadHost.ts": 3983,
   // The workflow service hub (queue, previews, reviews over the store).
   // 4091 at the pin; +36 reviewed for the Batch B intent/materials wiring
   // (attach/import/queue intent capture, materials_list delegate, archive

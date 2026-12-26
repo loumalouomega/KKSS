@@ -91,6 +91,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__register_meshes: ["path", "targetPath", "outputPath"],
   cad__remesh_mesh: ["path", "outputPath"],
   cad__remove_edit_op: ["path"],
+  cad__repair_mesh_surface: ["path", "outputPath"],
   cad__repair_mesh: ["path", "outputPath"],
   cad__save_mesh_preset: ["libraryPath"],
   cad__save_model: ["path"],
