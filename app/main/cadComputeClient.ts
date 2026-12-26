@@ -13,6 +13,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { progress } from "./services/outputBus";
 import type * as occt from "../../cad/src/occtService";
+import type * as repair from "../../cad/src/meshRepairService";
 import type * as gmsh from "../../cad/src/gmshService";
 import type * as massProps from "../../cad/src/massProperties";
 import type * as entityFacts from "../../cad/src/entityFacts";
@@ -305,6 +306,8 @@ export const cadCompute = {
   // cad 3.31.0: one MDPA per MPI rank + a partition manifest.
   exportMdpaPartitioned: rpc<typeof gmsh.exportMdpaPartitioned>("exportMdpaPartitioned"),
   // cad 1.5.0: fTetWild-backed watertight repair.
+  diagnoseMeshSurface: rpc<typeof repair.diagnoseMeshSurface>("diagnoseMeshSurface"),
+  repairMeshSurface: rpc<typeof repair.repairMeshSurface>("repairMeshSurface"),
   repairMesh: rpc<typeof gmsh.repairMesh>("repairMesh"),
 
   // ---- Facts, measurement, interference --------------------------------

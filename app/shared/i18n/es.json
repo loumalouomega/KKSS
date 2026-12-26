@@ -1,4 +1,9 @@
 {
+  "No matching commands.": "No hay comandos coincidentes.",
+  "Enter to highlight · Esc to cancel": "Intro para resaltar · Esc para cancelar",
+  "Locate a command": "Localizar un comando",
+  "Find command…": "Buscar comando…",
+  "Search commands… Enter highlights the control without running it": "Buscar comandos… Intro resalta el control sin ejecutarlo",
   "Example gallery…": "Galería de ejemplos…",
   "Example gallery": "Galería de ejemplos",
   "Choose a case to select a download folder. Browsing works offline.": "Elige un caso para seleccionar la carpeta de descarga. Puedes explorar la galería sin conexión.",

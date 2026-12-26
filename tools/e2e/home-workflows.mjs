@@ -272,7 +272,9 @@ for (const vector of [false, true]) await scenario(vector ? 'limit-vector' : 'li
     if (vector) await until(async () => await panel.locator('select:has(option[value="mag"])').inputValue() === '1', 'Y component restored');
     assert.match(await panel.locator('.field-mode-btn.active').innerText(), /Contour/);
   };
-  await until(async () => /frame 2 .*2/.test(await frame.textContent({ timeout: 5000 })), 'worst sample opens frame 2');
+  // The mesh page exists before the status bar is mounted on a cold open.
+  await frame.waitFor({ state: 'attached' });
+  await until(async () => /frame 2 .*2/.test(await frame.textContent()), 'worst sample opens frame 2');
   await checkContour();
   if (vector && process.env.KKSS_CONTOUR_SHOT) await panel.screenshot({ path: process.env.KKSS_CONTOUR_SHOT });
   await (await c.page(app, 'shell')).locator('#home-btn').click();

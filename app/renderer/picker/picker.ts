@@ -1,3 +1,4 @@
+import { commandMatches } from "../../shared/commandMatches";
 import "../localization";
 import type { TutorialGallery } from "../../shared/tutorialGallery";
 import { renderGallery } from "./gallery";
@@ -18,7 +19,7 @@ interface PickItem {
 }
 type PickerInit =
   | TutorialGallery
-  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
+  | { kind: "pick"; title: string; items: PickItem[]; multi?: boolean; locate?: boolean; filterable?: boolean; filterPlaceholder?: string; termFilter?: boolean }
   | { kind: "input"; title: string; prompt?: string; value?: string; placeholder?: string };
 
 declare global {
@@ -46,6 +47,7 @@ let selected = 0;
 let kind: PickerInit["kind"] = "pick";
 let multi = false;
 let filterable = false;
+let locate = false;
 let termMode = false;
 let emptiedBy: string | undefined;
 const checked = new Set<number>();
@@ -77,7 +79,7 @@ function applyFilter(): void {
   const all = items.map((_, i) => i);
   const terms = termMode ? filterByTerms(all, q, text) : undefined;
   emptiedBy = terms?.emptiedBy;
-  const ranked = terms ? terms.items : fuzzyFilter(all, q, text);
+  const ranked = locate ? commandMatches(items, q) : terms ? terms.items : fuzzyFilter(all, q, text);
   view = filterable ? ranked.slice(0, MAX_ROWS) : ranked;
   selected = firstEnabled();
   renderList();
@@ -86,11 +88,11 @@ function applyFilter(): void {
 function renderList(): void {
   listEl.innerHTML = "";
   listEl.setAttribute("aria-activedescendant", `picker-option-${selected}`);
-  if (!view.length && emptiedBy !== undefined) {
+  if (!view.length && (locate || emptiedBy !== undefined)) {
     const none = document.createElement("p");
     none.className = "picker-empty";
     none.setAttribute("role", "status");
-    none.textContent = translate("Nothing matches. No case is left after “{0}”.", { 0: emptiedBy });
+    none.textContent = locate ? translate("No matching commands.") : translate("Nothing matches. No case is left after “{0}”.", { 0: emptiedBy });
     listEl.appendChild(none);
   }
   view.forEach((idx, pos) => {
@@ -148,10 +150,11 @@ api.onInit((raw) => {
     items = init.items;
     multi = init.multi === true;
     filterable = init.filterable === true;
+    locate = init.locate === true;
     termMode = init.termFilter === true;
     checked.clear();
     if (filterable) {
-      hintEl.textContent = translate("Enter to run · F1 for help · Esc to cancel");
+      hintEl.textContent = locate ? translate("Enter to highlight · Esc to cancel") : translate("Enter to run · F1 for help · Esc to cancel");
       inputEl.hidden = false;
       inputEl.value = "";
       inputEl.placeholder = init.filterPlaceholder ?? "";

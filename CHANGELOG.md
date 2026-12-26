@@ -7,6 +7,14 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Updated mesh to 6.12.0 and FlowGraph to 1.1.0, including companion file generation and preflight status.
+- Fixed toolbar overflow at narrow widths in Spanish.
+
+## [4.2.0] - 2026-12-26
+
+- Added **Find command…** to locate and highlight toolbar and viewer controls without running commands.
+- Integrated CAD-Preview 4.10.0 and mesh 6.11.0. The CAD Repair Mesh panel diagnoses defects and saves repaired STL copies. The assistant can use `diagnose_mesh` and `repair_mesh_surface`. The mesh build caches and retries VTK-wasm downloads.
+
 - feat: the assistant can colour a mesh file open in Pre-Processing by one of its scalar fields (`app__view_field`).
 - feat: **View ▸ CAD Beside This Mesh** shows a model beside the mesh exported from it, with the two cameras moving together.
 - feat: **The pipe tee names its faces and takes thinner ends.** A tee added to a model with no Parts gets Parts for its wall, three ends and bore; **End wall**, **Tip wall** and **Taper** thin the ends for butt welding.
@@ -1612,6 +1620,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[4.2.0]: https://github.com/loumalouomega/KKSS/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/loumalouomega/KKSS/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/loumalouomega/KKSS/compare/v3.18.0...v4.0.0
 [3.18.0]: https://github.com/loumalouomega/KKSS/compare/v3.17.0...v3.18.0

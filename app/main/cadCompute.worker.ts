@@ -9,6 +9,7 @@
  */
 import { parentPort } from "node:worker_threads";
 import * as occt from "../../cad/src/occtService";
+import * as repair from "../../cad/src/meshRepairService";
 import * as gmsh from "../../cad/src/gmshService";
 import * as massProps from "../../cad/src/massProperties";
 import * as entityFacts from "../../cad/src/entityFacts";
@@ -87,6 +88,7 @@ interface RpcRequest {
 const modules: Array<[string, object]> = [
   ["occtService", occt],
   ["gmshService", gmsh],
+  ["meshRepairService", repair],
   ["massProperties", massProps],
   ["entityFacts", entityFacts],
   ["meshioService", meshio],

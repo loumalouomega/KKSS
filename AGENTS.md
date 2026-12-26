@@ -465,8 +465,8 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**23.0.0**, mesh's pin and the one KKSS
-  stages; cad still declares `^21.3.0`, so the pairing is verified only by
+  `@meshioplusplus/wasm` package (**23.0.0**, locked by both submodules and staged
+  from mesh. Verify the pairing with
   `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`, re-run both
   after either bump;
   since 10.20 the package has the field-only `.dex`/`.ip`/`.mff` formats —
@@ -2048,6 +2048,10 @@ resubmitted automatically.
 **Fit levels follow the measurements.** On the optimized hook (22 236 triangles, meshio++ 18.1.0) the kernel defaults leave 94.7 % of the area faceted; `refineSegmentation` + `refineTolerance 0.002` leaves 41.9 % in ~3 min (deviation ~0.4 % of the diagonal); `featureAngle`/`minPatchCells`/`segmentMethod: "primitive"` do not help; `freeformMode` (`adaptive`/`network`/`auto`) is 8–12× slower on a 3 000-triangle copy with a larger deviation, did not finish `auto` in 45 minutes on the full skin, and `refineSegmentation` + `adaptive` exceeds the CAD kernel worker's 300 s watchdog. So the picks (mesh `pickStepFit`, CAD Fit to CAD…, mirrored in `cadHost.handleFitMeshToCad` through `cad/src/fitToCadLevels.ts`) offer only *defaults* and *refine* — defaults first — and the freeform modes stay MCP options. `tools/e2e/optimization-run.mjs` passes the refine options so the tutorial's CAD figure shows analytic faces; `KKSS_OPT_FIT_MODE` / `KKSS_MCP_TIMEOUT_MS` are its experiment knobs.
 
 ## Verified submodule integration (Tier 0)
+
+Mesh 6.12.0 (`3ad27e82`) bundles FlowGraph 1.1.0. Its provider forwards companion exports, preflight and notices through the existing KKSS mesh host.
+
+**CAD 4.10.0 (`a54019e3`) and mesh 6.11.0 (`4bf2d4b1`) on kkss.dev.** CAD surface diagnosis and repair run on the compute worker. The new repair output must be a new STL. Policy now covers 150 CAD + 82 mesh + 4 MCP + 207 app + 113 Kratos + 12 PDF = 568 tools. Both locks resolve meshio++ 23.0.0. Keep existing CSS repairs and artifact staging. The command finder uses the submodules' own ribbon catalogues. Verify navigation without dispatch in both viewers with `--command-finder-only`.
 
 CAD v3.0.0 (`2efd1eb`) and mesh v4.0.7 plus its UI redesign through `kkss.dev`
 (`55cf1ca`, also the `redesign` branch) are the integrated baseline. Later
