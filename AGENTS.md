@@ -465,7 +465,7 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**22.0.0**, mesh's pin and the one KKSS
+  `@meshioplusplus/wasm` package (**23.0.0**, mesh's pin and the one KKSS
   stages; cad still declares `^21.3.0`, so the pairing is verified only by
   `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`, re-run both
   after either bump;
@@ -2056,6 +2056,8 @@ release-bump checklist lives in `doc/guide/development.md` under **Submodule
 release maintenance**; repeat it for every bump, including live MCP tool
 discovery (current sets: 141 CAD + 76 mesh + 4 aggregation + 113 kratos + 12
 pdf, plus 162 app-owned tools, 508 policy rows) and the 3.18.0 notes below.
+
+**Mesh `f15bbdb1` (meshio++ 23.0.0).** The staged tree is 23.0.0 with the same eight files and format counts. `mesh_derive` gains `delaunay3d` and the operations gain surface adaptation, inside existing tools, so no policy row changes. Rank hot spots takes several finer meshes. CAD still declares `^21.3.0`, so the two MCP runtime tests are the gate.
 
 **CAD `a89e21e` and Mesh `edcdfb60` (meshio++ 22.0.0).** The Variables panel’s range button (`variableRangeRequest`) is answered by `runVariableRange` in `services/cadVariableSweep.ts` over cad’s pure `variableRange.ts`. The later merges add `mesh__mesh_flow_scorecard` (`read`; 566 policy rows: 148 CAD + 82 mesh), a `preserve: total` choice on field transfer, concrete and soil fields in the Field panel, beam sections from the handoff table, a physical-time column on series probes, and CAD section hatch patterns, a read-only `solve_sketch analyze` mode and a mesher warning for unresolved Part volumes. None needs host code. CAD adds keep-solid/keep-empty Part roles, extrude both ways with an optional taper, Pattern at Points and the wall-layer fit check; the host answers its `wallFitRequest` through `cadWallFit.ts`; ISO 286 fit classes (`check_tolerance`, `pin_annotation`) and `import_variables` (write, scoped to `path`) need no host code. `feature_sizes`, `find_waterline` and `find_variable_range` and `check_hex_readiness` are `read` rows (565 policy rows: 148 CAD; `check_sketch` is `read`, and multi-edge `sweep` needs no host code). The `patternPath` op needs no host code. PDF drawing sheets are one more row in `drawingSheetFormatChoices`. Mesh adds repair, remote force, cylinder loads, hot spots, `mesh_free_motions` (write, scoped to `path`/`outputPath`; 560 policy rows: 143 CAD + 81 mesh + 4 mcp + 207 app + 113 kratos + 12 pdf), factor sliders in load combinations and a side-by-side topology cut view. CAD still declares meshio++ `^21.3.0` while the staged tree is mesh's 22.0.0, so both runtime tests are the gate.
 
