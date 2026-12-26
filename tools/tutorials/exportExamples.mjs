@@ -535,7 +535,7 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     '',
     '## Models with published answers', '',
     'Also kept under `benchmarks/`: the input files only, with the expected answer in the linked page.', '',
-    ...[['large-bend', 'Large-bend cantilever', 'tutorial-large-bend'], ['rotating-disc', 'Spinning disc', 'tutorial-rotating-disc'], ['nafems-heat', 'NAFEMS T2, T3 and T4 heat', 'tutorial-nafems'], ['clamped-plate', 'Clamped square plate', 'tutorial-clamped-plate'], ['pressurised-pipe', 'Pressurised thick pipe', 'tutorial-pressurised-pipe']]
+    ...[['large-bend', 'Large-bend cantilever', 'tutorial-large-bend'], ['rotating-disc', 'Spinning disc', 'tutorial-rotating-disc'], ['nafems-heat', 'NAFEMS T2, T3 and T4 heat', 'tutorial-nafems'], ['clamped-plate', 'Clamped square plate', 'tutorial-clamped-plate'], ['pressurised-pipe', 'Pressurised thick pipe', 'tutorial-pressurised-pipe'], ['elliptical-bar', 'Twisted elliptical bar', 'tutorial-elliptical-bar']]
       .map(([id, title, page]) => `- [${title}](https://github.com/loumalouomega/KKSS-Examples/tree/master/benchmarks/${id}) · [Download ZIP](https://github.com/loumalouomega/KKSS-Examples/raw/master/benchmarks/${id}.zip) · [Expected answer](https://loumalouomega.github.io/KKSS/guide/${page})`),
     '',
     '## Tutorial cases',
