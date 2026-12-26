@@ -54,6 +54,9 @@ export interface MeshioOpsStepReport {
   warnings: string[];
 }
 import type { BomRow } from "../../../cad/src/bomExport";
+import type { OcctSourceFormat } from "./cadConfigState";
+import { sizeHistogram } from "../../../cad/src/featureSizes";
+import type { SmallFeatureReport } from "../../../cad/src/smallFeatures";
 import type { HoleTableRow } from "../../../cad/src/holeTable";
 import type { PrimitiveReport } from "../../../cad/src/primitiveReport";
 import type { BrepHealthReport } from "../../../cad/src/brepHealthReport";
@@ -1935,3 +1938,45 @@ export async function runFitMeshToCad(
 
 /** Macro/preset library handlers live in cadLibraries.ts (split at the module-size ceiling). */
 export * from "./cadLibraries";
+/** Reads a B-rep and its edit tail for the two read-only size panels. */
+export interface SizeReportDeps {
+  readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
+  tailOps: () => EditOp[];
+  findSmallFeatures: (bytes: Uint8Array, format: OcctSourceFormat, ops: EditOp[], options?: { sizeMax: number }) => Promise<{ report: SmallFeatureReport }>;
+  measureEntitySizes: (bytes: Uint8Array, format: OcctSourceFormat, ops: EditOp[], entity: "edge" | "face" | "solid") => Promise<Array<{ id: string; size: number }>>;
+  isCurrent: () => boolean;
+  post: (message: HostToWebview) => void;
+}
+
+/** The Small features and Feature sizes panels, ported from provider.ts. Read-only. */
+export async function runSizeReport(
+  deps: SizeReportDeps,
+  isBRep: boolean,
+  msg: { type: "smallFeaturesRequest"; requestId: string; sizeMax?: number } | { type: "featureSizesRequest"; requestId: string; entity: "edge" | "face" | "solid" },
+): Promise<void> {
+  const small = msg.type === "smallFeaturesRequest";
+  try {
+    if (!isBRep) {
+      throw new Error(small
+        ? "Small-feature detection needs a B-rep source; a mesh has no analytic B-rep faces to rank."
+        : "Feature sizes need a B-rep source; a mesh has no analytic edges, faces or solids to measure.");
+    }
+    if (small && msg.sizeMax !== undefined && !(Number.isFinite(msg.sizeMax) && msg.sizeMax > 0)) {
+      throw new Error("Requested size must be a positive number (model units).");
+    }
+    const scadWarnings: string[] = [];
+    const src = await deps.readOcctSource(scadWarnings);
+    if (!deps.isCurrent()) return;
+    for (const w of scadWarnings) deps.post({ type: "status", text: w });
+    const format = src.format as OcctSourceFormat;
+    if (msg.type === "smallFeaturesRequest") {
+      const result = await deps.findSmallFeatures(src.bytes, format, deps.tailOps(), msg.sizeMax !== undefined ? { sizeMax: msg.sizeMax } : undefined);
+      if (deps.isCurrent()) deps.post({ type: "smallFeaturesResult", requestId: msg.requestId, report: result.report });
+    } else {
+      const facts = await deps.measureEntitySizes(src.bytes, format, deps.tailOps(), msg.entity);
+      if (deps.isCurrent()) deps.post({ type: "featureSizesResult", requestId: msg.requestId, entity: msg.entity, histogram: sizeHistogram(facts) });
+    }
+  } catch (err) {
+    if (deps.isCurrent()) deps.post({ type: small ? "smallFeaturesError" : "featureSizesError", requestId: msg.requestId, message: (err as Error).message });
+  }
+}
