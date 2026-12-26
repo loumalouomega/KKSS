@@ -94,6 +94,7 @@ export default defineConfig({
               { text: 'Large-Bend Cantilever', link: '/guide/tutorial-large-bend' },
               { text: 'Clamped Square Plate', link: '/guide/tutorial-clamped-plate' },
               { text: 'Pressurised Pipe', link: '/guide/tutorial-pressurised-pipe' },
+              { text: 'Twisted Elliptical Bar', link: '/guide/tutorial-elliptical-bar' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },
