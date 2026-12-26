@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Mesh: **Show conditions on model** draws the point of a remote force and links it to the face; load-stepped results show the share of load on each step; the quality panel shows how a loose part can still move.
+- CAD: the assistant’s drawing sheets take a parts list with balloons, hole dimensions and per-Part section hatching.
 - Updated mesh to 6.12.0 and FlowGraph to 1.1.0, including companion file generation and preflight status.
 - Fixed toolbar overflow at narrow widths in Spanish.
 
