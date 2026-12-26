@@ -12,6 +12,9 @@ const out = path.join(root, 'app/renderer/picker/previews');
 const projects = process.env.KKSS_PREVIEW_CASES;
 const examples = process.env.KKSS_EXAMPLES ?? path.resolve(root, '../KKSS-Examples');
 const setups = {
+  double_arch: ['DISPLACEMENT', 'front'],
+  hertz: ['DISPLACEMENT'],
+  shallow_ironing_3D: ['DISPLACEMENT', 'front'],
   'shallow-water': ['HEIGHT', 'front'],
   'plate-hole': ['VON_MISES_STRESS', 'front'],
   'thermal-generation': ['TEMPERATURE'],
@@ -147,6 +150,13 @@ for (const [id, [field, view, zoom = 0]] of Object.entries(setups)) {
     if (view) await command(page, 'view ' + view);
     else await page.keyboard.press('i');
     await fit(page);
+    if (id === 'hertz') {
+      // The support is in the xy plane. Keep the loaded hemisphere above it.
+      await page.evaluate(() => window.postMessage({
+        type: 'setCamera',
+        camera: { position: [9, -18, 8], focalPoint: [0, 0, 2.8], viewUp: [0, 0, 1], parallelScale: 5.3 },
+      }, '*'));
+    }
     if (views[id]) {
       await page.evaluate(
         ([x, y, r]) =>

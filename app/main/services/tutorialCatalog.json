@@ -1,7 +1,7 @@
 {
-  "revision": "e39622c1ffe590e057db242651269b7fc2d69401",
-  "bytes": 101438,
-  "sha256": "4ad1af591c60618c76736179cc2c84d5c3a4f6a4b0b3c7681ffe037e557fc600",
+  "revision": "aebfad33fbb03abab7101bb9f56d8cef24e15e7d",
+  "bytes": 109008,
+  "sha256": "0296ed85eddcee6f54e19b6b51cb5efa30da23ed58ec10e35c4c50f9eda9378d",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -160,79 +160,97 @@
       "id": "beam_eigenvalue_analysis",
       "title": "Cantilever frequencies",
       "family": "Structural mechanics",
-      "bytes": 61134
+      "bytes": 61419
     },
     {
       "id": "beam_nonlinear_cantilever",
       "title": "Nonlinear cantilever",
       "family": "Structural mechanics",
-      "bytes": 50741
+      "bytes": 51026
     },
     {
       "id": "beam_roll_up",
       "title": "Beam roll-up",
       "family": "Structural mechanics",
-      "bytes": 50401
+      "bytes": 50686
     },
     {
       "id": "body_fitted_cylinder_100Re",
       "title": "Flow past a cylinder at Re 100",
       "family": "Fluid dynamics",
-      "bytes": 669326
+      "bytes": 669611
     },
     {
       "id": "consolidation_2D",
       "title": "Soil consolidation",
       "family": "Poromechanics",
-      "bytes": 75707
+      "bytes": 75992
+    },
+    {
+      "id": "double_arch",
+      "title": "Double Arch — frictionless and frictional contact",
+      "family": "Contact mechanics",
+      "bytes": 984455
+    },
+    {
+      "id": "hertz",
+      "title": "Hertz contact on a rigid plane",
+      "family": "Contact mechanics",
+      "bytes": 169812
     },
     {
       "id": "low_mach_thermally_driven_cavity",
       "title": "Thermally driven low-Mach cavity",
       "family": "Fluid dynamics",
-      "bytes": 384649
+      "bytes": 384934
     },
     {
       "id": "naca0012_potential_incompressible_flow",
       "title": "Incompressible NACA 0012",
       "family": "Potential flow",
-      "bytes": 537954
+      "bytes": 538239
     },
     {
       "id": "naca0012_transonic_scheme",
       "title": "Transonic NACA 0012",
       "family": "Potential flow",
-      "bytes": 535131
+      "bytes": 535416
     },
     {
       "id": "press_fit_2D",
       "title": "Planar press fit",
       "family": "Contact mechanics",
-      "bytes": 80066
+      "bytes": 80351
     },
     {
       "id": "press_fit_3D",
       "title": "Solid press fit",
       "family": "Contact mechanics",
-      "bytes": 148918
+      "bytes": 149203
     },
     {
       "id": "self_contact",
       "title": "Compression of an S-shaped strip",
       "family": "Contact mechanics",
-      "bytes": 959509
+      "bytes": 959794
+    },
+    {
+      "id": "shallow_ironing_3D",
+      "title": "Shallow ironing — indentation and sliding",
+      "family": "Contact mechanics",
+      "bytes": 165225
     },
     {
       "id": "solitary_wave",
       "title": "Solitary wave",
       "family": "Shallow water",
-      "bytes": 537424
+      "bytes": 537709
     },
     {
       "id": "undrained_soil_column_2D",
       "title": "Undrained soil column",
       "family": "Poromechanics",
-      "bytes": 77742
+      "bytes": 78027
     }
   ]
 }

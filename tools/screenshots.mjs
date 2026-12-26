@@ -724,6 +724,13 @@ async function sessionTutorialPicker() {
     await page.mouse.move(2, 2);
     await shoot(page, "examples-picker.png");
     const search = page.locator("#gallery-search");
+    const family = page.locator("#gallery-family");
+    await family.selectOption("Contact mechanics");
+    await page.getByText("Hertz contact on a rigid plane", { exact: true }).waitFor();
+    await shoot(page, "examples-contact.png");
+    await search.fill("frictionless, hyperelastic");
+    if (await cards.count() !== 2) throw new Error("Missing hyperelastic contact cases");
+    await family.selectOption("");
     await search.fill("static, pressure load");
     await page.getByText("Structural cantilever", { exact: true }).waitFor();
     await search.fill("static, pressure load, nonexistent");
