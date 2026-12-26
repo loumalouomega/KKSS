@@ -295,6 +295,7 @@ export const cadCompute = {
   rebuildBrepFromSurface: rpc<typeof brepRefit.rebuildBrepFromSurface>("rebuildBrepFromSurface"),
   findInterfaces: rpc<typeof interfaceDetection.findInterfaces>("findInterfaces"),
   findSmallFeatures: rpc<typeof smallFeatureHost.findSmallFeatures>("findSmallFeatures"),
+  measureEntitySizes: rpc<typeof smallFeatureHost.measureEntitySizes>("measureEntitySizes"),
   // cad 3.14.0 compressed glTF: Draco/meshopt expansion in the worker.
   decodeGltfGeometry: rpc<typeof gltfDecode.decodeGltfGeometry>("decodeGltfGeometry"),
 
