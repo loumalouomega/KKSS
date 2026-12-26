@@ -1,3 +1,4 @@
+import { installCommandFinder } from "./services/commandFinder";
 import { nextRegion } from "../shared/focus";
 /**
  * Main window: one BaseWindow hosting stacked WebContentsViews —
@@ -864,6 +865,11 @@ export function createMainWindow(
     layout();
   };
 
+  installCommandFinder(shell.webContents, () => {
+    if (currentScreen === "editor") return editor.webContents;
+    if (currentScreen === "home") return undefined;
+    return findTab(currentMode, registry.active[currentMode] ?? "")?.view.webContents;
+  });
   void shell.webContents.loadURL("kkss://app/renderer/shell/index.html");
   void tabStrip.webContents.loadURL("kkss://app/renderer/tabs/index.html");
   void home.webContents.loadURL("kkss://app/renderer/home/index.html");

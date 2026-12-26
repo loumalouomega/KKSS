@@ -8,6 +8,8 @@
  */
 import { contextBridge, ipcRenderer } from "electron";
 import "./appearance";
+import { ribbonTargets } from "./ribbonFinder";
+import { installFinder } from "./commandFinder";
 import "./fileDrop";
 import { parseSpaceMouseReport, ZERO_TRIPLETS, type SpaceMouseTriplets } from "../../cad/src/spaceMouseReports";
 
@@ -86,3 +88,5 @@ if (mode === "cad") {
     ipcRenderer.send("cad:spacemouseState", { connected: false });
   });
 }
+
+installFinder(mode.toUpperCase(), () => ribbonTargets(mode));

@@ -31,6 +31,8 @@ Choose **Settings → Open Settings → Appearance** to change the interface col
 
 Switch between **Pre-Processing** and **Post-Processing** without losing your files, camera positions or edit history. Press `Ctrl+0` to return Home.
 
+Use **Find command…** in the top toolbar to locate a control. Search for a tool such as Fillet or Quality and press Enter to highlight it without running it. For a damaged surface mesh, open **Repair Mesh** in Pre-Processing to inspect defects and save a repaired STL copy.
+
 ## Explore KKSS
 
 <details>

@@ -173,6 +173,12 @@ body {
 
 /* Compact the existing buttons in place, keeping their names, focus and
    shortcuts. Job and alert counts stay readable at laptop widths. */
+#shell #find-command {
+  background: var(--vscode-input-background);
+  color: var(--vscode-input-foreground);
+  border-color: var(--vscode-input-border, var(--vscode-panel-border));
+}
+#shell #find-command:hover { border-color: var(--vscode-focusBorder); }
 @container (max-width: 1350px) {
   #shell {
     padding-inline: var(--ui-s-2);
@@ -193,6 +199,7 @@ body {
   }
 }
 @container (max-width: 980px) {
+  #find-command .btn-label { display: none; }
   #brand, #mode-toggle .toolbar-icon, #jobs-btn .ui-glyph, #bell-btn .ui-glyph {
     display: none;
   }

@@ -6,6 +6,8 @@ Post-Processing mode embeds the full [VSCode-MDPA-Preview](https://loumalouomega
 
 ![Mesh mode: an MDPA model with the Layers panel and ribbon](/screenshots/mesh-viewer.png)
 
+Use **Find command…** on the top toolbar to locate a tool such as **Quality**. Enter reveals the control and leaves the analysis for you to start.
+
 ## Panels and commands
 
 Click the icons on the left to open several sections together. Each highlighted icon marks an open section. Click it again to close that section while others are open. **Go to panel** also opens a section.

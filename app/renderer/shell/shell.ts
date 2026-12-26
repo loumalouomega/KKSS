@@ -30,6 +30,7 @@ declare global {
 const api = window.shellApi;
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
+byId("find-command").innerHTML = withLabel(glyph("search"), t("Find command…"));
 const homeBtn = byId<HTMLButtonElement>("home-btn");
 const btnCad = byId<HTMLButtonElement>("mode-cad");
 const btnMesh = byId<HTMLButtonElement>("mode-mesh");

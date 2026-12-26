@@ -1134,6 +1134,12 @@ Fixed chords that are not menu accelerators:
 
 On macOS use `Cmd` instead of `Ctrl`.
 
+**Find command…** in the top toolbar opens a search bar for the toolbar and active view. On a narrow window, choose the magnifying glass. Type a command name, use the arrow keys to select a result and press Enter. KKSS opens the relevant ribbon tab or menu and highlights the control for a few seconds. The command stays idle until you activate it. Press Esc to cancel the search.
+
+![Searching for Fillet in the command finder](/screenshots/command-finder.png)
+
+![Fillet highlighted on the Model tab](/screenshots/command-highlight.png)
+
 **Command Palette** (**View ▸ Command Palette…**, `Ctrl+Shift+P`, or `Ctrl+K` anywhere except a focused viewer tab — the viewers keep `Ctrl+K` for their own command search) opens one searchable list over the whole app: every native menu item (with its menu path and accelerator; unavailable items are shown disabled, with the menu's reason in their label), every Settings row (choosing one opens Settings scrolled to and focused on that row), the open tabs of both modes, recent files, the Help examples, and the manual's pages by title. Type to filter — better matches rank first — then `Enter` (arrows/Home/End move; disabled rows are skipped) or click. While a CAD or mesh document is focused, that viewer's own presentation commands join the list too (framing, standard views, display toggles, panel reveals — the same allowlist the assistant's `app__view_commands` uses; commands that would edit, save or run are never offered), labelled by mode. `F1` while the palette is open opens the manual page for the highlighted item — the item's own page for manual entries, its Settings section for settings, the mode page for viewer/tab/recent entries, the tutorial for examples — and leaves the palette open. It adds no commands of its own: everything it finds already exists in a menu, a panel or a page, so a renamed menu item can never leave the palette pointing at nothing.
 
 ![The command palette filtering menu items](/screenshots/command-palette.png)

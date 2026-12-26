@@ -6,6 +6,12 @@ Pre-Processing mode embeds the full [CAD-Preview](https://loumalouomega.github.i
 
 ![CAD mode: bull.stp with the Components panel and ribbon](/screenshots/cad-viewer.png)
 
+Choose **Find command…** in the top toolbar and type `Fillet`. Press Enter to reveal its position in **Model → Modify**. Select the highlighted control when you want to use it.
+
+## Repair a surface mesh
+
+Open a mesh such as an STL in Pre-Processing. The **Repair Mesh** panel checks the surface automatically. Select a defect row to locate the affected region. Expand **Options** to adjust the treatment of holes and intersections, then select **Repair automatically…** and choose a new STL filename. KKSS preserves the original and refuses to replace an existing file. Inspect the reported defects after repair before using the new surface.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:

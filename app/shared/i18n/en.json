@@ -1,4 +1,9 @@
 {
+  "No matching commands.": "No matching commands.",
+  "Enter to highlight · Esc to cancel": "Enter to highlight · Esc to cancel",
+  "Locate a command": "Locate a command",
+  "Find command…": "Find command…",
+  "Search commands… Enter highlights the control without running it": "Search commands… Enter highlights the control without running it",
   "Example gallery…": "Example gallery…",
   "Example gallery": "Example gallery",
   "Choose a case to select a download folder. Browsing works offline.": "Choose a case to select a download folder. Browsing works offline.",

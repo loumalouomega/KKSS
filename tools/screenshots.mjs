@@ -25,7 +25,7 @@ import { spawnSync } from "node:child_process";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { menu, launchApp, waitForMarkers, appWindow, closeApp, sleep, root } from "./e2eShared.mjs";
+import { menu, launchApp, waitForMarkers, appWindow, closeApp, sleep, root, softwareGL } from "./e2eShared.mjs";
 
 import { meshCommand } from "./viewerCommands.mjs";
 import { jobsScenario } from "./jobs.e2e.mjs";
@@ -763,6 +763,45 @@ async function sessionTutorialPicker() {
   } finally { await closeApp(app); }
 }
 
+async function sessionCommandFinder() {
+  for (const [mode, source, query, target] of [
+    ["cad", "cad/examples/STP/bull.stp", "Fillet", '[data-item="op:fillet"]'],
+    ["mesh", "mesh/example/MDPA/double_arch.mdpa", "Quality", '[data-ribbon-action="quality"], [data-item="quality"], [data-action="quality"]'],
+  ]) {
+    const { app, output } = await launchApp(fixture(source), { extraArgs: softwareGL, userDataDir: profileDir });
+    try {
+      const deadline = Date.now() + 90000;
+      await waitForMarkers(output, [mode === "cad" ? "[cad] host → webview: tree" : "[mesh] host → webview: opState"], deadline);
+      const { shell } = await prepareWindow(app, deadline, { width: 1440, height: 900 });
+      const viewer = await appWindow(app, "/renderer/" + mode + "/", deadline);
+      await viewer.locator(".ribbon-tab:visible, #toolbar button:visible").first().waitFor({ timeout: 60000 });
+      if (mode === "cad") await shoot(shell, "shell-toolbar.png");
+      await shell.locator("#find-command").click();
+      const picker = await appWindow(app, "/renderer/picker/", deadline);
+      await picker.locator("#picker-input").fill(query);
+      await picker.locator(".picker-item.selected").getByText(query, { exact: true }).waitFor({ timeout: 10000 });
+      if (mode === "cad") await shoot(picker, "command-finder.png");
+      await viewer.evaluate((selector) => {
+        document.addEventListener("click", event => {
+          if (event.target.closest(selector)) document.body.dataset.ranCommand = "yes";
+        }, true);
+      }, target);
+      await Promise.race([picker.waitForEvent("close"), picker.keyboard.press("Enter")]);
+      await viewer.waitForFunction(selector =>
+        Array.from(document.querySelectorAll(selector)).some(el => el.offsetWidth && el.getAnimations().length),
+        target, { timeout: 7000 });
+      if (await viewer.locator("body").getAttribute("data-ran-command")) throw new Error("Finder executed the command");
+      if (mode === "cad") await shoot(viewer, "command-highlight.png");
+      console.log("Located", mode, query);
+    } finally { await closeApp(app); }
+  }
+}
+
+if (process.argv.includes("--command-finder-only")) {
+  try { await sessionCommandFinder(); }
+  finally { cleanupDirs(); }
+  process.exit(0);
+}
 if (process.argv.includes("--tutorial-picker-only")) {
   try { await sessionTutorialPicker(); }
   finally { cleanupDirs(); }
