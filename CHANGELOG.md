@@ -7,6 +7,11 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+## [4.4.0] - 2026-12-27
+
+- Set up a built-in simulation on named CAD Parts. Save the draft with the model and export a Mesh case alongside a single MDPA element mesh.
+- Share the case editor and solver definitions through KKSS-Problemtypes. Preserve drafts when packing projects.
+
 ## [4.3.0] - 2026-12-27
 
 - Pick project materials in CAD Parts or through the assistant. Preserve selections when packing and reopening studies.
@@ -1629,6 +1634,8 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[4.4.0]: https://github.com/loumalouomega/KKSS/compare/v4.3.0...v4.4.0
+[4.3.0]: https://github.com/loumalouomega/KKSS/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/loumalouomega/KKSS/compare/v4.1.0...v4.2.0
 [4.1.0]: https://github.com/loumalouomega/KKSS/compare/v4.0.0...v4.1.0
 [4.0.0]: https://github.com/loumalouomega/KKSS/compare/v3.18.0...v4.0.0

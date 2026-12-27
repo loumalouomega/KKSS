@@ -1,3 +1,4 @@
+import { exportSimulation } from "../../../problemtypes/cad/storage.js";
 /**
  * Pure text/path fix-ups of the CAD meshing-export flows, extracted from
  * cadHost's meshingExport branch (roadmap item 36): companion-file naming
@@ -1118,6 +1119,12 @@ export async function runMeshingExport(
       assertJobActive();
       return Buffer.from(text, "utf8");
     }, assertJobActive);
+    if (savedPath && args.target === "mdpaElements") {
+      try {
+        const file = exportSimulation(args.docPath, savedPath, parts);
+        if (file) deps.post({ type: "status", text: "Created " + file });
+      } catch (e) { deps.toastWarning("Mesh saved without a new simulation case. " + String(e)); }
+    }
   } else if (args.target === "med" || args.target === "cgns" || args.target === "xdmf") {
     // meshio++ bridge — Gmsh's own writers can't produce these; re-encode
     // generateMesh's MSH 4.1 text via exportViaMeshio.

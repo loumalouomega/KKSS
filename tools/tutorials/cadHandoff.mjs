@@ -25,6 +25,14 @@ try {
   const created = await cad("set_part", { name: "Beam", volumes: ["solid-1"], projectMaterial: preset });
   const id = created.parts[0].id;
   assert.ok(id);
+  fs.writeFileSync(model + ".simulation.json", JSON.stringify({
+    version: 1, bindings: [{ name: "Beam", id }],
+    state: {
+      version: 1, problemtypeId: "structural", values: {}, materials: [],
+      assignments: [{ conditionId: "parts", smpPath: "Beam", values: {} }],
+      output: { format: "ascii", controlType: "step", interval: 1, nodalVariables: [] },
+    },
+  }));
   const renamed = await cad("set_part", { name: "Beam", newName: "Body" });
   assert.equal(renamed.partEvents.renamed[0].id, id);
   for (const entityId of scene.solids[1].faceIds) {
@@ -34,9 +42,12 @@ try {
       await cad("set_part", { name: fixed ? "FixedEnd" : "LoadFace", surfaces: [entityId], role: fixed ? "fixed" : "loaded" });
     }
   }
-  await cad("export_mesh", {
+  const exported = await cad("export_mesh", {
     format: "mdpaElements", outputPath: mesh, options: { sizeMin: 0, sizeMax: 5, dimension: 3 }, manifest: true,
   });
+  const caseFile = path.join(dir, "beam.kratoscase.json");
+  assert.ok(fs.existsSync(caseFile), JSON.stringify(exported));
+  assert.equal(JSON.parse(fs.readFileSync(caseFile, "utf8")).assignments[0].smpPath, "Body");
   const handoff = JSON.parse(fs.readFileSync(mesh + ".handoff.json", "utf8"));
   const body = handoff.parts.find(p => p.name === "Body");
   assert.equal(body.id, id);

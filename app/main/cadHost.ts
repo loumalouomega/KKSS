@@ -1,3 +1,4 @@
+import { simulationRequest } from "../../problemtypes/cad/storage.js";
 import { finishOpen } from "./services/performance";
 import { cadFieldMessage, type FieldRequest } from "./services/viewFieldTool";
 import { sanitizeSelection, type SelectionSummary } from "./services/selectionSummary";
@@ -1481,6 +1482,10 @@ export class CadHost {
     if (!this.doc) return;
     const doc = this.doc;
 
+    if (msg.type === "simulationLoad" || msg.type === "simulationSave") {
+      this.post(simulationRequest(doc.path, msg, this.currentParts));
+      return;
+    }
     if (msg.type === "partsChanged") {
       // Debounced autosave; the CAD file itself is never written, only the sidecar.
       // A Part delete with stable ids first asks the host (a study may still

@@ -2055,6 +2055,8 @@ describe('CAD simulation intent and the project material library', () => {
       { name: 'FixedEnd', material: { projectId: 'steel-x', name: 'Steel X', density: 7.85 } }
     ] });
     await fs.writeFile(path.join(root, 'beam.step.parts.json'), parts);
+    const draft = JSON.stringify({ version: 1, bindings: [], state: { problemtypeId: 'structural' } });
+    await fs.writeFile(path.join(root, 'beam.step.simulation.json'), draft);
     const list = await invoke('materials_list', {}) as { count: number; presets: Array<{ id: string; origin: string; file?: string }>; problems: unknown[] };
     const mine = list.presets.find(p => p.id === 'steel-x');
     expect(mine).toMatchObject({ origin: 'user', file: '.kratos/materials/steel.json' });
@@ -2067,6 +2069,7 @@ describe('CAD simulation intent and the project material library', () => {
     const destination = await temp();
     expect(await invoke('project_unpack', { archivePath: path.join(root, 'archive.zip'), destination })).toMatchObject({ unpacked: true, problems: [] });
     expect(await fs.readFile(path.join(destination, 'beam.step.parts.json'), 'utf8')).toEqual(parts);
+    expect(await fs.readFile(path.join(destination, 'beam.step.simulation.json'), 'utf8')).toEqual(draft);
     const { projectMaterials } = await import('../app/main/services/cadMaterials');
     expect(projectMaterials(destination)).toContainEqual({ id: 'steel-x', name: 'Steel X', density: 7.85 });
   });
