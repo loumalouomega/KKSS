@@ -33,6 +33,12 @@ afterEach(async () => {
 });
 
 describe("live tutorials", () => {
+  it("offers both industrial portal models as deformed previews", () => {
+    for (const id of ["industrial_portal_2d", "industrial_hall_3d"]) {
+      expect(tutorials.some(t => t.id === id)).toBe(true);
+      expect(previewSettings[id].vector).toBe("DISPLACEMENT");
+    }
+  });
   it("offers the seven verified section tutorials and excludes the upstream-only case", () => {
     const beams = tutorials.filter(({id}) => id.startsWith("timoshenko_"));
     expect(beams).toHaveLength(7);

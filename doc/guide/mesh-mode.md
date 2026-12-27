@@ -243,3 +243,19 @@ The assistant can use `mesh_select` for selection predicates and `mesh_transform
 | ![Selection panel](/screenshots/mesh-selection.png) | ![Properties editor](/screenshots/mesh-properties.png) |
 
 Selection counts and enabled actions refresh immediately after edits, undo/redo, reloads and timeline changes, while unfinished panel input is preserved.
+
+## Industrial portal
+
+Open **Mesh → Elements → Industrial portal** or search for **Industrial portal**. Choose an interior frame or a three-dimensional hall. The model uses metres and kN/m², with Y pointing up. A ridge fraction of 1 gives a single slope. The **Sections** tab accepts catalogue profiles or a custom section through **Edit**. Optional stepped haunches increase the depth of catalogue I rafters over the two intervals next to each knee.
+
+![Industrial portal geometry and framing preview](/screenshots/industrial-portal.png)
+
+**Create project** writes a new folder containing the mesh, structural case and editable recipe. Reopen the recipe in the wizard to change geometry or actions. Generate and run the complete linear case. The driver applies the actual forces to the point conditions at each step. Each step represents an independent load case.
+
+![Generated hall and member groups](/screenshots/industrial-hall.png)
+
+Load `beam-results.jsonl` in **Section Designer**. Select **SLS_S** for permanent load plus snow. Inspect the deformed shape, select a frame, bay or member family and compare bending and shear. The largest displacement magnitude may occur on a purlin. The roof limit in `portal-report.html` uses vertical movement at rafter nodes. Signed force envelopes, quantities, reactions and serviceability checks are available as CSV files beside the report.
+
+The two gallery projects intentionally exceed illustrative service limits. Try IPE 500 rafters and compare the snow deflection. The 2D model includes Timoshenko shear flexibility. The 3D model uses linear corotational beams and axial braces carrying tension and compression. The simplified loads and combinations support preliminary analysis only. Check code actions, stability, strength and connections separately.
+
+Developers can compare the saved combination steps against linear superposition with `node tools/tutorials/portalCombinations.mjs path/to/beam-results.jsonl`.

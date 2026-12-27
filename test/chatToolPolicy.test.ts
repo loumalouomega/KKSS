@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 150 cad + 83 mesh tools + 4 in-process mcp__ tools + 207 app__ tools
+    // 150 cad + 84 mesh tools + 4 in-process mcp__ tools + 207 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(569);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(570);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -256,7 +256,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(83);
+    expect(mesh).toHaveLength(84);
     expect(TOOL_ACCESS.mesh__beam_section).toBe("read");
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
