@@ -45,6 +45,7 @@ import { EXAMPLES, isExampleId } from "./services/examplesCore";
 import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
 import { showOpenDialog, showSaveDialog, hasActiveDialog } from "./services/dialogs";
+import { projectMaterials } from "./services/cadMaterials";
 import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh/src/problemtype/materialLibrary";
 import { parsePresetFile } from "../../mesh/src/problemtype/materialCatalog";
 import { SessionJournal } from "./services/sessionJournal";
@@ -610,8 +611,8 @@ function pushProjectRoot(): void {
   const payload = projectRootPayloadOf(projectRoot.explicit(), app.getPath("home"));
   sendShell(payload);
   sendHome(payload);
+  for (const host of cadHosts.values()) host.refreshMaterials();
 }
-
 
 /** File ▸ Open Folder… / the toolbar chip / the home screen's Change. */
 async function chooseProjectRoot(): Promise<void> {
@@ -1065,7 +1066,13 @@ async function reportAppIssue(): Promise<void> {
 /** When a view was last restored after a lost WebGL context (ISO time) — told
  *  to the assistant through the context suffix, never the system prompt. */
 let lastViewRestoreAt: string | undefined;
+const projectMaterialPaths = () => {
+  const entry = entryById("kratos.materials.extraPaths");
+  const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
+};
 const cadHostHooks = {
+  projectMaterials: () => projectMaterials(projectRoot.explicit(), projectMaterialPaths()),
   onOpenRequest: (fsPath: string) => { void openFile(fsPath); },
   onTitle: () => syncTabs("cad"),
   // A CAD tab's unsaved state (an unbaked tail on a source that can take it
@@ -2379,11 +2386,6 @@ app.whenReady().then(() => {
 
   // One McpManager owner, shared by the chat loop and the HTTP meta server, so
   // the three MCP child servers are spawned once (whichever front-end starts first).
-  const projectMaterialPaths = () => {
-    const entry = entryById("kratos.materials.extraPaths");
-    const value = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
-  };
   workflows = new WorkflowService({
     root: () => projectRoot.explicit(),
     activeMesh: () => activeMeshHost()?.currentFile ?? undefined,
@@ -2439,7 +2441,7 @@ app.whenReady().then(() => {
     env: () => process.env,
     now: () => Date.now(),
   });
-  mcpHub = new McpHub(__dirname, userServers, undefined, () => projectRoot.explicit());
+  mcpHub = new McpHub(__dirname, userServers, undefined, () => projectRoot.explicit(), cadHostHooks.projectMaterials);
   // Text-only definitions: the user's `<userData>/assistant` plus, once the
   // project folder is trusted, its `.kkss/assistant`. `app__skill_load` joins the
   // workflow tools in the one app-tool registry.
@@ -2600,10 +2602,8 @@ app.whenReady().then(() => {
       });
       const source = picked?.[0];
       if (!source) return;
-      const entry = entryById("kratos.materials.extraPaths");
-      const stored = entry ? effective(entry, stateStore.get(entry.storeKey!)) : undefined;
-      const extraPaths = Array.isArray(stored) ? stored.filter((v): v is string => typeof v === "string") : [...DEFAULT_MATERIAL_LIBRARY_PATHS];
-      const result = importPresetFile(source, [root], extraPaths);
+      const result = importPresetFile(source, [root], projectMaterialPaths());
+      for (const host of cadHosts.values()) host.refreshMaterials();
       toast("info", t("Material preset imported into the project library: {0}.", { 0: path.basename(result.written) }));
       void projectPanel?.refresh();
     },
@@ -2726,7 +2726,7 @@ app.whenReady().then(() => {
     main,
     activeCadHost,
     activeMeshHost,
-    toggleLinkedViews: () => void toggleLinkedViews(main!, (id) => cadHosts.get(id)?.currentFile, (id) => meshHosts.get(id)?.currentFile, (text) => toast("warning", text)).then(() => installMenu(menuDeps)),
+    toggleLinkedViews: () => void toggleLinkedViews(main!, (id) => cadHosts.get(id)?.currentFile, (id) => meshHosts.get(id)?.currentFile, (text) => toast("warning", text), (id) => cadHosts.get(id)?.displayAxis ?? "y").then(() => installMenu(menuDeps)),
     editor,
     openStudio: () => showStudio(__dirname),
     setScreen,

@@ -63,13 +63,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 - **Next test.** After `Kratos-MCP-Server` releases `run_simulation(use_case_driver=true)`, move `KRATOS_MCP_VERSION`, regenerate dependency locks, review the tool table (`run_simulation` gains a parameter, no new tool) and run both coupled tutorials (FSI and CoSimulation) through their own `MainKratos*.py`.
 - **Done when** background runs produce the expected monitoring history, cooperative stop works, stage discovery avoids the deprecated FSI stub, and a run with a missing monitor still renders **No convergence record**. *Chat parity:* name `use_case_driver` in the system prompt’s background-run sentence; update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 
-#### Project material presets in the CAD Parts picker
-
-**Waiting for CAD (cad roadmap 5.13) · M in KKSS once scoped.** The KKSS halves have shipped: the project library uses mesh’s own discovery (`.kratos/materials/` under the explicit project root), `app__materials_list` (read) lists built-ins plus the library with sources, `McpManager` injects the explicit root as `workspaceDirs` for mesh material-catalog tools when omitted, the Project panel lists preset files with import/export, project archives carry them, and run review flags a case material that disagrees with the CAD Part pick. What remains is the CAD surface: the Parts picker still lists only CAD’s bundled density table (11 rows, static import) and `set_part` resolves material names against that table alone.
-
-- **Next test.** Supply CAD with a host-derived preset list (`{name, density}` from presets with a `DENSITY` value, converting consistently between CAD g/cm³ and Kratos kg/m³ within run review’s 1% check) plus a preset with no `DENSITY` value.
-- **Done when** the picker merges project presets with their source marked (built-in vs project), `set_part` resolves the same material, presets without a density appear disabled with an explanation rather than silently absent or defaulting to zero, and the choice survives project archive export and reopening. *Chat parity: shipped* for list/catalog (`app__materials_list`, prompt sentence); the picker is presentation.
-
 #### Live MPI verification, partitioning fidelity and multi-node ranks
 
 **Waiting for an MPI-enabled Kratos build · S–M in KKSS.** The single-node MPI runner (`workflows/mpiRunner.ts`), receipt contract and `ProjectParameters.json` rewrite (`parallel_type: "MPI"`) are verified against fixtures and stand-in launchers, including killed-rank reconciliation, but no live MPI-enabled Kratos solve has been recorded yet. Multi-node launches remain out of scope until a cross-node rank-liveness contract exists.
@@ -84,7 +77,6 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 | Open item and dependency | Shipped baseline, acceptance check and failure case |
 | --- | --- |
 | **One language across the window**<br>CAD and Mesh translations (mesh item 15 + CAD *Multilingual user interface*) · M | Shipped: shell `en`/`es`, CAD 4.7+ `en`/`es` webview catalogue (`viewerDefaults.uiLocale`) and Mesh `fr`/`de`/`pt-BR`. Remaining: add `fr`, `de` and `pt-BR` shell catalogues (`test/verificationQuality.test.ts` key and interpolation parity over all five), pass the resolved locale to `meshPage()`/`applyLocale()`, and extend CAD host strings as upstream grows. Run e2e with a pseudo-locale and `layoutAudit.mjs` at the longest locale; missing keys must fall back cleanly to English without raw key strings. Require native review before dropping the preview tag. |
-| **Shared up-axis**<br>Mesh up-axis embedder input · S in KKSS | Shipped: shared Navigation Preset across both viewers, matching view-snap keys, within-mode side-by-side split and **CAD Beside This Mesh** with linked cameras from the handoff manifest. Remaining: pass `cadUpAxis` to Mesh once it exposes an up-axis input. |
 
 The shortcut and camera changes affect presentation only (no new assistant write tools; the context suffix already carries the user’s locale). Keep tool identifiers, setting IDs and file formats untranslated.
 
@@ -273,7 +265,6 @@ The six downloadable static and thermal cases were then solved again on a second
 A few items must land in order, and getting the order wrong causes rework:
 
 - **XDMF/HDF5 read-back → remote XDMF field review.** Remote XDMF/HDF5 results are only reviewable once meshio++ reads Kratos’s temporal XDMF; VTK and GiD discovery already have live acceptance.
-- **CAD simulation intent + mesh item 72 suggestions → CAD Parts picker presets.** The study store, wizard proposal, checklist step and shared project material library have shipped; only the CAD picker surface remains.
 - **More interface languages → layout and accessibility audits.** New locales and any later layout change re-audit every page across the canonical design layer shared by all three repositories.
 - **Cross-mode split → linked camera across modes.** The within-mode split has shipped (drag reorder, pair persistence, halved body bounds); linking a camera across modes additionally needs the screen model to show CAD and Mesh at once.
 - **CAD “Open FreeCAD documents” → CAD “FreeCAD FEM set-ups as Parts, roles and materials” → [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study).** The viewer must read the file and its face references reliably before KKSS can propose a case from them.

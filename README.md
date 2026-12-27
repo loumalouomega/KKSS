@@ -19,6 +19,8 @@
 
 ## Get started
 
+CAD and Mesh share **Settings → General → Up Axis**. Use [project materials in CAD Parts](https://loumalouomega.github.io/KKSS/guide/cad-mode#use-a-project-material) to carry material choices into the mesh handoff and review them before solving.
+
 [Install KKSS](https://loumalouomega.github.io/KKSS/download) on Windows or Linux (x64 or ARM64) or macOS (Apple Silicon). You can inspect geometry, meshes and saved results without installing Kratos.
 
 - **Explore a solved case.** Open a VTK file from the [worked examples](https://loumalouomega.github.io/KKSS/guide/tutorial-kratos-examples) in **Post-Processing**. Choose a field and step through the [results timeline](https://loumalouomega.github.io/KKSS/guide/tutorial-reading-results).

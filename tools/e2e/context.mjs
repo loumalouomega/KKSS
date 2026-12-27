@@ -15,6 +15,7 @@ export async function scenario(name, run) {
       const launched = await launchApp(file, { userDataDir: ctx.profile, extraArgs: softwareGL, ...opts });
       launched.process = launched.app.process(); launches.push(launched); return launched.app;
     },
+    output(app) { return launches.find(l => l.app === app).output(); },
     page(app, name) { return appWindow(app, `/renderer/${name}/`, Date.now() + 60_000); },
   };
   try { await run(ctx); console.log(`PASS ${name}`); }

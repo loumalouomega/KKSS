@@ -1,5 +1,11 @@
 # Post-Processing (Mesh) Mode
 
+Choose **Settings → General → Up Axis** before opening the mesh. The navigation cube, view snaps and linked CAD view follow that convention. Coordinates, field components and exported geometry stay in solver space.
+
+You can leave a line probe open while defining a selection. Resizing keeps the draft name and keyboard focus.
+
+![Selection beside a temperature line probe](/screenshots/probe-selection.png)
+
 To follow a mesh from its CAD source through a generated case and solver results, start with the [Geometry to results tutorials](/guide/tutorial-geometry-to-results).
 
 Post-Processing mode embeds the full [VSCode-MDPA-Preview](https://loumalouomega.github.io/VSCode-MDPA-Preview/) viewer — KKSS drives the extension's own host code, so behavior matches the extension exactly. This page summarizes the highlights; see the [extension documentation](https://loumalouomega.github.io/VSCode-MDPA-Preview/) for the complete guide.

@@ -65,7 +65,8 @@ import { parameterTables } from './parameterTable';
 import { computeSensitivity, type SensitivityResult } from './sensitivity';
 import { computeResponseSurface, type ResponseSurfaceResult } from './responseSurface';
 import { expandSampledSweep, expandSweep, parseSweepMode, parseSweepSampling, type SweepBoundParameter, type SweepMode, type SweepSampling } from './sweepExpansion';
-import { applyRenames, carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, parseRenames, type CarryOverReport, type RegionReference } from './regionReferences';
+import { renameRegions } from "./renameRegions";
+import { carryOverReport, collectReferences, collectAuxiliaryReferences, listHandoffManifestRegions, listMeshInfoRegions, type CarryOverReport, type RegionReference } from './regionReferences';
 import { appliedForce, appliedHeat, balance } from './loadBalance';
 import { applyChange, breakdown, latestValue, settingChanges } from './differenceBreakdown';
 import { studyMap } from './studyMap';
@@ -816,27 +817,13 @@ export class WorkflowService {
     };
   }
   private async renameRegions(args: Record<string, unknown>): Promise<unknown> {
-    const renames = parseRenames(args.renames);
-    const apply = args.apply === true;
-    if (apply && (typeof args.expectedSettingsRevision !== 'string' || !args.expectedSettingsRevision)) throw new Error('expectedSettingsRevision (from app__study_region_references) is required to apply.');
-    const run = (study: Study) => {
-      if (study.caseSettings === null) throw new Error('This study has no case settings to rename in.');
-      return applyRenames(study.caseSettings, renames);
-    };
-    if (!apply) {
-      const store = this.store(), project = await store.read();
-      if (!project) throw new Error('No project studies.');
-      const study = this.study(project, text(args, 'studyId'));
-      const { changed } = run(study);
-      return { applied: false, wouldChange: changed, settingsRevision: fingerprint(study.caseSettings), note: 'Names only: nothing was written. Re-call with apply=true and expectedSettingsRevision to apply.' };
+    const result = await renameRegions(this.store(), args);
+    if (result.applied) {
+      this.report = undefined;
+      await this.snapshot();
+      this.deps.changed();
     }
-    return this.change(p => {
-      const study = this.study(p, text(args, 'studyId'));
-      if (fingerprint(study.caseSettings) !== args.expectedSettingsRevision) throw new Error('The study settings changed since they were read. Read the references again before renaming.');
-      const { settings, changed } = run(study);
-      study.caseSettings = settings;
-      return { applied: true, changed, settingsRevision: fingerprint(study.caseSettings) };
-    });
+    return result;
   }
   private async attachMesh(args: Record<string, unknown>): Promise<unknown> {
     const file = path.resolve(text(args, 'meshPath')), revision = await fileRevision(file);
@@ -3353,6 +3340,18 @@ export class WorkflowService {
     // are referenced by no study role, so nothing above would carry them.
     {
       const packed = new Set(files.map(f => f.path));
+      // CAD stores the chosen preset on the Part, separately from the library.
+      const root = await fs.realpath(store.root);
+      for (const { owner, ref } of collectProjectReferences(project, false)) {
+        if (ref.kind !== 'project' || !/:(source|baseSource)$/.test(owner)) continue;
+        const rel = safeRelative(ref.path + '.parts.json');
+        if (!rel || packed.has(rel)) continue;
+        const file = path.join(root, rel);
+        const info = await fs.lstat(file).catch(e => { if (e.code !== 'ENOENT') throw e; });
+        if (!info?.isFile() || !safeRelative(path.relative(root, await fs.realpath(file)))) continue;
+        await add(rel);
+        packed.add(rel);
+      }
       for (const rel of presetArchiveFiles(store.root, this.materialLibraryPaths())) {
         if (packed.has(rel)) continue;
         try { await add(rel); packed.add(rel); } catch (e) { if ((e as NodeJS.ErrnoException).code === 'ENOENT') missing.push(rel); else throw e; }
@@ -4434,7 +4433,7 @@ export class WorkflowService {
       })),
       tool('study_attach_mesh', 'Attach an existing exported mesh to a study and record its content revision. Imports a neighboring case setup when present.', { studyId: str, meshPath: str }, ['studyId', 'meshPath'], args => this.attachMesh(args)),
       tool('study_region_references', 'Read-only: list the SubModelPart regions a study references (case settings plus saved monitors, view layers, earlier quantities, child variants and pending queued states) and whether the attached mesh still has each one (MDPA fast path, adjacent CAD handoff manifest, or mesh__mesh_info). Stable CAD Part ids distinguish an id-backed rename from a delete+add when identity history is recorded; otherwise matching falls back to name-only hints. A suggested rename is still only a proposal: preview app__study_region_rename with expectedSettingsRevision before applying.', { studyId: str }, ['studyId'], args => this.regionReferences(args)),
-      tool('study_region_rename', 'Move case-setting references from one region path to another (children follow). Without apply=true this only previews. Applying needs expectedSettingsRevision from app__study_region_references and edits the study\'s recorded case settings only.', { studyId: str, renames: { type: 'array', items: { type: 'object', properties: { from: str, to: str }, required: ['from', 'to'] } }, apply: { type: 'boolean' }, expectedSettingsRevision: str }, ['studyId', 'renames'], args => this.renameRegions(args)),
+      tool('study_region_rename', 'Move case-setting references from one region path to another (children follow). Without apply=true this only previews. Applying needs expectedSettingsRevision. Set includeMonitors on both calls and return expectedMonitorRevision from preview to also update the project mesh monitor sidecar.', { studyId: str, renames: { type: 'array', items: { type: 'object', properties: { from: str, to: str }, required: ['from', 'to'] } }, apply: { type: 'boolean' }, expectedSettingsRevision: str, includeMonitors: { type: 'boolean' }, expectedMonitorRevision: str }, ['studyId', 'renames'], args => this.renameRegions(args)),
       tool('study_relink_source', 'Explicitly relink a study to a geometry file after verifying it exists. Existing mesh and run artifacts are retained and become stale when their source revision differs.', { studyId: str, sourcePath: str }, ['studyId', 'sourcePath'], args => this.relinkSource(text(args, 'studyId'), text(args, 'sourcePath'))),
       tool('study_relink_reference', 'Repoint a study\'s mesh, base-source (geometry sweep), handoff or run-artifact reference (role: mesh, baseSource, handoff or <runId>:<artifactRole>) at a moved file. Accepted only when the file\'s bytes match the recorded revision, so nothing becomes stale; a different file is refused with both revisions. Pass `from` (the recorded path) when a role holds several references. Use app__study_relink_source for geometry.', { studyId: str, role: str, path: str, from: { type: 'string' } }, ['studyId', 'role', 'path'], args => this.relinkReference(args)),
       tool('study_copy_source_into_project', 'Copy the currently referenced geometry into .kkss/sources without changing the source file, then switch this study to the project-local copy.', { studyId: str }, ['studyId'], async args => {

@@ -5,6 +5,7 @@
 // the checklist and run review. Nothing here applies a suggestion: applying
 // happens in the mesh sidebar or through an approved case-setting tool.
 import type { Finding, Json, SimulationIntent, IntentPart } from './contracts';
+import { convertQuantity } from '../../../../mesh/src/problemtype/materialCatalog';
 import { fingerprint } from './project';
 import { emptyPartIdentityChanges, matchPartIdentities, type PartIdentityChanges } from '../partIdentity';
 
@@ -29,6 +30,7 @@ export function parseIntentManifest(raw: unknown): IntentPart[] | undefined {
     if (record(entry.material) && typeof entry.material.name === 'string' && entry.material.name) {
       part.material = {
         name: entry.material.name,
+        ...(typeof entry.material.projectId === "string" ? { projectId: entry.material.projectId } : {}),
         ...(typeof entry.material.density === 'number' && Number.isFinite(entry.material.density)
           ? { density: entry.material.density } : {}),
       };
@@ -61,6 +63,7 @@ export function diffIntent(stored: IntentPart[], current: IntentPart[]): string[
     if (old.role !== now.role) reasons.push(`Part ${old.name}: role changed (${old.role ?? 'none'} → ${now.role ?? 'none'})`);
     const oldMat = old.material?.name, newMat = now.material?.name;
     if (oldMat !== newMat) reasons.push(`Part ${old.name}: material changed (${oldMat ?? 'none'} → ${newMat ?? 'none'})`);
+    else if (old.material?.projectId !== now.material?.projectId) reasons.push(`Part ${old.name}: project material changed`);
     else if (old.material?.density !== now.material?.density && oldMat)
       reasons.push(`Part ${old.name}: material ${oldMat} density changed (${old.material?.density ?? 'none'} → ${now.material?.density ?? 'none'} g/cm³)`);
   }
@@ -125,6 +128,14 @@ export function materialDivergenceFindings(intent: SimulationIntent | undefined,
     if (!part?.material) continue;
     const preset = record(entry.preset) ? entry.preset : undefined;
     const presetName = typeof preset?.name === 'string' ? preset.name : undefined;
+    if (part.material.projectId && typeof preset?.id === 'string' && part.material.projectId !== preset.id) {
+      findings.push({
+        severity: 'warning',
+        message: `Case preset for Part ${part.name} is "${preset.id}", but CAD picked "${part.material.projectId}".`,
+        target: 'case',
+      });
+      continue;
+    }
     if (presetName && presetName.toLowerCase() !== part.material.name.toLowerCase()) {
       findings.push({
         severity: 'warning',
@@ -134,7 +145,11 @@ export function materialDivergenceFindings(intent: SimulationIntent | undefined,
       continue;
     }
     const values = record(preset?.values) ? preset.values : undefined;
-    const presetDensity = typeof values?.DENSITY === 'number' && Number.isFinite(values.DENSITY) ? values.DENSITY : undefined;
+    const units = record(preset?.units) ? preset.units : undefined;
+    const density = typeof values?.DENSITY === 'number'
+      ? convertQuantity(values.DENSITY, typeof units?.DENSITY === 'string' ? units.DENSITY : 'kg/m³', 'kg/m³')
+      : undefined;
+    const presetDensity = density?.ok ? density.value : undefined;
     const intentDensity = part.material.density;
     if (presetName && presetDensity !== undefined && intentDensity !== undefined && intentDensity > 0) {
       const expected = intentDensity * 1000;

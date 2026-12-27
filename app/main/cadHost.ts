@@ -385,6 +385,7 @@ import {
 // -----------------------------------------------------------------------------
 
 export interface CadHostHooks {
+  projectMaterials?: () => import("../../cad/src/protocol").ProjectMaterial[];
   /** Open a file chosen outside this host (router decides the mode). */
   onOpenRequest(fsPath: string): void;
   /** Current file changed (shell title). */
@@ -1472,6 +1473,7 @@ export class CadHost {
       // A view opened while linking is on must learn about it (provider.ready).
       if (camerasLinked) this.post({ type: "camerasLinked", enabled: true });
       this.sendViewerDefaults();
+      this.refreshMaterials();
       void this.sendFrameProfiles();
       return;
     }
@@ -3267,6 +3269,11 @@ export class CadHost {
     });
   }
 
+  displayAxis: "y" | "z" = "y";
+  refreshMaterials(): void {
+    this.post({ type: "projectMaterials", presets: this.hooks.projectMaterials?.() ?? [] });
+  }
+
   /**
    * The cross-document viewer defaults (provider.sendViewerDefaults). The
    * extension reads them from `cadPreview.*` settings; KKSS has no vscode
@@ -3276,6 +3283,7 @@ export class CadHost {
    * state: a per-document sidecar value or a runtime toggle still wins.
    */
   private sendViewerDefaults(): void {
+    this.displayAxis = stateStore.get(CAD_DEFAULT_KEYS.upAxis) === "z" ? "z" : "y";
     this.post({
       type: "viewerDefaults",
       uiLocale: currentLocale(),
@@ -3283,7 +3291,7 @@ export class CadHost {
         background: stateStore.get(CAD_DEFAULT_KEYS.background),
         meshSizePreset: stateStore.get(CAD_DEFAULT_KEYS.meshSizePreset),
         showGridAndAxes: stateStore.get(CAD_DEFAULT_KEYS.showGridAndAxes),
-        upAxis: stateStore.get(CAD_DEFAULT_KEYS.upAxis),
+        upAxis: this.displayAxis,
         singleKeyCommands: stateStore.get(CAD_DEFAULT_KEYS.singleKeyCommands),
         navigationPreset: stateStore.get(CAD_DEFAULT_KEYS.navigationPreset),
         ribbon: stateStore.get(CAD_DEFAULT_KEYS.ribbon) ?? true,

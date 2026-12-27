@@ -669,6 +669,9 @@ export class MeshHost {
       // onDidReceiveMessage buffers inbound messages until a handler
       // subscribes (FakeWebviewPanel above), so "ready" queuing behind the
       // await here is safe — no handshake restructuring needed.
+      this.view.webContents.send("mesh:toWebview", {
+        type: "setUpAxis", axis: stateStore.get("cadUpAxis") === "z" ? "z" : "y",
+      });
       const fsPath = this.pendingOpen;
       this.pendingOpen = undefined;
       void this.resolveProviderFor(fsPath);
