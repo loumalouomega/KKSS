@@ -347,6 +347,8 @@ Choose **Help ▸ Examples ▸ Example gallery…**. Each card shows a screensho
 3. Follow the downloaded `README.md` for dependencies and review the saved assignments. [Run the structural case](./tutorial-structural.md) with the indicated Kratos applications. For a standalone run, use `python MainKratos.py` from the case directory.
 4. Choose **Help ▸ Examples ▸ Check cantilever result…** and select the final ASCII frame `vtk_output/Structure_0_8.vtk` from this case. KKSS compares maximum absolute z displacement with the recorded 0.000589148 mm and computes the relative error against the beam reference of 0.000599863 mm. The tolerance is 25%. This check applies only to the pressure-loaded structural tutorial.
 
+**Opening an editable project again.** If the case refers to an unknown `example_…` problem type, check that the hidden `.kratos/problemtypes/example.js` file is present. Review it and choose the individual case directory as the project root, then reopen the mesh. Selecting the parent folder containing all the examples leaves the case definition undiscovered. These project scripts belong in Mesh. The CAD Simulation panel offers built-in types and reads its own saved draft.
+
 For other cases, compare the recorded quantities in `verification.json` with your results. Check the scope of the record, especially for short contact runs and the first second of the solitary wave. Screenshots linked by the downloaded README are in the online repository.
 
 If a transfer fails, KKSS reports the case and failing file and discards the staged files. Retry when connected. The app checks sizes and SHA-256 digests against the version shipped with KKSS.
