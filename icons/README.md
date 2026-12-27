@@ -28,9 +28,11 @@ All `tikz-ui` sources use the shared `tikzpicture` options (`line width=1.3pt,
 line cap=round, line join=round, >=Stealth, x=1mm,y=1mm`), canvas coordinates
 roughly −13..13, default/black strokes, and `fill=gray!N` only for shaded
 faces (the codegen turns those into proportional `fill-opacity`).
-`tikz-app/kkss.tex` is the one **colored** drawing — the tessellated kiss logo
-(teal triangular lip facets with white mesh edges inspired by Kratos) — and never goes through
-the `currentColor` codegen.
+The **colored** application icon in `tikz-app/kkss.tex` pairs tessellated teal
+lips with a blue-to-red finite-element contour scale across the KKSS lettering.
+Both Ks use the same triangular elements. The second K has a solid stem and
+wireframe diagonals so the word reads as KISS at a glance. Check the lettering
+at 48 and 96 pixels after changing the mesh. The icon bypasses `currentColor`.
 
 ## Pipeline
 
