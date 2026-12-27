@@ -1,5 +1,7 @@
 // Offline gallery capture settings for solved results and mesh-only cards.
 const setups = {
+  industrial_portal_2d: ['DISPLACEMENT', 'front'],
+  industrial_hall_3d: ['DISPLACEMENT'],
   mac_donald_shock: ['HEIGHT', 'front'],
   backward_step: ['FREE_SURFACE_ELEVATION', 'front'],
   compressible_sod_shock_tube: ['DENSITY', 'front'],
@@ -41,6 +43,8 @@ const setups = {
 
 // Display magnification only. Keep large sliding and folding at true scale.
 const warp = {
+  industrial_portal_2d: 20,
+  industrial_hall_3d: 20,
   structural: 1000,
   'thermal-stress-bimetal': 2,
   'thermal-stress-free': 100,

@@ -492,7 +492,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad` | 150 | 67 | 83 | 79 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 83 | 32 | 51 | 39 |
+| `mesh` | 84 | 33 | 51 | 39 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (207)</summary>
@@ -997,7 +997,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (83)</summary>
+<details><summary><code>mesh</code> (84)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -1023,6 +1023,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__companion_compare_prediction` | read | — |
 | `mesh__companion_export_dataset` | write | — |
 | `mesh__companion_mesh_convert` | write | — |
+| `mesh__industrial_portal` | read | — |
 | `mesh__material_preset_import` | write | paths: `path` |
 | `mesh__material_preset_list` | read | — |
 | `mesh__mesh_adapt` | write | paths: `path`, `outputPath`, `sizeMapPath` |

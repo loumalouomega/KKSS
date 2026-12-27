@@ -3,6 +3,8 @@ import tags from "./tutorialTags.json";
 
 // These cases live in the separately pinned KKSS-Examples repository.
 const nativeTags: Record<string, string[]> = {
+  industrial_portal_2d: ["2d", "beam", "steel", "portal", "snow", "wind"],
+  industrial_hall_3d: ["3d", "beam", "steel", "portal", "bracing", "truss", "snow", "wind"],
   timoshenko_box: ["3d", "beam", "bending", "axial", "hollow section"],
   timoshenko_cantilever: ["2d", "beam", "shear", "cantilever"],
   timoshenko_deep: ["2d", "beam", "shear", "deep"],
