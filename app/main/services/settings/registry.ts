@@ -488,7 +488,7 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
       default: [],
       applies: "nextOpen",
       vscode: { section: "cadPreview", key: "frameProfileLibraryPaths" },
-      description: t("Extra frame-profile library JSON files merged over the bundled starter table for the Frame form's Profile select. Paths may be absolute or relative to the model folder; later files win same-name collisions and unreadable or empty files warn and are skipped. Read when a viewer opens."),
+      description: t("Extra frame-profile library JSON or FreeCAD CSV files merged over the bundled starter table for the Frame form's Profile select. Paths may be absolute or relative to the model folder; later files win same-name collisions and unreadable or empty files warn and are skipped. Read when a viewer opens."),
     },
     {
       id: "cadPreview.kernelTimeoutMinutes",
