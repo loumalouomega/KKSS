@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="icons/app/icon-256.png" alt="" width="96" height="96" />
+  <img src="icons/app/icon-256.png" alt="Tessellated lips above KKSS, with a wireframe K that reads as an I" width="96" height="96" />
   <h1>KKSS — Keep Kratos Simple Stupid</h1>
   <p>Prepare geometry, generate meshes, run <a href="https://github.com/KratosMultiphysics/Kratos">Kratos Multiphysics</a> simulations and explore results in one desktop app.</p>
   <p>

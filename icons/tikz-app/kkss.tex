@@ -10,43 +10,111 @@
 \begin{tikzpicture}[x=1mm,y=1mm,line cap=round,line join=round]
   \fill[kkssbg,rounded corners=5.5mm] (-14,-14) rectangle (14,14);
 
-  % Shared nodes form a conforming triangular mesh: a pronounced cupid's bow
-  % above, a full lower lip below, and a narrow open kiss between them.
-  \coordinate (L) at (-11.5,0);
-  \coordinate (A) at (-7.5,4.2);
-  \coordinate (B) at (-3.8,6.7);
-  \coordinate (C) at (0,4.8);
-  \coordinate (D) at (3.8,6.7);
-  \coordinate (E) at (7.5,4.2);
-  \coordinate (R) at (11.5,0);
-  \coordinate (U) at (-5.3,1.2);
-  \coordinate (V) at (0,0.5);
-  \coordinate (W) at (5.3,1.2);
-  \coordinate (I) at (-5.3,-1.2);
-  \coordinate (J) at (0,-1.8);
-  \coordinate (K) at (5.3,-1.2);
-  \coordinate (F) at (-7.4,-4.5);
-  \coordinate (G) at (-3.7,-6.5);
-  \coordinate (H) at (0,-7.1);
-  \coordinate (M) at (3.7,-6.5);
-  \coordinate (N) at (7.4,-4.5);
+  \begin{scope}[yshift=4.15mm,yscale=.93]
+    % Shared nodes form a conforming triangular mesh: a pronounced cupid's bow
+    % above, a full lower lip below, and a narrow open kiss between them.
+    \coordinate (L) at (-11.5,0);
+    \coordinate (A) at (-7.5,4.2);
+    \coordinate (B) at (-3.8,6.7);
+    \coordinate (C) at (0,4.8);
+    \coordinate (D) at (3.8,6.7);
+    \coordinate (E) at (7.5,4.2);
+    \coordinate (R) at (11.5,0);
+    \coordinate (U) at (-5.3,1.2);
+    \coordinate (V) at (0,0.5);
+    \coordinate (W) at (5.3,1.2);
+    \coordinate (I) at (-5.3,-1.2);
+    \coordinate (J) at (0,-1.8);
+    \coordinate (K) at (5.3,-1.2);
+    \coordinate (F) at (-7.4,-4.5);
+    \coordinate (G) at (-3.7,-6.5);
+    \coordinate (H) at (0,-7.1);
+    \coordinate (M) at (3.7,-6.5);
+    \coordinate (N) at (7.4,-4.5);
 
-  % Fill facets first; draw each shared edge just once for even mesh weights.
-  \fill[kratosteal] (L)--(A)--(B)--(C)--(D)--(E)--(R)--(W)--(V)--(U)--cycle;
-  \fill[teallight] (A)--(B)--(U)--cycle (B)--(C)--(V)--cycle (C)--(D)--(W)--cycle;
-  \fill[tealdark] (L)--(A)--(U)--cycle (U)--(B)--(V)--cycle (W)--(E)--(R)--cycle;
-  \fill[kratosteal] (L)--(I)--(J)--(K)--(R)--(N)--(M)--(H)--(G)--(F)--cycle;
-  \fill[teallight] (L)--(I)--(F)--cycle (I)--(J)--(H)--cycle (J)--(K)--(M)--cycle;
-  \fill[tealdark] (F)--(G)--(I)--cycle (G)--(H)--(I)--cycle (K)--(N)--(M)--cycle;
+    % Fill facets first; draw each shared edge just once for even mesh weights.
+    \fill[kratosteal] (L)--(A)--(B)--(C)--(D)--(E)--(R)--(W)--(V)--(U)--cycle;
+    \fill[teallight] (A)--(B)--(U)--cycle (B)--(C)--(V)--cycle (C)--(D)--(W)--cycle;
+    \fill[tealdark] (L)--(A)--(U)--cycle (U)--(B)--(V)--cycle (W)--(E)--(R)--cycle;
+    \fill[kratosteal] (L)--(I)--(J)--(K)--(R)--(N)--(M)--(H)--(G)--(F)--cycle;
+    \fill[teallight] (L)--(I)--(F)--cycle (I)--(J)--(H)--cycle (J)--(K)--(M)--cycle;
+    \fill[tealdark] (F)--(G)--(I)--cycle (G)--(H)--(I)--cycle (K)--(N)--(M)--cycle;
 
-  \draw[white,line width=0.20mm]
-    (A)--(U)--(B)--(V)--(C)--(W)--(D)
-    (E)--(W)
-    (F)--(I)--(G) (I)--(H)--(J)--(M)--(K)--(N);
-  % A stronger white silhouette echoes the Kratos reference and preserves the
-  % kiss shape at small sizes. The mouth opening remains the backdrop color.
-  \draw[white,line width=0.48mm]
-    (L)--(A)--(B)--(C)--(D)--(E)--(R)--(W)--(V)--(U)--cycle
-    (L)--(I)--(J)--(K)--(R)--(N)--(M)--(H)--(G)--(F)--cycle;
+    \draw[white,line width=0.20mm]
+      (A)--(U)--(B)--(V)--(C)--(W)--(D)
+      (E)--(W)
+      (F)--(I)--(G) (I)--(H)--(J)--(M)--(K)--(N);
+    % A stronger white silhouette echoes the Kratos reference and preserves the
+    % kiss shape at small sizes. The mouth opening remains the backdrop color.
+    \draw[white,line width=0.48mm]
+      (L)--(A)--(B)--(C)--(D)--(E)--(R)--(W)--(V)--(U)--cycle
+      (L)--(I)--(J)--(K)--(R)--(N)--(M)--(H)--(G)--(F)--cycle;
+  \end{scope}
+
+  % FE contour scale. A thin pale mesh sits over the interpolated colours.
+  \definecolor{cold}{HTML}{3576FF}
+  \definecolor{cyanfield}{HTML}{00D5FF}
+  \definecolor{greenfield}{HTML}{25E58D}
+  \definecolor{warm}{HTML}{FFDC34}
+  \definecolor{hot}{HTML}{FF3631}
+  \tikzset{gridline/.style={white,opacity=.48,line width=.075mm},
+           glint/.style={white,opacity=.19},
+           shadowfacet/.style={black,opacity=.16}}
+  % The K stem and arms share their junction nodes. Reuse exactly the
+  % same triangles for the second K, leaving its diagonal elements empty.
+  \def\stem{(0,0)--(1.48,0)--(1.48,6.45)--(0,6.45)--cycle}
+  \def\stemmesh{(0,0)--(1.48,2.1)--(0,3.22)--(1.48,4)--(0,6.45)
+    (0,1.62)--(1.48,2.1) (0,4.83)--(1.48,4)}
+  \def\arms{(1.48,2.1)--(2.1,2.8)--(3.6,0)--(5.35,0)--(3.1,3.8)
+    --(5.35,6.45)--(3.5,6.45)--(1.48,4)--cycle}
+  \def\armmesh{(1.48,4)--(2.1,2.8)--(3.1,3.8)--(1.48,4)
+    (2.1,2.8)--(4.225,1.9)--(2.85,1.4)--(5.35,0)
+    (1.48,4)--(4.225,5.125)--(2.49,5.225)--(5.35,6.45)}
+  \begin{scope}[shift={(-11.5,-10.65)}]
+    \shade[left color=cold,right color=cyanfield] \stem \arms;
+    \fill[glint] (0,3.22)--(1.48,4)--(0,4.83)--cycle
+      (2.49,5.225)--(5.35,6.45)--(3.5,6.45)--cycle
+      (2.1,2.8)--(4.225,1.9)--(3.1,3.8)--cycle;
+    \fill[shadowfacet] (0,0)--(1.48,0)--(1.48,2.1)--cycle
+      (1.48,4)--(3.1,3.8)--(4.225,5.125)--cycle
+      (2.85,1.4)--(3.6,0)--(5.35,0)--cycle;
+    \draw[gridline] \stem \stemmesh \arms \armmesh;
+  \end{scope}
+  \begin{scope}[shift={(-5.34,-10.65)}]
+    \shade[top color=greenfield,bottom color=cyanfield] \stem;
+    \fill[glint] (0,3.22)--(1.48,4)--(0,4.83)--cycle;
+    \fill[shadowfacet] (0,0)--(1.48,0)--(1.48,2.1)--cycle;
+    \draw[gridline] \stem \stemmesh;
+    % Compress about the stem edge to balance the gap after the apparent I.
+    \draw[greenfield!46!kkssbg,line width=.095mm,xscale=.92,xshift=.129mm] \arms \armmesh;
+  \end{scope}
+
+  % Rotate the upper half to give both bends of each S the same topology.
+  \def\shalf{(5.15,3.225)--(4.48,3.9)--(1.45,3.9)--(1.45,5.1)
+    --(3.7,5.1)--(3.7,4.6)--(5.15,4.6)--(5.15,5.4)--(4.1,6.45)
+    --(1.05,6.45)--(0,5.4)--(0,3.225)}
+  \def\draws#1#2{
+    \shade[left color=#1,right color=#2]
+      \shalf [rotate around={180:(2.575,3.225)}] \shalf --cycle;
+    \foreach \angle in {0,180}{
+      \begin{scope}[rotate around={\angle:(2.575,3.225)}]
+        \fill[glint] (0,5.4)--(1.45,5.1)--(1.05,6.45)--cycle
+          (3.7,5.1)--(4.1,6.45)--(5.15,5.4)--cycle;
+        \fill[shadowfacet] (1.05,6.45)--(2.575,5.1)--(1.45,5.1)--cycle
+          (0,3.225)--(1.45,3.9)--(0,5.4)--cycle;
+        \draw[gridline] \shalf
+          (0,3.225)--(1.45,3.9)--(0,5.4)--(1.45,5.1)--(1.05,6.45)
+          --(2.575,5.1)--(4.1,6.45)--(3.7,5.1)--(5.15,5.4)--(3.7,4.6)
+          (1.45,3.9)--(2.575,3.225)--(4.48,3.9);
+      \end{scope}
+    }
+    \draw[gridline] (0,3.225)--(5.15,3.225);
+  }
+  \begin{scope}[shift={(.45,-10.65)}]
+    \draws{greenfield}{warm}
+  \end{scope}
+  \begin{scope}[shift={(6.35,-10.65)}]
+    \draws{warm}{hot}
+  \end{scope}
 \end{tikzpicture}
 \end{document}
