@@ -799,7 +799,7 @@ document.getElementById("study-region-rename")!.addEventListener("click", () => 
     { name: "to", label: t("New region path in the mesh:") },
   ], values => {
     pendingRename = { studyId: study.id, renames: [{ from: values.from.trim(), to: values.to.trim() }] };
-    workflowCall("study_region_rename", { ...pendingRename, apply: false });
+    workflowCall("study_region_rename", { ...pendingRename, includeMonitors: true, apply: false });
   });
 });
 document.getElementById("study-compare-scale")!.addEventListener("click", () => {
@@ -1500,12 +1500,12 @@ api.onMessage((raw) => {
     }
     if (workflowAction === "region-preview" && value && typeof value === "object" && pendingRename) {
       workflowAction = undefined;
-      const preview = value as { wouldChange?: number; settingsRevision?: string };
+      const preview = value as { wouldChange?: number; settingsRevision?: string; monitors?: string[]; monitorRevision?: string };
       const request = pendingRename; pendingRename = undefined;
       const rename = request.renames[0];
       if (preview.settingsRevision && preview.wouldChange) confirmAction(t("Rename region references"),
-        t("Move {0} reference(s) from {1} to {2} in this study's case settings? Names only: the mesh is not changed.", {0: String(preview.wouldChange), 1: rename.from, 2: rename.to}),
-        () => workflowCall("study_region_rename", { ...request, apply: true, expectedSettingsRevision: preview.settingsRevision }));
+        t("Move {0} reference(s) from {1} to {2}? This updates study settings and these shared project mesh monitors: {3}.", {0: String(preview.wouldChange), 1: rename.from, 2: rename.to, 3: preview.monitors?.join(", ") || "—"}),
+        () => workflowCall("study_region_rename", { ...request, apply: true, includeMonitors: true, expectedMonitorRevision: preview.monitorRevision, expectedSettingsRevision: preview.settingsRevision }));
       (document.getElementById("run-review") as HTMLElement).textContent = t("{0} reference(s) would change.", {0: String(preview.wouldChange ?? 0)});
       return;
     }

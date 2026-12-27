@@ -77,6 +77,8 @@ The **scale picker** on the right of the shell toolbar (75 %–150 %) sets how l
 
 **Appearance** also holds **UI Font Family** (a CSS font-family for the application chrome; empty uses the system UI font) and **UI Font Size** (base size in pixels for the chrome and both viewers' panels, default 13).
 
+**General → Up Axis** defaults to **Y up**. Choose **Z up** to change the display orientation of newly opened CAD and Mesh tabs.
+
 ## CAD Viewer defaults
 
 These seed newly opened models; per-model choices saved beside the model (see [Pre-Processing mode](/guide/cad-mode#sidecar-files)) always win.
@@ -84,7 +86,6 @@ These seed newly opened models; per-model choices saved beside the model (see [P
 | Setting | Meaning | Default |
 | --- | --- | --- |
 | Background | Default 3D view background. The viewer's Appearance swatch still overrides it per session. | `#1e1e1e` |
-| Up Axis | `Y up` or `Z up` for newly opened models. | Y up |
 | Show Grid & Axes on Open | Show the ground grid and the axes helper when a model opens. | On |
 | Ribbon (Pre-Processing) | Show the ribbon (the tabbed command strip under the toolbar) when a model opens; hiding or showing it in a model is remembered with that model and wins. | On |
 | Ribbon Commands (Pre-Processing) | `Everyday commands` keeps the bar short: click a section's name for the rest and pin what you use. `Every command` shows them all as buttons. The ribbon's **Customize** window can override this. Applies to models opened afterwards. | Everyday commands |
@@ -305,6 +306,7 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Show What's New After Updates | `general.showWhatsNew` | boolean | `true` | nextStart | `showWhatsNew` |
 | Update Channel | `general.updateChannel` | one of `stable`, `prerelease` | `stable` | live | `updateChannel` |
 | Auto-reload clean tabs on external change | `files.autoReloadClean` | boolean | `false` | live | `filesAutoReloadClean` |
+| Up Axis | `cadPreview.upAxis` | one of `y`, `z` | `y` | nextOpen | `cadUpAxis` |
 | Navigation Preset | `cadPreview.navigationPreset` | one of `default`, `fusion`, `touchpad` | `default` | nextOpen | `cadNavigationPreset` |
 
 #### CAD Viewer
@@ -312,7 +314,6 @@ Generated from `app/main/services/settings/registry.ts`; do not edit between the
 | Setting | Id | Type | Default | Applies | Store key |
 | --- | --- | --- | --- | --- | --- |
 | Background | `cadPreview.background` | color | `#1e1e1e` | nextOpen | `cadBackground` |
-| Up Axis | `cadPreview.upAxis` | one of `y`, `z` | `y` | nextOpen | `cadUpAxis` |
 | Show Grid & Axes on Open | `cadPreview.showGridAndAxesOnOpen` | boolean | `true` | nextOpen | `cadShowGridAndAxesOnOpen` |
 | Default Mesh Size | `cadPreview.defaultMeshSizePreset` | one of `coarse`, `medium`, `fine` | `medium` | nextOpen | `cadDefaultMeshSizePreset` |
 | Ribbon (Pre-Processing) | `cadPreview.ribbon` | boolean | `true` | nextOpen | `cadRibbon` |

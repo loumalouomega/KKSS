@@ -32,7 +32,7 @@ export interface IntentPart {
   id?: string;
   /** Previous names of this same Part id, accumulated across re-exports so a later report can tell a rename from a delete+add. */
   formerNames?: string[];
-  material?: { name: string; density?: number };
+  material?: { name: string; density?: number; projectId?: string };
   role?: string;
   axes?: string;
 }

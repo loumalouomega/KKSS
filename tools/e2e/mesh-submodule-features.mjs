@@ -211,10 +211,21 @@ await scenario('mesh-submodule-features', async c => {
   const probeBeforeStale = await series.locator('#probe-panel').textContent();
   await series.evaluate(() => window.dispatchEvent(new MessageEvent('message', { data: { ...window.probeReplies[0], message: 'STALE REPLY MUST NOT RENDER' } })));
   assert.equal(await series.locator('#probe-panel').textContent(), probeBeforeStale, 'old probe reply cannot replace the current profile');
-  await series.locator('#probe-panel').getByTitle('Close', { exact: true }).click();
-  await series.locator('#tl-prev').click();
   await meshCommand(series, 'selection');
   const timelineSelection = series.locator('#selection-panel');
+  const draft = series.locator('#sel-seed-name');
+  await draft.fill('Probe draft');
+  for (const size of [[900, 600], [1280, 920]]) {
+    await app.evaluate(({ BaseWindow }, [w, h]) => BaseWindow.getAllWindows()[0].setContentSize(w, h), size);
+    await series.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    assert.equal(await draft.inputValue(), 'Probe draft');
+    assert.ok(await draft.evaluate(el => document.activeElement === el), 'selection keeps keyboard focus');
+    await timelineSelection.getByRole('button', { name: 'Box', exact: true }).click({ trial: true, timeout: 5000 });
+    await series.locator('#probe-panel').getByTitle('Close', { exact: true }).click({ trial: true, timeout: 5000 });
+  }
+  if (process.env.PANEL_SHOT) await series.screenshot({ path: process.env.PANEL_SHOT });
+  await series.locator('#probe-panel').getByTitle('Close', { exact: true }).click();
+  await series.locator('#tl-prev').click();
   await timelineSelection.getByRole('button', { name: 'Box', exact: true }).click();
   const seriesCanvas = await series.locator('#render-root canvas').first().boundingBox();
   await series.mouse.move(seriesCanvas.x + seriesCanvas.width * .35, seriesCanvas.y + seriesCanvas.height * .35);

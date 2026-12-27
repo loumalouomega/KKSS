@@ -308,7 +308,7 @@ export function buildRegistry(platform: string = process.platform): SettingEntry
     {
       id: "cadPreview.upAxis",
       label: t("Up Axis"),
-      category: "CAD Viewer",
+      category: "General",
       type: "enum",
       storeKey: "cadUpAxis",
       default: "y",

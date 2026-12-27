@@ -66,6 +66,7 @@ export interface ServerSpec {
  *  upgrade; the tool/resource/prompt surface is discovered at runtime. */
 export { KRATOS_MCP_VERSION } from "./kratosMcpVersion";
 
+import { resolveCadPreset } from "../cadMaterials";
 const NAMESPACE_SEPARATOR = "__";
 /** Cap on tool-result text handed back to the model. */
 export const RESULT_CHARS = 50_000;
@@ -313,7 +314,8 @@ export class McpManager {
     private readonly sshControlPath?: (host: string) => string | undefined,
     /** The explicit project root, injected as `workspaceDirs` for the mesh
      *  material-catalog tools (see MATERIAL_CATALOG_TOOLS). Read per call. */
-    private readonly projectRoot?: () => string | undefined
+    private readonly projectRoot?: () => string | undefined,
+    private readonly cadMaterials?: () => import("../../../../cad/src/protocol").ProjectMaterial[]
   ) {
     this.servers = specs.map((spec) => ({ spec, status: initialStatus(spec), client: null, tools: [] }));
   }
@@ -663,6 +665,7 @@ export class McpManager {
     if (!server.client || server.status.state !== "ready") return { isError: true, content: [{ type: "text", text: `MCP server "${server.status.name}" is unavailable: ${server.status.error ?? "not connected"}` }] };
     args = withMaterialWorkspaceDirs(namespaced, args, this.projectRoot?.());
     try {
+      if (namespaced === "cad__set_part" && this.cadMaterials) args = resolveCadPreset(args, this.cadMaterials);
       return (await server.client.callTool({ name: split.tool, arguments: args }, undefined, {
         timeout: toolCallTimeout(namespaced, args),
         resetTimeoutOnProgress: true,
@@ -739,6 +742,7 @@ export class McpManager {
 
     args = withMaterialWorkspaceDirs(namespaced, args, this.projectRoot?.());
     try {
+      if (namespaced === "cad__set_part" && this.cadMaterials) args = resolveCadPreset(args, this.cadMaterials);
       const result = await server.client.callTool({ name: split.tool, arguments: args }, undefined, {
         timeout: toolCallTimeout(namespaced, args),
         resetTimeoutOnProgress: true,

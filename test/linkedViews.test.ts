@@ -38,6 +38,8 @@ describe("CAD beside its mesh", () => {
     expect(mesh.sent[0].camera.position[2]).toBeCloseTo(4 * (Math.tan(Math.PI / 8) / Math.tan(Math.PI / 12)), 3);
     mesh.say({ type: "cameraChanged", camera: mesh.sent[0].camera });
     expect(cad.sent).toEqual([]);
+    mesh.say({ type: "cameraChanged", camera: { ...mesh.sent[0].camera, viewUp: [1, 0, 0] } });
+    expect(cad.sent.pop()).toMatchObject({ camera: { up: [1, 0, 0] } });
     mesh.say({ type: "cameraChanged", camera: { position: [2, 0, 0], focalPoint: [0, 0, 0], viewUp: [0, 1, 0], parallelScale: 1 } });
     expect(cad.sent[0].camera.position[0]).toBeCloseTo(4 / (Math.tan(Math.PI / 8) / Math.tan(Math.PI / 12)), 3);
     stop();
@@ -54,4 +56,15 @@ describe("CAD beside its mesh", () => {
     expect(ended).toBe(1);
     expect(mesh.sent).toEqual([]);
   });
+});
+
+it("maps CAD world vectors into Z-up solver coordinates in both directions", () => {
+  const source = { position: [10, 20, 40] as [number,number,number], target: [10,20,30] as [number,number,number],
+    up: [0,1,0] as [number,number,number], orthographic: true };
+  const mesh = cadToMesh(source, 0.001, "z");
+  expect(mesh.focalPoint).toEqual([.01, -.03, .02]);
+  expect(mesh.viewUp[2]).toBe(1);
+  const back = meshToCad(mesh, .001, true, "z");
+  expect(back.target).toEqual(source.target);
+  back.position.forEach((v,i) => expect(v).toBeCloseTo(source.position[i]));
 });

@@ -1,3 +1,4 @@
+import { modelVector, displayVector, type UpAxis } from "../../../mesh/src/parser/render/upAxis";
 /**
  * CAD beside the mesh exported from it, orbiting together (View ▸ CAD Beside
  * This Mesh). The link is the export's handoff manifest: it names the source
@@ -38,21 +39,25 @@ const BACK = CAD_HALF_VIEW / MESH_HALF_VIEW;
 const dolly = (eye: Vec3, target: Vec3, k: number): Vec3 =>
   [target[0] + (eye[0] - target[0]) * k, target[1] + (eye[1] - target[1]) * k, target[2] + (eye[2] - target[2]) * k];
 
-export function cadToMesh(c: CadCamera, scale: number): MeshCamera {
-  const focalPoint = times(c.target, scale), eye = times(c.position, scale);
+export function cadToMesh(c: CadCamera, scale: number, axis: UpAxis = "y"): MeshCamera {
+  const focalPoint = times(modelVector(c.target, axis), scale), eye = times(modelVector(c.position, axis), scale);
   const distance = Math.hypot(eye[0] - focalPoint[0], eye[1] - focalPoint[1], eye[2] - focalPoint[2]);
-  return { position: dolly(eye, focalPoint, BACK), focalPoint, viewUp: c.up, parallelScale: distance * CAD_HALF_VIEW };
+  return { position: dolly(eye, focalPoint, BACK), focalPoint, viewUp: modelVector(c.up, axis), parallelScale: distance * CAD_HALF_VIEW };
 }
 
-export function meshToCad(m: MeshCamera, scale: number, orthographic: boolean): CadCamera {
-  const target = times(m.focalPoint, 1 / scale);
-  return { position: dolly(times(m.position, 1 / scale), target, 1 / BACK), target, up: m.viewUp, orthographic };
+export function meshToCad(m: MeshCamera, scale: number, orthographic: boolean, axis: UpAxis = "y"): CadCamera {
+  const target = times(displayVector(m.focalPoint, axis), 1 / scale);
+  return { position: dolly(times(displayVector(m.position, axis), 1 / scale), target, 1 / BACK), target, up: displayVector(m.viewUp, axis), orthographic };
 }
 
 /** The camera a viewer echoes back after being told to take it: not a new move. */
-export function sameView(a: { position: Vec3 }, b: { position: Vec3 }): boolean {
+export function sameView(a: CadCamera | MeshCamera, b: CadCamera | MeshCamera): boolean {
+  const close = (u: Vec3, v: Vec3, scale = 1) =>
+    Math.hypot(u[0] - v[0], u[1] - v[1], u[2] - v[2]) <= 1e-4 * scale;
   const size = Math.hypot(...a.position) || 1;
-  return Math.hypot(a.position[0] - b.position[0], a.position[1] - b.position[1], a.position[2] - b.position[2]) <= 1e-4 * size;
+  if (!close(a.position, b.position, size)) return false;
+  if ("up" in a && "up" in b) return close(a.up, b.up) && close(a.target, b.target, size);
+  return "viewUp" in a && "viewUp" in b && close(a.viewUp, b.viewUp) && close(a.focalPoint, b.focalPoint, size);
 }
 
 /** The parts of an Electron `WebContents` the relay uses. */
@@ -62,7 +67,7 @@ export interface Viewer {
 }
 
 /** Relays camera moves both ways until the returned function is called. */
-export function relayCameras(cad: Viewer, mesh: Viewer, scale: number, still: () => boolean = () => true, broken: () => void = () => {}): () => void {
+export function relayCameras(cad: Viewer, mesh: Viewer, scale: number, still: () => boolean = () => true, broken: () => void = () => {}, axis: UpAxis = "y"): () => void {
   let toCad: CadCamera | undefined, toMesh: MeshCamera | undefined, orthographic = false;
   const moved = (message: unknown): unknown =>
     (message as { type?: unknown }).type === "cameraChanged" ? (message as { camera?: unknown }).camera : undefined;
@@ -72,14 +77,14 @@ export function relayCameras(cad: Viewer, mesh: Viewer, scale: number, still: ()
     if (!still()) return broken();
     orthographic = camera.orthographic;
     if (toCad && sameView(camera, toCad)) return;
-    toMesh = cadToMesh(camera, scale);
+    toMesh = cadToMesh(camera, scale, axis);
     mesh.send("mesh:toWebview", { type: "setCamera", camera: toMesh });
   };
   const fromMesh = (_e: unknown, message: unknown) => {
     const camera = moved(message) as MeshCamera | undefined;
     if (!camera || (toMesh && sameView(camera, toMesh))) return;
     if (!still()) return broken();
-    toCad = meshToCad(camera, scale, orthographic);
+    toCad = meshToCad(camera, scale, orthographic, axis);
     cad.send("cad:toWebview", { type: "setCamera", camera: toCad });
   };
   cad.ipc.on("cad:toHost", fromCad);
@@ -103,6 +108,7 @@ export async function toggleLinkedViews(
   cadFile: (tabId: string) => string | undefined,
   meshFile: (tabId: string) => string | undefined,
   warn: (text: string) => void,
+  cadAxis: (tabId: string) => UpAxis = () => "y",
 ): Promise<void> {
   if (window.linkedPair()) return window.setLinkedPair(undefined);
   const meshId = window.activeTabId("mesh");
@@ -122,6 +128,6 @@ export async function toggleLinkedViews(
   // A tab that has since opened another file is no longer this pair.
   const source = cadFile(cad.id);
   const stop = relayCameras(cad.view.webContents, mesh.view.webContents, link.scale,
-    () => cadFile(cad.id) === source && meshFile(meshId) === file, () => window.setLinkedPair(undefined));
+    () => cadFile(cad.id) === source && meshFile(meshId) === file, () => window.setLinkedPair(undefined), cadAxis(cad.id));
   window.setLinkedPair({ cad: cad.id, mesh: meshId }, stop);
 }

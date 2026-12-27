@@ -1514,8 +1514,19 @@ describe('shared workflow tools', () => {
     expect(JSON.stringify((await service.store().read())!.studies[0].caseSettings)).toBe(before);
     await expect(invoke('study_region_rename', { studyId: study.id, renames: [{ from: 'Inlet', to: 'Inflow' }], apply: true })).rejects.toThrow(/expectedSettingsRevision/);
     await expect(invoke('study_region_rename', { studyId: study.id, renames: [{ from: 'Inlet', to: 'Inflow' }], apply: true, expectedSettingsRevision: 'stale' })).rejects.toThrow(/changed since/);
-    const done = await invoke('study_region_rename', { studyId: study.id, renames: [{ from: 'Inlet', to: 'Inflow' }], apply: true, expectedSettingsRevision: refs.settingsRevision }) as { applied: boolean; changed: number };
-    expect(done).toMatchObject({ applied: true, changed: 1 });
+    const file = path.join(root, 'plate2.kratosmonitors.json');
+    const req = {studyId: study.id, renames: [{from: 'Inlet', to: 'Inflow'}], includeMonitors: true};
+    const sidecar = JSON.stringify({version: 1, monitors: [{id:'force',source:{type:'region',submodelpart:'Inlet'}}]});
+    await fs.writeFile(file, sidecar);
+    const plan = await invoke('study_region_rename', req) as {monitorRevision: string};
+    expect(plan).toMatchObject({wouldChange: 2, monitors: ['force']});
+    const apply = {...req, apply:true, expectedSettingsRevision:refs.settingsRevision, expectedMonitorRevision:plan.monitorRevision};
+    await fs.writeFile(file, sidecar + '\n');
+    await expect(invoke('study_region_rename',apply)).rejects.toThrow(/Monitors changed/);
+    expect(JSON.stringify((await service.store().read())!.studies[0].caseSettings)).toBe(before);
+    await fs.writeFile(file, sidecar);
+    expect(await invoke('study_region_rename',apply)).toMatchObject({applied:true,changed:2});
+    expect(JSON.parse(await fs.readFile(file,'utf8')).monitors[0].source.submodelpart).toBe('Inflow');
     const after = await invoke('study_region_references', { studyId: study.id }) as { report: { lost: number } };
     expect(after.report.lost).toBe(0);
   });
@@ -2038,8 +2049,12 @@ describe('CAD simulation intent and the project material library', () => {
     await fs.mkdir(path.join(root, '.kratos/materials'), { recursive: true });
     await fs.writeFile(path.join(root, '.kratos/materials/steel.json'), JSON.stringify({
       version: 1,
-      presets: [{ id: 'steel-x', name: 'Steel X', laws: ['elastic'], values: { YOUNG_MODULUS: 200e9 }, source: { name: 'Handbook' } }],
+      presets: [{ id: 'steel-x', name: 'Steel X', laws: ['elastic'], values: { DENSITY: 7850, YOUNG_MODULUS: 200e9 }, source: { name: 'Handbook' } }],
     }));
+    const parts = JSON.stringify({ version: 1, source: 'beam.step', parts: [
+      { name: 'FixedEnd', material: { projectId: 'steel-x', name: 'Steel X', density: 7.85 } }
+    ] });
+    await fs.writeFile(path.join(root, 'beam.step.parts.json'), parts);
     const list = await invoke('materials_list', {}) as { count: number; presets: Array<{ id: string; origin: string; file?: string }>; problems: unknown[] };
     const mine = list.presets.find(p => p.id === 'steel-x');
     expect(mine).toMatchObject({ origin: 'user', file: '.kratos/materials/steel.json' });
@@ -2049,6 +2064,11 @@ describe('CAD simulation intent and the project material library', () => {
     const members = readStoreZip(await fs.readFile(path.join(root, 'archive.zip')));
     expect(members.has('files/.kratos/materials/steel.json')).toBe(true);
     expect(packed.files).toBeGreaterThan(2);
+    const destination = await temp();
+    expect(await invoke('project_unpack', { archivePath: path.join(root, 'archive.zip'), destination })).toMatchObject({ unpacked: true, problems: [] });
+    expect(await fs.readFile(path.join(destination, 'beam.step.parts.json'), 'utf8')).toEqual(parts);
+    const { projectMaterials } = await import('../app/main/services/cadMaterials');
+    expect(projectMaterials(destination)).toContainEqual({ id: 'steel-x', name: 'Steel X', density: 7.85 });
   });
 });
 

@@ -1,5 +1,17 @@
 # Pre-Processing (CAD) Mode
 
+**Settings → General → Up Axis** sets Y or Z up for new CAD and Mesh tabs. Existing model overrides still take precedence.
+
+### Use a project material
+
+Choose a project folder and import a material preset in **Project**. In **Parts**, hover over a Part or focus its name. Open **Material** and choose a project row. For example, 7850 kg/m³ displays as 7.85 g/cm³. A disabled row explains why KKSS cannot use it, such as a missing density or incompatible units.
+
+![The Body Part with the S355 project preset selected](/screenshots/project-material.png)
+
+KKSS saves the preset ID, name and density with the Part. If the catalog changes, the saved value remains until you choose another. The assistant can list IDs with `app__materials_list` and use `material: "project:s355"` in `cad__set_part`. Check the constitutive law and properties in the case before solving. Picking a density does not set the solver law.
+
+A project archive includes the library and the Parts sidecars of project-local study sources. After renaming a Part and exporting again, review the suggested region changes. Check the listed monitors before applying because other studies can share the mesh. If the settings or monitors have changed, preview again.
+
 To continue from CAD into a real Kratos solve, see [Geometry to results](/guide/tutorial-geometry-to-results), including the named-part and mesh-export steps of each of its eleven cases.
 
 Pre-Processing mode embeds the full [CAD-Preview](https://loumalouomega.github.io/CAD-Preview/) viewer. Everything documented for the extension applies inside KKSS too — this page summarizes the highlights; see the [CAD-Preview documentation](https://loumalouomega.github.io/CAD-Preview/) for the complete feature guide.
@@ -160,7 +172,7 @@ CAD-Preview keeps your edits in the `<model>.edits.json` sidecar (autosaved) and
 
 ## Viewer defaults
 
-**Settings ▸ Open Settings… ▸ CAD Viewer** seeds a newly opened document: **Up Axis** (Y or Z), **Default Mesh Size** (Coarse/Medium/Fine), **Tessellation Quality** (Draft/Standard/Fine — how finely a B-rep is triangulated, traded against load time), **OpenSCAD Backend** and **OpenSCAD Library Folders** (which geometry engine and library paths `.scad` conversion uses; **OpenSCAD Binary** is only the fallback for models the bundled build declines) and **Show Grid & Axes on Open**. They are only the starting point — a per-document `<model>.mesh.json` or `<model>.view.json` value, or a runtime toggle in the view controls, always wins once set. Tessellation quality is re-read on every B-rep load, so a change applies at the next edit or reopen; the Browser's Document group shows the value in use.
+**Settings ▸ Open Settings… ▸ CAD Viewer** seeds a newly opened document: **Default Mesh Size** (Coarse/Medium/Fine), **Tessellation Quality** (Draft/Standard/Fine — how finely a B-rep is triangulated, traded against load time), **OpenSCAD Backend** and **OpenSCAD Library Folders** (which geometry engine and library paths `.scad` conversion uses; **OpenSCAD Binary** is only the fallback for models the bundled build declines) and **Show Grid & Axes on Open**. They are only the starting point — a per-document `<model>.mesh.json` or `<model>.view.json` value, or a runtime toggle in the view controls, always wins once set. Tessellation quality is re-read on every B-rep load, so a change applies at the next edit or reopen; the Browser's Document group shows the value in use.
 
 | Edits panel | Parts panel | View controls |
 | --- | --- | --- |

@@ -142,6 +142,13 @@ describe("materialDivergenceFindings", () => {
   const settings = (preset: { name: string; values: Record<string, number> } | undefined) => ({
     materials: [{ smpPath: "Body", lawId: "elastic", values: {}, ...(preset ? { preset } : {}) }],
   });
+  it("distinguishes same-name presets and compares densities in a common unit", () => {
+    const picked = { parts: [{ name: "Body", material: { projectId: "a", name: "Steel", density: 7.85 } }] };
+    const preset = { id: "a", name: "Steel", values: { DENSITY: 7.85 }, units: { DENSITY: "g/cm³" } };
+    expect(materialDivergenceFindings(picked, settings(preset))).toEqual([]);
+    preset.id = "b";
+    expect(materialDivergenceFindings(picked, settings(preset))[0].message).toContain('CAD picked "a"');
+  });
   it("flags a different preset and a density mismatch, and passes a match", () => {
     const wrong = materialDivergenceFindings(intent, settings({ name: "Aluminium", values: { DENSITY: 2700 } }));
     expect(wrong).toHaveLength(1);

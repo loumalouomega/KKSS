@@ -221,10 +221,9 @@ via the shim's workspaceFolders) shared three ways: `app__materials_list`
 `mesh__material_preset_list`/`_import`/`mesh__case_material_assign` when the
 caller omits it (caller dirs win); project archives carry the preset files;
 the Project panel lists them as material rows with panel import/export
-(validated through mesh's `importPresetFile`). The CAD Parts picker still
-lists only CAD's bundled density table — feeding it the project presets
-needs an upstream cad protocol field (cad roadmap *Project material presets
-in the Parts picker*), tracked as the KKSS roadmap's remaining materials item.
+(validated through mesh's `importPresetFile`). CAD Parts receive project choices via
+`projectMaterials`. The picker and `cad__set_part` use the same conversion
+to g/cm³. Project archives include source `.parts.json` snapshots.
 
 Geometry sweeps never edit the user's model: a row is a `geometry` task that
 copies the source and its sidecars into the row's run directory and overrides
@@ -2048,6 +2047,12 @@ resubmitted automatically.
 **Fit levels follow the measurements.** On the optimized hook (22 236 triangles, meshio++ 18.1.0) the kernel defaults leave 94.7 % of the area faceted; `refineSegmentation` + `refineTolerance 0.002` leaves 41.9 % in ~3 min (deviation ~0.4 % of the diagonal); `featureAngle`/`minPatchCells`/`segmentMethod: "primitive"` do not help; `freeformMode` (`adaptive`/`network`/`auto`) is 8–12× slower on a 3 000-triangle copy with a larger deviation, did not finish `auto` in 45 minutes on the full skin, and `refineSegmentation` + `adaptive` exceeds the CAD kernel worker's 300 s watchdog. So the picks (mesh `pickStepFit`, CAD Fit to CAD…, mirrored in `cadHost.handleFitMeshToCad` through `cad/src/fitToCadLevels.ts`) offer only *defaults* and *refine* — defaults first — and the freeform modes stay MCP options. `tools/e2e/optimization-run.mjs` passes the refine options so the tutorial's CAD figure shows analytic faces; `KKSS_OPT_FIT_MODE` / `KKSS_MCP_TIMEOUT_MS` are its experiment knobs.
 
 ## Verified submodule integration (Tier 0)
+
+KKSS 4.3.0 uses the CAD 4.10 and Mesh 6.12 integration changes. Send
+`setUpAxis` before the first mesh frame. CAD rotates display geometry and
+Mesh rotates cameras, so linked poses must transform both position and up.
+Exercise both bundled servers with `node tools/tutorials/cadHandoff.mjs`.
+The opt-in Electron checks are in `tools/e2e/{project-materials,mesh-submodule-features,viewer-workflow,plot-budget}.mjs`.
 
 Mesh 6.12.0 (`3ad27e82`) bundles FlowGraph 1.1.0. Its provider forwards companion exports, preflight and notices through the existing KKSS mesh host.
 

@@ -779,3 +779,30 @@ Home IPC adds `wizardStart {kind: "example" | "own", id?}` (HomeToHost) and `wiz
 ## Scoring CAD models
 
 `node tools/scoreCad.mjs <folder> --provider NAME --model NAME` (after `npm run build:app`) compares each `<folder>/candidate/*.step` with the file of the same name in `reference/`: a match needs surfaces within 0.2 mm and a volume within 0.5 %. A missing candidate is a miss, and `excluded.json` sets doubtful references aside. It calls no language model; making the candidates is up to you.
+
+## Viewer integration checks
+
+After building, set `KKSS_TUTORIAL_PYTHON` to a Python interpreter with Kratos and StructuralMechanicsApplication. Run `node tools/tutorials/cadHandoff.mjs --solve`. Omit `--solve` for the two-server check alone. Set `KEEP_HANDOFF=1` to retain the exported files.
+
+The CAD server moves the seed away from the beam before meshing. The Mesh server checks the two end counts against the exported node lists. The axial patch test uses only Body, E = 210000 MPa, zero Poisson ratio and 1 MPa on LoadFace. The reference mesh had 12 nodes per end. The integrated reaction is −100 N and the displacement is 100/210000 mm. Node counts can vary with mesher versions.
+
+Run each Electron script with Node on a graphical desktop after the build.
+
+- `tools/e2e/project-materials.mjs` checks the picker, disabled choices, density conversion and saved snapshot. Set `CAD_SHOT` to capture the view.
+- `tools/e2e/mesh-submodule-features.mjs` checks probing, selection, resizing and focus. Set `PANEL_SHOT` for the combined view.
+- `tools/e2e/viewer-workflow.mjs` checks pointer and keyboard access to selected ribbon and clipping controls. It changes the viewer theme classes and leaves export dialogs closed.
+- `tools/e2e/plot-budget.mjs` generates about 135 MB of scratch inputs. It checks cancellation within 5 s, the full sample counts, a display limit of 5000 points, summary counts and streamed preview completion. It reports end-to-end IPC times, animation frame gaps, main-process timer gaps and sampled process RSS. RSS includes worker threads and excludes separate renderer and GPU processes.
+
+### Electron measurements
+
+One Linux software-rendered run with two CPUs and a concurrent UI check gave the following observations. These are local measurements for regression comparisons. Desktop VS Code and Remote-SSH need separate measurements.
+
+| Input | Elapsed ms | Display points | Longest frame gap ms | Main timer gap ms | Peak main RSS MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Cancel CSV at 50 ms | 66 | 0 | 33 | 187 | 316 |
+| 1M CSV rows | 19793 | 2000 | 201 | 716 | 779 |
+| Same recipe again | 23011 | 2000 | 250 | 974 | 1148 |
+| 1M mesh nodes | 12681 | 4000 | 244 | 514 | 1285 |
+| 100 frames of 1000 points | 822 | 100 | 334 | 214 | 995 |
+
+At a 10 MB summary threshold the 101 MB MDPA opened in 6379 ms with 1,000,000 nodes and 970,299 hexahedra. Streaming the sampled surface took another 11813 ms. Repeating the table request did not improve latency. The long timer gaps warrant further investigation before setting performance targets.
