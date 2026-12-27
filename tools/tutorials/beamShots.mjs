@@ -33,9 +33,9 @@ try {
     await (await chooser).setFiles(path.join(cases, id, 'beam-results.jsonl'));
     await page.locator('dialog #diagram.active').waitFor();
     await control('status').filter({ hasText: 'triangles' }).waitFor({ state: 'attached', timeout: 90000 });
-    await control('field').selectOption({ index: field });
-    await control('scale').fill(String(scale));
     await control(mode).click();
+    await control('field').selectOption({ index: field });
+    if (mode === 'sweep') await control('scale').fill(String(scale));
     const canvas = page.locator('dialog canvas');
     console.log(id);
     const image = await canvas.evaluate((canvas) => {
