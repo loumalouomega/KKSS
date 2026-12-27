@@ -36,6 +36,7 @@
     "tutorials:animations": "node tools/tutorials/animations.mjs",
     "tutorials:docs": "node tools/tutorials/writeDocs.mjs",
     "tutorials:docs:check": "node tools/tutorials/writeDocs.mjs --check",
+    "examples:check-gallery": "node tools/tutorials/checkGallery.mjs",
     "examples:export": "node tools/tutorials/exportExamples.mjs",
     "workflows:benchmark": "node tools/workflows/benchmark.mjs",
     "workflows:outputs": "node tools/workflows/outputs.mjs",
