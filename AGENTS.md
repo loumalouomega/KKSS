@@ -3,8 +3,12 @@
 Project memory for KKSS (Keep Kratos Simple Stupid) — an Electron desktop app
 for pre- and post-processing Kratos Multiphysics simulations, built on two
 VS Code extensions embedded as git submodules (`cad/` = CAD-Preview, `mesh/` =
-VSCode-MDPA-Preview), with KKSS integration changes committed on their
+VSCode-MDPA-Preview) and a shared KKSS-Problemtypes submodule, with KKSS integration changes committed on their
 designated downstream branches.
+
+## Problemtypes
+
+Edit shared sources in `problemtypes/`. The Mesh paths listed by `mesh-files.json` are generated copies. Update both nested gitlinks and the KKSS pin together. Run `npm run problemtypes:check`, the shared tests, the CAD simulation scenario in `tools/e2e/project-materials.mjs` and `tools/tutorials/cadHandoff.mjs` for handoff changes.
 
 ## Commands
 

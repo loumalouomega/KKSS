@@ -1191,3 +1191,11 @@ Ask the assistant to check the checks: `app__study_check_the_checks` plants one 
 ### Why did the solve stop?
 
 The assistant tool `app__run_diagnose` explains a terminal run from its recorded evidence: **cancelled** (not a numerical failure), **stopped by a guard**, **diverged** (with the last accepted step and the first failed step), **stagnated**, **failed without a convergence record** or **uncertain**. It lists the available restart labels and *proposes* a retry as a visible settings diff (smaller time step, more iterations, line search) or a continuation from the latest restart. It never starts anything: `app__queue_derived_retry_preview` (Home: **Derived retry** on a failed run row) turns the proposed diff into a new study and a previewed plan whose summary lists every setting old → new; enqueue and start remain separate confirmations, and the original run and its evidence stay unchanged. Home's **Diagnose** button shows the diagnosis. The diagnosis relates the failed step's iteration count to the iteration limit and counts time-step cutbacks; the monitor records one sample per solve step, so per-iteration residual patterns are not available.
+
+## Configure a simulation in CAD
+
+Create named Parts for the body and boundary regions. Open **Simulation**, select a problem type, then add the body, material law and conditions. Choose **Save simulation** before exporting an **MDPA with elements**. The editor saves a draft beside the CAD file as `<model>.simulation.json`. Part renames follow stable IDs. Reassign deleted Parts or resolve duplicate names before exporting.
+
+![Structural mechanics setup in CAD](/screenshots/cad-simulation.png)
+
+Open the exported mesh in Mesh and run preflight. The case is `<stem>.kratoscase.json`. If a case already exists, export to a fresh stem to keep both versions. A missing or empty mesh region prevents creation of the case. The mesh remains available for inspection.

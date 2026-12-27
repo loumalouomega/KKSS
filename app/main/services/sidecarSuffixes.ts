@@ -16,6 +16,7 @@
 /** Per-model sidecars, each written as `${modelPath}${suffix}`. */
 export const CAD_SIDECAR = {
   parts: ".parts.json",
+  simulation: ".simulation.json",
   edits: ".edits.json",
   layers: ".layers.json",
   annotations: ".annotations.json",

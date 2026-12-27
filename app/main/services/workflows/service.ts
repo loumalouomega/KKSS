@@ -3342,9 +3342,9 @@ export class WorkflowService {
       const packed = new Set(files.map(f => f.path));
       // CAD stores the chosen preset on the Part, separately from the library.
       const root = await fs.realpath(store.root);
-      for (const { owner, ref } of collectProjectReferences(project, false)) {
+      for (const { owner, ref } of collectProjectReferences(project, false)) for (const suffix of ['.parts.json', '.simulation.json']) {
         if (ref.kind !== 'project' || !/:(source|baseSource)$/.test(owner)) continue;
-        const rel = safeRelative(ref.path + '.parts.json');
+        const rel = safeRelative(ref.path + suffix);
         if (!rel || packed.has(rel)) continue;
         const file = path.join(root, rel);
         const info = await fs.lstat(file).catch(e => { if (e.code !== 'ENOENT') throw e; });

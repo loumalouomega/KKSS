@@ -14,6 +14,10 @@ carry or explicitly refuse.
 The canonical checklist is **`doc/guide/development.md` → Submodule release
 maintenance**; this skill is the operational wrapper around it. Follow both.
 
+### Shared Problemtypes revision
+
+Initialise submodules recursively. The top-level `problemtypes` and both viewers’ nested gitlinks must match. Publish shared sources first, then update both viewer pins and the three KKSS gitlinks together. Run `npm run problemtypes:check` and `npm test --prefix problemtypes`. Edit the shared sources rather than the generated copies staged inside Mesh.
+
 ## 1. Record the current state
 
 ```bash

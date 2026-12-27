@@ -82,7 +82,7 @@ Probe a line through the model or track values over time. Save plot recipes, exp
 <details>
 <summary><b>Build from source</b> — desktop app, tests and packaging</summary>
 
-Use Node.js 22.12 or newer. Clone both viewer submodules with the app.
+Use Node.js 22.12 or newer. Clone both viewers and [KKSS-Problemtypes](https://github.com/loumalouomega/KKSS-Problemtypes) recursively. The CAD **Simulation** panel and Mesh share the same case declarations and editor.
 
 ```bash
 git clone --recurse-submodules https://github.com/loumalouomega/KKSS.git

@@ -2,7 +2,7 @@
   "name": "kkss",
   "displayName": "KKSS — Keep Kratos Simple Stupid",
   "description": "Cross-platform desktop application for pre- and post-processing Kratos Multiphysics simulations, built on the CAD-Preview and VSCode-MDPA-Preview extensions.",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "kkssSignedRelease": false,
   "license": "AGPL-3.0-or-later",
   "author": "Vicente Mataix Ferrándiz",
@@ -16,6 +16,9 @@
   },
   "scripts": {
     "submodules:install": "npm ci --prefix cad && npm ci --prefix mesh",
+    "problemtypes:check": "node tools/check-problemtypes.mjs",
+    "presubmodules:build": "npm run problemtypes:check",
+    "pretypecheck": "npm run problemtypes:check && node problemtypes/stage.mjs mesh",
     "submodules:build": "npm run build --prefix cad && npm run package --prefix mesh",
     "build:app": "node esbuild.mjs && node tools/gen-webview-html.mjs && node tools/check-theme-vars.mjs",
     "ui:tokens": "node scripts/ui-tokens.mjs",
