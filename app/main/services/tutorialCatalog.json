@@ -1,7 +1,7 @@
 {
-  "revision": "a42276a37e354f1b45ec434a012ca7ace1d7e875",
+  "revision": "cb3d3d525f2e6d2aee3258752bbe21335b168b08",
   "bytes": 146945,
-  "sha256": "913c133ab7d9b48a5ca19e1c3ccad05061ea341469231885acf5edf5f8069b08",
+  "sha256": "5de89f3db74b62691a25454f378153270f73c2e17a1b7df762ce91c9f92d8bed",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -16,7 +16,7 @@
       "id": "structural",
       "title": "Structural cantilever",
       "family": "Structural mechanics",
-      "bytes": 520739
+      "bytes": 520783
     },
     {
       "id": "fluid",
@@ -100,19 +100,19 @@
       "id": "shallow-water",
       "title": "Still-water basin",
       "family": "Potential flow and shallow water",
-      "bytes": 67246
+      "bytes": 67240
     },
     {
       "id": "fsi",
       "title": "Fluid-structure interaction (Mok benchmark)",
       "family": "Coupled and free-surface multiphysics",
-      "bytes": 1696840
+      "bytes": 1696854
     },
     {
       "id": "cosim",
       "title": "Partitioned coupling (weak CoSimulation with ALE)",
       "family": "Coupled and free-surface multiphysics",
-      "bytes": 277163
+      "bytes": 277177
     },
     {
       "id": "rans",

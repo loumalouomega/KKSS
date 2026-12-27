@@ -1,8 +1,8 @@
 # Structural cantilever
 
-For a second, independently checkable geometry, follow [CAD-Preview’s cantilever](https://loumalouomega.github.io/CAD-Preview/tutorials/cantilever). That 100 mm beam is a separate example. The [handoff check](/guide/development#viewer-integration-checks) verifies its end regions and axial response.
-
 A steel-like bar (E = 210 GPa), 18 × 4 × 5 mm, is clamped at one end and loaded by 100 kPa on one face. You scale the supplied solid to length, mesh it with tetrahedra, and solve a non-linear static analysis. The tip deflection is 0.000589 mm, which agrees with the Euler–Bernoulli reference to 1.8%. The 1000× warp in the figures only makes that motion visible.
+
+For a second, independently checkable geometry, follow [CAD-Preview’s cantilever](https://loumalouomega.github.io/CAD-Preview/tutorials/cantilever). That 100 mm beam is a separate example. The [handoff check](/guide/development#viewer-integration-checks) verifies its end regions and axial response.
 
 ## At a glance
 
