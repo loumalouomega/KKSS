@@ -492,7 +492,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad` | 150 | 67 | 83 | 79 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 82 | 31 | 51 | 39 |
+| `mesh` | 83 | 32 | 51 | 39 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
 <details><summary><code>app</code> (207)</summary>
@@ -997,10 +997,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (82)</summary>
+<details><summary><code>mesh</code> (83)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
+| `mesh__beam_section` | read | — |
 | `mesh__case_compare` | read | — |
 | `mesh__case_convergence` | write | paths: `meshPath`, `outputPath` |
 | `mesh__case_estimate_timestep` | read | — |

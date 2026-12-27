@@ -1,7 +1,7 @@
 {
-  "revision": "60fb30b3f07f28f9f2f06b505fdb6cfd99ee84b6",
-  "bytes": 124052,
-  "sha256": "3fc391d7d0ceb37e07b80332045e64f54ef3fde2fb6a6a224634179833fdac37",
+  "revision": "c9dc73e99333606391c01c2a289dc31b5c38ee06",
+  "bytes": 141565,
+  "sha256": "b7a8407aaf45c90e1190571df0823ab0f43b1cfaba9223db7ad6ddbf41218a97",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -275,6 +275,48 @@
       "title": "Solitary wave",
       "family": "Shallow water",
       "bytes": 537709
+    },
+    {
+      "id": "timoshenko_box",
+      "title": "Timoshenko · Hollow box under combined loads",
+      "family": "Structural mechanics",
+      "bytes": 51064
+    },
+    {
+      "id": "timoshenko_cantilever",
+      "title": "Timoshenko · Slender cantilever",
+      "family": "Structural mechanics",
+      "bytes": 50381
+    },
+    {
+      "id": "timoshenko_deep",
+      "title": "Timoshenko · Deep cantilever",
+      "family": "Structural mechanics",
+      "bytes": 50312
+    },
+    {
+      "id": "timoshenko_portal",
+      "title": "Timoshenko · Portal frame",
+      "family": "Structural mechanics",
+      "bytes": 50688
+    },
+    {
+      "id": "timoshenko_reinforced",
+      "title": "Timoshenko · Reinforced concrete",
+      "family": "Structural mechanics",
+      "bytes": 92034
+    },
+    {
+      "id": "timoshenko_shaft",
+      "title": "Timoshenko · Circular shaft in torsion",
+      "family": "Structural mechanics",
+      "bytes": 61934
+    },
+    {
+      "id": "timoshenko_supported",
+      "title": "Timoshenko · Simply supported IPE 200",
+      "family": "Structural mechanics",
+      "bytes": 48959
     },
     {
       "id": "truss_snap_through",
