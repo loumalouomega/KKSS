@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Create and inspect linear multi-point constraints in Mesh mode, including weighted master components and constant offsets.
+
 - Export local bending releases at shared frame joints and preserve the release lists and beam axes through Mesh saves.
 
 - Add a king-post truss starter in CAD and review possible support locations by elevation with the assistant.
