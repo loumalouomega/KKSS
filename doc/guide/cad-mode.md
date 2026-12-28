@@ -46,6 +46,16 @@ The export omits joint eccentricities. Channel offsets are omitted. I and U sect
 
 Run `node tools/tutorials/frameHandoff.mjs --solve` after building KKSS, with `KKSS_TUTORIAL_PYTHON` pointing to a Python environment containing Kratos Structural Mechanics. The script creates three one-metre IPE 100 members, fixes the two outer ends of the horizontal beam and applies 1,000 N downwards at the top of the post. With two elements per member the mesh has seven nodes. For a Young’s modulus of 210 GPa, each support carries 500 N. The midpoint deflects 0.121485 mm and the post shortens another 0.004809 mm. The script checks these values against the fixed-ended beam and axial bar formulas.
 
+### Check a two-bay steel frame
+
+With the same build and Python environment, run `node tools/tutorials/frameHandoff.mjs --two-bay --solve`. The script draws three 3 m columns and two 4 m beams in CAD using the same IPE 100 profile throughout. The exported mesh has 11 nodes and 10 elements. The solver fixes all three bases and treats the shared beam-column nodes as rigid joints.
+
+The floor applies 2,000 N/m to each beam. Steel density is 7,850 kg/m³ and gravity is 9.81 m/s². With a section area of 990.26 mm², the 17 m of steel adds 1,296.39 N to the 16,000 N floor load. The vertical reactions must balance the unrounded load (about 17,296.39 N) within a relative tolerance of 10⁻⁸.
+
+To check the sagging moment, let `w` include floor load and beam weight, `L` be the span and `H` the column height. Symmetry prevents the middle joint from rotating. Neglecting axial deformation, the outer column and beam share the fixed-end moment `wL²/12` in proportion to their rotational stiffnesses `4EI/H` and `4EI/L`. The resulting midspan moment is `wL²/24 + (wL²/48) H/(H+L)`, or 1,680.78 N·m. The script cuts each bay at midspan and takes moments of the outer support reactions, column weight and half-span load about the cut. Kratos includes axial deformation and gives 1,682.24 N·m in each bay, within the 1% tolerance.
+
+The weekly and manually triggered **Verification** workflow runs both frame checks.
+
 ## Repair a surface mesh
 
 Open a mesh such as an STL in Pre-Processing. The **Repair Mesh** panel checks the surface automatically. Select a defect row to locate the affected region. Expand **Options** to adjust the treatment of holes and intersections, then select **Repair automatically…** and choose a new STL filename. KKSS preserves the original and refuses to replace an existing file. Inspect the reported defects after repair before using the new surface.
