@@ -20,6 +20,20 @@ Pre-Processing mode embeds the full [CAD-Preview](https://loumalouomega.github.i
 
 Choose **Find command…** in the top toolbar and type `Fillet`. Press Enter to reveal its position in **Model → Modify**. Select the highlighted control when you want to use it.
 
+## Export a connected beam frame
+
+Use this workflow for straight members built with **Frame**. For a structural line model, ask the assistant to review the open ends and export a beam mesh. For example, “Check the frame ends within 1 mm, then export two elements per member to joint.mdpa.”
+
+1. Inspect the results of `cad__frame_join_review`. Split crossing lines where they need a joint. A suggested distance never moves an endpoint.
+2. Run `cad__export_frame_mesh` with the CAD `path`, a new `outputPath` ending in `.mdpa` and optional `divisions` per member. The default is one. The tool writes metres and uses the original skeleton. Members at a T share one node even when the manufactured pieces stop at another member’s face.
+3. Open the MDPA in Mesh with its `.mdpa.handoff.json` beside it. Review the structural material suggestions. Each `Member_<operation>_edge_<number>` identifies a SubModelPart and its section. The MDPA records the height direction as `LOCAL_AXIS_2`. Confirm the beam formulation, material values, axes, supports and loads before solving.
+
+The export uses rigid joints with no eccentricities. Channel offsets are omitted. I and U sections use parallel flanges, sharp corners and a thin-wall torsion estimate. Angles, missing skeletons and subsequent solid edits are refused. Export before baking edits into the CAD file.
+
+### Check the T-joint example
+
+Run `node tools/tutorials/frameHandoff.mjs --solve` after building KKSS, with `KKSS_TUTORIAL_PYTHON` pointing to a Python environment containing Kratos Structural Mechanics. The script creates three one-metre IPE 100 members, fixes the two outer ends of the horizontal beam and applies 1,000 N downwards at the top of the post. With two elements per member the mesh has seven nodes. For a Young’s modulus of 210 GPa, each support carries 500 N. The midpoint deflects 0.121485 mm and the post shortens another 0.004809 mm. The script checks these values against the fixed-ended beam and axial bar formulas.
+
 ## Repair a surface mesh
 
 Open a mesh such as an STL in Pre-Processing. The **Repair Mesh** panel checks the surface automatically. Select a defect row to locate the affected region. Expand **Options** to adjust the treatment of holes and intersections, then select **Repair automatically…** and choose a new STL filename. KKSS preserves the original and refuses to replace an existing file. Inspect the reported defects after repair before using the new surface.

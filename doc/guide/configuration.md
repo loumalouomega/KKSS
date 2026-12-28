@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 151 | 68 | 83 | 79 |
+| `cad` | 152 | 68 | 84 | 80 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 84 | 33 | 51 | 39 |
@@ -710,7 +710,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (151)</summary>
+<details><summary><code>cad</code> (152)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -755,6 +755,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__estimate_mesh_budget` | read | — |
 | `cad__export_brep` | write | paths: `path`, `outputPath` |
 | `cad__export_drawing_sheet` | write | paths: `path`, `outputPath`, `libraryPath` |
+| `cad__export_frame_mesh` | write | paths: `path`, `outputPath` |
 | `cad__export_mesh` | write | paths: `path`, `outputPath`, `handoffPath`, `receiptPath` |
 | `cad__export_svg_silhouette` | write | paths: `path`, `outputPath` |
 | `cad__export_technical_drawing` | write | paths: `path`, `outputPath` |

@@ -48,6 +48,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__download_standard_part: ["outputPath"],
   cad__export_brep: ["path", "outputPath"],
   cad__export_drawing_sheet: ["path", "outputPath", "libraryPath"],
+  cad__export_frame_mesh: ["path", "outputPath"],
   cad__export_mesh: ["path", "outputPath", "handoffPath", "receiptPath"],
   cad__export_svg_silhouette: ["path", "outputPath"],
   cad__export_technical_drawing: ["path", "outputPath"],
