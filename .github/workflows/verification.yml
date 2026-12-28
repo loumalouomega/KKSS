@@ -70,7 +70,7 @@ jobs:
         env:
           CASES: ${{ inputs.cases || '--skip=wind-tunnel' }}
         run: node tools/tutorials/reverify.mjs node_modules/.cache/tutorials-* $CASES
-      - name: Verify spatial frame releases and manual multi-point constraints
+      - name: Verify frame releases, manual constraints, rollers and face planarity
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
           OMP_NUM_THREADS: '1'
