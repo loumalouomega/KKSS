@@ -9,6 +9,9 @@
     <a href="https://github.com/loumalouomega/KKSS-Examples">Examples</a> ·
     <a href="CHANGELOG.md">Changelog</a>
   </p>
+  <a href="https://github.com/loumalouomega/meshioplusplus">
+    <img src="https://raw.githubusercontent.com/loumalouomega/meshioplusplus/master/doc/logo/powered-by-meshioplusplus.svg" alt="Powered by meshio++" width="240">
+  </a>
 </div>
 
 [![CI](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml/badge.svg)](https://github.com/loumalouomega/KKSS/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/loumalouomega/KKSS)](https://github.com/loumalouomega/KKSS/releases) [![Docs](https://img.shields.io/badge/docs-online-blue)](https://loumalouomega.github.io/KKSS/) [![Electron](https://img.shields.io/badge/Electron-44-9feaf9?logo=electron)](https://www.electronjs.org/) [![Rust](https://img.shields.io/badge/Rust-WASM%20core-dea584?logo=rust&logoColor=white)](crates/kkss-core) [![TypeScript](https://img.shields.io/badge/TypeScript-7.x-blue?logo=typescript)](https://www.typescriptlang.org/) [![License](https://img.shields.io/badge/license-AGPL--3.0-blue)](LICENSE)
