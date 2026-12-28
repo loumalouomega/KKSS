@@ -172,7 +172,8 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **Remaining.** Import IFC, highlight gaps and propose supports.
 - **Verified.** The [two-bay steel frame](./guide/cad-mode.md#check-a-two-bay-steel-frame) balances its own weight and a floor load. Both midspan moments agree with the hand calculation within 1%.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
-- **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
+- **Spatial verification.** The [five-member check](./guide/cad-mode.md#export-a-connected-beam-frame) verifies explicit local end releases, support reactions, joint moments and deflection through both Mesh writers. Graphical hinge editing and global stability checks remain open.
+- **Assistant parity.** [Frame review](./guide/cad-mode.md#export-a-connected-beam-frame) lists open ends, nearby gaps and candidate support locations at a chosen elevation. The user selects restraints. The king-post starter exercises shared bottom-chord joints. Support proposals in the viewport remain open.
 
 ### Ideas from the SALOME review {#salome-proposals}
 

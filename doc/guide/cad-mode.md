@@ -24,11 +24,23 @@ Choose **Find command…** in the top toolbar and type `Fillet`. Press Enter to 
 
 Use this workflow for straight members built with **Frame**. For a structural line model, ask the assistant to review the open ends and export a beam mesh. For example, “Check the frame ends within 1 mm, then export two elements per member to joint.mdpa.”
 
+To try a frame on a blank model, run **Macros → king-post-truss** or ask the assistant to use `cad__run_saved_script` with that name. Set `span` and `rise` in millimetres. The defaults are 8,000 and 3,000. The five square tubes form two triangular panels. Export defaults to rigid beam connections. A pin-jointed analysis requires a separate choice of element or releases.
+
 1. Inspect the results of `cad__frame_join_review`. Split crossing lines where they need a joint. A suggested distance never moves an endpoint.
+   - Review `supportCandidates` at the lowest skeleton Z or pass `groundZMm` to choose another elevation. The review groups rising members at each lower joint. On the starter truss the central post meets the bottom chord at ground level, so three locations appear even if you intend to support only the outer two.
+   - Choose the actual support locations and restrained directions. The review assigns nothing. After export, match each member’s `opIndex` and `edgeId` in the manifest. Use the first entry of `member.nodeIds` for `start` or the last for `end`.
 2. Run `cad__export_frame_mesh` with the CAD `path`, a new `outputPath` ending in `.mdpa` and optional `divisions` per member. The default is one. The tool writes metres and uses the original skeleton. Members at a T share one node even when the manufactured pieces stop at another member’s face.
 3. Open the MDPA in Mesh with its `.mdpa.handoff.json` beside it. Review the structural material suggestions. Each `Member_<operation>_edge_<number>` identifies a SubModelPart and its section. The MDPA records the height direction as `LOCAL_AXIS_2`. Confirm the beam formulation, material values, axes, supports and loads before solving.
 
-The export uses rigid joints with no eccentricities. Channel offsets are omitted. I and U sections use parallel flanges, sharp corners and a thin-wall torsion estimate. Angles, missing skeletons and subsequent solid edits are refused. Export before baking edits into the CAD file.
+**Releasing a bending rotation.** Ask the assistant to pass `releases` to `cad__export_frame_mesh`. Each entry identifies a design line by operation and edge. For example, `{"opIndex":5,"edgeId":"edge-2","end":"start","axis":3}` releases bending about local axis 3 at the start of that member. Use a second entry for axis 2 if needed. The manifest lists the releases on each affected member. Verify the identifiers and local axes before solving.
+
+Use static `CrLinearBeamElement3D2N` with these releases. The exporter rejects a joint with no fully connected member, including a free tip. Check the whole frame for mechanisms separately. The case editor has no graphical hinge control yet.
+
+**Check a five-member spatial joint.** After building KKSS, run `npm run build:tests --prefix mesh` then `node tools/tutorials/spatialFrame.mjs --solve --round-trip` with `KKSS_TUTORIAL_PYTHON` pointing to Kratos Structural Mechanics 10.4.3. Four one-metre IPE 100 arms meet a vertical post loaded downwards by 1,000 N. The outer supports are fixed. At the shared joint the X arms remain rigid and the Y arms release bending about local axis 3. One Y arm also releases axis 2 to test both vector lengths.
+
+Symmetry keeps the joint level. Each rigid arm contributes `12 EI/L³` and each released arm `3 EI/L³` to vertical stiffness. The supports carry 400 N and 100 N per arm respectively. The joint deflects 0.097188 mm. The check extrapolates the local bending moment back to the joint and expects zero on the released arms and 200 N·m in magnitude on the rigid arms. It repeats the solve after comparing the TypeScript and WASM writer outputs.
+
+The export omits joint eccentricities. Channel offsets are omitted. I and U sections use parallel flanges, sharp corners and a thin-wall torsion estimate. Angles, missing skeletons and subsequent solid edits are refused. Export before baking edits into the CAD file.
 
 ### Check the T-joint example
 
