@@ -224,6 +224,14 @@ The Problemtype sidebar section turns the loaded mesh into a runnable Kratos cas
 
 **Flowgraph** is a built-in that replaces the sidebar forms with an embedded node-editor: selecting it splits the viewport (toggle the split direction, or hide/restore the pane) to show the [`@kratos-flowgraph/flowgraph`](https://www.npmjs.com/package/@kratos-flowgraph/flowgraph) graph editor, seeded from the current case's ProjectParameters.json; Its Generate button writes ProjectParameters.json, material JSON files and, when selected, MainKratos.py beside the case. Validate reports errors, warnings and required applications in the Problemtype status. FlowGraph notices appear in the application. It's UI-only — there's no headless/MCP equivalent — and it's why KKSS is licensed [**AGPL-3.0-or-later**](https://github.com/loumalouomega/KKSS/blob/master/LICENSE): Flowgraph itself is AGPL-3.0-or-later, and the mesh engine bundling it moved to AGPL-3.0-or-later too.
 
+## Keep a face flat
+
+For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.
+
+At generation, three well-spaced nodes define the reference plane. Each remaining node gets one equation for its displacement normal to the plane. If the face is warped by more than one millionth of the reference baseline length, generation reports the maximum deviation and tolerance in mesh units. Keep the region clear of other displacement constraints, contact pairs and links.
+
+**Small rotations only.** The equations use the initial normal. For oblique faces run the generated case with its accompanying Python process so Kratos reads each displacement component correctly.
+
 ## Roller supports
 
 For a linear static Structural Mechanics case, assign **Roller support (XY)** to a node group. Pick **Normal to slope** and enter the slope angle counterclockwise from +X. At 30°, a node can slide along the slope and must satisfy `uy = tan(30°) ux`. For a cylindrical support, enter the XY centre of the Z axis. **Radial** prevents changes in radius. **Tangential** lets a ring expand while preventing circumferential motion.

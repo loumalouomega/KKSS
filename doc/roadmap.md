@@ -160,6 +160,8 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
 - **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
 - **More candidates.** An axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The [twisted elliptical bar](./guide/tutorial-elliptical-bar.md) is published.
+- **Plane sections in bending.** [Keep flat](./guide/mesh-mode.md#keep-a-face-flat) is verified on an inclined bar under a concentrated end couple. The workflow compares tilt with ML/EI, checks planarity at two refinements and removes the constraints to confirm that the same loads warp the free end.
+
 - **Rotated supports.** [Roller supports](./guide/mesh-mode.md#roller-supports) have two analytical checks in `tools/tutorials/rollerSupport.mjs`. The 30° block checks free sliding and normal reactions. The pressurised annulus checks tangential restraint and radial displacement against Lamé’s plane-stress solution at two refinements.
 
 - **From ElmerStudio’s documentation.**

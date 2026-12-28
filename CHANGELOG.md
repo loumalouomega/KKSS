@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Add **Keep flat** for planar sections in 3D linear static cases, with automatic reference nodes and a measured planarity check.
+
 - Share one top-level Problemtypes checkout between CAD and Mesh. Updating case definitions now requires a single submodule change.
 
 - Assign inclined, radial or tangential roller supports in linear static cases and preview the blocked direction.

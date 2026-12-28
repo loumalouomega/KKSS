@@ -1,5 +1,5 @@
 // Run after npm run build:tests --prefix mesh. Use the real case planner,
-// MDPA writer and generated initialization process for both benchmarks.
+// MDPA writer and generated initialization process for the support benchmarks.
 import { createRequire } from "node:module";
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -37,12 +37,37 @@ async function check(divisions) {
       }
     }
   }
+  return solve(nodes, elements, supports, divisions, false);
+}
+
+// A prism along (1,1,0) exercises the mixed-component MPC process. The
+// width is sqrt(2), height 1 and length 4 sqrt(2), with no rounded vertices.
+function checkFlat(n) {
+  const nodes = [], elements = [], supports = [];
+  const step = (n + 1) ** 2;
+  for (let i = 0; i <= 16 * n; i++) {
+    for (let k = 0; k <= n; k++) {
+      for (let j = 0; j <= n; j++) {
+        const x = i / (4 * n), y = j / n - 0.5;
+        nodes.push([x - y, x + y, k / n - 0.5]);
+        const a = nodes.length, b = a + n + 1;
+        if (i === 16 * n) supports.push(a);
+        else if (j < n && k < n) elements.push([
+          a, a + step, a + step + 1, a + 1, b, b + step, b + step + 1, b + 1,
+        ]);
+      }
+    }
+  }
+  return solve(nodes, elements, supports, n, true);
+}
+
+async function solve(nodes, elements, supports, divisions, flat) {
   const model = parseMdpa(`Begin Properties 1
 End Properties
 Begin Nodes
-${nodes.map(([x, y], i) => `${i + 1} ${x} ${y} 0`).join("\n")}
+${nodes.map(([x, y, z = 0], i) => `${i + 1} ${x} ${y} ${z}`).join("\n")}
 End Nodes
-Begin Elements Element2D3N
+Begin Elements ${flat ? "Element3D8N" : "Element2D3N"}
 ${elements.map((e, i) => `${i + 1} 1 ${e.join(" ")}`).join("\n")}
 End Elements
 Begin SubModelPart Body
@@ -61,9 +86,10 @@ End SubModelPart`);
   const state = defaultCaseState(structural.decl);
   state.assignments = [
     { conditionId: "parts", smpPath: "Body", values: {} },
-    { conditionId: "rollerXY", smpPath: "Support", values: divisions ? { mode: "tangential" } : { angle: 30 } },
+    flat ? { conditionId: "keepFlat", smpPath: "Support", values: {} } :
+      { conditionId: "rollerXY", smpPath: "Support", values: divisions ? { mode: "tangential" } : { angle: 30 } },
   ];
-  state.materials = [{ smpPath: "Body", lawId: "linear_elastic_plane_stress", values: {} }];
+  state.materials = [{ smpPath: "Body", lawId: flat ? "linear_elastic_3d" : "linear_elastic_plane_stress", values: {} }];
   const { caseModel } = planCaseMesh(structural, model, state, "roller", true);
   const out = await generateCase(structural, caseModel, state, "roller");
   const repair = out.extraFiles.find(f => f.name === "kkss_linear_constraints.py");
@@ -73,9 +99,11 @@ End SubModelPart`);
     writeFileSync(join(dir, repair.name), repair.content);
     writeFileSync(join(dir, "ProjectParameters.json"), out.projectParameters);
     writeFileSync(join(dir, "roller.mdpa"), writeMdpa(caseModel));
-    execFileSync(process.env.KKSS_TUTORIAL_PYTHON || "python3",
-      [fileURLToPath(new URL("./verifyRoller.py", import.meta.url)), String(divisions)],
+    const run = (...args) => execFileSync(process.env.KKSS_TUTORIAL_PYTHON || "python3",
+      [fileURLToPath(new URL(flat ? "./verifyFlat.py" : "./verifyRoller.py", import.meta.url)), String(divisions), ...args],
       { cwd: dir, stdio: "inherit" });
+    run();
+    if (flat && divisions === 2) run("--free");
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -83,3 +111,5 @@ End SubModelPart`);
 await check(0);
 await check(8);
 await check(16);
+await checkFlat(2);
+await checkFlat(4);
