@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Select standard steel sections or import FreeCAD CSV profiles in CAD mode. Choose a through member at butt joints and ask the assistant to review open frame ends.
+
 ## [4.4.0] - 2026-12-27
 
 - Set up a built-in simulation on named CAD Parts. Save the draft with the model and export a Mesh case alongside a single MDPA element mesh.

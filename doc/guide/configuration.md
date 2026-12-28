@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 207 | 146 | 61 | 0 |
-| `cad` | 150 | 67 | 83 | 79 |
+| `cad` | 151 | 68 | 83 | 79 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 84 | 33 | 51 | 39 |
@@ -710,7 +710,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (150)</summary>
+<details><summary><code>cad</code> (151)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -774,6 +774,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__fit_mesh_to_cad` | write | paths: `path`, `outputPath`, `cadJsonPath` |
 | `cad__flip_mesh_normals` | write | paths: `path`, `outputPath` |
 | `cad__frame_cut_list` | write | paths: `path`, `outputPath` |
+| `cad__frame_join_review` | read | — |
 | `cad__generate_bom` | read | — |
 | `cad__generate_hole_table` | read | — |
 | `cad__generate_mesh` | read | — |

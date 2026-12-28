@@ -557,6 +557,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__list_frame_profiles: "read",
   cad__sweep_variables: "read",
   cad__cut_to_symmetry_half: "write",
+  cad__frame_join_review: "read",
   cad__frame_cut_list: "write",
   cad__import_dxf: "write",
   cad__shrinkwrap_mesh: "write",

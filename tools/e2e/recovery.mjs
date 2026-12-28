@@ -18,7 +18,11 @@ await scenario('recovery', async c => {
   await until(async () => /\d/.test(await meshPage.locator('#sb-count-model').textContent().catch(() => '')), 'mesh loaded');
   await meshPage.evaluate(() => window.__kkss.post({ type: 'applyOp', op: 'translate', dx: 1, dy: 0, dz: 0 }));
   await tabs.locator('.tab.active .ui-dot').waitFor();
-  await until(() => checkpointFiles().length === 1, 'operation recipe checkpointed');
+  // A recipe is written first. Recovery discovers it only after the metadata commit.
+  await until(() => {
+    const recipes = checkpointFiles();
+    return recipes.length === 1 && fs.existsSync(recipes[0].replace(/\.ops\.json$/, '.json'));
+  }, 'mesh recipe and recovery entry checkpointed');
   const before = fs.readFileSync(mesh, 'utf8');
   const child = app.process(); // the Playwright handle is unusable once the process is gone
   child.kill('SIGKILL'); // a crash never reaches the quit path
