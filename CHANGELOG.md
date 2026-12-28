@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Assign inclined, radial or tangential roller supports in linear static cases and preview the blocked direction.
+
 - Create and inspect linear multi-point constraints in Mesh mode, including weighted master components and constant offsets.
 
 - Export local bending releases at shared frame joints and preserve the release lists and beam axes through Mesh saves.

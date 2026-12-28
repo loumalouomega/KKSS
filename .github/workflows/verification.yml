@@ -78,6 +78,7 @@ jobs:
           npm run build:tests --prefix mesh
           node tools/tutorials/spatialFrame.mjs --solve --round-trip
           node mesh/scripts/verify-manual-mpc.mjs
+          node tools/tutorials/rollerSupport.mjs
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
       - name: Solver-side controls

@@ -158,6 +158,8 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
 - **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
 - **More candidates.** An axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The [twisted elliptical bar](./guide/tutorial-elliptical-bar.md) is published.
+- **Rotated supports.** [Roller supports](./guide/mesh-mode.md#roller-supports) have two analytical checks in `tools/tutorials/rollerSupport.mjs`. The 30° block checks free sliding and normal reactions. The pressurised annulus checks tangential restraint and radial displacement against Lamé’s plane-stress solution at two refinements.
+
 - **From ElmerStudio’s documentation.**
   - A pinned steel beam, 1 m long and 20 mm deep: first frequency 45.8 Hz, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression. It waits for Mesh’s “Frequencies of a part under load”.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
