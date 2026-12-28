@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Share one top-level Problemtypes checkout between CAD and Mesh. Updating case definitions now requires a single submodule change.
+
 - Assign inclined, radial or tangential roller supports in linear static cases and preview the blocked direction.
 
 - Create and inspect linear multi-point constraints in Mesh mode, including weighted master components and constant offsets.

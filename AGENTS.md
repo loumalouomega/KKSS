@@ -8,7 +8,7 @@ designated downstream branches.
 
 ## Problemtypes
 
-Edit shared sources in `problemtypes/`. The Mesh paths listed by `mesh-files.json` are generated copies. Update both nested gitlinks and the KKSS pin together. Run `npm run problemtypes:check`, the shared tests, the CAD simulation scenario in `tools/e2e/project-materials.mjs` and `tools/tutorials/cadHandoff.mjs` for handoff changes.
+Edit shared sources in `problemtypes/`. The Mesh paths listed by `mesh-files.json` are generated copies. Only KKSS pins Problemtypes. Both viewers consume the sibling checkout at `../problemtypes`. Run `npm run problemtypes:check`, the shared tests, the CAD simulation scenario in `tools/e2e/project-materials.mjs` and `tools/tutorials/cadHandoff.mjs` for handoff changes.
 
 ## Commands
 
