@@ -63,6 +63,13 @@ jobs:
         env:
           CASES: ${{ inputs.cases || '--skip=wind-tunnel' }}
         run: node tools/tutorials/reverify.mjs node_modules/.cache/tutorials-* $CASES
+      - name: Verify spatial frame releases through both Mesh writers
+        env:
+          KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
+          OMP_NUM_THREADS: '1'
+        run: |
+          npm run build:tests --prefix mesh
+          node tools/tutorials/spatialFrame.mjs --solve --round-trip
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
       - name: Solver-side controls

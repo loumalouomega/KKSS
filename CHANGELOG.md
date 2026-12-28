@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Export local bending releases at shared frame joints and preserve the release lists and beam axes through Mesh saves.
+
 - Add a king-post truss starter in CAD and review possible support locations by elevation with the assistant.
 
 - Export a connected Kratos beam mesh from CAD frame skeletons with per-member sections, local axes and a handoff manifest.
