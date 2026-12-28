@@ -37,7 +37,7 @@ A fourth, full-window `WebContentsView` — the **home screen** (`app/renderer/h
 
 ### Shared problem types
 
-KKSS, CAD and Mesh pin the same [KKSS-Problemtypes](https://github.com/loumalouomega/KKSS-Problemtypes) revision. Run `git submodule update --init --recursive` and `npm run problemtypes:check` after switching branches. Change declarations, forms, case parsing, case generation and related tests in `problemtypes/`. Mesh stages the manifest into ignored legacy paths for its compiler, tests, documentation and VSIX. Treat those paths as generated. Run `node problemtypes/stage.mjs mesh` to test a local edit.
+KKSS pins [KKSS-Problemtypes](https://github.com/loumalouomega/KKSS-Problemtypes) once. CAD imports its sibling’s adapters directly and Mesh runs the sibling’s staging script. Run `git submodule update --init --recursive` and `npm run problemtypes:check` after switching branches. Change declarations, forms, case parsing, case generation and related tests in `problemtypes/`. Mesh stages the manifest into ignored legacy paths for its compiler, tests, documentation and VSIX. Treat those paths as generated. Run `node problemtypes/stage.mjs mesh` to test a local edit.
 
 The CAD webview sends `simulationLoad` and `simulationSave` to the active document host. Both hosts use the same local-file adapter, check the document and disk revision and return `simulationLoaded`. Drafts use stable Part IDs. Single MDPA element export resolves the current names and checks actual mesh membership before creating a new sibling case. Existing cases remain untouched. Geometry checks, execution and results stay in Mesh. The CAD draft travels with project archives and cloud sidecars.
 
@@ -97,7 +97,7 @@ Native menu enabled states are rebuilt after every screen switch, including file
 
 ## Submodule release maintenance
 
-For a Problemtypes release, update the nested gitlinks in both viewers first. Then pin their commits and the matching root `problemtypes` revision together. Check the three pins with `npm run problemtypes:check`.
+For a Problemtypes release, update the root `problemtypes` gitlink and run `npm run problemtypes:check`. Viewer gitlinks only need to change when their own code changes.
 
 CAD 4.10.0 and mesh 6.11.0 use meshio++ 23.0.0. The CAD Repair Mesh panel sends diagnosis and repair requests through `cadSurfaceRepair.ts` to the CAD compute worker. Only repair prompts for output and uses exclusive creation. The two MCP tools use the bundled kernel worker. Mesh adds retries and caching for the VTK-wasm build download. The staged eight meshio++ files, format routing, settings and viewer markup contracts are unchanged.
 
