@@ -224,6 +224,14 @@ The Problemtype sidebar section turns the loaded mesh into a runnable Kratos cas
 
 **Flowgraph** is a built-in that replaces the sidebar forms with an embedded node-editor: selecting it splits the viewport (toggle the split direction, or hide/restore the pane) to show the [`@kratos-flowgraph/flowgraph`](https://www.npmjs.com/package/@kratos-flowgraph/flowgraph) graph editor, seeded from the current case's ProjectParameters.json; Its Generate button writes ProjectParameters.json, material JSON files and, when selected, MainKratos.py beside the case. Validate reports errors, warnings and required applications in the Problemtype status. FlowGraph notices appear in the application. It's UI-only — there's no headless/MCP equivalent — and it's why KKSS is licensed [**AGPL-3.0-or-later**](https://github.com/loumalouomega/KKSS/blob/master/LICENSE): Flowgraph itself is AGPL-3.0-or-later, and the mesh engine bundling it moved to AGPL-3.0-or-later too.
 
+## Multi-point constraints
+
+In Mesh mode, choose **View → Multi-point constraints…** or open the editor from **Structural Mechanics → Conditions**. Select nodes first to use the first node as the slave and the others as equally weighted masters. You can also enter IDs directly. Set the slave variable, add one row per master degree of freedom and enter signed weights and an optional constant. A blank master variable inherits the slave variable.
+
+For example, set node 3's X displacement to half of node 1's Y displacement minus twice its X displacement plus 3. Check the equation preview, optionally select an existing SubModelPart and choose **Create constraint**. Inspect the links in the viewport or expand **Existing constraints** to find and delete a row by ID. Save the MDPA to persist the equations independently of the case JSON.
+
+Use degrees of freedom available in your solver. For mixed variables, run the generated Structural Mechanics case with its accompanying Python process. The [Kratos MDPA reader](https://github.com/KratosMultiphysics/Kratos/blob/master/kratos/sources/model_part_io.cpp#L2421) in 10.4.3 can assign the wrong master components when reading the MDPA alone.
+
 ## Timeline discovery
 
 Opening one file of a Kratos-style series (`<prefix>_<rank>_<step>.vtk`) discovers its siblings, builds the timeline, and merges rank/subpart files into the outline. The directory is watched, so a still-running simulation keeps extending the timeline as new steps land on disk.

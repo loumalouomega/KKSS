@@ -415,7 +415,7 @@ mass-preserving field transfer, \
 and the RADIUS of SPHERE/particle elements (mesh__mesh_info's spheres section tells you whether a particle \
 file carries one; its beams section does the same for CROSS_AREA-carrying line elements, and its \
 constraints section for multi-point constraints, which every op now maintains rather than drops, and its \
-isolatedNodes section for nodes no cell references). mesh__mesh_info and mesh__mesh_convert also take fields for meshio++ formats, reading only the named point/cell arrays; unavailable arrays are reported in diagnostics, while formats with dedicated readers refuse the option. Very large .mdpa previews deliver geometry first and stage field rows on demand. mesh__mesh_info also takes metadataOnly: true, which \
+isolatedNodes section for nodes no cell references). For mesh__mesh_transform createConstraint, use ordered masters and weights arrays with optional masterVariables (one per term, defaulting to the slave variable) and constant. mesh__mesh_info and mesh__mesh_convert also take fields for meshio++ formats, reading only the named point/cell arrays; unavailable arrays are reported in diagnostics, while formats with dedicated readers refuse the option. Very large .mdpa previews deliver geometry first and stage field rows on demand. mesh__mesh_info also takes metadataOnly: true, which \
 answers from the file header alone — available only for .xdmf/.xmf/.msh, .med, .cgns, .dat/.tec and the GiD \
 .post.* set, and refused elsewhere rather than served at full-parse cost, so use it when you need counts/blocks/fields/time \
 values for one of those and not the mesh itself; summary: true is the looser sibling — the same shape of \
