@@ -169,8 +169,8 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 - **Available now.** Build straight members from I, U and circular hollow sections, import FreeCAD CSV profiles and inspect open skeleton ends with `cad__frame_join_review`. Check candidate distances before editing. The search radius does not change connectivity.
 - **Mesh and solve.** [Export a connected beam frame](./guide/cad-mode.md#export-a-connected-beam-frame) with `cad__export_frame_mesh`. Each member has a named mesh part, local axis and section data. The Kratos T-joint test checks both reactions, midpoint deflection and axial shortening.
-- **Remaining.** Import IFC, highlight gaps, propose supports and validate the two-bay frame under gravity and floor load.
-- **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
+- **Remaining.** Import IFC, highlight gaps and propose supports.
+- **Verified.** The [two-bay steel frame](./guide/cad-mode.md#check-a-two-bay-steel-frame) balances its own weight and a floor load. Both midspan moments agree with the hand calculation within 1%.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
 - **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
 
