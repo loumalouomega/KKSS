@@ -172,7 +172,7 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 - **Remaining.** Import IFC, highlight gaps, propose supports and validate the two-bay frame under gravity and floor load.
 - **First test.** A two-bay steel frame under its own weight and a floor load: total reaction equals total load, and the mid-span moment matches a hand calculation.
 - **Failure case.** Curved or tapered members, unknown sections and beam ends that do not meet are listed and shown in the view, never dropped or joined silently. Walls, slabs and connection design are out of scope and named as such.
-- **Assistant parity.** Reuse the CAD import, frame and handoff tools; the join review needs one read-only tool that lists unconnected ends and the suggested distance.
+- **Assistant parity.** [Frame review](./guide/cad-mode.md#export-a-connected-beam-frame) lists open ends, nearby gaps and candidate support locations at a chosen elevation. The user selects restraints. The king-post starter exercises shared bottom-chord joints. Support proposals in the viewport remain open.
 
 ### Ideas from the SALOME review {#salome-proposals}
 

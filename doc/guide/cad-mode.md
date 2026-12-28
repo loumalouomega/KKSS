@@ -24,7 +24,11 @@ Choose **Find command…** in the top toolbar and type `Fillet`. Press Enter to 
 
 Use this workflow for straight members built with **Frame**. For a structural line model, ask the assistant to review the open ends and export a beam mesh. For example, “Check the frame ends within 1 mm, then export two elements per member to joint.mdpa.”
 
+To try a frame on a blank model, run **Macros → king-post-truss** or ask the assistant to use `cad__run_saved_script` with that name. Set `span` and `rise` in millimetres. The defaults are 8,000 and 3,000. The five square tubes form two triangular panels. Export keeps rigid beam connections. A pin-jointed analysis requires a separate choice of element or releases.
+
 1. Inspect the results of `cad__frame_join_review`. Split crossing lines where they need a joint. A suggested distance never moves an endpoint.
+   - Review `supportCandidates` at the lowest skeleton Z or pass `groundZMm` to choose another elevation. The review groups rising members at each lower joint. On the starter truss the central post meets the bottom chord at ground level, so three locations appear even if you intend to support only the outer two.
+   - Choose the actual support locations and restrained directions. The review assigns nothing. After export, match each member’s `opIndex` and `edgeId` in the manifest. Use the first entry of `member.nodeIds` for `start` or the last for `end`.
 2. Run `cad__export_frame_mesh` with the CAD `path`, a new `outputPath` ending in `.mdpa` and optional `divisions` per member. The default is one. The tool writes metres and uses the original skeleton. Members at a T share one node even when the manufactured pieces stop at another member’s face.
 3. Open the MDPA in Mesh with its `.mdpa.handoff.json` beside it. Review the structural material suggestions. Each `Member_<operation>_edge_<number>` identifies a SubModelPart and its section. The MDPA records the height direction as `LOCAL_AXIS_2`. Confirm the beam formulation, material values, axes, supports and loads before solving.
 
