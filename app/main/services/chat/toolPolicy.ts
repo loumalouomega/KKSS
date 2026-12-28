@@ -502,6 +502,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__set_layer: "write",
   cad__assign_layer: "write",
   cad__set_mesh_options: "write",
+  cad__export_frame_mesh: "write",
   cad__export_mesh: "write",
   cad__remesh_mesh: "write",
   cad__convert_scad: "write",

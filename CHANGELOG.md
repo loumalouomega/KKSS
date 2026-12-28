@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Export a connected Kratos beam mesh from CAD frame skeletons with per-member sections, local axes and a handoff manifest.
+
 - Select standard steel sections or import FreeCAD CSV profiles in CAD mode. Choose a through member at butt joints and ask the assistant to review open frame ends.
 
 ## [4.4.0] - 2026-12-27
