@@ -1,5 +1,5 @@
 /**
- * The settings registry against both submodules' `contributes.configuration`:
+ * The settings registry against both integrated viewers' `contributes.configuration`:
  * every contributed property must either be served by a registry entry (same
  * type, same enum, same default) or be listed in NOT_APPLICABLE with a reason.
  * A submodule bump that adds a setting fails here until KKSS decides what to
@@ -36,7 +36,7 @@ function contributed(pkg: string): Record<string, Contributed> {
   return Object.assign({}, ...blocks.map((b: { properties?: object }) => b?.properties ?? {}));
 }
 
-const properties = { ...contributed("cad"), ...contributed("mesh") };
+const properties = { ...contributed("cad"), ...contributed("mesh-host") };
 const registry = buildRegistry("linux");
 const mapped = registry.filter((e) => e.vscode);
 const idOf = (e: SettingEntry) => `${e.vscode!.section}.${e.vscode!.key}`;
