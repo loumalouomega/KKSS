@@ -468,8 +468,8 @@ resubmitted automatically.
   The mesh submodule reads and writes extended formats
   (Gmsh, Abaqus, Nastran, UNV, Medit, Netgen, SU2, XDMF, tetgen, EnSight Gold,
   Triangle, Exodus II, CGNS, MOAB, Salome MED, …) through the ESM-only
-  `@meshioplusplus/wasm` package (**23.0.0**, locked by both submodules and staged
-  from mesh. Verify the pairing with
+  `@meshioplusplus/wasm` package (**23.0.0**, locked by CAD and the assembled Mesh host and staged
+  from `mesh-host`). Verify the pairing with
   `test/cadMcpRuntime.test.ts` + `test/meshMcpRuntime.test.ts`, re-run both
   after either bump;
   since 10.20 the package has the field-only `.dex`/`.ip`/`.mff` formats —
@@ -2052,7 +2052,10 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS 4.3.0 uses the CAD 4.10 and Mesh 6.12 integration changes. Send
+KKSS 4.5.0 pins CAD 4.10.0 (`44ecea2c`), Mesh 6.12.0 (`29dcdafb`) and
+Problemtypes (`213237a9`). Stage Problemtypes over Mesh before installing
+the host dependencies. The MCP policy still covers 572 tools (152 CAD,
+84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
 Mesh rotates cameras, so linked poses must transform both position and up.
 Exercise both bundled servers with `node tools/tutorials/cadHandoff.mjs`.

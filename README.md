@@ -82,6 +82,8 @@ Probe a line through the model or track values over time. Save plot recipes, exp
 
 ## Build and deploy
 
+KKSS 4.5.0 bundles CAD 4.10.0, Mesh 6.12.0 and the shared Problemtypes checkout. CAD loop nesting and Mesh section analysis use the bundled KKSS-Common geometry kernel offline.
+
 The workflow fallbacks share polygon clipping and use [kkss-common](https://www.npmjs.com/package/kkss-common) 1.0.3 (MIT) for large batches. The build stages the Node entry point, Wasm and license in `out/kkss-common/`. Run `node tools/check-wasm.mjs` after building to verify the staged binaries.
 
 <details>
