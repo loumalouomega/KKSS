@@ -192,7 +192,11 @@ const importMetaShim = {
   banner: {
     js: `const import_meta_url = require("url").pathToFileURL(__filename).href;`,
   },
-  define: { "import.meta.url": "import_meta_url" },
+  define: {
+    "import.meta.url": "import_meta_url",
+    __KKSS_BUNDLED__: "true",
+    __KKSS_COMMON_WASM__: JSON.stringify(fs.readFileSync(path.join(__dirname, "node_modules/kkss-common/common.wasm"), "base64")),
+  },
 };
 
 // Force the CJS build of mmg-wasm, same as mesh/esbuild.js: the ESM entry's
@@ -290,6 +294,7 @@ const analysisWorkerConfig = {
   format: "cjs",
   target: "node20",
   outfile: "out/workflowAnalysis.worker.js",
+  define: { __KKSS_BUNDLED__: "true" },
   sourcemap: true,
   logLevel: "info",
 };
@@ -600,6 +605,8 @@ async function copyArtifacts() {
   // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
   fs.cpSync(path.join(__dirname, "mesh-host/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
   fs.copyFileSync(path.join(__dirname, "app/main/services/workflows/kkss_core.wasm"), out("kkss_core.wasm"));
+  // Keep the published Node entry, Wasm, metadata and MIT notice together.
+  fs.cpSync(path.join(__dirname, "node_modules/kkss-common"), out("kkss-common"), { recursive: true });
   fs.copyFileSync(path.join(__dirname, "crates/kkss-core/THIRD_PARTY_NOTICES.txt"), out("kkss-core-notices.txt"));
   // mesh's Pyodide runtime + problemtype authoring API (pyRuntime.ts): another
   // verbatim tree beside out/main.js and out/mcpServer.js (both bundles share

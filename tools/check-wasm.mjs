@@ -16,6 +16,7 @@ export function checkWasm(out) {
       assert(actual.equals(expected), `WASM core at ${file} differs from ${source}`);
     }
   }
+  check('node_modules/kkss-common/common.wasm', 'kkss-common/common.wasm');
   check('app/main/services/workflows/kkss_core.wasm', 'kkss_core.wasm');
   check('cad/src/wasm/cad-core/cad_core_bg.wasm',
     'cad-core/cad_core_bg.wasm', 'cad-runtime/dist/cad-core/cad_core_bg.wasm',
@@ -23,7 +24,7 @@ export function checkWasm(out) {
   check('mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm', 'mdpa-core/mdpa_core_bg.wasm');
   check('mesh/src/parser/wasm/mdpa-core-web/mdpa_core_bg.wasm',
     'media/mdpa-core/mdpa_core_bg.wasm', 'renderer/mesh/mdpa-core/mdpa_core_bg.wasm');
-  console.log(`Verified KKSS, CAD and MDPA cores in ${out}`);
+  console.log(`Verified KKSS, Common, CAD and MDPA cores in ${out}`);
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) checkWasm(process.argv[2] ?? join(root, 'out'));

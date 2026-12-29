@@ -15,6 +15,7 @@
  */
 import type { AppTool } from "../chat/appTools";
 import { fieldDifferencesKernel } from "./kkssCore";
+import { polygonIntersectionArea, prepareClips } from "./polygonClipping";
 
 type Vec2 = [number, number];
 export interface FieldElementInput {
@@ -174,46 +175,6 @@ function triangleSignedDoubleArea(a: Vec2, b: Vec2, c: Vec2): number {
 }
 function triangleArea(a: Vec2, b: Vec2, c: Vec2): number {
   return Math.abs(triangleSignedDoubleArea(a, b, c)) / 2;
-}
-function polygonSignedArea2(polygon: Vec2[]): number {
-  let area2 = 0;
-  for (let i = 0; i < polygon.length; i++) {
-    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
-    area2 += a[0] * b[1] - a[1] * b[0];
-  }
-  return area2;
-}
-function clipPolygonEdge(polygon: Vec2[], a: Vec2, b: Vec2): Vec2[] {
-  if (polygon.length === 0) return [];
-  const output: Vec2[] = [];
-  const eps = 1e-14;
-  for (let i = 0; i < polygon.length; i++) {
-    const p = polygon[i], q = polygon[(i + 1) % polygon.length];
-    const dp = cross2(sub2(b, a), sub2(p, a));
-    const dq = cross2(sub2(b, a), sub2(q, a));
-    const insideP = dp >= -eps, insideQ = dq >= -eps;
-    if (insideP) output.push(p);
-    if (insideP !== insideQ) {
-      const denominator = dp - dq;
-      if (Math.abs(denominator) > 1e-30) {
-        const t = dp / denominator;
-        output.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-      }
-    }
-  }
-  return output;
-}
-function polygonIntersectionArea(subject: Vec2[], clipInput: Vec2[]): number {
-  let output = subject;
-  const clip = polygonSignedArea2(clipInput) < 0 ? [...clipInput].reverse() : clipInput;
-  for (let i = 0; i < clip.length && output.length > 0; i++) {
-    output = clipPolygonEdge(output, clip[i], clip[(i + 1) % clip.length]);
-  }
-  if (output.length < 3) return 0;
-  return Math.abs(polygonSignedArea2(output)) / 2;
-}
-function triangleIntersectionArea(a: [Vec2, Vec2, Vec2], b: [Vec2, Vec2, Vec2]): number {
-  return polygonIntersectionArea(a, b);
 }
 function boundingBoxesOverlap(a: [Vec2, Vec2, Vec2], b: [Vec2, Vec2, Vec2], tolerance: number): boolean {
   const axMin = Math.min(a[0][0], a[1][0], a[2][0]), axMax = Math.max(a[0][0], a[1][0], a[2][0]);
@@ -456,11 +417,13 @@ function directionCoreTs(
 function fieldDifferenceCoreTs(
   runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number,
 ): FieldDifferenceCore {
+  const clips = prepareClips(runB.elements.map(e => e.vertices));
   let overlapArea = 0;
   for (const elementA of runA.elements) {
-    for (const elementB of runB.elements) {
+    for (let i = 0; i < runB.elements.length; i++) {
+      const elementB = runB.elements[i];
       if (!boundingBoxesOverlap(elementA.vertices, elementB.vertices, bboxTolerance)) continue;
-      const area = triangleIntersectionArea(elementA.vertices, elementB.vertices);
+      const area = polygonIntersectionArea(elementA.vertices, clips[i]);
       if (area <= 0) continue;
       overlapArea += area;
     }

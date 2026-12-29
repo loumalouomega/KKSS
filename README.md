@@ -82,6 +82,8 @@ Probe a line through the model or track values over time. Save plot recipes, exp
 
 ## Build and deploy
 
+The workflow fallbacks share polygon clipping and use [kkss-common](https://www.npmjs.com/package/kkss-common) 1.0.3 (MIT) for large batches. The build stages the Node entry point, Wasm and license in `out/kkss-common/`. Run `node tools/check-wasm.mjs` after building to verify the staged binaries.
+
 <details>
 <summary><b>Build from source</b> — desktop app, tests and packaging</summary>
 
