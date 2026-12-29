@@ -3,8 +3,8 @@
 // difference and the run-time estimate.
 import { describe, expect, it } from 'vitest';
 import { liveProject, type Planned } from './helpers/liveProject';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { convectionDiffusion } from '../mesh/src/problemtype/builtins/convectionDiffusion';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { convectionDiffusion } from '../mesh-host/src/problemtype/builtins/convectionDiffusion';
 import { compareTurned, turnSettings } from '../app/main/services/workflows/turnedCopy';
 import { estimateRunTime } from '../app/main/services/workflows/runTime';
 import { machineKey } from '../app/main/services/workflows/machineKey';

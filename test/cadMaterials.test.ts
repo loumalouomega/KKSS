@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { cadMaterialRows, resolveCadPreset, projectMaterials } from "../app/main/services/cadMaterials";
-import type { MaterialPreset } from "../mesh/src/problemtype/materialCatalog";
+import type { MaterialPreset } from "../mesh-host/src/problemtype/materialCatalog";
 
 it("keeps the picker and CAD assistant in the same project and density units", () => {
   const preset = (id: string, value?: number, unit?: string) =>

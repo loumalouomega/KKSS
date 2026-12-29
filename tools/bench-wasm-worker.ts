@@ -16,7 +16,7 @@ import { runManufacturedSolution, runManufacturedSolutionTs } from '../app/main/
 import { DivergenceMonitor } from '../app/main/services/workflows/divergenceMonitor';
 import { divergenceFired } from '../app/main/services/workflows/runGuards';
 import { convergencePlots, selectEnvelope } from '../app/shared/convergencePlots';
-import { isMdpaWasmAvailable } from '../mesh/src/parser/mdpaWasm';
+import { isMdpaWasmAvailable } from '../mesh-host/src/parser/mdpaWasm';
 
 const [, , file, task, backend] = process.argv;
 const adapter = 'kkss.structural-convergence';

@@ -8,7 +8,7 @@
  * browser-bundleable. The plan itself is pure over the folder's basenames.
  */
 import { sidecarNamesFor } from "./cloud/cachePathCore";
-import { meshExtname } from "../../../mesh/src/parser/meshFormats";
+import { meshExtname } from "../../../mesh-host/src/parser/meshFormats";
 
 /** A new basename for rename: one segment, bounded, and the same extension
  *  as the current name (a renamed document stays the same kind of file —

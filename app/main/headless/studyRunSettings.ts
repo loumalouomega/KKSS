@@ -7,7 +7,7 @@
  * headless run cannot silently run against another solver.
  */
 import * as fs from "node:fs";
-import { computeKratosEnv, defaultPythonPath, resolveKratosInstall } from "../../../mesh/src/problemtype/kratosEnv";
+import { computeKratosEnv, defaultPythonPath, resolveKratosInstall } from "../../../mesh-host/src/problemtype/kratosEnv";
 import { effective, entryById } from "../services/settings/registry";
 import { externalProcessEnv } from "../services/childEnv";
 import { isValidHost } from "../services/cloud/providerCore/sshCore";

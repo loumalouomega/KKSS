@@ -5,15 +5,15 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import type { Json, Study, Task } from '../app/main/services/workflows/contracts';
 import { WorkflowService } from '../app/main/services/workflows/service';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { structural } from '../mesh/src/problemtype/builtins/structural';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { structural } from '../mesh-host/src/problemtype/builtins/structural';
 import { planRevision } from '../app/main/services/workflows/queue';
 
 const repository = path.resolve(__dirname, '..');
 const cache = path.join(repository, 'node_modules', '.cache', 'kkss-tier4');
 const python = process.env.KKSS_TIER4_PYTHON ?? path.join(cache, 'runtime', 'bin', 'python');
 const cadServer = path.join(repository, 'out', 'cad-runtime', 'dist', 'mcp-server.js');
-const meshServer = path.join(repository, 'mesh', 'dist', 'mcpServer.js');
+const meshServer = path.join(repository, 'mesh-host', 'dist', 'mcpServer.js');
 const enabled = process.env.KKSS_RUN_TIER4_ACCEPTANCE === '1';
 const activeServices: WorkflowService[] = [];
 afterAll(() => {

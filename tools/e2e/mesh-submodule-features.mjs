@@ -74,8 +74,18 @@ await scenario('mesh-submodule-features', async c => {
   await mesh.locator('#sel-smp-name').fill('Selected');
   await selection.getByRole('button', { name: 'New SubModelPart', exact: true }).click();
   await until(async () => await mesh.locator('#sidebar option[value="Selected"]').count() > 0, 'selection creates a SubModelPart');
+  // The MDPA watcher reparses the saved file asynchronously. Its loading
+  // overlay hides the editor, so finish that reload before testing undo focus.
+  await mesh.evaluate(() => {
+    window.addEventListener('message', function onModel({ data }) {
+      if (data?.type !== 'model') return;
+      window.removeEventListener('message', onModel);
+      window.savedMeshReloaded = true;
+    });
+  });
   await menu(app, 'Save');
   await until(() => fs.readFileSync(file, 'utf8').includes('Begin SubModelPart Selected'), 'SubModelPart persisted');
+  await until(() => mesh.evaluate(() => window.savedMeshReloaded), 'saved mesh reloaded by watcher');
   await mesh.locator('#sel-seed-name').fill('Draft selection');
   const beforeDelete = await mesh.locator('#sb-count-model').textContent();
   await selection.getByRole('button', { name: 'Delete entities', exact: true }).click();

@@ -1,7 +1,7 @@
 /**
  * Settings ▸ Kratos → the environment delta for the assistant's Kratos MCP
  * server. Reuses mesh's own vscode-free resolver and env builder
- * (mesh/src/problemtype/kratosEnv.ts), so a Kratos install configured once
+ * (mesh-host/src/problemtype/kratosEnv.ts), so a Kratos install configured once
  * reaches both the problemtype Run button (via the shim's getConfiguration)
  * and the chat's Kratos tools the same way.
  *
@@ -10,7 +10,7 @@
  * change what `kratos-mcp-server@<pinned>` resolves against.
  */
 import * as fs from "node:fs";
-import { computeKratosEnv, resolveKratosInstall } from "../../../../mesh/src/problemtype/kratosEnv";
+import { computeKratosEnv, resolveKratosInstall } from "../../../../mesh-host/src/problemtype/kratosEnv";
 import { stateStore } from "../stateStore";
 import { isValidHost } from "../cloud/providerCore/sshCore";
 import { effective, entryById } from "./registry";

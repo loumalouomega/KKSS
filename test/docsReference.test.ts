@@ -7,7 +7,7 @@ import { SCOPED_TOOL_PATH_ARGS } from "../app/main/services/chat/toolPaths";
 import { replaceIsland, settingsReference, toolReference, migrationReference, problemtypeChooserReference, shortcutReference, CHOOSER_ROWS, GID_ROWS, PARAVIEW_ROWS, SALOME_ROWS, REFERENCE_ISLANDS } from "../app/main/services/docsReference";
 import { SHORTCUT_COMMANDS } from "../app/main/services/keybindingsCore";
 import { headingSlug } from "../app/main/services/helpMap";
-import { BUILTIN_PROBLEMTYPES } from "../mesh/src/problemtype/builtins/index";
+import { BUILTIN_PROBLEMTYPES } from "../mesh-host/src/problemtype/builtins/index";
 
 const page = path.resolve(__dirname, "../doc/guide/configuration.md");
 const bodies = {

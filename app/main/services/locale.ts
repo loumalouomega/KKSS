@@ -2,7 +2,7 @@ import { ipcMain } from 'electron';
 import { resetRegistry } from './settings/registry';
 import { stateStore } from './stateStore';
 import { currentLocale, setLocale } from '../../shared/i18n';
-import { setRuntimeLocale } from '../../../mesh/src/parser/i18n/runtime';
+import { setRuntimeLocale } from '../../../mesh-host/src/parser/i18n/runtime';
 /** Frozen until restart, so existing screens and newly opened dialogs agree. */
 export function configureLocale(): void {
   setLocale(stateStore.get('uiLanguage'));

@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { structural } from '../mesh/src/problemtype/builtins/structural';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { structural } from '../mesh-host/src/problemtype/builtins/structural';
 import { planRevision } from '../app/main/services/workflows/queue';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 

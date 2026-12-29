@@ -1,10 +1,10 @@
 /** Elements of a VTK or STL mesh, so the shape check can read meshes that are not MDPA. */
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
-import { parseStl } from '../../../../mesh/src/parser/stlParser';
-import { parseVtk, parseVtkLegacyBinary } from '../../../../mesh/src/parser/vtkLegacyParser';
-import { parseVtkXml } from '../../../../mesh/src/parser/vtkXmlParser';
-import type { MdpaModel } from '../../../../mesh/src/parser/types';
+import { parseStl } from '../../../../mesh-host/src/parser/stlParser';
+import { parseVtk, parseVtkLegacyBinary } from '../../../../mesh-host/src/parser/vtkLegacyParser';
+import { parseVtkXml } from '../../../../mesh-host/src/parser/vtkXmlParser';
+import type { MdpaModel } from '../../../../mesh-host/src/parser/types';
 import type { MdpaGeometry } from './preflight';
 
 export const SHAPE_EXTENSIONS = ['.vtk', '.vtu', '.stl'];

@@ -5,10 +5,10 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { parseMdpa } from '../mesh/src/parser/mdpaParser';
-import type { MmgWorkResponse } from '../mesh/src/mmgWorkerClient';
-import type { StreamlineWorkResponse } from '../mesh/src/streamlineWorker';
-import type { DerivedWorkResponse } from '../mesh/src/derivedWorker';
+import { parseMdpa } from '../mesh-host/src/parser/mdpaParser';
+import type { MmgWorkResponse } from '../mesh-host/src/mmgWorkerClient';
+import type { StreamlineWorkResponse } from '../mesh-host/src/streamlineWorker';
+import type { DerivedWorkResponse } from '../mesh-host/src/derivedWorker';
 import { TOOL_ACCESS } from '../app/main/services/chat/toolPolicy';
 
 const root = path.resolve(__dirname, '..');

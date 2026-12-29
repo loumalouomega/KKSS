@@ -11,9 +11,9 @@ import * as path from 'node:path';
 import { mdpaCounts } from '../app/main/services/workflows/review';
 import { mdpaCountsStreaming, mdpaRegionsStreaming, readMdpaRegions } from '../app/main/services/workflows/meshCounts';
 import { listMdpaRegions } from '../app/main/services/workflows/regionReferences';
-import * as core from '../mesh/src/parser/mdpaWasm';
+import * as core from '../mesh-host/src/parser/mdpaWasm';
 
-const FIXTURES = path.resolve(__dirname, '../mesh/src/test/fixtures');
+const FIXTURES = path.resolve(__dirname, '../mesh-host/src/test/fixtures');
 function mdpaFiles(dir: string): string[] {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
     const p = path.join(dir, e.name);

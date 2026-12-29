@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { basename, dirname, resolve, join, extname } from "node:path";
-import { computeKratosEnv } from "../../../../mesh/src/problemtype/kratosEnv";
+import { computeKratosEnv } from "../../../../mesh-host/src/problemtype/kratosEnv";
 import { externalProcessEnv } from "../childEnv";
 import { tasks, type Profile, type Task } from "../../../shared/studio";
 import { terminate } from "./protocol";

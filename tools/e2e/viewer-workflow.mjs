@@ -1,5 +1,5 @@
 // Exercise the embedded ribbons with the same theme classes and sizes as
-// mesh/scripts/screenshots/check-ui-workflow.mjs. Avoid committing edits or exports.
+// mesh-host/scripts/screenshots/check-ui-workflow.mjs. Avoid committing edits or exports.
 import { scenario, assert, waitForMarkers } from './context.mjs';
 
 for (const mode of (process.argv.length > 2 ? process.argv.slice(2) : ['cad', 'mesh'])) await scenario(mode + '-workflow', async c => {

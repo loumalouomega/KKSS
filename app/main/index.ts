@@ -29,9 +29,9 @@ import { CadHost } from "./cadHost";
 import { disposeCadWorker } from "./cadComputeClient";
 import { MeshHost, createMeshExtensionContext } from "./mesh/meshHost";
 import { rendererAssetsPresent } from "./mesh/rendererPage";
-import { FlowgraphController } from "../../mesh/src/flowgraphController";
-import { RunManager } from "../../mesh/src/runManager";
-import { RecentMeshStore } from "../../mesh/src/recentMeshes";
+import { FlowgraphController } from "../../mesh-host/src/flowgraphController";
+import { RunManager } from "../../mesh-host/src/runManager";
+import { RecentMeshStore } from "../../mesh-host/src/recentMeshes";
 import { installMenu } from "./menu";
 import type { EditMenuHistoryState } from "./services/editMenu";
 import { editMenuStateOf, editSurface, historyFingerprintOf, type ScreenState } from "./services/editSurface";
@@ -46,8 +46,8 @@ import { showPalette } from "./services/palette";
 import { LaunchQueue, launchFiles, localLaunchFile, unsupportedLaunchFile, unsupportedLaunchFiles } from "./launch";
 import { showOpenDialog, showSaveDialog, hasActiveDialog } from "./services/dialogs";
 import { projectMaterials } from "./services/cadMaterials";
-import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh/src/problemtype/materialLibrary";
-import { parsePresetFile } from "../../mesh/src/problemtype/materialCatalog";
+import { importPresetFile, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../mesh-host/src/problemtype/materialLibrary";
+import { parsePresetFile } from "../../mesh-host/src/problemtype/materialCatalog";
 import { SessionJournal } from "./services/sessionJournal";
 import { openExample, extractExample, freshExampleRoot } from "./services/examples";
 import { browseTutorials, checkCantilever, tutorialTools } from "./services/liveTutorials";
@@ -122,7 +122,7 @@ import { kratosEnvDelta, kratosRemoteHost, schedulerConfig } from "./services/se
 import { spawnSsh } from "./services/cloud/providers/ssh";
 import { closeSshControlPaths, sshControlPath, sshControlStatus } from "./services/sshControl";
 import { meshRunsOf, queueRunsOf } from "./services/jobsMergeCore";
-import { defaultPythonPath } from "../../mesh/src/problemtype/kratosEnv";
+import { defaultPythonPath } from "../../mesh-host/src/problemtype/kratosEnv";
 import { buildIssueDraft, issueUrl } from "../../cad/src/issueDraft";
 import { getSecret, setSecret } from "./services/chat/secrets";
 import { MetaMcpServer, META_SERVER_KEYS, DEFAULT_META_SERVER_PORT } from "./services/metaServer/metaServer";
@@ -147,12 +147,12 @@ import {
 } from "./services/session";
 import { captureSession, modeSnapshotOf, resolveWindowBounds } from "./services/sessionCore";
 import { HOME_RECENT_LIMIT } from "./services/recentFilesCore";
-import { recentDescription, recentLabel } from "../../mesh/src/recentMeshesCore";
+import { recentDescription, recentLabel } from "../../mesh-host/src/recentMeshesCore";
 import { __configureVscodeShim } from "./vscodeShim";
-import { openMesh } from "../../mesh/src/meshExport";
-import { previewMaterialTables } from "../../mesh/src/materialsPreview";
-import { readMeshTimeSteps } from "../../mesh/src/parser/meshFileParser";
-import { meshExtname } from "../../mesh/src/parser/meshFormats";
+import { openMesh } from "../../mesh-host/src/meshExport";
+import { previewMaterialTables } from "../../mesh-host/src/materialsPreview";
+import { readMeshTimeSteps } from "../../mesh-host/src/parser/meshFileParser";
+import { meshExtname } from "../../mesh-host/src/parser/meshFormats";
 import { syncFilePair } from "./services/layerSync";
 import type { HomeToHost, HomeToWebview, Mode, RecoveryInfo, Screen, ShellTabInfo, ShellToHost, TabsToHost, TabsToWebview } from "./ipc";
 import { RecoveryService } from "./services/recovery";
@@ -3033,7 +3033,7 @@ app.whenReady().then(() => {
           const tabId = ensureActiveTab("cad");
           void cadHosts.get(tabId)?.openFileDialog();
         } else {
-          void openMesh(); // mesh/src/meshExport openMesh → dialog → openWith hook
+          void openMesh(); // mesh-host/src/meshExport openMesh → dialog → openWith hook
         }
       },
       setUiZoom: (factor) => setUiZoom(factor),

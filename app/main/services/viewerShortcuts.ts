@@ -7,7 +7,7 @@
  * shortcuts renderer's generic grouping needs no change.
  */
 import { buildKeymapTable, opSearchItems } from "../../../cad/src/webview/commandSearch";
-import { meshShortcutCatalog } from "../../../mesh/src/parser/shortcutCatalog";
+import { meshShortcutCatalog } from "../../../mesh-host/src/parser/shortcutCatalog";
 import type { ShortcutsInit } from "../ipc";
 
 const FIXED_LABELS: Record<string, string> = {

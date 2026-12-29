@@ -216,12 +216,12 @@ await scenario('limit-history', async c => {
 
 for (const vector of [false, true]) await scenario(vector ? 'limit-vector' : 'limit-frame', async c => {
   c.seed({ projectRoot: c.dir });
-  const result = c.copy('mesh/src/test/fixtures/transient/two-step.vtkhdf');
+  const result = c.copy('mesh-host/src/test/fixtures/transient/two-step.vtkhdf');
   if (vector) {
     // Two fields at the same times. The chosen Y component differs from magnitude.
     const { createRequire } = await import('node:module');
     const { pathToFileURL } = await import('node:url');
-    const requireMesh = createRequire(new URL('../../mesh/package.json', import.meta.url));
+    const requireMesh = createRequire(new URL('../../mesh-host/package.json', import.meta.url));
     const { loadMeshioPlusPlus } = await import(pathToFileURL(requireMesh.resolve('@meshioplusplus/wasm')).href);
     const m = await loadMeshioPlusPlus({}, { variant: 'seq' });
     for (const i of [0, 1]) m.writeMesh('/s' + i + '.vtu', {

@@ -1,6 +1,6 @@
 // Opt-in. Generates ~135 MB of inputs in the disposable scenario directory.
 import { join } from 'node:path';
-import { plotFixtures } from '../../mesh/scripts/plotFixtures.mjs';
+import { plotFixtures } from '../../mesh-host/scripts/plotFixtures.mjs';
 import { scenario, assert, selectFile, until } from './context.mjs';
 
 await scenario('plot-budget', async c => {

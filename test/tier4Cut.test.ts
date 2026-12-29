@@ -6,9 +6,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
 import { studiesFromCut } from '../app/main/services/workflows/optimisedCut';
-import { parseMdpa } from '../mesh/src/parser/mdpaParser';
-import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
-import { writeMeshFile } from '../mesh/src/parser/writers/meshWriter';
+import { parseMdpa } from '../mesh-host/src/parser/mdpaParser';
+import { parseVtk } from '../mesh-host/src/parser/vtkLegacyParser';
+import { writeMeshFile } from '../mesh-host/src/parser/writers/meshWriter';
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 optimised shape check', () => {
   it('solves the solid part and the cut shape, and refuses a cut through the support', async () => {

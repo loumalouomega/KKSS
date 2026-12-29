@@ -17,41 +17,41 @@ const pkg = JSON.parse(fs.readFileSync(path.join(__dirname, "package.json"), "ut
 const required = [
   ["cad/media/viewer.js", "npm run build --prefix cad"],
   ["cad/media/viewer.css", "npm run build --prefix cad"],
-  ["mesh/media/webview.js", "npm run package --prefix mesh"],
-  ["mesh/media/style.css", "npm run package --prefix mesh"],
+  ["mesh-host/media/webview.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/media/style.css", "npm run package --prefix mesh-host"],
   // Shared token/base layer style.css builds on (mesh 3.0.0's design system).
   // Must be linked before style.css — see tools/webviewMarkup.ts.
-  ["mesh/media/design-system.css", "npm run package --prefix mesh"],
-  ["mesh/dist/mmgWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/streamlineWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/plotWorker.js", "npm run package --prefix mesh"],
+  ["mesh-host/media/design-system.css", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/mmgWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/streamlineWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/plotWorker.js", "npm run package --prefix mesh-host"],
   // mesh 5.4.0/5.5.0's cancellable worker fleet (each loads dist/meshio/ like
   // plotWorker): analysisWorker (probe/watertight/integrals/LOD/quality/
   // Hausdorff/periodic/feature/flow), seriesScanWorker (Plot-over-time +
   // Flow-balance All-steps), oracleOpWorker (smooth/reorder/gradient/repair…),
   // meshioWriteWorker (meshio++ saves/exports). Same __dirname-beside-main.js
   // contract as the MMG/streamline workers.
-  ["mesh/dist/analysisWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/seriesScanWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/oracleOpWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/meshioWriteWorker.js", "npm run package --prefix mesh"],
+  ["mesh-host/dist/analysisWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/seriesScanWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/oracleOpWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/meshioWriteWorker.js", "npm run package --prefix mesh-host"],
   // mesh 5.10.0's meshio++ READ worker (meshioReadWorkerClient resolves it
   // beside main.js). configureMeshioReadRunner is what moves every extended
   // format's read — opening, timeline frames, metadata probes — off the main
   // process and into this worker, which is what makes mesh's new
   // parse-stage cancellation observable. Without it in out/, the reads are
   // still correct but synchronous on the UI thread.
-  ["mesh/dist/meshioReadWorker.js", "npm run package --prefix mesh"],
+  ["mesh-host/dist/meshioReadWorker.js", "npm run package --prefix mesh-host"],
   // mesh 5.18.0's derived-mesh / partition worker (slice, isosurface, grid,
   // decimate; curve and KaHIP partitions). derivedWorkerClient resolves it
   // beside main.js; the same copy serves out/mcpServer.js, whose own bootstrap
   // configures a stdio-capturing runner when it finds the file.
-  ["mesh/dist/derivedWorker.js", "npm run package --prefix mesh"],
-  ["mesh/media/plots.js", "npm run package --prefix mesh"],
-  ["mesh/media/plots.css", "npm run package --prefix mesh"],
-  ["mesh/media/plotly/plotly.min.js", "npm run package --prefix mesh"],
-  ["mesh/media/plotly/LICENSE", "npm run package --prefix mesh"],
-  ["mesh/dist/mmg-core.wasm", "npm run package --prefix mesh"],
+  ["mesh-host/dist/derivedWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/media/plots.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/media/plots.css", "npm run package --prefix mesh-host"],
+  ["mesh-host/media/plotly/plotly.min.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/media/plotly/LICENSE", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/mmg-core.wasm", "npm run package --prefix mesh-host"],
   ["cad/dist/opencascade.wasm.wasm", "npm run build --prefix cad"],
   ["cad/dist/gmsh-core.wasm", "npm run build --prefix cad"],
   // cad 3.14.0's Draco decoders for compressed glTF (copyDracoDecoders):
@@ -123,30 +123,30 @@ const required = [
   ["cad/dist/ftetwild/index.js", "npm run build --prefix cad"],
   // Stdio MCP servers spawned by the chat sidebar (app/main/services/chat/).
   ["cad/dist/mcp-server.js", "npm run build --prefix cad"],
-  ["mesh/dist/mcpServer.js", "npm run package --prefix mesh"],
+  ["mesh-host/dist/mcpServer.js", "npm run package --prefix mesh-host"],
   // Flowgraph static server + its served assets (flowgraphController.ts).
-  ["mesh/dist/flowgraphServer.js", "npm run package --prefix mesh"],
-  ["mesh/dist/flowgraph", "npm run package --prefix mesh"],
+  ["mesh-host/dist/flowgraphServer.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/flowgraph", "npm run package --prefix mesh-host"],
   // meshio++ WASM tree backing the extended mesh formats (meshio.ts).
-  ["mesh/dist/meshio/src/index.mjs", "npm run package --prefix mesh"],
+  ["mesh-host/dist/meshio/src/index.mjs", "npm run package --prefix mesh-host"],
   // mesh 5.42.0's Rust/WASM core (parse/write/summary/metrics/skin). Its
-  // loader (mesh/src/parser/mdpaWasm.ts) resolves `__dirname/mdpa-core/`, i.e.
+  // loader (mesh-host/src/parser/mdpaWasm.ts) resolves `__dirname/mdpa-core/`, i.e.
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
   ["app/main/services/workflows/kkss_core.wasm", "npm run build:kkss-wasm"],
-  ["mesh/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh"],
-  ["mesh/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
+  ["mesh-host/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh-host"],
   // mesh's Python problemtype runtime (pyRuntime.ts resolves
   // `<__dirname>/pyodide/pyodide.js`, ~13 MB, plus the authoring API module
   // at `<__dirname>/problemtypes/kratos_problemtype.py`). __dirname is out/
   // for both main.js and mcpServer.js, so one staged pair serves the
   // interactive problemtype discovery and the MCP catalog scan. Absent,
   // every .py problemtype fails to load while .js ones still work.
-  ["mesh/dist/pyodide/pyodide.js", "npm run package --prefix mesh"],
-  ["mesh/dist/problemtypes/kratos_problemtype.py", "npm run package --prefix mesh"],
+  ["mesh-host/dist/pyodide/pyodide.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/problemtypes/kratos_problemtype.py", "npm run package --prefix mesh-host"],
   // mesh 5.45.0 also runs that core in the webview: the --target web .wasm is
   // fetched from `data-mdpa-core-base` (rendererPage.ts). The glue is bundled
   // into webview.js, so only the binary is staged.
-  ["mesh/media/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh"],
+  ["mesh-host/media/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh-host"],
   // cad 1.3.0 moved OCCT/Gmsh/meshio++/fTetWild into a forked child process;
   // dist/mcp-server.js reaches them only through it (kernelClient.ts forks
   // `<extensionPath>/dist/kernel-worker.js`, and extensionPath for the chat
@@ -158,8 +158,8 @@ const required = [
   ["cad/dist/compute-worker.js", "npm run build --prefix cad"],
   // mesh 6.9.x thread pools (streamlinePool.ts / seriesStepPool.ts): one extra
   // worker per additional thread, beside out/main.js and out/mcpServer.js.
-  ["mesh/dist/streamlineSeedWorker.js", "npm run package --prefix mesh"],
-  ["mesh/dist/seriesStepWorker.js", "npm run package --prefix mesh"],
+  ["mesh-host/dist/streamlineSeedWorker.js", "npm run package --prefix mesh-host"],
+  ["mesh-host/dist/seriesStepWorker.js", "npm run package --prefix mesh-host"],
 ];
 for (const [rel, fix] of required) {
   if (!fs.existsSync(path.join(__dirname, rel))) {
@@ -200,7 +200,7 @@ const importMetaShim = {
 const mmgAlias = {
   "@loumalouomega/mmg-wasm": path.join(
     __dirname,
-    "mesh/node_modules/@loumalouomega/mmg-wasm/dist/mmg.cjs"
+    "mesh-host/node_modules/@loumalouomega/mmg-wasm/dist/mmg.cjs"
   ),
 };
 
@@ -404,16 +404,16 @@ async function copyArtifacts() {
     // extension root (`out/cad-runtime/media`) in a headless browser.
     ["cad/media/viewer.js", out("cad-runtime/media/viewer.js")],
     ["cad/media/viewer.css", out("cad-runtime/media/viewer.css")],
-    ["mesh/media/webview.js", out("renderer/mesh/webview.js")],
-    ["mesh/media/plots.js", out("renderer/mesh/plots.js")],
-    ["mesh/media/plots.css", out("renderer/mesh/plots.css")],
-    ["mesh/media/plotly/plotly.min.js", out("renderer/mesh/plotly/plotly.min.js")],
-    ["mesh/media/plotly/LICENSE", out("renderer/mesh/plotly/LICENSE")],
-    ["mesh/dist/plotWorker.js", out("plotWorker.js")],
+    ["mesh-host/media/webview.js", out("renderer/mesh/webview.js")],
+    ["mesh-host/media/plots.js", out("renderer/mesh/plots.js")],
+    ["mesh-host/media/plots.css", out("renderer/mesh/plots.css")],
+    ["mesh-host/media/plotly/plotly.min.js", out("renderer/mesh/plotly/plotly.min.js")],
+    ["mesh-host/media/plotly/LICENSE", out("renderer/mesh/plotly/LICENSE")],
+    ["mesh-host/dist/plotWorker.js", out("plotWorker.js")],
     // design-system.css defines the --ds-* tokens style.css resolves; the
     // generated page links it first (tools/webviewMarkup.ts).
-    ["mesh/media/design-system.css", out("renderer/mesh/design-system.css")],
-    ["mesh/media/style.css", out("renderer/mesh/style.css")],
+    ["mesh-host/media/design-system.css", out("renderer/mesh/design-system.css")],
+    ["mesh-host/media/style.css", out("renderer/mesh/style.css")],
     // KKSS-only overrides for the CAD webview (same pattern as mesh-overrides
     // below, linked by tools/webviewMarkup.ts after the submodule's own CSS).
     ["app/renderer/theme/cad-overrides.css", out("renderer/cad/cad-overrides.css")],
@@ -424,36 +424,36 @@ async function copyArtifacts() {
     // tree is staged as out/media/ — the same three files the interactive page
     // uses above, without KKSS's overrides (the render page links only the
     // upstream pair). Without it the tool answers supported:false.
-    ["mesh/media/webview.js", out("media/webview.js")],
-    ["mesh/media/design-system.css", out("media/design-system.css")],
-    ["mesh/media/style.css", out("media/style.css")],
+    ["mesh-host/media/webview.js", out("media/webview.js")],
+    ["mesh-host/media/design-system.css", out("media/design-system.css")],
+    ["mesh-host/media/style.css", out("media/style.css")],
     // KKSS-only overrides, linked last: the app has a native menu bar, so the
     // webview's own in-flow menubar is emitted (main.ts queries its nodes) but
     // hidden.
     ["app/renderer/theme/mesh-overrides.css", out("renderer/mesh/mesh-overrides.css")],
     // MMG worker pair must sit next to out/main.js (mmgWorkerClient resolves
     // the worker via __dirname; the wasm is fed by configureMmg at startup).
-    ["mesh/dist/mmgWorker.js", out("mmgWorker.js")],
+    ["mesh-host/dist/mmgWorker.js", out("mmgWorker.js")],
     // mesh 4.21.0 traces streamlines off the host thread. Its client resolves
     // this entry beside the main bundle, exactly like the MMG worker.
-    ["mesh/dist/streamlineWorker.js", out("streamlineWorker.js")],
-    ["mesh/dist/streamlineSeedWorker.js", out("streamlineSeedWorker.js")],
-    ["mesh/dist/seriesStepWorker.js", out("seriesStepWorker.js")],
+    ["mesh-host/dist/streamlineWorker.js", out("streamlineWorker.js")],
+    ["mesh-host/dist/streamlineSeedWorker.js", out("streamlineSeedWorker.js")],
+    ["mesh-host/dist/seriesStepWorker.js", out("seriesStepWorker.js")],
     ["cad/dist/compute-worker.js", out("compute-worker.js")],
     ["cad/dist/compute-worker.js", out("cad-runtime/dist/compute-worker.js")],
     // mesh 5.4.0/5.5.0's cancellable worker fleet — same beside-main.js
     // contract (see the preflight entries above).
-    ["mesh/dist/analysisWorker.js", out("analysisWorker.js")],
-    ["mesh/dist/seriesScanWorker.js", out("seriesScanWorker.js")],
-    ["mesh/dist/oracleOpWorker.js", out("oracleOpWorker.js")],
-    ["mesh/dist/meshioWriteWorker.js", out("meshioWriteWorker.js")],
+    ["mesh-host/dist/analysisWorker.js", out("analysisWorker.js")],
+    ["mesh-host/dist/seriesScanWorker.js", out("seriesScanWorker.js")],
+    ["mesh-host/dist/oracleOpWorker.js", out("oracleOpWorker.js")],
+    ["mesh-host/dist/meshioWriteWorker.js", out("meshioWriteWorker.js")],
     // mesh 5.10.0's meshio++ read worker — same beside-main.js contract, and
     // the client only picks the runner up when this file is present.
-    ["mesh/dist/meshioReadWorker.js", out("meshioReadWorker.js")],
+    ["mesh-host/dist/meshioReadWorker.js", out("meshioReadWorker.js")],
     // mesh 5.18.0's derived/partition worker — same beside-main.js contract;
     // out/main.js and out/mcpServer.js share this one copy.
-    ["mesh/dist/derivedWorker.js", out("derivedWorker.js")],
-    ["mesh/dist/mmg-core.wasm", out("mmg-core.wasm")],
+    ["mesh-host/dist/derivedWorker.js", out("derivedWorker.js")],
+    ["mesh-host/dist/mmg-core.wasm", out("mmg-core.wasm")],
     // OCCT + Gmsh WASM in the dist/-shaped layout the cad services expect
     // (extensionPath = out/cad-runtime).
     ["cad/dist/opencascade.wasm.wasm", out("cad-runtime/dist/opencascade.wasm.wasm")],
@@ -504,11 +504,11 @@ async function copyArtifacts() {
     ["cad/dist/mcp-server.js", out("cad-runtime/dist/mcp-server.js")],
     // kernel-worker.js is built by cadMcpWorkerConfig, never overwritten by
     // the upstream artifact whose external packages do not ship here.
-    ["mesh/dist/mcpServer.js", out("mcpServer.js")],
+    ["mesh-host/dist/mcpServer.js", out("mcpServer.js")],
     // Flowgraph static server must sit next to out/main.js (flowgraphController
     // resolves both it and out/flowgraph/ via __dirname); its served assets
     // (public/views/LICENSE/vscode-bridge.js) are copied as a tree below.
-    ["mesh/dist/flowgraphServer.js", out("flowgraphServer.js")],
+    ["mesh-host/dist/flowgraphServer.js", out("flowgraphServer.js")],
     // Static app assets.
     ["icons/app/icon-256.png", out("icon.png")], // Linux window/taskbar icon
     ["app/renderer/theme/vscode-vars.css", out("renderer/theme/vscode-vars.css")],
@@ -569,7 +569,7 @@ async function copyArtifacts() {
   for (const [srcRel, dst] of copies) {
     const src = path.join(__dirname, srcRel);
     fs.mkdirSync(path.dirname(dst), { recursive: true });
-    if (srcRel === "mesh/media/style.css") {
+    if (srcRel === "mesh-host/media/style.css") {
       // mesh 5.39.0 ships `.pt-flash {` without its closing brace, which nests the
       // whole ribbon block inside it (unstyled ribbon). We cannot edit the
       // submodule, so close it here; a no-op once upstream is fixed.
@@ -583,7 +583,7 @@ async function copyArtifacts() {
   fs.cpSync(path.join(__dirname, "node_modules/katex/dist/fonts"), out("renderer/studio/fonts"), { recursive: true });
   // Flowgraph's served assets (public/views/LICENSE/vscode-bridge.js) are a
   // directory tree, not a single file — mirrored verbatim next to out/main.js.
-  fs.cpSync(path.join(__dirname, "mesh/dist/flowgraph"), out("flowgraph"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh-host/dist/flowgraph"), out("flowgraph"), { recursive: true });
   // meshio++ (@meshioplusplus/wasm) is another verbatim tree: meshio.ts loads
   // it via a runtime dynamic import of out/meshio/src/index.mjs + locateFile
   // pointing at out/meshio/dist/*.wasm (its packageDir() __dirname fallback).
@@ -592,13 +592,13 @@ async function copyArtifacts() {
   // installed package first, then `<bundle dir>/meshio`, then two levels up),
   // so CAD and the mesh viewer share ONE tested version. Both WASM variants
   // must be in that tree: the main process auto-selects the threaded one.
-  fs.cpSync(path.join(__dirname, "mesh/dist/meshio"), out("meshio"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh-host/dist/meshio"), out("meshio"), { recursive: true });
   // mesh 5.42.0's Rust/WASM core is the same beside-main.js contract:
   // mdpaWasm.ts loads `__dirname/mdpa-core/mdpa_core.js` (wasm-bindgen's Node
   // target then reads `mdpa_core_bg.wasm` next to it). The module is optional
   // upstream (TypeScript stays the fallback), but KKSS always stages it and
   // `test/meshMcpRuntime.test.ts` asserts the reported backend is rust-wasm.
-  fs.cpSync(path.join(__dirname, "mesh/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh-host/dist/mdpa-core"), out("mdpa-core"), { recursive: true });
   fs.copyFileSync(path.join(__dirname, "app/main/services/workflows/kkss_core.wasm"), out("kkss_core.wasm"));
   fs.copyFileSync(path.join(__dirname, "crates/kkss-core/THIRD_PARTY_NOTICES.txt"), out("kkss-core-notices.txt"));
   // mesh's Pyodide runtime + problemtype authoring API (pyRuntime.ts): another
@@ -606,9 +606,9 @@ async function copyArtifacts() {
   // __dirname = out/). The pyodide package ships no LICENSE file (its
   // package.json license field is MPL-2.0), so the standard MPL-2.0 text is
   // staged beside it from mesh's own tree.
-  fs.cpSync(path.join(__dirname, "mesh/dist/pyodide"), out("pyodide"), { recursive: true });
-  fs.cpSync(path.join(__dirname, "mesh/dist/problemtypes"), out("problemtypes"), { recursive: true });
-  fs.copyFileSync(path.join(__dirname, "mesh/node_modules/mediabunny/LICENSE"), out("pyodide/LICENSE"));
+  fs.cpSync(path.join(__dirname, "mesh-host/dist/pyodide"), out("pyodide"), { recursive: true });
+  fs.cpSync(path.join(__dirname, "mesh-host/dist/problemtypes"), out("problemtypes"), { recursive: true });
+  fs.copyFileSync(path.join(__dirname, "mesh-host/node_modules/mediabunny/LICENSE"), out("pyodide/LICENSE"));
   // float-tetwild-wasm, cad's fourth WASM kernel. Since cad 3.6.0 the
   // submodule's own build stages it into dist/ftetwild (scripts/runtimeAssets.mjs
   // is also what its .vsix checker verifies), so KKSS copies cad's staged tree
@@ -697,7 +697,7 @@ async function copyArtifacts() {
   // beside the interactive page, one beside the headless view_render page.
   for (const dst of ["renderer/mesh/mdpa-core", "media/mdpa-core"]) {
     fs.mkdirSync(out(dst), { recursive: true });
-    fs.copyFileSync(path.join(__dirname, "mesh/media/mdpa-core/mdpa_core_bg.wasm"), out(dst, "mdpa_core_bg.wasm"));
+    fs.copyFileSync(path.join(__dirname, "mesh-host/media/mdpa-core/mdpa_core_bg.wasm"), out(dst, "mdpa_core_bg.wasm"));
   }
   // mesh 4.8.0's experimental VTK-wasm renderer runtime:
   // the hash-verified, eval-free patched glue, its .wasm and both licence
@@ -711,12 +711,12 @@ async function copyArtifacts() {
   // status line (app/main/mesh/rendererPage.ts), which is the documented
   // behaviour for an installation without the runtime. Hence a warning, not a
   // preflight entry in `required` above.
-  const vtkWasm = path.join(__dirname, "mesh/media/vtk-wasm");
+  const vtkWasm = path.join(__dirname, "mesh-host/media/vtk-wasm");
   if (fs.existsSync(vtkWasm)) {
     fs.cpSync(vtkWasm, out("renderer/mesh/vtk-wasm"), { recursive: true });
   } else {
     console.warn(
-      "esbuild: mesh/media/vtk-wasm/ absent — the experimental VTK-wasm renderer will fall back to vtk.js.\n" +
+      "esbuild: mesh-host/media/vtk-wasm/ absent — the experimental VTK-wasm renderer will fall back to vtk.js.\n" +
         "  Run `npm run vtkwasm:prepare --prefix mesh` to prepare the runtime, or set KRATOS_VTK_WASM=skip to accept the fallback."
     );
   }

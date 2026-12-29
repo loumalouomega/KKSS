@@ -12,7 +12,7 @@ import { compareVariants, comparisonHtml } from '../app/main/services/workflows/
 import { buildEvidence, escapeHtml, makeReview, mdpaCounts, parseStructuralConvergence, reviewHtml } from '../app/main/services/workflows/review';
 import { WorkflowService } from '../app/main/services/workflows/service';
 import { appTools, callAppTool, registerAppTools } from '../app/main/services/chat/appTools';
-import { caseFilePath, runFilePath } from '../mesh/src/problemtype/caseFile';
+import { caseFilePath, runFilePath } from '../mesh-host/src/problemtype/caseFile';
 import { readStoreZip } from '../app/main/services/workflows/projectArchive';
 
 const roots: string[] = [];

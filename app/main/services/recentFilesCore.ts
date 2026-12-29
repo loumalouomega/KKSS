@@ -16,7 +16,7 @@
  * reused, along with the label/description formatting used by both surfaces.
  */
 import * as path from "node:path";
-import { RECENT_CAP, recentKey } from "../../../mesh/src/recentMeshesCore";
+import { RECENT_CAP, recentKey } from "../../../mesh-host/src/recentMeshesCore";
 import type { Mode } from "../ipc";
 
 /** stateStore key. NOT `recentMeshes`: the mesh extension's globalState is

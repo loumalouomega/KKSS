@@ -33,7 +33,7 @@ const dir = mkdtempSync(join(tmpdir(), 'kkss-bench-'));
 try {
   cpSync('app/main/services/workflows/kkss_core.wasm', join(dir, 'kkss_core.wasm'));
   const bundle = join(dir, 'bench.cjs');
-  cpSync('mesh/src/parser/wasm/mdpa-core', join(dir, 'mdpa-core'), { recursive: true });
+  cpSync('mesh-host/src/parser/wasm/mdpa-core', join(dir, 'mdpa-core'), { recursive: true });
   buildSync({
     entryPoints: ['tools/bench-wasm-worker.ts'], bundle: true, platform: 'node', outfile: bundle,
   });

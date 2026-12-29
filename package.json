@@ -15,11 +15,12 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "submodules:install": "npm ci --prefix cad && npm ci --prefix mesh",
+    "submodules:install": "npm run mesh:stage && npm ci --prefix cad && npm ci --prefix mesh-host",
     "problemtypes:check": "node tools/check-problemtypes.mjs",
-    "presubmodules:build": "npm run problemtypes:check",
-    "pretypecheck": "npm run problemtypes:check && node problemtypes/stage.mjs mesh",
-    "submodules:build": "npm run build --prefix cad && npm run package --prefix mesh",
+    "presubmodules:build": "npm run mesh:stage",
+    "pretypecheck": "npm run mesh:stage",
+    "mesh:stage": "npm run problemtypes:check && node problemtypes/stage.mjs mesh",
+    "submodules:build": "npm run build --prefix cad && npm run package --prefix mesh-host",
     "build:app": "node esbuild.mjs && node tools/gen-webview-html.mjs && node tools/check-theme-vars.mjs",
     "ui:tokens": "node scripts/ui-tokens.mjs",
     "build": "npm run submodules:build && npm run build:app",

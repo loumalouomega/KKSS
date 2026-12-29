@@ -1,10 +1,10 @@
 /**
  * File → mode routing. Extension tables come from the submodules themselves
- * (cad/src/fileRouter.ts routeFile; mesh/src/parser/meshFormats.ts +.mdpa).
+ * (cad/src/fileRouter.ts routeFile; mesh-host/src/parser/meshFormats.ts +.mdpa).
  * Overlap (.stl/.obj/.ply are viewable in both modes): the active mode wins.
  */
 import { ROUTED_EXTENSIONS, routeFile } from "../../cad/src/fileRouter";
-import { SUPPORTED_MESH_EXTENSIONS, meshExtname } from "../../mesh/src/parser/meshFormats";
+import { SUPPORTED_MESH_EXTENSIONS, meshExtname } from "../../mesh-host/src/parser/meshFormats";
 import type { Mode } from "./ipc";
 
 export function modeForFile(fsPath: string, activeMode: Mode): Mode | undefined {

@@ -25,7 +25,7 @@ describe("repairUnbalancedCss", () => {
   });
 
   it("repairs the real mesh stylesheet so #ribbon is not nested", async () => {
-    const file = path.join(__dirname, "..", "mesh", "media", "style.css");
+    const file = path.join(__dirname, "..", "mesh-host", "media", "style.css");
     if (!fs.existsSync(file)) return;
     const r = repairUnbalancedCss(fs.readFileSync(file, "utf8"));
     expect(await warnings(r.css)).toBe(0);

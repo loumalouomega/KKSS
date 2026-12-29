@@ -7,7 +7,7 @@
  * mesh page body  = the shared preview skeleton, which since mesh 3.15.0 lives
  *                   in webviewChrome.buildPreviewHtml (both editor providers and
  *                   the standalone empty panel go through previewHtml.ts to
- *                   reach it), assembled here from mesh/src/webviewChrome.ts +
+ *                   reach it), assembled here from mesh-host/src/webviewChrome.ts +
  *                   toolbarIcons.ts.
  *
  * This file is bundled by tools/gen-webview-html.mjs and run under Node; it
@@ -28,9 +28,9 @@ import {
   STATUSBAR_HTML,
   TOOLBAR_HTML,
   VIEW_MENU_HTML,
-} from "../mesh/src/webviewChrome";
-import { TOOLBAR_ICONS } from "../mesh/src/toolbarIcons";
-import { PLOT_PANE_HTML, plotHtml } from "../mesh/src/parser/plot/html";
+} from "../mesh-host/src/webviewChrome";
+import { TOOLBAR_ICONS } from "../mesh-host/src/toolbarIcons";
+import { PLOT_PANE_HTML, plotHtml } from "../mesh-host/src/parser/plot/html";
 
 /**
  * The same helper `webviewChrome.ts` calls `ic()`. The toolbar and both popups
@@ -74,7 +74,7 @@ ${opts.body}
 }
 
 // CSP mirrors each provider's directives (cad/src/provider.ts getHtml,
-// mesh/src/webviewChrome.ts buildPreviewHtml), with the kkss: app scheme in
+// mesh-host/src/webviewChrome.ts buildPreviewHtml), with the kkss: app scheme in
 // place of webview.cspSource and kkss-file: allowed for cad's loadUrl fetch
 // pipeline.
 const CAD_CSP = [

@@ -5,10 +5,10 @@
  * evaluated again on a later run of the study.
  */
 import * as fs from "node:fs/promises";
-import { valueMaps } from "../../../../mesh/src/parser/fieldCalc";
-import { parseSizeExpr, type ExprNode } from "../../../../mesh/src/parser/sizeExpr";
-import { parseVtk } from "../../../../mesh/src/parser/vtkLegacyParser";
-import type { MdpaModel } from "../../../../mesh/src/parser/types";
+import { valueMaps } from "../../../../mesh-host/src/parser/fieldCalc";
+import { parseSizeExpr, type ExprNode } from "../../../../mesh-host/src/parser/sizeExpr";
+import { parseVtk } from "../../../../mesh-host/src/parser/vtkLegacyParser";
+import type { MdpaModel } from "../../../../mesh-host/src/parser/types";
 import { isTemperature, normalizeUnit, UNITS } from "../../../shared/units";
 import type { AppTool } from "../chat/appTools";
 import type { SavedFormula, Study } from "./contracts";

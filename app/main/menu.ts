@@ -35,16 +35,16 @@ import { DEFAULT_ANTHROPIC_MODEL } from "./services/chat/providers/anthropic";
 import { DEFAULT_OPENAI_BASE_URL, DEFAULT_OPENAI_MODEL, DEFAULT_ZEN_MODEL, DEFAULT_GO_MODEL } from "./services/chat/providers/openaiCompat";
 import { DEFAULT_META_SERVER_PORT, META_SERVER_KEYS } from "./services/metaServer/metaServer";
 import type { EditorService } from "./services/editor";
-import { openMesh, exportFormats } from "../../mesh/src/meshExport";
-import { EXPORT_MENU_GROUPS, EXPORT_FORMAT_LABELS } from "../../mesh/src/parser/writers/exportFormats";
+import { openMesh, exportFormats } from "../../mesh-host/src/meshExport";
+import { EXPORT_MENU_GROUPS, EXPORT_FORMAT_LABELS } from "../../mesh-host/src/parser/writers/exportFormats";
 // The mesh submodule's recents core is vscode-free, so its label/folder
 // formatting is reused verbatim for KKSS's own app-wide list.
-import { recentLabel } from "../../mesh/src/recentMeshesCore";
+import { recentLabel } from "../../mesh-host/src/recentMeshesCore";
 import { describeWithin, rootLabel } from "./services/projectRootCore";
 import type { RecentFile } from "./services/recentFilesCore";
 import { RESTORE_SESSION_KEY } from "./services/session";
 import { DOCS_URL } from "./urls";
-import { openPlotBuilder } from "../../mesh/src/plotController";
+import { openPlotBuilder } from "../../mesh-host/src/plotController";
 import { createMeshExtensionContext } from "./mesh/meshHost";
 
 export interface MenuDeps {

@@ -34,7 +34,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cad/package-lock.json
-            mesh/package-lock.json
+            problemtypes/host/package-lock.json
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
@@ -75,9 +75,9 @@ jobs:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
           OMP_NUM_THREADS: '1'
         run: |
-          npm run build:tests --prefix mesh
+          npm run build:tests --prefix mesh-host
           node tools/tutorials/spatialFrame.mjs --solve --round-trip
-          node mesh/scripts/verify-manual-mpc.mjs
+          node mesh-host/scripts/verify-manual-mpc.mjs
           node tools/tutorials/rollerSupport.mjs
       # Solver-side controls: deliberately wrong variants (coarsened mesh, dropped load/boundary
       # condition, one-iteration eigensolve) re-solved from the published cases must fail their checks.
@@ -127,7 +127,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cad/package-lock.json
-            mesh/package-lock.json
+            problemtypes/host/package-lock.json
       - uses: actions/setup-python@v7
         with:
           python-version: '3.12'

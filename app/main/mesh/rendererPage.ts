@@ -6,11 +6,11 @@ import {
   selectRendererAtHost,
   type RendererChoice,
   type RendererFallbackReason,
-} from "../../../mesh/src/parser/render/rendererSelect";
+} from "../../../mesh-host/src/parser/render/rendererSelect";
 // rendererSelect imports the kind but does not re-export it; the declaration
 // lives with the backend-neutral rendering data it describes.
-import type { RendererKind } from "../../../mesh/src/parser/render/types";
-import { localizeHtml, pickCatalogue } from "../../../mesh/src/parser/i18n/messages";
+import type { RendererKind } from "../../../mesh-host/src/parser/render/types";
+import { localizeHtml, pickCatalogue } from "../../../mesh-host/src/parser/i18n/messages";
 import { currentLocale } from "../../shared/i18n";
 import { effective, entryForVscode, registry } from "../services/settings/registry";
 import { stateStore } from "../services/stateStore";
@@ -19,7 +19,7 @@ import { stateStore } from "../services/stateStore";
  * The renderer backend decision for KKSS's mesh preview page, and the page
  * rewrite that carries it into the webview.
  *
- * mesh picks the backend in `mesh/src/previewHtml.ts` while it *builds* each
+ * mesh picks the backend in `mesh-host/src/previewHtml.ts` while it *builds* each
  * preview's HTML (mesh 4.8.0, mesh roadmap item 12). KKSS cannot use that seam: its
  * mesh page is a build artifact (`tools/gen-webview-html.mjs` writes
  * `out/renderer/mesh/index.html` from `webviewChrome`'s own fragments), and the

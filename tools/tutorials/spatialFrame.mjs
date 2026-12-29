@@ -45,9 +45,9 @@ try {
     solve(outputPath);
     if (process.argv.includes("--round-trip")) {
       const require = createRequire(import.meta.url);
-      const { parseMdpaWasm, writeMdpaWasm } = require(path.join(root, "mesh/out/parser/mdpaWasm.js"));
-      const { parseMdpaTs } = require(path.join(root, "mesh/out/parser/mdpaParser.js"));
-      const { writeMdpaTs } = require(path.join(root, "mesh/out/parser/writers/mdpaWriter.js"));
+      const { parseMdpaWasm, writeMdpaWasm } = require(path.join(root, "mesh-host/out/parser/mdpaWasm.js"));
+      const { parseMdpaTs } = require(path.join(root, "mesh-host/out/parser/mdpaParser.js"));
+      const { writeMdpaTs } = require(path.join(root, "mesh-host/out/parser/writers/mdpaWriter.js"));
       const sourceText = fs.readFileSync(outputPath, "utf8");
       const rewritten = writeMdpaWasm(parseMdpaWasm(sourceText), { sourceText });
       assert.equal(rewritten, writeMdpaTs(parseMdpaTs(sourceText), { sourceText }));

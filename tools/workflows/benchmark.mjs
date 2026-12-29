@@ -17,7 +17,7 @@ const python = process.env.KKSS_TUTORIAL_PYTHON;
 if (!python) throw new Error('Set KKSS_TUTORIAL_PYTHON to a verified Kratos interpreter.');
 const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'kkss-tier2-benchmark-'));
 const entry = path.join(dir, 'contracts.mjs');
-await build({ stdin: { contents: `export * from './mesh/src/problemtype/mainKratosTemplate'; export * from './mesh/src/problemtype/threadControl';`, resolveDir: root }, bundle: true, platform: 'node', format: 'esm', outfile: entry });
+await build({ stdin: { contents: `export * from './mesh-host/src/problemtype/mainKratosTemplate'; export * from './mesh-host/src/problemtype/threadControl';`, resolveDir: root }, bundle: true, platform: 'node', format: 'esm', outfile: entry });
 const { monitoredMainScript, solverArgv, CONVERGENCE_ADAPTERS } = await import(pathToFileURL(entry).href);
 const report = { version: 1, date: new Date().toISOString(), cpu: os.cpus()[0]?.model, availableCpus: os.availableParallelism(),
   responsiveness: 'Node coordinator event-loop delay during external solves; not a GUI frame-rate measurement.', samples: [] };

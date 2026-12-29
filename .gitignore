@@ -12,3 +12,7 @@ doc/.vitepress/cache/
 /test-results/
 .vitepress/cache/
 __pycache__/
+
+# Generated integration workspace
+mesh-host/
+.mesh-host-*/

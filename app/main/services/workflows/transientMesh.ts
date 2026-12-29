@@ -5,8 +5,8 @@
  */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { parseMdpa } from "../../../../mesh/src/parser/mdpaParser";
-import { parseVtk } from "../../../../mesh/src/parser/vtkLegacyParser";
+import { parseMdpa } from "../../../../mesh-host/src/parser/mdpaParser";
+import { parseVtk } from "../../../../mesh-host/src/parser/vtkLegacyParser";
 import { writeFileAtomic } from "../atomicWrite";
 import type { Study } from "./contracts";
 import { fileRevision, reference, resolveReference } from "./project";

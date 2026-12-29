@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 
-const require = createRequire(new URL("../../mesh/out/index.js", import.meta.url));
+const require = createRequire(new URL("../../mesh-host/out/index.js", import.meta.url));
 const { parseMdpa } = require("./parser/mdpaParser");
 const { writeMdpa } = require("./parser/writers/mdpaWriter");
 const { structural } = require("./problemtype/builtins/structural");

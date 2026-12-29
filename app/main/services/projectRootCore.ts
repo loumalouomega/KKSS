@@ -12,7 +12,7 @@
  */
 import * as path from "node:path";
 import { isInsideRoot } from "../pathGuard";
-import { recentDescription } from "../../../mesh/src/recentMeshesCore";
+import { recentDescription } from "../../../mesh-host/src/recentMeshesCore";
 
 /** stateStore key. Verified free of both KKSS's own keys and the mesh
  *  extension's unprefixed globalState keys (see meshHost.ts). */
