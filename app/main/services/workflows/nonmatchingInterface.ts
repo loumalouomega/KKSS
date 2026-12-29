@@ -16,6 +16,7 @@
  */
 import type { AppTool } from "../chat/appTools";
 import { interfaceOverlapKernel } from "./kkssCore";
+import { polygonIntersectionArea, prepareClips } from "./polygonClipping";
 
 type Vec3 = [number, number, number];
 type Vec2 = [number, number];
@@ -181,8 +182,6 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 ];
 const norm = (a: Vec3): number => Math.sqrt(dot(a, a));
 const ZERO: Vec3 = [0, 0, 0];
-const sub2 = (a: Vec2, b: Vec2): Vec2 => [a[0] - b[0], a[1] - b[1]];
-const cross2 = (a: Vec2, b: Vec2): number => a[0] * b[1] - a[1] * b[0];
 
 function parseVec3(raw: unknown, path: string): Vec3 {
   if (!Array.isArray(raw) || raw.length !== 3) throw new Error(`${path} must be an array of 3 finite numbers.`);
@@ -296,49 +295,6 @@ function project2d(point: Vec3, basis: { e1: Vec3; e2: Vec3; origin: Vec3 }): Ve
   const relative = sub(point, basis.origin);
   return [dot(relative, basis.e1), dot(relative, basis.e2)];
 }
-function clipPolygonEdge(polygon: Vec2[], a: Vec2, b: Vec2): Vec2[] {
-  if (polygon.length === 0) return [];
-  const output: Vec2[] = [];
-  const eps = 1e-14;
-  for (let i = 0; i < polygon.length; i++) {
-    const p = polygon[i], q = polygon[(i + 1) % polygon.length];
-    const dp = cross2(sub2(b, a), sub2(p, a));
-    const dq = cross2(sub2(b, a), sub2(q, a));
-    const insideP = dp >= -eps, insideQ = dq >= -eps;
-    if (insideP) output.push(p);
-    if (insideP !== insideQ) {
-      const denominator = dp - dq;
-      if (Math.abs(denominator) > 1e-30) {
-        const t = dp / denominator;
-        output.push([p[0] + t * (q[0] - p[0]), p[1] + t * (q[1] - p[1])]);
-      }
-    }
-  }
-  return output;
-}
-function polygonSignedArea2(polygon: Vec2[]): number {
-  let area2 = 0;
-  for (let i = 0; i < polygon.length; i++) {
-    const a = polygon[i], b = polygon[(i + 1) % polygon.length];
-    area2 += a[0] * b[1] - a[1] * b[0];
-  }
-  return area2;
-}
-function polygonIntersectionArea(subject: Vec2[], clipInput: Vec2[]): number {
-  let output = subject;
-  const clip = polygonSignedArea2(clipInput) < 0 ? [...clipInput].reverse() : clipInput;
-  for (let i = 0; i < clip.length && output.length > 0; i++) {
-    output = clipPolygonEdge(output, clip[i], clip[(i + 1) % clip.length]);
-  }
-  if (output.length < 3) return 0;
-  let area2 = 0;
-  for (let i = 0; i < output.length; i++) {
-    const a = output[i], b = output[(i + 1) % output.length];
-    area2 += a[0] * b[1] - a[1] * b[0];
-  }
-  return Math.abs(area2) / 2;
-}
-
 export interface InterfaceOverlapResult {
   overlapArea: number;
   sourceFacetOverlap: number[];
@@ -361,6 +317,9 @@ export function interfaceOverlapTs(
     return { points, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
   });
   const sources = sourceTriangles.map(project), targets = targetTriangles.map(project);
+  const clips = prepareClips(targets.flatMap(group => group.map(t => t.points)));
+  let index = 0;
+  for (const group of targets) for (const triangle of group) triangle.points = clips[index++];
   let overlapArea = 0;
   for (let f = 0; f < sourceTriangles.length; f++) {
     let facetTotal = 0;

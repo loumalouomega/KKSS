@@ -442,3 +442,9 @@ Considered and not adopted:
 - **Wear between sliding parts.** It needs the accumulated slip as a result, which was not confirmed in Kratos’s output.
 - **Fitting rubber laws to test data.** The structural rubber laws offered here take only stiffness and Poisson’s ratio, so there is little to fit.
 - **Sound radiation and electrochemistry.** No matching problemtype exists.
+
+## Shared geometry kernels
+
+- [x] Share winding and intersection code across the field comparison and nonmatching interface fallbacks. Orient target triangles once per sweep. Use the local Common package for batches of at least 10,000 targets and retain the whole-sweep Rust kernels.
+- [ ] Recheck the batch threshold on packaged Windows and macOS builds. Compare cold startup, median and p95 using `node tools/bench-common-areas.mjs` and representative interface meshes.
+- [ ] Evaluate shared numeric and containment helpers against boundary, signed-zero and invalid-input fixtures before migrating further kernels.

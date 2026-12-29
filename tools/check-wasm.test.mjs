@@ -9,6 +9,7 @@ test('rejects missing, invalid and stale packaged cores', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'kkss-wasm-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   const files = [
+    ['node_modules/kkss-common/common.wasm', 'kkss-common/common.wasm'],
     ['app/main/services/workflows/kkss_core.wasm', 'kkss_core.wasm'],
     ['cad/src/wasm/cad-core/cad_core_bg.wasm', 'cad-core/cad_core_bg.wasm',
       'cad-runtime/dist/cad-core/cad_core_bg.wasm', 'renderer/dist/cad-core/cad_core_bg.wasm'],

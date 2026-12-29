@@ -25,9 +25,9 @@ jobs:
 
       - name: Rebuild and compare Rust WASM cores
         run: bash tools/verify-wasm.sh
-      - run: node --test tools/check-wasm.test.mjs
 
       - run: npm ci
+      - run: node --test tools/check-wasm.test.mjs
 
       # npm ci can leave node_modules/electron/dist unpopulated, in which case
       # the smoke test's first launch lazily downloads the binary and eats into

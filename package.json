@@ -139,6 +139,7 @@
     "node-pty@1.1.0": true
   },
   "dependencies": {
+    "kkss-common": "1.0.3",
     "node-pty": "^1.1.0"
   }
 }
