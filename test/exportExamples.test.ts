@@ -109,6 +109,8 @@ describe("examples exporter", () => {
 
   it("exports the root README with the collection index and built-in-example caveats", () => {
     const readme = fs.readFileSync(path.join(out, "README.md"), "utf8");
+    expect(readme).toContain('src="logo.png"');
+    expect(sha256File(path.join(out, "logo.png"))).toBe(sha256File(path.join(root, "icons/examples.png")));
     expect(readme).toContain(`**${caseIds.length} solver-verified tutorial cases**`);
     expect(readme).toContain(`${resultCases.length} include result images captured from recorded solves`);
     expect(readme).toContain(`${preOnlyCases.length} newer cases have pre-run captures only`);
