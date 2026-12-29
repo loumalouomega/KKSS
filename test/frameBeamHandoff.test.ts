@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import { frameBeamMesh } from "../cad/src/frameBeamMesh";
 import { planFrameMembers, STARTER_FRAME_PROFILES, type FrameEdgeInput } from "../cad/src/frameMembers";
+import { beamLocalAxes, buildBeamDrawing } from "../mesh-host/src/parser/render/sections";
+import { caseBeamProfiles, matchBeamProfiles, sweepBeamProfiles } from "../mesh-host/src/parser/caseBeamProfiles";
 import { parseMdpa } from "../mesh-host/src/parser/mdpaParser";
 import { parseHandoff } from "../mesh-host/src/problemtype/handoff";
 import { suggestHandoffAssignments, applyHandoffSuggestions } from "../mesh-host/src/problemtype/handoffSuggestions";
@@ -36,4 +38,33 @@ it("maps CAD member sections into the matching structural materials by SubModelP
 it("requires write approval and scopes both frame paths", () => {
   expect(TOOL_ACCESS.cad__export_frame_mesh).toBe("write");
   expect(SCOPED_TOOL_PATH_ARGS.cad__export_frame_mesh).toEqual(["path", "outputPath"]);
+});
+
+it("previews a planar CAD frame as rolled 3D tubes at the exported dimensions", () => {
+  const profile = STARTER_FRAME_PROFILES.find(p => p.name === "tube-30x20x2")!;
+  const skeleton: FrameEdgeInput[] = [{ id: "edge-0", start: [0, 0, 0], end: [1000, 0, 0] }];
+  const { mdpa, parts, mesh } = frameBeamMesh([{
+    opIndex: 2, skeleton, profile, angleDeg: 90, edgeIds: ["edge-0"], corner: "butt",
+    plan: planFrameMembers(skeleton, profile, { corner: "butt", angleDeg: 90 }),
+  }], 2);
+  const manifest = parseHandoff(JSON.stringify({
+    version: 1, kind: "cad-preview-handoff", source: { sha256: "abc" }, outputs: [], parts, mesh,
+  }))!;
+  const model = parseMdpa(mdpa);
+  const state = defaultCaseState(structural.decl);
+  const report = suggestHandoffAssignments(manifest, structural.decl, model, state);
+  const { materials } = applyHandoffSuggestions(state, structural.decl, report).state;
+  expect(materials[0]).toMatchObject({ lawId: "beam_3d", values: { sectionShape: "box", sectionWall: 0.002 } });
+  const frames = beamLocalAxes(model);
+  const drawing = buildBeamDrawing(model);
+  const matched = matchBeamProfiles(caseBeamProfiles(model, materials, 16), frames, drawing.profiles.length);
+  expect(matched.size).toBe(2);
+  const { points } = sweepBeamProfiles(drawing, frames, matched, 1);
+  const extent = (axis: number) => {
+    const coords = points.filter((_, i) => i % 3 === axis);
+    return Math.max(...coords) - Math.min(...coords);
+  };
+  expect(extent(0)).toBeCloseTo(1);
+  expect(extent(1)).toBeCloseTo(0.02, 6);
+  expect(extent(2)).toBeCloseTo(0.03, 6);
 });

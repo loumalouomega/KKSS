@@ -31,6 +31,13 @@ To try a frame on a blank model, run **Macros → king-post-truss** or ask the a
    - Choose the actual support locations and restrained directions. The review assigns nothing. After export, match each member’s `opIndex` and `edgeId` in the manifest. Use the first entry of `member.nodeIds` for `start` or the last for `end`.
 2. Run `cad__export_frame_mesh` with the CAD `path`, a new `outputPath` ending in `.mdpa` and optional `divisions` per member. The default is one. The tool writes metres and uses the original skeleton. Members at a T share one node even when the manufactured pieces stop at another member’s face.
 3. Open the MDPA in Mesh with its `.mdpa.handoff.json` beside it. Review the structural material suggestions. Each `Member_<operation>_edge_<number>` identifies a SubModelPart and its section. The MDPA records the height direction as `LOCAL_AXIS_2`. Confirm the beam formulation, material values, axes, supports and loads before solving.
+4. Apply the beam material suggestions and open **Beams**. Set **Thickness** to **1** to check true size. Rotate the model to inspect hollow ends and compare the height against local axis 2. Rectangular bars, boxes and circular tubes use their CAD dimensions. I and U members exported as custom constants retain their calculated properties, but the viewer cannot reconstruct their exact outline from those constants alone.
+
+Toggle **Show beams** to compare the same member in both views.
+
+| Centreline | Hollow section at true size |
+| --- | --- |
+| ![Inclined member shown as a centreline](/screenshots/frame-centreline.png) | ![The same member with the walls and open end of its rectangular section visible](/screenshots/frame-section.png) |
 
 **Releasing a bending rotation.** Ask the assistant to pass `releases` to `cad__export_frame_mesh`. Each entry identifies a design line by operation and edge. For example, `{"opIndex":5,"edgeId":"edge-2","end":"start","axis":3}` releases bending about local axis 3 at the start of that member. Use a second entry for axis 2 if needed. The manifest lists the releases on each affected member. Verify the identifiers and local axes before solving.
 
