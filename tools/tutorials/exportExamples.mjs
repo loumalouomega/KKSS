@@ -31,7 +31,7 @@ const GUIDE_BASE = `${KKSS_SITE}/guide`;
 
 /** The generated repository's owned roots: only these are pruned; `.git` and other root files stay untouched. */
 export const OWNED_ROOTS = ['examples', 'screenshots'];
-export const OWNED_FILES = ['README.md', 'VERIFICATION.md', 'LICENSE', 'tutorials-v1.json'];
+export const OWNED_FILES = ['README.md', 'logo.png', 'VERIFICATION.md', 'LICENSE', 'tutorials-v1.json'];
 
 /** Screenshots not in the tutorial catalog (the CAD-side examples' own captures). */
 export const EXTRA_SCREENSHOTS = [
@@ -510,7 +510,10 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
   const companions = caseIds.filter((id) => !withResults.includes(id) && !preOnly.includes(id));
   const shotsSentence = `Of the ${caseIds.length} tutorial cases, ${withResults.length} include result images captured from recorded solves, ${preOnly.length} newer cases have pre-run captures only (geometry, Problemtype setup and generated mesh)${companions.length ? `, and the ${companions.length} eigen companions share the base case’s screenshots` : ''}.`;
   const lines = [
-    '# KKSS Examples',
+    '<div align="center">',
+    '  <img src="logo.png" alt="Open book with triangular mesh pages above KKSS" width="96" height="96" />',
+    '  <h1>KKSS Examples</h1>',
+    '</div>',
     '',
     `Worked examples for [KKSS (Keep Kratos Simple Stupid)](https://github.com/loumalouomega/KKSS), the desktop pre- and post-processing app for [Kratos Multiphysics](https://github.com/KratosMultiphysics/Kratos). The repository collects **${caseIds.length} solver-verified tutorial cases** — each with its CAD geometry, mesh, Problemtype setup, generated Kratos case files, verification record and screenshots — plus the MIT-licensed worked Kratos reference cases, the mesh → CAD (Fit to CAD) example and the OpenSCAD example.`,
     '',
@@ -1029,6 +1032,7 @@ export function buildExamplesPlan(rootDir = DEFAULT_ROOT, nativeRoot) {
   // Generated docs.
   addText('examples/fit-cad/README.md', renderFitCadReadme());
   addText('examples/openscad/README.md', renderOpenscadReadme());
+  addCopy('logo.png', path.join(rootDir, 'icons/examples.png'));
   addText('README.md', renderRootReadme(rootDir, caseIds, reportById, shotsByCase));
   const rawReports = loadReports(p.published);
   const dirReports = publishedIds.map((id) => ({
