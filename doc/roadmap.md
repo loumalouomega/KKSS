@@ -32,6 +32,8 @@ These are starting points for the next round of work (as of KKSS 4.1.0). Check t
 
 ### Keep the viewers current {#viewer-updates}
 
+The 4.5.0 integration on 2026-12-29 brings in the merged CAD and Mesh Common kernels and shared Problemtypes section implementation.
+
 KKSS owns the single `problemtypes/` submodule. Both viewers use this sibling checkout. Verify the layout with `npm run problemtypes:check` when updating the viewers.
 
 **Recurring · S per update.** Both viewer submodules (`cad/` and `mesh/`) must track their latest release with new features actually *integrated*, not merely present in the tree. Follow the [submodule release checklist](./guide/development.md#submodule-release-maintenance): review upstream notes and diffs on the designated branches (`kkss.dev` for MCP changes, `application-downstream` for extension code); run `npm run package --prefix mesh` before the parent build and confirm `out/meshio/dist/meshioplusplus_wasm*` lists all eight files (lean, `_mt`, `_full`, `_full_mt`, each `.mjs` + `.wasm`); mirror `tools/webviewMarkup.ts`’s mesh body element for element against `buildPreviewHtml`; extend `vscodeShim.ts` rather than patching, and give menubar-only actions native menu routes; verify native file associations (`npm run check:packaging`) and the three pinned WASM cores (`node tools/check-wasm.mjs` and `bash tools/verify-wasm.sh`); build the CAD MCP kernel via `cadMcpWorkerConfig` (never copy upstream’s artifact); classify new MCP tools in `toolPolicy.ts` (`test/chatToolPolicy.test.ts`); then run typecheck, tests, smoke, screenshots and manual updates before advancing the pinned commits.
@@ -447,4 +449,4 @@ Considered and not adopted:
 
 - [x] Share winding and intersection code across the field comparison and nonmatching interface fallbacks. Orient target triangles once per sweep. Use the local Common package for batches of at least 10,000 targets and retain the whole-sweep Rust kernels.
 - [ ] Recheck the batch threshold on packaged Windows and macOS builds. Compare cold startup, median and p95 using `node tools/bench-common-areas.mjs` and representative interface meshes.
-- [ ] Evaluate shared numeric and containment helpers against boundary, signed-zero and invalid-input fixtures before migrating further kernels.
+- [x] Exercise Common numeric helpers and compare winding with CAD and Mesh in `test/commonGeometry.test.ts`. Preserve the scalar containment tests for half-open boundaries. Common 1.0.3 has no containment export and rejects short or non-finite rings, so retain viewer validation.

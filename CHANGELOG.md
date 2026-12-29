@@ -7,6 +7,11 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+## [4.5.0] - 2026-12-29
+
+- Bundle the merged CAD, Mesh and Problemtypes updates. CAD loop nesting and large Mesh section analyses now use KKSS-Common offline with scalar fallbacks.
+- Check the Common runtime files before bundling and include the Wasm binary in the Flatpak probe.
+
 - Add **Keep flat** for planar sections in 3D linear static cases, with automatic reference nodes and a measured planarity check.
 
 - Share one top-level Problemtypes checkout between CAD and Mesh. Updating case definitions now requires a single submodule change.
@@ -1650,6 +1655,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[4.5.0]: https://github.com/loumalouomega/KKSS/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/loumalouomega/KKSS/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/loumalouomega/KKSS/compare/v4.2.0...v4.3.0
 [4.2.0]: https://github.com/loumalouomega/KKSS/compare/v4.1.0...v4.2.0

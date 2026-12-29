@@ -133,6 +133,9 @@ const required = [
   // loader (mesh-host/src/parser/mdpaWasm.ts) resolves `__dirname/mdpa-core/`, i.e.
   // out/mdpa-core/ beside out/main.js, out/mcpServer.js and the workers.
   ["app/main/services/workflows/kkss_core.wasm", "npm run build:kkss-wasm"],
+  ["node_modules/kkss-common/common.wasm", "npm ci"],
+  ["node_modules/kkss-common/node.js", "npm ci"],
+  ["node_modules/kkss-common/bind.js", "npm ci"],
   ["mesh-host/dist/mdpa-core/mdpa_core.js", "npm run package --prefix mesh-host"],
   ["mesh-host/dist/mdpa-core/mdpa_core_bg.wasm", "npm run package --prefix mesh-host"],
   // mesh's Python problemtype runtime (pyRuntime.ts resolves
