@@ -4,10 +4,10 @@
  */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { extractSkinModel } from "../../../../mesh/src/parser/extractSkin";
-import { parseMdpa } from "../../../../mesh/src/parser/mdpaParser";
-import { writeVtkLegacyTs } from "../../../../mesh/src/parser/writers/vtkLegacyWriter";
-import type { MdpaModel, SubModelPart } from "../../../../mesh/src/parser/types";
+import { extractSkinModel } from "../../../../mesh-host/src/parser/extractSkin";
+import { parseMdpa } from "../../../../mesh-host/src/parser/mdpaParser";
+import { writeVtkLegacyTs } from "../../../../mesh-host/src/parser/writers/vtkLegacyWriter";
+import type { MdpaModel, SubModelPart } from "../../../../mesh-host/src/parser/types";
 import { writeFileAtomic } from "../atomicWrite";
 import type { AppTool } from "../chat/appTools";
 import { framingCamera } from "./sensorMarks";

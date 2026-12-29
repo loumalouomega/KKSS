@@ -2,10 +2,10 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
-import { parseMdpa } from "../../../../mesh/src/parser/mdpaParser";
-import { parseVtk } from "../../../../mesh/src/parser/vtkLegacyParser";
-import { writeVtkLegacyTs } from "../../../../mesh/src/parser/writers/vtkLegacyWriter";
-import type { MdpaModel } from "../../../../mesh/src/parser/types";
+import { parseMdpa } from "../../../../mesh-host/src/parser/mdpaParser";
+import { parseVtk } from "../../../../mesh-host/src/parser/vtkLegacyParser";
+import { writeVtkLegacyTs } from "../../../../mesh-host/src/parser/writers/vtkLegacyWriter";
+import type { MdpaModel } from "../../../../mesh-host/src/parser/types";
 import { writeFileAtomic } from "../atomicWrite";
 import { biasNote, mean, normals, spreadOf, startingMembers, update, windows, type Reading } from "./assimilate";
 import { failureSignature } from "./shrinkCase";

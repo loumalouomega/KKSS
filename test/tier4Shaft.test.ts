@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { structural } from '../mesh/src/problemtype/builtins/structural';
-import { parseVtkFile } from '../mesh/src/parser/vtkLegacyParser';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { structural } from '../mesh-host/src/problemtype/builtins/structural';
+import { parseVtkFile } from '../mesh-host/src/parser/vtkLegacyParser';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 import type { Review } from '../app/main/services/workflows/review';
 

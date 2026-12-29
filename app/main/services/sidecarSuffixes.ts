@@ -56,7 +56,7 @@ export const MESH_RUN_SIDECAR = ".kratosrun.json";
 
 /**
  * mesh 5.3.0's user view layers (former roadmap item 4): view-only groups in
- * `<stem>.kratosview.json` (see mesh/src/problemtype/caseFile.ts viewFilePath).
+ * `<stem>.kratosview.json` (see mesh-host/src/problemtype/caseFile.ts viewFilePath).
  * View-only — never solver data, never dirty — but staged/synced like the run
  * sidecar so cloud round-trips don't silently drop them.
  */
@@ -64,7 +64,7 @@ export const MESH_VIEW_SIDECAR = ".kratosview.json";
 
 /**
  * mesh 5.5.0's saved post-run monitors in `<stem>.kratosmonitors.json` (see
- * mesh/src/problemtype/caseFile.ts monitorsFilePath). Named quantities over
+ * mesh-host/src/problemtype/caseFile.ts monitorsFilePath). Named quantities over
  * the case's saved frames — user data like the view layers, so staged/synced
  * the same way. The cooperative-stop sentinel (`<stem>.kratosstop`) is
  * deliberately NOT here: it is transient (written, then removed after the
@@ -74,7 +74,7 @@ export const MESH_MONITORS_SIDECAR = ".kratosmonitors.json";
 
 /**
  * mesh 5.44.0's rule-defined SubModelParts in `<stem>.kratosrules.json` (see
- * mesh/src/parser/rulePartsIO.ts). The rule beside its mesh: membership is
+ * mesh-host/src/parser/rulePartsIO.ts). The rule beside its mesh: membership is
  * re-derived after every topology-changing operation, so losing it on a cloud
  * round-trip would silently turn a live rule into frozen ids. Staged/synced
  * like the view and monitor sidecars.

@@ -4,7 +4,7 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
 import { benchmarkFolder } from './helpers/benchmarks';
-import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
+import { parseVtk } from '../mesh-host/src/parser/vtkLegacyParser';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 benchmark pressurised pipe', () => {

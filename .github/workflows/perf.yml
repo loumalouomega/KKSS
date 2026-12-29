@@ -25,7 +25,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cad/package-lock.json
-            mesh/package-lock.json
+            problemtypes/host/package-lock.json
 
       - run: npm ci
       - run: node node_modules/electron/install.js && test -x node_modules/electron/dist/electron

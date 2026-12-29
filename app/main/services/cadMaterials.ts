@@ -1,6 +1,6 @@
 import type { ProjectMaterial } from "../../../cad/src/protocol";
-import { convertQuantity, type MaterialPreset } from "../../../mesh/src/problemtype/materialCatalog";
-import { discoverMaterialLibrary, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../../mesh/src/problemtype/materialLibrary";
+import { convertQuantity, type MaterialPreset } from "../../../mesh-host/src/problemtype/materialCatalog";
+import { discoverMaterialLibrary, DEFAULT_MATERIAL_LIBRARY_PATHS } from "../../../mesh-host/src/problemtype/materialLibrary";
 
 export function cadMaterialRows(presets: MaterialPreset[]): ProjectMaterial[] {
   const ids = new Set<string>();

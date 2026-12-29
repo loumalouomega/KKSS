@@ -317,7 +317,7 @@ describe("the table itself", () => {
     };
     const actual = [
       ...registrations("cad/src/mcpServer.ts", "cad"),
-      ...registrations("mesh/src/mcp/register.ts", "mesh"),
+      ...registrations("mesh-host/src/mcp/register.ts", "mesh"),
     ].sort();
     const classified = Object.keys(TOOL_ACCESS)
       .filter((name) => name.startsWith("cad__") || name.startsWith("mesh__"))

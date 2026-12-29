@@ -3,7 +3,7 @@
  * disk, and pushes it to the provider.
  *
  * **Watcher-driven, not host-driven, and that is forced rather than chosen.**
- * `mesh/src/meshExport.ts`'s `saveMesh()` overwrites the document in place with
+ * `mesh-host/src/meshExport.ts`'s `saveMesh()` overwrites the document in place with
  * a bare `fs.promises.writeFile` *inside the submodule* and never reports the
  * path back to `MeshHost`, and the zero-modification invariant forbids changing
  * it. So a save can be observed but never intercepted. One directory watch

@@ -5,7 +5,7 @@
  * an IPC boundary, and offers nothing it cannot map.
  */
 import type { ReviewField } from "../../main/services/workflows/sampleOpen";
-import { IN_FILE_TIMELINE_EXTENSIONS, meshExtname } from "../../../mesh/src/parser/meshFormats";
+import { IN_FILE_TIMELINE_EXTENSIONS, meshExtname } from "../../../mesh-host/src/parser/meshFormats";
 import { parseFixTarget, type FixTarget } from "../../main/services/workflows/checklist";
 
 export type ShowStage = "mesh" | "case" | "results";

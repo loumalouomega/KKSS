@@ -1,5 +1,5 @@
-import { resultCompanions } from '../../../../mesh/src/problemtype/outputDiscovery';
-import { meshExtname, IN_FILE_TIMELINE_EXTENSIONS } from '../../../../mesh/src/parser/meshFormats';
+import { resultCompanions } from '../../../../mesh-host/src/problemtype/outputDiscovery';
+import { meshExtname, IN_FILE_TIMELINE_EXTENSIONS } from '../../../../mesh-host/src/parser/meshFormats';
 import { fileRevision, fingerprint, resolveReference } from './project';
 import type { ProjectStore } from './project';
 

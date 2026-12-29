@@ -11,10 +11,10 @@ import * as path from "node:path";
 import type { ShellTabInfo } from "../ipc";
 import type { ScreenState } from "./editSurface";
 import { tabInfoOf, windowTitleOf } from "./tabInfo";
-import { latestResultFile } from "../../../mesh/src/problemtype/runCore";
-import { lastStageOutputFolder } from "../../../mesh/src/problemtype/outputDiscovery";
-import { findGroupForFile, groupVtkFiles } from "../../../mesh/src/parser/vtkFileGroup";
-import { TIMELINE_EXTENSIONS } from "../../../mesh/src/parser/meshFormats";
+import { latestResultFile } from "../../../mesh-host/src/problemtype/runCore";
+import { lastStageOutputFolder } from "../../../mesh-host/src/problemtype/outputDiscovery";
+import { findGroupForFile, groupVtkFiles } from "../../../mesh-host/src/parser/vtkFileGroup";
+import { TIMELINE_EXTENSIONS } from "../../../mesh-host/src/parser/meshFormats";
 
 export type TabOrchestrationMode = "cad" | "mesh";
 

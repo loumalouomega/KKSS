@@ -7,7 +7,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { describe, expect, it } from "vitest";
 import type { Layer } from "../cad/src/protocol";
-import type { UserLayer } from "../mesh/src/parser/userLayers";
+import type { UserLayer } from "../mesh-host/src/parser/userLayers";
 import {
   cadColorToRgb,
   cadToViewLayers,

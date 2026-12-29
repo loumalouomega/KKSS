@@ -5,11 +5,11 @@
  */
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { writeMdpa } from "../../../../mesh/src/parser/writers/mdpaWriter";
-import { parseMdpa } from "../../../../mesh/src/parser/mdpaParser";
-import { defaultCaseState } from "../../../../mesh/src/problemtype/api";
-import { structural } from "../../../../mesh/src/problemtype/builtins/structural";
-import { caseMeshOf, cutShape } from "../../../../mesh/src/problemtype/optimization/thresholdCompare";
+import { writeMdpa } from "../../../../mesh-host/src/parser/writers/mdpaWriter";
+import { parseMdpa } from "../../../../mesh-host/src/parser/mdpaParser";
+import { defaultCaseState } from "../../../../mesh-host/src/problemtype/api";
+import { structural } from "../../../../mesh-host/src/problemtype/builtins/structural";
+import { caseMeshOf, cutShape } from "../../../../mesh-host/src/problemtype/optimization/thresholdCompare";
 import { writeFileAtomic } from "../atomicWrite";
 import type { AppTool } from "../chat/appTools";
 import type { Json, Study } from "./contracts";

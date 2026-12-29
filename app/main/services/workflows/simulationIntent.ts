@@ -5,7 +5,7 @@
 // the checklist and run review. Nothing here applies a suggestion: applying
 // happens in the mesh sidebar or through an approved case-setting tool.
 import type { Finding, Json, SimulationIntent, IntentPart } from './contracts';
-import { convertQuantity } from '../../../../mesh/src/problemtype/materialCatalog';
+import { convertQuantity } from '../../../../mesh-host/src/problemtype/materialCatalog';
 import { fingerprint } from './project';
 import { emptyPartIdentityChanges, matchPartIdentities, type PartIdentityChanges } from '../partIdentity';
 

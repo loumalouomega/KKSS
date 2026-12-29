@@ -7,7 +7,7 @@ import { StringDecoder } from 'node:string_decoder';
 import { wasmEnvelope } from './kkssCore';
 import { table, jsonTwin } from './reportHtml';
 import { formatRssBytes } from './runOutputCore';
-import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
+import { CONVERGENCE_ADAPTERS } from '../../../../mesh-host/src/problemtype/mainKratosTemplate';
 import type { Evidence, Finding, Json, Quantity, Run, Study } from './contracts';
 import { convergencePlots } from '../../../shared/convergencePlots';
 import { computeSanityEstimates, type SanityEstimate } from './sanityEstimate';

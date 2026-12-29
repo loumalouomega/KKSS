@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluateFormula } from "../app/main/services/workflows/formulaQuantity";
-import { parseVtk } from "../mesh/src/parser/vtkLegacyParser";
+import { parseVtk } from "../mesh-host/src/parser/vtkLegacyParser";
 
 const model = parseVtk(`# vtk DataFile Version 3.0
 t

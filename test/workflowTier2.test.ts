@@ -8,9 +8,9 @@ import { ProjectStore } from '../app/main/services/workflows/project';
 import { richardson, meshSensitivity, type Refinement } from '../app/main/services/workflows/refinement';
 import { buildEvidence, reviewHtml, makeReview } from '../app/main/services/workflows/review';
 import { compareVariants, comparisonHtml } from '../app/main/services/workflows/comparison';
-import { discoverOutputs } from '../mesh/src/problemtype/outputDiscovery';
-import { solverArgv, THREAD_BOOTSTRAP } from '../mesh/src/problemtype/threadControl';
-import { CONVERGENCE_ADAPTERS } from '../mesh/src/problemtype/mainKratosTemplate';
+import { discoverOutputs } from '../mesh-host/src/problemtype/outputDiscovery';
+import { solverArgv, THREAD_BOOTSTRAP } from '../mesh-host/src/problemtype/threadControl';
+import { CONVERGENCE_ADAPTERS } from '../mesh-host/src/problemtype/mainKratosTemplate';
 import type { Evidence, Run, Study, Task } from '../app/main/services/workflows/contracts';
 const roots: string[] = [];
 async function temp() { const p = await fs.mkdtemp(path.join(os.tmpdir(), 'tier2-')); roots.push(p); return p; }

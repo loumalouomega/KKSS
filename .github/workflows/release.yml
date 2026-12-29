@@ -32,7 +32,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cad/package-lock.json
-            mesh/package-lock.json
+            problemtypes/host/package-lock.json
       - name: Rebuild and compare Rust WASM cores
         run: bash tools/verify-wasm.sh
 
@@ -80,7 +80,7 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             cad/package-lock.json
-            mesh/package-lock.json
+            problemtypes/host/package-lock.json
             doc/package-lock.json
 
       - run: npm ci

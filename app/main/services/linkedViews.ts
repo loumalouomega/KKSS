@@ -1,4 +1,4 @@
-import { modelVector, displayVector, type UpAxis } from "../../../mesh/src/parser/render/upAxis";
+import { modelVector, displayVector, type UpAxis } from "../../../mesh-host/src/parser/render/upAxis";
 /**
  * CAD beside the mesh exported from it, orbiting together (View ▸ CAD Beside
  * This Mesh). The link is the export's handoff manifest: it names the source

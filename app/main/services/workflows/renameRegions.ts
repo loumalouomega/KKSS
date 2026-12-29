@@ -1,6 +1,6 @@
 import { promises as fs, readFileSync } from "node:fs";
 import path from "node:path";
-import { meshStem } from "../../../../mesh/src/parser/meshFormats";
+import { meshStem } from "../../../../mesh-host/src/parser/meshFormats";
 import { writeFileAtomic } from "../atomicWrite";
 import type { Project, Study } from "./contracts";
 import { fingerprint, resolveReference, type ProjectStore } from "./project";

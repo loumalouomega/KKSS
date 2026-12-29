@@ -5,9 +5,9 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
 import { benchmarkFolder } from './helpers/benchmarks';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { structural } from '../mesh/src/problemtype/builtins/structural';
-import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { structural } from '../mesh-host/src/problemtype/builtins/structural';
+import { parseVtk } from '../mesh-host/src/parser/vtkLegacyParser';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
 function beamMesh(n: number): string {

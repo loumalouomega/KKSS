@@ -4,8 +4,8 @@
 // sources. Glue only — parsing and validation stay in the mesh submodule's
 // materialLibrary/materialCatalog modules.
 import * as path from 'node:path';
-import { discoverMaterialLibrary, presetFilePaths, DEFAULT_MATERIAL_LIBRARY_PATHS } from '../../../../mesh/src/problemtype/materialLibrary';
-import { BUILTIN_PRESETS, type MaterialPreset } from '../../../../mesh/src/problemtype/materialCatalog';
+import { discoverMaterialLibrary, presetFilePaths, DEFAULT_MATERIAL_LIBRARY_PATHS } from '../../../../mesh-host/src/problemtype/materialLibrary';
+import { BUILTIN_PRESETS, type MaterialPreset } from '../../../../mesh-host/src/problemtype/materialCatalog';
 
 export { DEFAULT_MATERIAL_LIBRARY_PATHS };
 

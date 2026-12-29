@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { groupRuns, markedModel } from "../app/main/services/workflows/sensorMarks";
-import { parseVtk } from "../mesh/src/parser/vtkLegacyParser";
+import { parseVtk } from "../mesh-host/src/parser/vtkLegacyParser";
 import type { Project } from "../app/main/services/workflows/contracts";
 
 const tet = "# vtk DataFile Version 3.0\nt\nASCII\nDATASET UNSTRUCTURED_GRID\nPOINTS 4 float\n0 0 0\n1 0 0\n0 1 0\n0 0 1\nCELLS 1 5\n4 0 1 2 3\nCELL_TYPES 1\n10\n";

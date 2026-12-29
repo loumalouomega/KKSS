@@ -1,11 +1,11 @@
 import { expect, it } from "vitest";
 import { frameBeamMesh } from "../cad/src/frameBeamMesh";
 import { planFrameMembers, STARTER_FRAME_PROFILES, type FrameEdgeInput } from "../cad/src/frameMembers";
-import { parseMdpa } from "../mesh/src/parser/mdpaParser";
-import { parseHandoff } from "../mesh/src/problemtype/handoff";
-import { suggestHandoffAssignments, applyHandoffSuggestions } from "../mesh/src/problemtype/handoffSuggestions";
-import { structural } from "../mesh/src/problemtype/builtins/structural";
-import { defaultCaseState } from "../mesh/src/problemtype/api";
+import { parseMdpa } from "../mesh-host/src/parser/mdpaParser";
+import { parseHandoff } from "../mesh-host/src/problemtype/handoff";
+import { suggestHandoffAssignments, applyHandoffSuggestions } from "../mesh-host/src/problemtype/handoffSuggestions";
+import { structural } from "../mesh-host/src/problemtype/builtins/structural";
+import { defaultCaseState } from "../mesh-host/src/problemtype/api";
 import { TOOL_ACCESS } from "../app/main/services/chat/toolPolicy";
 import { SCOPED_TOOL_PATH_ARGS } from "../app/main/services/chat/toolPaths";
 

@@ -5,8 +5,8 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
 import { benchmarkFolder } from './helpers/benchmarks';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { convectionDiffusion } from '../mesh/src/problemtype/builtins/convectionDiffusion';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { convectionDiffusion } from '../mesh-host/src/problemtype/builtins/convectionDiffusion';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
 /** Temperature on the line y = z = const edges at (x, y), interpolated between the two nearest nodes along `axis`. */

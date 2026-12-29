@@ -1,7 +1,7 @@
 /** Shows suggested sensors on the mesh: a copy of it with a marker at each point and a SENSOR field holding its rank. */
 import * as path from "node:path";
-import { writeVtkLegacyTs } from "../../../../mesh/src/parser/writers/vtkLegacyWriter";
-import type { MdpaModel } from "../../../../mesh/src/parser/types";
+import { writeVtkLegacyTs } from "../../../../mesh-host/src/parser/writers/vtkLegacyWriter";
+import type { MdpaModel } from "../../../../mesh-host/src/parser/types";
 import { writeFileAtomic } from "../atomicWrite";
 import type { Project } from "./contracts";
 

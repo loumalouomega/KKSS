@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { highlightModel } from "../app/main/services/workflows/loadHighlight";
-import { parseMdpa } from "../mesh/src/parser/mdpaParser";
+import { parseMdpa } from "../mesh-host/src/parser/mdpaParser";
 
 const part = (name: string, lists: Partial<Record<"Nodes" | "Elements" | "Conditions", number[]>>, inner = "") =>
   `Begin SubModelPart ${name}\n${(["Nodes", "Elements", "Conditions"] as const).map(k => lists[k] ? `Begin SubModelPart${k}\n${lists[k]!.join("\n")}\nEnd SubModelPart${k}\n` : "").join("")}${inner}End SubModelPart\n`;

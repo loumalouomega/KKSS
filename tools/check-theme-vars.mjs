@@ -10,15 +10,15 @@ const root = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 
 const sources = [
   "cad/media/viewer.css",
-  "mesh/webview/style.css", // source of media/style.css (mesh/media is gitignored)
-  "mesh/webview/design-system.css", // mesh 3.0.0's shared token/base layer
+  "mesh-host/webview/style.css", // source of media/style.css (mesh/media is gitignored)
+  "mesh-host/webview/design-system.css", // mesh 3.0.0's shared token/base layer
 ];
 const themeFile = "app/renderer/theme/vscode-vars.css";
 // mesh's style.css builds on --ds-* tokens that live only in design-system.css.
 // The page links both (tools/webviewMarkup.ts), so a token style.css uses but
 // design-system.css never defines would render as an unresolved color/radius.
-const dsConsumer = "mesh/webview/style.css";
-const dsDefiner = "mesh/webview/design-system.css";
+const dsConsumer = "mesh-host/webview/style.css";
+const dsDefiner = "mesh-host/webview/design-system.css";
 
 // KKSS's own pages consume the same variables (they share kkss-ui.css and the
 // Dark+ definitions), so they are held to the same rule — an undefined variable

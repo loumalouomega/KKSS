@@ -517,7 +517,7 @@ const shootFull = async (page, file) => {
 
 async function sessionProblemtypes() {
   const paramsSrc = path.join(PROBLEMTYPE_EXAMPLES(), HOOK_SUBDIR, "implicit_vertex_morphing", "optimization_parameters.json");
-  const summarySrc = path.join(root, "mesh", "src", "test", "fixtures", "optimization", "gradient_projection_cut.csv");
+  const summarySrc = path.join(root, "mesh-host", "src", "test", "fixtures", "optimization", "gradient_projection_cut.csv");
   const meshSrc = path.join(PROBLEMTYPE_EXAMPLES(), HOOK_SUBDIR, "hook.mdpa");
   for (const f of [meshSrc, paramsSrc, summarySrc]) {
     if (!fs.existsSync(f)) {

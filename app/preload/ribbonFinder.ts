@@ -1,5 +1,5 @@
 import { allRibbonItems } from "../../cad/src/webview/ribbon";
-import { RIBBON_GROUPS, RIBBON_TABS } from "../../mesh/src/parser/ribbonSpec";
+import { RIBBON_GROUPS, RIBBON_TABS } from "../../mesh-host/src/parser/ribbonSpec";
 import { visible, type Target } from "./commandFinder";
 
 /** Read both integrated ribbon catalogues without visiting tabs during search. */

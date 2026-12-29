@@ -5,7 +5,7 @@ import * as path from "node:path";
 import { WorkflowService } from "../app/main/services/workflows/service";
 import { planRevision } from "../app/main/services/workflows/queue";
 import type { Json } from "../app/main/services/workflows/contracts";
-import { CONVERGENCE_ADAPTERS } from "../mesh/src/problemtype/mainKratosTemplate";
+import { CONVERGENCE_ADAPTERS } from "../mesh-host/src/problemtype/mainKratosTemplate";
 
 const adapter = CONVERGENCE_ADAPTERS.structural;
 const step = (iteration: number, converged: boolean, residual = 1e-3) =>

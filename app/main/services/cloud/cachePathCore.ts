@@ -17,7 +17,7 @@
  *   `meshExtname` — `case.post.msh` must survive intact or it routes as Gmsh.
  */
 import { createHash } from "node:crypto";
-import { meshExtname, meshStem } from "../../../../mesh/src/parser/meshFormats";
+import { meshExtname, meshStem } from "../../../../mesh-host/src/parser/meshFormats";
 import {
   CAD_SIDECAR_SUFFIXES,
   MACRO_LIBRARY_NAME,

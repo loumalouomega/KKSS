@@ -1,7 +1,7 @@
 import { finishOpen } from "../services/performance";
 import { sanitizeSelection, type SelectionSummary } from "../services/selectionSummary";
-import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../../../mesh/src/parser/embedderContract";
-import { isNavPreset, NAV_PRESETS } from "../../../mesh/src/parser/embedderContract";
+import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../../../mesh-host/src/parser/embedderContract";
+import { isNavPreset, NAV_PRESETS } from "../../../mesh-host/src/parser/embedderContract";
 import { MESH_VIEW_COMMAND_DENYLIST } from "../services/viewCommands";
 import { ViewRequestCorrelator } from "../services/viewRequestCorrelator";
 /**
@@ -12,7 +12,7 @@ import { ViewRequestCorrelator } from "../services/viewRequestCorrelator";
  * globalStorageUri → persistent app data) and a
  * WebviewPanel wrapping our WebContentsView + IPC channel.
  *
- * MMG wiring mirrors mesh/src/extension.ts activate(): worker runner +
+ * MMG wiring mirrors mesh-host/src/extension.ts activate(): worker runner +
  * wasmBinary handed to the loader (mmgWorker.js/mmg-core.wasm sit next to
  * out/main.js — the __dirname contract in mmgWorkerClient.ts). mesh 5.5.0
  * adds the oracle + meshio-write runners (same contract) and the linked-
@@ -44,7 +44,7 @@ import { ViewRequestCorrelator } from "../services/viewRequestCorrelator";
  * view upstream reads it from is not reachable here.
  *
  * Page skeleton note: since mesh 3.15.0 both providers build their HTML through
- * mesh/src/previewHtml.ts → `webviewChrome.buildPreviewHtml`, which is now the
+ * mesh-host/src/previewHtml.ts → `webviewChrome.buildPreviewHtml`, which is now the
  * upstream source of truth tools/webviewMarkup.ts must track (it used to be
  * `mdpaEditorProvider.getHtml`). The output still lands on the fake webview's
  * inert `html` setter below — our page is generated at build time.
@@ -73,31 +73,31 @@ import { app, ipcMain, WebContentsView } from "electron";
 import * as fs from "node:fs";
 import * as path from "node:path";
 import type * as vscodeTypes from "vscode";
-import { MdpaEditorProvider } from "../../../mesh/src/mdpaEditorProvider";
-import { VtkEditorProvider } from "../../../mesh/src/vtkEditorProvider";
-import { FlowgraphController } from "../../../mesh/src/flowgraphController";
-import type { RunManager } from "../../../mesh/src/runManager";
-import type { RecentMeshStore } from "../../../mesh/src/recentMeshes";
-import type { MenuMessage } from "../../../mesh/src/meshExport";
-import type { MeshPreviewDocument } from "../../../mesh/src/meshDocument";
-import { configureMmg } from "../../../mesh/src/parser/remesh";
-import { configureMmgRunner, configureOracleRunner } from "../../../mesh/src/parser/operations";
-import { runMmgInWorker } from "../../../mesh/src/mmgWorkerClient";
-import { runOracleInWorker } from "../../../mesh/src/oracleOpWorkerClient";
-import { configureMeshioWriteRunner } from "../../../mesh/src/parser/writers/meshWriter";
-import { runMeshioWriteInWorker } from "../../../mesh/src/meshioWriteWorkerClient";
-import { configureMeshioReadRunner } from "../../../mesh/src/parser/meshio";
-import { runMeshioReadInWorker } from "../../../mesh/src/meshioReadWorkerClient";
-import { configureDerivedRunner } from "../../../mesh/src/parser/derivedRunner";
-import { runDerivedInWorker } from "../../../mesh/src/derivedWorkerClient";
-import { packSeries } from "../../../mesh/src/sequenceExport";
+import { MdpaEditorProvider } from "../../../mesh-host/src/mdpaEditorProvider";
+import { VtkEditorProvider } from "../../../mesh-host/src/vtkEditorProvider";
+import { FlowgraphController } from "../../../mesh-host/src/flowgraphController";
+import type { RunManager } from "../../../mesh-host/src/runManager";
+import type { RecentMeshStore } from "../../../mesh-host/src/recentMeshes";
+import type { MenuMessage } from "../../../mesh-host/src/meshExport";
+import type { MeshPreviewDocument } from "../../../mesh-host/src/meshDocument";
+import { configureMmg } from "../../../mesh-host/src/parser/remesh";
+import { configureMmgRunner, configureOracleRunner } from "../../../mesh-host/src/parser/operations";
+import { runMmgInWorker } from "../../../mesh-host/src/mmgWorkerClient";
+import { runOracleInWorker } from "../../../mesh-host/src/oracleOpWorkerClient";
+import { configureMeshioWriteRunner } from "../../../mesh-host/src/parser/writers/meshWriter";
+import { runMeshioWriteInWorker } from "../../../mesh-host/src/meshioWriteWorkerClient";
+import { configureMeshioReadRunner } from "../../../mesh-host/src/parser/meshio";
+import { runMeshioReadInWorker } from "../../../mesh-host/src/meshioReadWorkerClient";
+import { configureDerivedRunner } from "../../../mesh-host/src/parser/derivedRunner";
+import { runDerivedInWorker } from "../../../mesh-host/src/derivedWorkerClient";
+import { packSeries } from "../../../mesh-host/src/sequenceExport";
 import { Uri } from "../vscodeShim";
 import type { ReviewField } from "../services/workflows/sampleOpen";
 import type { RecoveryService } from "../services/recovery";
 import { stateStore } from "../services/stateStore";
 import { showQuickPick } from "../services/quickPick";
 import { t } from "../../shared/i18n";
-import { previewLinks } from "../../../mesh/src/parser/previewLinkHub";
+import { previewLinks } from "../../../mesh-host/src/parser/previewLinkHub";
 
 /**
  * The fake ExtensionContext the submodule's host-side classes take. Exported
@@ -403,7 +403,7 @@ export class MeshHost {
     recents: RecentMeshStore,
     private readonly recovery?: MeshRecoveryOptions
   ) {
-    // MMG wiring, mirroring mesh/src/extension.ts activate().
+    // MMG wiring, mirroring mesh-host/src/extension.ts activate().
     // mesh 5.5.0 also runs the meshio++ oracle ops and the meshio++ writes in
     // their own cancellable workers (oracleOpWorker.js / meshioWriteWorker.js
     // beside out/main.js, same __dirname contract); without these two lines

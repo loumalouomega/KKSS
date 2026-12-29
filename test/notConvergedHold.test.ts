@@ -8,7 +8,7 @@ import { fingerprint } from "../app/main/services/workflows/project";
 import type { Json } from "../app/main/services/workflows/contracts";
 import { monitorVerdict } from "../app/main/services/workflows/review";
 import { planRevision } from "../app/main/services/workflows/queue";
-import { CONVERGENCE_ADAPTERS } from "../mesh/src/problemtype/mainKratosTemplate";
+import { CONVERGENCE_ADAPTERS } from "../mesh-host/src/problemtype/mainKratosTemplate";
 import { nextIterate, type Iterate, type SeekSpec } from "../app/main/services/workflows/goalSeek";
 import { parameterPlotSvg, parameterTables } from "../app/main/services/workflows/parameterTable";
 

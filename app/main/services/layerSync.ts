@@ -31,7 +31,7 @@ import {
   type LayerDrawSubset,
 } from "../../../cad/src/layersSidecar";
 import type { Layer } from "../../../cad/src/protocol";
-import { viewFilePath } from "../../../mesh/src/problemtype/caseFile";
+import { viewFilePath } from "../../../mesh-host/src/problemtype/caseFile";
 import {
   layerColorToHex,
   newLayerId,
@@ -40,7 +40,7 @@ import {
   serializeViewSidecar,
   validateUserLayers,
   type UserLayer,
-} from "../../../mesh/src/parser/userLayers";
+} from "../../../mesh-host/src/parser/userLayers";
 
 export interface LayerSyncReport {
   created: string[];

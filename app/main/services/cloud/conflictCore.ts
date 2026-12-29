@@ -7,7 +7,7 @@
  * `(conflict …)` name, then adopt the remote's current revision as the new
  * baseline so the next debounce tick does not re-conflict forever.
  */
-import { meshStem } from "../../../../mesh/src/parser/meshFormats";
+import { meshStem } from "../../../../mesh-host/src/parser/meshFormats";
 import { suffixOf } from "./cachePathCore";
 
 export type UploadDecision = "upload" | "conflict";

@@ -55,7 +55,7 @@ WORKDIR /kkss
 # (.dockerignore excludes the host's node_modules).
 COPY package.json package-lock.json ./
 COPY cad/package.json cad/package-lock.json ./cad/
-COPY mesh/package.json mesh/package-lock.json ./mesh/
+COPY problemtypes/host/package.json problemtypes/host/package-lock.json ./mesh-host/
 # node-gyp's tar compatibility package (package.json overrides.node-gyp.tar);
 # npm ci links it, so it must exist before the install.
 COPY tools/deps/node-gyp-tar/ ./tools/deps/node-gyp-tar/
@@ -63,7 +63,7 @@ COPY tools/deps/node-gyp-tar/ ./tools/deps/node-gyp-tar/
 # node_modules/electron/dist at build time — npm ci alone can leave it out, and
 # electron-builder needs it to assemble the packaged app below.
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci && npm run submodules:install \
+    npm ci && npm ci --prefix cad && npm ci --prefix mesh-host \
  && node node_modules/electron/install.js \
  && test -x node_modules/electron/dist/electron
 

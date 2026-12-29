@@ -165,7 +165,7 @@ export function checkAllLicenses(options = {}) {
   const lockfiles = [
     { file: path.join(root, "package-lock.json"), scope: "kkss" },
     { file: path.join(root, "cad/package-lock.json"), scope: "cad" },
-    { file: path.join(root, "mesh/package-lock.json"), scope: "mesh" },
+    { file: path.join(root, "mesh-host/package-lock.json"), scope: "mesh" },
   ];
   const allComponents = [];
   const errors = [];

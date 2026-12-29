@@ -20,9 +20,9 @@ export function parseFormatCounts(source) {
 }
 export function readRoutingRegistry(root = '.') {
   const read = file => readFileSync(`${root}/${file}`, 'utf8');
-  const counts = parseFormatCounts(read('mesh/src/parser/meshioFormats.ts'));
+  const counts = parseFormatCounts(read('mesh-host/src/parser/meshioFormats.ts'));
   const cad = body(read('cad/src/fileRouter.ts'), 'EXTENSION_MAP', '{', '}');
-  const native = read('mesh/src/parser/meshFormats.ts');
+  const native = read('mesh-host/src/parser/meshFormats.ts');
   const suffixes = new Set([
     ...[...cad.matchAll(/^\s*"?([a-z0-9]+(?:\.[a-z0-9]+)*)"?\s*:/gm)].map(match => match[1]),
     ...counts.readExtensions.map(ext => ext.slice(1)),

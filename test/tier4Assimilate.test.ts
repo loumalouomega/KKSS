@@ -4,9 +4,9 @@ import { describe, expect, it } from 'vitest';
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { liveProject, type Planned } from './helpers/liveProject';
-import { defaultCaseState } from '../mesh/src/problemtype/api';
-import { convectionDiffusion } from '../mesh/src/problemtype/builtins/convectionDiffusion';
-import { parseVtk } from '../mesh/src/parser/vtkLegacyParser';
+import { defaultCaseState } from '../mesh-host/src/problemtype/api';
+import { convectionDiffusion } from '../mesh-host/src/problemtype/builtins/convectionDiffusion';
+import { parseVtk } from '../mesh-host/src/parser/vtkLegacyParser';
 import type { Json, Study } from '../app/main/services/workflows/contracts';
 
 describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 correction with measurements', () => {

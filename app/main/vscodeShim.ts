@@ -3,37 +3,37 @@
  * (esbuild alias, main bundle only). It implements exactly the API surface the
  * mesh submodule's host-side code touches at runtime when driven by KKSS:
  *
- *   mesh/src/meshExport.ts       — window.show{Open,Save}Dialog, showQuickPick,
+ *   mesh-host/src/meshExport.ts       — window.show{Open,Save}Dialog, showQuickPick,
  *                                  validated showInputBox, show*Message,
  *                                  extensions.getExtension and script-free
  *                                  window.createWebviewPanel for export reports,
  *                                  Uri.file, commands.executeCommand("vscode.openWith")
- *   mesh/src/opHistory.ts        — same dialog/message surface
- *   mesh/src/*EditorProvider     — workspace.createFileSystemWatcher(RelativePattern),
+ *   mesh-host/src/opHistory.ts        — same dialog/message surface
+ *   mesh-host/src/*EditorProvider     — workspace.createFileSystemWatcher(RelativePattern),
  *                                  window.withProgress, Uri.joinPath, globalState
  *                                  (via the fake ExtensionContext in meshHost.ts),
  *                                  globalStorageUri for durable recording drafts,
  *                                  workspace.getConfiguration("kratos.flowgraph")
- *   mesh/src/flowgraphController — workspace.getConfiguration, Uri.parse (non-file
+ *   mesh-host/src/flowgraphController — workspace.getConfiguration, Uri.parse (non-file
  *                                  URIs), env.asExternalUri (identity — no
  *                                  Remote-SSH/tunnel in KKSS)
- *   mesh/src/ptController.ts     — workspace.openTextDocument + window.showTextDocument
+ *   mesh-host/src/ptController.ts     — workspace.openTextDocument + window.showTextDocument
  *                                  (routed to the app's own text-editor screen),
  *                                  workspace.workspaceFolders,
  *                                  commands.executeCommand("kratos.vtk.openLatestResults")
- *   mesh/src/runManager.ts       — EventEmitter, Disposable, window.createOutputChannel,
+ *   mesh-host/src/runManager.ts       — EventEmitter, Disposable, window.createOutputChannel,
  *                                  context.workspaceState (see mesh/meshHost.ts),
  *                                  commands.executeCommand("setContext")
- *   mesh/src/recentMeshes.ts     — EventEmitter, context.globalState, and
+ *   mesh-host/src/recentMeshes.ts     — EventEmitter, context.globalState, and
  *                                  commands.executeCommand("setContext") again;
  *                                  it fires on EVERY file open (both providers
  *                                  record there), so that case must stay a
  *                                  cheap no-op rather than a throw
- *   mesh/src/previewHtml.ts      — Uri.joinPath, webview.asWebviewUri (identity,
+ *   mesh-host/src/previewHtml.ts      — Uri.joinPath, webview.asWebviewUri (identity,
  *                                  via meshHost.ts's fake panel),
  *                                  workspace.getConfiguration("kratos.flowgraph")
- *   mesh/src/*EditorProvider,     — workspace.save(uri): mesh 3.18.0 routes
- *   mesh/src/meshDocument.ts        File ▸ Save through VS Code rather than
+ *   mesh-host/src/*EditorProvider,     — workspace.save(uri): mesh 3.18.0 routes
+ *   mesh-host/src/meshDocument.ts        File ▸ Save through VS Code rather than
  *                                  calling saveMesh directly, so only VS Code
  *                                  (here: the saveMesh hook) can clear the
  *                                  dirty marker it set. Resolved by finding
@@ -59,10 +59,10 @@
  * Three modules are deliberately NOT served, because each is reachable only
  * from the submodule's own activate(), which KKSS never calls (meshHost.ts
  * constructs the providers directly):
- *   mesh/src/runTreeView.ts   — createTreeView, TreeItem, ThemeIcon, MarkdownString
- *   mesh/src/sidebarViews.ts  — createTreeView, TreeItem, commands.registerCommand
+ *   mesh-host/src/runTreeView.ts   — createTreeView, TreeItem, ThemeIcon, MarkdownString
+ *   mesh-host/src/sidebarViews.ts  — createTreeView, TreeItem, commands.registerCommand
  *                               (mesh 3.15.0's Kratos activity-bar panel)
- *   mesh/src/emptyPreview.ts  — general window.createWebviewPanel
+ *   mesh-host/src/emptyPreview.ts  — general window.createWebviewPanel
  * Tree APIs and commands.registerCommand remain out of the bundle and shim;
  * createWebviewPanel supports script-free kratos.exportReport and the narrow,
  * trusted generated kratos.plotBuilder page. It is not a general panel host.
@@ -78,7 +78,7 @@ import { app, dialog, shell } from "electron";
 import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as nodePath from "node:path";
-import meshPackage from "../../mesh/package.json";
+import meshPackage from "../../mesh-host/package.json";
 import { showOpenDialog as electronOpen, showSaveDialog as electronSave, FileFilter } from "./services/dialogs";
 import { showInputBox as electronInputBox, showQuickPick as electronQuickPick, QuickPickItem } from "./services/quickPick";
 import { toast, progressToast } from "./services/notifications";

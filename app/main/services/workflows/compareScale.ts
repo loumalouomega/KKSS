@@ -4,10 +4,10 @@
  * A step or unit that does not match is refused, never filled with zero.
  */
 import * as path from "node:path";
-import { groupVtkFiles, fileFor } from "../../../../mesh/src/parser/vtkFileGroup";
-import { writeVtkLegacyTs } from "../../../../mesh/src/parser/writers/vtkLegacyWriter";
-import { parseVtkFile } from "../../../../mesh/src/parser/vtkLegacyParser";
-import type { MdpaModel } from "../../../../mesh/src/parser/types";
+import { groupVtkFiles, fileFor } from "../../../../mesh-host/src/parser/vtkFileGroup";
+import { writeVtkLegacyTs } from "../../../../mesh-host/src/parser/writers/vtkLegacyWriter";
+import { parseVtkFile } from "../../../../mesh-host/src/parser/vtkLegacyParser";
+import type { MdpaModel } from "../../../../mesh-host/src/parser/types";
 import type { Evidence } from "./contracts";
 import { UNITS } from "../../../shared/units";
 import { writeFileAtomic } from "../atomicWrite";

@@ -8,8 +8,8 @@ import * as path from 'node:path';
 import type { Json, Study, Task } from '../../app/main/services/workflows/contracts';
 import { WorkflowService } from '../../app/main/services/workflows/service';
 import { planRevision } from '../../app/main/services/workflows/queue';
-import { defaultCaseState } from '../../mesh/src/problemtype/api';
-import { structural } from '../../mesh/src/problemtype/builtins/structural';
+import { defaultCaseState } from '../../mesh-host/src/problemtype/api';
+import { structural } from '../../mesh-host/src/problemtype/builtins/structural';
 
 const repository = path.resolve(__dirname, '../..');
 const cache = path.join(repository, 'node_modules', '.cache', 'kkss-tier4');
@@ -26,7 +26,7 @@ export async function liveProject(label: string) {
     const cad = new Client({ name: 'tier4-live-cad', version: '1.0.0' });
     const mesh = new Client({ name: 'tier4-live-mesh', version: '1.0.0' });
     await cad.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(cadRoot, 'dist', 'mcp-server.js')], env: { ...process.env, CAD_PREVIEW_ROOT: cadRoot } as Record<string, string>, stderr: 'pipe' }));
-    await mesh.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repository, 'mesh', 'dist', 'mcpServer.js')], stderr: 'pipe' }));
+    await mesh.connect(new StdioClientTransport({ command: process.execPath, args: [path.join(repository, 'mesh-host', 'dist', 'mcpServer.js')], stderr: 'pipe' }));
     const rawCall = async (name: string, args: Record<string, unknown>): Promise<ToolResult> => {
       const [server, tool] = name.split('__');
       return await (server === 'cad' ? cad : mesh).callTool({ name: tool, arguments: args }) as ToolResult;

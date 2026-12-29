@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { filterPresentationCommands, isCadPresentationCommand, isMeshPresentationCommand, type ViewCommandEntry } from "../app/main/services/viewCommands";
-import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../mesh/src/parser/embedderContract";
+import { buildCommandCatalogue, resolveEmbedderCommandInvocation } from "../mesh-host/src/parser/embedderContract";
 
 const entry = (over: Partial<ViewCommandEntry>): ViewCommandEntry => ({
   id: "x", title: "X", category: "view", available: true, ...over,

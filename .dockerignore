@@ -29,3 +29,7 @@ icons/build-ui
 #   icons/app/*.png   — the Linux window icon and electron-builder's app icon
 #   doc/public/examples/tutorials/*.zip + LICENSE — esbuild stages them into
 #                       out/examples/ for Help ▸ Examples (the build throws without)
+
+# Generated integration workspace
+mesh-host/
+.mesh-host-*/

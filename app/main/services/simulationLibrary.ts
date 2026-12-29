@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { lstat, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
-import { parseCaseJson, caseFilePath } from "../../../mesh/src/problemtype/caseFile";
+import { parseCaseJson, caseFilePath } from "../../../mesh-host/src/problemtype/caseFile";
 import { starters } from "../../shared/simulationStarters";
 import { t } from "../../shared/i18n";
 import { sidecarNamesFor } from "./cloud/cachePathCore";

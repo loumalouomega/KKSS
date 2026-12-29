@@ -16,7 +16,7 @@ maintenance**; this skill is the operational wrapper around it. Follow both.
 
 ### Shared Problemtypes revision
 
-Initialise submodules recursively. Only KKSS pins `problemtypes`. Publish shared sources first, then update that top-level gitlink. Both viewers use the sibling checkout. Update viewer gitlinks only when their code changes. Run `npm run problemtypes:check` and `npm test --prefix problemtypes`. Edit the shared sources rather than the generated copies staged inside Mesh.
+Initialise submodules recursively. Only KKSS pins `problemtypes`. Publish shared sources first, then update that top-level gitlink. CAD reads the sibling checkout directly. Run `npm run mesh:stage` to validate the integration patch and assemble `mesh-host/` outside Mesh. Update viewer gitlinks only when their code changes. Run `npm run problemtypes:check` and `npm test --prefix problemtypes`. Edit the shared sources rather than the generated copies under `mesh-host/`.
 
 ## 1. Record the current state
 
@@ -124,7 +124,7 @@ Also read the changelog for contracts that unblock `doc/roadmap.md` items marked
   names against `toolPolicy.ts`. The pinned test checks the table, not upstream,
   so missing **and** obsolete names must be fixed by hand. State the resulting
   row arithmetic explicitly (CAD + mesh + mcp + app + kratos + pdf).
-- Re-run `npm run package --prefix mesh` after the bump so `out/meshio/` is the
+- Re-run `npm run package --prefix mesh-host` after the bump so `out/meshio/` is the
   new version, and check the full artifact pair (eight files) is present.
 
 ## 6. Docs, version and changelog
@@ -189,5 +189,5 @@ version bump. Link the session to the PR with the openchamber tool.
   `UPDATE_DOCS_REFERENCE=1 npx vitest run docsReference` regenerates the page.
 - A shell `echo` containing `->` redirects into a stray file inside the
   submodule; check `git -C cad status` and `git -C mesh status` before staging.
-- A tag bump without `npm run package --prefix mesh` leaves the old
+- A tag bump without `npm run package --prefix mesh-host` leaves the old
   `out/meshio/` in place and the MCP runtime tests keep passing against it.

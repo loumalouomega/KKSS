@@ -2,7 +2,7 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { execFile } from "node:child_process";
-import { parseVtk } from "../../../../mesh/src/parser/vtkLegacyParser";
+import { parseVtk } from "../../../../mesh-host/src/parser/vtkLegacyParser";
 import type { Json } from "./contracts";
 import { calibrate, withValues, type CalibrationOutcome, type Measurement, type Parameter } from "./calibrate";
 import { failureSignature } from "./shrinkCase";

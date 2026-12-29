@@ -1,7 +1,7 @@
 import { readFile, stat } from 'node:fs/promises';
 import { listMdpaRegions } from './regionReferences';
-import { isMdpaWasmAvailable, isWasmFault, retireMdpaWasm, scanMdpaFileWasm } from '../../../../mesh/src/parser/mdpaWasm';
-import type { MdpaScanResult } from '../../../../mesh/src/parser/mdpaParser';
+import { isMdpaWasmAvailable, isWasmFault, retireMdpaWasm, scanMdpaFileWasm } from '../../../../mesh-host/src/parser/mdpaWasm';
+import type { MdpaScanResult } from '../../../../mesh-host/src/parser/mdpaParser';
 
 export interface MdpaCountTriple { nodes: number; elements: number; conditions: number }
 

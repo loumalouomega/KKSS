@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { MODEL_FORM_CHOICES, modelFormChoices, valueAtPath } from "../app/main/services/workflows/modelForm";
-import { BUILTIN_PROBLEMTYPES } from "../mesh/src/problemtype/builtins/index";
-import { defaultCaseState } from "../mesh/src/problemtype/api";
+import { BUILTIN_PROBLEMTYPES } from "../mesh-host/src/problemtype/builtins/index";
+import { defaultCaseState } from "../mesh-host/src/problemtype/api";
 
 describe("model-form choices", () => {
   it("declares only paths and values the shipped problemtypes actually have", () => {

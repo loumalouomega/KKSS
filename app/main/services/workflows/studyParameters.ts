@@ -10,7 +10,7 @@
  * no longer exists is a finding, never a silent drop; JSON import and export
  * carry the table between projects.
  *
- * Expressions use the mesh evaluator's grammar (`mesh/src/parser/sizeExpr`,
+ * Expressions use the mesh evaluator's grammar (`mesh-host/src/parser/sizeExpr`,
  * eval-free, no `eval`): numbers, earlier parameters, `+ - * / ^`, unary
  * minus, parentheses and the mesh function/constant set. The parser
  * lowercases identifiers, so parameter names are unique case-insensitively
@@ -20,7 +20,7 @@
  * directly.
  */
 import { SETTING_PATH, settingSlot } from './settingPath';
-import { EXPR_CONSTANT_NAMES, EXPR_FUNCTION_INFO, parseSizeExpr } from '../../../../mesh/src/parser/sizeExpr';
+import { EXPR_CONSTANT_NAMES, EXPR_FUNCTION_INFO, parseSizeExpr } from '../../../../mesh-host/src/parser/sizeExpr';
 import { fingerprint } from './project';
 import type { Json } from './contracts';
 

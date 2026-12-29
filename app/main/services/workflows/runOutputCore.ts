@@ -6,11 +6,11 @@
  * Electron-free and side-effect-free. Stdout is display-only and is NEVER
  * parsed for a convergence or completion verdict.
  */
-import { CONVERGENCE_ADAPTERS } from '../../../../mesh/src/problemtype/mainKratosTemplate';
+import { CONVERGENCE_ADAPTERS } from '../../../../mesh-host/src/problemtype/mainKratosTemplate';
 import type { EntryLevel, ProgressRegistry } from '../outputCore';
 
 /** Same 100 kB cap that `WorkflowService.runDiagnostics` applies to solver logs. */
-import { parseLiveMonitorJsonl } from '../../../../mesh/src/problemtype/liveMonitors';
+import { parseLiveMonitorJsonl } from '../../../../mesh-host/src/problemtype/liveMonitors';
 
 export const MAX_RUN_OUTPUT_BYTES = 100_000;
 
