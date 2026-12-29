@@ -136,11 +136,11 @@ The proposals below are KKSS’s own. They come from [reading the three code bas
 
 ### Predict solve times well above the meshes already solved
 
-**Plan run** estimates solve time from comparable runs on the same computer. Tried on a real cantilever, a mesh 2.1 times larger than any solved before took 32 to 34 s against a range ending near 33 s, so the preview calls such estimates rough. Geometry sweeps, adaptive cycles and continued runs show no estimate. Effort: **S–M**, with a Kratos install.
+**Plan run** separates solver and analysis modes and counts nonlinear structural load steps. For a larger mesh it tests the prediction against all repeats at the largest measured size, using only smaller runs for that check. A miss widens the affected end of the range and appears in the plan summary and `app__queue_plan_preview` through `runtimeEstimate.sizeCheck`.
 
-- **First test.** Predict the finest of four mesh sizes on the [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) from the other three, on two computers, and land inside the range.
-- **Failure case.** Very short solves are dominated by start-up time; if the range misses, say so instead of narrowing it.
-- **Assistant parity.** `app__queue_plan_preview` already returns `runtimeEstimate`.
+- **Earlier evidence.** A separate cantilever run at 2.1 times the previous mesh size took 32–34 s against an upper bound near 33 s. A rough estimate can still miss.
+- **First machine checked.** The [end-loaded cantilever](./guide/verification.md#three-mesh-end-loaded-cantilever) on Linux with Kratos 10.4.3 and two threads took 0.57, 1.04, 3.47 and 7.74 seconds at 3,810, 10,762, 19,766 and 37,912 elements. The first three gave a 5.51 s estimate with a broad 1.32–52.53 s range. Replacing the third mesh with 16,500 elements (0.60 mm, 3.18 s) put the finest at 2.30 times the previous maximum. The preview flagged the 5.88 s estimate as rough. Its 1.03–159.47 s range covered the solve but was too broad for accurate scheduling. All five meshes passed the deflection, force and moment checks. The test in `test/runTime.test.ts` replays the timings.
+- **Still open.** Repeat on a second computer, including a mesh more than twice the previous maximum. Use the published coarse, base and fine cases plus intermediate 0.56 and 0.60 mm meshes. Measure the solver driver including startup, separately from meshing. Record misses and range width, especially for subsecond solves. Geometry sweeps, adaptive cycles and continued runs remain outside this estimate.
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
