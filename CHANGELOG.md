@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Plan run separates linear and nonlinear solve histories, accounts for structural load steps and warns when smaller meshes mispredicted the largest measured solve. Sweep previews flag affected rows.
+
 ## [4.5.0] - 2026-12-29
 
 - Bundle the merged CAD, Mesh and Problemtypes updates. CAD loop nesting and large Mesh section analyses now use KKSS-Common offline with scalar fallbacks.

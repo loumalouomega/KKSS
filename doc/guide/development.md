@@ -322,6 +322,8 @@ Validation: `test/jobs.test.ts`, the timeout cases in `test/kratosStartup.test.t
 
 ## AI chat sidebar (LLM agent + MCP)
 
+`app__queue_plan_preview` shares the solve-time estimate with Home. The top-level `runtimeEstimate` bounds are seconds for the whole planned run. Its optional `sizeCheck` reports the number of elements and repeat runs at the largest measured size, the median seconds per step, the range predicted from smaller meshes in seconds per step and the outcome (`within`, `slower` or `faster`). A missing check gives no evidence about accuracy.
+
 The assistant can pass a saved quantity’s field, kind and component in `sample.contour` to `app__study_open`. The existing write approval covers this operation. The workflow validates all three against the same recorded time and source before opening the viewer.
 
 The Chat toolbar button / `Ctrl+Shift+L` toggles a right-hand sidebar `WebContentsView` (lazily created in `app/main/windows.ts`; `layout()` shrinks the body views and the terminal panel by `CHAT_WIDTH` while it's shown). The renderer (`app/renderer/chat/`, dependency-free, strict CSP) talks to `app/main/services/chat/chatService.ts` over `chat:toHost` / `chat:toWebview` (`app/preload/chatPreload.ts`); all network and child-process work stays in the main process, and the transcript is replayed on `chatReady` so hiding/showing the sidebar never loses the conversation.
