@@ -1,7 +1,7 @@
 {
-  "revision": "21e492f1556a00c18bc437261d71121f337728b4",
+  "revision": "2bf3575c6b89124a7f4e9b3c29eefe7a68c7a4fe",
   "bytes": 159946,
-  "sha256": "64d1a0da1ac9c2fb4460819e795c81bf6b47c4c6f91ff389fff90c567f1d1d31",
+  "sha256": "15ac6177066bd7a4bcd22fef54ff2932e3109c73e7b854238183c786245c7680",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -106,7 +106,7 @@
       "id": "fsi",
       "title": "Fluid-structure interaction (Mok benchmark)",
       "family": "Coupled and free-surface multiphysics",
-      "bytes": 1696854
+      "bytes": 1696850
     },
     {
       "id": "cosim",

@@ -3014,7 +3014,7 @@ measured depth error; coupled channel-slab (CoSimulation) 561 nodes (392 fluid +
 / 1436 elements over three 0.05 s steps, swinging −1.904 / −0.417 / +1.543 mm
 at interface node 89 with one exchange per step and 19.6 % mass-balance error;
 Mok FSI benchmark 5632 nodes (5116 fluid + 516 structure) / 10569 elements over
-five hundred 0.05 s steps — wall-tip peak 7.793 cm at 8.5 s (5.1 mm under the
+five hundred 0.05 s steps — wall-tip peak 7.793 cm at 9.0 s (5.1 mm under the
 published 8.3 cm at ~9.5 s), 5.805 cm at 25 s (3.9 mm under 6.2 cm), steady
 inlet profile error 2.6e-9 m/s, 0.15 % ALE area-balance error, MVQN converged
 every step (mean 4.1 interface iterations, at most 10). Limits are separate
