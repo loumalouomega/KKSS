@@ -11,8 +11,40 @@ from pathlib import Path
 CASE = Path(__file__).resolve().parents[2] / 'doc/public/examples/tutorials/fsi'
 
 
-def wall(nx=3, ny=50, left=0.5, thickness=0.005):
-    """Write a rectangular solid clamped at its foot and wet on its other three sides."""
+def refine_interior(nodes, elements, boundary):
+    """Bisect every interior edge once, keeping the oriented boundary segments intact."""
+    refined = []
+    midpoints = {tuple(sorted(edge)): None for edge in boundary}
+
+    def midpoint(i, j):
+        edge = tuple(sorted((i, j)))
+        if edge not in midpoints:
+            nodes.append(tuple((a + b) / 2 for a, b in zip(nodes[i - 1], nodes[j - 1])))
+            midpoints[edge] = len(nodes)
+        return midpoints[edge]
+
+    for a, b, c in elements:
+        ab, bc, ca = midpoint(a, b), midpoint(b, c), midpoint(c, a)
+        if ab and bc and ca:
+            refined.extend([(a, ab, ca), (ab, b, bc), (ca, bc, c), (ab, bc, ca)])
+            continue
+        # Rotate without reversing orientation so AB is a boundary edge.
+        while ab:
+            a, b, c = b, c, a
+            ab, bc, ca = bc, ca, ab
+        if bc and ca:
+            refined.extend([(a, b, bc), (a, bc, ca), (ca, bc, c)])
+        elif bc:
+            refined.extend([(a, b, bc), (a, bc, c)])
+        elif ca:
+            refined.extend([(a, b, ca), (ca, b, c)])
+        else:
+            refined.append((a, b, c))
+    return refined
+
+
+def wall_mesh(nx, ny, left, thickness, interior_levels):
+    """Build a rectangular solid clamped at its foot and wet on its other three sides."""
     width = nx + 1
     nodes = [(left + thickness * i / nx, 0.25 * j / ny) for j in range(ny + 1) for i in range(width)]
     elements = []
@@ -28,6 +60,13 @@ def wall(nx=3, ny=50, left=0.5, thickness=0.005):
         + [j * width for j in range(ny, 0, -1)]
     )
     edges = list(itertools.pairwise(fixed)) + list(itertools.pairwise(interface))
+    for _ in range(interior_levels):
+        elements = refine_interior(nodes, elements, edges)
+    return nodes, elements, fixed, interface, edges
+
+
+def wall(nx=3, ny=50, left=0.5, thickness=0.005, *, interior_levels=0):
+    nodes, elements, fixed, interface, edges = wall_mesh(nx, ny, left, thickness, interior_levels)
     lines = ['Begin Properties 0', 'End Properties', 'Begin Nodes']
     lines.extend(f'{i} {x} {y} 0' for i, (x, y) in enumerate(nodes, 1))
     lines += ['End Nodes', 'Begin Elements TotalLagrangianElement2D3N']

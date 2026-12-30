@@ -6,6 +6,7 @@ import math
 import pathlib
 import sys
 import tempfile
+from collections import Counter
 
 importlib.metadata.version = lambda name: 'selftest'   # verify() records the Kratos version; there is none here
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -428,15 +429,39 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def interior_mesh_controls():
+    original, _, foot, wet, boundary = verifyInterface.wall_mesh(2, 10, .49, .02, 0)
+    for level, size in [(1, 136), (2, 520)]:
+        nodes, cells, fixed, interface, edges = verifyInterface.wall_mesh(2, 10, .49, .02, level)
+        assert (fixed, interface, edges) == (foot, wet, boundary)
+        assert nodes[:len(original)] == original
+        assert len(cells) == size and len(nodes) == len(set(nodes))
+        uses = Counter()
+        area = 0
+        for cell in cells:
+            a, b, c = [nodes[i - 1] for i in cell]
+            cross = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1])
+            assert cross > 0
+            area += cross / 2
+            for edge in zip(cell, cell[1:] + cell[:1]):
+                uses[tuple(sorted(edge))] += 1
+        assert math.isclose(area, .02 * .25)
+        assert set(uses.values()) == {1, 2}
+        assert {e for e, n in uses.items() if n == 1} == {tuple(sorted(e)) for e in boundary}
+
+
 def tip_controls():
     runs = {}
-    for factor, step, peak, end in [(1, 13, 1.693, .345), (2, 17, 3.638, 2.927), (4, 18, 4.914, 4.659)]:
+    for name, mesh in verifyTip.CASES.items():
         for method in ('native', 'transpose'):
-            shift = .01 if method == 'transpose' and factor > 1 else 0
-            runs[f'{method}_{factor}'] = [
-                (i * .05, peak if i == step else end + shift) for i in range(1, 21)
+            shift = .01 if method == 'transpose' and mesh.grid_factor > 1 else 0
+            runs[f'{method}_{name}'] = [
+                (i * .05, mesh.peak_mm if math.isclose(i * .05, mesh.peak_s) else mesh.final_mm + shift)
+                for i in range(1, 21)
             ]
     assert all(verifyTip.compare(runs)['checks'].values())
+    runs['transpose_fixed_4'][0] = (.05, 0)
+    assert not verifyTip.compare(runs)['checks']['transfer_fixed_4']
     runs['transpose_2'] = runs['native_2'].copy()
     assert not verifyTip.compare(runs)['checks']['transfer_2']
     runs['native_1'][12] = (.65, -1.693)
@@ -567,6 +592,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         interface_controls()
+        interior_mesh_controls()
         tip_controls()
         pipe_controls()
         wall_controls()
