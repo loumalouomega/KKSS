@@ -12,6 +12,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import verify  # noqa: E402
 import cavity  # noqa: E402
 import verifyWall  # noqa: E402
+import verifyPipe  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -425,6 +426,34 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def pipe_controls():
+    # A perfectly developed flow obeys f Re = 64. Use a fixed external value
+    # here so a change to the analytical function cannot move both sides.
+    q = 8.835729338221293e-6
+    steady = verifyPipe.measure([(q, q)], 3.0)
+    assert math.isclose(steady['darcy'] * steady['reynolds'], 64.0)
+    assert math.isclose(verifyPipe.exact_flow(0.6), 7.999324433468257e-6, rel_tol=1e-10)
+    # Equal end-step flows must not hide an earlier leak.
+    leak = verifyPipe.measure([(q, 0.99*q), (q, q)], 3.0)
+    assert math.isclose(leak['peak_imbalance'], 0.01)
+    for invalid in [0, -q, math.nan, math.inf]:
+        try:
+            verifyPipe.measure([(invalid, q), (q, q)], 3.0)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('Invalid inlet flow accepted')
+    space = [verifyPipe.measure([(scale*q, scale*q)], 3.0) for scale in (0.8, 0.95, 0.99)]
+    startup = [dict(flow_error=e, peak_imbalance=0) for e in (0.04, 0.03, 0.015)]
+    control = verifyPipe.measure([(q/2, q/2)], 3.0)
+    assert all(verifyPipe.checks(space, startup, control).values())
+    assert not verifyPipe.checks(space, startup, steady)['wrong_viscosity_detected']
+    assert not verifyPipe.checks(space[:-1] + [leak], startup, control)['mass_balance']
+    assert not verifyPipe.checks(space[::-1], startup, control)['space_friction']
+    startup[-1]['flow_error'] = 0.025
+    assert not verifyPipe.checks(space, startup, control)['startup_flow']
+
+
 def wall_controls():
     flux, heat = verifyWall.analytical()
     assert math.isclose(flux, 2522.60963948, rel_tol=1e-10)
@@ -488,6 +517,7 @@ def main():
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
+        pipe_controls()
         wall_controls()
         cavity_controls(root)
         benchmark_controls(root)
