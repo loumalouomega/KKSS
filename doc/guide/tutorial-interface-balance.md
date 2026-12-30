@@ -45,7 +45,7 @@ Use the [full Mok tutorial](./tutorial-fsi.md) to check the published tip histor
 
 Search **Help ▸ Examples ▸ Example gallery…** for `FSI, MVQN` and download **Flexible wall in a channel**. This shorter case has a 20 mm thick wall and a one-second inlet ramp. Its geometry and loading differ from the 5 mm Mok benchmark above.
 
-With the same Kratos environment, pass the downloaded case folder to the comparison script. It reads the prepared inputs and solves six temporary copies.
+With the same Kratos environment, pass the downloaded case folder to the comparison script. It reads the prepared inputs and solves ten temporary copies.
 
 ```bash
 OMP_NUM_THREADS=1 python tools/tutorials/verifyTip.py ../KKSS-Examples/native/flexible_wall --report tip.json
@@ -61,4 +61,18 @@ The fluid mesh keeps its 23 interface nodes. Start with the supplied matching wa
 
 On the matching mesh the wall has already swung back to 0.345 mm by 1 s. Reading only the final frame misses the peak. With either transfer method, refining the solid changes the response considerably more than switching methods on the same pair of meshes. Refinement also changes the interface sampling. These results establish neither mesh independence nor a reference displacement for Mok.
 
-Scheduled verification retains all six histories in `tip.json`. The Kratos 10.4.3 regression checks allow 3% variation in peak and final motion and one step in peak time. The maximum difference between histories must stay below 0.001 mm on the matching mesh and between 0.001 and 0.03 mm on the refined meshes. The lower bound detects accidentally running the same transfer twice.
+### Refine only the wall interior
+
+Does the peak still move when both sides sample the same 23 points? The last four solves start from the original 40 triangles. At each level, bisect every interior edge and share its midpoint between adjacent triangles. Subdivide triangles along the boundary without splitting the wet edges or the clamped foot. The fluid mesh, wall dimensions, material and time step stay the same.
+
+| Wall triangles | Standard peak (mm) | Transpose peak (mm) | Peak time (s) | Standard motion at 1 s (mm) |
+| ---: | ---: | ---: | ---: | ---: |
+| 40 | 1.693 | 1.693 | 0.65 | 0.345 |
+| 136 | 3.288 | 3.288 | 0.80 | 2.399 |
+| 520 | 3.951 | 3.951 | 0.85 | 3.352 |
+
+Even with the boundary unchanged, the standard peak rises by 2.258 mm between the first and last rows. The two transfer methods agree within 0.00004 mm at every sampled time on these three meshes. The interior discretization alone can therefore shift the coupled peak and its timing. The difference from the uniform sweep also includes changes in the elements next to the boundary, so it cannot be attributed entirely to transfer error.
+
+In `tip.json`, compare `native_1`, `native_fixed_2` and `native_fixed_4` under `history_s_mm`. Each pair gives time in seconds and horizontal displacement in millimetres. Replace `native` with `transpose` for the other transfer. The suffixes 2 and 4 indicate one and two rounds of interior bisection.
+
+Scheduled verification retains all ten histories in `tip.json`. The Kratos 10.4.3 regression checks allow 3% variation in peak and final motion and one step in peak time. The maximum difference between histories must stay below 0.001 mm on the three matching meshes and between 0.001 and 0.03 mm on the two nonmatching meshes. The lower bound detects accidentally running the same transfer twice.
