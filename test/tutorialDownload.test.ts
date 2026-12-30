@@ -76,6 +76,23 @@ describe("live tutorials", () => {
     expect(hashes.size).toBe(tutorials.length);
   });
 
+  it.each([true, false])("distinguishes local problemtypes from built-in native projects (%s)", async (local) => {
+    root = await fs.mkdtemp(path.join(os.tmpdir(), "live-"));
+    const extra = local ? [{ name: ".kratos/problemtypes/example.js", bytes: 1, sha256: digest("x") }] : [];
+    const project = { ...item, bytes: item.bytes + extra.length };
+    const catalog = JSON.stringify({
+      version: 1,
+      cases: [{ ...project, folder: "native", mesh: "mesh.mdpa", files: [...specs, ...extra] }],
+    });
+    const result = await downloadTutorial(id, root, async url => {
+      if (url.endsWith("tutorials-v1.json")) return new Response(catalog);
+      if (url.endsWith("example.js")) return new Response("x");
+      return request(url);
+    }, { ...lock, bytes: catalog.length, sha256: digest(catalog), cases: [project] });
+    expect(result.native).toBe(true);
+    expect(result.localProblemtype).toBe(local);
+  });
+
   it("lists projects offline and stages a complete case without running its driver", async () => {
     expect(tutorials.map((t) => t.id)).toEqual(expect.arrayContaining([id, "beam_roll_up"]));
     root = await fs.mkdtemp(path.join(os.tmpdir(), "live-"));

@@ -10,6 +10,7 @@ import tempfile
 importlib.metadata.version = lambda name: 'selftest'   # verify() records the Kratos version; there is none here
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import verify  # noqa: E402
+import cavity  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -423,11 +424,47 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def cavity_controls(root):
+    frame = root / 'FluidModelPart_0_50.vtk'
+    # Reverse the output order. The last reference sample is beyond 5 s.
+    points = [[1., 1., 0.], [0.5, 0.5, 0.]]
+    nodes = {(0.5, 0.5, 0.): 46, (1., 1., 0.): 121}
+    reference = {
+        'TIME': [4.999999999999998, 5.1],
+        'NODE_46': {'VELOCITY_X': [-0.1, 0], 'VELOCITY_Y': [0.01, 0], 'PRESSURE': [-0.17, 0]},
+        'NODE_121': {'VELOCITY_X': [1, 0], 'VELOCITY_Y': [0, 0], 'PRESSURE': [0, 0]},
+    }
+    fields = {'VELOCITY': [[1, 0, 0], [-0.1, 0.01, 0]], 'PRESSURE': [[0], [-0.17]]}
+    write_vtk(frame, points, [], fields)
+    assert cavity.compare(frame, nodes, reference) == dict.fromkeys(('VELOCITY_X', 'VELOCITY_Y', 'PRESSURE'), 0)
+    for name, component, message in [('PRESSURE', 0, 'PRESSURE'), ('VELOCITY', 0, 'VELOCITY_X'),
+                                     ('VELOCITY', 1, 'VELOCITY_Y'), ('VELOCITY', 2, 'Out-of-plane')]:
+        values = fields[name][1]
+        saved = values[component]
+        values[component] += 0.001
+        write_vtk(frame, points, [], fields)
+        values[component] = saved
+        try:
+            cavity.compare(frame, nodes, reference)
+        except ValueError as exc:
+            assert message in str(exc) and 'node 46' in str(exc)
+        else:
+            raise AssertionError(f'Undetected change in {message}')
+    write_vtk(frame, [points[0]] * 2, [], fields)
+    try:
+        cavity.compare(frame, nodes, reference)
+    except ValueError as exc:
+        assert 'repeated point' in str(exc)
+    else:
+        raise AssertionError('Repeated point accepted')
+
+
 def main():
     built = {'structural': structural, 'thermal': thermal, 'potential-flow': potential, 'shallow-water': shallow, 'fluid': fluid, 'buoyancy-cavity': buoyancy, 'conjugate-channel': conjugate, 'shake-table': shake, 'rans': rans, 'wind-tunnel': wind_tunnel, 'fsi': fsi, 'cosim': cosim, 'fsi-mok': mok, 'eigen': eigen, 'two-fluids': two_fluids, 'eigen-free-free': eigen_freefree}
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
+        cavity_controls(root)
         benchmark_controls(root)
         for case, build in built.items():
             d = build(root)
