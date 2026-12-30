@@ -70,6 +70,21 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/tutorial-verification"
           "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyInterface.py --report "$RUNNER_TEMP/tutorial-verification/interface.json"
+      - name: Read the gallery revision
+        id: gallery
+        run: node -p "'revision=' + require('./app/main/services/tutorialCatalog.json').revision" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v7
+        with:
+          repository: loumalouomega/KKSS-Examples
+          ref: ${{ steps.gallery.outputs.revision }}
+          path: gallery-input
+          sparse-checkout: native/flexible_wall
+          persist-credentials: false
+      - name: Compare tip histories on matching and refined walls
+        env:
+          OMP_NUM_THREADS: '1'
+        run: |
+          "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyTip.py gallery-input/native/flexible_wall --report "$RUNNER_TEMP/tutorial-verification/tip.json"
       - name: Verify CAD frame exports against hand calculations
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python

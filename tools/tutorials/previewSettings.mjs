@@ -1,5 +1,8 @@
 // Offline gallery capture settings for solved results and mesh-only cards.
 const setups = {
+  cooling_wall: ['TEMPERATURE', 'front'],
+  flexible_wall: ['VELOCITY', 'front'],
+  pipe_flow: ['VELOCITY', 'front'],
   vectorized_cavity_gpu: ['VELOCITY', 'front'],
   vectorized_cavity_openmp: ['PRESSURE', 'front'],
   industrial_portal_2d: ['DISPLACEMENT', 'front'],

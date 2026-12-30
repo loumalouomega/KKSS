@@ -14,6 +14,7 @@ import cavity  # noqa: E402
 import verifyWall  # noqa: E402
 import verifyPipe  # noqa: E402
 import verifyInterface  # noqa: E402
+import verifyTip  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -427,6 +428,27 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def tip_controls():
+    runs = {}
+    for factor, step, peak, end in [(1, 13, 1.693, .345), (2, 17, 3.638, 2.927), (4, 18, 4.914, 4.659)]:
+        for method in ('native', 'transpose'):
+            shift = .01 if method == 'transpose' and factor > 1 else 0
+            runs[f'{method}_{factor}'] = [
+                (i * .05, peak if i == step else end + shift) for i in range(1, 21)
+            ]
+    assert all(verifyTip.compare(runs)['checks'].values())
+    runs['transpose_2'] = runs['native_2'].copy()
+    assert not verifyTip.compare(runs)['checks']['transfer_2']
+    runs['native_1'][12] = (.65, -1.693)
+    assert not verifyTip.compare(runs)['checks']['native_1']
+    for broken in ([], [(.05, 0)] * 20, [(i * .05, math.nan) for i in range(1, 21)]):
+        try:
+            verifyTip.compare(dict(runs, native_1=broken))
+        except ValueError:
+            continue
+        raise AssertionError('Invalid tip history accepted')
+
+
 def interface_controls():
     # A midpoint reaction splits equally over the two ends of a linear edge.
     fluid = verifyInterface.totals([(0.5, 0.125, 4, 2, 0.25, 0)])
@@ -545,6 +567,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         interface_controls()
+        tip_controls()
         pipe_controls()
         wall_controls()
         cavity_controls(root)

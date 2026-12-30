@@ -1,7 +1,7 @@
 {
-  "revision": "79ba83c6e7ab511028fe1d40be4ae157e9fc6f24",
-  "bytes": 151939,
-  "sha256": "85de2564da7f1fb91ba7144332e4c41db2b2951bbf3b97a43a2d11a8126c3bbd",
+  "revision": "21e492f1556a00c18bc437261d71121f337728b4",
+  "bytes": 159946,
+  "sha256": "64d1a0da1ac9c2fb4460819e795c81bf6b47c4c6f91ff389fff90c567f1d1d31",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -205,10 +205,22 @@
       "bytes": 75992
     },
     {
+      "id": "cooling_wall",
+      "title": "Transient wall cooling",
+      "family": "Heat transfer and convection",
+      "bytes": 114497
+    },
+    {
       "id": "double_arch",
       "title": "Double Arch — frictionless and frictional contact",
       "family": "Contact mechanics",
       "bytes": 984455
+    },
+    {
+      "id": "flexible_wall",
+      "title": "Flexible wall in a channel",
+      "family": "Coupled and free-surface multiphysics",
+      "bytes": 279467
     },
     {
       "id": "fluid_pumping_2D",
@@ -257,6 +269,12 @@
       "title": "Transonic NACA 0012",
       "family": "Potential flow",
       "bytes": 535416
+    },
+    {
+      "id": "pipe_flow",
+      "title": "Pressure-driven pipe startup",
+      "family": "Fluid dynamics",
+      "bytes": 230040
     },
     {
       "id": "press_fit_2D",

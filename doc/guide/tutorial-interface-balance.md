@@ -40,3 +40,25 @@ The fluid's net force in that trial was only about 0.00136 N. Inspect the dimens
 Scheduled verification checks convergence, the step and node counts, and a maximum relative imbalance of 10⁻⁷ for each transpose transfer. This allows for roundoff and coordinate projection while testing the transfer independently of a displacement tolerance. The run must also exercise nonzero force, moment and work. A silent zero-load run cannot pass. The workflow retains `interface.json` in the `tutorial-verification` artifact.
 
 Use the [full Mok tutorial](./tutorial-fsi.md) to check the published tip history. The first-step audit alone cannot establish the accuracy of the coupled transient on unequal meshes.
+
+## Compare tip histories
+
+Search **Help ▸ Examples ▸ Example gallery…** for `FSI, MVQN` and download **Flexible wall in a channel**. This shorter case has a 20 mm thick wall and a one-second inlet ramp. Its geometry and loading differ from the 5 mm Mok benchmark above.
+
+With the same Kratos environment, pass the downloaded case folder to the comparison script. It reads the prepared inputs and solves six temporary copies.
+
+```bash
+OMP_NUM_THREADS=1 python tools/tutorials/verifyTip.py ../KKSS-Examples/native/flexible_wall --report tip.json
+```
+
+The fluid mesh keeps its 23 interface nodes. Start with the supplied matching wall, then halve the solid cell size twice. For each mesh, run the standard distributed traction transfer and the transpose transfer separately. Measure horizontal displacement at the centre of the top edge every 0.05 s, including steps between saved VTK frames.
+
+| Solid cells | Wet solid nodes | Standard peak (mm) | Transpose peak (mm) | Peak time (s) | Largest difference at the same time (mm) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 2 × 10 | 23 | 1.693 | 1.693 | 0.65 | 0.000022 |
+| 4 × 20 | 45 | 3.638 | 3.649 | 0.85 | 0.01149 |
+| 8 × 40 | 89 | 4.914 | 4.930 | 0.90 | 0.01803 |
+
+On the matching mesh the wall has already swung back to 0.345 mm by 1 s. Reading only the final frame misses the peak. With either transfer method, refining the solid changes the response considerably more than switching methods on the same pair of meshes. Refinement also changes the interface sampling. These results establish neither mesh independence nor a reference displacement for Mok.
+
+Scheduled verification retains all six histories in `tip.json`. The Kratos 10.4.3 regression checks allow 3% variation in peak and final motion and one step in peak time. The maximum difference between histories must stay below 0.001 mm on the matching mesh and between 0.001 and 0.03 mm on the refined meshes. The lower bound detects accidentally running the same transfer twice.
