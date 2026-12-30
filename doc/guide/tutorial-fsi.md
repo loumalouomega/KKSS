@@ -147,7 +147,7 @@ The verifier reads the final frame and the whole run. The checks that matter mos
 - **Tip history.** Point A peaks at 7.793 cm at 9.0 s (step 180, the eighteenth saved frame), against a published 8.3 cm near 9.5 s: an error of 5.1 mm against 20 mm. At 25 s it is 5.805 cm, against 6.2 cm: an error of 3.9 mm against 15 mm.
 - **Coupling.** All 500 steps converged, with 4.1 iterations on average and 10 at most.
 
-See the [25-second interface comparison](./tutorial-interface-balance.md#full-25-second-mok-comparison) for the effect of replacing the wall mesh while keeping the fluid mesh fixed.
+See the [25-second interface comparison](tutorial-interface-balance.md#full-25-second-mok-comparison) for the effect of replacing the wall mesh while keeping the fluid mesh fixed.
 
 <!-- tutorial:verified:begin -->
 Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 5632 nodes and 10569 cells, 50 frames through t = 25.

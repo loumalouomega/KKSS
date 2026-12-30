@@ -41,29 +41,56 @@ Scheduled verification checks convergence, the step and node counts, and a maxim
 
 Use the [full Mok tutorial](./tutorial-fsi.md) to check the published tip history. The first-step audit alone cannot establish the accuracy of the coupled transient on unequal meshes.
 
+## Measure wall bending stiffness
+
+How much of the change in tip motion could come from the solid mesh itself? Remove the fluid and compare the same walls under a known static load. This check takes much less time than the coupled runs.
+
+```bash
+OMP_NUM_THREADS=1 python tools/tutorials/verifyWallStiffness.py --report stiffness.json
+```
+
+The check uses the tutorial’s plane-stress material and clamped foot. It replaces the large-displacement triangles with linear small-displacement triangles on the same nodes. A uniform horizontal line load of 0.2 N/m across the 5 mm top edge gives a total force of 0.001 N. Dividing this force by the **mean horizontal displacement of the top edge** gives the lateral stiffness. The displacement average weights each segment by length. The coupled comparison below instead tracks the corner point A.
+
+For a slender cantilever, Euler–Bernoulli theory gives a useful scale. With in-plane width b = 0.005 m, out-of-plane thickness t = 1 m, height L = 0.25 m and Young’s modulus E = 2.3 MPa, the second moment of area is I = tb³/12. The estimated stiffness is **k = 3EI/L³ = 4.60 N/m**.
+
+| Wall grid | Triangles | Stiffness (N/m) | Above beam estimate |
+| --- | ---: | ---: | ---: |
+| Tutorial mesh | 774 | 5.592 | 21.57% |
+| 3 × 50 | 300 | 10.793 | 134.63% |
+| 6 × 100 | 1,200 | 6.156 | 33.83% |
+| 12 × 200 | 4,800 | 4.993 | 8.53% |
+| 24 × 400 | 19,200 | 4.700 | 2.18% |
+
+The coarse grid is 93% stiffer than the tutorial mesh. Doubling both grid dimensions reduces the difference to 10.08%. The next refinement crosses below the tutorial value. Agreement with the tutorial and convergence toward beam theory are therefore different tests. This linear calculation cannot predict the large-motion transient on its own.
+
+Scheduled verification checks the base reaction of −0.001 N and moment of 0.00025 N·m to a relative tolerance of 10⁻⁵. It checks that stiffness decreases on the regular grids, the 6 × 100 and 12 × 200 results bracket the tutorial value, the 6 × 100 grid is within 15% of that value and the finest result is within 3% of the beam estimate.
+
 ## Full 25-second Mok comparison
 
-The first step checks how loads cross the interface. To see how much the wall actually moves, run both meshes through the entire inlet ramp and subsequent response.
+The first step checks how loads cross the interface. To see how much the wall actually moves, run three meshes through the entire inlet ramp and subsequent response.
 
 ```bash
 OMP_NUM_THREADS=1 python tools/tutorials/verifyMok.py --report mok.json
 ```
 
-Both solves use the same fluid mesh, time step, materials and transpose transfer. The matching run uses the tutorial wall. The other run replaces it with the 3 × 50 wall from the first-step audit. The script samples horizontal displacement at point A, the top-left corner at (0.500, 0.250) m, after every converged step.
+All three solves use the same fluid mesh, time step, materials and transpose transfer. The matching run uses the tutorial wall. The other runs use the 3 × 50 grid from the first-step audit and its 6 × 100 refinement. The script samples horizontal displacement at point A, the top-left corner at (0.500, 0.250) m, after every converged step.
 
-![Horizontal displacement over 25 seconds. The matching wall peaks at 77.93 mm and the coarse wall at 45.70 mm.](/benchmarks/mok-tip-history.png)
+![Horizontal displacement over 25 seconds. The matching, refined and coarse walls peak at 77.93, 72.46 and 45.70 mm respectively.](/benchmarks/mok-tip-history.png)
 
 | Wall interface | Peak (mm) | Peak time (s) | At 25 s (mm) |
 | --- | ---: | ---: | ---: |
 | Published curve, approximate | 83 | 9.5 | 62 |
 | Matching, 254 nodes | 77.93 | 9.00 | 58.05 |
+| Refined, 207 nodes | 72.46 | 9.00 | 53.99 |
 | Coarse, 104 nodes | 45.70 | 9.70 | 34.12 |
 
-**The coarse wall misses both displacement limits.** Its peak is 37.30 mm below the published value and its final motion is 27.88 mm lower. The [tutorial](./tutorial-fsi.md#verify) allows 20 mm and 15 mm respectively. The largest difference between the two runs is 33.15 mm at 8.25 s. Their root mean square difference over 500 steps is 24.51 mm.
+**The coarse wall misses both displacement limits.** Its peak is 37.30 mm below the published value and its final motion is 27.88 mm lower. The [tutorial](./tutorial-fsi.md#verify) allows 20 mm and 15 mm respectively. The largest difference between the coarse and matching histories is 33.15 mm at 8.25 s. Their root mean square difference over 500 steps is 24.51 mm.
 
-Changing the wall mesh also changes its bending response. The first-step balance check can pass even when the transient displacement misses the benchmark. The [interior refinement study](#refine-only-the-wall-interior) explores this effect with fixed interface nodes on a shorter, thicker-wall case.
+**The refined wall passes both limits.** The peak error falls to 10.54 mm and the final error to 8.01 mm. Against the matching run, the maximum difference falls to 5.47 mm at 8.95 s and the root mean square difference to 4.09 mm, an 83% reduction.
 
-Scheduled verification saves both histories in seconds and metres in the `mok-transient` artifact. Check each run’s `within_published_limits` flag. The regression checks require the matching run to pass the tutorial limits and both peak times to stay within two steps of the recorded values. For the coarse run they allow 3% variation in its peak, final motion and maximum difference from the matching run. Reproducing the coarse result still leaves its benchmark miss visible.
+The [static check](#measure-wall-bending-stiffness) shows that the refined wall also has a more comparable stiffness. Refinement changes both the solid response and the interface sampling. The [interior refinement study](#refine-only-the-wall-interior) holds interface nodes fixed on a shorter, thicker-wall case to separate those effects.
+
+Scheduled verification saves the three histories in seconds and metres in `mok.json` alongside `stiffness.json` in the `mok-transient` artifact. Check each run’s `within_published_limits` flag. The matching and refined walls must pass the tutorial limits. The refined wall must also reduce both differences from the matching history. The regression checks allow two steps of variation in peak times and 3% variation in the coarse and refined peak and final motions and the coarse maximum difference. The coarse benchmark miss remains visible even when the regression checks pass.
 
 ## Compare tip histories
 
