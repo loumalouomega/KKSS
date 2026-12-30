@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Enable vectorized CFD case generation for GPU and OpenMP with the shared Fluid Dynamics problemtype.
+- Include the spatial Timoshenko bending sign correction and explicit CrLinear bending release reporting.
+
 ## [4.6.0] - 2026-12-30
 
 - Plot static CrLinear beam forces and moments at quarter stations. Correct the 2D bending sign and identify missing Kratos outputs in Section Designer.

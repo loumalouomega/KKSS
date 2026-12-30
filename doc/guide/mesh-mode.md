@@ -226,6 +226,10 @@ The Problemtype sidebar section turns the loaded mesh into a runnable Kratos cas
 
 ## Running vectorized CFD cases
 
+Open a cavity project from [KKSS-Examples](https://github.com/loumalouomega/KKSS-Examples/pull/13) and load `mesh.mdpa` with its adjacent `mesh.kratoscase.json`. In **Fluid Dynamics → Problem data → Strategy**, choose **Vectorized CFD**. Use OpenMP to try the case on a CPU or GPU to run it with CUDA. Both require NumPy and SciPy. Regenerate after changing the backend.
+
+For the lid-driven cavity, inspect velocity and pressure in `vtk_output/` at 5 s. The lid moves right and the centre flow moves left. Each project lists the upstream reference at node 46 for its backend.
+
 For cases generated with the [Kratos vectorized CFD stage](https://github.com/KratosMultiphysics/Kratos/pull/14412), use the generated `MainKratos.py` with a matching Kratos core and FluidDynamicsApplication. The driver prepares the mesh geometries and selects the requested precision and backend. Keep MPI disabled for both GPU and OpenMP. GPU execution requires a CUDA device visible to the solver interpreter, CuPy and PyAMG. Hardware acceleration of the viewer does not establish solver access to CUDA.
 
 ## Keep a face flat
