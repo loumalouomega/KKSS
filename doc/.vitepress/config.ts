@@ -108,6 +108,7 @@ export default defineConfig({
               { text: 'Potential Flow', link: '/guide/tutorial-potential-flow' },
               { text: 'Shallow Water', link: '/guide/tutorial-shallow-water' },
               { text: 'FSI Coupling', link: '/guide/tutorial-fsi' },
+              { text: 'FSI Interface Balance', link: '/guide/tutorial-interface-balance' },
               { text: 'CoSimulation Coupling', link: '/guide/tutorial-cosimulation' },
               { text: 'Virtual Wind Tunnel', link: '/guide/tutorial-wind-tunnel' },
               { text: 'Two-Fluid Dam Break', link: '/guide/tutorial-two-fluids' },

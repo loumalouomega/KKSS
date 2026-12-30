@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Check force, moment and virtual work on unequal fluid and solid interface meshes during scheduled verification.
+
 - Check circular pipe startup, Darcy friction and mass conservation against analytical flow rates in scheduled verification.
 
 - Verify transient wall cooling against the plane-wall solution with separate mesh and time refinements and an energy balance check.

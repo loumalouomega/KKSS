@@ -64,6 +64,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/tutorial-verification"
           "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyPipe.py --report "$RUNNER_TEMP/tutorial-verification/pipe.json"
+      - name: Audit FSI load transfer on unequal interface meshes
+        env:
+          OMP_NUM_THREADS: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutorial-verification"
+          "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyInterface.py --report "$RUNNER_TEMP/tutorial-verification/interface.json"
       - name: Verify CAD frame exports against hand calculations
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python

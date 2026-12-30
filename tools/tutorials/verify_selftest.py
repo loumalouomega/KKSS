@@ -13,6 +13,7 @@ import verify  # noqa: E402
 import cavity  # noqa: E402
 import verifyWall  # noqa: E402
 import verifyPipe  # noqa: E402
+import verifyInterface  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -426,6 +427,32 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def interface_controls():
+    # A midpoint reaction splits equally over the two ends of a linear edge.
+    fluid = verifyInterface.totals([(0.5, 0.125, 4, 2, 0.25, 0)])
+    solid = verifyInterface.totals([(0.5, 0, -2, -1, 0, 0), (0.5, 0.25, -2, -1, 0.5, 0)])
+    assert fluid == dict(fx=4, fy=2, moment=-0.5, work=1)
+
+    def check(load):
+        return verifyInterface.audit([dict(fluid=fluid, native=solid, transpose=load)])
+
+    assert all(check(solid).values())
+    shifted = verifyInterface.totals([(0.5, 0.25, -4, -2, 0.25, 0)])
+    wrong_motion = verifyInterface.totals([(0.5, 0.125, -4, -2, 0.5, 0)])
+    for load, expected in [(shifted, 'moment'), (wrong_motion, 'work'), (dict(solid, fy=2), 'force')]:
+        assert [key for key, passed in check(load).items() if not passed] == [expected]
+    zero = verifyInterface.totals([])
+    empty = verifyInterface.audit([dict(fluid=zero, native=zero, transpose=zero)])
+    assert not any(empty[key] for key in ('loaded', 'moment_excited', 'work_excited'))
+    assert verifyInterface.errors(zero, solid)['work'] > 0
+    try:
+        check(dict(solid, work=math.nan))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError('Non-finite interface work accepted')
+
+
 def pipe_controls():
     # A perfectly developed flow obeys f Re = 64. Use a fixed external value
     # here so a change to the analytical function cannot move both sides.
@@ -517,6 +544,7 @@ def main():
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
+        interface_controls()
         pipe_controls()
         wall_controls()
         cavity_controls(root)

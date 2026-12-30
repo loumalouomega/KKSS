@@ -232,6 +232,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Potential Flow", path: "guide/tutorial-potential-flow.html" },
   { title: "Shallow Water", path: "guide/tutorial-shallow-water.html" },
   { title: "FSI Coupling", path: "guide/tutorial-fsi.html" },
+  { title: "FSI Interface Balance", path: "guide/tutorial-interface-balance.html" },
   { title: "CoSimulation Coupling", path: "guide/tutorial-cosimulation.html" },
   { title: "Virtual Wind Tunnel", path: "guide/tutorial-wind-tunnel.html" },
   { title: "Two-Fluid Dam Break", path: "guide/tutorial-two-fluids.html" },
