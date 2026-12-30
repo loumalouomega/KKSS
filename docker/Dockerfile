@@ -78,10 +78,13 @@ COPY . .
 # the name — the runtime stage below copies from one fixed path on both. The
 # staging path is OUTSIDE the work tree on purpose: /kkss/app is the repo's own
 # source directory, and `mv` would move the package *into* it.
+# Check the actual package root before copying it into the runtime. An extra
+# electron-builder files matcher can silently include source and build tools.
 RUN --mount=type=cache,target=/root/.cache/electron-builder \
     npm run dist:dir \
  && mv "$(find release -maxdepth 1 -type d -name 'linux*unpacked' -print -quit)" /packaged \
- && test -x /packaged/kkss
+ && test -x /packaged/kkss \
+ && node -e 'require("node:assert/strict").deepEqual(require("node:fs").readdirSync("/packaged/resources/app").sort(), ["node_modules", "out", "package.json"])'
 
 # ---------------------------------------------------------------- runtime ---
 FROM debian:bookworm-slim AS runtime-base
