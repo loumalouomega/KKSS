@@ -1,0 +1,42 @@
+# FSI interface balance
+
+A flexible wall can receive the right total force at the wrong height. It will then bend under the wrong moment. Even a transfer that preserves both force and moment can do the wrong work on a deforming wall. This experiment checks all three quantities during one fluid–structure interaction (FSI) step.
+
+## Reproduce the check
+
+Use Python 3.12 and the Kratos 10.4.3 packages listed in the [Mok tutorial](./tutorial-fsi.md). Run from the KKSS source checkout.
+
+```sh
+OMP_NUM_THREADS=1 python tools/tutorials/verifyInterface.py --report interface.json
+```
+
+The script copies the published fluid mesh and materials to a temporary directory. It replaces the solid with a 5 mm wide, 250 mm tall wall split into 3 by 50 rectangular cells, each divided into two triangles. The base stays fixed. The wet perimeter has **254 fluid nodes and 104 solid nodes**. The original tutorial has 254 on both sides.
+
+The simulation starts from rest and stops at 0.05 s. The report lists each coupling iteration in order. These are successive trials of the same step. The experiment leaves the downloaded case and the usual KKSS solver settings unchanged.
+
+## Compare the two transfers
+
+Let H interpolate the wall's trial displacement onto the fluid boundary. Kratos builds H with its nearest-element mapper. If the solid displacement is u, the fluid sees Hu.
+
+1. **Distributed traction** (`native`). Kratos distributes the nodal fluid reactions over the interface, interpolates the traction onto the solid, reverses its sign and integrates it back into point loads. The script records these loads before replacing them.
+2. **Transpose transfer** (`transpose`). For nodal fluid reactions r, use the same mapper to apply −Hᵀr to the solid. The structure solves with these loads and returns a new displacement to the coupling loop.
+
+For the second method the work terms cancel because r · (Hu) = (Hᵀr) · u. The comparison uses the relaxed displacement sent to the fluid and its mapped counterpart, before the next structural solve. This is a virtual work check. Summing these trial values would double-count the physical step.
+
+## Read the report
+
+For this unit-thickness model, each side records the in-plane force components in N, the moment in N·m about the left foot at (0.5, 0) m using the initial positions, and the sum of force dotted with trial displacement in J. The relative imbalance is the magnitude of the sum of the two sides divided by the fluid magnitude. Force uses the vector norm. When both sides are zero, as for work on the first predictor, the imbalance is zero. A nonzero residual against a zero reference fails.
+
+The single-threaded Kratos 10.4.3 run converged in six coupling iterations. The table shows the last trial. Each column uses the **same fluid reactions**. Only the transpose loads drove the wall.
+
+| Relative imbalance | Distributed traction | Transpose transfer |
+| --- | ---: | ---: |
+| Force | 1.270 | 7.99 × 10⁻¹⁷ |
+| Moment | 0.173 | 1.34 × 10⁻¹¹ |
+| Virtual work | 0.117 | 5.86 × 10⁻¹⁶ |
+
+The fluid's net force in that trial was only about 0.00136 N. Inspect the dimensional values alongside the ratios when contributions nearly cancel. The distributed-traction column diagnoses this mesh pair and trial state. It does not measure the error of a separate converged simulation.
+
+Scheduled verification checks convergence, the step and node counts, and a maximum relative imbalance of 10⁻⁷ for each transpose transfer. This allows for roundoff and coordinate projection while testing the transfer independently of a displacement tolerance. The run must also exercise nonzero force, moment and work. A silent zero-load run cannot pass. The workflow retains `interface.json` in the `tutorial-verification` artifact.
+
+Use the [full Mok tutorial](./tutorial-fsi.md) to check the published tip history. The first-step audit alone cannot establish the accuracy of the coupled transient on unequal meshes.
