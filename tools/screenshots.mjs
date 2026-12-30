@@ -736,6 +736,12 @@ async function sessionTutorialPicker() {
     await page.getByText("Mac Donald hydraulic jump", { exact: true }).waitFor();
     await search.fill("compressible, riemann");
     await page.getByText("Sod shock tube", { exact: true }).waitFor();
+    await search.fill("slab, heat flux");
+    await page.getByText("Transient wall cooling", { exact: true }).waitFor();
+    await search.fill("FSI, MVQN");
+    await page.getByText("Flexible wall in a channel", { exact: true }).waitFor();
+    await search.fill("CFD, Poiseuille");
+    await page.getByText("Pressure-driven pipe startup", { exact: true }).waitFor();
     await search.fill("injection, pore pressure");
     await page.getByText("Pumping into a fracture network", { exact: true }).waitFor();
     await search.fill("nonlinear, torsion");

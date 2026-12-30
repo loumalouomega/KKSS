@@ -3,6 +3,9 @@ import tags from "./tutorialTags.json";
 
 // These cases live in the separately pinned KKSS-Examples repository.
 const nativeTags: Record<string, string[]> = {
+  cooling_wall: ["2d", "transient", "convection", "heat flux", "temperature", "slab"],
+  flexible_wall: ["2d", "transient", "FSI", "fluid structure interaction", "MVQN", "displacement"],
+  pipe_flow: ["3d", "transient", "CFD", "Poiseuille", "pressure drop", "viscous"],
   vectorized_cavity_gpu: ["2d", "transient", "incompressible", "RK4", "CUDA", "CuPy", "float32"],
   vectorized_cavity_openmp: ["2d", "transient", "incompressible", "RK4", "CPU", "float32"],
   industrial_portal_2d: ["2d", "beam", "steel", "portal", "snow", "wind"],

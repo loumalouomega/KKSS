@@ -101,7 +101,7 @@ for (const [id, settings] of Object.entries(previewSettings)) {
       );
       const frames = fs
         .readdirSync(dir)
-        .filter((f) => f.endsWith('.vtk'))
+        .filter((f) => f.endsWith('.vtk') && (id !== 'flexible_wall' || f.startsWith('FluidModelPart_')))
         .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
       // Show the pulse crossing the expansion, before it reflects from the outlet.
       const frame = id === 'backward_step' ? frames.find(name => name.endsWith('_120.vtk')) : frames.at(-1);
