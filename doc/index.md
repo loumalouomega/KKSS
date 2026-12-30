@@ -48,7 +48,9 @@ features:
 
 ## Quick start
 
-KKSS 4.5.0 includes CAD 4.10.0 and Mesh 6.12.0. Loop nesting in CAD and beam section calculations in Mesh work offline with the bundled geometry kernel.
+Section Designer reads signed shear and bending diagrams for static two-node CrLinear beams. Re-run older spatial portal cases to correct the sample locations.
+
+KKSS 4.6.0 includes CAD 4.10.0 and Mesh 6.12.0. Loop nesting in CAD and beam section calculations in Mesh work offline with the bundled geometry kernel.
 
 1. Grab the installer for your platform and architecture from the [download page](/download) (AppImage/deb, NSIS installer, or dmg).
 2. Launch **KKSS** and pick a task on the home screen — **🔷 Pre-Processing** (CAD), **🔶 Post-Processing** (mesh/results), or the text editor. The toolbar switches screens at any time (`Ctrl+0` returns Home).
