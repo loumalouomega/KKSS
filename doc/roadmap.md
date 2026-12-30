@@ -71,6 +71,8 @@ The recorded reader error on meshio++ 21.0.1 was `XDMF: temporal collection carr
 
 **Waiting for an MPI-enabled Kratos build · S–M in KKSS.** The single-node MPI runner (`workflows/mpiRunner.ts`), receipt contract and `ProjectParameters.json` rewrite (`parallel_type: "MPI"`) are verified against fixtures and stand-in launchers, including killed-rank reconciliation, but no live MPI-enabled Kratos solve has been recorded yet. Multi-node launches remain out of scope until a cross-node rank-liveness contract exists.
 
+- **Vectorized CFD.** The MPI launcher refuses the single-process Kratos vectorized stage before rewriting its GPU or OpenMP backend. Verify an end-to-end CUDA run after integrating the corresponding Problemtypes release.
+
 - **Next test.** On a host with `KratosMultiphysics.mpi`, `TrilinosApplication`, `MetisApplication` and `mpirun`/`mpiexec`/`srun`, run a worked tutorial at 2 and 4 ranks (`kratos.mpiRanks`) and compare against its threaded baseline in matching units.
 - **Done when** live 2- and 4-rank receipts record `effectiveRanks`, quantities agree with the threaded baseline within tolerance, a serial-only linear solver is refused before launch, a killed rank produces an `uncertain` receipt (never *succeeded*), and partition imbalance above 1.10 is surfaced clearly. Update [known limitations](./guide/known-limitations.md) and [development.md](./guide/development.md) together.
 

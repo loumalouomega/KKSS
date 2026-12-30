@@ -15,6 +15,16 @@ describe('distributeProjectParameters', () => {
       expect(r.parameters.solver_settings).toEqual(JSON.parse(params()).solver_settings);
     }
   });
+  it.each(['gpu', 'OpenMP'])('preserves the vectorized CFD %s backend by refusing MPI', backend => {
+    const raw = params({
+      analysis_stage: 'KratosMultiphysics.FluidDynamicsApplication.vectorized_cfd_stage',
+      problem_data: { parallel_type: backend, precision: 'float32' },
+      solver_settings: { linear_solver_settings: { tolerance: 1e-6, max_iteration: 200 } },
+    });
+    const result = distributeProjectParameters(raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.reason).toMatch(/Vectorized CFD.*Disable MPI/);
+  });
   it('is idempotent', () => {
     const once = distributeProjectParameters(params());
     if (!once.ok) throw new Error('expected ok');
