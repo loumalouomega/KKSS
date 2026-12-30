@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Verify transient wall cooling against the plane-wall solution with separate mesh and time refinements and an energy balance check.
+
 - Add searchable GPU and OpenMP cavity projects to the example gallery and a command to compare all 121 nodes with the matching Kratos reference.
 - Show the JavaScript problemtype warning only for downloads containing local problemtype files.
 

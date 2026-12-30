@@ -52,6 +52,12 @@ jobs:
           "$RUNNER_TEMP/kratos/bin/python" -c "import KratosMultiphysics, KratosMultiphysics.StructuralMechanicsApplication, KratosMultiphysics.FluidDynamicsApplication, KratosMultiphysics.ConvectionDiffusionApplication, KratosMultiphysics.CompressiblePotentialFlowApplication, KratosMultiphysics.ShallowWaterApplication"
       - name: Verifier self-test (no solver)
         run: python tools/tutorials/verify_selftest.py
+      - name: Check transient wall cooling against the analytical series
+        env:
+          OMP_NUM_THREADS: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutorial-verification"
+          "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyWall.py --report "$RUNNER_TEMP/tutorial-verification/wall.json"
       - name: Verify CAD frame exports against hand calculations
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
