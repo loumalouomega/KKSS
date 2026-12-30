@@ -436,7 +436,16 @@ def verify_mok(directory):
 
     dt = parameters['solver_settings']['fluid_solver_settings']['time_stepping']['time_step']
     state = json.loads((directory / 'mesh.kratoscase.json').read_text())
-    frame_dt = dt * int(state.get('output', {}).get('interval', 1))
+    interval = int(state.get('output', {}).get('interval', 1))
+    frame_dt = dt * interval
+    end = parameters['problem_data']['end_time']
+    last_step = round(end / dt)
+    assert interval > 0 and math.isclose(last_step * dt, end) and last_step % interval == 0, 'Invalid Mok output grid'
+    # Kratos numbers the first output by its solver step, not by a zero-based frame index.
+    saved_steps = list(range(interval, last_step + 1, interval))
+    for part, files in [('fluid', fluid_files), ('structure', struct_files)]:
+        actual = [int(path.stem.rsplit('_', 1)[1]) for path in files]
+        assert actual == saved_steps, f'Incomplete or misaligned Mok {part} output'
 
     # Final fluid frame: the steady-phase inlet parabola at x = 0 (the ramp
     # expression hands over at t = 10 s and the case ends at 25 s) and the
@@ -477,7 +486,7 @@ def verify_mok(directory):
         tip.append(sf['DISPLACEMENT'][min(top, key=lambda k: ps[k][0])][0])
     peak = max(tip)
     checks['tip_ux_peak_m'] = peak
-    checks['tip_ux_peak_time_s'] = tip.index(peak) * frame_dt
+    checks['tip_ux_peak_time_s'] = saved_steps[tip.index(peak)] * dt
     checks['tip_ux_final_m'] = tip[-1]
     check_min('tip_ux_peak_m_minimum', peak, 0.03)
     check('tip_ux_peak_vs_published_error_m', abs(peak - 0.083), 0.020)
@@ -486,7 +495,10 @@ def verify_mok(directory):
     convergence = (directory / 'kkss-convergence-v2.jsonl').read_text().strip().split('\n')
     records = [json.loads(line) for line in convergence if line.strip()]
     steps = [r for r in records if r.get('event') == 'step']
-    assert steps, 'Coupling convergence log has no step records'
+    assert len(steps) == last_step and all(
+        r.get('iteration') == i and math.isclose(r['time'], i * dt)
+        for i, r in enumerate(steps, 1)
+    ), 'Incomplete or misaligned Mok coupling history'
     iterations = [r.get('nonlinearIteration', 0) for r in steps]
     assert all(r.get('solverStepResult') is not False for r in steps), 'A coupled step did not solve'
     checks['coupling_steps'] = len(steps)

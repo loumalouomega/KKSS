@@ -327,15 +327,36 @@ def mok(root):
         {'problem_data': {'end_time': 25.0},
          'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
     (d / 'mesh.kratoscase.json').write_text(json.dumps({'output': {'interval': 10}}))
-    pts, tris = grid(35, 10, 1.75, 0.5)
+    pts, tris = grid(7, 4, 1.75, 0.5)
     vel = [[0.2428 * p[1] * (1 - p[1]), 0.0, 0.0] for p in pts]
     fields = {'VELOCITY': vel, 'PRESSURE': [[0.0] for _ in pts],
               'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
     spts, stris = grid(10, 5, 0.5, 0.25)
-    for f, tip in ((1, 0.083), (2, 0.062)):
+    for f in range(10, 501, 10):
+        tip = .083 if f == 180 else .062
         write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris, fields)
         write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': [[tip, 0.0, 0.0] for _ in spts]})
-    (d / 'kkss-convergence-v2.jsonl').write_text('{"event": "step", "nonlinearIteration": 2}\n' * 2)
+    log = d / 'kkss-convergence-v2.jsonl'
+    records = [json.dumps(dict(event='step', nonlinearIteration=2, iteration=i, time=i * .05))
+               for i in range(1, 501)]
+    log.write_text('\n'.join(records))
+    assert verify.verify_mok(d)['checks']['tip_ux_peak_time_s'] == 9.0
+
+    def expect_failure(reason):
+        try:
+            verify.verify_mok(d)
+        except AssertionError as error:
+            assert reason in str(error), error
+            return
+        raise AssertionError(f'Accepted invalid Mok data: {reason}')
+
+    frame = d / 'vtk_output' / 'Structure_0_180.vtk'
+    shifted = frame.rename(frame.with_name('Structure_0_181.vtk'))
+    expect_failure('misaligned Mok structure')
+    shifted.rename(frame)
+    log.write_text('\n'.join(records[:-1]))
+    expect_failure('misaligned Mok coupling')
+    log.write_text('\n'.join(records))
     return d
 
 

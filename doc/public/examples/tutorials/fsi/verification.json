@@ -33,7 +33,7 @@
     "delivered_area_m2": 0.4042855017279996,
     "fluid_area_change_m2": 1.898079449169643e-8,
     "tip_ux_peak_m": 0.077933304,
-    "tip_ux_peak_time_s": 8.5,
+    "tip_ux_peak_time_s": 9,
     "tip_ux_final_m": 0.058053106,
     "tip_ux_peak_m_minimum": {
       "measured": 0.077933304,
