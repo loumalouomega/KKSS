@@ -41,6 +41,30 @@ Scheduled verification checks convergence, the step and node counts, and a maxim
 
 Use the [full Mok tutorial](./tutorial-fsi.md) to check the published tip history. The first-step audit alone cannot establish the accuracy of the coupled transient on unequal meshes.
 
+## Full 25-second Mok comparison
+
+The first step checks how loads cross the interface. To see how much the wall actually moves, run both meshes through the entire inlet ramp and subsequent response.
+
+```bash
+OMP_NUM_THREADS=1 python tools/tutorials/verifyMok.py --report mok.json
+```
+
+Both solves use the same fluid mesh, time step, materials and transpose transfer. The matching run uses the tutorial wall. The other run replaces it with the 3 × 50 wall from the first-step audit. The script samples horizontal displacement at point A, the top-left corner at (0.500, 0.250) m, after every converged step.
+
+![Horizontal displacement over 25 seconds. The matching wall peaks at 77.93 mm and the coarse wall at 45.70 mm.](/benchmarks/mok-tip-history.png)
+
+| Wall interface | Peak (mm) | Peak time (s) | At 25 s (mm) |
+| --- | ---: | ---: | ---: |
+| Published curve, approximate | 83 | 9.5 | 62 |
+| Matching, 254 nodes | 77.93 | 9.00 | 58.05 |
+| Coarse, 104 nodes | 45.70 | 9.70 | 34.12 |
+
+**The coarse wall misses both displacement limits.** Its peak is 37.30 mm below the published value and its final motion is 27.88 mm lower. The [tutorial](./tutorial-fsi.md#verify) allows 20 mm and 15 mm respectively. The largest difference between the two runs is 33.15 mm at 8.25 s. Their root mean square difference over 500 steps is 24.51 mm.
+
+Changing the wall mesh also changes its bending response. The first-step balance check can pass even when the transient displacement misses the benchmark. The [interior refinement study](#refine-only-the-wall-interior) explores this effect with fixed interface nodes on a shorter, thicker-wall case.
+
+Scheduled verification saves both histories in seconds and metres in the `mok-transient` artifact. Check each run’s `within_published_limits` flag. The regression checks require the matching run to pass the tutorial limits and both peak times to stay within two steps of the recorded values. For the coarse run they allow 3% variation in its peak, final motion and maximum difference from the matching run. Reproducing the coarse result still leaves its benchmark miss visible.
+
 ## Compare tip histories
 
 Search **Help ▸ Examples ▸ Example gallery…** for `FSI, MVQN` and download **Flexible wall in a channel**. This shorter case has a 20 mm thick wall and a one-second inlet ramp. Its geometry and loading differ from the 5 mm Mok benchmark above.

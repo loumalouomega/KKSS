@@ -16,6 +16,7 @@ import verifyWall  # noqa: E402
 import verifyPipe  # noqa: E402
 import verifyInterface  # noqa: E402
 import verifyTip  # noqa: E402
+import verifyMok  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -450,6 +451,24 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def mok_history_controls():
+    matching = [(i * .05, .078 if i == 180 else .058) for i in range(1, 501)]
+    unequal = [(i * .05, .0457 if i == 194 else .03412) for i in range(1, 501)]
+    unequal[179] = (9., .04485)
+    report = verifyMok.compare(matching, unequal)
+    assert all(report['checks'].values())
+    assert report['matching']['within_published_limits']
+    assert not report['unequal']['within_published_limits']
+    assert math.isclose(report['max_difference_s'], 9.)
+    assert not verifyMok.compare(matching, matching)['checks']['history_difference']
+    for bad in (unequal[:-1], [unequal[1]] + unequal[1:], unequal[:-1] + [(25., math.nan)]):
+        try:
+            verifyMok.compare(matching, bad)
+        except ValueError:
+            continue
+        raise AssertionError('Invalid Mok history accepted')
+
+
 def interior_mesh_controls():
     original, _, foot, wet, boundary = verifyInterface.wall_mesh(2, 10, .49, .02, 0)
     for level, size in [(1, 136), (2, 520)]:
@@ -613,6 +632,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         interface_controls()
+        mok_history_controls()
         interior_mesh_controls()
         tip_controls()
         pipe_controls()
