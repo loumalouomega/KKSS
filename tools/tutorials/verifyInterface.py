@@ -11,11 +11,10 @@ from pathlib import Path
 CASE = Path(__file__).resolve().parents[2] / 'doc/public/examples/tutorials/fsi'
 
 
-def wall():
-    """Replace only the solid mesh, retaining the Mok wall geometry and supports."""
-    nx, ny = 3, 50
+def wall(nx=3, ny=50, left=0.5, thickness=0.005):
+    """Write a rectangular solid clamped at its foot and wet on its other three sides."""
     width = nx + 1
-    nodes = [(0.5 + 0.005 * i / nx, 0.25 * j / ny) for j in range(ny + 1) for i in range(width)]
+    nodes = [(left + thickness * i / nx, 0.25 * j / ny) for j in range(ny + 1) for i in range(width)]
     elements = []
     for j in range(ny):
         for i in range(nx):
@@ -107,7 +106,7 @@ def audit(records):
     return checks
 
 
-def run():
+def solve(params, transpose=True, observe=None):
     import KratosMultiphysics as K
     import KratosMultiphysics.StructuralMechanicsApplication as S
     from KratosMultiphysics.FSIApplication.fsi_analysis import FsiAnalysis
@@ -116,13 +115,6 @@ def run():
     )
 
     K.Logger.GetDefaultOutput().SetSeverity(K.Logger.Severity.WARNING)
-    for name in ['mesh_Fluid.mdpa', 'FluidMaterials.json', 'StructuralMaterials.json']:
-        Path(name).write_bytes((CASE / name).read_bytes())
-    wall()
-    params = json.loads((CASE / 'ProjectParameters.json').read_text())
-    params['problem_data']['end_time'] = 0.05
-    params['output_processes'] = {}
-
     records = []
 
     class Solver(PartitionedFSIBaseSolver):
@@ -167,16 +159,36 @@ def run():
 
     class Analysis(FsiAnalysis):
         def _CreateSolver(self):
-            return Solver(self.model, self.project_parameters['solver_settings'])
+            solver = Solver if transpose else PartitionedFSIBaseSolver
+            return solver(self.model, self.project_parameters['solver_settings'])
 
         def SolveSolutionStep(self):
             if not super().SolveSolutionStep():
                 raise RuntimeError('Coupling failed to converge')
             return True
 
+        def FinalizeSolutionStep(self):
+            super().FinalizeSolutionStep()
+            if observe:
+                observe(self.time, self.model, K)
+
     model = K.Model()
     stage = Analysis(model, K.Parameters(json.dumps(params)))
     stage.Run()
+    return model, stage.time, records
+
+
+def run():
+    import KratosMultiphysics as K
+
+    for name in ['mesh_Fluid.mdpa', 'FluidMaterials.json', 'StructuralMaterials.json']:
+        Path(name).write_bytes((CASE / name).read_bytes())
+    wall()
+    params = json.loads((CASE / 'ProjectParameters.json').read_text())
+    params['problem_data']['end_time'] = 0.05
+    params['output_processes'] = {}
+
+    model, time, records = solve(params)
     parts = [model[name] for name in ('FluidModelPart.Interface', 'Structure.Interface')]
     counts = [part.NumberOfNodes() for part in parts]
     if counts != [254, 104] or any(
@@ -187,7 +199,7 @@ def run():
         'kratos': version('KratosMultiphysics'),
         'fluid_nodes': counts[0],
         'solid_nodes': counts[1],
-        'time_s': stage.time,
+        'time_s': time,
         'checks': audit(records),
         'iterations': records,
     }
