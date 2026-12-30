@@ -11,6 +11,7 @@ importlib.metadata.version = lambda name: 'selftest'   # verify() records the Kr
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import verify  # noqa: E402
 import cavity  # noqa: E402
+import verifyWall  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -424,6 +425,29 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def wall_controls():
+    flux, heat = verifyWall.analytical()
+    assert math.isclose(flux, 2522.60963948, rel_tol=1e-10)
+    assert math.isclose(heat, 637790.869107, rel_tol=1e-10)
+    series = {axis: [dict(flux_error=e, heat_error=e, imbalance=0) for e in (0.01, 0.005, 0.001)]
+              for axis in ('space', 'time')}
+    control = dict(flux_error=0.3, heat_error=0.4, imbalance=0)
+    assert all(verifyWall.checks(series, control).values())
+    for axis, key, value, failed in [
+        ('space', 'flux_error', 0.005, 'space_flux_error'),  # stalled convergence
+        ('time', 'heat_error', 0.003, 'time_heat_error'),  # improving but inaccurate
+        ('time', 'imbalance', 0.0001, 'time_balance'),
+        ('space', 'heat_error', math.nan, 'space_heat_error'),
+    ]:
+        row = series[axis][-1]
+        previous = row[key]
+        row[key] = value
+        results = verifyWall.checks(series, control)
+        assert [name for name, passed in results.items() if not passed] == [failed]
+        row[key] = previous
+    assert not verifyWall.checks(series, series['space'][-1])['half_film_detected']
+
+
 def cavity_controls(root):
     frame = root / 'FluidModelPart_0_50.vtk'
     # Reverse the output order. The last reference sample is beyond 5 s.
@@ -464,6 +488,7 @@ def main():
     assert set(built) == set(verify.NEGATIVE_CONTROLS), 'a case gained a control without a synthetic fixture (or the reverse)'
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
+        wall_controls()
         cavity_controls(root)
         benchmark_controls(root)
         for case, build in built.items():

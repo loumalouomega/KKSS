@@ -88,6 +88,7 @@ export default defineConfig({
               { text: 'Turbulent Obstacle Flow', link: '/guide/tutorial-rans' },
               { text: 'Conduction', link: '/guide/tutorial-thermal' },
               { text: 'Convective End', link: '/guide/tutorial-thermal-convective' },
+              { text: 'Transient Wall Cooling', link: '/guide/tutorial-wall-cooling' },
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
               { text: 'NAFEMS Heat Benchmarks', link: '/guide/tutorial-nafems' },
               { text: 'Spinning Disc Benchmark', link: '/guide/tutorial-rotating-disc' },
