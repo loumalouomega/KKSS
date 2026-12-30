@@ -119,7 +119,7 @@ In the fluid tab, select **Field** and `VELOCITY`, then move the timeline to the
 
 ![Tip displacement history](/screenshots/tutorial-fsi-tip-displacement-history.png)
 
-*The x displacement of point A, the wall's top-left node at (0.500, 0.250) m. It peaks at 8.5 s and falls back to 5.8 cm by 25 s.*
+*The x displacement of point A, the wall's top-left node at (0.500, 0.250) m. It peaks at 9.0 s and falls back to 5.8 cm by 25 s.*
 
 ![Pressure history](/screenshots/tutorial-fsi-pressure-history.png)
 
@@ -144,8 +144,10 @@ The verifier reads the final frame and the whole run. The checks that matter mos
 - **Inlet profile.** The steady inlet parabola holds at the final frame to 2.6 × 10⁻⁹ m/s, against 10⁻⁶ m/s.
 - **Outlet.** The outlet pressure is 0 Pa, against 10⁻⁶ Pa.
 - **ALE area balance.** The net flux, combined with the change in the moving domain's area, closes to 0.15 % of the 0.40 m² delivered through the inlet. The limit is 2 %.
-- **Tip history.** Point A peaks at 7.793 cm at 8.5 s, against a published 8.3 cm near 9.5 s: an error of 5.1 mm against 20 mm. At 25 s it is 5.805 cm, against 6.2 cm: an error of 3.9 mm against 15 mm.
+- **Tip history.** Point A peaks at 7.793 cm at 9.0 s (step 180, the eighteenth saved frame), against a published 8.3 cm near 9.5 s: an error of 5.1 mm against 20 mm. At 25 s it is 5.805 cm, against 6.2 cm: an error of 3.9 mm against 15 mm.
 - **Coupling.** All 500 steps converged, with 4.1 iterations on average and 10 at most.
+
+See the [25-second interface comparison](./tutorial-interface-balance.md#full-25-second-mok-comparison) for the effect of replacing the wall mesh while keeping the fluid mesh fixed.
 
 <!-- tutorial:verified:begin -->
 Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 5632 nodes and 10569 cells, 50 frames through t = 25.
@@ -158,7 +160,7 @@ Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 5632 nodes and 10
 | `delivered_area_m2` | 0.4042855 |  |
 | `fluid_area_change_m2` | 1.898079e-8 |  |
 | `tip_ux_peak_m` | 0.0779333 |  |
-| `tip_ux_peak_time_s` | 8.5 |  |
+| `tip_ux_peak_time_s` | 9 |  |
 | `tip_ux_final_m` | 0.05805311 |  |
 | `tip_ux_peak_m_minimum` | 0.0779333 | ≥ 0.03 |
 | `tip_ux_peak_vs_published_error_m` | 0.005066696 | ≤ 0.02 |

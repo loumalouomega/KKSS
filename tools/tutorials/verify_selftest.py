@@ -16,6 +16,7 @@ import verifyWall  # noqa: E402
 import verifyPipe  # noqa: E402
 import verifyInterface  # noqa: E402
 import verifyTip  # noqa: E402
+import verifyMok  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -327,15 +328,36 @@ def mok(root):
         {'problem_data': {'end_time': 25.0},
          'solver_settings': {'fluid_solver_settings': {'time_stepping': {'time_step': 0.05}}}}))
     (d / 'mesh.kratoscase.json').write_text(json.dumps({'output': {'interval': 10}}))
-    pts, tris = grid(35, 10, 1.75, 0.5)
+    pts, tris = grid(7, 4, 1.75, 0.5)
     vel = [[0.2428 * p[1] * (1 - p[1]), 0.0, 0.0] for p in pts]
     fields = {'VELOCITY': vel, 'PRESSURE': [[0.0] for _ in pts],
               'MESH_DISPLACEMENT': [[0.0, 0.0, 0.0] for _ in pts]}
     spts, stris = grid(10, 5, 0.5, 0.25)
-    for f, tip in ((1, 0.083), (2, 0.062)):
+    for f in range(10, 501, 10):
+        tip = .083 if f == 180 else .062
         write_vtk(d / 'vtk_output' / f'FluidModelPart_0_{f}.vtk', pts, tris, fields)
         write_vtk(d / 'vtk_output' / f'Structure_0_{f}.vtk', spts, stris, {'DISPLACEMENT': [[tip, 0.0, 0.0] for _ in spts]})
-    (d / 'kkss-convergence-v2.jsonl').write_text('{"event": "step", "nonlinearIteration": 2}\n' * 2)
+    log = d / 'kkss-convergence-v2.jsonl'
+    records = [json.dumps(dict(event='step', nonlinearIteration=2, iteration=i, time=i * .05))
+               for i in range(1, 501)]
+    log.write_text('\n'.join(records))
+    assert verify.verify_mok(d)['checks']['tip_ux_peak_time_s'] == 9.0
+
+    def expect_failure(reason):
+        try:
+            verify.verify_mok(d)
+        except AssertionError as error:
+            assert reason in str(error), error
+            return
+        raise AssertionError(f'Accepted invalid Mok data: {reason}')
+
+    frame = d / 'vtk_output' / 'Structure_0_180.vtk'
+    shifted = frame.rename(frame.with_name('Structure_0_181.vtk'))
+    expect_failure('misaligned Mok structure')
+    shifted.rename(frame)
+    log.write_text('\n'.join(records[:-1]))
+    expect_failure('misaligned Mok coupling')
+    log.write_text('\n'.join(records))
     return d
 
 
@@ -427,6 +449,24 @@ def benchmark_controls(root):
     checks = verify.verify('heated-slab', d)['checks']
     assert checks['insulated_face_flux_relative']['status'] == 'indeterminate'
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
+
+
+def mok_history_controls():
+    matching = [(i * .05, .078 if i == 180 else .058) for i in range(1, 501)]
+    unequal = [(i * .05, .0457 if i == 194 else .03412) for i in range(1, 501)]
+    unequal[179] = (9., .04485)
+    report = verifyMok.compare(matching, unequal)
+    assert all(report['checks'].values())
+    assert report['matching']['within_published_limits']
+    assert not report['unequal']['within_published_limits']
+    assert math.isclose(report['max_difference_s'], 9.)
+    assert not verifyMok.compare(matching, matching)['checks']['history_difference']
+    for bad in (unequal[:-1], [unequal[1]] + unequal[1:], unequal[:-1] + [(25., math.nan)]):
+        try:
+            verifyMok.compare(matching, bad)
+        except ValueError:
+            continue
+        raise AssertionError('Invalid Mok history accepted')
 
 
 def interior_mesh_controls():
@@ -592,6 +632,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         interface_controls()
+        mok_history_controls()
         interior_mesh_controls()
         tip_controls()
         pipe_controls()

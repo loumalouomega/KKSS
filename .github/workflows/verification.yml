@@ -144,6 +144,29 @@ jobs:
           path: ${{ runner.temp }}/tutorial-verification/**
           if-no-files-found: warn
 
+  # Two full 500-step FSI runs. Keep their runtime separate from the tutorial build.
+  mok-transient:
+    if: ${{ !inputs.cases || contains(format(' {0} ', inputs.cases), ' fsi ') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - name: Install the pinned Kratos runtime
+        run: python -m pip install --require-hashes --only-binary :all: -r docker/kratos/requirements.lock
+      - name: Compare point A on matching and unequal interfaces
+        env:
+          OMP_NUM_THREADS: '1'
+        run: python tools/tutorials/verifyMok.py --report "$RUNNER_TEMP/mok.json"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mok-transient
+          path: ${{ runner.temp }}/mok.json
+          if-no-files-found: warn
+
   # About three hours of solving on four cores, so it has its own time limit instead of holding up the others.
   wind-tunnel:
     if: ${{ !inputs.cases }}
