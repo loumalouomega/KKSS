@@ -58,6 +58,12 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/tutorial-verification"
           "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyWall.py --report "$RUNNER_TEMP/tutorial-verification/wall.json"
+      - name: Check pipe startup, friction and mass balance
+        env:
+          OMP_NUM_THREADS: '1'
+        run: |
+          mkdir -p "$RUNNER_TEMP/tutorial-verification"
+          "$RUNNER_TEMP/kratos/bin/python" tools/tutorials/verifyPipe.py --report "$RUNNER_TEMP/tutorial-verification/pipe.json"
       - name: Verify CAD frame exports against hand calculations
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python

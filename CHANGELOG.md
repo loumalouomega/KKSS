@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Check circular pipe startup, Darcy friction and mass conservation against analytical flow rates in scheduled verification.
+
 - Verify transient wall cooling against the plane-wall solution with separate mesh and time refinements and an energy balance check.
 
 - Add searchable GPU and OpenMP cavity projects to the example gallery and a command to compare all 121 nodes with the matching Kratos reference.
