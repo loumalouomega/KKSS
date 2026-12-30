@@ -55,14 +55,14 @@ export async function browseTutorials(open: (file: string) => Promise<unknown>) 
       buttons: [native ? t("Set project root and open mesh") : t("Open mesh"), t("Done")],
       detail: [
         target,
-        native ? t("This project includes a local JavaScript problemtype. Review it before opening.") : "",
+        result.localProblemtype ? t("This project includes a local JavaScript problemtype. Review it before opening.") : "",
         t(
-          "1. Read README.md and check the Kratos requirements.\n2. Open the mesh, review the saved case and run it.\n3. Compare the final results with verification.json.",
+          "1. Read README.md and check the Kratos requirements.\n2. Open the mesh, review the saved case and run it.\n3. Follow the comparison instructions in README.md.",
         ),
         choice.id === "structural"
           ? t("Use Help ▸ Examples ▸ Check cantilever result… on the final VTK frame.")
           : "",
-        t("Recorded results"),
+        t("Verification record"),
         baseline.slice(0, 650),
       ]
         .filter(Boolean)

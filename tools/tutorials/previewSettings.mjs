@@ -1,5 +1,7 @@
 // Offline gallery capture settings for solved results and mesh-only cards.
 const setups = {
+  vectorized_cavity_gpu: ['VELOCITY', 'front'],
+  vectorized_cavity_openmp: ['PRESSURE', 'front'],
   industrial_portal_2d: ['DISPLACEMENT', 'front'],
   industrial_hall_3d: ['DISPLACEMENT'],
   mac_donald_shock: ['HEIGHT', 'front'],

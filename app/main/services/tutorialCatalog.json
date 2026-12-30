@@ -1,7 +1,7 @@
 {
-  "revision": "cb3d3d525f2e6d2aee3258752bbe21335b168b08",
-  "bytes": 146945,
-  "sha256": "5de89f3db74b62691a25454f378153270f73c2e17a1b7df762ce91c9f92d8bed",
+  "revision": "79ba83c6e7ab511028fe1d40be4ae157e9fc6f24",
+  "bytes": 151939,
+  "sha256": "85de2564da7f1fb91ba7144332e4c41db2b2951bbf3b97a43a2d11a8126c3bbd",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -341,6 +341,18 @@
       "title": "Undrained soil column",
       "family": "Poromechanics",
       "bytes": 78027
+    },
+    {
+      "id": "vectorized_cavity_gpu",
+      "title": "Vectorized CFD · Lid-driven cavity (GPU)",
+      "family": "Fluid dynamics",
+      "bytes": 254266
+    },
+    {
+      "id": "vectorized_cavity_openmp",
+      "title": "Vectorized CFD · Lid-driven cavity (OpenMP)",
+      "family": "Fluid dynamics",
+      "bytes": 255067
     }
   ]
 }

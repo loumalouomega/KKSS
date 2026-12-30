@@ -25,6 +25,8 @@ describe("tutorial tags", () => {
     expect(ids("mortar, hyperelastic")).toHaveLength(4);
   });
   it.each([
+    ["CFD, CUDA, RK4", "vectorized_cavity_gpu"],
+    ["cavity, CPU, float32", "vectorized_cavity_openmp"],
     ["hydraulics, discharge", "mac_donald_shock"],
     ["hydraulics, reflection", "backward_step"],
     ["compressible, riemann", "compressible_sod_shock_tube"],

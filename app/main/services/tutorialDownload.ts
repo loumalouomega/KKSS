@@ -110,7 +110,8 @@ export async function downloadTutorial(id: string, parent: string, request: Requ
     await requireUnused(target);
     await fs.rename(staging, target);
     staging = undefined;
-    return { target, mesh: path.join(target, entry.mesh), native: entry.folder === "native", report };
+    const localProblemtype = entry.files.some(f => f.name.toLowerCase().startsWith(".kratos/problemtypes/"));
+    return { target, mesh: path.join(target, entry.mesh), native: entry.folder === "native", localProblemtype, report };
   } catch (error) {
     throw Error(`${item.title} (${id}): ${(error as Error).message}`);
   } finally {

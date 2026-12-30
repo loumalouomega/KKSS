@@ -226,11 +226,24 @@ The Problemtype sidebar section turns the loaded mesh into a runnable Kratos cas
 
 ## Running vectorized CFD cases
 
-Open a cavity project from [KKSS-Examples](https://github.com/loumalouomega/KKSS-Examples/pull/13) and load `mesh.mdpa` with its adjacent `mesh.kratoscase.json`. In **Fluid Dynamics → Problem data → Strategy**, choose **Vectorized CFD**. Use OpenMP to try the case on a CPU or GPU to run it with CUDA. Both require NumPy and SciPy. Regenerate after changing the backend.
+Choose **Help ▸ Examples ▸ Example gallery…** and search for `CFD, CUDA` or `CFD, CPU`. The two [cavity projects](https://github.com/loumalouomega/KKSS-Examples/tree/79ba83c6e7ab511028fe1d40be4ae157e9fc6f24/native#vectorized-cfd) use the same 200 triangles and float32 settings. The GPU card shows speed and the OpenMP card shows pressure. Both use the upstream reference at 5 s. Open `mesh.mdpa` with its adjacent `mesh.kratoscase.json`. In **Fluid Dynamics → Problem data → Strategy**, choose **Vectorized CFD**. Use OpenMP to try the case on a CPU or GPU to run it with CUDA. Both require NumPy and SciPy. Regenerate after changing the backend.
 
 For the lid-driven cavity, inspect velocity and pressure in `vtk_output/` at 5 s. The lid moves right and the centre flow moves left. Each project lists the upstream reference at node 46 for its backend.
 
 For cases generated with the [Kratos vectorized CFD stage](https://github.com/KratosMultiphysics/Kratos/pull/14412), use the generated `MainKratos.py` with a matching Kratos core and FluidDynamicsApplication. The driver prepares the mesh geometries and selects the requested precision and backend. Keep MPI disabled for both GPU and OpenMP. GPU execution requires a CUDA device visible to the solver interpreter, CuPy and PyAMG. Hardware acceleration of the viewer does not establish solver access to CUDA.
+
+### Check all 121 nodes against Kratos
+
+Run the unmodified example in a fresh directory. Download the matching reference JSON from the [Kratos vectorized CFD test](https://github.com/KratosMultiphysics/Kratos/tree/684b53ad9c510ecb1d8420cef0c20185ca60a58e/applications/FluidDynamicsApplication/tests/vectorized_fluid_dynamics_analysis_test). From a KKSS source checkout, use Python 3.10 or later to run the corresponding command.
+
+```sh
+python tools/tutorials/cavity.py /path/to/vectorized_cavity_gpu lid_driven_cavity_10x10_gpu_float32_results.json
+python tools/tutorials/cavity.py /path/to/vectorized_cavity_openmp lid_driven_cavity_10x10_open_mp_float32_results.json
+```
+
+The check verifies the mesh and reference hashes, then reads the ASCII VTK frame for step 50. The 0.1 s outer step puts that frame at 5 s. The last saved frame can be later. Points are matched by position, so VTK ordering can differ from MDPA node numbering.
+
+The command reports the maximum absolute error in each velocity component and pressure. It exits unsuccessfully on a missing frame, repeated point, nonzero out-of-plane velocity or mismatch. It uses the Kratos test tolerances of 0.0001 absolute and 0.000001 relative, taking the larger allowance for each value. Agreement checks this discretisation against the same backend. It does not establish mesh convergence.
 
 ## Keep a face flat
 

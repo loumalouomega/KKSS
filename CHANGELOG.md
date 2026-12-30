@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Add searchable GPU and OpenMP cavity projects to the example gallery and a command to compare all 121 nodes with the matching Kratos reference.
+- Show the JavaScript problemtype warning only for downloads containing local problemtype files.
+
 - Enable vectorized CFD case generation for GPU and OpenMP with the shared Fluid Dynamics problemtype.
 - Include the spatial Timoshenko bending sign correction and explicit CrLinear bending release reporting.
 
