@@ -282,6 +282,8 @@ Open **Mesh → Elements → Industrial portal** or search for **Industrial port
 
 ![Generated hall and member groups](/screenshots/industrial-hall.png)
 
+For static two-node CrLinear cases, regenerate the case and run it again after upgrading. Earlier spatial portal exports used Gauss coordinates for forces that Kratos 10.4.3 reports at 25%, 50% and 75% of each element. The new exporter reverses 2D Mz to agree with Timoshenko results. A horizontal cantilever along +X loaded downward in Y has negative Mz at its clamp. Diagram extrema refer to saved samples and can miss the larger support moment.
+
 Load `beam-results.jsonl` in **Section Designer**. Select **SLS_S** for permanent load plus snow. Inspect the deformed shape, select a frame, bay or member family and compare bending and shear. The largest displacement magnitude may occur on a purlin. The roof limit in `portal-report.html` uses vertical movement at rafter nodes. Signed force envelopes, quantities, reactions and serviceability checks are available as CSV files beside the report.
 
 The two gallery projects intentionally exceed illustrative service limits. Try IPE 500 rafters and compare the snow deflection. The 2D model includes Timoshenko shear flexibility. The 3D model uses linear corotational beams and axial braces carrying tension and compression. The simplified loads and combinations support preliminary analysis only. Check code actions, stability, strength and connections separately.

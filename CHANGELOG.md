@@ -7,6 +7,10 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+## [4.6.0] - 2026-12-30
+
+- Plot static CrLinear beam forces and moments at quarter stations. Correct the 2D bending sign and identify missing Kratos outputs in Section Designer.
+- Include solver-default preflight warnings, DXF section import checks and faster section analysis.
 - Plan run separates linear and nonlinear solve histories, accounts for structural load steps and warns when smaller meshes mispredicted the largest measured solve. Sweep previews flag affected rows.
 
 ## [4.5.0] - 2026-12-29
@@ -1657,6 +1661,7 @@ full auto-generated compare links.
 - Initial public release: CAD-Preview and VSCode-MDPA-Preview embedded as git
   submodules, icon assets, and base build scripts
 
+[4.6.0]: https://github.com/loumalouomega/KKSS/compare/v4.5.0...v4.6.0
 [4.5.0]: https://github.com/loumalouomega/KKSS/compare/v4.4.0...v4.5.0
 [4.4.0]: https://github.com/loumalouomega/KKSS/compare/v4.3.0...v4.4.0
 [4.3.0]: https://github.com/loumalouomega/KKSS/compare/v4.2.0...v4.3.0

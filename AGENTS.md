@@ -894,15 +894,13 @@ resubmitted automatically.
   vulnerable, so `overrides.node-gyp.tar` points at the in-repo
   `tools/deps/node-gyp-tar` (tar 8 + that one streaming form, copied into the
   Docker image before `npm ci`; `test/nodeGypTarShim.test.ts`). Never pin
-  node-gyp back to tar 7. It stays `external` in
-  esbuild's mainConfig and ships via the node-pty `files` rules in
-  electron-builder.yml. Release CI builds on one runner per OS/arch because
-  of it. **Never add a `files` list under `win:`** — a per-platform files
-  list is a second matcher over the same tree, electron-builder copies every
-  matched file once per matcher, and on Windows the duplicate concurrent
-  copies of the big OCCT WASM collide in EBUSY (see the comment in
-  electron-builder.yml; linux/mac tolerate it, which is also what
-  `USE_HARD_LINKS=false` in release.yml is about). Pages that need
+  node-gyp back to tar 7. The adapter stays in the builder. Keep node-pty
+  external in esbuild's mainConfig. Release jobs build on the target OS and
+  architecture, so the shared electron-builder.yml files list filters its
+  prebuilds with `${platform}-${arch}`. **Keep one top-level files list.**
+  Platform-specific exclusion lists can copy the source tree into the app
+  and cause duplicate writes on Windows. The Docker build checks the
+  packaged app root before copying it into the runtime. Pages that need
   runtime-injected styles (terminal's xterm.js) may relax CSP to
   `style-src kkss: 'unsafe-inline'` — that page only. node-pty's exit callback has
   no exception guard, so quit must observe a live shell's exit before `will-quit`:
@@ -2052,8 +2050,8 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS 4.5.0 pins CAD 4.10.0 (`44ecea2c`), Mesh 6.12.0 (`29dcdafb`) and
-Problemtypes (`213237a9`). Stage Problemtypes over Mesh before installing
+KKSS 4.6.0 pins CAD 4.10.0 (`44ecea2c`), Mesh 6.12.0 (`3d4f39f9`) and
+Problemtypes (`856fbad5`). The beam sample and solver-default updates use existing host APIs and add no settings, tools or runtime assets. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy still covers 572 tools (152 CAD,
 84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
