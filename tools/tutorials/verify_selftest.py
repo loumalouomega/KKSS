@@ -17,6 +17,7 @@ import verifyPipe  # noqa: E402
 import verifyInterface  # noqa: E402
 import verifyTip  # noqa: E402
 import verifyMok  # noqa: E402
+import verifyWallStiffness  # noqa: E402
 
 
 def write_vtk(path, points, cells, fields):
@@ -451,19 +452,37 @@ def benchmark_controls(root):
     assert checks['heated_slab_profile_error_K']['status'] == 'failed'
 
 
+def stiffness_controls():
+    beam = verifyWallStiffness.reference(dict(THICKNESS=1., YOUNG_MODULUS=2.3e6))
+    assert math.isclose(beam, 4.6)
+    matching = dict(stiffness_N_per_m=5.59, reaction_N=-.001, moment_Nm=.00025)
+    levels = [dict(matching, triangles=n, stiffness_N_per_m=k)
+              for n, k in [(300, 10.79), (1200, 6.16), (4800, 4.99), (19200, 4.70)]]
+    assert all(verifyWallStiffness.assess(matching, levels, beam).values())
+    for key, wrong in [('force_balance', dict(reaction_N=.001)), ('moment_balance', dict(moment_Nm=0.)),
+                       ('beam_limit', dict(stiffness_N_per_m=4.9)), ('mesh_sizes', dict(triangles=300))]:
+        changed = levels[:-1] + [dict(levels[-1], **wrong)]
+        checks = verifyWallStiffness.assess(matching, changed, beam)
+        assert [k for k, ok in checks.items() if not ok] == [key]
+
+
 def mok_history_controls():
     matching = [(i * .05, .078 if i == 180 else .058) for i in range(1, 501)]
     unequal = [(i * .05, .0457 if i == 194 else .03412) for i in range(1, 501)]
     unequal[179] = (9., .04485)
-    report = verifyMok.compare(matching, unequal)
+    refined = [(t, .93 * x) for t, x in matching]
+    report = verifyMok.compare(matching, unequal, refined)
+    assert not verifyMok.compare(matching, unequal, matching)['checks']['refined_peak']
+    repeated = verifyMok.compare(matching, unequal, unequal)
+    assert not any(repeated['checks'][k] for k in ('rms_reduced', 'max_reduced', 'refined_reference'))
     assert all(report['checks'].values())
     assert report['matching']['within_published_limits']
     assert not report['unequal']['within_published_limits']
     assert math.isclose(report['max_difference_s'], 9.)
-    assert not verifyMok.compare(matching, matching)['checks']['history_difference']
+    assert not verifyMok.compare(matching, matching, refined)['checks']['history_difference']
     for bad in (unequal[:-1], [unequal[1]] + unequal[1:], unequal[:-1] + [(25., math.nan)]):
         try:
-            verifyMok.compare(matching, bad)
+            verifyMok.compare(matching, bad, refined)
         except ValueError:
             continue
         raise AssertionError('Invalid Mok history accepted')
@@ -632,6 +651,7 @@ def main():
     with tempfile.TemporaryDirectory() as tmp:
         root = pathlib.Path(tmp)
         interface_controls()
+        stiffness_controls()
         mok_history_controls()
         interior_mesh_controls()
         tip_controls()
