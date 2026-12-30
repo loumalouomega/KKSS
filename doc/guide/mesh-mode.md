@@ -224,6 +224,10 @@ The Problemtype sidebar section turns the loaded mesh into a runnable Kratos cas
 
 **Flowgraph** is a built-in that replaces the sidebar forms with an embedded node-editor: selecting it splits the viewport (toggle the split direction, or hide/restore the pane) to show the [`@kratos-flowgraph/flowgraph`](https://www.npmjs.com/package/@kratos-flowgraph/flowgraph) graph editor, seeded from the current case's ProjectParameters.json; Its Generate button writes ProjectParameters.json, material JSON files and, when selected, MainKratos.py beside the case. Validate reports errors, warnings and required applications in the Problemtype status. FlowGraph notices appear in the application. It's UI-only — there's no headless/MCP equivalent — and it's why KKSS is licensed [**AGPL-3.0-or-later**](https://github.com/loumalouomega/KKSS/blob/master/LICENSE): Flowgraph itself is AGPL-3.0-or-later, and the mesh engine bundling it moved to AGPL-3.0-or-later too.
 
+## Running vectorized CFD cases
+
+For cases generated with the [Kratos vectorized CFD stage](https://github.com/KratosMultiphysics/Kratos/pull/14412), use the generated `MainKratos.py` with a matching Kratos core and FluidDynamicsApplication. The driver prepares the mesh geometries and selects the requested precision and backend. Keep MPI disabled for both GPU and OpenMP. GPU execution requires a CUDA device visible to the solver interpreter, CuPy and PyAMG. Hardware acceleration of the viewer does not establish solver access to CUDA.
+
 ## Keep a face flat
 
 For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.

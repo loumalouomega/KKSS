@@ -21,6 +21,9 @@ export function distributeProjectParameters(raw: string): MpiCaseResult {
   if (!isObject(parsed)) return { ok: false, reason: 'ProjectParameters.json is not an object.' };
   const problem = parsed.problem_data;
   if (!isObject(problem)) return { ok: false, reason: 'ProjectParameters.json has no problem_data block to mark as distributed.' };
+  if (parsed.analysis_stage === 'KratosMultiphysics.FluidDynamicsApplication.vectorized_cfd_stage') {
+    return { ok: false, reason: 'Vectorized CFD supports GPU or OpenMP on a single process. Disable MPI for this run.' };
+  }
   const solver = parsed.solver_settings;
   if (!isObject(solver)) return { ok: false, reason: 'ProjectParameters.json has no solver_settings block.' };
   const blocking = serialSolvers(solver);
