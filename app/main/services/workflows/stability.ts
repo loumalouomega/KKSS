@@ -8,15 +8,16 @@ import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileRevision, resolveReference } from './project';
 import { ELECTROSTATICS_RESULTS, parseElectrostatics, type ElectrostaticResults } from '../../../../mesh-host/src/problemtype/electrostatics';
+import { JOULE_RESULTS, parseJoule, type JouleResults } from '../../../../mesh-host/src/problemtype/jouleHeating';
 import type { Finding, Json, Run } from './contracts';
 
 export interface StabilityResults { buckling?: BucklingResults; loadedFrequencies?: LoadedFrequencies }
 
 /** What a run can record beside its result frames. */
-export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults }
+export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults; jouleHeating?: JouleResults }
 
 const ROLES: Readonly<Record<string, keyof RecordedResults>> = {
-  [BUCKLING_RESULTS]: 'stability', [PRELOAD_RESULTS]: 'stability', [ELECTROSTATICS_RESULTS]: 'electrostatics',
+  [BUCKLING_RESULTS]: 'stability', [PRELOAD_RESULTS]: 'stability', [ELECTROSTATICS_RESULTS]: 'electrostatics', [JOULE_RESULTS]: 'jouleHeating',
 };
 export const RECORDED_RESULTS: readonly string[] = Object.keys(ROLES);
 export const recordedResultRole = (name: string): string | undefined => ROLES[name];
@@ -30,12 +31,13 @@ export function parseStability(name: string, text: string): StabilityResults {
 /** Reads a run's own files; one that changed since the run or went missing is left out. */
 export async function readRecordedResults(root: string, run: Run): Promise<RecordedResults> {
   const results: RecordedResults = {};
-  for (const artifact of run.artifacts.filter(a => (a.role === 'stability' || a.role === 'electrostatics') && a.ownerId === run.id)) {
+  for (const artifact of run.artifacts.filter(a => Object.values(ROLES).includes(a.role as keyof RecordedResults) && a.ownerId === run.id)) {
     try {
       const file = resolveReference(root, artifact.reference);
       if (await fileRevision(file) !== artifact.reference.revision) continue;
       const text = await fs.readFile(file, 'utf8');
       if (artifact.role === 'electrostatics') results.electrostatics = parseElectrostatics(text);
+      else if (artifact.role === 'jouleHeating') results.jouleHeating = parseJoule(text);
       else results.stability = { ...results.stability, ...parseStability(path.basename(file), text) };
     } catch { /* The review then says that the run recorded no result. */ }
   }

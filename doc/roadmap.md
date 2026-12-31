@@ -170,7 +170,7 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 - **Rotated supports.** [Roller supports](./guide/mesh-mode.md#roller-supports) have two analytical checks in `tools/tutorials/rollerSupport.mjs`. The 30° block checks free sliding and normal reactions. The pressurised annulus checks tangential restraint and radial displacement against Lamé’s plane-stress solution at two refinements.
 
 - **From ElmerStudio’s documentation.** The [vibrating bar under load](./guide/tutorial-loaded-bar.md) is published: 45.8 Hz without load, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression, each reproduced within 1%.
-- **From FreeCAD’s examples.** The [two charged spheres](./guide/tutorial-two-spheres.md) are published: 6.68 pF, reproduced within 1% on the fine mesh.
+- **From FreeCAD’s examples.** The [two charged spheres](./guide/tutorial-two-spheres.md) are published: 6.68 pF, reproduced within 1% on the fine mesh. So is the [heated wire](./guide/tutorial-heated-wire.md): 351.09 K after 50 s.
 - **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
 
@@ -363,7 +363,7 @@ Source review of [FreeCAD](https://github.com/FreeCAD/FreeCAD) at `85822bc` and 
 | Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, shareable packs, stepped-shaft check, licence summary, IFC building frames |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | FreeCAD documents and FEM set-ups, ISO 286 fits, balloons and parts lists, broken views, weld and surface-finish symbols, missing-constraint check, steel sections, variable import, path patterns, FreeCAD parts library, author and licence per Part, history-derived references, IFC, blend curves |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Load direction from geometry, switching conditions off, FreeCAD material cards, reinforcement demand, stress triaxiality |
-| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Bearing/gear/belt loads, rotated supports, beam sections, hinged ends, flat faces and resistive heating |
+| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Bearing/gear/belt loads, rotated supports, beam sections, hinged ends and flat faces |
 
 A second pass on the same day read the parts the first one skimmed: every menu command, the core application, part modelling, drawing extensions, result display and building tools. Each idea was checked against the code of the three applications first; named views, workspace profiles, crash recovery and stepping through overlapping picks already ship.
 
@@ -371,7 +371,7 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 | --- | --- |
 | Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Settings backup, step-checked tutorials, study map |
 | CAD-Preview roadmap | Two-sided and tapered extrusion, multi-edge sweeps, model edges in sketches, patterns at points, joints with three or more members, dimension chains, stepped sections, section hatching, exploded sheet views, PDF sheets |
-| Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts, resistive heating |
+| Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts |
 
 The second pass also set aside cutting plans for sheet and bar stock, solar heat loads, and material cost in the parts list, as outside the current scope.
 

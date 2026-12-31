@@ -8,6 +8,7 @@ full auto-generated compare links.
 ## [Unreleased]
 
 - Solve electrostatic cases with the new Electrostatics problemtype. The Problemtype panel, run reviews and their exports show the capacitance, charge, energy and largest field. [Two charged spheres](./doc/guide/tutorial-two-spheres.md) are published as a benchmark.
+- Compute how hot conductors get from their current with the new Resistive (Joule) heating problemtype. The resistance can depend on temperature. Run reviews show the resistance, currents, heat and highest temperature. A [heated wire](./doc/guide/tutorial-heated-wire.md) is published as a benchmark.
 
 - Correct thermal cases on quadrilateral, hexahedral, wedge and pyramid meshes. Kratos could finish a steady one with meaningless temperatures, so the case mesh is now cut into triangles or tetrahedra.
 

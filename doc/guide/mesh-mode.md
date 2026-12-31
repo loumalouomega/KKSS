@@ -257,7 +257,13 @@ The run review lists the load factors, or the frequencies with and without the l
 
 Pick **Electrostatics** to find the field between conductors, the charge on each and the capacitance between them. Mesh the insulation, not the conductors: assign **Insulating body** to each insulating part with its relative permittivity, and **Electrode** to the surfaces of the conductors with their voltages.
 
-The Problemtype panel shows the capacitance and the largest field, and the run review lists all charges and the stored energy. Faces without a condition let no field through, so keep the outer boundary far from the parts. Magnetic fields, currents and changes over time are not included. The [two charged spheres](./tutorial-two-spheres.md) can be solved step by step.
+The Problemtype panel shows the capacitance and the largest field, and the run review lists all charges and the stored energy. Faces without a condition let no field through, so keep the outer boundary far from the parts. Magnetic fields and changes over time are not included. The [two charged spheres](./tutorial-two-spheres.md) can be solved step by step.
+
+### Heat from an electric current
+
+Pick **Resistive (Joule) heating** to find how warm busbars, heaters and wires get. It is a thermal case with two additions. Give the conductors an **Electrical conductivity**, and assign **Electric terminal** where the current enters and leaves. A terminal has a voltage or a total current, and at least one needs a voltage. If you set a **Resistance temperature coefficient**, the run solves current and temperature in turn until they agree.
+
+The Problemtype panel shows the resistance, the heat and the highest temperature. The run review adds the current at each terminal and the largest current density. Alternating current, contact resistance and MPI are not included. The [heated wire](./tutorial-heated-wire.md) can be solved step by step.
 
 ## Keep a face flat
 

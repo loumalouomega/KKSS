@@ -142,6 +142,8 @@ export interface Evidence {
   stability?: RecordedResults['stability'];
   /** Charges, capacitances, energy and the largest field of an electrostatic run. */
   electrostatics?: RecordedResults['electrostatics'];
+  /** Currents, resistance, heat and the highest temperature of a run with resistive heating. */
+  jouleHeating?: RecordedResults['jouleHeating'];
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
