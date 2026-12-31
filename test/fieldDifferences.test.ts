@@ -337,3 +337,53 @@ describe("field differences on dissimilar meshes", () => {
       .toThrow(/runB.modelRevision/);
   });
 });
+
+describe("field comparison evidence", () => {
+  const options: FieldDifferencesOptions = {
+    runA: {
+      id: "</script><img src=x>", modelRevision: "plate & jig",
+      nodes: [[0, 0], [1, 0], [0, 1]], elements: [{ nodes: [0, 1, 2] }],
+      field: { name: "T", values: [0, 0, 0] },
+    },
+    runB: {
+      nodes: [[0, 0], [0.6, 0], [0, 0.6]], elements: [{ nodes: [0, 1, 2] }],
+      field: { name: "T", values: [0, 6, 0] },
+    },
+  };
+
+  it("exports escaped, reproducible weighted sums for unequal coverage on request", async () => {
+    const plain = compareFieldDifferences(options);
+    expect(plain).not.toHaveProperty("html");
+    const result = await fieldDifferencesTool().invoke({ ...options, includeHtml: true }) as typeof plain;
+    const html = result.html!;
+    expect(html).not.toContain("<img");
+    expect(html).toContain("plate &amp; jig");
+    expect(html).toContain("Original triangles");
+    const twin = JSON.parse(html.split('id="report-data">')[1].split("</script>")[0]);
+    expect(twin).toEqual(JSON.parse(JSON.stringify(plain)));
+    const { aToB: a, bToA: b } = plain.fieldDifference.byDirection;
+    expect(a.mappedSamples).toBe(1);
+    expect(b.mappedSamples).toBe(3);
+    const weight = a.sums.weight + b.sums.weight;
+    expect(weight).toBeCloseTo(1 / 6 + 0.18, 14);
+    expect(Math.sqrt((a.sums.weightedSquaredDifference + b.sums.weightedSquaredDifference) / weight))
+      .toBeCloseTo(plain.fieldDifference.rmsDifference!, 11);
+    expect((a.sums.weightedAbsoluteDifference + b.sums.weightedAbsoluteDifference) / weight)
+      .toBeCloseTo(plain.fieldDifference.meanAbsoluteDifference!, 11);
+    expect(() => compareFieldDifferences({ ...options, includeHtml: 1 as never })).toThrow(/includeHtml/);
+  });
+
+  it("retains provenance when a sliver of overlap has no mapped samples", () => {
+    const report = compareFieldDifferences({
+      ...options, includeHtml: true,
+      runB: { ...options.runB, nodes: [[0.99, 0], [1.59, 0], [0.99, 0.6]] },
+    });
+    expect(report.overlap.overlapArea).toBeGreaterThan(0);
+    expect(report.sources.A.modelRevision).toBe("plate & jig");
+    expect(report.sources.B).toMatchObject({ runId: null, time: null, modelRevision: null });
+    expect(report.fieldDifference.rmsDifference).toBeNull();
+    expect(report.html).toContain("No mapped interior sample points");
+    expect(report.html).not.toContain("overlap is empty");
+    expect(report.html).not.toContain("Original triangles");
+  });
+});
