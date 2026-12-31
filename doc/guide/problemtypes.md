@@ -145,6 +145,10 @@ The primal must be **static**, and a **linear strain energy** response needs a *
 
 A constraint names a response, a relation (`<=`, `<`, `=`, `>=`, `>`) and a reference: the response's **initial value**, or a **fixed value**. The objective's response may not also be a constraint. Steepest descent, Nesterov and Adam take no constraints; pick a projection algorithm (gradient projection, relaxed or momentum-relaxed variants) to use them. The initial step is in the units of the control — a Young modulus control needs a step comparable to the modulus.
 
+### Solve half the section of a round part
+
+For a shaft, pipe or vessel under a load that is the same all round, choose an **Axisymmetric** element formulation and mesh only half the section: the axis on Y, the radius along X. Line loads then act on the whole circumference and are entered in N/m², or as a **Total force**. The [stepped shaft](tutorial-stepped-shaft.md) is a worked example.
+
 ### Lighten a part and keep some of it
 
 1. Pick **Topology (SIMP)** under **Controls** and assign the design region.

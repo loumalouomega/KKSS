@@ -102,6 +102,7 @@ export default defineConfig({
               { text: 'Two Charged Spheres', link: '/guide/tutorial-two-spheres' },
               { text: 'Heated Wire', link: '/guide/tutorial-heated-wire' },
               { text: 'MBB Beam', link: '/guide/tutorial-mbb-beam' },
+              { text: 'Stepped Shaft', link: '/guide/tutorial-stepped-shaft' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },
