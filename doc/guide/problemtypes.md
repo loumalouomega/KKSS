@@ -145,6 +145,15 @@ The primal must be **static**, and a **linear strain energy** response needs a *
 
 A constraint names a response, a relation (`<=`, `<`, `=`, `>=`, `>`) and a reference: the response's **initial value**, or a **fixed value**. The objective's response may not also be a constraint. Steepest descent, Nesterov and Adam take no constraints; pick a projection algorithm (gradient projection, relaxed or momentum-relaxed variants) to use them. The initial step is in the units of the control — a Young modulus control needs a step comparable to the modulus.
 
+### Lighten a part and keep some of it
+
+1. Pick **Topology (SIMP)** under **Controls** and assign the design region.
+2. List the parts that must stay, such as the rims of bolt holes, under **Keep solid**. List the room a tool needs under **Keep empty**. Both must be SubModelParts of the design region.
+3. Under **Constraints**, limit `mass` to a fixed value, such as half the part's mass.
+4. Choose **Relaxed gradient projection**, minimise `strain_energy`, and start with an initial step of 0.05 and 40 iterations.
+
+**Generate** names the share of the region that can change. It refuses a load or support in an empty region, and a mass limit that the solid parts alone exceed. In the [check](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/guide/optimization.md), a cantilever keeps the ring around its hole full and a box empty, and comes within 2% of its mass limit.
+
 | File | Contents |
 |---|---|
 | `optimization_parameters.json` | `problem_data`, the model part, the primal analysis (`kratos_analysis_execution_policy` named `primal`), `responses`, `controls`, `algorithm_settings`, output processes |
@@ -157,7 +166,7 @@ A constraint names a response, a relation (`<=`, `<`, `=`, `>=`, `>`) and a refe
 
 ## Following the shape's evolution — a worked run
 
-The figures below come from a **real run**: OptimizationApplication's own 3D-hook case from `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/3d_hook/` (a 213,622-cell tetrahedral hook), seeded exactly as described above — a shape (vertex-morphing) control on the hook's own `design_surface_1`, an implicit filter with a 25 mm radius, filter-based mesh motion with the hook's non-design parts damped, with the hook's steel mapped in the model's own units (N/mm, ton/mm³) — and run with **minimize strain energy** (unconstrained compliance minimization; a constraint's standardized criterion counts an unviolated constraint as satisfied at the initial point, which stops the run at iteration 0) for five constant-size 3 mm steps. Each point of the design surface is a design variable, so the Run executes a primal analysis plus a gradient pass per iteration — about five to six minutes per iteration, or roughly half an hour for the five-iteration run (~6 minutes overall if fewer iterations are requested; measured on this fixture at eight solver threads — thread counts don't imply better solve times).
+The figures below come from a **real run**: OptimizationApplication's own 3D-hook case from `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/3d_hook/` (a 213,622-cell tetrahedral hook), seeded exactly as described above — a shape (vertex-morphing) control on the hook's own `design_surface_1`, an implicit filter with a 25 mm radius, filter-based mesh motion with the hook's non-design parts damped, with the hook's steel mapped in the model's own units (N/mm, ton/mm³) — and run with **minimize strain energy** (unconstrained compliance minimization) for five constant-size 3 mm steps. Each point of the design surface is a design variable, so the Run executes a primal analysis plus a gradient pass per iteration — about five to six minutes per iteration, or roughly half an hour for the five-iteration run (~6 minutes overall if fewer iterations are requested; measured on this fixture at eight solver threads — thread counts don't imply better solve times).
 
 ![Optimization progress panel over the finished real run: the formulation, the objective history and the iteration table beside the hook mesh](/screenshots/problemtype-optimization-progress.png)
 

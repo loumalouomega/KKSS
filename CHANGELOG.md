@@ -19,6 +19,8 @@ full auto-generated compare links.
 - Add **Rests on**, a support that pushes but does not pull, with an optional gap. Run reviews show which nodes still touch and the force on each floor.
 - Record the energy balance of a dynamic run. Run reviews warn when the total energy drifts because the time step is too large, and **File → Plot Energy Balance…** draws the curves.
 - Offer materials for thick shells on quadrilaterals again. None of the listed ones could run.
+- Keep regions of a topology design solid or empty, such as the rims of bolt holes and the room a tool needs.
+- Correct optimisation with limits. A run stopped at the first iteration when its limits already held, and Kratos rejected any other stopping criterion. Run affected cases again.
 - Repair the kinematic plasticity, damage, plastic damage and J2 materials, which could not run with Kratos 10.4.3.
 - Stop offering element and material pairs that crash Kratos or give a wrong force. A saved case with such a pair is refused with the reason: choose another element or law.
 
