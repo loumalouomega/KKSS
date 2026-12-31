@@ -13,6 +13,7 @@ full auto-generated compare links.
 - Correct thermal cases on quadrilateral, hexahedral, wedge and pyramid meshes. Kratos could finish a steady one with meaningless temperatures, so the case mesh is now cut into triangles or tetrahedra.
 
 - Keep the conductivity of each material where two materials touch in a thermal case. The mesh layer beside the interface used the value of only one of them. Run affected cases again.
+- Conduct heat correctly in thermo-mechanical, buoyancy and conjugate heat transfer cases. Hexahedral meshes and touching materials gave errors of up to 2 K in a simple bar between 300 and 400 K. Run affected cases again.
 
 - Allow a face heat flux in thermal cases. The pre-solve check still blocked it after the case generator had been fixed.
 
