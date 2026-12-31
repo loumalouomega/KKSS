@@ -98,12 +98,12 @@ export const GID_ROWS: readonly MigrationRow[] = [
 ];
 
 export const PARAVIEW_ROWS: readonly MigrationRow[] = [
-  { from: "Clip / Slice filters", to: "Clip plane in the viewer; slice as a mesh operation", kind: "tool", ref: "mesh__mesh_derive" },
+  { from: "Clip / Slice filters", to: "Clip plane or a round or box cut in the viewer; slice as a mesh operation", kind: "tool", ref: "mesh__mesh_derive" },
   { from: "Contour filter", to: "Field colouring with range/threshold in the Field panel", kind: "anchor", ref: "mesh-mode#import-meshes-and-work-with-field-units" },
   { from: "Threshold filter", to: "Selection by field window (formula sets)", kind: "tool", ref: "mesh__mesh_select" },
   { from: "Calculator filter", to: "Derived fields (Variables panel / mesh_derive)", kind: "tool", ref: "mesh__mesh_derive" },
   { from: "Glyph filter", to: "Vector/sphere/beam rendering in the Field panel", kind: "anchor", ref: "mesh-mode#reading-the-window-at-a-glance" },
-  { from: "Stream Tracer", to: "Streamlines panel (seeded traces, worker-traced)", kind: "anchor", ref: "mesh-mode#reading-the-window-at-a-glance" },
+  { from: "Stream Tracer", to: "Streamlines panel (seeded traces, worker-traced; also lines along the principal stress)", kind: "anchor", ref: "mesh-mode#reading-the-window-at-a-glance" },
   { from: "Programmable Filter (Python)", to: "Not offered — mesh operations and the meshio companion probe instead", kind: "none", ref: "" },
   { from: "Animation timeline", to: "Timeline scrubber with frame cache", kind: "setting", ref: "kratos.preview.frameCacheMb" },
   { from: "Spreadsheet / data table view", to: "Data-table export and the plot builder's tables", kind: "tool", ref: "mesh__mesh_export_table" },

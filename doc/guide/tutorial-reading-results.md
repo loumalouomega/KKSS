@@ -26,6 +26,8 @@ A time series shows **Previous frame**, **Play / Pause**, **Next frame** and a s
 
 The **CLIP** controls in the bottom dock switch the clip plane on and off, choose **X**, **Y**, **Z** or **Free** (which shows raw normal inputs), and set its position. The position is a fraction from 0 to 1 of the model's extent along the axis; the slider's 0 to 100 is the same fraction in percent. The cut face is filled at the plane. It takes the active field's colours only while **Contour** is on, and is neutral grey otherwise.
 
+To see the stress all the way round a hole, use **Results ▸ Field ▸ Round or box cut…**, then **Pick a round face** and click the hole. The panel also lays the cut out flat, so the peak and its angle are easy to read.
+
 ## Deformed shape {#deformed-shape}
 
 **Deformed** is a display warp. Choose the vector field in **Deform by** (for a structural result, `DISPLACEMENT`), then raise **Warp scale**, which multiplies it for display up to 1000×. Solver displacements are often far smaller than the model, so the scale makes them visible. Field values and the saved file do not change.
@@ -33,6 +35,8 @@ The **CLIP** controls in the bottom dock switch the clip plane on and off, choos
 ## Quiver and streamlines {#quiver-and-streamlines}
 
 **Quiver** draws arrows for a vector field, coloured by magnitude. **Results ▸ Analysis ▸ Streamlines** traces steady streamlines of a nodal vector field from seed points, a line, a plane (filled with **Use clip plane**) or a SubModelPart. The trace runs in a worker with per-seed progress, and **Cancel** keeps the partial trace. The streamlines follow the current frame; they are not pathlines through time.
+
+When the result has a stress tensor, **Trace ▸ Stress lines** shows how tension (red) and compression (light blue) run through the part. The lines show direction only.
 
 ## Inspect and probes {#inspect-and-probes}
 
