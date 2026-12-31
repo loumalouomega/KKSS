@@ -618,6 +618,13 @@ export function installMenu(deps: MenuDeps): void {
           click: () => openPlotBuilder(createMeshExtensionContext(__dirname)),
         },
         {
+          // Upstream's kratos.runs.plotEnergy sits in the Kratos Runs tree, which
+          // KKSS does not show.
+          label: withReason(t("Plot Energy Balance…"), postProcessingOnly(avail())),
+          enabled: !postProcessingOnly(avail()),
+          click: () => activeMeshHost()?.plotEnergy(createMeshExtensionContext(__dirname)),
+        },
+        {
           // mesh 3.8.0's kratos.case.stop — the run manager's stop ladder
           // (SIGINT → SIGTERM → SIGKILL). Runs outlive the tab that started
           // them, so this is reachable whatever the focused tab shows.

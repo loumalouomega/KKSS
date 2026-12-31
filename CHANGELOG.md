@@ -15,6 +15,10 @@ full auto-generated compare links.
 - Keep the conductivity of each material where two materials touch in a thermal case. The mesh layer beside the interface used the value of only one of them. Run affected cases again.
 - Conduct heat correctly in thermo-mechanical, buoyancy and conjugate heat transfer cases. Hexahedral meshes and touching materials gave errors of up to 2 K in a simple bar between 300 and 400 K. Run affected cases again.
 - Add **Shorten failed load steps**: a static step that does not converge is solved again in shorter cuts. A run that still fails reports the share of the load it reached.
+- Correct dynamic runs of beams and shells. A swinging beam gained energy at every swing because Kratos leaves the rotations out of its time steps. Timoshenko beams for small displacements have no mass in Kratos and are refused in dynamic, eigenvalue and harmonic cases. Run affected cases again.
+- Add **Rests on**, a support that pushes but does not pull, with an optional gap. Run reviews show which nodes still touch and the force on each floor.
+- Record the energy balance of a dynamic run. Run reviews warn when the total energy drifts because the time step is too large, and **File → Plot Energy Balance…** draws the curves.
+- Offer materials for thick shells on quadrilaterals again. None of the listed ones could run.
 - Repair the kinematic plasticity, damage, plastic damage and J2 materials, which could not run with Kratos 10.4.3.
 - Stop offering element and material pairs that crash Kratos or give a wrong force. A saved case with such a pair is refused with the reason: choose another element or law.
 

@@ -9,15 +9,18 @@ import * as path from 'node:path';
 import { fileRevision, resolveReference } from './project';
 import { ELECTROSTATICS_RESULTS, parseElectrostatics, type ElectrostaticResults } from '../../../../mesh-host/src/problemtype/electrostatics';
 import { JOULE_RESULTS, parseJoule, type JouleResults } from '../../../../mesh-host/src/problemtype/jouleHeating';
+import { ENERGY_RESULTS, parseEnergy, type EnergyBalance } from '../../../../mesh-host/src/problemtype/energyBalance';
+import { RESTS_ON_RESULTS, parseRestsOn, type RestsOnResults } from '../../../../mesh-host/src/problemtype/restsOn';
 import type { Finding, Json, Run } from './contracts';
 
 export interface StabilityResults { buckling?: BucklingResults; loadedFrequencies?: LoadedFrequencies }
 
 /** What a run can record beside its result frames. */
-export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults; jouleHeating?: JouleResults }
+export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults; jouleHeating?: JouleResults; restsOn?: RestsOnResults; energy?: EnergyBalance }
 
 const ROLES: Readonly<Record<string, keyof RecordedResults>> = {
   [BUCKLING_RESULTS]: 'stability', [PRELOAD_RESULTS]: 'stability', [ELECTROSTATICS_RESULTS]: 'electrostatics', [JOULE_RESULTS]: 'jouleHeating',
+  [RESTS_ON_RESULTS]: 'restsOn', [ENERGY_RESULTS]: 'energy',
 };
 export const RECORDED_RESULTS: readonly string[] = Object.keys(ROLES);
 export const recordedResultRole = (name: string): string | undefined => ROLES[name];
@@ -38,6 +41,8 @@ export async function readRecordedResults(root: string, run: Run): Promise<Recor
       const text = await fs.readFile(file, 'utf8');
       if (artifact.role === 'electrostatics') results.electrostatics = parseElectrostatics(text);
       else if (artifact.role === 'jouleHeating') results.jouleHeating = parseJoule(text);
+      else if (artifact.role === 'restsOn') results.restsOn = parseRestsOn(text);
+      else if (artifact.role === 'energy') results.energy = parseEnergy(text);
       else results.stability = { ...results.stability, ...parseStability(path.basename(file), text) };
     } catch { /* The review then says that the run recorded no result. */ }
   }

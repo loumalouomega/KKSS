@@ -273,6 +273,16 @@ At generation, three well-spaced nodes define the reference plane. Each remainin
 
 **Small rotations only.** The equations use the initial normal. For oblique faces run the generated case with its accompanying Python process so Kratos reads each displacement component correctly.
 
+## Supports that only push
+
+A part that stands on the floor can lift off. In a static structural case, assign **Rests on** to the face on the floor. It pushes without pulling and has no friction, so hold the part against sliding elsewhere; **Generate** refuses one that can still slide or turn. **Gap at the start** leaves a distance to close first. The **Problemtype** panel and the run review show how many nodes still touch and the force on each floor, and warn when a face has lifted. A beam on three supports, loaded in the middle of its first span, carries half the load on each of the first two and none on the third, as beam theory gives.
+
+## Check the energy of a dynamic run
+
+Turn on **Record the energy balance** in a dynamic structural case. The energy put in must equal the energy that moves, is stored and is lost to damping. The run review shows by how much the total changes and warns above 5% of the largest energy: use a smaller time step. **File → Plot Energy Balance…** draws the curves of the open case. What cannot be computed is named, and no balance is claimed then.
+
+Kratos 10.4 lets swinging beams and shells gain energy in implicit runs, because it does not update their angular velocities. Generated cases use a lumped mass matrix, which avoids this. Solids, beams and shells let go from a bent shape keep their energy to a few millionths over ten swings. Solve dynamic beam cases from earlier versions again.
+
 ## Roller supports
 
 For a linear static Structural Mechanics case, assign **Roller support (XY)** to a node group. Pick **Normal to slope** and enter the slope angle counterclockwise from +X. At 30°, a node can slide along the slope and must satisfy `uy = tan(30°) ux`. For a cylindrical support, enter the XY centre of the Z axis. **Radial** prevents changes in radius. **Tangential** lets a ring expand while preventing circumferential motion.

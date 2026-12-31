@@ -515,6 +515,11 @@
       "enabled": true
     },
     {
+      "path": "File > Plot Energy Balance…",
+      "label": "Plot Energy Balance…",
+      "enabled": true
+    },
+    {
       "path": "File > Stop Kratos Run",
       "label": "Stop Kratos Run",
       "enabled": true

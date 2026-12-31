@@ -144,6 +144,10 @@ export interface Evidence {
   electrostatics?: RecordedResults['electrostatics'];
   /** Currents, resistance, heat and the highest temperature of a run with resistive heating. */
   jouleHeating?: RecordedResults['jouleHeating'];
+  /** Which nodes still touch each floor of a support that only pushes, and the force there. */
+  restsOn?: RecordedResults['restsOn'];
+  /** The energies of a dynamic run at every step. */
+  energy?: RecordedResults['energy'];
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
