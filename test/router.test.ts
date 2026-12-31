@@ -180,6 +180,14 @@ describe("modeForFile", () => {
     expect(routeFile("a.scad")?.format).toBe("scad");
   });
 
+  it("opens FreeCAD documents in Pre-Processing from either mode", () => {
+    for (const f of ["a.FCStd", "a.fcstd"]) {
+      expect(routeFile(f)).toMatchObject({ strategy: "occt", format: "fcstd" });
+      expect(modeForFile(f, "cad")).toBe("cad");
+      expect(modeForFile(f, "mesh")).toBe("cad");
+    }
+  });
+
   it("routes Medit solution files to mesh mode (they attach to a sibling mesh)", () => {
     // mesh 5.45.0 (roadmap item 75): `.sol`/`.solb` hold values, not geometry,
     // and only mesh reads them (through their sibling .mesh/.meshb).

@@ -719,6 +719,18 @@ resubmitted automatically.
   home screen and the Open dialog already do; its one parent-side-useful export
   is `ROUTED_EXTENSIONS` (every routed key including the compound `post.msh`),
   if a file watcher ever wants it. `app/main/cadHost.ts`'s header records both.
+- **WebAssembly memory faults must stay JavaScript errors.** Electron's main
+  process has no V8 trap handler, so an out-of-bounds access in any kernel (OCCT,
+  Gmsh, meshio++) raised SIGSEGV and ended the app. `containWasmFaults()`
+  (`services/crashDumps.ts`) switches V8 to explicit bounds checks before the
+  first kernel is compiled; `tools/e2e/wasm-fault.mjs` fails without it.
+  `cadCompute.worker.ts` then repeats a call once after cad reports "the kernel
+  has been reset".
+- **`.FCStd` reaches the kernel as `"brep"`.** `resolveEffectiveSource` hands the
+  document's own zip bytes on with format `"brep"` and cad's `readShape` detects
+  the zip, so nothing past `readOcctSource` sees `"fcstd"`. The route format
+  stays `"fcstd"`, which is what keeps it out of `BREP_FORMATS` (no save in
+  place, no same-format export).
 - **`.scad` shells out; `.csg` does not.** cad 1.12.0 added OpenSCAD as an
   import route: `.csg` (the evaluated form) is parsed and built kernel-side like
   any other B-rep source, but `.scad` is first converted to `.csg` by a
@@ -2050,7 +2062,7 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`0678570e`) and
+KKSS development pins CAD 4.10.0 (`63ceb183`), Mesh 6.12.0 (`0678570e`) and
 Problemtypes (`5bc11b9c`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy covers 575 tools (152 CAD,
 85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send

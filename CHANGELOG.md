@@ -7,6 +7,10 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Open FreeCAD documents (`.FCStd`) in Pre-Processing. The parts their author left visible arrive in place, with their names and colours, and become Parts. The modelling history is not imported, and anything left out is listed.
+- KKSS no longer closes when a geometry or mesh kernel hits a memory fault. The operation is tried once more on a fresh kernel, and if it fails again you get a message and keep your work.
+- A model with a face the CAD kernel cannot process now opens. The face is left out of the view and named.
+- Volumes, areas and centres of mass are now right for solids with an extruded or revolved spline profile. FreeCAD’s engine block example read 91 % too high.
 - Find out whether a crack is safe with **Check and share ▸ Check a crack** on the Home screen: give a crack’s place, size and the material’s toughness. It copies the study with the crack in its mesh, and the run review says whether the crack grows. Without a toughness it gives the stress intensity and no verdict. See [Checking a crack](./doc/guide/problemtypes.md#checking-a-crack-in-kkss).
 - Put a flat crack into a tetrahedral mesh with **Edit ▸ Insert crack**, and read the stress intensity along its edge with **Results ▸ Analysis ▸ Stress intensity…**.
 - Warn before a large 3D structural run whose linear solver is left on automatic. Kratos then uses a direct solver: one case with 146,000 unknowns took 5 GB and had not finished a load step after three minutes, where AMGCL took two seconds.

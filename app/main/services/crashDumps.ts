@@ -1,7 +1,20 @@
 import { app, crashReporter } from "electron";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { setFlagsFromString } from "node:v8";
 import { isDumpName, selectDumps, type DumpInfo } from "./crashDumpsCore";
+
+/**
+ * Makes a memory fault inside a WebAssembly kernel throw a `RuntimeError`, which
+ * the callers already handle, instead of ending the app. V8 normally finds such
+ * faults by catching SIGSEGV, but Electron's main process does not install that
+ * handler, so the signal killed KKSS with every open document. Explicit checks
+ * cost no measurable time (opening a 197-solid document: 8.7 s either way).
+ * Must run before the first kernel is compiled; worker threads share the setting.
+ */
+export function containWasmFaults(): void {
+  setFlagsFromString("--wasm-enforce-bounds-checks");
+}
 
 /**
  * Native crash dumps are written locally and never uploaded: no submit URL, and
@@ -9,6 +22,7 @@ import { isDumpName, selectDumps, type DumpInfo } from "./crashDumpsCore";
  * relocate userData first).
  */
 export function startLocalCrashDumps(): void {
+  containWasmFaults();
   try {
     crashReporter.start({ submitURL: "", uploadToServer: false, compress: true, ignoreSystemCrashHandler: false });
   } catch (err) {

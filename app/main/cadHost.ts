@@ -330,7 +330,8 @@ const PARTS_SAVE_DEBOUNCE_MS = 500;
  * (OpenSCAD's evaluated form, built kernel-side into an opaque base shape, like
  * a STEP import rather than an op history), and `.scad` reaches it by
  * converting to `.csg` first — see `readOcctSource`, after which nothing
- * downstream ever sees "scad".
+ * downstream ever sees "scad". A FreeCAD document takes the same route and
+ * leaves it as "brep".
  *
  * Export *targets* stay `BREP_FORMATS`: both OpenSCAD formats are import-only.
  */
@@ -342,7 +343,7 @@ const CAD_OPEN_FILTER = {
   // CAD-mode importer. Electron matches the final dot-segment only, so GiD's
   // compound `post.msh` is covered by the plain `msh` entry.
   extensions: [
-    "stl", "obj", "ply", "gltf", "glb", "3mf", "dae", "amf", "usd", "usda", "usdc", "usdz", "wrl", "fbx", "step", "stp", "iges", "igs", "brep", "csg", "scad",
+    "stl", "obj", "ply", "gltf", "glb", "3mf", "dae", "amf", "usd", "usda", "usdc", "usdz", "wrl", "fbx", "step", "stp", "iges", "igs", "brep", "csg", "scad", "FCStd", "fcstd",
     "vtk", "vtu", "med", "cgns", "exo", "e", "xdmf", "mdpa", "foam",
     "msh", "msh2", "inp", "unv", "su2", "mesh",
   ],
@@ -1226,7 +1227,7 @@ export class CadHost {
       setCurrentParts: (parts) => { this.currentParts = parts; },
       handleBRep: (ops, af) => this.handleBRep(
         this.doc!.path,
-        this.doc!.route!.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
+        this.doc!.route!.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd">,
         ops,
         af
       ),
@@ -3158,7 +3159,7 @@ export class CadHost {
 
   private async handleBRep(
     modelPath: string,
-    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">,
+    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd">,
     ops: EditOp[],
     autoFit = true
   ): Promise<HandleBRepFacts | undefined> {
