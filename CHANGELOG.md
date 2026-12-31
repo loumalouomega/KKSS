@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Keep the body in view when a mesh has conditions on part of its surface. One loaded face, line or node hid the whole solid.
+- Open flat models face-on. A frame in the XZ plane opened as a single line.
+- Show the fitted axis and the force of bearing, gear and belt loads with **Show conditions on model**, before the case is generated.
 - Add **Hinged ends**: members of a beam frame can turn freely at one or both ends, about one bending axis or both. **Generate** refuses a frame that the hinges leave loose and names a node that can move.
 - Apply line loads on axisymmetric bodies to the whole circumference. They left out the factor 2πr, so results of such cases were wrong. Generate and run them again. A [stepped shaft](./doc/guide/tutorial-stepped-shaft.md) is published as a benchmark.
 - Optimise the undeformed part. Masses, energies and their derivatives were taken on the deformed shape: a small error in steel, but soft materials could make a run diverge. The [MBB beam](./doc/guide/tutorial-mbb-beam.md) is published as a benchmark.
