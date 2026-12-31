@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Trace the largest sampled field difference to both input triangles, their nodal values, interpolation weights and model revisions.
+
 - Compare Mok wall stiffness and tip motion across mesh refinements. Correct the reported peak time from 8.5 s to 9.0 s in the example gallery.
 
 - Check force, moment and virtual work on unequal fluid and solid interface meshes during scheduled verification.

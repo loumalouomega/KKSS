@@ -24,6 +24,7 @@ export interface FieldElementInput {
 }
 export interface FieldRunInput {
   id?: string;
+  modelRevision?: string;
   time?: number;
   nodes: Vec2[];
   deformedNodes?: Vec2[];
@@ -49,6 +50,7 @@ interface ParsedElement {
   gradientJumpEstimate: number;
 }
 interface ParsedRun {
+  modelRevision: string | null;
   id: string;
   time: number;
   nodeCount: number;
@@ -139,6 +141,7 @@ export interface FieldDifferencesReport {
       valueA: number;
       valueB: number;
       difference: number;
+      sources: { A: FieldSampleSource | null; B: FieldSampleSource | null };
     } | null;
     byDirection: { aToB: DirectionStats; bToA: DirectionStats };
   };
@@ -207,6 +210,8 @@ function parseRun(raw: unknown, side: "A" | "B", frame: "reference" | "deformed"
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error(`run${side} must be an object.`);
   const record = raw as unknown as Record<string, unknown>;
   const id = record.id === undefined ? side : parseString(record.id, `run${side}.id`, 80);
+  const modelRevision = record.modelRevision === undefined ? null
+    : parseString(record.modelRevision, `run${side}.modelRevision`, 160);
   const time = record.time === undefined ? 0 : record.time;
   if (!finite(time)) throw new Error(`run${side}.time must be a finite number when given.`);
   if (!Array.isArray(record.nodes) || record.nodes.length < 3 || record.nodes.length > 5000) throw new Error(`run${side}.nodes must contain 3 to 5000 points [x, y].`);
@@ -261,7 +266,7 @@ function parseRun(raw: unknown, side: "A" | "B", frame: "reference" | "deformed"
   });
   const allRegions = [...seenRegion].filter(Boolean).sort();
   return {
-    id, time: time as number, nodeCount: referenceNodes.length, hasDeformedNodes: record.deformedNodes !== undefined,
+    id, modelRevision, time: time as number, nodeCount: referenceNodes.length, hasDeformedNodes: record.deformedNodes !== undefined,
     fieldName, unit, coordinates, elements: rawElements,
     totalArea: rawElements.reduce((sum, element) => sum + element.area, 0),
     maskedElementCount: 0, maskedArea: 0, allRegions, frameSource: coordinateSource,
@@ -509,13 +514,44 @@ function directionStatsFromCore(direction: "A->B" | "B->A", core: FieldDirection
   };
 }
 
-function roundedMaxInfo(core: FieldDirectionCore): { point: Vec2; valueFrom: number; valueTo: number; difference: number } | null {
-  if (!core.maxInfo) return null;
-  return {
-    point: round2(core.maxInfo.point),
-    valueFrom: round(core.maxInfo.valueFrom), valueTo: round(core.maxInfo.valueTo),
-    difference: round(core.maxInfo.difference),
-  };
+interface FieldSampleSource {
+  runId: string | null;
+  modelRevision: string | null;
+  time: number | null;
+  fieldName: string;
+  unit: string | null;
+  coordinateSource: "reference" | "deformed";
+  elementIndex: number;
+  region: string | null;
+  nodeIndices: number[];
+  nodeCoordinates: Vec2[];
+  nodalValues: number[];
+  weights: number[];
+}
+
+// Both kernels return the winning point and values. Replay only this sample before
+// rounding. A source triangle must generate the sample, not just contain it.
+function traceSample(run: ParsedRun, input: FieldRunInput, point: Vec2, value: number, sampled: boolean): FieldSampleSource | null {
+  for (const element of run.elements) {
+    const candidates = sampled ? SAMPLE_WEIGHTS : [locatePoint(point, element.vertices)];
+    for (const weights of candidates) {
+      if (!weights) continue;
+      if (sampled) {
+        const [x, y] = samplePoint(element, weights);
+        if (x !== point[0] || y !== point[1]) continue;
+      }
+      const nodalValues = element.nodeIds.map(i => input.field.values[i]);
+      const reconstructed = weights[0] * nodalValues[0] + weights[1] * nodalValues[1] + weights[2] * nodalValues[2];
+      if (reconstructed !== value) continue;
+      return {
+        runId: input.id === undefined ? null : run.id, modelRevision: run.modelRevision,
+        time: input.time ?? null, fieldName: run.fieldName, unit: run.unit, coordinateSource: run.frameSource,
+        elementIndex: element.index, region: element.region, nodeIndices: [...element.nodeIds],
+        nodeCoordinates: element.vertices.map(([x, y]): Vec2 => [x, y]), nodalValues, weights: [...weights],
+      };
+    }
+  }
+  return null;
 }
 
 function compareFieldDifferencesWith(
@@ -582,21 +618,19 @@ function compareFieldDifferencesWith(
   const fieldDifferenceAvailable = totalMappedSamples > 0 && totalMappedWeight > 0;
   const fieldDifferenceReason = fieldDifferenceAvailable ? undefined : "No mapped interior sample points exist between the two meshes; overlap is empty.";
   let maxDifferenceAt: FieldDifferencesReport["fieldDifference"]["maxDifferenceAt"] = null;
-  const aMaxInfo = roundedMaxInfo(aCore);
-  const bMaxInfo = roundedMaxInfo(bCore);
-  if (fieldDifferenceAvailable) {
-    if (aMaxInfo && (bMaxInfo === null || aCore.maxAbs >= bCore.maxAbs)) {
-      maxDifferenceAt = { direction: "A->B", point: aMaxInfo.point, valueA: aMaxInfo.valueFrom, valueB: aMaxInfo.valueTo, difference: aMaxInfo.difference };
-    } else if (bMaxInfo) {
-      maxDifferenceAt = { direction: "B->A", point: bMaxInfo.point, valueA: bMaxInfo.valueFrom, valueB: bMaxInfo.valueTo, difference: bMaxInfo.difference };
-    }
-  }
-  // For B->A direction, valueFrom is runB value and valueTo runA; maxDifferenceAt normalizes valueA/valueB as run order.
-  if (maxDifferenceAt && maxDifferenceAt.direction === "B->A") {
-    const temp = maxDifferenceAt.valueA;
-    maxDifferenceAt.valueA = maxDifferenceAt.valueB;
-    maxDifferenceAt.valueB = temp;
-    maxDifferenceAt.difference = round(maxDifferenceAt.valueA - maxDifferenceAt.valueB);
+  const fromA = !!aCore.maxInfo && (!bCore.maxInfo || aCore.maxAbs >= bCore.maxAbs);
+  const peak = fromA ? aCore.maxInfo : bCore.maxInfo;
+  if (fieldDifferenceAvailable && peak) {
+    const valueA = fromA ? peak.valueFrom : peak.valueTo;
+    const valueB = fromA ? peak.valueTo : peak.valueFrom;
+    maxDifferenceAt = {
+      direction: fromA ? "A->B" : "B->A", point: round2(peak.point),
+      valueA: round(valueA), valueB: round(valueB), difference: round(valueA - valueB),
+      sources: {
+        A: traceSample(runA, options.runA, peak.point, valueA, fromA),
+        B: traceSample(runB, options.runB, peak.point, valueB, !fromA),
+      },
+    };
   }
   const interpolationEstimateRms = totalMappedWeight > 0 ? round(Math.sqrt(combinedSumWInterp2 / totalMappedWeight)) : null;
   const interpolationEstimateMax = totalMappedSamples > 0 ? round(Math.max(aCore.interpMax, bCore.interpMax)) : null;
@@ -672,6 +706,7 @@ function compareFieldDifferencesWith(
     findings: [...new Set(findings)],
     formula: "Each run is a 2D triangular mesh with scalar nodal P1 field values; element area and centroid are triangle measures, and the local field gradient is ∇f = Σ_i f_i ∇λ_i from the barycentric shape functions λ_i. Source/target element triangles are intersected in 2D to compute overlap area; covered fraction = overlap / patch area and uncovered area = patch area − overlap (clipped at zero). Each triangle contributes three interior sample points at barycentric coordinates (2/3,1/6,1/6), (1/6,2/3,1/6), (1/6,1/6,2/3), each weighted by element area / 3. For an A-to-B sample point inside both meshes, fields are evaluated by P1 interpolation f(x) = Σ_i λ_i f_i, difference d = f_A(x) − f_B(x); B-to-A samples mirror the check. Weighted RMS difference = sqrt(Σ w d² / Σ w), mean absolute difference = Σ w |d| / Σ w, max absolute difference = max |d|, and unmapped samples are interior points outside the other mesh with area estimate Σ w. Interpolation error is estimated a posteriori for each element as h_e |∇f_e − ∇f_patch| where ∇f_patch is the area-weighted average gradient over triangles sharing a node and h_e is the element's maximum edge length; mapped-sample interpolation error is sqrt(½(e_A² + e_B²)) weighted-RMS aggregated. Masks remove elements whose region is listed in excludeRegions from both meshes and report their count/area.",
     assumptions: [
+      "Peak sources use zero-based input indices and P1 interpolation without nodal averaging. Run ids, times, revisions and units are null when not supplied.",
       "Supported meshes are 2D triangular P1 meshes with reference nodes (and optional deformedNodes); scalar nodal field values are finite. Comparisons use reference coordinates by default (common reference frame) or deformed coordinates when frame is 'deformed' and deformedNodes are provided, falling back to reference coordinates for a run without deformedNodes.",
       "Runs must have the same field name and matched physical times within timeTolerance × max(1, |tA|, |tB|); declared field units must agree when both are supplied (no conversion is performed), and an undeclared unit on one side is noted in findings while values are compared as supplied.",
       "Sample points are three interior barycentric points per element weighted by element area/3; a point is mapped when it lies inside a triangle of the other mesh (barycentric coordinates within 1e-11 inclusive), otherwise it is an unmapped sample. Overlap area comes from independent triangle clipping in 2D and unmapped area estimates from sample weights may differ slightly from uncovered geometric area on coarse meshes.",
@@ -704,7 +739,7 @@ export function fieldDifferencesTool(): AppTool {
   return {
     name: "app__run_field_differences",
     description:
-      "Read-only field differences on dissimilar 2D triangular meshes. Accepts runA and runB {id?, time?, nodes:[[x,y]...], deformedNodes?, elements:[{nodes:[i,j,k], region?}], field:{name, unit?, values[]}}, optional frame:'reference'|'deformed', timeTolerance and mask:{excludeRegions?}. Requires matching field name and time (throws on mismatch) and compares declared units. Reports overlap area/uncovered areas/covered fractions mapped from triangle clipping, unmapped sample counts/fractions/area estimates and examples, gradient-jump P1 interpolation-error estimate (RMS/max, per direction), field-difference RMS/mean absolute/max absolute with max difference point and per-direction statistics, region lists including only-in-one and masked counts/areas, coverageSummary, findings, formula, assumptions and exclusions. Same linear field on different triangulations yields zero difference and zero interpolation estimate; masks exclude named regions from both meshes. Never reads files, solves or writes.",
+      "Read-only field differences on dissimilar 2D triangular meshes. Accepts runA and runB {id?, modelRevision?, time?, nodes:[[x,y]...], deformedNodes?, elements:[{nodes:[i,j,k], region?}], field:{name, unit?, values[]}}, optional frame:'reference'|'deformed', timeTolerance and mask:{excludeRegions?}. Requires matching field name and time (throws on mismatch) and compares declared units. Reports overlap area/uncovered areas/covered fractions mapped from triangle clipping, unmapped sample counts/fractions/area estimates and examples, gradient-jump P1 interpolation-error estimate (RMS/max, per direction), field-difference RMS/mean absolute/max absolute with max difference point, original triangle indices, nodal values and P1 weights for each run, and per-direction statistics, region lists including only-in-one and masked counts/areas, coverageSummary, findings, formula, assumptions and exclusions. Same linear field on different triangulations yields zero difference and zero interpolation estimate; masks exclude named regions from both meshes. Never reads files, solves or writes.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["runA", "runB"],
       properties: {
@@ -718,6 +753,7 @@ export function fieldDifferencesTool(): AppTool {
           type: "object", additionalProperties: false, required: ["nodes", "elements", "field"],
           properties: {
             id: { type: "string", minLength: 1 },
+            modelRevision: { type: "string", minLength: 1, maxLength: 160 },
             time: { type: "number" },
             nodes: { type: "array", minItems: 3, maxItems: 5000, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } } },
             deformedNodes: { type: "array", minItems: 3, maxItems: 5000, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } } },
@@ -741,6 +777,7 @@ export function fieldDifferencesTool(): AppTool {
           type: "object", additionalProperties: false, required: ["nodes", "elements", "field"],
           properties: {
             id: { type: "string", minLength: 1 },
+            modelRevision: { type: "string", minLength: 1, maxLength: 160 },
             time: { type: "number" },
             nodes: { type: "array", minItems: 3, maxItems: 5000, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } } },
             deformedNodes: { type: "array", minItems: 3, maxItems: 5000, items: { type: "array", minItems: 2, maxItems: 2, items: { type: "number" } } },
