@@ -18,6 +18,6 @@ The bar has *E* = 200 GPa and density *ρ* = 7850 kg/m³. Without load, its firs
 
 Create a study from `bar.mdpa`, apply the settings of one case (or set them in the mesh sidebar: **Analysis** → **Eigenvalues**, **Include the effect of the loads** on, element **Shell thick corotational (MITC)**, material **Shell** with thickness 0.02 and Poisson's ratio 0, displacement fixed on `Start` and fixed in Y and Z on `End`, point load of 20,000 N along X on `End`) and run.
 
-The run review shows the frequencies with and without the load, so one run answers both. The three nodes of `End` take 60 kN together, which is 30 MPa on this section.
+The Problemtype panel and the run review show the frequencies with and without the load, so one run answers both. The three nodes of `End` take 60 kN together, which is 30 MPa on this section.
 
 If the compression is higher than the buckling load, the bar cannot stand and has no frequencies. The run then stops with that reason.

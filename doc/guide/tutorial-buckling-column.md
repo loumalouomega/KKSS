@@ -14,7 +14,7 @@ Create a study from `column.mdpa`, apply the settings of `column.kratoscase.json
 
 The load of the case is 1 kN in total. A **Point load** acts on every node of its part, so each of the three nodes of `End` takes a third of it.
 
-The run review shows the load factors. The first is **34.55**, which means that the column buckles at 34.55 kN, within 0.1% of Euler's load. The next two belong to shapes with more waves. The buckled shapes are in `EigenResults`.
+The Problemtype panel and the run review show the load factors. The first is **34.55**, which means that the column buckles at 34.55 kN, within 0.1% of Euler's load. The next two belong to shapes with more waves. The buckled shapes are in `EigenResults`.
 
 ## What the factor means
 

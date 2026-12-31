@@ -7,7 +7,11 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
-- Find the load at which a part buckles, and its frequencies while loaded. Run reviews and their exports show the results, warn about a load factor under 1 and say why a run has none.
+- Stop marking a solve as uncertain when a status check lands just as the solver ends.
+
+- Draw and check 4-node shells and membranes as quadrilaterals. They were read as flat tetrahedra and reported as bad elements.
+
+- Find the load at which a part buckles, and its frequencies while loaded. The Problemtype panel, run reviews and their exports show the results, warn about a load factor under 1 and say why a run has none.
 
 - Publish a [buckling column](./doc/guide/tutorial-buckling-column.md) and a [vibrating bar under load](./doc/guide/tutorial-loaded-bar.md), checked against Euler's formula and published frequencies.
 
