@@ -489,14 +489,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 207 | 146 | 61 | 0 |
+| `app` | 209 | 146 | 63 | 0 |
 | `cad` | 152 | 68 | 84 | 80 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 84 | 33 | 51 | 39 |
+| `mesh` | 85 | 33 | 52 | 40 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (207)</summary>
+<details><summary><code>app</code> (209)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -654,6 +654,8 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_calibrate` | write | — |
 | `app__study_check_the_checks` | read | — |
 | `app__study_copy_source_into_project` | write | — |
+| `app__study_crack_set` | write | — |
+| `app__study_cracked_copy` | write | — |
 | `app__study_create` | write | — |
 | `app__study_duplicate` | write | — |
 | `app__study_formula_save` | write | — |
@@ -1000,7 +1002,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (84)</summary>
+<details><summary><code>mesh</code> (85)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -1038,6 +1040,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_compare` | write | paths: `pathA`, `pathB`, `outputPath` |
 | `mesh__mesh_contact_pairs` | write | paths: `path`, `outputPath` |
 | `mesh__mesh_convert` | write | paths: `path`, `outputPath` |
+| `mesh__mesh_crack_intensity` | write | paths: `path`, `meshPath`, `outputPath` |
 | `mesh__mesh_critical_points` | read | — |
 | `mesh__mesh_curvature` | read | — |
 | `mesh__mesh_derive` | write | paths: `path`, `outputPath` |

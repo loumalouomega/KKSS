@@ -70,6 +70,7 @@ A cantilever bending under its own weight, solved by Kratos on tetrahedra and by
 
 | Case | KKSS | Published or textbook |
 |---|---|---|
+| Small circular crack in a block under tension, elements a ninth of its radius | K 0.2 % low (3.6 % and 1.6 % low on two coarser meshes) | K = 2σ√(a/π) |
 | NAFEMS T2, radiation | 927.008 K | 927 K |
 | NAFEMS T3, transient heat | 36.68 °C | 36.60 °C |
 | NAFEMS T4, convection | 18.27 °C | 18.3 °C |

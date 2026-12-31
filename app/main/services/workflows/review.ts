@@ -18,6 +18,7 @@ import { reviewPrediction, type PredictionReview } from './prediction';
 import { compareShaft, type ShaftComparison } from './shaftCheck';
 import { electrostaticFindings, electrostaticRows } from './electrostatics';
 import { jouleFindings, jouleRows } from './jouleHeating';
+import { crackFindings, crackRows, crackVerdict, type CrackResult } from './crackedPart';
 import { particleContactFindings, particleContactRows } from './particleContact';
 import { energyRows, restsOnRows, structuralFindings } from './structuralResults';
 import { stabilityFindings, stabilityRows, type RecordedResults } from './stability';
@@ -118,6 +119,7 @@ export async function readRunMonitor(file: string, revision: string, run: Pick<R
 
 export interface ReviewEvidenceExtras extends RecordedResults {
   monitor?: StructuralMonitor;
+  crack?: CrackResult;
   meshCounts?: { nodes: number; elements: number; conditions: number };
   meshStatisticsUnavailableReason?: string;
   meshQuality?: Json;
@@ -196,7 +198,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     if (verdict.state === 'diverged') findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
-  findings.push(...stabilityFindings(run, extras.stability), ...electrostaticFindings(run, extras.electrostatics), ...jouleFindings(run, extras.jouleHeating), ...structuralFindings(extras), ...particleContactFindings(run, extras.particleContact));
+  findings.push(...stabilityFindings(run, extras.stability), ...electrostaticFindings(run, extras.electrostatics), ...jouleFindings(run, extras.jouleHeating), ...structuralFindings(extras), ...particleContactFindings(run, extras.particleContact), ...crackFindings(extras.crack));
   if (run.restartedFrom) findings.push({
     severity: 'unavailable',
     message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
@@ -222,6 +224,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     ...(extras.stability && Object.keys(extras.stability).length ? { stability: extras.stability } : {}),
     ...(extras.electrostatics ? { electrostatics: extras.electrostatics } : {}),
     ...(extras.jouleHeating ? { jouleHeating: extras.jouleHeating } : {}),
+    ...(extras.crack ? { crack: extras.crack } : {}),
     ...(extras.particleContact ? { particleContact: extras.particleContact } : {}),
     ...(extras.restsOn ? { restsOn: extras.restsOn } : {}),
     ...(extras.energy ? { energy: extras.energy } : {}),
@@ -268,7 +271,11 @@ export function makeReview(projectRevision: number, study: Study, run: Run, mesh
   // A geometry sweep row has its own mesh, which no plan preview has seen.
   if (study.geometry && meshText) evidence.findings.push(...shapeFindings(parseMdpaGeometry(meshText), false).findings.map(f => ({ severity: 'warning' as const, message: f.message, target: 'mesh' as const })));
   const assumptions = deriveModelAssumptions(run.settings, study.assumptions ?? []);
-  const verdicts = study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : undefined;
+  const judged = [
+    ...(study.limits?.length ? computeVerdicts(study.limits, evidence.quantities, run.settings) : []),
+    ...(evidence.crack ? [crackVerdict(evidence.crack)] : []),
+  ];
+  const verdicts = judged.length ? judged : undefined;
   // Written after an earlier result counts as hindsight even if it was not flagged when saved.
   const firstResult = Math.min(...(study.runs ?? []).flatMap(r => r.state === 'succeeded' && r.finishedAt !== undefined ? [r.finishedAt] : []), Infinity);
   const prediction = study.prediction
@@ -302,6 +309,7 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
     + (review.evidence.stability ? table('Buckling and loaded frequencies', ['Result', 'Value'], stabilityRows(review.evidence.stability)) : '')
     + (review.evidence.electrostatics?.status === 'ok' ? table('Charge, capacitance and field', ['Result', 'Value'], electrostaticRows(review.evidence.electrostatics)) : '')
     + (review.evidence.jouleHeating?.status === 'ok' ? table('Current, heat and temperature', ['Result', 'Value'], jouleRows(review.evidence.jouleHeating)) : '')
+    + (review.evidence.crack?.status === 'ok' ? table('Crack', ['Result', 'Value'], crackRows(review.evidence.crack)) : '')
     + (review.evidence.particleContact?.status === 'ok' ? table('Particle contact', ['Result', 'Value'], particleContactRows(review.evidence.particleContact)) : '')
     + (review.evidence.restsOn?.steps.length ? table('Supports that only push', ['Support', 'At the last step'], restsOnRows(review.evidence.restsOn)) : '')
     + (review.evidence.energy ? table('Energy balance', ['Result', 'Value'], energyRows(review.evidence.energy)) : '')
@@ -370,6 +378,7 @@ export function summarizeRunReview(review: Review): string {
   for (const [name, value] of stabilityRows(review.evidence.stability ?? {})) lines.push(`${name}: ${value} [evidence.stability]`);
   for (const [name, value] of electrostaticRows(review.evidence.electrostatics)) lines.push(`${name}: ${value} [evidence.electrostatics]`);
   for (const [name, value] of jouleRows(review.evidence.jouleHeating)) lines.push(`${name}: ${value} [evidence.jouleHeating]`);
+  for (const [name, value] of crackRows(review.evidence.crack)) lines.push(`${name}: ${value} [evidence.crack]`);
   for (const [name, value] of particleContactRows(review.evidence.particleContact)) lines.push(`${name}: ${value} [evidence.particleContact]`);
   for (const [name, value] of restsOnRows(review.evidence.restsOn)) lines.push(`${name}: ${value} [evidence.restsOn]`);
   for (const [name, value] of energyRows(review.evidence.energy)) lines.push(`${name}: ${value} [evidence.energy]`);

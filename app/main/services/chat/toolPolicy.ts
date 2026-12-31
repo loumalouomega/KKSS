@@ -159,6 +159,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__pack_install: "write",
   app__pack_export: "write",
   app__study_shaft_set: "write",
+  app__study_crack_set: "write",
+  app__study_cracked_copy: "write",
   app__study_uncertainty_set: "write",
   app__run_verification_bundle: "write",
   app__study_turned_copy: "write",
@@ -596,6 +598,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // mesh 5.28.0: each accepts an optional output path (a mesh or a .csv), so
   // all four are write-shaped like mesh_flow_balance above.
   mesh__mesh_recover_flux: "write",
+  mesh__mesh_crack_intensity: "write",
   mesh__mesh_ale_quality: "write",
   mesh__mesh_fit_primitives: "write",
   mesh__case_run_quantity: "write",

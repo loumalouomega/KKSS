@@ -193,6 +193,25 @@ For a finished topology study, **Check this shape** on the Home screen (or `app_
 
 The check is refused, and creates nothing, when the cut leaves loose pieces or removes part of a support or loaded face; loads are never moved to another surface. An optimiser that was free to remove material under the load usually ends this way. It handles cases with one material region. The cut surface follows the density on the nodes and is not smoothed, so peak stresses at sharp corners depend on the mesh.
 
+## Checking a crack in KKSS
+
+A scan found a flaw, or a rule asks you to assume one. **Check and share ▸ Check a crack** on the Home screen (or `app__study_cracked_copy`) tells you whether it grows under the loads of a study.
+
+1. Start from a static structural study with a mesh of linear tetrahedra and one linear-elastic material.
+2. Give the crack’s shape, centre, direction and size in the units of the mesh. A round flaw is an ellipse with one half length. A crack that starts at an edge is **Straight**.
+3. Give the fracture toughness of the material in MPa·√m, from its data sheet or a test. Without it you get the stress intensity and no verdict. KKSS never guesses it.
+4. Give two or three element sizes to see whether the answer settles. Each makes one new study with the same supports, loads and material and the crack in its mesh. Your study is not changed.
+5. Plan and run the new studies, then open **Review run**. The verdict **Crack** gives the highest stress intensity along the crack’s edge and reads Pass, Fail or Not assessed. The exported review also says where the highest value is.
+
+A small circular crack in a large block has a published answer, K = 2σ√(a/π). With elements a quarter, a sixth and a ninth of the radius, the highest value came out 3.6 %, 1.6 % and 0.2 % too low.
+
+- The copies use quadratic elements and the AMGCL linear solver when the study left the solver on automatic. Kratos’s automatic choice needs minutes and gigabytes at these sizes; AMGCL needs seconds.
+- An even pressure on both faces of the crack counts. Other loads on the faces, thermal strain, several stiffnesses and moving loads are refused.
+- The method holds while the material stays elastic. The review warns when the material law can yield or the result shows plastic strain.
+- The verdict is for one load and one crack. It does not cover growth over many load cycles.
+
+To judge a mesh that already holds a crack, name its SubModelPart and the toughness with `app__study_crack_set`. To see the values along the whole edge, open the result and use [Stress intensity](./mesh-mode.md).
+
 ## Exporting the optimized shape as CAD
 
 A finished run ends in a real solid: the Optimization panel's **Export CAD** button (or the Kratos Runs row's **Export Optimized Geometry as CAD…**, or the assistant's `case_optimization_cad` tool) writes the run's final shape as STEP through the same `.step` auto-fit pipeline as a mesh export — **shape** mode writes the moved final design-field frame; **topology** contours the density field at a threshold first — with the `<stem>.cad.json` B-rep companion beside it. See [Mesh to CAD](tutorial-mesh-to-cad#5-from-an-optimization-run).

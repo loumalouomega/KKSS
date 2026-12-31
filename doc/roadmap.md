@@ -125,7 +125,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | — |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD splitting the pipe tee into blocks |
-|  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
@@ -215,14 +214,6 @@ Open a mesh and geometry exported from SALOME as one study, with its groups read
 - **Failure case.** A group present in only one of the files, or with a different area in each, is listed for review. SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
 - **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups. Extend [Coming from Salome](./guide/from-salome.md) in the same change.
 
-### Cracked-component study
-
-Guide the user from a defect size to a yes-or-no answer: insert the crack, solve, read the stress intensity along its front and compare it with the material’s toughness. SALOME offers this for plates, pipes and bends through `blocFissure`. Effort: **M**, after Mesh’s “Insert a crack into an existing mesh” and “Stress intensity along a crack front”.
-
-- **First test.** A small circular crack in a large block under tension, compared with K = 2σ√(a/π) on three meshes.
-- **Failure case.** With no toughness value the study reports the stress intensity and gives no verdict. Results with visible plasticity are marked outside the method’s range.
-- **Assistant parity.** The existing `app__run_fracture_benchmark` keeps checking supplied values. The new steps go through the study and queue tools with the usual approval.
-
 ### Pipe-tee study with hexahedra
 
 Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD can split its pipe tee into blocks, checked by “Hex-readiness check”. CAD already builds the tee; naming its wall, ends and bore is CAD’s “Parts and thinner ends for the pipe tee”.
@@ -287,7 +278,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** The frame tools now support I and U sections. IFC member mapping remains open.
 - **CAD “Frames and trusses with three or more members at a joint” + Problemtypes “Hinged member ends” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** CAD can plan multi-member butt joints and export a connected beam skeleton. Pinned connections still need releases.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
-- **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD splitting the pipe tee into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Problemtypes “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
@@ -385,9 +375,9 @@ Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, cracked components, pipe-tee study, mesh changes across engine updates |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, pipe-tee study, mesh changes across engine updates |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
-| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Crack insertion, stress intensity, interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
+| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
 | [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling, both delivered; the [ball on a plate](./guide/tutorial-ball-on-plate.md) is published |
 
 A second pass on the same day read the parts the first one skimmed: the full operation lists of GEOM, SHAPER and SMESH, HexaBlock (`a3e8d28`), HOMARD boundaries, the single PARAVIS add-ons (`4a6490e`), ADAO’s checking and filtering methods, the OpenTURNS module (`7dd5132`), and salome-agent’s undo and repetition handling. Each idea was checked against the code of the three applications first, and again nothing was run.

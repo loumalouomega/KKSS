@@ -150,6 +150,8 @@ export interface Evidence {
   restsOn?: RecordedResults['restsOn'];
   /** The energies of a dynamic run at every step. */
   energy?: RecordedResults['energy'];
+  /** Stress intensity along the front of the study's crack. */
+  crack?: import('./crackedPart').CrackResult;
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
@@ -207,6 +209,8 @@ export interface Study {
   prediction?: StudyPrediction;
   /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
   shaft?: ShaftInput;
+  /** The crack its mesh holds, read at every review (crackedPart.ts). Not fingerprinted: it changes no solve. */
+  crack?: import('./crackedPart').StudyCrack;
   /** The steady run a transient study was started from (transientStart.ts). */
   startsFrom?: { studyId: string; runId: string; result: Reference };
   /** Sweep rows of this study the user switched off before queuing, by name. */

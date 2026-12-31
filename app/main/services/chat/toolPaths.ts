@@ -174,6 +174,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   mesh__mesh_section_resultant: ["path", "outputPath"],
   mesh__mesh_linearize_stress: ["path", "outputPath"],
   mesh__mesh_recover_flux: ["path", "outputPath"],
+  mesh__mesh_crack_intensity: ["path", "meshPath", "outputPath"],
   mesh__mesh_resample: ["path", "outputPath"],
   mesh__mesh_select: ["path", "outputPath"],
   mesh__mesh_split: ["path", "outputDir"],

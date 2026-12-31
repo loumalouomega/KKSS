@@ -1972,5 +1972,18 @@
   "Open an exported mesh in Post-Processing first.": "Open an exported mesh in Post-Processing first.",
   "This mesh has no export manifest, so KKSS cannot tell which model it came from. Export it from the CAD view with its manifest.": "This mesh has no export manifest, so KKSS cannot tell which model it came from. Export it from the CAD view with its manifest.",
   "Open {0} in Pre-Processing first: the mesh was exported from it.": "Open {0} in Pre-Processing first: the mesh was exported from it.",
-  "{0} changed since this mesh was exported. Export it again.": "{0} changed since this mesh was exported. Export it again."
+  "{0} changed since this mesh was exported. Export it again.": "{0} changed since this mesh was exported. Export it again.",
+  "Check a crack": "Check a crack",
+  "Ellipse or circle": "Ellipse or circle",
+  "Rectangle": "Rectangle",
+  "Straight, from an edge": "Straight, from an edge",
+  "Shape of the crack:": "Shape of the crack:",
+  "Centre (x, y, z); for a straight crack, a point on its front:": "Centre (x, y, z); for a straight crack, a point on its front:",
+  "Direction across the crack, the way it opens (x, y, z):": "Direction across the crack, the way it opens (x, y, z):",
+  "Direction along the crack, or the way a straight one grows (x, y, z; empty to choose for me):": "Direction along the crack, or the way a straight one grows (x, y, z; empty to choose for me):",
+  "Half its length along that direction, in m (a circle's radius):": "Half its length along that direction, in m (a circle's radius):",
+  "Half its length the other way, in m (empty for the same):": "Half its length the other way, in m (empty for the same):",
+  "Element sizes at the front, in m; one study for each (empty for a tenth of the smaller half length):": "Element sizes at the front, in m; one study for each (empty for a tenth of the smaller half length):",
+  "Fracture toughness of the material, in MPa·√m (empty for no verdict):": "Fracture toughness of the material, in MPa·√m (empty for no verdict):",
+  "Makes a new study for each element size, with the same supports, loads and material and a crack in the mesh. Run it and open its review: it compares the stress intensity along the crack's edge with the toughness. This study is not changed.": "Makes a new study for each element size, with the same supports, loads and material and a crack in the mesh. Run it and open its review: it compares the stress intensity along the crack's edge with the toughness. This study is not changed."
 }

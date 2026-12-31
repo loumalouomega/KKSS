@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 152 cad + 84 mesh tools + 4 in-process mcp__ tools + 207 app__ tools
+    // 152 cad + 85 mesh tools + 4 in-process mcp__ tools + 209 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(572);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(575);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -256,7 +256,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(84);
+    expect(mesh).toHaveLength(85);
     expect(TOOL_ACCESS.mesh__beam_section).toBe("read");
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
@@ -300,7 +300,7 @@ describe("the table itself", () => {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
     }
     expect(meta).toHaveLength(4);
-    expect(app).toHaveLength(207);
+    expect(app).toHaveLength(209);
     const kratos = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("kratos__"));
     expect(kratos).toHaveLength(113);
     const pdf = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("pdf__"));
@@ -496,6 +496,8 @@ describe("the table itself", () => {
       "app__study_bind_parameter",
       "app__study_calibrate",
       "app__study_copy_source_into_project",
+      "app__study_crack_set",
+      "app__study_cracked_copy",
       "app__study_create",
       "app__study_duplicate",
       "app__study_formula_save",
@@ -632,6 +634,7 @@ describe("the table itself", () => {
       "mesh__mesh_compare",
       "mesh__mesh_contact_pairs",
       "mesh__mesh_convert",
+      "mesh__mesh_crack_intensity",
       "mesh__mesh_derive",
       "mesh__mesh_export_table",
       "mesh__mesh_extract_skin",

@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Find out whether a crack is safe with **Check and share ▸ Check a crack** on the Home screen: give a crack’s place, size and the material’s toughness. It copies the study with the crack in its mesh, and the run review says whether the crack grows. Without a toughness it gives the stress intensity and no verdict. See [Checking a crack](./doc/guide/problemtypes.md#checking-a-crack-in-kkss).
+- Put a flat crack into a tetrahedral mesh with **Edit ▸ Insert crack**, and read the stress intensity along its edge with **Results ▸ Analysis ▸ Stress intensity…**.
+- Warn before a large 3D structural run whose linear solver is left on automatic. Kratos then uses a direct solver: one case with 146,000 unknowns took 5 GB and had not finished a load step after three minutes, where AMGCL took two seconds.
 - Keep round faces round when refining a mesh or making it quadratic: choose **follow round faces**, or give the CAD file, under **new nodes** in the Refine form. New nodes no longer sit on the straight chords of the old mesh.
 - Join shells whose nodes do not match along their common edge with **Edit ▸ Sew open borders**. It lists and draws the borders it would join before you apply.
 - Cut results around a hole, or with any cylinder, sphere or box, in **Results ▸ Field ▸ Round or box cut…**. Click a hole or shaft to take its axis and radius, and read the cut laid out flat as angle against length.

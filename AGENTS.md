@@ -2050,16 +2050,18 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`0d0b3cdb`) and
-Problemtypes (`2bbb1c98`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
-the host dependencies. The MCP policy still covers 572 tools (152 CAD,
-84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
+KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`0678570e`) and
+Problemtypes (`5bc11b9c`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+the host dependencies. The MCP policy covers 575 tools (152 CAD,
+85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
 Mesh rotates cameras, so linked poses must transform both position and up.
 Exercise both bundled servers with `node tools/tutorials/cadHandoff.mjs`.
 The opt-in Electron checks are in `tools/e2e/{project-materials,mesh-submodule-features,viewer-workflow,plot-budget}.mjs`.
 
 Mesh 6.12.0 (`3ad27e82`) bundles FlowGraph 1.1.0. Its provider forwards companion exports, preflight and notices through the existing KKSS mesh host.
+
+**Cracked parts.** `crackedPart.ts` owns `app__study_cracked_copy` (copies of a study with `insertCrack` in the mesh, one per element size; the solver goes from automatic to AMGCL) and `app__study_crack_set`. `Study.crack` (part, toughness) is not fingerprinted. `readCrack` calls `mesh__mesh_crack_intensity` once per result at review time, taking stiffness and face pressure from the case; `crackInputs` refuses what the method does not cover before anything is meshed. The verdict joins `review.verdicts` and stays `not-assessed` without a user-given toughness. A mesh op that cannot act answers with `noop` and a message, not an error: check it. Live check: `test/tier4CrackedPart.test.ts`.
 
 **CAD 4.10.0 (`a54019e3`) and mesh 6.11.0 (`4bf2d4b1`) on kkss.dev.** CAD surface diagnosis and repair run on the compute worker. The new repair output must be a new STL. Policy now covers 150 CAD + 82 mesh + 4 MCP + 207 app + 113 Kratos + 12 PDF = 568 tools. Both locks resolve meshio++ 23.0.0. Keep existing CSS repairs and artifact staging. The command finder uses the submodules' own ribbon catalogues. Verify navigation without dispatch in both viewers with `--command-finder-only`.
 
