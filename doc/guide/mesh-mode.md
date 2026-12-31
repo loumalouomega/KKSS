@@ -253,6 +253,12 @@ Both need a linear elastic material and an element that follows large displaceme
 
 The run review lists the load factors, or the frequencies with and without the loads. Imperfections and yielding are not included, so a real part can buckle earlier. The [buckling column](./tutorial-buckling-column.md) and the [vibrating bar under load](./tutorial-loaded-bar.md) can be solved step by step.
 
+## Electric field and capacitance
+
+Pick **Electrostatics** to find the field between conductors, the charge on each and the capacitance between them. Mesh the insulation, not the conductors: assign **Insulating body** to each insulating part with its relative permittivity, and **Electrode** to the surfaces of the conductors with their voltages.
+
+The Problemtype panel shows the capacitance and the largest field, and the run review lists all charges and the stored energy. Faces without a condition let no field through, so keep the outer boundary far from the parts. Magnetic fields, currents and changes over time are not included. The [two charged spheres](./tutorial-two-spheres.md) can be solved step by step.
+
 ## Keep a face flat
 
 For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.

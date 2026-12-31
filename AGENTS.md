@@ -2051,7 +2051,7 @@ resubmitted automatically.
 ## Verified submodule integration (Tier 0)
 
 KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`9cc82b92`) and
-Problemtypes (`0f8843ed`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+Problemtypes (`29c353cb`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy still covers 572 tools (152 CAD,
 84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
@@ -3170,6 +3170,10 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 **Correction with measurements** (`app__study_assimilate`, `workflows/assimilate.ts` pure, `assimilateRun.ts`) is a stochastic ensemble Kalman filter over copies of a transient heat case: each window starts from a `fieldSource` initial temperature, the result is written under `.kkss/estimates/` and is always labelled an estimate. The same uncorrected members are run for comparison.
 
 **Buckling and loaded frequencies** (`workflows/stability.ts`): Problemtypes writes `kkss-buckling-v1.json` and `kkss-frequencies-v1.json` and owns their parsers. The run receipt carries them as `stability` artifacts, and the review shows them only while their revision matches. A buckling run without a factor is a finding with the recorded reason, never a number. `test/tier4Stability.test.ts` solves both published benchmarks through the queue.
+
+**Electrostatic results** (`workflows/electrostatics.ts`): Problemtypes writes `kkss-electrostatics-v1.json`, which the receipt carries as an `electrostatics` artifact and `readRecordedResults` in `stability.ts` reads. Values go through its `siValue`; 2D results are per metre. The solver field is TEMPERATURE inside Kratos only: never show that name for this problemtype. `test/tier4Electrostatics.test.ts` solves the published spheres.
+
+**What the queue hands to a study** (`persistTerminalQueueRuns`): a finished mesh or adapt task attaches its mesh once (`Task.attached`), and a run is recorded once. Passes overlap, so both are checked inside the project update, not only when the tasks are read. Re-attaching on every pass undid newer and hand-attached meshes.
 
 **Load steps after a failure** (`workflows/loadRamp.ts`, pure): a diverged static non-linear structural run proposes `value*t` loads over `[0, 1 - 0.5/n]` (half a step short, or rounding adds a step past the full load), line search and ≥ 60 iterations. `loadShare` gives the converged share; review, diagnosis and the color-scale comparison say or refuse it. Run evidence is **not** stored on the run until something saves it: anything that needs monitor samples must take them from `buildRunReview`. A succeeded run whose monitor diverged diagnoses as `diverged`.
 

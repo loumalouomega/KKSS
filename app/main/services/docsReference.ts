@@ -160,6 +160,7 @@ export const CHOOSER_ROWS: readonly ChooserRow[] = [
   { problem: "Free-surface or two-fluid sloshing/breaking?", id: "freeSurface", fidelity: "VOF-style free surface on the fluid solver", needs: "FluidDynamicsApplication", tutorial: "" },
   { problem: "Two fluids that must not mix (dam break, tanks)?", id: "twoFluids", fidelity: "Two-fluid level-set formulation", needs: "FluidDynamicsApplication", tutorial: "tutorial-two-fluids" },
   { problem: "How hot does this part get?", id: "convectionDiffusion", fidelity: "Transient/stable heat conduction with convection boundaries", needs: "ConvectionDiffusionApplication", tutorial: "tutorial-thermal" },
+  { problem: "What is the capacitance, or how strong is the electric field?", id: "electrostatics", fidelity: "Steady field between electrodes, with several dielectrics", needs: "ConvectionDiffusionApplication", tutorial: "tutorial-two-spheres" },
   { problem: "A heated plate in still air — natural convection?", id: "buoyancy", fidelity: "Boussinesq natural convection", needs: "FluidDynamicsApplication", tutorial: "" },
   { problem: "Chip on a heatsink in a duct — conjugate heat transfer?", id: "conjugateHeatTransfer", fidelity: "Coupled fluid/solid thermal solve", needs: "FluidDynamics + ConvectionDiffusion applications", tutorial: "" },
   { problem: "How do heat and deformation affect each other?", id: "thermoMechanical", fidelity: "Two-way thermal and structural coupling on a shared mesh", needs: "StructuralMechanics + ConvectionDiffusion applications", tutorial: "" },

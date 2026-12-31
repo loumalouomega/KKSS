@@ -7,6 +7,20 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Solve electrostatic cases with the new Electrostatics problemtype. The Problemtype panel, run reviews and their exports show the capacitance, charge, energy and largest field. [Two charged spheres](./doc/guide/tutorial-two-spheres.md) are published as a benchmark.
+
+- Correct thermal cases on quadrilateral, hexahedral, wedge and pyramid meshes. Kratos could finish a steady one with meaningless temperatures, so the case mesh is now cut into triangles or tetrahedra.
+
+- Keep the conductivity of each material where two materials touch in a thermal case. The mesh layer beside the interface used the value of only one of them. Run affected cases again.
+
+- Allow a face heat flux in thermal cases. The pre-solve check still blocked it after the case generator had been fixed.
+
+- Keep the newest mesh attached to a study that was meshed more than once. The queue kept switching back to an older one, and also replaced a mesh attached by hand.
+
+- Record a finished run once. Two overlapping checks of the queue could list it twice.
+
+- Compute still-air cooling from the size of the whole surface. It used the size of each mesh face, so a finer mesh cooled too fast. Run affected cases again.
+
 - Stop marking a solve as uncertain when a status check lands just as the solver ends.
 
 - Draw and check 4-node shells and membranes as quadrilaterals. They were read as flat tetrahedra and reported as bad elements.

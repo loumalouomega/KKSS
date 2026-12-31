@@ -7,11 +7,19 @@ import {
 import * as fs from 'node:fs/promises';
 import * as path from 'node:path';
 import { fileRevision, resolveReference } from './project';
+import { ELECTROSTATICS_RESULTS, parseElectrostatics, type ElectrostaticResults } from '../../../../mesh-host/src/problemtype/electrostatics';
 import type { Finding, Json, Run } from './contracts';
 
 export interface StabilityResults { buckling?: BucklingResults; loadedFrequencies?: LoadedFrequencies }
 
-export const STABILITY_FILES: readonly string[] = [BUCKLING_RESULTS, PRELOAD_RESULTS];
+/** What a run can record beside its result frames. */
+export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults }
+
+const ROLES: Readonly<Record<string, keyof RecordedResults>> = {
+  [BUCKLING_RESULTS]: 'stability', [PRELOAD_RESULTS]: 'stability', [ELECTROSTATICS_RESULTS]: 'electrostatics',
+};
+export const RECORDED_RESULTS: readonly string[] = Object.keys(ROLES);
+export const recordedResultRole = (name: string): string | undefined => ROLES[name];
 
 export function parseStability(name: string, text: string): StabilityResults {
   const buckling = name === BUCKLING_RESULTS ? parseBucklingResults(text) : undefined;
@@ -20,13 +28,16 @@ export function parseStability(name: string, text: string): StabilityResults {
 }
 
 /** Reads a run's own files; one that changed since the run or went missing is left out. */
-export async function readStabilityArtifacts(root: string, run: Run): Promise<StabilityResults> {
-  const results: StabilityResults = {};
-  for (const artifact of run.artifacts.filter(a => a.role === 'stability' && a.ownerId === run.id)) {
+export async function readRecordedResults(root: string, run: Run): Promise<RecordedResults> {
+  const results: RecordedResults = {};
+  for (const artifact of run.artifacts.filter(a => (a.role === 'stability' || a.role === 'electrostatics') && a.ownerId === run.id)) {
     try {
       const file = resolveReference(root, artifact.reference);
-      if (await fileRevision(file) === artifact.reference.revision) Object.assign(results, parseStability(path.basename(file), await fs.readFile(file, 'utf8')));
-    } catch { /* The review then says that the run recorded no factors. */ }
+      if (await fileRevision(file) !== artifact.reference.revision) continue;
+      const text = await fs.readFile(file, 'utf8');
+      if (artifact.role === 'electrostatics') results.electrostatics = parseElectrostatics(text);
+      else results.stability = { ...results.stability, ...parseStability(path.basename(file), text) };
+    } catch { /* The review then says that the run recorded no result. */ }
   }
   return results;
 }

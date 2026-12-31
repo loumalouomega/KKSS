@@ -1,6 +1,6 @@
 import { availableParallelism } from 'node:os';
 /** Queue observes runners; it never spawns or adopts solver processes. */
-import type { Receipt, Study, Task } from './contracts';
+import type { Project, Receipt, Study, Task } from './contracts';
 import { fingerprint, ProjectStore, validateOrder } from './project';
 export interface Runner {
   validate(task: Task, store: ProjectStore): Promise<string[]>;
@@ -202,6 +202,12 @@ export class ExecutionQueue {
     }
   }
 }
+/** Finished tasks whose mesh the study has not received yet. A recorded run means it did, also in older projects. */
+export function unattachedMeshes(project: Project, kind: 'mesh' | 'adapt'): Task[] {
+  return project.queue.tasks.filter(t => t.kind === kind && t.state === 'succeeded' && t.receipt && !t.attached &&
+    !project.studies.find(s => s.id === t.studyId)?.runs.some(r => r.id === t.runId));
+}
+
 export function planRevision(tasks: Task[]): string {
   return fingerprint(tasks.map(({ id, studyId, runId, kind, dependencies, args, inputRevision, requiredArtifacts, resources }) => ({ id, studyId, runId, kind, dependencies, args, inputRevision, requiredArtifacts, resources })));
 }

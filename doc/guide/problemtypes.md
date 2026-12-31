@@ -23,6 +23,7 @@ Twenty-four built-ins ship with the app, grouped by family in the Problemtype dr
 | Fluids | [**Potential Flow**](tutorial-potential-flow) (`potentialFlow`) | CompressiblePotentialFlowApplication |
 | Fluids | [**Shallow Water**](tutorial-shallow-water) (`shallowWater`) | ShallowWaterApplication |
 | Thermal | [**Convection-Diffusion**](tutorial-thermal) (`convectionDiffusion`) | ConvectionDiffusionApplication |
+| Electric | [**Electrostatics**](tutorial-two-spheres) (`electrostatics`) — field, charge and capacitance | ConvectionDiffusionApplication |
 | Coupled physics | [**Buoyancy**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`buoyancy`) — Boussinesq natural convection | ConvectionDiffusionApplication + FluidDynamicsApplication |
 | Coupled physics | [**Conjugate Heat Transfer**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`conjugateHeatTransfer`) — fluid + solid | ConvectionDiffusionApplication (+ fluid/solid participants) |
 | Coupled physics | **Thermo-Mechanical** (`thermoMechanical`) — two-way coupling on a shared mesh | StructuralMechanicsApplication + ConvectionDiffusionApplication |

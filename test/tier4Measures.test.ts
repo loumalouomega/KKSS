@@ -64,7 +64,7 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 checks on
     }
   }, 900_000);
 
-  it('balances the heat of a volume source, and catches a face flux the solve ignores', async () => {
+  it('balances the heat of a volume source and of a face flux', async () => {
     const { invoke, solve, cantilever, close } = await liveProject('heat');
     try {
       const { study } = await cantilever({ conditionId: 'surfacePressure', values: { value: 1 } });
@@ -85,8 +85,8 @@ describe.skipIf(process.env.KKSS_RUN_TIER4_ACCEPTANCE !== '1')('Tier 4 checks on
       expect(volume.check.status).toBe('balanced');
       expect(volume.blocking).toEqual([]);
       const face = await thermal([{ conditionId: 'faceHeatFlux', smpPath: 'Load', values: { value: 1000 } }]);
-      expect(face.check.status).toBe('unbalanced');
-      expect(face.blocking.join(' ')).toContain('has no effect');
+      expect(face.check.status).toBe('balanced');
+      expect(face.blocking).toEqual([]);
     } finally {
       await close();
     }

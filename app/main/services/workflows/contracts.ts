@@ -1,7 +1,7 @@
 import type { StudyPrediction } from "./prediction";
 import type { ShaftInput } from "./shaftCheck";
 import type { Refinement } from './refinement';
-import type { StabilityResults } from './stability';
+import type { RecordedResults } from './stability';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
 /** Portable workflow contracts. Absolute runtime paths never identify a study. */
@@ -139,7 +139,9 @@ export interface Evidence {
   }[] };
   quantities: Quantity[];
   /** Load factors of a buckling run, or the frequencies of a loaded part, from the run's own result files. */
-  stability?: StabilityResults;
+  stability?: RecordedResults['stability'];
+  /** Charges, capacitances, energy and the largest field of an electrostatic run. */
+  electrostatics?: RecordedResults['electrostatics'];
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
@@ -215,6 +217,8 @@ export interface Task {
   id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'adapt' | 'generate' | 'solve';
   dependencies: string[]; args: { [key: string]: Json }; inputRevision: string;
   requiredArtifacts: string[]; state: TaskState; receipt?: Receipt; error?: string;
+  /** The mesh this task made was attached to its study. That happens once, so a later mesh stays attached. */
+  attached?: true;
 }
 export interface Project {
   version: 1; id: string; revision: number; activeStudyId?: string; activeRunId?: string;

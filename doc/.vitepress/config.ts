@@ -99,6 +99,7 @@ export default defineConfig({
               { text: 'Twisted Elliptical Bar', link: '/guide/tutorial-elliptical-bar' },
               { text: 'Buckling Column', link: '/guide/tutorial-buckling-column' },
               { text: 'Vibrating Bar Under Load', link: '/guide/tutorial-loaded-bar' },
+              { text: 'Two Charged Spheres', link: '/guide/tutorial-two-spheres' },
               { text: 'Plate with a Hole', link: '/guide/tutorial-plate-hole' },
               { text: 'Adaptive Refinement (L-Bracket)', link: '/guide/tutorial-adaptive-l' },
               { text: 'Shake-Table Sweep', link: '/guide/tutorial-shake-table' },

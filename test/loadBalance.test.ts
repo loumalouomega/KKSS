@@ -49,7 +49,8 @@ describe("heat balance", () => {
   });
 });
 
-it("blocks a face heat flux before the solve", () => {
-  const found = runPreflight({ caseSettings: { problemtypeId: "convectionDiffusion", assignments: [{ conditionId: "faceHeatFlux", smpPath: "Face", values: { value: 10 } }] } }).findings;
-  expect(found).toContainEqual(expect.objectContaining({ check: "face-flux", severity: "blocking", region: "Face" }));
+it("warns about a face heat flux only in a coupled case, where neighbouring faces take part of it", () => {
+  const found = (problemtypeId: string) => runPreflight({ caseSettings: { problemtypeId, assignments: [{ conditionId: "faceHeatFlux", smpPath: "Face", values: { value: 10 } }] } }).findings.filter(f => f.check === "face-flux");
+  expect(found("convectionDiffusion")).toEqual([]);
+  expect(found("conjugateHeatTransfer")).toEqual([expect.objectContaining({ severity: "advisory", region: "Face" })]);
 });

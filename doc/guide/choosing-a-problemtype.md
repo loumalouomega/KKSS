@@ -14,6 +14,7 @@ Start from the question, not the application name. Each row names the built-in p
 | Free-surface or two-fluid sloshing/breaking? | `freeSurface` | VOF-style free surface on the fluid solver | FluidDynamicsApplication | — |
 | Two fluids that must not mix (dam break, tanks)? | `twoFluids` | Two-fluid level-set formulation | FluidDynamicsApplication | [tutorial-two-fluids](/guide/tutorial-two-fluids) |
 | How hot does this part get? | `convectionDiffusion` | Transient/stable heat conduction with convection boundaries | ConvectionDiffusionApplication | [tutorial-thermal](/guide/tutorial-thermal) |
+| What is the capacitance, or how strong is the electric field? | `electrostatics` | Steady field between electrodes, with several dielectrics | ConvectionDiffusionApplication | [tutorial-two-spheres](/guide/tutorial-two-spheres) |
 | A heated plate in still air — natural convection? | `buoyancy` | Boussinesq natural convection | FluidDynamicsApplication | — |
 | Chip on a heatsink in a duct — conjugate heat transfer? | `conjugateHeatTransfer` | Coupled fluid/solid thermal solve | FluidDynamics + ConvectionDiffusion applications | — |
 | How do heat and deformation affect each other? | `thermoMechanical` | Two-way thermal and structural coupling on a shared mesh | StructuralMechanics + ConvectionDiffusion applications | — |
