@@ -12,6 +12,7 @@
 //   wizard     tools/tutorials/manual.mjs --wizard: one step of the virtual wind tunnel wizard
 //   plot       tools/tutorials/gallery.mjs: a restored recipe, checked against its CSV
 //   animation  tools/tutorials/animations.mjs: a GIF of one field over the steps
+//   benchmark  taken by hand from the viewer, on the result of a model in KKSS-Examples/benchmarks
 //   legacy     kept from the earlier generation and not regenerated yet
 //
 // Ranges are pinned from the data, so a series of frames shares one colour
@@ -146,6 +147,7 @@ export const CATALOG = [
   plotShot('cosim', 'pressure-history', 'plots/pressure-history.json'),
   gif('cosim', 'velocity', 'VELOCITY', { range: [0, 0.15] }),
   legacy('cosim', 'displacement', 'gif'),
+  { file: 'tutorial-mbb-beam-density.png', case: 'mbb-beam', producer: 'benchmark', field: 'Elemental:DENSITY' },
   windowShot('cosim', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 200, view: 'front', zoomOut: 3 }),
 
   // ---- Virtual wind tunnel (sphere, RANS k-omega SST) ----

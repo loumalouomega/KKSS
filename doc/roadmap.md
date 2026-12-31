@@ -171,7 +171,7 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 
 - **From ElmerStudio’s documentation.** The [vibrating bar under load](./guide/tutorial-loaded-bar.md) is published: 45.8 Hz without load, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression, each reproduced within 1%.
 - **From FreeCAD’s examples.** The [two charged spheres](./guide/tutorial-two-spheres.md) are published: 6.68 pF, reproduced within 1% on the fine mesh. So is the [heated wire](./guide/tutorial-heated-wire.md): 351.09 K after 50 s.
-- **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
+- **From SimWB’s benchmarks.** The [MBB beam](./guide/tutorial-mbb-beam.md) for topology optimisation is published: a compliance of 192.4 against the paper’s 189.14, and exactly the paper’s value at the starting point.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
 
 ### Building frame from IFC to a solved case

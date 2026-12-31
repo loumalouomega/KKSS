@@ -225,6 +225,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Vibrating Bar Under Load", path: "guide/tutorial-loaded-bar.html" },
   { title: "Two Charged Spheres", path: "guide/tutorial-two-spheres.html" },
   { title: "Heated Wire", path: "guide/tutorial-heated-wire.html" },
+  { title: "MBB Beam", path: "guide/tutorial-mbb-beam.html" },
   { title: "Plate with a Hole", path: "guide/tutorial-plate-hole.html" },
   { title: "Adaptive Refinement (L-Bracket)", path: "guide/tutorial-adaptive-l.html" },
   { title: "Shake-Table Sweep", path: "guide/tutorial-shake-table.html" },

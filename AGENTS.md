@@ -2050,8 +2050,8 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`9cc82b92`) and
-Problemtypes (`1bdaa1eb`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`cea0fd10`) and
+Problemtypes (`fa19a0ab`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy still covers 572 tools (152 CAD,
 84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and

@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Optimise the undeformed part. Masses, energies and their derivatives were taken on the deformed shape: a small error in steel, but soft materials could make a run diverge. The [MBB beam](./doc/guide/tutorial-mbb-beam.md) is published as a benchmark.
+- Fit the view when a result opens. Most models opened far off-centre until **Reset**.
+- Show whole numbers in the colour-range and threshold fields. Long ones were cut off before their exponent.
 - Solve electrostatic cases with the new Electrostatics problemtype. The Problemtype panel, run reviews and their exports show the capacitance, charge, energy and largest field. [Two charged spheres](./doc/guide/tutorial-two-spheres.md) are published as a benchmark.
 - Compute how hot conductors get from their current with the new Resistive (Joule) heating problemtype. The resistance can depend on temperature. Run reviews show the resistance, currents, heat and highest temperature. A [heated wire](./doc/guide/tutorial-heated-wire.md) is published as a benchmark.
 
