@@ -13,6 +13,7 @@
  * difference and gradient-jump interpolation error both vanish; missing
  * overlap and unmapped samples remain separately visible. Nothing is written.
  */
+import { fieldDifferencesHtml } from "./fieldDifferencesReport";
 import type { AppTool } from "../chat/appTools";
 import { fieldDifferencesKernel } from "./kkssCore";
 import { polygonIntersectionArea, prepareClips } from "./polygonClipping";
@@ -32,6 +33,7 @@ export interface FieldRunInput {
   field: { name: string; unit?: string; values: number[] };
 }
 export interface FieldDifferencesOptions {
+  includeHtml?: boolean;
   runA: FieldRunInput;
   runB: FieldRunInput;
   frame?: "reference" | "deformed";
@@ -67,6 +69,12 @@ interface ParsedRun {
 }
 interface DirectionStats {
   direction: "A->B" | "B->A";
+  sums: {
+    weight: number;
+    weightedSquaredDifference: number;
+    weightedAbsoluteDifference: number;
+    weightedSquaredInterpolationEstimate: number;
+  };
   samplesTotal: number;
   mappedSamples: number;
   unmappedSamples: number;
@@ -80,6 +88,8 @@ interface DirectionStats {
 }
 export interface FieldDifferencesReport {
   version: 1;
+  html?: string;
+  sources: { A: FieldSource; B: FieldSource };
   settings: {
     frame: "reference" | "deformed";
     timeTolerance: number;
@@ -503,6 +513,12 @@ function fieldDifferenceCoreDispatch(
 
 function directionStatsFromCore(direction: "A->B" | "B->A", core: FieldDirectionCore): DirectionStats {
   return {
+    sums: {
+      weight: core.mappedWeight,
+      weightedSquaredDifference: core.sumWDiff2,
+      weightedAbsoluteDifference: core.sumWAbs,
+      weightedSquaredInterpolationEstimate: core.sumWInterp2,
+    },
     direction, samplesTotal: core.mappedSamples + core.unmappedSamples,
     mappedSamples: core.mappedSamples, unmappedSamples: core.unmappedSamples,
     mappedWeight: round(core.mappedWeight), unmappedWeight: round(core.unmappedWeight),
@@ -514,13 +530,23 @@ function directionStatsFromCore(direction: "A->B" | "B->A", core: FieldDirection
   };
 }
 
-interface FieldSampleSource {
+interface FieldSource {
   runId: string | null;
   modelRevision: string | null;
   time: number | null;
   fieldName: string;
   unit: string | null;
   coordinateSource: "reference" | "deformed";
+}
+
+function fieldSource(run: ParsedRun, input: FieldRunInput): FieldSource {
+  return {
+    runId: input.id === undefined ? null : run.id, modelRevision: run.modelRevision,
+    time: input.time ?? null, fieldName: run.fieldName, unit: run.unit, coordinateSource: run.frameSource,
+  };
+}
+
+interface FieldSampleSource extends FieldSource {
   elementIndex: number;
   region: string | null;
   nodeIndices: number[];
@@ -544,8 +570,7 @@ function traceSample(run: ParsedRun, input: FieldRunInput, point: Vec2, value: n
       const reconstructed = weights[0] * nodalValues[0] + weights[1] * nodalValues[1] + weights[2] * nodalValues[2];
       if (reconstructed !== value) continue;
       return {
-        runId: input.id === undefined ? null : run.id, modelRevision: run.modelRevision,
-        time: input.time ?? null, fieldName: run.fieldName, unit: run.unit, coordinateSource: run.frameSource,
+        ...fieldSource(run, input),
         elementIndex: element.index, region: element.region, nodeIndices: [...element.nodeIds],
         nodeCoordinates: element.vertices.map(([x, y]): Vec2 => [x, y]), nodalValues, weights: [...weights],
       };
@@ -559,6 +584,7 @@ function compareFieldDifferencesWith(
   coreFn: (runA: ParsedRun, valuesA: number[], runB: ParsedRun, valuesB: number[], bboxTolerance: number) => FieldDifferenceCore,
 ): FieldDifferencesReport {
   if (!options || typeof options !== "object" || Array.isArray(options)) throw new Error("Field-difference arguments must be an object.");
+  if (options.includeHtml !== undefined && typeof options.includeHtml !== "boolean") throw new Error("includeHtml must be a boolean.");
   const frame = options.frame === undefined ? "reference" : options.frame;
   if (frame !== "reference" && frame !== "deformed") throw new Error("frame must be reference or deformed.");
   const timeTolerance = options.timeTolerance === undefined ? 1e-9 : options.timeTolerance;
@@ -606,8 +632,8 @@ function compareFieldDifferencesWith(
   const coveredFractionA = runA.totalArea > 0 ? Math.min(1, overlapArea / runA.totalArea) : 0;
   const coveredFractionB = runB.totalArea > 0 ? Math.min(1, overlapArea / runB.totalArea) : 0;
 
-  const totalMappedWeight = aStats.mappedWeight + bStats.mappedWeight;
-  const totalUnmappedWeight = aStats.unmappedWeight + bStats.unmappedWeight;
+  const totalMappedWeight = aCore.mappedWeight + bCore.mappedWeight;
+  const totalUnmappedWeight = aCore.unmappedWeight + bCore.unmappedWeight;
   const totalMappedSamples = aStats.mappedSamples + bStats.mappedSamples;
   const totalUnmappedSamples = aStats.unmappedSamples + bStats.unmappedSamples;
   const totalSamples = totalMappedSamples + totalUnmappedSamples;
@@ -616,7 +642,7 @@ function compareFieldDifferencesWith(
   const combinedSumWInterp2 = aCore.sumWInterp2 + bCore.sumWInterp2;
   const combinedMaxAbs = Math.max(aCore.maxAbs, bCore.maxAbs);
   const fieldDifferenceAvailable = totalMappedSamples > 0 && totalMappedWeight > 0;
-  const fieldDifferenceReason = fieldDifferenceAvailable ? undefined : "No mapped interior sample points exist between the two meshes; overlap is empty.";
+  const fieldDifferenceReason = fieldDifferenceAvailable ? undefined : "No mapped interior sample points exist between the two meshes.";
   let maxDifferenceAt: FieldDifferencesReport["fieldDifference"]["maxDifferenceAt"] = null;
   const fromA = !!aCore.maxInfo && (!bCore.maxInfo || aCore.maxAbs >= bCore.maxAbs);
   const peak = fromA ? aCore.maxInfo : bCore.maxInfo;
@@ -643,7 +669,8 @@ function compareFieldDifferencesWith(
   const fieldUnit = runARaw.unit ?? runBRaw.unit ?? null;
   const findings: string[] = [];
   findings.push(`Field comparison "${runARaw.fieldName}" (unit ${fieldUnit ?? "undeclared"}) at matched time t=${runARaw.time} in the ${frame} frame; nodes ${runARaw.nodeCount}/${runBRaw.nodeCount}, elements ${runARaw.elements.length}/${runBRaw.elements.length}.`);
-  if (runARaw.unit === null || runBRaw.unit === null) findings.push(`Field unit is declared on only one run${fieldUnit ? ` (using label "${fieldUnit}" for display only)` : ""}; values are compared as supplied.`);
+  if (fieldUnit === null) findings.push("Neither run declares a field unit. Values are compared as supplied.");
+  else if (runARaw.unit === null || runBRaw.unit === null) findings.push(`Field unit is declared on only one run (using label "${fieldUnit}" for display only); values are compared as supplied.`);
   if (frame === "deformed") {
     findings.push(`Deformed-coordinate mapping selected: ${runARaw.hasDeformedNodes ? "runA" : "runA has no deformedNodes and uses reference coordinates"} / ${runBRaw.hasDeformedNodes ? "runB uses deformed coordinates" : "runB has no deformedNodes and uses reference coordinates"}; field differences are evaluated in deformed space.`);
   } else if (runARaw.hasDeformedNodes || runBRaw.hasDeformedNodes) {
@@ -666,8 +693,9 @@ function compareFieldDifferencesWith(
     ...bCore.unmappedExamples.map(item => ({ direction: "B->A" as const, point: round2(item.point), region: runB.elements[item.fromElement]?.region ?? null })),
   ].slice(0, 10);
 
-  return {
+  const report: FieldDifferencesReport = {
     version: 1,
+    sources: { A: fieldSource(runA, options.runA), B: fieldSource(runB, options.runB) },
     settings: { frame, timeTolerance, excludeRegions },
     runs: {
       A: { id: runARaw.id, time: runARaw.time, fieldName: runARaw.fieldName, unit: runARaw.unit, nodeCount: runARaw.nodeCount, elementCount: runARaw.elements.length, coordinateSource: runARaw.frameSource },
@@ -724,6 +752,8 @@ function compareFieldDifferencesWith(
       "No files, project state or result readers are touched; coordinates, times, region labels and field values are caller-supplied and must share consistent units.",
     ],
   };
+  if (options.includeHtml) report.html = fieldDifferencesHtml(report);
+  return report;
 }
 
 export function compareFieldDifferences(options: FieldDifferencesOptions): FieldDifferencesReport {
@@ -739,10 +769,11 @@ export function fieldDifferencesTool(): AppTool {
   return {
     name: "app__run_field_differences",
     description:
-      "Read-only field differences on dissimilar 2D triangular meshes. Accepts runA and runB {id?, modelRevision?, time?, nodes:[[x,y]...], deformedNodes?, elements:[{nodes:[i,j,k], region?}], field:{name, unit?, values[]}}, optional frame:'reference'|'deformed', timeTolerance and mask:{excludeRegions?}. Requires matching field name and time (throws on mismatch) and compares declared units. Reports overlap area/uncovered areas/covered fractions mapped from triangle clipping, unmapped sample counts/fractions/area estimates and examples, gradient-jump P1 interpolation-error estimate (RMS/max, per direction), field-difference RMS/mean absolute/max absolute with max difference point, original triangle indices, nodal values and P1 weights for each run, and per-direction statistics, region lists including only-in-one and masked counts/areas, coverageSummary, findings, formula, assumptions and exclusions. Same linear field on different triangulations yields zero difference and zero interpolation estimate; masks exclude named regions from both meshes. Never reads files, solves or writes.",
+      "Read-only field differences on dissimilar 2D triangular meshes. Accepts runA and runB {id?, modelRevision?, time?, nodes:[[x,y]...], deformedNodes?, elements:[{nodes:[i,j,k], region?}], field:{name, unit?, values[]}}, optional frame:'reference'|'deformed', timeTolerance and mask:{excludeRegions?}. Requires matching field name and time (throws on mismatch) and compares declared units. Reports overlap area/uncovered areas/covered fractions mapped from triangle clipping, unmapped sample counts/fractions/area estimates and examples, gradient-jump P1 interpolation-error estimate (RMS/max, per direction), field-difference RMS/mean absolute/max absolute with max difference point, original triangle indices, nodal values and P1 weights for each run, and per-direction statistics, region lists including only-in-one and masked counts/areas, coverageSummary, findings, formula, assumptions and exclusions. Same linear field on different triangulations yields zero difference and zero interpolation estimate; masks exclude named regions from both meshes. Set includeHtml for a standalone HTML report with weighted sums and embedded JSON. Never reads files, solves or writes.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["runA", "runB"],
       properties: {
+        includeHtml: { type: "boolean", description: "Return a standalone HTML report with embedded JSON in html." },
         frame: { type: "string", enum: ["reference", "deformed"] },
         timeTolerance: { type: "number", minimum: 0 },
         mask: {

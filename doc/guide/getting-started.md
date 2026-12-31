@@ -727,6 +727,14 @@ For example, comparing the gallery’s **Transient wall cooling** case on 4 × 4
 
 Supply `id`, `modelRevision`, `time` and `field.unit` for each run. Omitted metadata stays null in the trace, even when comparison defaults apply. The tool reports the revision label you provide without reading project files. With no mapped samples, `maxDifferenceAt` is null. A source is null if its value cannot be reproduced from the inputs.
 
+**Save and check a comparison.**
+
+Set `includeHtml: true` in the same tool call. Save the returned `html` string as a UTF-8 `.html` file to view or print offline. The tool writes no files. The report includes run identifiers, revisions and peak nodal data, so review those before sharing. The page embeds the same result without the HTML wrapper as JSON in `#report-data`. Top-level `sources.A` and `sources.B` preserve supplied metadata even when no samples map.
+
+To check the totals, add the `sums` from `fieldDifference.byDirection.aToB` and `bToA` column by column. Divide `weightedAbsoluteDifference` by `weight` for the mean absolute difference. Divide `weightedSquaredDifference` by `weight` and take the square root for RMS. Repeat with `weightedSquaredInterpolationEstimate` for the separate interpolation RMS. These sums use unrounded weights. Each direction samples the shared region independently, so use `overlap.overlapArea` for geometric area. With zero mapped weight the norms are unavailable, even if a narrow overlap exists.
+
+For the wall comparison above, the RMS difference is **0.1322 K** and the mean absolute difference is **0.1033 K**.
+
 *Linear field on two discretizations.* Coarse run `A` is the unit square split into two triangles with nodes `(0,0),(1,0),(1,1),(0,1)` and analytic linear field `f = 2x + 3y + 1` values `[1, 3, 6, 4]` (unit `K`, time `0.5`); fine run `B` is the 3×3-grid square split into eight triangles with the same field values computed at its nine nodes, same time/unit. Both have area `1`, `overlapArea: 1`, covered fractions `1`, all 30 sample points mapped (`unmappedSamples: 0`), field-difference RMS/mean/max and interpolation-error estimate `≈ 0`, `maxDifferenceAt` difference `0` at the first sample, and `coverageSummary`: `covered A 1, covered B 1, overlap 1, mapped samples 30, unmapped samples 0, RMS difference …`. If run `A` also has a `removed` region covering the right half that run `B` lacks, the unmasked call reports `areaA = 1`, `areaB = 0.5`, overlap `0.5`, covered fractions `0.5`/`1`, `unmappedSamples: 6/18` (area estimate `0.5`) with examples in the `removed` region and `regions.onlyInA: ["removed"]`; adding `mask: {excludeRegions: ["removed"]}` excludes those elements (`maskedElementsA: 2`, `maskedAreaA: 0.5`), restores covered fractions `1`, zero unmapped samples, and zero difference/estimate on the shared region.
 
 ### Staged loading, fracture, free-surface, particle and ROM validity analyses
