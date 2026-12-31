@@ -272,4 +272,68 @@ describe("field differences on dissimilar meshes", () => {
     expect(output.overlap.overlapArea).toBe(0.5);
     expect(output.fieldDifference.rmsDifference).toBeCloseTo(0, 12);
   });
+
+  it("reconstructs both values and coordinates for a masked peak sampled from B", async () => {
+    const options: FieldDifferencesOptions = {
+      frame: "deformed", mask: { excludeRegions: ["cut"] },
+      runA: {
+        id: "original", time: 0.25, modelRevision: "case-A",
+        nodes: [[0, 0], [1, 0], [0, 1], [1, 1]],
+        elements: [{ nodes: [1, 3, 2], region: "cut" }, { nodes: [0, 1, 2], region: "plate" }],
+        field: { name: "T", unit: "K", values: [300, 300, 300, 900] },
+      },
+      runB: {
+        id: "changed", time: 0.25, modelRevision: "case-B",
+        nodes: [[2, 0], [3, 0], [2, 1]],
+        deformedNodes: [[0, 0], [0.1, 0], [0, 0.1]],
+        elements: [{ nodes: [0, 1, 2], region: "patch" }],
+        field: { name: "T", unit: "K", values: [300, 300, 330] },
+      },
+    };
+    const tool = fieldDifferencesTool();
+    const report = await tool.invoke({ ...options }) as ReturnType<typeof compareFieldDifferences>;
+    const peak = report.fieldDifference.maxDifferenceAt!;
+    expect(peak).toMatchObject({
+      direction: "B->A", valueA: 300, valueB: 320, difference: -20,
+      sources: {
+        A: { runId: "original", modelRevision: "case-A", elementIndex: 1, region: "plate", coordinateSource: "reference" },
+        B: { runId: "changed", modelRevision: "case-B", elementIndex: 0, region: "patch", coordinateSource: "deformed" },
+      },
+    });
+    for (const side of ["A", "B"] as const) {
+      const source = peak.sources[side]!;
+      expect(source).toMatchObject({ time: 0.25, fieldName: "T", unit: "K", nodeIndices: [0, 1, 2] });
+      const interpolate = (data: number[]) => source.weights.reduce((sum, w, i) => sum + w * data[i], 0);
+      expect(interpolate(source.nodalValues)).toBeCloseTo(peak[side === "A" ? "valueA" : "valueB"], 10);
+      for (const axis of [0, 1]) {
+        expect(interpolate(source.nodeCoordinates.map(p => p[axis]))).toBeCloseTo(peak.point[axis], 10);
+      }
+    }
+    const reversed = compareFieldDifferences({ ...options, runA: options.runB, runB: options.runA });
+    expect(reversed.fieldDifference.maxDifferenceAt).toMatchObject({
+      direction: "A->B", difference: 20, sources: { A: peak.sources.B, B: peak.sources.A },
+    });
+  });
+
+  it("distinguishes coincident source triangles and leaves undeclared metadata unknown", () => {
+    const options: FieldDifferencesOptions = {
+      runA: {
+        nodes: [[0, 0], [1, 0], [0, 1], [0, 0], [1, 0], [0, 1]],
+        elements: [{ nodes: [0, 1, 2] }, { nodes: [3, 4, 5] }],
+        field: { name: "T", values: [0, 0, 0, 12, 12, 12] },
+      },
+      runB: {
+        nodes: [[0, 0], [1, 0], [0, 1]], elements: [{ nodes: [0, 1, 2] }],
+        field: { name: "T", unit: "K", values: [0, 0, 0] },
+      },
+    };
+    const peak = compareFieldDifferences(options).fieldDifference.maxDifferenceAt!;
+    expect(peak.sources.A).toMatchObject({
+      elementIndex: 1, nodeIndices: [3, 4, 5], nodalValues: [12, 12, 12],
+      runId: null, modelRevision: null, time: null, unit: null,
+    });
+    expect(peak.sources.B?.unit).toBe("K");
+    expect(() => compareFieldDifferences({ ...options, runB: { ...options.runB, modelRevision: " " } }))
+      .toThrow(/runB.modelRevision/);
+  });
 });
