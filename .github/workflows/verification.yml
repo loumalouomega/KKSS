@@ -155,7 +155,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install the pinned Kratos runtime
-        run: python -m pip install --require-hashes --only-binary :all: -r docker/kratos/requirements.lock
+        run: |
+          python -m pip install --require-hashes --only-binary :all: -r docker/kratos/requirements.lock
       - name: Check static bending stiffness on the Mok wall meshes
         env:
           OMP_NUM_THREADS: '1'
