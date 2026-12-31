@@ -275,6 +275,8 @@ At generation, three well-spaced nodes define the reference plane. Each remainin
 
 ## Supports that only push
 
+Beams that meet at a node are joined rigidly. In a linear static case with small-displacement corotational beams, assign **Hinged ends** to a part that holds the members, and they pass on no bending moment there. Choose both ends or one, and both bending axes or one. **Show conditions on model** marks the hinges. **Generate** refuses a frame that they leave loose and names a node that can move.
+
 A part that stands on the floor can lift off. In a static structural case, assign **Rests on** to the face on the floor. It pushes without pulling and has no friction, so hold the part against sliding elsewhere; **Generate** refuses one that can still slide or turn. **Gap at the start** leaves a distance to close first. The **Problemtype** panel and the run review show how many nodes still touch and the force on each floor, and warn when a face has lifted. A beam on three supports, loaded in the middle of its first span, carries half the load on each of the first two and none on the third, as beam theory gives.
 
 ## Check the energy of a dynamic run

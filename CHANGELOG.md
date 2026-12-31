@@ -7,6 +7,7 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Add **Hinged ends**: members of a beam frame can turn freely at one or both ends, about one bending axis or both. **Generate** refuses a frame that the hinges leave loose and names a node that can move.
 - Apply line loads on axisymmetric bodies to the whole circumference. They left out the factor 2πr, so results of such cases were wrong. Generate and run them again. A [stepped shaft](./doc/guide/tutorial-stepped-shaft.md) is published as a benchmark.
 - Optimise the undeformed part. Masses, energies and their derivatives were taken on the deformed shape: a small error in steel, but soft materials could make a run diverge. The [MBB beam](./doc/guide/tutorial-mbb-beam.md) is published as a benchmark.
 - Fit the view when a result opens. Most models opened far off-centre until **Reset**.
