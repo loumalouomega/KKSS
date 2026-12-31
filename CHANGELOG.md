@@ -7,6 +7,7 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Warn about misspelt solver settings before a run. When **Additional solver settings** holds something, **Preflight** compares the case with the defaults of the installed Kratos and suggests the likely key. It covers contact, coupled and CoSimulation solvers and most processes.
 - Keep the body in view when a mesh has conditions on part of its surface. One loaded face, line or node hid the whole solid.
 - Open flat models face-on. A frame in the XZ plane opened as a single line.
 - Show the fitted axis and the force of bearing, gear and belt loads with **Show conditions on model**, before the case is generated.
