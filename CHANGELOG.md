@@ -14,6 +14,9 @@ full auto-generated compare links.
 
 - Keep the conductivity of each material where two materials touch in a thermal case. The mesh layer beside the interface used the value of only one of them. Run affected cases again.
 - Conduct heat correctly in thermo-mechanical, buoyancy and conjugate heat transfer cases. Hexahedral meshes and touching materials gave errors of up to 2 K in a simple bar between 300 and 400 K. Run affected cases again.
+- Add **Shorten failed load steps**: a static step that does not converge is solved again in shorter cuts. A run that still fails reports the share of the load it reached.
+- Repair the kinematic plasticity, damage, plastic damage and J2 materials, which could not run with Kratos 10.4.3.
+- Stop offering element and material pairs that crash Kratos or give a wrong force. A saved case with such a pair is refused with the reason: choose another element or law.
 
 - Allow a face heat flux in thermal cases. The pre-solve check still blocked it after the case generator had been fixed.
 
