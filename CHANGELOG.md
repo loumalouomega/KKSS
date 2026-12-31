@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Add **Particles on a structure (DEM)**: balls, rocks or grains that hit a shell or solid which bends. The run review shows the contact force, the movement and the impulse. A particle that gets through the structure fails the run instead of leaving a result that looks valid. A [ball on a plate](./doc/guide/tutorial-ball-on-plate.md) is published as a benchmark.
+- Give particles an **Initial velocity**, also over rigid walls.
+- Accept thin shells and flat beams in FSI, CoSimulation and thermo-mechanical cases. **Generate** refused the shells and gave the beams a wrong section law.
 - Run 3D cases whose mesh contains edges. Line loads now act on them, for example along the rim of a shell. Such cases used to fail when Kratos read the mesh, heat and flow cases included.
 - Find the buckling load and the loaded frequencies of flat beam frames. They were refused, because Kratos's own 2D beam overestimates the load up to 16 times.
 - Warn about misspelt solver settings before a run. When **Additional solver settings** holds something, **Preflight** compares the case with the defaults of the installed Kratos and suggests the likely key. It covers contact, coupled and CoSimulation solvers and most processes.

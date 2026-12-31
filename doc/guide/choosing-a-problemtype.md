@@ -23,6 +23,7 @@ Start from the question, not the application name. Each row names the built-in p
 | Shallow water, floods, dam-break depth? | `shallowWater` | Shallow-water equations | ShallowWaterApplication | [tutorial-shallow-water](/guide/tutorial-shallow-water) |
 | A flexible wall in a flow channel (FSI)? | `fsi` | Partitioned ALE fluid–structure coupling (Mok benchmark tutorial) | FSIApplication | [tutorial-fsi](/guide/tutorial-fsi) |
 | Couple two existing solvers weakly? | `cosim` | Weak/strong CoSimulation coupling over interfaces | CoSimulationApplication | [tutorial-cosimulation](/guide/tutorial-cosimulation) |
+| What happens when particles hit something that bends? | `demStructure` | DEM particles and a moving shell or solid, coupled every step | DEMApplication, StructuralMechanicsApplication, CoSimulationApplication, MappingApplication | [tutorial-ball-on-plate](/guide/tutorial-ball-on-plate) |
 | Many queries of a trained case, fast? | `romStructural` | POD-Galerkin ROM trained over sampled case values | RomApplication (+ TensorFlow only for ANN decoders) | — |
 | Lighten this part under load (topology/shape)? | `optimization` | Structural optimization on design fields | StructuralMechanicsApplication | — |
 | A wind-tunnel virtual test of a body? | `fluid` | Wind-tunnel wizard case on the fluid/RANS solvers | FluidDynamicsApplication | [tutorial-wind-tunnel](/guide/tutorial-wind-tunnel) |

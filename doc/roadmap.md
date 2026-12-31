@@ -388,7 +388,7 @@ Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b
 | Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, cracked components, pipe-tee study, mesh changes across engine updates |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Crack insertion, stress intensity, interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
-| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling |
+| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling, both delivered; the [ball on a plate](./guide/tutorial-ball-on-plate.md) is published |
 
 A second pass on the same day read the parts the first one skimmed: the full operation lists of GEOM, SHAPER and SMESH, HexaBlock (`a3e8d28`), HOMARD boundaries, the single PARAVIS add-ons (`4a6490e`), ADAO’s checking and filtering methods, the OpenTURNS module (`7dd5132`), and salome-agent’s undo and repetition handling. Each idea was checked against the code of the three applications first, and again nothing was run.
 

@@ -169,6 +169,7 @@ export const CHOOSER_ROWS: readonly ChooserRow[] = [
   { problem: "Shallow water, floods, dam-break depth?", id: "shallowWater", fidelity: "Shallow-water equations", needs: "ShallowWaterApplication", tutorial: "tutorial-shallow-water" },
   { problem: "A flexible wall in a flow channel (FSI)?", id: "fsi", fidelity: "Partitioned ALE fluid–structure coupling (Mok benchmark tutorial)", needs: "FSIApplication", tutorial: "tutorial-fsi" },
   { problem: "Couple two existing solvers weakly?", id: "cosim", fidelity: "Weak/strong CoSimulation coupling over interfaces", needs: "CoSimulationApplication", tutorial: "tutorial-cosimulation" },
+  { problem: "What happens when particles hit something that bends?", id: "demStructure", fidelity: "DEM particles and a moving shell or solid, coupled every step", needs: "DEMApplication, StructuralMechanicsApplication, CoSimulationApplication, MappingApplication", tutorial: "tutorial-ball-on-plate" },
   { problem: "Many queries of a trained case, fast?", id: "romStructural", fidelity: "POD-Galerkin ROM trained over sampled case values", needs: "RomApplication (+ TensorFlow only for ANN decoders)", tutorial: "" },
   { problem: "Lighten this part under load (topology/shape)?", id: "optimization", fidelity: "Structural optimization on design fields", needs: "StructuralMechanicsApplication", tutorial: "" },
   { problem: "A wind-tunnel virtual test of a body?", id: "fluid", fidelity: "Wind-tunnel wizard case on the fluid/RANS solvers", needs: "FluidDynamicsApplication", tutorial: "tutorial-wind-tunnel" },

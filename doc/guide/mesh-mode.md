@@ -265,6 +265,14 @@ Pick **Resistive (Joule) heating** to find how warm busbars, heaters and wires g
 
 The Problemtype panel shows the resistance, the heat and the highest temperature. The run review adds the current at each terminal and the largest current density. Alternating current, contact resistance and MPI are not included. The [heated wire](./tutorial-heated-wire.md) can be solved step by step.
 
+## Particles that hit a structure
+
+Pick **Particles on a structure (DEM)** when rocks, balls or grains hit something that bends, such as a barrier, a hopper wall or a protective plate. Assign **Particles** with a sphere material and, if they already move, an **Initial velocity**. Assign **Structure body** to the shell or solid, and **Particle contact surface** to the faces that can be hit. Surfaces that do not move are a **Rigid wall**.
+
+Both solvers use the same time step. A contact should last at least 50 steps; halve the step and run again to see whether the result settles. The run review shows the largest contact force, the movement of the surface and the impulse on the structure.
+
+A particle that goes through the structure ends the run as failed. The review also warns when particles pressed on several faces at once, for example a ball aimed exactly at a mesh node: Kratos then adds a full force for each face. Aim beside the node or use a finer mesh. The [ball on a plate](./tutorial-ball-on-plate.md) can be solved step by step.
+
 ## Keep a face flat
 
 For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.

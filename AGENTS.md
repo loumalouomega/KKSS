@@ -2051,7 +2051,7 @@ resubmitted automatically.
 ## Verified submodule integration (Tier 0)
 
 KKSS development pins CAD 4.10.0 (`85b97d69`), Mesh 6.12.0 (`c83a24c3`) and
-Problemtypes (`b61e9377`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+Problemtypes (`20875641`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy still covers 572 tools (152 CAD,
 84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
@@ -3174,6 +3174,8 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 **Electrostatic results** (`workflows/electrostatics.ts`): Problemtypes writes `kkss-electrostatics-v1.json`, which the receipt carries as an `electrostatics` artifact and `readRecordedResults` in `stability.ts` reads. Values go through its `siValue`; 2D results are per metre. The solver field is TEMPERATURE inside Kratos only: never show that name for this problemtype. `test/tier4Electrostatics.test.ts` solves the published spheres.
 
 **Resistive heating results** (`workflows/jouleHeating.ts`): the same path with `kkss-joule-v1.json` and the `jouleHeating` role. A refused case ends as a failed run that still records its reason, so the finding also covers failed runs. `test/tier4JouleHeating.test.ts` solves the published wire. A new results file needs its name and role in `ROLES` (`stability.ts`), rows and findings in its own module, and one line each in `review.ts`.
+
+**Particle contact results** (`workflows/particleContact.ts`): the same path with `kkss-particle-contact-v1.json` and the `particleContact` role, written by a coupling operation of the `demStructure` problemtype. A run whose particle goes through the structure fails and records the reason. `test/tier4BallOnPlate.test.ts` solves the published impact and needs DEMApplication.
 
 **What the queue hands to a study** (`persistTerminalQueueRuns`): a finished mesh or adapt task attaches its mesh once (`Task.attached`), and a run is recorded once. Passes overlap, so both are checked inside the project update, not only when the tasks are read. Re-attaching on every pass undid newer and hand-attached meshes.
 

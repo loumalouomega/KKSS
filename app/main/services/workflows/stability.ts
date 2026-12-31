@@ -11,16 +11,17 @@ import { ELECTROSTATICS_RESULTS, parseElectrostatics, type ElectrostaticResults 
 import { JOULE_RESULTS, parseJoule, type JouleResults } from '../../../../mesh-host/src/problemtype/jouleHeating';
 import { ENERGY_RESULTS, parseEnergy, type EnergyBalance } from '../../../../mesh-host/src/problemtype/energyBalance';
 import { RESTS_ON_RESULTS, parseRestsOn, type RestsOnResults } from '../../../../mesh-host/src/problemtype/restsOn';
+import { PARTICLE_CONTACT_RESULTS, parseParticleContact, type ParticleContactResults } from '../../../../mesh-host/src/problemtype/particleStructure';
 import type { Finding, Json, Run } from './contracts';
 
 export interface StabilityResults { buckling?: BucklingResults; loadedFrequencies?: LoadedFrequencies }
 
 /** What a run can record beside its result frames. */
-export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults; jouleHeating?: JouleResults; restsOn?: RestsOnResults; energy?: EnergyBalance }
+export interface RecordedResults { stability?: StabilityResults; electrostatics?: ElectrostaticResults; jouleHeating?: JouleResults; restsOn?: RestsOnResults; energy?: EnergyBalance; particleContact?: ParticleContactResults }
 
 const ROLES: Readonly<Record<string, keyof RecordedResults>> = {
   [BUCKLING_RESULTS]: 'stability', [PRELOAD_RESULTS]: 'stability', [ELECTROSTATICS_RESULTS]: 'electrostatics', [JOULE_RESULTS]: 'jouleHeating',
-  [RESTS_ON_RESULTS]: 'restsOn', [ENERGY_RESULTS]: 'energy',
+  [RESTS_ON_RESULTS]: 'restsOn', [ENERGY_RESULTS]: 'energy', [PARTICLE_CONTACT_RESULTS]: 'particleContact',
 };
 export const RECORDED_RESULTS: readonly string[] = Object.keys(ROLES);
 export const recordedResultRole = (name: string): string | undefined => ROLES[name];
@@ -43,6 +44,7 @@ export async function readRecordedResults(root: string, run: Run): Promise<Recor
       else if (artifact.role === 'jouleHeating') results.jouleHeating = parseJoule(text);
       else if (artifact.role === 'restsOn') results.restsOn = parseRestsOn(text);
       else if (artifact.role === 'energy') results.energy = parseEnergy(text);
+      else if (artifact.role === 'particleContact') results.particleContact = parseParticleContact(text);
       else results.stability = { ...results.stability, ...parseStability(path.basename(file), text) };
     } catch { /* The review then says that the run recorded no result. */ }
   }

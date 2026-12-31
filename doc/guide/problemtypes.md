@@ -30,6 +30,7 @@ Twenty-four built-ins ship with the app, grouped by family in the Problemtype dr
 | Coupled physics | **Thermo-Mechanical** (`thermoMechanical`) — two-way coupling on a shared mesh | StructuralMechanicsApplication + ConvectionDiffusionApplication |
 | Coupled physics | [**Fluid-Structure Interaction**](#coupled-simulations-fsi-and-cosimulation) (`fsi`) — see also the [Mok tutorial](tutorial-fsi) | FluidDynamics, StructuralMechanics, MeshMoving, Mapping |
 | Coupled physics | [**Generic Coupling (CoSimulation)**](#coupled-simulations-fsi-and-cosimulation) (`cosim`) — see also the [weak-coupling tutorial](tutorial-cosimulation) | CoSimulation, FluidDynamics, StructuralMechanics, Mapping (+ MeshMoving with ALE) |
+| Coupled physics | [**Particles on a structure**](tutorial-ball-on-plate) (`demStructure`) — balls, rocks or grains that hit something which bends | CoSimulation, DEM, StructuralMechanics, Mapping |
 | Reduced-order models | [**ROM · Structural Mechanics**](#reduced-order-models) (`romStructural`) | StructuralMechanicsApplication + RomApplication |
 | Reduced-order models | [**ROM · Convection-diffusion**](#reduced-order-models) (`romThermal`) | ConvectionDiffusionApplication + RomApplication |
 | Reduced-order models | [**ROM · Fluid Dynamics**](#reduced-order-models) (`romFluid`) | FluidDynamicsApplication + RomApplication |

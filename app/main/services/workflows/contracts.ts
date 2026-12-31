@@ -144,6 +144,8 @@ export interface Evidence {
   electrostatics?: RecordedResults['electrostatics'];
   /** Currents, resistance, heat and the highest temperature of a run with resistive heating. */
   jouleHeating?: RecordedResults['jouleHeating'];
+  /** Contact force, movement and impulse of a structure hit by particles. */
+  particleContact?: RecordedResults['particleContact'];
   /** Which nodes still touch each floor of a support that only pushes, and the force there. */
   restsOn?: RecordedResults['restsOn'];
   /** The energies of a dynamic run at every step. */
