@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Run 3D cases whose mesh contains edges. Line loads now act on them, for example along the rim of a shell. Such cases used to fail when Kratos read the mesh, heat and flow cases included.
+- Find the buckling load and the loaded frequencies of flat beam frames. They were refused, because Kratos's own 2D beam overestimates the load up to 16 times.
 - Warn about misspelt solver settings before a run. When **Additional solver settings** holds something, **Preflight** compares the case with the defaults of the installed Kratos and suggests the likely key. It covers contact, coupled and CoSimulation solvers and most processes.
 - Keep the body in view when a mesh has conditions on part of its surface. One loaded face, line or node hid the whole solid.
 - Open flat models face-on. A frame in the XZ plane opened as a single line.

@@ -249,7 +249,7 @@ The command reports the maximum absolute error in each velocity component and pr
 
 A slender part can bend sideways long before the material yields. In a structural case, set **Analysis** to **Buckling** to find how many times the loads can grow before that happens. To see how the loads change the vibration of a part, set **Analysis** to **Eigenvalues** and turn on **Include the effect of the loads**.
 
-Both need a linear elastic material and an element that follows large displacements: **Solid total Lagrangian**, **Beam large displacements (corotational)** in 3D, or a corotational shell. Other combinations are refused before the run, with the elements to choose from.
+Both need a linear elastic material and an element that follows large displacements: **Solid total Lagrangian**, **Beam large displacements (corotational)**, or a corotational shell. A flat beam frame buckles in its own plane only; model it in 3D to see whether it buckles sideways. Other combinations are refused before the run, with the elements to choose from.
 
 The run review lists the load factors, or the frequencies with and without the loads. Imperfections and yielding are not included, so a real part can buckle earlier. The [buckling column](./tutorial-buckling-column.md) and the [vibrating bar under load](./tutorial-loaded-bar.md) can be solved step by step.
 
