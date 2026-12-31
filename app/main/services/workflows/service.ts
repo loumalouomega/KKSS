@@ -98,6 +98,7 @@ import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, rowEstimatesFor, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun, withEvidence } from './solverDiagnosis';
+import { readStabilityArtifacts, STABILITY_FILES } from './stability';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
@@ -958,7 +959,7 @@ export class WorkflowService {
     await fs.copyFile(meshPath, savedMesh);
     const copied = [savedMesh];
     const stem = meshStem(meshPath);
-    const names = new Set([path.basename(caseFilePath(meshPath)), 'ProjectParameters.json', 'MainKratos.py', 'kkss-convergence-v1.jsonl', 'kkss-convergence-v2.jsonl', 'kkss-resources.json', PREPARATION_FILE, `${stem}_case.mdpa`]);
+    const names = new Set([path.basename(caseFilePath(meshPath)), 'ProjectParameters.json', 'MainKratos.py', 'kkss-convergence-v1.jsonl', 'kkss-convergence-v2.jsonl', ...STABILITY_FILES, 'kkss-resources.json', PREPARATION_FILE, `${stem}_case.mdpa`]);
     const materials = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === parsedCase.state!.problemtypeId)?.decl.materialsFileName;
     if (materials) names.add(materials);
     try { for (const name of await fs.readdir(path.dirname(meshPath))) if (/materials.*\.json$/i.test(name)) names.add(name); } catch { /* Snapshot omissions stay explicit. */ }
@@ -970,7 +971,7 @@ export class WorkflowService {
       } catch { /* Missing input files remain visible as omitted review evidence. */ }
     }
     const runState = resolved.status === 'finished' ? 'succeeded' : resolved.status === 'failed' ? 'failed' : 'cancelled';
-    const artifacts = await Promise.all(copied.map(async file => ({ role: path.resolve(file) === path.resolve(savedMesh) ? 'mesh' : /^kkss-convergence-v[12]\.jsonl$/.test(path.basename(file)) ? 'convergence' : 'input', ownerId: id, reference: reference(store.root, file, await fileRevision(file)) })));
+    const artifacts = await Promise.all(copied.map(async file => ({ role: path.resolve(file) === path.resolve(savedMesh) ? 'mesh' : /^kkss-convergence-v[12]\.jsonl$/.test(path.basename(file)) ? 'convergence' : STABILITY_FILES.includes(path.basename(file)) ? 'stability' : 'input', ownerId: id, reference: reference(store.root, file, await fileRevision(file)) })));
     const outputs = discoverOutputs(path.dirname(meshPath));
     const run: Run = { id, studyId: study.id, sourceRevision: study.source.revision, meshRevision: study.mesh.revision,
       settings: JSON.parse(JSON.stringify(parsedCase.state)) as Json, directory, state: runState, artifacts,
@@ -1175,7 +1176,7 @@ export class WorkflowService {
       } catch (error) { preparation.reportUnavailableReason = String(error); }
     }
     const review = makeReview(project.revision, study, run, meshText, undefined, currentQuantities, staleQuantities, {
-      monitor,
+      monitor, stability: await readStabilityArtifacts(store.root, run),
       meshCounts, meshStatisticsUnavailableReason,
       meshQuality, meshQualityUnavailableReason, preparation,
     }); review.rights = await collectRights(store.root, [study]);

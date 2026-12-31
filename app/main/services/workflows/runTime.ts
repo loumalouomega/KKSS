@@ -41,7 +41,7 @@ export function runShape(settings: Json): { problemtype: string; analysis: strin
   const mode = String(problem.analysisType ?? "").toLowerCase();
   const analysis = solver && mode && solver !== mode ? `${solver}/${mode}` : solver || mode;
   const start = Number(problem.startTime ?? 0), end = Number(problem.endTime), dt = Number(problem.timeStep);
-  const steady = /static|stationar|eigen/.test(analysis);
+  const steady = /static|stationar|eigen|buckling/.test(analysis);
   const ramp = problemtype === "structural" ? loadStepsRequested(problem) : 0;
   const steps = ramp || (!steady && Number.isFinite(end) && dt > 0 && end > start ? Math.ceil((end - start) / dt) : 1);
   return { problemtype, analysis, steps };

@@ -16,6 +16,7 @@ import type { RightsRow } from './rights';
 import { deriveModelAssumptions } from './assumptions';
 import { reviewPrediction, type PredictionReview } from './prediction';
 import { compareShaft, type ShaftComparison } from './shaftCheck';
+import { stabilityFindings, stabilityRows, type StabilityResults } from './stability';
 import { uncertaintyLines } from './studyUncertainty';
 import { computeVerdicts, type Verdict } from './verdicts';
 import { figuresHtml, type RenderedFigure } from './reportFigures';
@@ -118,6 +119,7 @@ export interface ReviewEvidenceExtras {
   meshQuality?: Json;
   meshQualityUnavailableReason?: string;
   preparation?: Evidence['preparation'];
+  stability?: StabilityResults;
 }
 
 /** The monitor's verdict on one run, read only from the versioned solver monitor — never from the exit code or the log. */
@@ -191,6 +193,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     if (verdict.state === 'diverged') findings.push({ severity: 'warning', message: 'The solver monitor recorded a solve step that did not converge.', target: 'results' });
   }
   if (monitor?.samples.some(sample => sample.residual === undefined)) findings.push({ severity: 'unavailable', message: 'Residual magnitudes are unavailable for some recorded steps; solve-step outcomes are separate evidence.', target: 'results' });
+  findings.push(...stabilityFindings(run, extras.stability));
   if (run.restartedFrom) findings.push({
     severity: 'unavailable',
     message: `This run continues run ${run.restartedFrom.runId.slice(0, 8)} from ${run.restartedFrom.label === 'latest' ? 'its latest restart file' : `restart label ${run.restartedFrom.label}`}: its results cover only the steps after that restart, and the earlier steps are in the predecessor run's outputs.`, target: 'results',
@@ -213,6 +216,7 @@ export function buildEvidence(run: Run, meshText?: string, convergenceText?: str
     mesh: { ...(meshText ? mdpaCounts(meshText) : extras.meshCounts ?? {}), ...(extras.meshQuality !== undefined ? { quality: extras.meshQuality } : {}) },
     ...(extras.preparation ? { preparation: extras.preparation } : {}),
     convergence, quantities,
+    ...(extras.stability && Object.keys(extras.stability).length ? { stability: extras.stability } : {}),
   };
 }
 export interface Review {
@@ -287,6 +291,7 @@ export function reviewHtml(review: Review, figures?: readonly RenderedFigure[]):
   const samples = review.evidence.convergence.samples;
   const plot = convergencePlots(samples, wasmEnvelope);
   const sections = table('Findings', ['Severity', 'Finding'], review.evidence.findings.map(f => [f.severity, f.message]))
+    + (review.evidence.stability ? table('Buckling and loaded frequencies', ['Result', 'Value'], stabilityRows(review.evidence.stability)) : '')
     + (review.shaft ? table('Beam theory', ['Comparison'], [[review.shaft.detail]]) : '')
     + (review.uncertainty ? table('Chance of exceeding a limit', ['Result'], review.uncertainty.map(line => [line])) : '')
     + (review.prediction ? table('Your prediction', ['Written by', 'Reason', 'Status', 'Comparison'], [[`${review.prediction.author}${review.prediction.writtenAfterResult ? ', written after the result' : ''}`, review.prediction.reason, review.prediction.status, review.prediction.detail]]) : '')
@@ -349,6 +354,7 @@ export function summarizeRunReview(review: Review): string {
       lines.push(`- ${v.label}: ${v.status} — ${v.detail} [verdicts]`);
     }
   }
+  for (const [name, value] of stabilityRows(review.evidence.stability ?? {})) lines.push(`${name}: ${value} [evidence.stability]`);
   if (review.shaft) lines.push(`Beam theory: ${review.shaft.detail} [shaft]`);
   for (const line of review.uncertainty ?? []) lines.push(`Uncertainty: ${line} [uncertainty]`);
   if (review.prediction) {

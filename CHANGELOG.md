@@ -7,6 +7,10 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Find the load at which a part buckles, and its frequencies while loaded. Run reviews and their exports show the results, warn about a load factor under 1 and say why a run has none.
+
+- Publish a [buckling column](./doc/guide/tutorial-buckling-column.md) and a [vibrating bar under load](./doc/guide/tutorial-loaded-bar.md), checked against Euler's formula and published frequencies.
+
 - Export field comparisons as offline HTML with embedded JSON. Check aggregate norms from unrounded directional sums and distinguish unsampled overlap from zero difference.
 
 - Trace the largest sampled field difference to both input triangles, their nodal values, interpolation weights and model revisions.

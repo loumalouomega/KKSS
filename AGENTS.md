@@ -3169,6 +3169,8 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 
 **Correction with measurements** (`app__study_assimilate`, `workflows/assimilate.ts` pure, `assimilateRun.ts`) is a stochastic ensemble Kalman filter over copies of a transient heat case: each window starts from a `fieldSource` initial temperature, the result is written under `.kkss/estimates/` and is always labelled an estimate. The same uncorrected members are run for comparison.
 
+**Buckling and loaded frequencies** (`workflows/stability.ts`): Problemtypes writes `kkss-buckling-v1.json` and `kkss-frequencies-v1.json` and owns their parsers. The run receipt carries them as `stability` artifacts, and the review shows them only while their revision matches. A buckling run without a factor is a finding with the recorded reason, never a number. `test/tier4Stability.test.ts` solves both published benchmarks through the queue.
+
 **Load steps after a failure** (`workflows/loadRamp.ts`, pure): a diverged static non-linear structural run proposes `value*t` loads over `[0, 1 - 0.5/n]` (half a step short, or rounding adds a step past the full load), line search and ≥ 60 iterations. `loadShare` gives the converged share; review, diagnosis and the color-scale comparison say or refuse it. Run evidence is **not** stored on the run until something saves it: anything that needs monitor samples must take them from `buildRunReview`. A succeeded run whose monitor diverged diagnoses as `diverged`.
 
 **Load highlight** (`app__study_highlight_load`, `workflows/loadHighlight.ts`) writes the model's outer faces to `.kkss/highlight/` with a `LOAD_FACES` cell field on the region's conditions, with a camera turned to them. A region without conditions opens nothing and says why.

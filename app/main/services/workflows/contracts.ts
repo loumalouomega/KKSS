@@ -1,6 +1,7 @@
 import type { StudyPrediction } from "./prediction";
 import type { ShaftInput } from "./shaftCheck";
 import type { Refinement } from './refinement';
+import type { StabilityResults } from './stability';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
 /** Portable workflow contracts. Absolute runtime paths never identify a study. */
@@ -137,6 +138,8 @@ export interface Evidence {
     residualDefinition?: string; residualUnavailableReason?: string; runtime?: Json;
   }[] };
   quantities: Quantity[];
+  /** Load factors of a buckling run, or the frequencies of a loaded part, from the run's own result files. */
+  stability?: StabilityResults;
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }

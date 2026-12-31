@@ -61,6 +61,7 @@ export function deriveModelAssumptions(settings: Json, userAssumptions: readonly
         if (/static/i.test(v)) push("Static analysis (time-independent loads as configured)");
         else if (/transient|dynamic/i.test(v)) push("Transient/dynamic analysis as configured");
         else if (/eigen/i.test(v)) push("Eigenvalue (modal) analysis as configured");
+        else if (/^buckling$/i.test(v)) push("Buckling of a perfect part: no imperfections or yielding");
         else if (/steady/i.test(v)) push("Steady-state analysis as configured");
       }
       if (/material_?law|law_?id|constitutive/.test(k) && v) {

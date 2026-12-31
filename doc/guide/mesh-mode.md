@@ -245,6 +245,14 @@ The check verifies the mesh and reference hashes, then reads the ASCII VTK frame
 
 The command reports the maximum absolute error in each velocity component and pressure. It exits unsuccessfully on a missing frame, repeated point, nonzero out-of-plane velocity or mismatch. It uses the Kratos test tolerances of 0.0001 absolute and 0.000001 relative, taking the larger allowance for each value. Agreement checks this discretisation against the same backend. It does not establish mesh convergence.
 
+## Buckling and loaded frequencies
+
+A slender part can bend sideways long before the material yields. In a structural case, set **Analysis** to **Buckling** to find how many times the loads can grow before that happens. To see how the loads change the vibration of a part, set **Analysis** to **Eigenvalues** and turn on **Include the effect of the loads**.
+
+Both need a linear elastic material and an element that follows large displacements: **Solid total Lagrangian**, **Beam large displacements (corotational)** in 3D, or a corotational shell. Other combinations are refused before the run, with the elements to choose from.
+
+The run review lists the load factors, or the frequencies with and without the loads. Imperfections and yielding are not included, so a real part can buckle earlier. The [buckling column](./tutorial-buckling-column.md) and the [vibrating bar under load](./tutorial-loaded-bar.md) can be solved step by step.
+
 ## Keep a face flat
 
 For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.

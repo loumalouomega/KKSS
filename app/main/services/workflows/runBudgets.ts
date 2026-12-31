@@ -41,7 +41,7 @@ const finite = (v: unknown): v is number => typeof v === 'number' && Number.isFi
  */
 function framesForSpan(problem: Record<string, unknown>, controlType: 'step' | 'time', interval: number, label: string): FramePlanResult {
   const solverType = typeof problem.solverType === 'string' ? problem.solverType : '';
-  if (/static|stationar|eigen/i.test(solverType)) {
+  if (/static|stationar|eigen|buckling/i.test(solverType)) {
     return { frames: 1, controlNote: `${label} is a stationary analysis (one frame).` };
   }
   const start = problem.startTime === undefined ? 0 : problem.startTime;
