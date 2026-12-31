@@ -18,7 +18,7 @@ The first value belongs to the starting point, with every element at half densit
 
 A finer mesh comes closer. With 150 × 50 elements and a radius of 4.5, the run reaches 190.7 after 150 steps against the published 191.49.
 
-![The optimised half beam: red elements are solid, blue ones are empty](/screenshots/tutorial-mbb-beam-density.png)
+![The optimised half beam: red elements are solid, blue ones are empty](/screenshots/benchmark-mbb-beam-density.png)
 
 ## Solve it
 
