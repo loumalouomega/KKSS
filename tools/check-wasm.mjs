@@ -21,8 +21,7 @@ export function checkWasm(out) {
   check('cad/src/wasm/cad-core/cad_core_bg.wasm',
     'cad-core/cad_core_bg.wasm', 'cad-runtime/dist/cad-core/cad_core_bg.wasm',
     'renderer/dist/cad-core/cad_core_bg.wasm');
-  check('mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm', 'mdpa-core/mdpa_core_bg.wasm');
-  check('mesh/src/parser/wasm/mdpa-core-web/mdpa_core_bg.wasm',
+  check('mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm', 'mdpa-core/mdpa_core_bg.wasm',
     'media/mdpa-core/mdpa_core_bg.wasm', 'renderer/mesh/mdpa-core/mdpa_core_bg.wasm');
   console.log(`Verified KKSS, Common, CAD and MDPA cores in ${out}`);
 }

@@ -26,8 +26,7 @@ for mode in nodejs web; do
   for core in cad_core mdpa_core; do
     "$tmp/$bindgen/wasm-bindgen" --target "$mode" --out-dir "$tmp/$mode" "$raw/$core.wasm"
   done
-  # CAD shares a single binary between both targets.
+  # Each upstream commits a single binary for both targets.
   cmp cad/src/wasm/cad-core/cad_core_bg.wasm "$tmp/$mode/cad_core_bg.wasm"
+  cmp mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm "$tmp/$mode/mdpa_core_bg.wasm"
 done
-cmp mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm "$tmp/nodejs/mdpa_core_bg.wasm"
-cmp mesh/src/parser/wasm/mdpa-core-web/mdpa_core_bg.wasm "$tmp/web/mdpa_core_bg.wasm"

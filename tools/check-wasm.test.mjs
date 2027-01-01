@@ -13,8 +13,7 @@ test('rejects missing, invalid and stale packaged cores', (t) => {
     ['app/main/services/workflows/kkss_core.wasm', 'kkss_core.wasm'],
     ['cad/src/wasm/cad-core/cad_core_bg.wasm', 'cad-core/cad_core_bg.wasm',
       'cad-runtime/dist/cad-core/cad_core_bg.wasm', 'renderer/dist/cad-core/cad_core_bg.wasm'],
-    ['mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm', 'mdpa-core/mdpa_core_bg.wasm'],
-    ['mesh/src/parser/wasm/mdpa-core-web/mdpa_core_bg.wasm',
+    ['mesh/src/parser/wasm/mdpa-core/mdpa_core_bg.wasm', 'mdpa-core/mdpa_core_bg.wasm',
       'media/mdpa-core/mdpa_core_bg.wasm', 'renderer/mesh/mdpa-core/mdpa_core_bg.wasm'],
   ];
   for (const [source, ...paths] of files) {
