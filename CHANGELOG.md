@@ -7,6 +7,7 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- **Supports whose value comes from a field were not held.** A temperature or displacement read from an earlier result was only the starting value, so a bar held at 300 K and 400 K ended at 300 K everywhere. Such supports now hold, and a support node outside the source field stops the case with its name. Generate and run again any case with a support taken from a field.
 - **Mesh edits are faster.** On a mesh of 180,000 tetrahedra, renumbering takes about half as long, and cropping, merging nodes, deleting and converting to linear about two thirds or less. The Mesh core also needs about 40% less memory at its peak. Results are unchanged.
 - **Meshes from MED, Gmsh, Abaqus and UNV files can be solved directly.** Such a case stopped when Kratos read its mesh. Faces now become conditions, groups get their nodes, and spaces in group names become underscores. Your file stays unchanged. Check older results from a mesh whose support sits on a group that listed only faces, such as an Abaqus surface: that support held nothing.
 - Exchange geometry with SALOME. A `.xao` file opens with its groups as Parts, and **File ▸ Export Model…** writes any B-rep model as `.xao` with its Parts as groups. **New simulation** reads the groups of a file you have not opened yet. See [Coming from Salome](doc/guide/from-salome.md).
