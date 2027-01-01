@@ -33,6 +33,14 @@ describe("cadSidecars", () => {
     expect(await readIntentParts(model)).toEqual([]);
   });
 
+  it("reads the groups of an XAO file until it has Parts", async () => {
+    const file = path.join(dir, "a.xao");
+    await fs.copyFile(path.join(__dirname, "../cad/examples/XAO/blocks.xao"), file);
+    expect((await readIntentParts(file)).map((p) => p.name)).toEqual(["Corner", "Two edges", "Fixed end", "Interface & co", "Bore", "Long block"]);
+    await writeParts(file, [{ name: "Mine", color: "#ff0000", volumes: [], surfaces: [], lines: [], points: [], role: "fixed" }]);
+    expect(await readIntentParts(file)).toEqual([{ name: "Mine", role: "fixed" }]);
+  });
+
   it("reads empty defaults for every sidecar when nothing is on disk", async () => {
     expect(await readParts(model)).toEqual([]);
     expect(await readLayers(model)).toEqual({ layers: [], nextId: 0 });

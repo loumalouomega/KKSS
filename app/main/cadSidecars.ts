@@ -13,6 +13,7 @@ import { CAD_SIDECAR, MACRO_LIBRARY_NAME, MESH_PRESET_LIBRARY_NAME } from "./ser
 import { writeFileAtomic } from "./services/atomicWrite";
 import { parsePartsFile, parsePartsJson, serializePartsFile } from "../../cad/src/partsSidecar";
 import { readFcstdAnalyses } from "../../cad/src/fcstdFem";
+import { readXao } from "../../cad/src/xao";
 import type { IntentPart } from "./services/workflows/contracts";
 import type { NamedPose } from "../../cad/src/poseTransforms";
 import type { Joint } from "../../cad/src/joints";
@@ -53,9 +54,10 @@ export const readParts = async (modelPath: string): Promise<Part[]> => {
     return [];
   }
 };
-/** The Parts of a model for the New simulation wizard. A FreeCAD document that was never opened here has no sidecar yet, so its own set-up speaks for it. */
+/** The Parts of a model for the New simulation wizard. A FreeCAD document or XAO file that was never opened here has no sidecar yet, so its own set-up or groups speak for it. */
 export const readIntentParts = async (modelPath: string): Promise<Pick<IntentPart, "name" | "role" | "condition">[]> => {
   const parts = await readParts(modelPath);
+  if (parts.length === 0 && /\.xao$/i.test(modelPath)) return readXao(new Uint8Array(await fs.readFile(modelPath))).groups.filter((g) => g.elements.length > 0).map((g) => ({ name: g.name }));
   if (parts.length || !/\.fcstd$/i.test(modelPath)) {
     return parts.map((p) => ({ name: p.name, ...(p.role ? { role: p.role } : {}), ...(p.stated ? { condition: { kind: p.stated.kind } } : {}) }));
   }

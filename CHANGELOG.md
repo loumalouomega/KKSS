@@ -7,7 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
-- Exchange geometry with SALOME. A `.xao` file opens with its groups as Parts, and **File ▸ Export Model…** writes any B-rep model as `.xao` with its Parts as groups.
+- **Meshes from MED, Gmsh, Abaqus and UNV files can be solved directly.** Such a case stopped when Kratos read its mesh. Faces now become conditions, groups get their nodes, and spaces in group names become underscores. Your file stays unchanged. Check older results from a mesh whose support sits on a group that listed only faces, such as an Abaqus surface: that support held nothing.
+- Exchange geometry with SALOME. A `.xao` file opens with its groups as Parts, and **File ▸ Export Model…** writes any B-rep model as `.xao` with its Parts as groups. **New simulation** reads the groups of a file you have not opened yet. See [Coming from Salome](doc/guide/from-salome.md).
 - `.brep` files written by current CAD programs opened as an empty model. They now open.
 - **File ▸ Export Model…** to STEP now keeps the names and colours of your Parts, as saving in place already did. Exporting to VRML works again.
 - Plot shear, axial force and bending moment along beam members. Open a run's `beam-results.jsonl` in **Plots**, or ask the assistant for the member forces.

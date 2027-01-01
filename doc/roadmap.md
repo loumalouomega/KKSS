@@ -128,7 +128,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
-|  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
+|  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | S–M | — |
 |  
 ### Ideas for trusting a result {#trust-proposals}
 
@@ -199,11 +199,13 @@ A message with a picture or document now asks the assistant to write down what i
 
 ### Bring a SALOME study into KKSS
 
-Open a mesh and geometry exported from SALOME as one study, with its groups ready for supports, loads and materials. KratosSalomePlugin turned SALOME groups into Kratos input files, but the revision read dates from 2021. MED meshes already open here; XAO geometry does not yet. Effort: **M**, after CAD’s “Open and export XAO”.
+Open a mesh and geometry exported from SALOME as one study, with its groups ready for supports, loads and materials. Either file already works alone: see [Coming from Salome](./guide/from-salome.md#bring-a-study). Effort: **S–M**.
 
-- **First test.** Export a cantilever from SALOME as MED and XAO. The wizard lists the groups from both, matches them by name, and solves the case with the same peak displacement as the shipped cantilever.
-- **Failure case.** A group present in only one of the files, or with a different area in each, is listed for review. SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
-- **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups. Extend [Coming from Salome](./guide/from-salome.md) in the same change.
+- **Available now.** XAO groups become Parts and MED groups become SubModelParts that a case can use directly. A cantilever written by Gmsh in both formats gives the same deflection to 0.01%. Files from SALOME itself have not been tried: none is public, and SALOME is not installed here.
+- **Remaining.** Give the wizard both files at once: match the groups by name, and list a group present in only one of them, or with a different area in each, for review.
+- **MED 6.** Gmsh 5 writes MED 6.0.1, and the meshio++ reader stops at 4.1 with a clear message. Newer SALOME versions may do the same.
+- **Failure case.** SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
+- **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups.
 
 ### Pipe-tee study with hexahedra
 
