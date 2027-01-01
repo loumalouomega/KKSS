@@ -18,6 +18,10 @@ maintenance**; this skill is the operational wrapper around it. Follow both.
 
 Initialise submodules recursively. Only KKSS pins `problemtypes`. Publish shared sources first, then update that top-level gitlink. CAD reads the sibling checkout directly. Run `npm run mesh:stage` to validate the integration patch and assemble `mesh-host/` outside Mesh. Update viewer gitlinks only when their code changes. Run `npm run problemtypes:check` and `npm test --prefix problemtypes`. Edit the shared sources rather than the generated copies under `mesh-host/`.
 
+### Shared KKSS-Common package
+
+When viewers need a new `kkss-common` version, publish it first (KKSS-Common `doc/releasing.md`). Open the dependent pull requests once `npm pack kkss-common@<x.y.z>` downloads it: until then `npm ci` fails with a 404 in every repository. CAD, Mesh, Problemtypes, the host and KKSS must pin the same version, which `test/styleTokens.test.ts` checks.
+
 ## 1. Record the current state
 
 ```bash

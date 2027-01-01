@@ -6,6 +6,12 @@ on:
       - master
   pull_request:
 
+# A newer push to a pull request replaces its running checks. Every other event
+# gets a group of its own, so runs on master and tags always finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   build-test:
     runs-on: ubuntu-latest
