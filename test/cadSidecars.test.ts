@@ -82,7 +82,7 @@ describe("cadSidecars", () => {
   });
 
   it("keeps configurations and sketch constraints on disk when writeEdits omits them", async () => {
-    await writeEdits(model, [], [], 0, { configurations: [{ name: "Fine", overrides: { size: "2" } }], activeConfiguration: "Fine" }, [{ kind: "fixed", at: { op: 0, at: "start" } }]);
+    await writeEdits(model, [{ op: "addPoint", position: [1, 2, 3] } as never], [], 0, { configurations: [{ name: "Fine", overrides: { size: "2" } }], activeConfiguration: "Fine" }, [{ kind: "fixed", at: { op: 0, at: "start" } }]);
     const first = await readEdits(model);
     expect(first.configurations?.map((c) => c.name)).toEqual(["Fine"]);
     expect(first.sketchConstraints).toEqual([{ kind: "fixed", at: { op: 0, at: "start" } }]);
@@ -103,13 +103,13 @@ describe("cadSidecars", () => {
     const poses = [{ name: "open", pose: { Body: { translate: [1, 0, 0] } }, partIds: { Body: "p1" } }];
     const joints = [{ name: "hinge", type: "revolute", part: "Body", partId: "p1", axisPoint: [0, 0, 0], axisDir: [0, 0, 1], min: 0, max: 90 }];
     await writeParts(model, parts as never, poses as never, joints as never);
-    expect(await readPartsFile(model)).toEqual({ parts, poses, joints });
+    expect(await readPartsFile(model)).toEqual({ parts, poses, joints, rules: [] });
     expect(await readParts(model)).toEqual(parts);
     // A Parts-panel write omitting poses/joints (provider writeParts rule) keeps them.
     await writeParts(model, [{ ...parts[0], name: "Frame" }] as never);
     expect(await readPartsFile(model)).toMatchObject({ poses, joints, parts: [{ id: "p1", name: "Frame" }] });
     await writeParts(model, parts as never, [], []);
-    expect(await readPartsFile(model)).toEqual({ parts, poses: [], joints: [] });
+    expect(await readPartsFile(model)).toEqual({ parts, poses: [], joints: [], rules: [] });
   });
 
   it("tolerates corrupt sidecar text as empty, never throws", async () => {
