@@ -124,4 +124,4 @@ Images for Linux amd64 and arm64 are available on [GHCR](https://github.com/loum
 
 ## License
 
-KKSS is licensed under [AGPL-3.0-or-later](LICENSE). It bundles CAD-Preview (GPL-2.0-or-later) and VSCode-MDPA-Preview (AGPL-3.0-or-later).
+KKSS is licensed under [AGPL-3.0-or-later](LICENSE). It bundles CAD-Preview and VSCode-MDPA-Preview (both MIT) and KKSS-Problemtypes (AGPL-3.0-or-later). The WebAssembly modules CAD-Preview ships keep their own GPL and LGPL licences, listed in its [third-party notices](https://github.com/loumalouomega/CAD-Preview/blob/master/THIRD_PARTY_NOTICES.md).
