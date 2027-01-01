@@ -135,6 +135,8 @@ describe("scope table", () => {
       "mesh__plot_preset",
       "mesh__problemtype_describe",
       "mesh__problemtype_list",
+      // Its load cases are nested { path } objects, so no row accounts for them.
+      "mesh__steel_member_check",
       // mesh 5.44.0: viewPath/workspaceDirs are arbitrary paths, so no row
       // accounts for every one (the mesh_combine precedent).
       "mesh__view_render",
