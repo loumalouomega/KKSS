@@ -736,7 +736,9 @@ resubmitted automatically.
   document's own zip bytes on with format `"brep"` and cad's `readShape` detects
   the zip, so nothing past `readOcctSource` sees `"fcstd"`. The route format
   stays `"fcstd"`, which is what keeps it out of `BREP_FORMATS` (no save in
-  place, no same-format export).
+  place, no same-format export). `.xao` works the same way, except that it can
+  be exported again; `runExportModel` sends every `isBRepExportTarget` to the
+  kernel with the Parts, and refuses the open file as destination.
 - **`.scad` shells out; `.csg` does not.** cad 1.12.0 added OpenSCAD as an
   import route: `.csg` (the evaluated form) is parsed and built kernel-side like
   any other B-rep source, but `.scad` is first converted to `.csg` by a
@@ -2068,8 +2070,8 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`88ea1e50`), Mesh 6.12.0 (`3d840861`) and
-Problemtypes (`d2d36b82`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+KKSS development pins CAD 4.10.0 (`6f419e1c`), Mesh 6.12.0 (`0a1a5c83`) and
+Problemtypes (`0a5212d5`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
 the host dependencies. The MCP policy covers 578 tools (155 CAD,
 85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and

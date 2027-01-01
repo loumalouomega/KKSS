@@ -57,6 +57,10 @@ fileAssociations:
     name: KKSS FreeCAD document
     description: KKSS FreeCAD document
     mimeType: application/x-extension-fcstd
+  - ext: xao
+    name: KKSS XAO document
+    description: KKSS SALOME XAO document
+    mimeType: application/x-extension-xao
   - ext: stl
     name: KKSS STL document
     mimeType: model/stl

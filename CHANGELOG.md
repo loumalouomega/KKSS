@@ -7,6 +7,12 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Exchange geometry with SALOME. A `.xao` file opens with its groups as Parts, and **File ▸ Export Model…** writes any B-rep model as `.xao` with its Parts as groups.
+- `.brep` files written by current CAD programs opened as an empty model. They now open.
+- **File ▸ Export Model…** to STEP now keeps the names and colours of your Parts, as saving in place already did. Exporting to VRML works again.
+- Plot shear, axial force and bending moment along beam members. Open a run's `beam-results.jsonl` in **Plots**, or ask the assistant for the member forces.
+- Load or hold only part of a face. **Edits ▸ Modify ▸ Load area** draws a circle, rectangle or polygon on a flat face and makes it a face of its own. The solid keeps its shape, and a Part on the area follows when you change the size or place.
+- When a fillet or chamfer is too large, KKSS looks for a size that works and offers it in the Edits history, for example **Use 9.96**. It also names the edges that fail. Nothing changes until you press the button.
 - Keep your named Parts when a supplier sends a new version of a file. Open the new file and choose **Carry Parts from the previous revision…** in the Parts panel. Anything that moved, or has several candidates, is listed for you to decide.
 - Import variables from a FreeCAD document, from its spreadsheets and variable sets, with **Import…** in the Variables section.
 - **Pressure loads in linear analyses were wrong where the pressed face rotates.** Kratos let the pressure turn with the face, which a linear analysis must not do. A bracket bent 9.9 mm instead of 11.5 mm. Generate and run again any linear structural case with a pressure on a face that tilts. Non-linear and buckling analyses are unchanged.

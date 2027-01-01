@@ -90,7 +90,7 @@ export interface HandleBRepDeps {
 export async function runHandleBRep(
   deps: HandleBRepDeps,
   args: {
-    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd">;
+    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd" | "xao">;
     ops: EditOp[];
     autoFit?: boolean;
   },

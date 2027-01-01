@@ -114,6 +114,7 @@ export const SALOME_ROWS: readonly MigrationRow[] = [
   { from: "Geometry builder (primitives, booleans, sewing)", to: "CAD edit ops: booleans, primitives, feature modeling", kind: "anchor", ref: "cad-mode#reading-the-window-at-a-glance" },
   { from: "SMESH meshing (Netgen/Gmsh)", to: "FE Mesh panel engines incl. meshcad/meshiopp", kind: "tool", ref: "cad__generate_mesh" },
   { from: "MED files (mesh and field)", to: "Meshio++ MED reader/writer", kind: "tool", ref: "mesh__mesh_convert" },
+  { from: "XAO geometry with groups", to: "Opens with its groups as Parts; any B-rep model exports back to XAO", kind: "tool", ref: "cad__export_brep" },
   { from: "Groups of elements/nodes", to: "SubModelParts and named selection sets", kind: "tool", ref: "mesh__mesh_select" },
   { from: "Study/post-processing (VISU)", to: "Field panel, timelines and the case/queue review", kind: "anchor", ref: "mesh-mode#selection-properties-and-line-probes" },
   { from: "Code_Aster study workbench", to: "Kratos problemtypes and the guided queue (no second solver)", kind: "anchor", ref: "getting-started#guided-simulation-work" },

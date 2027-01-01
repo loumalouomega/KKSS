@@ -180,6 +180,12 @@ describe("modeForFile", () => {
     expect(routeFile("a.scad")?.format).toBe("scad");
   });
 
+  it("opens SALOME XAO files in Pre-Processing from either mode", () => {
+    expect(routeFile("a.xao")).toMatchObject({ strategy: "occt", format: "xao" });
+    expect(modeForFile("a.xao", "cad")).toBe("cad");
+    expect(modeForFile("a.xao", "mesh")).toBe("cad");
+  });
+
   it("opens FreeCAD documents in Pre-Processing from either mode", () => {
     for (const f of ["a.FCStd", "a.fcstd"]) {
       expect(routeFile(f)).toMatchObject({ strategy: "occt", format: "fcstd" });

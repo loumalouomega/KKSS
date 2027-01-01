@@ -153,6 +153,7 @@ import type { Joint } from "../../cad/src/joints";
 import { SVG_VIEWS } from "../../cad/src/svgSilhouette";
 import type { CompareSource } from "../../cad/src/modelDiffHost";
 import { carryParts } from "./services/cadCarryParts";
+import { findBlendSize } from "./services/cadBlendSize";
 import type { Axis } from "../../cad/src/printability";
 import { resolveExternalBuffers, type GltfExternalBuffers } from "../../cad/src/gltfParser";
 import {
@@ -344,7 +345,7 @@ const CAD_OPEN_FILTER = {
   // CAD-mode importer. Electron matches the final dot-segment only, so GiD's
   // compound `post.msh` is covered by the plain `msh` entry.
   extensions: [
-    "stl", "obj", "ply", "gltf", "glb", "3mf", "dae", "amf", "usd", "usda", "usdc", "usdz", "wrl", "fbx", "step", "stp", "iges", "igs", "brep", "csg", "scad", "FCStd", "fcstd",
+    "stl", "obj", "ply", "gltf", "glb", "3mf", "dae", "amf", "usd", "usda", "usdc", "usdz", "wrl", "fbx", "step", "stp", "iges", "igs", "brep", "csg", "scad", "FCStd", "fcstd", "xao",
     "vtk", "vtu", "med", "cgns", "exo", "e", "xdmf", "mdpa", "foam",
     "msh", "msh2", "inp", "unv", "su2", "mesh",
   ],
@@ -1228,7 +1229,7 @@ export class CadHost {
       setCurrentParts: (parts) => { this.currentParts = parts; },
       handleBRep: (ops, af) => this.handleBRep(
         this.doc!.path,
-        this.doc!.route!.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd">,
+        this.doc!.route!.format as Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd" | "xao">,
         ops,
         af
       ),
@@ -2047,10 +2048,8 @@ export class CadHost {
       return;
     }
 
-    if (msg.type === "variableSweepCancel") {
-      this.cancelledVariableSweeps.add(msg.requestId);
-      return;
-    }
+    if (msg.type === "variableSweepCancel") return void this.cancelledVariableSweeps.add(msg.requestId);
+    if (msg.type === "blendSizeRequest") return void findBlendSize(this.runtimePath, msg, { bakedThrough: this.currentBakedThrough, tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough), readSource: () => this.readOcctSource(doc.path, doc.route!.format, []), post: (message) => this.post(message) });
 
     if (msg.type === "variableSweepRequest" || msg.type === "variableRangeRequest") {
       await answerVariablesRequest(msg, {
@@ -3161,7 +3160,7 @@ export class CadHost {
 
   private async handleBRep(
     modelPath: string,
-    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd">,
+    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd" | "xao">,
     ops: EditOp[],
     autoFit = true
   ): Promise<HandleBRepFacts | undefined> {
@@ -3388,7 +3387,7 @@ export class CadHost {
       readOcctSource: (warnings) => this.readOcctSource(modelPath, route.format, warnings),
       tailOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough),
       exportBRep: (bytes, srcFormat, targetFormat, ops, unit) =>
-        cadCompute.exportBRep(this.runtimePath, bytes, srcFormat as OcctSourceFormat, targetFormat, ops, unit),
+        cadCompute.exportBRep(this.runtimePath, bytes, srcFormat as OcctSourceFormat, targetFormat, ops, unit, true, this.currentParts),
       requestMeshFromView: async (format, unit) => {
         const requestId = this.pendingExports.nextId();
         const reply = this.pendingExports.await<{ data: string; binary: boolean }>(requestId, null, "");

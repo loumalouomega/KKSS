@@ -9,6 +9,7 @@ Salome's shape (geometry workbench → SMESH groups and mesh → a study that ru
 | Geometry builder (primitives, booleans, sewing) | CAD edit ops: booleans, primitives, feature modeling | [cad-mode § reading-the-window-at-a-glance](/guide/cad-mode#reading-the-window-at-a-glance) |
 | SMESH meshing (Netgen/Gmsh) | FE Mesh panel engines incl. meshcad/meshiopp | `cad__generate_mesh` |
 | MED files (mesh and field) | Meshio++ MED reader/writer | `mesh__mesh_convert` |
+| XAO geometry with groups | Opens with its groups as Parts; any B-rep model exports back to XAO | `cad__export_brep` |
 | Groups of elements/nodes | SubModelParts and named selection sets | `mesh__mesh_select` |
 | Study/post-processing (VISU) | Field panel, timelines and the case/queue review | [mesh-mode § selection-properties-and-line-probes](/guide/mesh-mode#selection-properties-and-line-probes) |
 | Code_Aster study workbench | Kratos problemtypes and the guided queue (no second solver) | [getting-started § guided-simulation-work](/guide/getting-started#guided-simulation-work) |

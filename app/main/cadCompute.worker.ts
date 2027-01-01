@@ -31,6 +31,7 @@ import * as primitiveWrite from "../../cad/src/primitiveWrite";
 import * as svgSilhouetteHost from "../../cad/src/svgSilhouetteHost";
 import * as modelDiffHost from "../../cad/src/modelDiffHost";
 import * as partsRevisionHost from "../../cad/src/partsRevisionHost";
+import * as blendSizeHost from "../../cad/src/blendSizeHost";
 import * as stepPartsService from "../../cad/src/stepPartsService";
 import * as brepHealth from "../../cad/src/brepHealth";
 import * as passageAnalysis from "../../cad/src/passageAnalysisHost";
@@ -104,6 +105,7 @@ const modules: Array<[string, object]> = [
   ["svgSilhouetteHost", svgSilhouetteHost],
   ["modelDiffHost", modelDiffHost],
   ["partsRevisionHost", partsRevisionHost],
+  ["blendSizeHost", blendSizeHost],
   ["stepPartsService", stepPartsService],
   ["brepHealth", brepHealth],
   ["passageAnalysisHost", passageAnalysis],
