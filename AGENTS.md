@@ -1918,7 +1918,7 @@ resubmitted automatically.
   only `isSet`. `stateStore.onDidChange` is the one change event (page rows,
   menu rebuild — registry keys only, since mesh's globalState and the session
   also write the store — appearance broadcast, `onDidChangeConfiguration`).
-- **Interface color schemes.** `appearance.colorScheme` and `appearance.accentColor` use the existing snapshot and preload. The palette overrides in `vscode-vars.css` apply on both html and body outside Classic and high contrast. An accent change must not reinitialize a 3D scene. The standalone viewer copies of `navigationCube.ts` must stay identical (checked in `test/styleTokens.test.ts`).
+- **Interface color schemes.** `appearance.colorScheme` and `appearance.accentColor` use the existing snapshot and preload. The palette overrides in `vscode-vars.css` apply on both html and body outside Classic and high contrast. An accent change must not reinitialize a 3D scene. Both viewers draw `kkss-common/navigationCube`.
 - **The UI theme uses VS Code's four body classes.** `services/appearance.ts` resolves `uiTheme` via
   `nativeTheme` to `vscode-dark`/`-light`/`-high-contrast`/`-high-contrast-light`;
   every preload imports `app/preload/appearance.ts`, which fetches it
@@ -2101,7 +2101,7 @@ pdf, plus 162 app-owned tools, 508 policy rows) and the 3.18.0 notes below.
 
 - **Settings:** `cadPreview.ribbonCommands` and `kratos.preview.ribbonCommands` (`essential`/`full`, store keys `cadRibbonCommands`/`meshRibbonCommands`, both `nextOpen`) are ordinary mapped rows, unlike the two Ribbon rows. `sendViewerDefaults()` posts the CAD one and `applyRibbon()` writes `data-ribbon-commands="full"` on the mesh page.
 - **Scripts must not click `#toolbar` or a menu by selector.** With the ribbon on those controls are hidden or moved. Use `meshCommand(page, action)` and `cadCommand(page, id)` from `tools/viewerCommands.mjs`, which run a command from the bar, a section's list, a menu or the toolbar, wherever it is.
-- `ribbonTools.ts` and `panelNavigation.ts` stay byte-identical in both viewers; a unit test here compares them.
+- Both viewers take `ribbonTools`, `panelNavigation`, `menuFolds` and `navigationCube` from `kkss-common`. A unit test here checks that they all pin one version.
 
 **CAD 4.10.x (`6e7c394`) and Mesh 6.10.0 (`7bdc0b5d`) integrated.** Shorter ribbons with a "Ribbon Commands" setting per viewer (`cadPreview.ribbonCommands` seeded with the other viewer defaults, mesh through `data-ribbon-commands` on the page); both viewers draw secondary buttons with `--vscode-button-secondaryBorder`, defined in `vscode-vars.css`.
 

@@ -6,7 +6,7 @@
  */
 import * as fs from "node:fs/promises";
 import { valueMaps } from "../../../../mesh-host/src/parser/fieldCalc";
-import { parseSizeExpr, type ExprNode } from "../../../../mesh-host/src/parser/sizeExpr";
+import { parseSizeExpr, type ExprNode } from "kkss-common/sizeExpr";
 import { parseVtk } from "../../../../mesh-host/src/parser/vtkLegacyParser";
 import type { MdpaModel } from "../../../../mesh-host/src/parser/types";
 import { isTemperature, normalizeUnit, UNITS } from "../../../shared/units";

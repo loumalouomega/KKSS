@@ -105,10 +105,16 @@ describe("canonical shared design layer", () => {
   });
 });
 
-it("shares navigation, command customization and the navigation cube across both standalone viewers", () => {
-  const read = (file: string) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8").replace(/\r\n/g, "\n");
-  for (const file of ["panelNavigation.ts", "ribbonTools.ts"]) {
-    expect(read("cad/src/webview/" + file)).toEqual(read("mesh-host/webview/" + file));
+it("takes the modules of both viewers from one version of KKSS-Common", () => {
+  const read = (file: string) => fs.readFileSync(path.resolve(__dirname, "..", file), "utf8");
+  const version = (file: string) => JSON.parse(read(file)).dependencies["kkss-common"];
+  for (const file of ["cad/package.json", "mesh/package.json", "mesh-host/package.json", "problemtypes/package.json"]) {
+    expect(version(file), file).toBe(version("package.json"));
   }
-  expect(read("cad/src/webview/navigationCube.ts")).toEqual(read("mesh-host/webview/render/navigationCube.ts"));
+  for (const file of ["cad/src/webview/main.ts", "mesh-host/webview/main.ts"]) {
+    expect(read(file)).toContain("kkss-common/panelNavigation");
+  }
+  for (const file of ["cad/src/webview/ribbonStrip.ts", "mesh-host/webview/ribbon.ts"]) {
+    expect(read(file)).toContain("kkss-common/ribbonTools");
+  }
 });
