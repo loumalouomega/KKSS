@@ -75,7 +75,7 @@ function makeWorkflows(projectDir?: string) {
 describe("SYSTEM_PROMPT static tool & parameter check", () => {
   it("names only real tools and live parameters from the bundled servers and app tools", () => {
     const cadTools = readRegistrations("cad/src/mcpServer.ts", "cad");
-    const meshTools = readRegistrations("mesh-host/src/mcp/register.ts", "mesh");
+    const meshTools = new Set(["register.ts", "caseRegister.ts"].flatMap((file) => [...readRegistrations(`mesh-host/src/mcp/${file}`, "mesh")]));
 
     const wf = makeWorkflows();
     const defs = new AssistantDefsStore({
