@@ -16,12 +16,13 @@ SVG — `dvisvgm --pdf --no-fonts <file>.pdf` — a verified drop-in for the SVG
 sets. Both `pdftocairo` and the Tectonic route install user-space via
 micromamba/conda-forge.
 
-Three independent sets:
+Independent sets:
 
 | Set | Sources | Output | Use |
 | --- | --- | --- | --- |
 | Shell toolbar icons | `tikz-ui/*.tex` | `svg-ui/*.svg` → generated `../app/renderer/shell/shellIcons.ts` | Toolbar buttons (Home / mode toggle / Open / Edit / Terminal) + the home-screen menu buttons (monochrome, `currentColor`, theme-adaptive) |
 | Application icon | `tikz-app/kkss.tex` | `app/icon-1024.png`, `app/icon.png` (512), `app/icon-256.png` | electron-builder installers (`electron-builder.yml`) + Linux window icon (`out/icon.png`) |
+| Home logo | `tikz-app/lips.tex` (shares `lips-mesh.inc` with the icon) | `app/lips.svg` | The lips alone, above the title of the Home screen |
 | Docs OS glyphs | `tikz-os/*.tex` | `../doc/public/os/*.svg` | The download page's platform column (colored badges — a generic penguin, four-pane window, and whole apple; **generic drawings, not brand logos**) |
 
 All `tikz-ui` sources use the shared `tikzpicture` options (`line width=1.3pt,
@@ -40,7 +41,7 @@ at 48 and 96 pixels after changing the mesh. The icon bypasses `currentColor`.
 cd icons
 make ui     # tikz-ui/*.tex → svg-ui/*.svg          (needs pdflatex + pdftocairo)
 make ts     # ui + regenerate shellIcons.ts          (Node only if svg-ui is fresh)
-make app    # tikz-app/kkss.tex → app/icon*.png      (needs pdflatex + pdftocairo)
+make app    # tikz-app/*.tex → app/icon*.png, lips.svg (needs pdflatex + pdftocairo)
 make os     # tikz-os/*.tex → ../doc/public/os/*.svg (needs pdflatex + pdftocairo)
 make        # everything (= ts + app; run `make os` separately for doc glyphs)
 make clean
@@ -48,7 +49,7 @@ make clean
 
 Or from the repo root: `npm run build:icons`.
 
-**Committed:** `.tex` sources, `svg-ui/*.svg`, `app/*.png`,
+**Committed:** `.tex` sources, `svg-ui/*.svg`, `app/*.png`, `app/lips.svg`,
 `../doc/public/os/*.svg`, and the generated
 `app/renderer/shell/shellIcons.ts` (never hand-edit it). **Ignored:** the
 `build-ui/`/`build-app/`/`build-os/` PDF scratch dirs.

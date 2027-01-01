@@ -36,9 +36,10 @@ body {
   min-width: 320px;
 }
 
+/* The lips alone: the title below already says KKSS, and the page shows through. */
 #logo {
-  width: 96px;
-  height: 96px;
+  width: 132px;
+  height: auto;
 }
 
 #title {

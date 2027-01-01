@@ -719,6 +719,7 @@ Without the variable the scripts open windows on the current desktop and say so 
 
 - `tikz-ui/*.tex` → `svg-ui/*.svg` → the generated (and committed) `app/renderer/shell/shellIcons.ts` — monochrome `currentColor` shell toolbar icons, tinted by the surrounding element's color.
 - `tikz-app/kkss.tex` → `icons/app/icon{,-256,-1024}.png` — the tessellated lips and KKSS contour lettering consumed by `electron-builder.yml` and the Linux window icon (`out/icon.png`).
+- `tikz-app/lips.tex` → `icons/app/lips.svg` — the same lips alone, for the Home screen.
 
 Regenerate everything with `npm run build:icons` and commit the sources together with the regenerated artifacts.
 

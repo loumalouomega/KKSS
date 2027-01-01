@@ -4,7 +4,8 @@
 #    Same pipeline, preamble, and visual language as the cad/ and mesh/
 #    submodules' icons/ directories; open.tex is copied verbatim from mesh.
 # 2. Application icon: tikz-app/kkss.tex → app/icon*.png (colored, used by
-#    electron-builder and the Linux window icon).
+#    electron-builder and the Linux window icon), and tikz-app/lips.tex →
+#    app/lips.svg, the same lips alone for the Home screen.
 # 3. Docs OS glyphs: tikz-os/*.tex → ../doc/public/os/*.svg (colored badges for
 #    the download page; `make os`, not part of the default `all`).
 # Needs pdflatex + pdftocairo (poppler); dvisvgm is a drop-in for pdftocairo.
@@ -46,13 +47,14 @@ ts: ui
 
 # App icon renders: 1024 (source of truth), 512 (electron-builder input —
 # it derives .ico/.icns from this), 256 (Linux window icon, copied to out/).
-app: $(APP_BUILDDIR)/kkss.pdf
+app: $(APP_BUILDDIR)/kkss.pdf $(APP_BUILDDIR)/lips.pdf
 	@mkdir -p $(APP_OUTDIR)
 	pdftocairo -png -transp -singlefile -scale-to 1024 $(APP_BUILDDIR)/kkss.pdf $(APP_OUTDIR)/icon-1024
 	pdftocairo -png -transp -singlefile -scale-to 512 $(APP_BUILDDIR)/kkss.pdf $(APP_OUTDIR)/icon
 	pdftocairo -png -transp -singlefile -scale-to 256 $(APP_BUILDDIR)/kkss.pdf $(APP_OUTDIR)/icon-256
+	pdftocairo -svg $(APP_BUILDDIR)/lips.pdf $(APP_OUTDIR)/lips.svg
 
-$(APP_BUILDDIR)/kkss.pdf: $(APP_TEXDIR)/kkss.tex
+$(APP_BUILDDIR)/%.pdf: $(APP_TEXDIR)/%.tex $(APP_TEXDIR)/lips-mesh.inc
 	@mkdir -p $(APP_BUILDDIR)
 	pdflatex -interaction=nonstopmode -halt-on-error -output-directory=$(APP_BUILDDIR) $< >/dev/null
 
