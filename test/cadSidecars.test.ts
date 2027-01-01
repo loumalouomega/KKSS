@@ -3,7 +3,7 @@ import * as fs from "node:fs/promises";
 import * as os from "node:os";
 import * as path from "node:path";
 import {
-  readAnnotations, readEdits, readLayers, readMeshOptions, readParts, readPartsFile, readPlanes,
+  readAnnotations, readEdits, readIntentParts, readLayers, readMeshOptions, readParts, readPartsFile, readPlanes,
   readScadOverrides, readViewState, writeAnnotations, writeEdits, writeLayers,
   writeMeshOptions, writeParts, writePlanes, writeScadOverrides, writeViewState,
 } from "../app/main/cadSidecars";
@@ -21,6 +21,16 @@ describe("cadSidecars", () => {
   });
   afterEach(async () => {
     await fs.rm(dir, { recursive: true, force: true });
+  });
+
+  it("reads a FreeCAD file's own set-up until it has Parts", async () => {
+    const file = path.join(dir, "a.FCStd");
+    await fs.copyFile(path.join(__dirname, "../cad/examples/FreeCAD/fem-setup.FCStd"), file);
+    const kinds = Object.fromEntries((await readIntentParts(file)).map((p) => [p.name, [p.role, p.condition?.kind]]));
+    expect(kinds).toMatchObject({ Clamped_edge_face: ["fixed", "fixed support"], Pin_in_hole: [undefined, "contact"], Pull: ["loaded", "force"] });
+    await writeParts(file, [{ name: "Mine", color: "#ff0000", volumes: [], surfaces: [], lines: [], points: [], role: "inlet" }]);
+    expect(await readIntentParts(file)).toEqual([{ name: "Mine", role: "inlet" }]);
+    expect(await readIntentParts(model)).toEqual([]);
   });
 
   it("reads empty defaults for every sidecar when nothing is on disk", async () => {

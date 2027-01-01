@@ -525,6 +525,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__check_curvature: "read",
   cad__find_symmetry: "read",
   cad__inspect_step_pmi: "read",
+  cad__inspect_fem_setup: "read",
   cad__solve_sketch: "write",
   cad__naca_section: "write",
   cad__wing_from_sections: "write",

@@ -128,7 +128,6 @@ These ideas are open for discussion. Each states the user outcome, a small first
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
-|  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
 |  
 ### Ideas for trusting a result {#trust-proposals}
@@ -145,15 +144,7 @@ The proposals below are KKSS’s own. They come from [reading the three code bas
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
-
-### Bring a FreeCAD project into a study
-
-Open a `.FCStd` file in the New simulation wizard and start from the work already in it: geometry, supports, loads and material. A FreeCAD analysis stores each support as a plain face reference and its material as named values with units, so KKSS can propose a case from it. Nothing is applied until the engineer confirms it. Effort: **M**, after CAD’s “FreeCAD FEM set-ups as Parts, roles and materials”.
-
-- **First test.** Open FreeCAD’s `FEMExample.FCStd`, a box with one fixed face and a force. Confirm the proposed support, load and steel card one at a time, solve, and compare the peak displacement with the result stored in the same file.
-- **Failure case.** List every constraint KKSS cannot translate, by name, and keep the case incomplete until each is replaced or dismissed. A file holding several analyses asks which one to use. FreeCAD’s feature history is never re-run, and the wizard says so.
-- **Assistant parity.** A read-only proposal tool returns the same list the wizard shows; applying it uses the existing confirmed wizard and problemtype tools.
+The proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
 
 ### Benchmarks with published answers
 
@@ -274,7 +265,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **XDMF/HDF5 read-back → remote XDMF field review.** Remote XDMF/HDF5 results are only reviewable once meshio++ reads Kratos’s temporal XDMF; VTK and GiD discovery already have live acceptance.
 - **More interface languages → layout and accessibility audits.** New locales and any later layout change re-audit every page across the canonical design layer shared by all three repositories.
 - **Cross-mode split → linked camera across modes.** The within-mode split has shipped (drag reorder, pair persistence, halved body bounds); linking a camera across modes additionally needs the screen model to show CAD and Mesh at once.
-- **CAD “FreeCAD FEM set-ups as Parts, roles and materials” → [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study).** FreeCAD documents already open; their face references must be read reliably before KKSS can propose a case from them.
 - **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** The frame tools now support I and U sections. IFC member mapping remains open.
 - **CAD “Frames and trusses with three or more members at a joint” + Problemtypes “Hinged member ends” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** CAD can plan multi-member butt joints and export a connected beam skeleton. Pinned connections still need releases.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.

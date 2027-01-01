@@ -53,7 +53,7 @@ import { openExample, extractExample, freshExampleRoot } from "./services/exampl
 import { browseTutorials, checkCantilever, tutorialTools } from "./services/liveTutorials";
 import { nextStepContext, type NextStepContext } from "./services/workflows/checklist";
 import { suggestIntentFamily } from "./services/workflows/simulationIntent";
-import { readParts } from "./cadSidecars";
+import { readIntentParts } from "./cadSidecars";
 import { exportDiagnostics } from "./services/diagnostics";
 import { exportProjectArchive, importProjectArchive, reviewRunnableFolder } from "./services/projectArchiveUi";
 import { helpPath, modePanelFor, panelHelpPath, type HelpContext } from "./services/helpMap";
@@ -462,7 +462,7 @@ async function wizardStart(kind: "example" | "own" | "ownConfirm", id: string | 
     createStudy: (source, name) => callAppTool("app__study_create", { source, name }),
     sendHome: (message) => sendHome(message),
     pushWorkflows: () => pushWorkflows(),
-    suggestFamily: async (source) => suggestIntentFamily(await readParts(source)),
+    suggestFamily: async (source) => suggestIntentFamily(await readIntentParts(source)),
     rememberOwnPick: (source) => {
       const held = randomUUID();
       pendingOwnPick = { token: held, source };

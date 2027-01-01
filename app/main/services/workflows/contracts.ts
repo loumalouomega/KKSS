@@ -36,6 +36,8 @@ export interface IntentPart {
   material?: { name: string; density?: number; projectId?: string };
   role?: string;
   axes?: string;
+  /** The condition the CAD source file states for this Part (a FreeCAD support or load), and its analysis when the file holds several. */
+  condition?: { kind: string; analysis?: string };
 }
 /** The intent block stored with a study, revision-bound like the mesh it
  *  came from: `manifest` is the handoff file the parts were read from, so a

@@ -331,7 +331,7 @@ App preferences — UI theme, viewer defaults, and the Kratos Python interpreter
 OpenSCAD .csg (parsed and built kernel-side) and .scad (converted to .csg first by the bundled \
 OpenSCAD WASM build — no install needed; a user-installed openscad binary is only the fallback for \
 declined constructs such as import()/surface(), a missing include or over the staging caps, and without \
-either every .scad call answers supported:false rather than failing), FreeCAD .FCStd documents (the visible parts as last saved, with names and colours; the modelling history is not imported), plus \
+either every .scad call answers supported:false rather than failing), FreeCAD .FCStd documents (the visible parts as last saved, with names and colours; the modelling history is not imported; cad__inspect_fem_setup lists a saved simulation set-up and what cannot be carried over, and with several analyses ask which to use), plus \
 VTK/VTU/MED/CGNS/Exodus/XDMF/MDPA imported through meshio++ as geometry-only boundary surfaces; apply \
 parametric edit operations via sidecar files (including run_parametric_script for declarative, re-runnable \
 part scripts), define FEM sub-model-parts (per-part meshSize, distance-graded meshGrading, transfinite meshStructured, and anisotropic meshBoundaryLayer rows along wall edges on 2-D meshes), and generate and export meshes with Gmsh — with optional unit \

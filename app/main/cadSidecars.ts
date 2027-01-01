@@ -12,6 +12,8 @@ import * as path from "node:path";
 import { CAD_SIDECAR, MACRO_LIBRARY_NAME, MESH_PRESET_LIBRARY_NAME } from "./services/sidecarSuffixes";
 import { writeFileAtomic } from "./services/atomicWrite";
 import { parsePartsFile, parsePartsJson, serializePartsFile } from "../../cad/src/partsSidecar";
+import { readFcstdAnalyses } from "../../cad/src/fcstdFem";
+import type { IntentPart } from "./services/workflows/contracts";
 import type { NamedPose } from "../../cad/src/poseTransforms";
 import type { Joint } from "../../cad/src/joints";
 import { parseLayersFile, serializeLayersJson } from "../../cad/src/layersSidecar";
@@ -50,6 +52,15 @@ export const readParts = async (modelPath: string): Promise<Part[]> => {
   } catch {
     return [];
   }
+};
+/** The Parts of a model for the New simulation wizard. A FreeCAD document that was never opened here has no sidecar yet, so its own set-up speaks for it. */
+export const readIntentParts = async (modelPath: string): Promise<Pick<IntentPart, "name" | "role" | "condition">[]> => {
+  const parts = await readParts(modelPath);
+  if (parts.length || !/\.fcstd$/i.test(modelPath)) {
+    return parts.map((p) => ({ name: p.name, ...(p.role ? { role: p.role } : {}), ...(p.stated ? { condition: { kind: p.stated.kind } } : {}) }));
+  }
+  return readFcstdAnalyses(new Uint8Array(await fs.readFile(modelPath))).flatMap((a) =>
+    a.conditions.flatMap((c) => (c.suppressed ? [] : [{ name: c.name, ...(c.role ? { role: c.role } : {}), condition: { kind: c.kind } }])));
 };
 /**
  * Writes the sidecar beside the model. `poses`/`joints` default to what is

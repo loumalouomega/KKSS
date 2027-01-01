@@ -141,7 +141,8 @@ export async function intentChecklistExtras(root: string, study: Study): Promise
   const pendingParts = pendingIntentParts(study.intent, study.caseSettings);
   const driftReasons = await intentDrift(root, study);
   return {
-    checklist: { present: true, pending: pendingParts.length, ...(driftReasons.length ? { driftReasons } : {}) },
+    checklist: { present: true, pending: pendingParts.length,
+      conditions: pendingParts.flatMap(p => p.condition ? [`${p.name} (${p.condition.kind})`] : []).slice(0, 5), ...(driftReasons.length ? { driftReasons } : {}) },
     pendingParts,
   };
 }

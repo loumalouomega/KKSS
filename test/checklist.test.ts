@@ -37,6 +37,14 @@ describe("study checklist", () => {
     expect(applied.steps[2].state).toBe("done");
     expect(applied.next?.id).toBe("run");
   });
+  it("names conditions of the CAD file the case lacks, and lets a finished run reach its review", () => {
+    const intent = { present: true, pending: 1, conditions: ["Pin (contact)"] };
+    const before = buildChecklist(r({}), intent);
+    expect(before.next).toMatchObject({ id: "intent", why: expect.stringContaining("Pin (contact)") });
+    const after = buildChecklist(r({ run: "succeeded", results: "ready" }), intent);
+    expect(after.steps[2].state).toBe("todo");
+    expect(after.next?.id).toBe("review");
+  });
   it("names drifted Parts on the intent and case steps", () => {
     const c = buildChecklist(r({ case: "stale", run: "succeeded", results: "ready" }),
       { present: true, pending: 1, driftReasons: ["Part Inlet: role changed (inlet → outlet)"] });

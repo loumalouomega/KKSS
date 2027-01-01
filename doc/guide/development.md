@@ -99,7 +99,7 @@ Native menu enabled states are rebuilt after every screen switch, including file
 
 For a Problemtypes release, update the root `problemtypes` gitlink and run `npm run problemtypes:check`. Viewer gitlinks only need to change when their own code changes.
 
-For the development build, stage Problemtypes (`5bc11b9c`) over Mesh 6.12.0 (`0678570e`) with `node problemtypes/stage.mjs mesh`. Install and build the assembled viewer in `mesh-host`. Its lock and CAD 4.10.0 (`63ceb183`) resolve meshio++ 23.0.0. Run `npx vitest run test/commonGeometry.test.ts` to compare winding and check numeric edge cases before changing the bundled Common kernel.
+For the development build, stage Problemtypes (`d2d36b82`) over Mesh 6.12.0 (`3d840861`) with `node problemtypes/stage.mjs mesh`. Install and build the assembled viewer in `mesh-host`. Its lock and CAD 4.10.0 (`48bd364e`) resolve meshio++ 23.0.0. Run `npx vitest run test/commonGeometry.test.ts` to compare winding and check numeric edge cases before changing the bundled Common kernel.
 
 The CAD Repair Mesh panel sends diagnosis and repair requests through `cadSurfaceRepair.ts` to the CAD compute worker. Only repair prompts for output and uses exclusive creation. The two MCP tools use the bundled kernel worker. Mesh adds retries and caching for the VTK-wasm build download. The staged eight meshio++ files, format routing, settings and viewer markup contracts are unchanged.
 

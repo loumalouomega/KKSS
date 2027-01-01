@@ -216,7 +216,13 @@ the CAD pick (different preset, or density off by >1% — intent g/cm³ ×1000 v
 the preset snapshot's resolved kg/m³). The wizard's own-geometry pick reads
 the Parts sidecar roles and proposes a family (unanimous flow/structural
 votes only, basis stated, never silent; held under a single-use token across
-the confirm round-trip). Chat parity: pending count + Part sample in the
+the confirm round-trip). **A condition stated by a FreeCAD file** rides as
+`parts[].stated` and lands on `IntentPart.condition`: pending until the Part
+has an assignment (a section kind: a material), only for the analysis the case
+already uses, and named in the intent step's `why`; once a run succeeded it no
+longer hides the review as the next step. Part names are compared as cad's
+MDPA writer spells them. The wizard reads an unopened `.FCStd` itself
+(`readIntentParts`). Chat parity: pending count + Part sample in the
 context suffix (never the system prompt), one prompt sentence. **The project
 material library** is mesh's own discovery (`<explicitRoot>/.kratos/materials`
 via the shim's workspaceFolders) shared three ways: `app__materials_list`
@@ -2062,9 +2068,9 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`63ceb183`), Mesh 6.12.0 (`0678570e`) and
-Problemtypes (`5bc11b9c`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
-the host dependencies. The MCP policy covers 575 tools (152 CAD,
+KKSS development pins CAD 4.10.0 (`48bd364e`), Mesh 6.12.0 (`3d840861`) and
+Problemtypes (`d2d36b82`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+the host dependencies. The MCP policy covers 576 tools (153 CAD,
 85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
 Mesh rotates cameras, so linked poses must transform both position and up.

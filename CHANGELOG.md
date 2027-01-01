@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- **Pressure loads in linear analyses were wrong where the pressed face rotates.** Kratos let the pressure turn with the face, which a linear analysis must not do. A bracket bent 9.9 mm instead of 11.5 mm. Generate and run again any linear structural case with a pressure on a face that tilts. Non-linear and buckling analyses are unchanged.
+- Start a study from a FreeCAD analysis. The supports, loads and materials in a `.FCStd` file become suggestions with their values, which you apply one at a time or all at once. What cannot be carried over is named, and a file with several analyses asks which one to use. See [Start from a FreeCAD analysis](./doc/guide/project-hub.md#start-from-a-freecad-analysis).
+- Loads along an edge now work on solids and on meshes with curved (three-node) edges. Before, those edges counted as triangles of zero size.
 - Open FreeCAD documents (`.FCStd`) in Pre-Processing. The parts their author left visible arrive in place, with their names and colours, and become Parts. The modelling history is not imported, and anything left out is listed.
 - KKSS no longer closes when a geometry or mesh kernel hits a memory fault. The operation is tried once more on a fresh kernel, and if it fails again you get a message and keep your work.
 - A model with a face the CAD kernel cannot process now opens. The face is left out of the view and named.
