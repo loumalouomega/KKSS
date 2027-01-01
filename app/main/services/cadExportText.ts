@@ -67,7 +67,7 @@ import { formatPmiDimension, type XcafPmiReport } from "../../../cad/src/xcafPmi
 import { FIT_TO_CAD_LEVELS, type FitToCadLevel } from "../../../cad/src/fitToCadLevels";
 import type { FitMeshToCadReport } from "../../../cad/src/meshFitCad";
 import { mdpaConstraintSummary, type MdpaConstraintLinks } from "../../../cad/src/mdpaConstraints";
-import { exportTargetsFor, EXPORT_EXTENSION, EXPORT_LABEL } from "../../../cad/src/exportTargets";
+import { exportTargetsFor, isBRepExportTarget, EXPORT_EXTENSION, EXPORT_LABEL, type BRepExportFormat } from "../../../cad/src/exportTargets";
 import { COMPARABLE_MESH_FORMATS, DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage, matchExtension, routeFile, type CadFormat, type FileRoute, type MeshParseFormat } from "../../../cad/src/fileRouter";
 import { buildPreprocessZip, readPreprocessZip } from "../../../cad/src/preprocessArchive";
 import type { CheckDraftOptions, DraftResult } from "../../../cad/src/draftAnalysisHost";
@@ -105,9 +105,10 @@ export function exportUnitChoices(): Array<{ unit: DisplayUnit; label: string }>
   }));
 }
 
-/** Default save path for a promptSaveAndWrite export: `<stem>.<ext>` beside the model. */
+/** Default save path for a promptSaveAndWrite export: `<stem>.<ext>` beside the model, never the model itself. */
 export function exportDefaultPathOf(modelPath: string, ext: string): string {
-  return path.join(path.dirname(modelPath), `${baseStemOf(modelPath)}.${ext}`);
+  const beside = path.join(path.dirname(modelPath), `${baseStemOf(modelPath)}.${ext}`);
+  return beside === modelPath ? path.join(path.dirname(modelPath), `${baseStemOf(modelPath)}-export.${ext}`) : beside;
 }
 
 /** The `.xao` companion written beside a geoUnrolled save path. */
@@ -1619,6 +1620,8 @@ export async function runExportSheet(
   });
 }
 
+export const EXPORT_OVER_SOURCE_MESSAGE = "Choose another file name: this is the file you have open.";
+
 /** Effects of the model export, injected (cadHost owns picks + the view relay). */
 export interface ExportModelDeps {
   pickTarget: () => Promise<{ format: CadFormat } | undefined>;
@@ -1629,7 +1632,7 @@ export interface ExportModelDeps {
   readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
   tailOps: () => EditOp[];
   exportBRep: (
-    bytes: Uint8Array, srcFormat: string, targetFormat: Extract<CadFormat, "step" | "iges" | "brep">,
+    bytes: Uint8Array, srcFormat: string, targetFormat: BRepExportFormat,
     ops: EditOp[], unit: DisplayUnit,
   ) => Promise<Uint8Array>;
   requestMeshFromView: (format: CadFormat, unit: DisplayUnit) => Promise<{ data: string; binary: boolean }>;
@@ -1651,14 +1654,16 @@ export async function runExportModel(
   if (!picked) return;
   const targetFormat = picked.format;
   const unit = await deps.pickUnitFor(targetFormat);
-  await deps.promptSaveAndWrite(EXPORT_EXTENSION[targetFormat], EXPORT_LABEL[targetFormat], async () => {
-    if (BREP_FORMATS.has(targetFormat)) {
+  await deps.promptSaveAndWrite(EXPORT_EXTENSION[targetFormat], EXPORT_LABEL[targetFormat], async (savePath) => {
+    if (isBRepExportTarget(targetFormat)) {
+      // The edits stay in the sidecar, so they would be applied again on top of themselves.
+      if (path.resolve(savePath) === path.resolve(args.modelPath)) throw new Error(EXPORT_OVER_SOURCE_MESSAGE);
       const scadWarnings: string[] = [];
       const src = await deps.readOcctSource(scadWarnings);
       for (const w of scadWarnings) deps.postStatus(w);
       return deps.exportBRep(
         src.bytes, src.format,
-        targetFormat as Extract<CadFormat, "step" | "iges" | "brep">,
+        targetFormat,
         deps.tailOps(), unit,
       );
     }

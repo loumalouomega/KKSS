@@ -84,7 +84,11 @@ Post-Processing uses the same layout as [Pre-Processing](/guide/cad-mode#reading
 - **Record and review the viewport**: **View ▸ Record** captures a camera turntable or a time-series playthrough. Captures are saved as durable drafts, so a closed or interrupted recording can be recovered; review lets you trim frames, then export WebM or a numbered PNG sequence with the exact `ffmpeg` command to assemble it.
 - **Render beams as tubes**: **Mesh ▸ Elements ▸ Beams** draws line elements at their real cross-section, sized from each cell's own `Properties` `CROSS_AREA` — enabled automatically only when actual Elements carry one, so a 2D boundary skin keeps drawing as plain lines.
 - **Tabulate and plot**: **Results ▸ Data ▸ Table** lists every node/element/condition/geometry as a row (CSV or XLSX export), and Inspect's **Plot over time** samples one entity's field across every step of a series, with a chart you can click to jump the 3D view.
-- **Analyze fields and boundaries**: **Results ▸ Analysis ▸ Integrals** reports cell-measure-weighted totals and means per region; **Flow balance…** computes signed flux and area-weighted pressure across named boundary parts. Its **All steps** scan provides progress, cancellation, clickable step rows and **Export series CSV**. Explicit **P density** can additionally report kinematic pressure in Pa; it never borrows the mass-flux density or guesses gauge/absolute reference. **Recovered flux…** recovers a per-area traction from the nodal reactions on a SubModelPart's faces and shows it in the Field panel as a derived field labelled "recovered" (display only: never saved or exported; same core as `mesh_recover_flux`). **Streamlines…** traces a nodal vector field in a worker with per-seed progress; **Cancel** retains the partial trace. Seed from points, lines, a SubModelPart or a plane lattice filled with **Use clip plane**. **Lines/Tubes** and their sizing are view-only: exports remain line cells. These are steady streamlines of the current frame, not transient pathlines. Curvature analysis includes a Gauss–Bonnet check, and the Face-normals status line reports watertightness (boundary edges, non-manifold edges, zero-area faces).
+- **Analyze fields and boundaries**: **Results ▸ Analysis ▸ Integrals** reports cell-measure-weighted totals and means per region; **Flow balance…** computes signed flux and area-weighted pressure across named boundary parts. Its **All steps** scan provides progress, cancellation, clickable step rows and **Export series CSV**. Explicit **P density** can additionally report kinematic pressure in Pa; it never borrows the mass-flux density or guesses gauge/absolute reference. **Recovered flux…** recovers a per-area traction from the nodal reactions on a SubModelPart's faces and shows it in the Field panel as a derived field labelled "recovered" (display only: never saved or exported; same core as `mesh_recover_flux`). **Streamlines…** traces a nodal vector field in a worker with per-seed progress; **Cancel** retains the partial trace. Seed from points, lines, a SubModelPart or a plane lattice filled with **Use clip plane**. **Lines/Tubes** and their sizing are view-only: exports remain line cells. These are steady streamlines of the current frame, not transient pathlines. With a stress tensor in the result, **Trace ▸ Stress lines** draws tension in red and compression in light blue; the lines show direction, not how much force passes. Curvature analysis includes a Gauss–Bonnet check, and the Face-normals status line reports watertightness (boundary edges, non-manifold edges, zero-area faces).
+- **Cut around a hole**: **Results ▸ Field ▸ Round or box cut…** cuts solid elements with a cylinder, sphere or box. **Pick a round face** takes the axis and radius of a hole, shaft or ball you click. The cut takes the contour’s colours, and a cylinder is also laid out flat as angle against length. **Export…** writes the cut, or the elements inside or outside it.
+- **Keep round faces round**: in the **Refine** form, choose **follow round faces** under **new nodes**, or point it at the CAD file. New nodes land on the cylinder or sphere instead of on the straight edges of the coarse mesh.
+- **Join shells that do not match**: **Edit ▸ Sew open borders** lists the pairs of open borders within a gap and draws them. Untick the ones to leave, then apply. Elements along the seam are split so that both sides share every edge.
+- **Put a crack in a part and read it**: **Edit ▸ Insert crack** adds a flat crack to a mesh of linear tetrahedra, with finer elements at its edge. After the solve, **Results ▸ Analysis ▸ Stress intensity…** reads the stress intensity along that edge and compares it with a toughness. To do both from the Home screen, see [Checking a crack](./problemtypes.md#checking-a-crack-in-kkss).
 - **Queue several edits**: a checkbox in the Edit section stages each Apply into a list, then **Apply queued steps** runs them in order under one progress bar — each still its own undoable history entry. Queues save/load as JSON recipes, and named presets from `.kratos/recipes/` (plus **Settings ▸ Kratos ▸ Batch Recipe Folders**) feed both the viewer batch and `mesh_batch_transform`, which also claims writer companions and records per-file reports.
 - **Link previews and flatten the outline**: **Tools ▸ Compare ▸ Link** ties two open meshes/runs so camera, field, range, clip and physical time follow each other; **Flat SubModelPart list**, in the **Display** list, shows every part as one flat row. The Problemtype sidebar preflights the setup with structured findings before generation.
 - **Reload from disk** (`Ctrl+Alt+R`): re-reads the file and **replays** the applied edits onto it rather than discarding them; an op that no longer applies is kept and marked rather than dropped. Open mesh tabs also watch their file and sidecars for external changes: clean tabs offer **Reload** (or reload automatically when **Auto-reload clean tabs on external change** is enabled), while dirty tabs prompt with **Reload and discard** or **Keep mine**.
@@ -245,6 +249,34 @@ The check verifies the mesh and reference hashes, then reads the ASCII VTK frame
 
 The command reports the maximum absolute error in each velocity component and pressure. It exits unsuccessfully on a missing frame, repeated point, nonzero out-of-plane velocity or mismatch. It uses the Kratos test tolerances of 0.0001 absolute and 0.000001 relative, taking the larger allowance for each value. Agreement checks this discretisation against the same backend. It does not establish mesh convergence.
 
+## Buckling and loaded frequencies
+
+A slender part can bend sideways long before the material yields. In a structural case, set **Analysis** to **Buckling** to find how many times the loads can grow before that happens. To see how the loads change the vibration of a part, set **Analysis** to **Eigenvalues** and turn on **Include the effect of the loads**.
+
+Both need a linear elastic material and an element that follows large displacements: **Solid total Lagrangian**, **Beam large displacements (corotational)**, or a corotational shell. A flat beam frame buckles in its own plane only; model it in 3D to see whether it buckles sideways. Other combinations are refused before the run, with the elements to choose from.
+
+The run review lists the load factors, or the frequencies with and without the loads. Imperfections and yielding are not included, so a real part can buckle earlier. The [buckling column](./tutorial-buckling-column.md) and the [vibrating bar under load](./tutorial-loaded-bar.md) can be solved step by step.
+
+## Electric field and capacitance
+
+Pick **Electrostatics** to find the field between conductors, the charge on each and the capacitance between them. Mesh the insulation, not the conductors: assign **Insulating body** to each insulating part with its relative permittivity, and **Electrode** to the surfaces of the conductors with their voltages.
+
+The Problemtype panel shows the capacitance and the largest field, and the run review lists all charges and the stored energy. Faces without a condition let no field through, so keep the outer boundary far from the parts. Magnetic fields and changes over time are not included. The [two charged spheres](./tutorial-two-spheres.md) can be solved step by step.
+
+### Heat from an electric current
+
+Pick **Resistive (Joule) heating** to find how warm busbars, heaters and wires get. It is a thermal case with two additions. Give the conductors an **Electrical conductivity**, and assign **Electric terminal** where the current enters and leaves. A terminal has a voltage or a total current, and at least one needs a voltage. If you set a **Resistance temperature coefficient**, the run solves current and temperature in turn until they agree.
+
+The Problemtype panel shows the resistance, the heat and the highest temperature. The run review adds the current at each terminal and the largest current density. Alternating current, contact resistance and MPI are not included. The [heated wire](./tutorial-heated-wire.md) can be solved step by step.
+
+## Particles that hit a structure
+
+Pick **Particles on a structure (DEM)** when rocks, balls or grains hit something that bends, such as a barrier, a hopper wall or a protective plate. Assign **Particles** with a sphere material and, if they already move, an **Initial velocity**. Assign **Structure body** to the shell or solid, and **Particle contact surface** to the faces that can be hit. Surfaces that do not move are a **Rigid wall**.
+
+Both solvers use the same time step. A contact should last at least 50 steps; halve the step and run again to see whether the result settles. The run review shows the largest contact force, the movement of the surface and the impulse on the structure.
+
+A particle that goes through the structure ends the run as failed. The review also warns when particles pressed on several faces at once, for example a ball aimed exactly at a mesh node: Kratos then adds a full force for each face. Aim beside the node or use a finer mesh. The [ball on a plate](./tutorial-ball-on-plate.md) can be solved step by step.
+
 ## Keep a face flat
 
 For a 3D linear static **Structural Mechanics** case, create a SubModelPart containing only the end face or cut section. Assign **Keep flat** under **Conditions**. Select at least four nodes, including three that span a triangle. The face can translate, tilt and stretch in its plane. Provide separate supports to prevent rigid motion of the body.
@@ -252,6 +284,18 @@ For a 3D linear static **Structural Mechanics** case, create a SubModelPart cont
 At generation, three well-spaced nodes define the reference plane. Each remaining node gets one equation for its displacement normal to the plane. If the face is warped by more than one millionth of the reference baseline length, generation reports the maximum deviation and tolerance in mesh units. Keep the region clear of other displacement constraints, contact pairs and links.
 
 **Small rotations only.** The equations use the initial normal. For oblique faces run the generated case with its accompanying Python process so Kratos reads each displacement component correctly.
+
+## Supports that only push
+
+Beams that meet at a node are joined rigidly. In a linear static case with small-displacement corotational beams, assign **Hinged ends** to a part that holds the members, and they pass on no bending moment there. Choose both ends or one, and both bending axes or one. **Show conditions on model** marks the hinges. **Generate** refuses a frame that they leave loose and names a node that can move.
+
+A part that stands on the floor can lift off. In a static structural case, assign **Rests on** to the face on the floor. It pushes without pulling and has no friction, so hold the part against sliding elsewhere; **Generate** refuses one that can still slide or turn. **Gap at the start** leaves a distance to close first. The **Problemtype** panel and the run review show how many nodes still touch and the force on each floor, and warn when a face has lifted. A beam on three supports, loaded in the middle of its first span, carries half the load on each of the first two and none on the third, as beam theory gives.
+
+## Check the energy of a dynamic run
+
+Turn on **Record the energy balance** in a dynamic structural case. The energy put in must equal the energy that moves, is stored and is lost to damping. The run review shows by how much the total changes and warns above 5% of the largest energy: use a smaller time step. **File → Plot Energy Balance…** draws the curves of the open case. What cannot be computed is named, and no balance is claimed then.
+
+Kratos 10.4 lets swinging beams and shells gain energy in implicit runs, because it does not update their angular velocities. Generated cases use a lumped mass matrix, which avoids this. Solids, beams and shells let go from a bent shape keep their energy to a few millionths over ten swings. Solve dynamic beam cases from earlier versions again.
 
 ## Roller supports
 

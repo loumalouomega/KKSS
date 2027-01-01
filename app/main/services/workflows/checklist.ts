@@ -36,6 +36,8 @@ export interface ChecklistStep { id: 'geometry' | 'mesh' | 'intent' | 'case' | '
 export interface ChecklistIntent {
   present: boolean;
   pending: number;
+  /** Pending conditions of the source file, as "Pin (contact)"; some have no counterpart here. */
+  conditions?: string[];
   driftReasons?: string[];
 }
 
@@ -62,7 +64,8 @@ export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistI
         : intent.pending > 0 ? `Apply the CAD model's suggestions for ${intent.pending} Part${intent.pending === 1 ? '' : 's'} in Post-Processing, then confirm the case setup.`
         : 'CAD suggestions are applied.',
       undefined,
-      blocker ? `needs ${blocker}` : drift ? intent.driftReasons!.join('; ') : undefined,
+      blocker ? `needs ${blocker}` : drift ? intent.driftReasons!.join('; ')
+        : intent.pending > 0 && intent.conditions?.length ? `The CAD file states these and the case does not: ${intent.conditions.join(', ')}. Set each one, or go on without it.` : undefined,
       !blocker && intentState !== 'done' ? { kind: 'studyStage', stage: 'case' } : undefined);
     // Not a gate: applying suggestions is sequenced before case setup (it is
     // the earlier todo), but a user who deliberately overrides a suggestion
@@ -78,7 +81,8 @@ export function buildChecklist(r: Record<string, StepState>, intent?: ChecklistI
   push('run', runState, runDone ? 'A run succeeded.' : r.run === 'uncertain' ? 'The last run is uncertain; inspect it before starting another.' : 'Preview, enqueue and start a run.', runDone ? undefined : 'app__queue_plan_preview', blocker ? `needs ${blocker}` : undefined, !blocker && !runDone ? { kind: 'homeForm', form: 'queuePreview' } : undefined);
   gate('run', runDone);
   push('review', blocker ? 'blocked' : r.results === 'ready' ? 'todo' : 'blocked', 'Review the run: convergence evidence, mesh quality and result quantities.', 'app__run_review', blocker ? `needs ${blocker}` : r.results === 'ready' ? undefined : 'no result artifact', !blocker && r.results === 'ready' ? { kind: 'homeForm', form: 'runReview' } : undefined);
-  const next = steps.find(s => s.state === 'todo' || s.state === 'redo');
+  // A condition KKSS cannot express stays listed, but once the case has run it no longer hides the review.
+  const next = steps.find(s => (s.state === 'todo' && !(s.id === 'intent' && runDone)) || s.state === 'redo');
   return { steps, ...(next ? { next } : {}) };
 }
 export { STAGES };

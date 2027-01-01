@@ -90,7 +90,7 @@ export interface HandleBRepDeps {
 export async function runHandleBRep(
   deps: HandleBRepDeps,
   args: {
-    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad">;
+    format: Extract<CadFormat, "step" | "iges" | "brep" | "csg" | "scad" | "fcstd" | "xao">;
     ops: EditOp[];
     autoFit?: boolean;
   },
@@ -404,7 +404,7 @@ export async function runAutoCreateCsgColorParts(
     const parts = buildPartsFromCsgColors(args.groups);
     if (parts.length === 0) return;
     await deps.applyParts(parts);
-    deps.postStatus(csgColorPartsNote(parts.length));
+    deps.postStatus(csgColorPartsNote(parts.length, args.groups));
   } catch (err) {
     deps.postStatus(`Could not create Parts from color(): ${(err as Error).message}`);
   }

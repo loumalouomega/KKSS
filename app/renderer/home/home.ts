@@ -707,6 +707,29 @@ document.getElementById("study-turn")!.addEventListener("click", () => {
   form.open(t("Make a turned copy"), [{ name: "transform", label: t("Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."), choices: [t("Turned 90° about Z"), mirror, mm], value: t("Turned 90° about Z") }],
     values => workflowCall("study_turned_copy", { studyId: study.id, ...(values.transform === mirror ? { transform: "mirror" } : values.transform === mm ? { transform: "millimetres" } : {}) }));
 });
+document.getElementById("study-crack")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const shapes = new Map([[t("Ellipse or circle"), "ellipse"], [t("Rectangle"), "rectangle"], [t("Straight, from an edge"), "straight"]]);
+  form.open(t("Check a crack"), [
+    { name: "shape", label: t("Shape of the crack:"), choices: [...shapes.keys()], value: t("Ellipse or circle") },
+    { name: "center", label: t("Centre (x, y, z); for a straight crack, a point on its front:"), value: "0, 0, 0" },
+    { name: "normal", label: t("Direction across the crack, the way it opens (x, y, z):"), value: "0, 0, 1" },
+    { name: "direction", label: t("Direction along the crack, or the way a straight one grows (x, y, z; empty to choose for me):"), optional: true },
+    { name: "a", label: t("Half its length along that direction, in m (a circle's radius):"), value: "" },
+    { name: "b", label: t("Half its length the other way, in m (empty for the same):"), optional: true },
+    { name: "sizes", label: t("Element sizes at the front, in m; one study for each (empty for a tenth of the smaller half length):"), optional: true },
+    { name: "toughness", label: t("Fracture toughness of the material, in MPa·√m (empty for no verdict):"), optional: true },
+  ], values => {
+    const numbers = (text?: string) => { const list = (text ?? "").split(/[,;\s]+/).filter(Boolean).map(Number); return list.length ? list : undefined; };
+    const one = (text?: string) => numbers(text)?.[0];
+    const toughness = one(values.toughness);
+    workflowCall("study_cracked_copy", {
+      studyId: study.id, shape: shapes.get(values.shape ?? "") ?? "ellipse", center: numbers(values.center), normal: numbers(values.normal),
+      direction: numbers(values.direction), a: one(values.a), b: one(values.b), sizes: numbers(values.sizes),
+      ...(toughness === undefined ? {} : { toughness: toughness * 1e6 }),
+    });
+  }, t("Makes a new study for each element size, with the same supports, loads and material and a crack in the mesh. Run it and open its review: it compares the stress intensity along the crack's edge with the toughness. This study is not changed."));
+});
 document.getElementById("study-check-turned")!.addEventListener("click", () => {
   if (selectedStudy && selectedRunId) workflowCall("run_turned_check", { studyId: selectedStudy.id, runId: selectedRunId });
 });
@@ -1576,7 +1599,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { crackedCopies?: boolean } | null)?.crackedCopies === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

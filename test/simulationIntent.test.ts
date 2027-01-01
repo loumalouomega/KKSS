@@ -126,6 +126,27 @@ describe("pendingIntentParts", () => {
   });
 });
 
+describe("conditions a FreeCAD file states", () => {
+  const parts = parseIntentManifest({ parts: [
+    { name: "Fixed", role: "fixed", stated: { kind: "fixed support", values: [], analysis: "Solid" } },
+    { name: "Lift (1)", stated: { kind: "displacement", values: [], analysis: "Solid" } },
+    { name: "Edge", role: "loaded", stated: { kind: "force", values: [], analysis: "Shell" } },
+    { name: "Odd", stated: "force" },
+  ] })!;
+  const settings = (...names: string[]) => ({ assignments: names.map(smpPath => ({ smpPath, conditionId: "c", values: {} })) });
+  it("stay pending until assigned, for the analysis in use only", () => {
+    expect(parts[1]).toEqual({ name: "Lift (1)", condition: { kind: "displacement", analysis: "Solid" } });
+    expect(parts[3]).toEqual({ name: "Odd" });
+    const pending = (...names: string[]) => pendingIntentParts({ parts }, settings(...names)).map(p => p.name);
+    expect(pending()).toEqual(["Fixed", "Lift (1)", "Edge"]);
+    expect(pending("Fixed")).toEqual(["Lift (1)"]);
+    expect(pending("Fixed", "Main/Lift__1_")).toEqual([]);
+    const sheet = { parts: [{ name: "Sheet", condition: { kind: "shell thickness" } }] };
+    expect(pendingIntentParts(sheet, {})).toHaveLength(1);
+    expect(pendingIntentParts(sheet, { materials: [{ smpPath: "Sheet", lawId: "e", values: {} }] })).toEqual([]);
+  });
+});
+
 describe("suggestIntentFamily", () => {
   it("proposes only on a unanimous non-neutral vote, with basis", () => {
     expect(suggestIntentFamily([{ name: "Inlet", role: "inlet" }, { name: "Wall", role: "wall" }, { name: "Sym", role: "symmetry" }]))
@@ -134,6 +155,9 @@ describe("suggestIntentFamily", () => {
     expect(suggestIntentFamily([{ name: "Inlet", role: "inlet" }, { name: "FixedEnd", role: "fixed" }])).toBeUndefined();
     expect(suggestIntentFamily([{ name: "Sym", role: "symmetry" }])).toBeUndefined();
     expect(suggestIntentFamily([])).toBeUndefined();
+    expect(suggestIntentFamily([{ name: "Hot", condition: { kind: "temperature" } }, { name: "Air", condition: { kind: "heat exchange" } }]))
+      .toEqual({ family: "thermal", basis: [{ part: "Hot", role: "temperature" }, { part: "Air", role: "heat exchange" }] });
+    expect(suggestIntentFamily([{ name: "Hot", condition: { kind: "temperature" } }, { name: "End", role: "fixed" }])).toBeUndefined();
   });
 });
 

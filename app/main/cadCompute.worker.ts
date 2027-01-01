@@ -30,6 +30,8 @@ import * as meshRegionFit from "../../cad/src/meshRegionFit";
 import * as primitiveWrite from "../../cad/src/primitiveWrite";
 import * as svgSilhouetteHost from "../../cad/src/svgSilhouetteHost";
 import * as modelDiffHost from "../../cad/src/modelDiffHost";
+import * as partsRevisionHost from "../../cad/src/partsRevisionHost";
+import * as blendSizeHost from "../../cad/src/blendSizeHost";
 import * as stepPartsService from "../../cad/src/stepPartsService";
 import * as brepHealth from "../../cad/src/brepHealth";
 import * as passageAnalysis from "../../cad/src/passageAnalysisHost";
@@ -102,6 +104,8 @@ const modules: Array<[string, object]> = [
   ["primitiveWrite", primitiveWrite],
   ["svgSilhouetteHost", svgSilhouetteHost],
   ["modelDiffHost", modelDiffHost],
+  ["partsRevisionHost", partsRevisionHost],
+  ["blendSizeHost", blendSizeHost],
   ["stepPartsService", stepPartsService],
   ["brepHealth", brepHealth],
   ["passageAnalysisHost", passageAnalysis],
@@ -156,7 +160,16 @@ port.on("message", async (req: RpcRequest) => {
     if (typeof fn !== "function") {
       throw new Error(`Unknown cadCompute method: ${req.method}`);
     }
-    const value = await fn(...(req.args as never[]));
+    let value: unknown;
+    try {
+      value = await fn(...(req.args as never[]));
+    } catch (first) {
+      // OCCT crashed and was replaced (cad's wrapOcctFault). Every call depends
+      // on its arguments alone, so once more on the fresh kernel is safe: the
+      // same rule as cad's kernelWorker.ts.
+      if (!(first instanceof Error && /^OCCT crashed .*the kernel has been reset/s.test(first.message))) throw first;
+      value = await fn(...(req.args as never[]));
+    }
     port.postMessage({ id: req.id, ok: true, value });
   } catch (err) {
     // cad 3.26.0's kernelIpc parity: the error's class name travels with the

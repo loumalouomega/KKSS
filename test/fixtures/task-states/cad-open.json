@@ -510,6 +510,11 @@
       "enabled": true
     },
     {
+      "path": "File > Plot Energy Balance… (Post-Processing only)",
+      "label": "Plot Energy Balance… (Post-Processing only)",
+      "enabled": false
+    },
+    {
       "path": "File > Stop Kratos Run (Post-Processing only)",
       "label": "Stop Kratos Run (Post-Processing only)",
       "enabled": false

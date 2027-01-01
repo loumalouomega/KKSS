@@ -1,6 +1,7 @@
 import type { StudyPrediction } from "./prediction";
 import type { ShaftInput } from "./shaftCheck";
 import type { Refinement } from './refinement';
+import type { RecordedResults } from './stability';
 import type { StudyParameter } from './studyParameters';
 import type { QuantityBinding } from './quantityBindings';
 /** Portable workflow contracts. Absolute runtime paths never identify a study. */
@@ -35,6 +36,8 @@ export interface IntentPart {
   material?: { name: string; density?: number; projectId?: string };
   role?: string;
   axes?: string;
+  /** The condition the CAD source file states for this Part (a FreeCAD support or load), and its analysis when the file holds several. */
+  condition?: { kind: string; analysis?: string };
 }
 /** The intent block stored with a study, revision-bound like the mesh it
  *  came from: `manifest` is the handoff file the parts were read from, so a
@@ -137,6 +140,20 @@ export interface Evidence {
     residualDefinition?: string; residualUnavailableReason?: string; runtime?: Json;
   }[] };
   quantities: Quantity[];
+  /** Load factors of a buckling run, or the frequencies of a loaded part, from the run's own result files. */
+  stability?: RecordedResults['stability'];
+  /** Charges, capacitances, energy and the largest field of an electrostatic run. */
+  electrostatics?: RecordedResults['electrostatics'];
+  /** Currents, resistance, heat and the highest temperature of a run with resistive heating. */
+  jouleHeating?: RecordedResults['jouleHeating'];
+  /** Contact force, movement and impulse of a structure hit by particles. */
+  particleContact?: RecordedResults['particleContact'];
+  /** Which nodes still touch each floor of a support that only pushes, and the force there. */
+  restsOn?: RecordedResults['restsOn'];
+  /** The energies of a dynamic run at every step. */
+  energy?: RecordedResults['energy'];
+  /** Stress intensity along the front of the study's crack. */
+  crack?: import('./crackedPart').CrackResult;
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
@@ -194,6 +211,8 @@ export interface Study {
   prediction?: StudyPrediction;
   /** The stepped shaft this study models, shown in beam theory beside each run (shaftCheck.ts). */
   shaft?: ShaftInput;
+  /** The crack its mesh holds, read at every review (crackedPart.ts). Not fingerprinted: it changes no solve. */
+  crack?: import('./crackedPart').StudyCrack;
   /** The steady run a transient study was started from (transientStart.ts). */
   startsFrom?: { studyId: string; runId: string; result: Reference };
   /** Sweep rows of this study the user switched off before queuing, by name. */
@@ -212,6 +231,8 @@ export interface Task {
   id: string; studyId: string; runId: string; kind: 'geometry' | 'mesh' | 'adapt' | 'generate' | 'solve';
   dependencies: string[]; args: { [key: string]: Json }; inputRevision: string;
   requiredArtifacts: string[]; state: TaskState; receipt?: Receipt; error?: string;
+  /** The mesh this task made was attached to its study. That happens once, so a later mesh stays attached. */
+  attached?: true;
 }
 export interface Project {
   version: 1; id: string; revision: number; activeStudyId?: string; activeRunId?: string;

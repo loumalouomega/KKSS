@@ -23,11 +23,14 @@ Twenty-four built-ins ship with the app, grouped by family in the Problemtype dr
 | Fluids | [**Potential Flow**](tutorial-potential-flow) (`potentialFlow`) | CompressiblePotentialFlowApplication |
 | Fluids | [**Shallow Water**](tutorial-shallow-water) (`shallowWater`) | ShallowWaterApplication |
 | Thermal | [**Convection-Diffusion**](tutorial-thermal) (`convectionDiffusion`) | ConvectionDiffusionApplication |
+| Electric | [**Electrostatics**](tutorial-two-spheres) (`electrostatics`) — field, charge and capacitance | ConvectionDiffusionApplication |
+| Electric | [**Resistive (Joule) heating**](tutorial-heated-wire) (`jouleHeating`) — conductors warmed by their current | ConvectionDiffusionApplication |
 | Coupled physics | [**Buoyancy**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`buoyancy`) — Boussinesq natural convection | ConvectionDiffusionApplication + FluidDynamicsApplication |
 | Coupled physics | [**Conjugate Heat Transfer**](https://github.com/KratosMultiphysics/Kratos/tree/master/applications/ConvectionDiffusionApplication) (`conjugateHeatTransfer`) — fluid + solid | ConvectionDiffusionApplication (+ fluid/solid participants) |
 | Coupled physics | **Thermo-Mechanical** (`thermoMechanical`) — two-way coupling on a shared mesh | StructuralMechanicsApplication + ConvectionDiffusionApplication |
 | Coupled physics | [**Fluid-Structure Interaction**](#coupled-simulations-fsi-and-cosimulation) (`fsi`) — see also the [Mok tutorial](tutorial-fsi) | FluidDynamics, StructuralMechanics, MeshMoving, Mapping |
 | Coupled physics | [**Generic Coupling (CoSimulation)**](#coupled-simulations-fsi-and-cosimulation) (`cosim`) — see also the [weak-coupling tutorial](tutorial-cosimulation) | CoSimulation, FluidDynamics, StructuralMechanics, Mapping (+ MeshMoving with ALE) |
+| Coupled physics | [**Particles on a structure**](tutorial-ball-on-plate) (`demStructure`) — balls, rocks or grains that hit something which bends | CoSimulation, DEM, StructuralMechanics, Mapping |
 | Reduced-order models | [**ROM · Structural Mechanics**](#reduced-order-models) (`romStructural`) | StructuralMechanicsApplication + RomApplication |
 | Reduced-order models | [**ROM · Convection-diffusion**](#reduced-order-models) (`romThermal`) | ConvectionDiffusionApplication + RomApplication |
 | Reduced-order models | [**ROM · Fluid Dynamics**](#reduced-order-models) (`romFluid`) | FluidDynamicsApplication + RomApplication |
@@ -51,7 +54,7 @@ Eleven worked cases are solver-verified end to end — [structural](tutorial-str
 4. Press **Generate case files**, then **Run case**. **Open results** opens the `vtk_output/` folder in the viewer.
 5. Optionally, under **Output ▸ also export as**, pick other formats (`.xdmf`, `.pvd`, `.exo`, `.msh`, `.med`). When the run finishes KKSS converts its VTK frames to each of them automatically, into a folder beside — never inside — the solver output. The same conversion is on demand under **File ▸ Convert Results to Other Formats…** and, for the assistant, `mesh__case_export_results`; the choice is saved with the case (`output.exportFormats`).
 
-Generate **refuses the case, writes nothing, and names what to fix** when anything is wrong: missing domain parts, unassigned interfaces, bad material values, unusable time stepping, dangling collection references (see below). The same checks run in the sidebar's **Preflight** card and in MCP `case_validate`, which additionally lists the Kratos `applications` the case needs and — with `checkInstall: true` — asks the configured Python which of them it cannot import.
+Generate **refuses the case, writes nothing, and names what to fix** when anything is wrong: missing domain parts, unassigned interfaces, bad material values, unusable time stepping, dangling collection references (see below). The same checks run in the sidebar's **Preflight** card and in MCP `case_validate`, which additionally lists the Kratos `applications` the case needs and — with `checkInstall: true` — asks the configured Python which of them it cannot import. When **Additional solver settings** holds something, both also compare the case with the defaults of the installed Kratos and warn about keys it does not know, such as `max_iteraton`.
 
 ## Setup lists: responses, controls, parameters
 
@@ -143,6 +146,19 @@ The primal must be **static**, and a **linear strain energy** response needs a *
 
 A constraint names a response, a relation (`<=`, `<`, `=`, `>=`, `>`) and a reference: the response's **initial value**, or a **fixed value**. The objective's response may not also be a constraint. Steepest descent, Nesterov and Adam take no constraints; pick a projection algorithm (gradient projection, relaxed or momentum-relaxed variants) to use them. The initial step is in the units of the control — a Young modulus control needs a step comparable to the modulus.
 
+### Solve half the section of a round part
+
+For a shaft, pipe or vessel under a load that is the same all round, choose an **Axisymmetric** element formulation and mesh only half the section: the axis on Y, the radius along X. Line loads then act on the whole circumference and are entered in N/m², or as a **Total force**. The [stepped shaft](tutorial-stepped-shaft.md) is a worked example.
+
+### Lighten a part and keep some of it
+
+1. Pick **Topology (SIMP)** under **Controls** and assign the design region.
+2. List the parts that must stay, such as the rims of bolt holes, under **Keep solid**. List the room a tool needs under **Keep empty**. Both must be SubModelParts of the design region.
+3. Under **Constraints**, limit `mass` to a fixed value, such as half the part's mass.
+4. Choose **Relaxed gradient projection**, minimise `strain_energy`, and start with an initial step of 0.05 and 40 iterations.
+
+**Generate** names the share of the region that can change. It refuses a load or support in an empty region, and a mass limit that the solid parts alone exceed. In the [check](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/guide/optimization.md), a cantilever keeps the ring around its hole full and a box empty, and comes within 2% of its mass limit.
+
 | File | Contents |
 |---|---|
 | `optimization_parameters.json` | `problem_data`, the model part, the primal analysis (`kratos_analysis_execution_policy` named `primal`), `responses`, `controls`, `algorithm_settings`, output processes |
@@ -155,7 +171,7 @@ A constraint names a response, a relation (`<=`, `<`, `=`, `>=`, `>`) and a refe
 
 ## Following the shape's evolution — a worked run
 
-The figures below come from a **real run**: OptimizationApplication's own 3D-hook case from `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/3d_hook/` (a 213,622-cell tetrahedral hook), seeded exactly as described above — a shape (vertex-morphing) control on the hook's own `design_surface_1`, an implicit filter with a 25 mm radius, filter-based mesh motion with the hook's non-design parts damped, with the hook's steel mapped in the model's own units (N/mm, ton/mm³) — and run with **minimize strain energy** (unconstrained compliance minimization; a constraint's standardized criterion counts an unviolated constraint as satisfied at the initial point, which stops the run at iteration 0) for five constant-size 3 mm steps. Each point of the design surface is a design variable, so the Run executes a primal analysis plus a gradient pass per iteration — about five to six minutes per iteration, or roughly half an hour for the five-iteration run (~6 minutes overall if fewer iterations are requested; measured on this fixture at eight solver threads — thread counts don't imply better solve times).
+The figures below come from a **real run**: OptimizationApplication's own 3D-hook case from `https://github.com/KratosMultiphysics/Examples/blob/master/optimization_application/use_cases/3d_hook/` (a 213,622-cell tetrahedral hook), seeded exactly as described above — a shape (vertex-morphing) control on the hook's own `design_surface_1`, an implicit filter with a 25 mm radius, filter-based mesh motion with the hook's non-design parts damped, with the hook's steel mapped in the model's own units (N/mm, ton/mm³) — and run with **minimize strain energy** (unconstrained compliance minimization) for five constant-size 3 mm steps. Each point of the design surface is a design variable, so the Run executes a primal analysis plus a gradient pass per iteration — about five to six minutes per iteration, or roughly half an hour for the five-iteration run (~6 minutes overall if fewer iterations are requested; measured on this fixture at eight solver threads — thread counts don't imply better solve times).
 
 ![Optimization progress panel over the finished real run: the formulation, the objective history and the iteration table beside the hook mesh](/screenshots/problemtype-optimization-progress.png)
 
@@ -176,6 +192,25 @@ Worked inputs: `https://github.com/KratosMultiphysics/Examples/blob/master/optim
 For a finished topology study, **Check this shape** on the Home screen (or `app__study_from_cut`) asks for a density cut, a share of full material. It creates two static studies with the same supports, loads and material: the solid part, and only the elements above the cut. Plan and run both, then [compare them](./getting-started.md). Less material cannot be stiffer, so read the extra movement and the peak stress against the weight saved.
 
 The check is refused, and creates nothing, when the cut leaves loose pieces or removes part of a support or loaded face; loads are never moved to another surface. An optimiser that was free to remove material under the load usually ends this way. It handles cases with one material region. The cut surface follows the density on the nodes and is not smoothed, so peak stresses at sharp corners depend on the mesh.
+
+## Checking a crack in KKSS
+
+A scan found a flaw, or a rule asks you to assume one. **Check and share ▸ Check a crack** on the Home screen (or `app__study_cracked_copy`) tells you whether it grows under the loads of a study.
+
+1. Start from a static structural study with a mesh of linear tetrahedra and one linear-elastic material.
+2. Give the crack’s shape, centre, direction and size in the units of the mesh. A round flaw is an ellipse with one half length. A crack that starts at an edge is **Straight**.
+3. Give the fracture toughness of the material in MPa·√m, from its data sheet or a test. Without it you get the stress intensity and no verdict. KKSS never guesses it.
+4. Give two or three element sizes to see whether the answer settles. Each makes one new study with the same supports, loads and material and the crack in its mesh. Your study is not changed.
+5. Plan and run the new studies, then open **Review run**. The verdict **Crack** gives the highest stress intensity along the crack’s edge and reads Pass, Fail or Not assessed. The exported review also says where the highest value is.
+
+A small circular crack in a large block has a published answer, K = 2σ√(a/π). With elements a quarter, a sixth and a ninth of the radius, the highest value came out 3.6 %, 1.6 % and 0.2 % too low.
+
+- The copies use quadratic elements and the AMGCL linear solver when the study left the solver on automatic. Kratos’s automatic choice needs minutes and gigabytes at these sizes; AMGCL needs seconds.
+- An even pressure on both faces of the crack counts. Other loads on the faces, thermal strain, several stiffnesses and moving loads are refused.
+- The method holds while the material stays elastic. The review warns when the material law can yield or the result shows plastic strain.
+- The verdict is for one load and one crack. It does not cover growth over many load cycles.
+
+To judge a mesh that already holds a crack, name its SubModelPart and the toughness with `app__study_crack_set`. To see the values along the whole edge, open the result and use [Stress intensity](./mesh-mode.md).
 
 ## Exporting the optimized shape as CAD
 

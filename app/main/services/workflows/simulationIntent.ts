@@ -37,6 +37,9 @@ export function parseIntentManifest(raw: unknown): IntentPart[] | undefined {
     }
     if (typeof entry.role === 'string' && ROLE_SET.has(entry.role)) part.role = entry.role;
     if (typeof entry.axes === 'string' && entry.axes) part.axes = entry.axes;
+    if (record(entry.stated) && typeof entry.stated.kind === 'string' && entry.stated.kind) {
+      part.condition = { kind: entry.stated.kind, ...(typeof entry.stated.analysis === 'string' && entry.stated.analysis ? { analysis: entry.stated.analysis } : {}) };
+    }
     parts.push(part);
   }
   return parts;
@@ -61,6 +64,7 @@ export function diffIntent(stored: IntentPart[], current: IntentPart[]): string[
     const now = byName.get(old.name);
     if (!now) { reasons.push(`Part ${old.name} was removed or renamed`); continue; }
     if (old.role !== now.role) reasons.push(`Part ${old.name}: role changed (${old.role ?? 'none'} → ${now.role ?? 'none'})`);
+    if (old.condition && now.condition && old.condition.kind !== now.condition.kind) reasons.push(`Part ${old.name}: condition changed (${old.condition.kind} → ${now.condition.kind})`);
     const oldMat = old.material?.name, newMat = now.material?.name;
     if (oldMat !== newMat) reasons.push(`Part ${old.name}: material changed (${oldMat ?? 'none'} → ${newMat ?? 'none'})`);
     else if (old.material?.projectId !== now.material?.projectId) reasons.push(`Part ${old.name}: project material changed`);
@@ -73,36 +77,50 @@ export function diffIntent(stored: IntentPart[], current: IntentPart[]): string[
   return reasons;
 }
 
+/** The SubModelPart name cad's MDPA writer gives a Part: "Lift (1)" becomes "Lift__1_". */
+const meshName = (name: string): string => name.replace(/[^A-Za-z0-9_]/g, '_').replace(/^(?![A-Za-z_])/, 'Part_');
+/** Stated on a Part, but set with its material rather than as a boundary condition. */
+const SECTIONS = new Set(['shell thickness', 'beam section', 'flow section']);
 const lastSegment = (smpPath: string): string => smpPath.split('/').pop()?.trim() ?? smpPath;
 
 /** Intent parts whose suggestion the case settings do not reflect yet: a
  *  material suggestion is pending while no material assignment names the
- *  Part's SubModelPart, a role suggestion while no boundary assignment does. */
+ *  Part's SubModelPart, a role or a condition of the source file while no
+ *  boundary assignment does. Once the case uses one analysis of the source
+ *  file, the conditions of the others are not wanted. */
 export function pendingIntentParts(intent: SimulationIntent | undefined, caseSettings: Json): IntentPart[] {
   if (!intent) return [];
   const settings = record(caseSettings) ? caseSettings : {};
   const materials = Array.isArray(settings.materials) ? settings.materials : [];
   const assignments = Array.isArray(settings.assignments) ? settings.assignments : [];
   const lastSegmentsOf = (entries: unknown[]): Set<string> => new Set(
-    entries.flatMap(e => record(e) && typeof e.smpPath === 'string' ? [lastSegment(e.smpPath)] : []));
+    entries.flatMap(e => record(e) && typeof e.smpPath === 'string' ? [meshName(lastSegment(e.smpPath))] : []));
   const materialFor = lastSegmentsOf(materials);
   const assignedFor = lastSegmentsOf(assignments);
-  return intent.parts.filter(part =>
-    (part.material && !materialFor.has(part.name)) || (part.role && !assignedFor.has(part.name)));
+  const used = new Set(intent.parts.flatMap(p => p.condition?.analysis && assignedFor.has(meshName(p.name)) ? [p.condition.analysis] : []));
+  return intent.parts.filter(part => !(part.condition?.analysis && used.size && !used.has(part.condition.analysis)) && (
+    (part.material && !materialFor.has(meshName(part.name)))
+    || ((part.role || part.condition) && !(part.condition && SECTIONS.has(part.condition.kind) ? materialFor : assignedFor).has(meshName(part.name)))));
 }
 
 export interface FamilySuggestion {
-  family: 'structural' | 'fluid';
+  family: 'structural' | 'fluid' | 'thermal';
   basis: { part: string; role: string }[];
 }
 
 const FLOW_ROLES = new Set(['inlet', 'outlet', 'wall', 'far-field']);
 const STRUCTURAL_ROLES = new Set(['fixed', 'loaded']);
+const THERMAL_CONDITIONS = new Set(['temperature', 'heat exchange', 'heat source']);
 
 /** Propose a physics family from Part roles for the New-simulation wizard.
  *  Only a unanimous non-neutral vote proposes; mixed or neutral-only models
  *  get no suggestion (the wizard never chooses silently). */
-export function suggestIntentFamily(parts: Pick<IntentPart, 'name' | 'role'>[]): FamilySuggestion | undefined {
+export function suggestIntentFamily(parts: Pick<IntentPart, 'name' | 'role' | 'condition'>[]): FamilySuggestion | undefined {
+  const thermal = parts.filter(p => p.condition && THERMAL_CONDITIONS.has(p.condition.kind));
+  if (thermal.length) {
+    return parts.some(p => p.role && (FLOW_ROLES.has(p.role) || STRUCTURAL_ROLES.has(p.role))) ? undefined
+      : { family: 'thermal', basis: thermal.map(p => ({ part: p.name, role: p.condition!.kind })) };
+  }
   const flow = parts.filter(p => p.role && FLOW_ROLES.has(p.role));
   const structural = parts.filter(p => p.role && STRUCTURAL_ROLES.has(p.role));
   if (flow.length && !structural.length) {

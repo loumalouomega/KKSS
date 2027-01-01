@@ -159,6 +159,8 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__pack_install: "write",
   app__pack_export: "write",
   app__study_shaft_set: "write",
+  app__study_crack_set: "write",
+  app__study_cracked_copy: "write",
   app__study_uncertainty_set: "write",
   app__run_verification_bundle: "write",
   app__study_turned_copy: "write",
@@ -373,6 +375,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__render_ops_prefix: "read",
   cad__search_standard_parts: "read",
   cad__compare_models: "read",
+  cad__compare_part_revision: "read",
   cad__check_mesh_health: "read",
   cad__check_brep_health: "read",
   // cad 3.17.0: two meshio++ facts-only tools — check_mesh_quality generates
@@ -498,6 +501,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__find_variable_range: "read",
   cad__find_waterline: "read",
   cad__set_part: "write",
+  cad__carry_parts: "write",
   cad__set_plane: "write",
   cad__set_layer: "write",
   cad__assign_layer: "write",
@@ -523,6 +527,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__check_curvature: "read",
   cad__find_symmetry: "read",
   cad__inspect_step_pmi: "read",
+  cad__inspect_fem_setup: "read",
   cad__solve_sketch: "write",
   cad__naca_section: "write",
   cad__wing_from_sections: "write",
@@ -596,6 +601,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   // mesh 5.28.0: each accepts an optional output path (a mesh or a .csv), so
   // all four are write-shaped like mesh_flow_balance above.
   mesh__mesh_recover_flux: "write",
+  mesh__mesh_crack_intensity: "write",
   mesh__mesh_ale_quality: "write",
   mesh__mesh_fit_primitives: "write",
   mesh__case_run_quantity: "write",

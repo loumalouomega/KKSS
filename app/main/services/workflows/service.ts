@@ -20,7 +20,7 @@ import { ProjectStore, staleQuantities, fileRevision, fingerprint, readiness, re
 import { listMaterials, presetArchiveFiles, DEFAULT_MATERIAL_LIBRARY_PATHS } from './materialsList';
 import type { AdaptationProvenance, Evidence, Handoff, IntentPart, Json, Project, Quantity, Run, Study } from './contracts';
 import type { KratosRuntime } from '../chat/kratosRuntime';
-import { ExecutionQueue, planRevision } from './queue';
+import { ExecutionQueue, planRevision, unattachedMeshes } from './queue';
 import type { Runner } from './queue';
 import { RemoteRunner, type RemoteSolveSpec } from './remoteRunner';
 import { SchedulerRunner, type SchedulerConfig } from './schedulerRunner';
@@ -78,6 +78,7 @@ import { placeSensors } from './sensorPlacement';
 import { groupRuns, writeSensorMarks } from './sensorMarks'; import { loadHighlightTools } from './loadHighlight'; import { formulaTools } from './formulaQuantity';
 import { compareScaleTools, type CompareDeps } from './compareScale';
 import { parseVtkFile } from '../../../../mesh-host/src/parser/vtkLegacyParser';
+import { crackTools, readCrack } from './crackedPart';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
 import { compareCopy, copyMdpa, copySettings, type Copy } from './turnedCopy';
@@ -98,6 +99,7 @@ import { noteLeftOut, recordLeftOut, withoutRows } from './sweepRows';
 import { elementCount, planAdvice, preflightRows, rowEstimatesFor, withPreflight } from './planAdvice';
 import { machineKey } from './machineKey';
 import { diagnoseRun, withEvidence } from './solverDiagnosis';
+import { readRecordedResults, RECORDED_RESULTS, recordedResultRole } from './stability';
 import { carryIntentIdentities, intentHistoryEvents, parseIntentManifest } from './simulationIntent';
 import { parsePartsFile } from '../../../../cad/src/partsSidecar';
 import { assertPlanDocumentForEnqueue, buildPlanDocument, parsePlanDocument, studyRevisionOf, type ParsedSweep, type PlanDocument } from '../../headless/studyPlanCore';
@@ -958,7 +960,7 @@ export class WorkflowService {
     await fs.copyFile(meshPath, savedMesh);
     const copied = [savedMesh];
     const stem = meshStem(meshPath);
-    const names = new Set([path.basename(caseFilePath(meshPath)), 'ProjectParameters.json', 'MainKratos.py', 'kkss-convergence-v1.jsonl', 'kkss-convergence-v2.jsonl', 'kkss-resources.json', PREPARATION_FILE, `${stem}_case.mdpa`]);
+    const names = new Set([path.basename(caseFilePath(meshPath)), 'ProjectParameters.json', 'MainKratos.py', 'kkss-convergence-v1.jsonl', 'kkss-convergence-v2.jsonl', ...RECORDED_RESULTS, 'kkss-resources.json', PREPARATION_FILE, `${stem}_case.mdpa`]);
     const materials = BUILTIN_PROBLEMTYPES.find(pt => pt.decl.id === parsedCase.state!.problemtypeId)?.decl.materialsFileName;
     if (materials) names.add(materials);
     try { for (const name of await fs.readdir(path.dirname(meshPath))) if (/materials.*\.json$/i.test(name)) names.add(name); } catch { /* Snapshot omissions stay explicit. */ }
@@ -970,7 +972,7 @@ export class WorkflowService {
       } catch { /* Missing input files remain visible as omitted review evidence. */ }
     }
     const runState = resolved.status === 'finished' ? 'succeeded' : resolved.status === 'failed' ? 'failed' : 'cancelled';
-    const artifacts = await Promise.all(copied.map(async file => ({ role: path.resolve(file) === path.resolve(savedMesh) ? 'mesh' : /^kkss-convergence-v[12]\.jsonl$/.test(path.basename(file)) ? 'convergence' : 'input', ownerId: id, reference: reference(store.root, file, await fileRevision(file)) })));
+    const artifacts = await Promise.all(copied.map(async file => ({ role: path.resolve(file) === path.resolve(savedMesh) ? 'mesh' : /^kkss-convergence-v[12]\.jsonl$/.test(path.basename(file)) ? 'convergence' : recordedResultRole(path.basename(file)) ?? 'input', ownerId: id, reference: reference(store.root, file, await fileRevision(file)) })));
     const outputs = discoverOutputs(path.dirname(meshPath));
     const run: Run = { id, studyId: study.id, sourceRevision: study.source.revision, meshRevision: study.mesh.revision,
       settings: JSON.parse(JSON.stringify(parsedCase.state)) as Json, directory, state: runState, artifacts,
@@ -1175,7 +1177,8 @@ export class WorkflowService {
       } catch (error) { preparation.reportUnavailableReason = String(error); }
     }
     const review = makeReview(project.revision, study, run, meshText, undefined, currentQuantities, staleQuantities, {
-      monitor,
+      monitor, ...await readRecordedResults(store.root, run),
+      crack: await readCrack(store.root, study, run, (name, args) => this.invokeMcp(name, args)),
       meshCounts, meshStatisticsUnavailableReason,
       meshQuality, meshQualityUnavailableReason, preparation,
     }); review.rights = await collectRights(store.root, [study]);
@@ -3176,15 +3179,14 @@ export class WorkflowService {
   private async persistTerminalQueueRuns(store: ProjectStore = this.store()): Promise<void> {
     const project = await store.read();
     if (!project) return;
-    const meshes = project.queue.tasks.filter(t => t.kind === 'mesh' && t.state === 'succeeded' && t.receipt);
-    const adapted = project.queue.tasks.filter(t => t.kind === 'adapt' && t.state === 'succeeded' && t.receipt);
+    const meshes = unattachedMeshes(project, 'mesh'), adapted = unattachedMeshes(project, 'adapt');
     const generations = project.queue.tasks.filter(t => t.kind === 'generate' && t.state === 'succeeded' && (() => {
       const study = project.studies.find(s => s.id === t.studyId);
       return !!study && typeof t.args.caseSettingsRevision === 'string' && fingerprint(study.caseSettings) === t.args.caseSettingsRevision &&
         (fingerprint(study.caseSettings) !== fingerprint(t.args.caseState) || study.caseMeshRevision !== study.mesh?.revision);
     })());
     const terminal = project.queue.tasks.filter(t => t.kind === 'solve' && ['succeeded', 'failed', 'cancelled', 'blocked'].includes(t.state) && !project.studies.find(s => s.id === t.studyId)?.runs.some(r => r.id === t.runId));
-    const attachments: { studyId: string; source: Study['source']; mesh: Study['mesh']; handoff: Handoff; intent?: Study['intent']; sourceRevision: string; meshingRevision: string }[] = [];
+    const attachments: { taskId: string; studyId: string; source: Study['source']; mesh: Study['mesh']; handoff: Handoff; intent?: Study['intent']; sourceRevision: string; meshingRevision: string }[] = [];
     for (const task of meshes) {
       try {
         const manifestPath = resolveReference(store.root, { kind: 'project', path: relativeOutput(task.args.handoff, 'Handoff'), revision: '' });
@@ -3201,8 +3203,6 @@ export class WorkflowService {
         const receiptMesh = task.receipt!.artifacts.some(a => a.role === 'mesh' && resolveReference(store.root, a.reference) === meshFile && a.reference.revision === meshRevision);
         if (!receiptMesh) continue;
         const currentStudy = project.studies.find(s => s.id === task.studyId);
-        if (currentStudy?.mesh?.revision === meshRevision && currentStudy.meshSourceRevision === task.args.sourceRevision &&
-            currentStudy.meshOptionsRevision === fingerprint(task.args.options) && currentStudy.handoff?.exportId === raw.exportId) continue;
         const source = reference(store.root, sourceFile, raw.source.revision);
         const mesh = reference(store.root, meshFile, meshRevision);
         const artifacts = raw.artifacts.flatMap((entry: unknown) => {
@@ -3212,7 +3212,7 @@ export class WorkflowService {
         });
         const intent = await intentFromManifest(store.root, manifestPath, raw);
         const carried = carryIntentIdentities(currentStudy?.intent, intent);
-        attachments.push({ studyId: task.studyId, source, mesh,
+        attachments.push({ taskId: task.id, studyId: task.studyId, source, mesh,
           ...(carried.intent ? { intent: carried.intent } : {}),
           sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : sourceRevision,
           meshingRevision: fingerprint(task.args.options), handoff: { version: 1, exportId: String(raw.exportId ?? task.id), source,
@@ -3221,7 +3221,7 @@ export class WorkflowService {
             artifacts, groups: raw.groups as Handoff['groups'], boundaryCoverage: raw.boundaryCoverage as Handoff['boundaryCoverage'], findings: raw.findings as Handoff['findings'] } });
       } catch { /* Preserve the mesh export, but attach only verified evidence. */ }
     }
-    const adaptedAttachments: { studyId: string; mesh: NonNullable<Study['mesh']>; sourceRevision: string; meshingRevision: string }[] = [];
+    const adaptedAttachments: { taskId: string; studyId: string; mesh: NonNullable<Study['mesh']>; sourceRevision: string; meshingRevision: string }[] = [];
     for (const task of adapted) {
       try {
         const artifact = task.receipt!.artifacts.find(a => a.role === 'mesh' && a.ownerId === task.runId);
@@ -3229,8 +3229,7 @@ export class WorkflowService {
         const meshFile = resolveReference(store.root, artifact.reference);
         if (await fileRevision(meshFile) !== artifact.reference.revision) continue;
         const study = project.studies.find(s => s.id === task.studyId); if (!study) continue;
-        if (study.mesh?.revision === artifact.reference.revision && study.meshSourceRevision === task.args.sourceRevision) continue;
-        adaptedAttachments.push({ studyId: task.studyId, mesh: structuredClone(artifact.reference),
+        adaptedAttachments.push({ taskId: task.id, studyId: task.studyId, mesh: structuredClone(artifact.reference),
           sourceRevision: typeof task.args.sourceRevision === 'string' ? task.args.sourceRevision : study.source.revision,
           meshingRevision: fingerprint(study.meshing) });
       } catch { /* Attach only verified adapted meshes. */ }
@@ -3242,14 +3241,16 @@ export class WorkflowService {
       if (count) sizes.set(task.id, count);
     }
     await store.update(p => {
+      // Two checks of the queue can overlap: only the first may attach a mesh or record a run.
+      const first = (taskId: string) => { const task = p.queue.tasks.find(t => t.id === taskId); return !!task && !task.attached && (task.attached = true); };
       for (const attached of attachments) {
-        const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
+        const study = p.studies.find(s => s.id === attached.studyId); if (!study || !first(attached.taskId)) continue;
         study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
         study.meshOptionsRevision = attached.meshingRevision; study.handoff = attached.handoff;
         if (attached.intent) study.intent = attached.intent; else delete study.intent;
       }
       for (const attached of adaptedAttachments) {
-        const study = p.studies.find(s => s.id === attached.studyId); if (!study) continue;
+        const study = p.studies.find(s => s.id === attached.studyId); if (!study || !first(attached.taskId)) continue;
         study.mesh = attached.mesh; study.meshSourceRevision = attached.sourceRevision;
         study.meshOptionsRevision = attached.meshingRevision; delete study.caseMeshRevision;
         // An adapted mesh has no CAD manifest: the predecessor's intent no
@@ -3264,7 +3265,7 @@ export class WorkflowService {
         }
       }
       for (const task of terminal) {
-        const study = p.studies.find(s => s.id === task.studyId); if (!study) continue;
+        const study = p.studies.find(s => s.id === task.studyId); if (!study || study.runs.some(r => r.id === task.runId)) continue;
         const meshTask = p.queue.tasks.find(t => t.runId === task.runId && t.kind === 'mesh');
         const receipt = task.receipt ?? { version: 1 as const, requestId: task.id, ownerId: task.studyId, state: task.state, artifacts: [], message: task.error ?? 'A dependency did not complete.' };
         const meshArtifact = receipt.artifacts.find(a => a.role === 'mesh') ?? meshTask?.receipt?.artifacts.find(a => a.role === 'mesh');
@@ -4530,7 +4531,7 @@ export class WorkflowService {
       }, ['studyId', 'runId', 'field', 'kind', 'component', 'reduction', 'unit'], args => this.evaluateRunQuantity(args)),
       tool('run_compare_reference', 'Compare a succeeded run\'s result with a result another program wrote for the same problem (CalculiX .frd, VTK and other mesh formats), on a different mesh if need be. Give the field name in each file and the unit of both (nothing is converted). Refused when the units differ, a field is missing or the geometries do not overlap. The comparison is recorded on the run and shown in its review; a difference never says which result is right.', { studyId: str, runId: str, referencePath: str, field: str, referenceField: str, unit: str, referenceUnit: str }, ['studyId', 'runId', 'referencePath', 'field', 'referenceField', 'unit', 'referenceUnit'], args => this.compareReference(args)),
       tool('study_shrink_failure', 'Reduce a failing case to a small one that still fails the same way, for a bug report: cuts whole Parts and then halves of Parts out of the mesh, removes loads, supports and result output and halves the end time, one at a time, keeping a removal only if the same solver (or case generator) message remains. Runs the solver many times on copies under .kkss/shrink (about maxRuns × one solve); the study is not changed. A failure that does not repeat is reported as unstable.', { studyId: str, maxRuns: { type: 'integer', minimum: 3, maximum: 200 }, secondsPerRun: { type: 'integer', minimum: 10, maximum: 3600 } }, ['studyId'], async args => shrinkFailure(await this.copyRunHost(args), args)),
-      ...compareScaleTools(() => this.store(), this.deps, async (s, r) => (await this.buildRunReview(s, r)).review.evidence.convergence.samples), ...assimilationTools(args => this.copyRunHost(args), file => this.deps.open(file)), ...loadHighlightTools(() => this.store(), file => this.deps.open(file)), ...formulaTools(() => this.store()),
+      ...crackTools({ store: () => this.store(), call: (name, args) => this.invokeMcp(name, args), change: fn => this.change(fn) }), ...compareScaleTools(() => this.store(), this.deps, async (s, r) => (await this.buildRunReview(s, r)).review.evidence.convergence.samples), ...assimilationTools(args => this.copyRunHost(args), file => this.deps.open(file)), ...loadHighlightTools(() => this.store(), file => this.deps.open(file)), ...formulaTools(() => this.store()),
       tool('study_calibrate', 'Find the values of up to six case settings that make the solve match measurements, by solving copies under .kkss/calibrate (the study is not changed). Give each parameter as {path (dotted path to a number in the case settings, for example materials.0.values.YOUNG_MODULUS), min, max, start?} and each measurement as {x, y, z, field (nodal result name), component? (x|y|z|magnitude for vectors), value, holdout?}. Hold back at least one measurement to check the result, and fit at least as many as there are parameters. Values the measurements cannot tell apart are reported as not identifiable. Each guess is one solver run and parameters each cost one more run to measure their effect, so ask how long one solve takes and agree the run limit first.', { studyId: str, parameters: { type: 'array', minItems: 1, maxItems: 6, items: { type: 'object', additionalProperties: false, required: ['path', 'min', 'max'], properties: { path: str, min: { type: 'number' }, max: { type: 'number' }, start: { type: 'number' } } } }, measurements: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['x', 'y', 'z', 'field', 'value'], properties: { x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, field: str, component: { enum: ['x', 'y', 'z', 'magnitude'] }, value: { type: 'number' }, holdout: { type: 'boolean' } } } }, maxRuns: { type: 'integer', minimum: 3, maximum: 100 }, secondsPerRun: { type: 'integer', minimum: 10, maximum: 3600 } }, ['studyId', 'parameters', 'measurements'], async args => calibrateValues(await this.copyRunHost(args), args)),
       tool('run_quantity_reevaluate', 'Replay the saved quantity definitions of an earlier run (fromRunId, default: the study\'s previous run) on the target run\'s current attached result. Each definition is evaluated through the same revision-checked path as app__run_quantity_evaluate; one failure never stops the others and no value is copied or interpolated between runs.', { studyId: str, runId: str, fromRunId: str }, ['studyId', 'runId'], async args => {
         const store = this.store(), project = await store.read();

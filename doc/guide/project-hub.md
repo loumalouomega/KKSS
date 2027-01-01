@@ -16,6 +16,20 @@ Use **Hub** to start a simulation or exchange a versioned copy, **Team** to disc
 
 For a single component, press **/** to search, select a **Packages** card and inspect its views. **Add to project** writes a file to the current folder. The STL examples use millimetres by convention. For an MDPA choose 1–24 divisions per axis. The mesh contains Left and Right node groups and needs a case before solving. Existing files are protected against overwrite.
 
+## Start from a FreeCAD analysis
+
+A `.FCStd` file often holds more than a shape: an analysis with its supports, loads and materials. KKSS can turn that into a case. It reads what the author entered; it does not run FreeCAD and does not rebuild the modelling history.
+
+1. Choose **New simulation**, then your own geometry, and pick the `.FCStd` file. The wizard proposes structural or thermal physics when the analysis points to one of them, and says which supports or loads it went by.
+2. In Pre-Processing each support, load and contact is a Part on the faces FreeCAD put it on. Point at a Part's name to see the stated values.
+3. Mesh the model and export the MDPA in metres with its handoff file, then open it in Post-Processing.
+4. Choose the problemtype. Its **Preflight** card, under **Run**, offers each condition with its values and each material with the properties written in the file. If the file holds several analyses, choose one first. Then use **Apply all**, or **Review** to apply them one at a time.
+5. Read the rows marked **Not carried over**. They name what KKSS cannot translate, such as a contact or a rigid body, and why. The study's checklist names those Parts until each has a condition. It does not stop you from running the case without them.
+
+Results agree with FreeCAD's own solver. The solid beam of `FEMExample.FCStd`, which ships with FreeCAD, moves 87.95 to 88.35 mm on three meshes, and the file stores 87.94 mm.
+
+The assistant reads the same set-up with `cad__inspect_fem_setup` and gets the same suggestions from `mesh__case_validate`.
+
 ## Connect two people
 
 First decide who can read and write the room. One person creates a dedicated folder on an access-controlled network share or in a synced service such as OneDrive or Dropbox. Invite the other person through that service. Both people must have a writable directory visible in their operating system's file picker. Make the files available offline if the service uses placeholders.

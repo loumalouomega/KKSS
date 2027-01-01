@@ -216,7 +216,13 @@ the CAD pick (different preset, or density off by >1% — intent g/cm³ ×1000 v
 the preset snapshot's resolved kg/m³). The wizard's own-geometry pick reads
 the Parts sidecar roles and proposes a family (unanimous flow/structural
 votes only, basis stated, never silent; held under a single-use token across
-the confirm round-trip). Chat parity: pending count + Part sample in the
+the confirm round-trip). **A condition stated by a FreeCAD file** rides as
+`parts[].stated` and lands on `IntentPart.condition`: pending until the Part
+has an assignment (a section kind: a material), only for the analysis the case
+already uses, and named in the intent step's `why`; once a run succeeded it no
+longer hides the review as the next step. Part names are compared as cad's
+MDPA writer spells them. The wizard reads an unopened `.FCStd` itself
+(`readIntentParts`). Chat parity: pending count + Part sample in the
 context suffix (never the system prompt), one prompt sentence. **The project
 material library** is mesh's own discovery (`<explicitRoot>/.kratos/materials`
 via the shim's workspaceFolders) shared three ways: `app__materials_list`
@@ -719,6 +725,20 @@ resubmitted automatically.
   home screen and the Open dialog already do; its one parent-side-useful export
   is `ROUTED_EXTENSIONS` (every routed key including the compound `post.msh`),
   if a file watcher ever wants it. `app/main/cadHost.ts`'s header records both.
+- **WebAssembly memory faults must stay JavaScript errors.** Electron's main
+  process has no V8 trap handler, so an out-of-bounds access in any kernel (OCCT,
+  Gmsh, meshio++) raised SIGSEGV and ended the app. `containWasmFaults()`
+  (`services/crashDumps.ts`) switches V8 to explicit bounds checks before the
+  first kernel is compiled; `tools/e2e/wasm-fault.mjs` fails without it.
+  `cadCompute.worker.ts` then repeats a call once after cad reports "the kernel
+  has been reset".
+- **`.FCStd` reaches the kernel as `"brep"`.** `resolveEffectiveSource` hands the
+  document's own zip bytes on with format `"brep"` and cad's `readShape` detects
+  the zip, so nothing past `readOcctSource` sees `"fcstd"`. The route format
+  stays `"fcstd"`, which is what keeps it out of `BREP_FORMATS` (no save in
+  place, no same-format export). `.xao` works the same way, except that it can
+  be exported again; `runExportModel` sends every `isBRepExportTarget` to the
+  kernel with the Parts, and refuses the open file as destination.
 - **`.scad` shells out; `.csg` does not.** cad 1.12.0 added OpenSCAD as an
   import route: `.csg` (the evaluated form) is parsed and built kernel-side like
   any other B-rep source, but `.scad` is first converted to `.csg` by a
@@ -2050,16 +2070,18 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`44ecea2c`), Mesh 6.12.0 (`3d4f39f9`) and
-Problemtypes (`214d68d8`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
-the host dependencies. The MCP policy still covers 572 tools (152 CAD,
-84 Mesh, 4 MCP, 207 app, 113 Kratos and 12 PDF). Send
+KKSS development pins CAD 4.10.0 (`6f419e1c`), Mesh 6.12.0 (`0c19fb43`) and
+Problemtypes (`21f29398`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
+the host dependencies. The MCP policy covers 578 tools (155 CAD,
+85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
 Mesh rotates cameras, so linked poses must transform both position and up.
 Exercise both bundled servers with `node tools/tutorials/cadHandoff.mjs`.
 The opt-in Electron checks are in `tools/e2e/{project-materials,mesh-submodule-features,viewer-workflow,plot-budget}.mjs`.
 
 Mesh 6.12.0 (`3ad27e82`) bundles FlowGraph 1.1.0. Its provider forwards companion exports, preflight and notices through the existing KKSS mesh host.
+
+**Cracked parts.** `crackedPart.ts` owns `app__study_cracked_copy` (copies of a study with `insertCrack` in the mesh, one per element size; the solver goes from automatic to AMGCL) and `app__study_crack_set`. `Study.crack` (part, toughness) is not fingerprinted. `readCrack` calls `mesh__mesh_crack_intensity` once per result at review time, taking stiffness and face pressure from the case; `crackInputs` refuses what the method does not cover before anything is meshed. The verdict joins `review.verdicts` and stays `not-assessed` without a user-given toughness. A mesh op that cannot act answers with `noop` and a message, not an error: check it. Live check: `test/tier4CrackedPart.test.ts`.
 
 **CAD 4.10.0 (`a54019e3`) and mesh 6.11.0 (`4bf2d4b1`) on kkss.dev.** CAD surface diagnosis and repair run on the compute worker. The new repair output must be a new STL. Policy now covers 150 CAD + 82 mesh + 4 MCP + 207 app + 113 Kratos + 12 PDF = 568 tools. Both locks resolve meshio++ 23.0.0. Keep existing CSS repairs and artifact staging. The command finder uses the submodules' own ribbon catalogues. Verify navigation without dispatch in both viewers with `--command-finder-only`.
 
@@ -3168,6 +3190,16 @@ check GPL/AGPL compatibility first (same rule as cad's CLAUDE.md).
 **Common color scale** (`app__run_compare_scale`, `workflows/compareScale.ts`) writes a converted, single-field copy of each run's result at one step under `.kkss/compare/`, with a view sidecar pinning the same `rangeOverride`, and opens both in a split view (`openSidePair`). Steps are result-file labels, matched explicitly when they differ; units are declared by the caller, never guessed; a missing node value refuses.
 
 **Correction with measurements** (`app__study_assimilate`, `workflows/assimilate.ts` pure, `assimilateRun.ts`) is a stochastic ensemble Kalman filter over copies of a transient heat case: each window starts from a `fieldSource` initial temperature, the result is written under `.kkss/estimates/` and is always labelled an estimate. The same uncorrected members are run for comparison.
+
+**Buckling and loaded frequencies** (`workflows/stability.ts`): Problemtypes writes `kkss-buckling-v1.json` and `kkss-frequencies-v1.json` and owns their parsers. The run receipt carries them as `stability` artifacts, and the review shows them only while their revision matches. A buckling run without a factor is a finding with the recorded reason, never a number. `test/tier4Stability.test.ts` solves both published benchmarks through the queue.
+
+**Electrostatic results** (`workflows/electrostatics.ts`): Problemtypes writes `kkss-electrostatics-v1.json`, which the receipt carries as an `electrostatics` artifact and `readRecordedResults` in `stability.ts` reads. Values go through its `siValue`; 2D results are per metre. The solver field is TEMPERATURE inside Kratos only: never show that name for this problemtype. `test/tier4Electrostatics.test.ts` solves the published spheres.
+
+**Resistive heating results** (`workflows/jouleHeating.ts`): the same path with `kkss-joule-v1.json` and the `jouleHeating` role. A refused case ends as a failed run that still records its reason, so the finding also covers failed runs. `test/tier4JouleHeating.test.ts` solves the published wire. A new results file needs its name and role in `ROLES` (`stability.ts`), rows and findings in its own module, and one line each in `review.ts`.
+
+**Particle contact results** (`workflows/particleContact.ts`): the same path with `kkss-particle-contact-v1.json` and the `particleContact` role, written by a coupling operation of the `demStructure` problemtype. A run whose particle goes through the structure fails and records the reason. `test/tier4BallOnPlate.test.ts` solves the published impact and needs DEMApplication.
+
+**What the queue hands to a study** (`persistTerminalQueueRuns`): a finished mesh or adapt task attaches its mesh once (`Task.attached`), and a run is recorded once. Passes overlap, so both are checked inside the project update, not only when the tasks are read. Re-attaching on every pass undid newer and hand-attached meshes.
 
 **Load steps after a failure** (`workflows/loadRamp.ts`, pure): a diverged static non-linear structural run proposes `value*t` loads over `[0, 1 - 0.5/n]` (half a step short, or rounding adds a step past the full load), line search and ≥ 60 iterations. `loadShare` gives the converged share; review, diagnosis and the color-scale comparison say or refuse it. Run evidence is **not** stored on the run until something saves it: anything that needs monitor samples must take them from `buildRunReview`. A succeeded run whose monitor diverged diagnoses as `diverged`.
 

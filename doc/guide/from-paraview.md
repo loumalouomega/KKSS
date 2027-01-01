@@ -6,12 +6,12 @@ ParaView's pipeline — reader, filter, filter, render — maps onto KKSS differ
 
 | There | Here | Reference |
 | --- | --- | --- |
-| Clip / Slice filters | Clip plane in the viewer; slice as a mesh operation | `mesh__mesh_derive` |
+| Clip / Slice filters | Clip plane or a round or box cut in the viewer; slice as a mesh operation | `mesh__mesh_derive` |
 | Contour filter | Field colouring with range/threshold in the Field panel | [mesh-mode § import-meshes-and-work-with-field-units](/guide/mesh-mode#import-meshes-and-work-with-field-units) |
 | Threshold filter | Selection by field window (formula sets) | `mesh__mesh_select` |
 | Calculator filter | Derived fields (Variables panel / mesh_derive) | `mesh__mesh_derive` |
 | Glyph filter | Vector/sphere/beam rendering in the Field panel | [mesh-mode § reading-the-window-at-a-glance](/guide/mesh-mode#reading-the-window-at-a-glance) |
-| Stream Tracer | Streamlines panel (seeded traces, worker-traced) | [mesh-mode § reading-the-window-at-a-glance](/guide/mesh-mode#reading-the-window-at-a-glance) |
+| Stream Tracer | Streamlines panel (seeded traces, worker-traced; also lines along the principal stress) | [mesh-mode § reading-the-window-at-a-glance](/guide/mesh-mode#reading-the-window-at-a-glance) |
 | Programmable Filter (Python) | Not offered — mesh operations and the meshio companion probe instead | [Known limitations](/guide/known-limitations) |
 | Animation timeline | Timeline scrubber with frame cache | `kratos.preview.frameCacheMb` |
 | Spreadsheet / data table view | Data-table export and the plot builder's tables | `mesh__mesh_export_table` |

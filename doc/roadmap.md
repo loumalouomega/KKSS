@@ -119,18 +119,16 @@ These ideas are open for discussion. Each states the user outcome, a small first
 
 **Start here.** This gives the most for the least work, and can start now:
 
-- [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone, and only the buckling and prestressed cases wait for Mesh.
+- [Benchmarks with published answers](#benchmarks-with-published-answers): each one stands alone.
 
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
-| **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | Buckling: Problemtypes “Linear buckling analysis”; prestressed beam: Problemtypes “Frequencies of a part under load” |
+| **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | — |
 | **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD splitting the pipe tee into blocks |
-|  | [Cracked-component study](#cracked-component-study) | M | Mesh crack items, both probes |
 |  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
-|  | [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study) | M | CAD FreeCAD items |
-|  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | M | CAD “Open and export XAO” |
+|  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | S–M | — |
 |  
 ### Ideas for trusting a result {#trust-proposals}
 
@@ -146,32 +144,24 @@ The proposals below are KKSS’s own. They come from [reading the three code bas
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The thirteen proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
-
-### Bring a FreeCAD project into a study
-
-Open a `.FCStd` file in the New simulation wizard and start from the work already in it: geometry, supports, loads and material. A FreeCAD analysis stores each support as a plain face reference and its material as named values with units, so KKSS can propose a case from it. Nothing is applied until the engineer confirms it. Effort: **M**, after CAD’s “Open FreeCAD documents” and “FreeCAD FEM set-ups as Parts, roles and materials”.
-
-- **First test.** Open FreeCAD’s `FEMExample.FCStd`, a box with one fixed face and a force. Confirm the proposed support, load and steel card one at a time, solve, and compare the peak displacement with the result stored in the same file.
-- **Failure case.** List every constraint KKSS cannot translate, by name, and keep the case incomplete until each is replaced or dismissed. A file holding several analyses asks which one to use. FreeCAD’s feature history is never re-run, and the wizard says so.
-- **Assistant parity.** A read-only proposal tool returns the same list the wizard shows; applying it uses the existing confirmed wizard and problemtype tools.
+The proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
 
 ### Benchmarks with published answers
 
 Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
 
-- **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md), the [spinning disc](./guide/tutorial-rotating-disc.md), the [large-bend cantilever](./guide/tutorial-large-bend.md) and the [clamped square plate](./guide/tutorial-clamped-plate.md) are published. The spinning disc is also solved with **Cyclic symmetry**, and a [pressurised thick pipe](./guide/tutorial-pressurised-pipe.md) is published.
+- **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md), the [spinning disc](./guide/tutorial-rotating-disc.md), the [large-bend cantilever](./guide/tutorial-large-bend.md) and the [clamped square plate](./guide/tutorial-clamped-plate.md) are published. The spinning disc is also solved with **Cyclic symmetry**, and a [pressurised thick pipe](./guide/tutorial-pressurised-pipe.md) is published. The [buckling column](./guide/tutorial-buckling-column.md) is within 0.1% of Euler’s load.
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
-- **Assistant parity.** No new tool: the cases use existing study and verification tools. The column waits for Mesh’s “Linear buckling analysis”.
+- **Assistant parity.** No new tool: the cases use existing study and verification tools.
 - **Vectorized CFD.** The [lid-driven cavity check](./guide/mesh-mode.md#running-vectorized-cfd-cases) compares both velocity components and pressure at 121 nodes with the matching Kratos float32 reference. Both gallery projects pass generation and the reference fields round-trip through the Kratos VTK writer. Still pending are fresh OpenMP and CUDA runs on a build including Kratos #14412. Record the three maximum errors per backend and retain any failed comparison.
-- **More candidates.** An axisymmetric shaft (0.965 MPa) and a twisted elliptical bar (2.547 MPa, which matches the textbook torsion formula), each quoted as analytical in FreeCAD’s examples. The [twisted elliptical bar](./guide/tutorial-elliptical-bar.md) is published.
+- **More from FreeCAD.** The [twisted elliptical bar](./guide/tutorial-elliptical-bar.md) (2.547 MPa) and the [stepped shaft](./guide/tutorial-stepped-shaft.md) (0.958 MPa against 0.965 MPa) are published. The shaft exposed line loads that left out the circumference; they are corrected.
 - **Plane sections in bending.** [Keep flat](./guide/mesh-mode.md#keep-a-face-flat) is verified on an inclined bar under a concentrated end couple. The workflow compares tilt with ML/EI, checks planarity at two refinements and removes the constraints to confirm that the same loads warp the free end.
 
 - **Rotated supports.** [Roller supports](./guide/mesh-mode.md#roller-supports) have two analytical checks in `tools/tutorials/rollerSupport.mjs`. The 30° block checks free sliding and normal reactions. The pressurised annulus checks tangential restraint and radial displacement against Lamé’s plane-stress solution at two refinements.
 
-- **From ElmerStudio’s documentation.**
-  - A pinned steel beam, 1 m long and 20 mm deep: first frequency 45.8 Hz, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression. It waits for Mesh’s “Frequencies of a part under load”.
-- **From SimWB’s benchmarks.** The MBB beam for topology optimisation. Take its value from the original paper, because SimWB records that such values change with the filter and the mesh.
+- **From ElmerStudio’s documentation.** The [vibrating bar under load](./guide/tutorial-loaded-bar.md) is published: 45.8 Hz without load, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression, each reproduced within 1%.
+- **From FreeCAD’s examples.** The [two charged spheres](./guide/tutorial-two-spheres.md) are published: 6.68 pF, reproduced within 1% on the fine mesh. So is the [heated wire](./guide/tutorial-heated-wire.md): 351.09 K after 50 s.
+- **From SimWB’s benchmarks.** The [MBB beam](./guide/tutorial-mbb-beam.md) for topology optimisation is published: a compliance of 192.4 against the paper’s 189.14, and exactly the paper’s value at the starting point.
 - **What each case shows.** Its source, where the value is read, and the expected difference with the reason. SimWB prints the published value beside the computed one and says when the two differ.
 
 ### Building frame from IFC to a solved case
@@ -209,19 +199,13 @@ A message with a picture or document now asks the assistant to write down what i
 
 ### Bring a SALOME study into KKSS
 
-Open a mesh and geometry exported from SALOME as one study, with its groups ready for supports, loads and materials. KratosSalomePlugin turned SALOME groups into Kratos input files, but the revision read dates from 2021. MED meshes already open here; XAO geometry does not yet. Effort: **M**, after CAD’s “Open and export XAO”.
+Open a mesh and geometry exported from SALOME as one study, with its groups ready for supports, loads and materials. Either file already works alone: see [Coming from Salome](./guide/from-salome.md#bring-a-study). Effort: **S–M**.
 
-- **First test.** Export a cantilever from SALOME as MED and XAO. The wizard lists the groups from both, matches them by name, and solves the case with the same peak displacement as the shipped cantilever.
-- **Failure case.** A group present in only one of the files, or with a different area in each, is listed for review. SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
-- **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups. Extend [Coming from Salome](./guide/from-salome.md) in the same change.
-
-### Cracked-component study
-
-Guide the user from a defect size to a yes-or-no answer: insert the crack, solve, read the stress intensity along its front and compare it with the material’s toughness. SALOME offers this for plates, pipes and bends through `blocFissure`. Effort: **M**, after Mesh’s “Insert a crack into an existing mesh” and “Stress intensity along a crack front”.
-
-- **First test.** A small circular crack in a large block under tension, compared with K = 2σ√(a/π) on three meshes.
-- **Failure case.** With no toughness value the study reports the stress intensity and gives no verdict. Results with visible plasticity are marked outside the method’s range.
-- **Assistant parity.** The existing `app__run_fracture_benchmark` keeps checking supplied values. The new steps go through the study and queue tools with the usual approval.
+- **Available now.** XAO groups become Parts and MED groups become SubModelParts that a case can use directly. A cantilever written by Gmsh in both formats gives the same deflection to 0.01%. Files from SALOME itself have not been tried: none is public, and SALOME is not installed here.
+- **Remaining.** Give the wizard both files at once: match the groups by name, and list a group present in only one of them, or with a different area in each, for review.
+- **MED 6.** Gmsh 5 writes MED 6.0.1, and the meshio++ reader stops at 4.1 with a clear message. Newer SALOME versions may do the same.
+- **Failure case.** SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
+- **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups.
 
 ### Pipe-tee study with hexahedra
 
@@ -283,14 +267,10 @@ A few items must land in order, and getting the order wrong causes rework:
 - **XDMF/HDF5 read-back → remote XDMF field review.** Remote XDMF/HDF5 results are only reviewable once meshio++ reads Kratos’s temporal XDMF; VTK and GiD discovery already have live acceptance.
 - **More interface languages → layout and accessibility audits.** New locales and any later layout change re-audit every page across the canonical design layer shared by all three repositories.
 - **Cross-mode split → linked camera across modes.** The within-mode split has shipped (drag reorder, pair persistence, halved body bounds); linking a camera across modes additionally needs the screen model to show CAD and Mesh at once.
-- **CAD “Open FreeCAD documents” → CAD “FreeCAD FEM set-ups as Parts, roles and materials” → [Bring a FreeCAD project into a study](#bring-a-freecad-project-into-a-study).** The viewer must read the file and its face references reliably before KKSS can propose a case from them.
 - **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** The frame tools now support I and U sections. IFC member mapping remains open.
 - **CAD “Frames and trusses with three or more members at a joint” + Problemtypes “Hinged member ends” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** CAD can plan multi-member butt joints and export a connected beam skeleton. Pinned connections still need releases.
-- **Problemtypes “Linear buckling analysis” → Euler buckling benchmark.** `app__run_buckling_path` only reviews buckling data it is given; nothing here can compute a load factor until Problemtypes offers the solver type.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
-- **Mesh “Insert a crack into an existing mesh” → Mesh “Stress intensity along a crack front” → [Cracked-component study](#cracked-component-study).** Each starts with a probe, so the study cannot be scheduled until both pass.
 - **CAD “Hex-readiness check” → CAD splitting the pipe tee into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
-- **Problemtypes “Frequencies of a part under load” → prestressed-beam benchmark.** The other new benchmarks need nothing new.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Problemtypes “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
@@ -365,7 +345,7 @@ Source review of [FreeCAD](https://github.com/FreeCAD/FreeCAD) at `85822bc` and 
 | Here, under [Ideas from the FreeCAD review](#freecad-proposals) | FreeCAD projects as studies, independent-solver comparison, published benchmarks, shareable packs, stepped-shaft check, licence summary, IFC building frames |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | FreeCAD documents and FEM set-ups, ISO 286 fits, balloons and parts lists, broken views, weld and surface-finish symbols, missing-constraint check, steel sections, variable import, path patterns, FreeCAD parts library, author and licence per Part, history-derived references, IFC, blend curves |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Load direction from geometry, switching conditions off, FreeCAD material cards, reinforcement demand, stress triaxiality |
-| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Linear buckling, bearing/gear/belt loads, rotated supports, electrostatics, beam sections, hinged ends, flat faces and resistive heating |
+| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Bearing/gear/belt loads, rotated supports, beam sections, hinged ends and flat faces |
 
 A second pass on the same day read the parts the first one skimmed: every menu command, the core application, part modelling, drawing extensions, result display and building tools. Each idea was checked against the code of the three applications first; named views, workspace profiles, crash recovery and stepping through overlapping picks already ship.
 
@@ -373,7 +353,7 @@ A second pass on the same day read the parts the first one skimmed: every menu c
 | --- | --- |
 | Here, under [Ideas from the FreeCAD review](#freecad-proposals) | Settings backup, step-checked tutorials, study map |
 | CAD-Preview roadmap | Two-sided and tapered extrusion, multi-edge sweeps, model edges in sketches, patterns at points, joints with three or more members, dimension chains, stepped sections, section hatching, exploded sheet views, PDF sheets |
-| Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts, resistive heating |
+| Mesh roadmap | Beam sections from dimensions, shear and moment diagrams, hinged ends, remote loads, keeping a face flat, curved result cuts |
 
 The second pass also set aside cutting plans for sheet and bar stock, solar heat loads, and material cost in the parts list, as outside the current scope.
 
@@ -387,10 +367,10 @@ Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, cracked components, pipe-tee study, mesh changes across engine updates |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, pipe-tee study, mesh changes across engine updates |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
-| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Crack insertion, stress intensity, interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
-| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling |
+| [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
+| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling, both delivered; the [ball on a plate](./guide/tutorial-ball-on-plate.md) is published |
 
 A second pass on the same day read the parts the first one skimmed: the full operation lists of GEOM, SHAPER and SMESH, HexaBlock (`a3e8d28`), HOMARD boundaries, the single PARAVIS add-ons (`4a6490e`), ADAO’s checking and filtering methods, the OpenTURNS module (`7dd5132`), and salome-agent’s undo and repetition handling. Each idea was checked against the code of the three applications first, and again nothing was run.
 
@@ -431,7 +411,7 @@ This was source and documentation reading, plus keyword searches of the three ap
 | Here, under [Ideas from the second review](#solver-apps-proposals) | What has been verified, checking an optimised shape, load steps after a failure, transient from steady, four more cases for the published benchmarks |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Load areas on a face, structured quads on stepped and ring faces, mirror-symmetric meshes, refinement within an element limit, wall layers that fit, whether parts come apart, keep and keep-empty regions, quads that follow the shape, matching edge divisions |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Comparing optimised shapes, flow mesh scorecard |
-| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Frequencies under load, load steps, keep or empty regions, supports that only push and energy balance |
+| [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Load steps, keep or empty regions, supports that only push and energy balance |
 
 | Library read about | What it suggests |
 | --- | --- |

@@ -342,11 +342,12 @@ export function runPreflight(input: PreflightInput): PreflightReport {
     incomplete.push({ check: "floating-body", reason: "Needs the MDPA mesh geometry." });
   }
 
-  // A face heat flux the solver does not read. The generated case writes it on
-  // the boundary faces; Kratos's thermal condition reads it from the nodes.
-  for (const a of assignments.filter(a => /faceHeatFlux$/.test(a.conditionId) && a.values.value !== 0)) {
+  // Kratos reads a face heat flux from the nodes. The generated case switches off
+  // the neighbouring faces, except in a coupled case, where the coupling needs them.
+  const coupledHeat = record(input.caseSettings) && input.caseSettings.problemtypeId === "conjugateHeatTransfer";
+  for (const a of assignments.filter(a => coupledHeat && /faceHeatFlux$/.test(a.conditionId) && a.values.value !== 0)) {
     checked.push("face-flux");
-    findings.push({ check: "face-flux", severity: "blocking", region: a.smpPath, message: `The face heat flux on "${a.smpPath}" has no effect: the solve would run without this heat. Until the case generator is fixed, put the same power into a thin Part as a volume source (W/m³).`, fix: { kind: "studyStage", stage: "case" } });
+    findings.push({ check: "face-flux", severity: "advisory", region: a.smpPath, message: `Faces that share an edge with "${a.smpPath}" also receive part of its heat flux, so more heat enters than the case asks for. A volume source (W/m³) in a thin Part avoids this.`, fix: { kind: "studyStage", stage: "case" } });
   }
 
   // Shell elements and materials the generated case cannot be solved with (each

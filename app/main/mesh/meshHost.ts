@@ -90,8 +90,11 @@ import { configureMeshioReadRunner } from "../../../mesh-host/src/parser/meshio"
 import { runMeshioReadInWorker } from "../../../mesh-host/src/meshioReadWorkerClient";
 import { configureDerivedRunner } from "../../../mesh-host/src/parser/derivedRunner";
 import { runDerivedInWorker } from "../../../mesh-host/src/derivedWorkerClient";
+import { energyPlot } from "../../../mesh-host/src/problemtype/energyBalance";
+import { readAnalysisResults } from "../../../mesh-host/src/problemtype/analysisResults";
+import { openPlotBuilder } from "../../../mesh-host/src/plotController";
 import { packSeries } from "../../../mesh-host/src/sequenceExport";
-import { Uri } from "../vscodeShim";
+import { Uri, window } from "../vscodeShim";
 import type { ReviewField } from "../services/workflows/sampleOpen";
 import type { RecoveryService } from "../services/recovery";
 import { stateStore } from "../services/stateStore";
@@ -812,6 +815,19 @@ export class MeshHost {
   postToActive(message: unknown): void {
     this.mdpaProvider.postToActive(message);
     this.vtkProvider.postToActive(message);
+  }
+
+  /** File ▸ Plot Energy Balance…: the energies a dynamic run recorded in this mesh's case folder. */
+  plotEnergy(context: vscodeTypes.ExtensionContext): void {
+    if (!this.currentFile) return;
+    const energy = readAnalysisResults(path.dirname(this.currentFile))?.energy;
+    if (!energy) {
+      void window.showInformationMessage(t("No energies were recorded beside this mesh. Turn on “Record the energy balance” in a dynamic structural case and run it."));
+      return;
+    }
+    const plot = energyPlot(energy, t("Energy balance"));
+    openPlotBuilder(context, undefined, plot.recipe, t("Energy balance"));
+    for (const note of plot.notes) void window.showInformationMessage(note);
   }
 
   /**

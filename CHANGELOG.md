@@ -7,6 +7,76 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- **Meshes from MED, Gmsh, Abaqus and UNV files can be solved directly.** Such a case stopped when Kratos read its mesh. Faces now become conditions, groups get their nodes, and spaces in group names become underscores. Your file stays unchanged. Check older results from a mesh whose support sits on a group that listed only faces, such as an Abaqus surface: that support held nothing.
+- Exchange geometry with SALOME. A `.xao` file opens with its groups as Parts, and **File ▸ Export Model…** writes any B-rep model as `.xao` with its Parts as groups. **New simulation** reads the groups of a file you have not opened yet. See [Coming from Salome](doc/guide/from-salome.md).
+- `.brep` files written by current CAD programs opened as an empty model. They now open.
+- **File ▸ Export Model…** to STEP now keeps the names and colours of your Parts, as saving in place already did. Exporting to VRML works again.
+- Plot shear, axial force and bending moment along beam members. Open a run's `beam-results.jsonl` in **Plots**, or ask the assistant for the member forces.
+- Load or hold only part of a face. **Edits ▸ Modify ▸ Load area** draws a circle, rectangle or polygon on a flat face and makes it a face of its own. The solid keeps its shape, and a Part on the area follows when you change the size or place.
+- When a fillet or chamfer is too large, KKSS looks for a size that works and offers it in the Edits history, for example **Use 9.96**. It also names the edges that fail. Nothing changes until you press the button.
+- Keep your named Parts when a supplier sends a new version of a file. Open the new file and choose **Carry Parts from the previous revision…** in the Parts panel. Anything that moved, or has several candidates, is listed for you to decide.
+- Import variables from a FreeCAD document, from its spreadsheets and variable sets, with **Import…** in the Variables section.
+- **Pressure loads in linear analyses were wrong where the pressed face rotates.** Kratos let the pressure turn with the face, which a linear analysis must not do. A bracket bent 9.9 mm instead of 11.5 mm. Generate and run again any linear structural case with a pressure on a face that tilts. Non-linear and buckling analyses are unchanged.
+- Start a study from a FreeCAD analysis. The supports, loads and materials in a `.FCStd` file become suggestions with their values, which you apply one at a time or all at once. What cannot be carried over is named, and a file with several analyses asks which one to use. See [Start from a FreeCAD analysis](./doc/guide/project-hub.md#start-from-a-freecad-analysis).
+- Loads along an edge now work on solids and on meshes with curved (three-node) edges. Before, those edges counted as triangles of zero size.
+- Open FreeCAD documents (`.FCStd`) in Pre-Processing. The parts their author left visible arrive in place, with their names and colours, and become Parts. The modelling history is not imported, and anything left out is listed.
+- KKSS no longer closes when a geometry or mesh kernel hits a memory fault. The operation is tried once more on a fresh kernel, and if it fails again you get a message and keep your work.
+- A model with a face the CAD kernel cannot process now opens. The face is left out of the view and named.
+- Volumes, areas and centres of mass are now right for solids with an extruded or revolved spline profile. FreeCAD’s engine block example read 91 % too high.
+- Find out whether a crack is safe with **Check and share ▸ Check a crack** on the Home screen: give a crack’s place, size and the material’s toughness. It copies the study with the crack in its mesh, and the run review says whether the crack grows. Without a toughness it gives the stress intensity and no verdict. See [Checking a crack](./doc/guide/problemtypes.md#checking-a-crack-in-kkss).
+- Put a flat crack into a tetrahedral mesh with **Edit ▸ Insert crack**, and read the stress intensity along its edge with **Results ▸ Analysis ▸ Stress intensity…**.
+- Warn before a large 3D structural run whose linear solver is left on automatic. Kratos then uses a direct solver: one case with 146,000 unknowns took 5 GB and had not finished a load step after three minutes, where AMGCL took two seconds.
+- Keep round faces round when refining a mesh or making it quadratic: choose **follow round faces**, or give the CAD file, under **new nodes** in the Refine form. New nodes no longer sit on the straight chords of the old mesh.
+- Join shells whose nodes do not match along their common edge with **Edit ▸ Sew open borders**. It lists and draws the borders it would join before you apply.
+- Cut results around a hole, or with any cylinder, sphere or box, in **Results ▸ Field ▸ Round or box cut…**. Click a hole or shaft to take its axis and radius, and read the cut laid out flat as angle against length.
+- Draw lines along the principal stress in **Streamlines**: tension in red, compression in light blue. They show how a load runs around a hole or into a support.
+- Add **Particles on a structure (DEM)**: balls, rocks or grains that hit a shell or solid which bends. The run review shows the contact force, the movement and the impulse. A particle that gets through the structure fails the run instead of leaving a result that looks valid. A [ball on a plate](./doc/guide/tutorial-ball-on-plate.md) is published as a benchmark.
+- Give particles an **Initial velocity**, also over rigid walls.
+- Accept thin shells and flat beams in FSI, CoSimulation and thermo-mechanical cases. **Generate** refused the shells and gave the beams a wrong section law.
+- Run 3D cases whose mesh contains edges. Line loads now act on them, for example along the rim of a shell. Such cases used to fail when Kratos read the mesh, heat and flow cases included.
+- Find the buckling load and the loaded frequencies of flat beam frames. They were refused, because Kratos's own 2D beam overestimates the load up to 16 times.
+- Warn about misspelt solver settings before a run. When **Additional solver settings** holds something, **Preflight** compares the case with the defaults of the installed Kratos and suggests the likely key. It covers contact, coupled and CoSimulation solvers and most processes.
+- Keep the body in view when a mesh has conditions on part of its surface. One loaded face, line or node hid the whole solid.
+- Open flat models face-on. A frame in the XZ plane opened as a single line.
+- Show the fitted axis and the force of bearing, gear and belt loads with **Show conditions on model**, before the case is generated.
+- Add **Hinged ends**: members of a beam frame can turn freely at one or both ends, about one bending axis or both. **Generate** refuses a frame that the hinges leave loose and names a node that can move.
+- Apply line loads on axisymmetric bodies to the whole circumference. They left out the factor 2πr, so results of such cases were wrong. Generate and run them again. A [stepped shaft](./doc/guide/tutorial-stepped-shaft.md) is published as a benchmark.
+- Optimise the undeformed part. Masses, energies and their derivatives were taken on the deformed shape: a small error in steel, but soft materials could make a run diverge. The [MBB beam](./doc/guide/tutorial-mbb-beam.md) is published as a benchmark.
+- Fit the view when a result opens. Most models opened far off-centre until **Reset**.
+- Show whole numbers in the colour-range and threshold fields. Long ones were cut off before their exponent.
+- Solve electrostatic cases with the new Electrostatics problemtype. The Problemtype panel, run reviews and their exports show the capacitance, charge, energy and largest field. [Two charged spheres](./doc/guide/tutorial-two-spheres.md) are published as a benchmark.
+- Compute how hot conductors get from their current with the new Resistive (Joule) heating problemtype. The resistance can depend on temperature. Run reviews show the resistance, currents, heat and highest temperature. A [heated wire](./doc/guide/tutorial-heated-wire.md) is published as a benchmark.
+
+- Correct thermal cases on quadrilateral, hexahedral, wedge and pyramid meshes. Kratos could finish a steady one with meaningless temperatures, so the case mesh is now cut into triangles or tetrahedra.
+
+- Keep the conductivity of each material where two materials touch in a thermal case. The mesh layer beside the interface used the value of only one of them. Run affected cases again.
+- Conduct heat correctly in thermo-mechanical, buoyancy and conjugate heat transfer cases. Hexahedral meshes and touching materials gave errors of up to 2 K in a simple bar between 300 and 400 K. Run affected cases again.
+- Add **Shorten failed load steps**: a static step that does not converge is solved again in shorter cuts. A run that still fails reports the share of the load it reached.
+- Correct dynamic runs of beams and shells. A swinging beam gained energy at every swing because Kratos leaves the rotations out of its time steps. Timoshenko beams for small displacements have no mass in Kratos and are refused in dynamic, eigenvalue and harmonic cases. Run affected cases again.
+- Add **Rests on**, a support that pushes but does not pull, with an optional gap. Run reviews show which nodes still touch and the force on each floor.
+- Record the energy balance of a dynamic run. Run reviews warn when the total energy drifts because the time step is too large, and **File → Plot Energy Balance…** draws the curves.
+- Offer materials for thick shells on quadrilaterals again. None of the listed ones could run.
+- Keep regions of a topology design solid or empty, such as the rims of bolt holes and the room a tool needs.
+- Correct optimisation with limits. A run stopped at the first iteration when its limits already held, and Kratos rejected any other stopping criterion. Run affected cases again.
+- Repair the kinematic plasticity, damage, plastic damage and J2 materials, which could not run with Kratos 10.4.3.
+- Stop offering element and material pairs that crash Kratos or give a wrong force. A saved case with such a pair is refused with the reason: choose another element or law.
+
+- Allow a face heat flux in thermal cases. The pre-solve check still blocked it after the case generator had been fixed.
+
+- Keep the newest mesh attached to a study that was meshed more than once. The queue kept switching back to an older one, and also replaced a mesh attached by hand.
+
+- Record a finished run once. Two overlapping checks of the queue could list it twice.
+
+- Compute still-air cooling from the size of the whole surface. It used the size of each mesh face, so a finer mesh cooled too fast. Run affected cases again.
+
+- Stop marking a solve as uncertain when a status check lands just as the solver ends.
+
+- Draw and check 4-node shells and membranes as quadrilaterals. They were read as flat tetrahedra and reported as bad elements.
+
+- Find the load at which a part buckles, and its frequencies while loaded. The Problemtype panel, run reviews and their exports show the results, warn about a load factor under 1 and say why a run has none.
+
+- Publish a [buckling column](./doc/guide/tutorial-buckling-column.md) and a [vibrating bar under load](./doc/guide/tutorial-loaded-bar.md), checked against Euler's formula and published frequencies.
+
 - Export field comparisons as offline HTML with embedded JSON. Check aggregate norms from unrounded directional sums and distinguish unsampled overlap from zero difference.
 
 - Trace the largest sampled field difference to both input triangles, their nodal values, interpolation weights and model revisions.
