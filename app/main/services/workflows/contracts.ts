@@ -154,6 +154,8 @@ export interface Evidence {
   energy?: RecordedResults['energy'];
   /** Stress intensity along the front of the study's crack. */
   crack?: import('./crackedPart').CrackResult;
+  /** A region around a stress peak against the run of the whole part it was cut from. */
+  zoom?: import('./hotSpotZoom').ZoomResult;
 }
 export type TaskState = 'waiting' | 'held' | 'dispatching' | 'running' | 'uncertain' | 'succeeded' | 'failed' | 'cancelled' | 'blocked';
 export interface Resources { requestedThreads: number; effectiveThreads?: number; /** Measured peak resident set of the solver's whole process tree on a local run; remote, Docker and scheduler runs record it as unavailable instead. */ peakRssBytes?: number }
@@ -213,6 +215,8 @@ export interface Study {
   shaft?: ShaftInput;
   /** The crack its mesh holds, read at every review (crackedPart.ts). Not fingerprinted: it changes no solve. */
   crack?: import('./crackedPart').StudyCrack;
+  /** The region of another study's part this one looks at, compared at every review (hotSpotZoom.ts). Not fingerprinted: it changes no solve. */
+  zoom?: import('./hotSpotZoom').StudyZoom;
   /** The steady run a transient study was started from (transientStart.ts). */
   startsFrom?: { studyId: string; runId: string; result: Reference };
   /** Sweep rows of this study the user switched off before queuing, by name. */

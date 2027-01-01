@@ -79,6 +79,7 @@ import { groupRuns, writeSensorMarks } from './sensorMarks'; import { loadHighli
 import { compareScaleTools, type CompareDeps } from './compareScale';
 import { parseVtkFile } from '../../../../mesh-host/src/parser/vtkLegacyParser';
 import { crackTools, readCrack } from './crackedPart';
+import { readZoom, zoomTools } from './hotSpotZoom'; import { sourcePath, withFullSourcePaths } from './fieldSources';
 import { checkShaft, type ShaftInput } from './shaftCheck';
 import { buildBundle } from './verificationBundle';
 import { compareCopy, copyMdpa, copySettings, type Copy } from './turnedCopy';
@@ -1179,6 +1180,7 @@ export class WorkflowService {
     const review = makeReview(project.revision, study, run, meshText, undefined, currentQuantities, staleQuantities, {
       monitor, ...await readRecordedResults(store.root, run),
       crack: await readCrack(store.root, study, run, (name, args) => this.invokeMcp(name, args)),
+      zoom: await readZoom(store.root, study, run, (name, args) => this.invokeMcp(name, args)),
       meshCounts, meshStatisticsUnavailableReason,
       meshQuality, meshQualityUnavailableReason, preparation,
     }); review.rights = await collectRights(store.root, [study]);
@@ -1944,9 +1946,7 @@ export class WorkflowService {
       for (const field of startFields(run.settings)) if (!new RegExp(`(^|\\s)${field} `, 'm').test(header)) throw new Error(`The result has no ${field} field. Add it to the output of this study and solve again.`);
       const settled = !startFields(run.settings).includes('VELOCITY') ? ''
         : settledNote(previous && flowChange(await fs.readFile(resolveReference(store.root, previous.reference), 'latin1'), header));
-      // Every run's case folder is .kkss/runs/<id>/input, so this path keeps the project movable.
-      const relative = path.relative(path.join(store.root, '.kkss', 'runs', 'next', 'input'), file).split(path.sep).join('/');
-      const settings = transientFromSteady(run.settings, relative, timeStep, endTime);
+      const settings = transientFromSteady(run.settings, sourcePath(store.root, file), timeStep, endTime);
       const copy = duplicateStudy(source, `${source.name} then transient`, true, settings as Record<string, any>);
       if (startsInMesh(run.settings)) await attachStartingMesh(store.root, copy, file);
       copy.startsFrom = { studyId, runId, result: structuredClone(result.reference) };
@@ -2825,7 +2825,7 @@ export class WorkflowService {
       } else errors.push(`Regions could not be compared for this ${task.args.meshProducedBy === 'adapt' ? 'adapted' : 'geometry'} row (${listing.reason ?? 'unknown reason'}); the solve was not started.`);
       errors.push(...await brokenRowMesh(validationMesh));
     }
-    const validation = await this.queuedTool(task, 'mesh__case_validate', { meshPath: validationMesh, problemtype, state }).catch(error => {
+    const validation = await this.queuedTool(task, 'mesh__case_validate', { meshPath: validationMesh, problemtype, state: withFullSourcePaths(store.root, state as Json) }).catch(error => {
       errors.push(error instanceof Error ? error.message : String(error)); return undefined;
     });
     if (validation && validation.ok !== true) {
@@ -4531,7 +4531,7 @@ export class WorkflowService {
       }, ['studyId', 'runId', 'field', 'kind', 'component', 'reduction', 'unit'], args => this.evaluateRunQuantity(args)),
       tool('run_compare_reference', 'Compare a succeeded run\'s result with a result another program wrote for the same problem (CalculiX .frd, VTK and other mesh formats), on a different mesh if need be. Give the field name in each file and the unit of both (nothing is converted). Refused when the units differ, a field is missing or the geometries do not overlap. The comparison is recorded on the run and shown in its review; a difference never says which result is right.', { studyId: str, runId: str, referencePath: str, field: str, referenceField: str, unit: str, referenceUnit: str }, ['studyId', 'runId', 'referencePath', 'field', 'referenceField', 'unit', 'referenceUnit'], args => this.compareReference(args)),
       tool('study_shrink_failure', 'Reduce a failing case to a small one that still fails the same way, for a bug report: cuts whole Parts and then halves of Parts out of the mesh, removes loads, supports and result output and halves the end time, one at a time, keeping a removal only if the same solver (or case generator) message remains. Runs the solver many times on copies under .kkss/shrink (about maxRuns × one solve); the study is not changed. A failure that does not repeat is reported as unstable.', { studyId: str, maxRuns: { type: 'integer', minimum: 3, maximum: 200 }, secondsPerRun: { type: 'integer', minimum: 10, maximum: 3600 } }, ['studyId'], async args => shrinkFailure(await this.copyRunHost(args), args)),
-      ...crackTools({ store: () => this.store(), call: (name, args) => this.invokeMcp(name, args), change: fn => this.change(fn) }), ...compareScaleTools(() => this.store(), this.deps, async (s, r) => (await this.buildRunReview(s, r)).review.evidence.convergence.samples), ...assimilationTools(args => this.copyRunHost(args), file => this.deps.open(file)), ...loadHighlightTools(() => this.store(), file => this.deps.open(file)), ...formulaTools(() => this.store()),
+      ...[crackTools, zoomTools].flatMap(make => make({ store: () => this.store(), call: (name, args) => this.invokeMcp(name, args), change: fn => this.change(fn) })), ...compareScaleTools(() => this.store(), this.deps, async (s, r) => (await this.buildRunReview(s, r)).review.evidence.convergence.samples), ...assimilationTools(args => this.copyRunHost(args), file => this.deps.open(file)), ...loadHighlightTools(() => this.store(), file => this.deps.open(file)), ...formulaTools(() => this.store()),
       tool('study_calibrate', 'Find the values of up to six case settings that make the solve match measurements, by solving copies under .kkss/calibrate (the study is not changed). Give each parameter as {path (dotted path to a number in the case settings, for example materials.0.values.YOUNG_MODULUS), min, max, start?} and each measurement as {x, y, z, field (nodal result name), component? (x|y|z|magnitude for vectors), value, holdout?}. Hold back at least one measurement to check the result, and fit at least as many as there are parameters. Values the measurements cannot tell apart are reported as not identifiable. Each guess is one solver run and parameters each cost one more run to measure their effect, so ask how long one solve takes and agree the run limit first.', { studyId: str, parameters: { type: 'array', minItems: 1, maxItems: 6, items: { type: 'object', additionalProperties: false, required: ['path', 'min', 'max'], properties: { path: str, min: { type: 'number' }, max: { type: 'number' }, start: { type: 'number' } } } }, measurements: { type: 'array', minItems: 2, items: { type: 'object', additionalProperties: false, required: ['x', 'y', 'z', 'field', 'value'], properties: { x: { type: 'number' }, y: { type: 'number' }, z: { type: 'number' }, field: str, component: { enum: ['x', 'y', 'z', 'magnitude'] }, value: { type: 'number' }, holdout: { type: 'boolean' } } } }, maxRuns: { type: 'integer', minimum: 3, maximum: 100 }, secondsPerRun: { type: 'integer', minimum: 10, maximum: 3600 } }, ['studyId', 'parameters', 'measurements'], async args => calibrateValues(await this.copyRunHost(args), args)),
       tool('run_quantity_reevaluate', 'Replay the saved quantity definitions of an earlier run (fromRunId, default: the study\'s previous run) on the target run\'s current attached result. Each definition is evaluated through the same revision-checked path as app__run_quantity_evaluate; one failure never stops the others and no value is copied or interpolated between runs.', { studyId: str, runId: str, fromRunId: str }, ['studyId', 'runId'], async args => {
         const store = this.store(), project = await store.read();
