@@ -7,6 +7,8 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Keep your named Parts when a supplier sends a new version of a file. Open the new file and choose **Carry Parts from the previous revision…** in the Parts panel. Anything that moved, or has several candidates, is listed for you to decide.
+- Import variables from a FreeCAD document, from its spreadsheets and variable sets, with **Import…** in the Variables section.
 - **Pressure loads in linear analyses were wrong where the pressed face rotates.** Kratos let the pressure turn with the face, which a linear analysis must not do. A bracket bent 9.9 mm instead of 11.5 mm. Generate and run again any linear structural case with a pressure on a face that tilts. Non-linear and buckling analyses are unchanged.
 - Start a study from a FreeCAD analysis. The supports, loads and materials in a `.FCStd` file become suggestions with their values, which you apply one at a time or all at once. What cannot be carried over is named, and a file with several analyses asks which one to use. See [Start from a FreeCAD analysis](./doc/guide/project-hub.md#start-from-a-freecad-analysis).
 - Loads along an edge now work on solids and on meshes with curved (three-node) edges. Before, those edges counted as triangles of zero size.

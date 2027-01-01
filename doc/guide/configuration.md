@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 209 | 146 | 63 | 0 |
-| `cad` | 153 | 69 | 84 | 80 |
+| `cad` | 155 | 70 | 85 | 81 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 85 | 33 | 52 | 40 |
@@ -712,7 +712,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (153)</summary>
+<details><summary><code>cad</code> (155)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -725,6 +725,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__assign_layer` | write | paths: `path` |
 | `cad__auto_align_scan` | write | paths: `path`, `outputPath` |
 | `cad__batch_export` | write | — |
+| `cad__carry_parts` | write | paths: `path`, `previousPath` |
 | `cad__check_brep_health` | read | — |
 | `cad__check_curvature` | read | — |
 | `cad__check_draft` | read | — |
@@ -743,6 +744,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__clip_mesh` | write | paths: `path`, `outputPath` |
 | `cad__compare_mesh_refinement` | write | paths: `path`, `outputDir` |
 | `cad__compare_models` | read | — |
+| `cad__compare_part_revision` | read | — |
 | `cad__constrain_primitives` | write | paths: `path`, `outputPath` |
 | `cad__convert_scad` | write | paths: `path`, `outputPath`, `libraryPaths` |
 | `cad__create_wake_region` | write | paths: `path` |
@@ -791,7 +793,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__iga_sample` | read | — |
 | `cad__import_dxf` | write | paths: `path`, `dxfPath` |
 | `cad__import_svg` | write | paths: `path`, `svgPath` |
-| `cad__import_variables` | write | paths: `path` |
+| `cad__import_variables` | write | paths: `path`, `fromPath` |
 | `cad__inspect` | read | — |
 | `cad__inspect_fem_setup` | read | — |
 | `cad__inspect_meshio_fields` | read | — |

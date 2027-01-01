@@ -375,6 +375,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__render_ops_prefix: "read",
   cad__search_standard_parts: "read",
   cad__compare_models: "read",
+  cad__compare_part_revision: "read",
   cad__check_mesh_health: "read",
   cad__check_brep_health: "read",
   // cad 3.17.0: two meshio++ facts-only tools — check_mesh_quality generates
@@ -500,6 +501,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__find_variable_range: "read",
   cad__find_waterline: "read",
   cad__set_part: "write",
+  cad__carry_parts: "write",
   cad__set_plane: "write",
   cad__set_layer: "write",
   cad__assign_layer: "write",

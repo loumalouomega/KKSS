@@ -152,6 +152,7 @@ import type { NamedPose } from "../../cad/src/poseTransforms";
 import type { Joint } from "../../cad/src/joints";
 import { SVG_VIEWS } from "../../cad/src/svgSilhouette";
 import type { CompareSource } from "../../cad/src/modelDiffHost";
+import { carryParts } from "./services/cadCarryParts";
 import type { Axis } from "../../cad/src/printability";
 import { resolveExternalBuffers, type GltfExternalBuffers } from "../../cad/src/gltfParser";
 import {
@@ -2067,6 +2068,7 @@ export class CadHost {
       return;
     }
 
+    if (msg.type === "carryPartsRequest") return void carryParts(this.runtimePath, msg.requestId, { modelPath: doc.path, readSource: (file, format, warnings) => this.readOcctSource(file, format, warnings), currentOps: () => replayTail(this.effectiveEdits(), this.currentBakedThrough), post: (message) => this.post(message) });
     if (msg.type === "holeTableRequest") {
       try {
         await runHoleTable({

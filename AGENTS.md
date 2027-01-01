@@ -2068,9 +2068,9 @@ resubmitted automatically.
 
 ## Verified submodule integration (Tier 0)
 
-KKSS development pins CAD 4.10.0 (`48bd364e`), Mesh 6.12.0 (`3d840861`) and
+KKSS development pins CAD 4.10.0 (`88ea1e50`), Mesh 6.12.0 (`3d840861`) and
 Problemtypes (`d2d36b82`). Vectorized CFD uses the generated Python driver and requires a matching Kratos solver installation. Keep MPI off for both backends. Stage Problemtypes over Mesh before installing
-the host dependencies. The MCP policy covers 576 tools (153 CAD,
+the host dependencies. The MCP policy covers 578 tools (155 CAD,
 85 Mesh, 4 MCP, 209 app, 113 Kratos and 12 PDF). Send
 `setUpAxis` before the first mesh frame. CAD rotates display geometry and
 Mesh rotates cameras, so linked poses must transform both position and up.

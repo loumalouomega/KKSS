@@ -28,6 +28,7 @@ import type * as meshRegionFit from "../../cad/src/meshRegionFit";
 import type * as primitiveWrite from "../../cad/src/primitiveWrite";
 import type * as svgSilhouetteHost from "../../cad/src/svgSilhouetteHost";
 import type * as modelDiffHost from "../../cad/src/modelDiffHost";
+import type * as partsRevisionHost from "../../cad/src/partsRevisionHost";
 import type * as stepPartsService from "../../cad/src/stepPartsService";
 import type * as brepHealth from "../../cad/src/brepHealth";
 import type * as xcafColours from "../../cad/src/xcafColours";
@@ -346,6 +347,7 @@ export const cadCompute = {
   exportSvgSilhouette: rpc<typeof svgSilhouetteHost.exportSvgSilhouette>("exportSvgSilhouette"),
   exportDrawingSheet: rpc<typeof svgSilhouetteHost.exportDrawingSheet>("exportDrawingSheet"),
   compareModels: rpc<typeof modelDiffHost.compareModels>("compareModels"),
+  comparePartsRevision: rpc<typeof partsRevisionHost.comparePartsRevision>("comparePartsRevision"),
   searchStandardParts: rpc<typeof stepPartsService.searchStandardParts>("searchStandardParts"),
   downloadStandardPart: rpc<typeof stepPartsService.downloadStandardPart>("downloadStandardPart"),
   // cad 3.10.0's B-rep diagnostics and CAD-to-mesh deviation panel.

@@ -30,6 +30,7 @@ import * as meshRegionFit from "../../cad/src/meshRegionFit";
 import * as primitiveWrite from "../../cad/src/primitiveWrite";
 import * as svgSilhouetteHost from "../../cad/src/svgSilhouetteHost";
 import * as modelDiffHost from "../../cad/src/modelDiffHost";
+import * as partsRevisionHost from "../../cad/src/partsRevisionHost";
 import * as stepPartsService from "../../cad/src/stepPartsService";
 import * as brepHealth from "../../cad/src/brepHealth";
 import * as passageAnalysis from "../../cad/src/passageAnalysisHost";
@@ -102,6 +103,7 @@ const modules: Array<[string, object]> = [
   ["primitiveWrite", primitiveWrite],
   ["svgSilhouetteHost", svgSilhouetteHost],
   ["modelDiffHost", modelDiffHost],
+  ["partsRevisionHost", partsRevisionHost],
   ["stepPartsService", stepPartsService],
   ["brepHealth", brepHealth],
   ["passageAnalysisHost", passageAnalysis],
