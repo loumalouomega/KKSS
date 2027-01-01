@@ -64,8 +64,10 @@
  *                               (mesh 3.15.0's Kratos activity-bar panel)
  *   mesh-host/src/emptyPreview.ts  — general window.createWebviewPanel
  * Tree APIs and commands.registerCommand remain out of the bundle and shim;
- * createWebviewPanel supports script-free kratos.exportReport and the narrow,
- * trusted generated kratos.plotBuilder page. It is not a general panel host.
+ * createWebviewPanel supports script-free kratos.exportReport and two narrow,
+ * trusted pages: the generated kratos.plotBuilder and cad's own
+ * cadPreviewDrawingSheet form (cad/src/drawingSheetForm.ts, the one cad module
+ * that reaches this shim). It is not a general panel host.
  * KKSS covers the same ground natively: runs via File ▸ Stop Kratos Run, recent
  * meshes via File ▸ Open Recent, and the empty-preview shell via its own tab
  * model (a mode screen always has at least one tab, so KKSS structurally cannot
@@ -86,7 +88,7 @@ import { createFileSystemWatcher } from "./services/watcher";
 import { stateStore } from "./services/stateStore";
 import { entryForVscode, normalize, registry, toStored } from "./services/settings/registry";
 import { createStaticReportPanel } from "./services/staticReport";
-import { createPlotPanel } from "./services/plotPanel";
+import { createPlotPanel, createSheetFormPanel } from "./services/plotPanel";
 import { currentLocale } from "../shared/i18n";
 import { logOutput } from "./services/outputBus";
 
@@ -371,12 +373,18 @@ interface CancellationTokenLike {
   onCancellationRequested(cb: () => void): { dispose(): void };
 }
 
+/** Only cad's drawing sheet form asks for it. cad's own strings are English here. */
+export const l10n = {
+  t: (message: string, ...args: unknown[]): string => message.replace(/\{(\d+)\}/g, (whole, i) => (Number(i) in args ? String(args[Number(i)]) : whole)),
+};
+
 export const window = {
-  /** Two narrow trusted routes, not a general VS Code panel host. */
+  /** Three narrow trusted routes, not a general VS Code panel host. */
   createWebviewPanel: (viewType: string, title: string, _column: unknown, options?: { enableScripts?: boolean }) => {
     if (viewType === "kratos.plotBuilder" && options?.enableScripts === true) return createPlotPanel(title);
+    if (viewType === "cadPreviewDrawingSheet" && options?.enableScripts === true) return createSheetFormPanel(title);
     if (viewType !== "kratos.exportReport" || options?.enableScripts !== false) {
-      throw new Error(`vscodeShim: unsupported webview panel "${viewType}" (only script-free export reports and the scientific plot builder are supported)`);
+      throw new Error(`vscodeShim: unsupported webview panel "${viewType}" (only script-free export reports, the scientific plot builder and the drawing sheet form are supported)`);
     }
     return createStaticReportPanel(title);
   },

@@ -45,6 +45,7 @@ import type * as scadWasm from "../../cad/src/scadWasmService";
 import type * as brepRefit from "../../cad/src/brepRefit";
 import type * as interfaceDetection from "../../cad/src/interfaceDetection";
 import type * as smallFeatureHost from "../../cad/src/smallFeatureHost";
+import type * as hexReadinessHost from "../../cad/src/hexReadinessHost";
 // cad 4.0.0: the B-rep panel kernels (provider ports in cadHost.ts). The two
 // STEP fact reads bind their *ForBytes entry points under the
 // DocumentPipeline keys, mirroring kernelWorker.ts.
@@ -297,6 +298,7 @@ export const cadCompute = {
   rebuildBrepFromSurface: rpc<typeof brepRefit.rebuildBrepFromSurface>("rebuildBrepFromSurface"),
   findInterfaces: rpc<typeof interfaceDetection.findInterfaces>("findInterfaces"),
   findSmallFeatures: rpc<typeof smallFeatureHost.findSmallFeatures>("findSmallFeatures"),
+  checkHexReadiness: rpc<typeof hexReadinessHost.checkHexReadiness>("checkHexReadiness"),
   measureEntitySizes: rpc<typeof smallFeatureHost.measureEntitySizes>("measureEntitySizes"),
   // cad 3.14.0 compressed glTF: Draco/meshopt expansion in the worker.
   decodeGltfGeometry: rpc<typeof gltfDecode.decodeGltfGeometry>("decodeGltfGeometry"),
