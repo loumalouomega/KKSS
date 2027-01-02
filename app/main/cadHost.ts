@@ -1230,7 +1230,7 @@ export class CadHost {
       planeResolvedTailOps: () => this.shownOps(),
       autoCreateCsg: (groups) => this.autoCreateCsgColorParts(groups),
       autoCreateStepLayer: (facts) => this.autoCreateStepLayerParts(facts),
-      autoCreateMidSurface: (fact, tee) => {
+      autoCreateMidSurface: (fact, pipes) => {
         if (!this.doc) return Promise.resolve();
         const docPath = this.doc.path;
         return runAutoCreateMidSurfaceParts({
@@ -1243,7 +1243,7 @@ export class CadHost {
             this.post({ type: "parts", parts });
           },
           postStatus: (text) => this.post({ type: "status", text }),
-        }, { fact, tee });
+        }, { fact, pipes });
       },
     }, { route: this.doc.route, docPath: this.doc.path, autoFit });
   }

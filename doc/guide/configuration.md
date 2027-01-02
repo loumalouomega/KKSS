@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 210 | 146 | 64 | 0 |
-| `cad` | 165 | 74 | 91 | 87 |
+| `cad` | 166 | 74 | 92 | 88 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 87 | 34 | 53 | 40 |
@@ -713,10 +713,11 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (165)</summary>
+<details><summary><code>cad</code> (166)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
+| `cad__add_pipe_network` | write | paths: `path`, `fromPath` |
 | `cad__add_text` | write | paths: `path` |
 | `cad__analyze_deviation` | write | paths: `path`, `referencePath`, `outputPath` |
 | `cad__analyze_passages` | read | — |

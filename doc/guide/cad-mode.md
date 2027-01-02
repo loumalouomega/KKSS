@@ -113,6 +113,28 @@ Use this to keep a hole at a fixed distance from an edge while the part changes.
 
 Straight and round edges can be used. If an edit gives the edge another number, the sketch keeps to the edge in the same place. If the edge is gone, its curve keeps its last position and the panel says so. If the dimensions contradict each other, the sketch keeps its last shape and the panel names it. The plane of the sketch itself does not move.
 
+## Pipe networks
+
+Pipes that bend and branch come from a table of nodes and runs.
+
+1. Open **Edits ▸ GEOMETRY ▸ 3D ▸ Pipe network** and type the table, or press **Load file…** for a CSV file or a pipe network text file of SALOME's SHAPER.
+2. Each `node` line has a name, the node it starts from, x, y, z and a bend radius. Each `run` line has an outer diameter, a wall and the nodes it passes. Leave a cell empty to take the value of the form.
+3. Choose under **Make** whether you want the pipe, the fluid inside, or both, and press **Add**.
+
+```csv
+node,Inlet,,0,0,0
+node,Split,Inlet,300,0,0
+node,Corner,Split,200,0,0,80
+node,Top,Corner,0,0,250
+node,Side,Split,150,-150,0
+run,,,Inlet,Split,Corner,Top
+run,,,Split,Side
+```
+
+A fault is named with its line, for example a bend too tight for its leg, and nothing is added. In a model without Parts, the walls, the bore and every open end become Parts such as `Pipe end Inlet`. Use them for materials, pressures and flow conditions.
+
+To change a network, press **Edit table** on its row in the history, change the table and press **Replace**. Numbers in the table can use variables of the model. A pipe cannot change its size along the way.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:
