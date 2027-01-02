@@ -91,6 +91,17 @@ Use this to find out whether a part can be taken out, and to draw how an assembl
 
 Only straight moves are tried. "No straight way out" therefore does not mean that the part cannot be assembled: it may need a turn or a flexible part. Large assemblies are compared with triangles once 300 exact checks are used, and the result says so.
 
+## Redraw an imported part
+
+An imported STEP or IGES file has faces but no sketch and no dimensions. This turns a flat face into a sketch that you can change, and the sketch into a new solid.
+
+1. Select one flat face in **Surf** mode, open **Advanced ▸ Analysis ▸ Sketch** and press **From face**. Keep **With dimensions** on to get the lengths, radii and positions as variables.
+2. The outline and every hole are now curves and stay selected. Choose **Extrude** and give the thickness. The holes stay open.
+3. Delete the original with **Delete solids**.
+4. Change a variable in **Variables**, for example `length_1`, and press **Solve** in the Sketch panel.
+
+Splines and ellipses are left out and named, and their loop stays open there. The sketch keeps no link to the face.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:

@@ -2883,7 +2883,7 @@ export class CadHost {
     // forked kernel child).
     if (
       msg.type === "sketchSolveRequest" ||
-      msg.type === "sketchCreateRequest" ||
+      msg.type === "sketchCreateRequest" || msg.type === "sketchFromFaceRequest" ||
       msg.type === "sketchUnderlayRequest" ||
       msg.type === "sketchDimensionRequest" ||
       msg.type === "sketchTrimExtendRequest"
@@ -2900,6 +2900,10 @@ export class CadHost {
         postSketchState: (message) => this.postSketchState(message), post: (message) => this.post(message),
         rememberReport: (result) => { this.lastSketchReport = result.report; this.lastSketchSkipped = result.skipped; },
         clearReport: () => { this.lastSketchReport = null; this.lastSketchSkipped = []; },
+        faceOutline: async (face) => {
+          const src = await this.readOcctSource(doc.path, doc.route!.format, []);
+          return cadCompute.faceOutline(this.runtimePath, src.bytes, src.format as OcctSourceFormat, resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops, face);
+        },
         solveSketch: (input) => cadCompute.solveSketch(input), isCurrent: () => epoch === this.epoch,
       }, msg);
       return;
