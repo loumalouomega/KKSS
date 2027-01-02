@@ -196,7 +196,7 @@
       "conditionId": "surfacePressure",
       "smpPath": "Load",
       "values": {
-        "value": 100000000
+        "value": -100000000
       }
     }
   ],
@@ -269,22 +269,28 @@
     "solver": {
       "resolved": "automatic",
       "dofs": 3538,
-      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses its fastest direct solver."
     },
     "applications": [
       "StructuralMechanicsApplication"
     ],
     "issues": [],
     "advisories": [
+      "The case mesh turns 50 edge(s) around so that a positive pressure pushes on the body; the source mesh is unchanged.",
       "1 SubModelPart(s) are not used by any assignment or material: \"Hole\".",
-      "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses its fastest direct solver."
     ],
     "counts": {
       "error": 0,
-      "warning": 0,
+      "warning": 1,
       "info": 2
     },
     "findings": [
+      {
+        "severity": "warning",
+        "code": "plan-warning",
+        "message": "The case mesh turns 50 edge(s) around so that a positive pressure pushes on the body; the source mesh is unchanged."
+      },
       {
         "severity": "info",
         "code": "part-unused",
@@ -293,7 +299,7 @@
       {
         "severity": "info",
         "code": "solver-choice",
-        "message": "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+        "message": "Linear solver: automatic (about 3,538 unknowns). Automatic writes no linear_solver_settings, so Kratos uses its fastest direct solver."
       }
     ],
     "overrides": [],
@@ -355,6 +361,8 @@
           "timeStep": 1,
           "endTime": 1,
           "timeStepTable": 0,
+          "loadSteps": 0,
+          "loadStepCuts": false,
           "convergenceCriterion": "residual_criterion",
           "residualRelTol": 0.0001,
           "residualAbsTol": 1e-9,
@@ -365,6 +373,8 @@
           "useOldStiffness": false,
           "rayleighAlpha": 0,
           "rayleighBeta": 0,
+          "energyBalance": false,
+          "eigenPreload": false,
           "eigenCount": 5,
           "eigenMaxIteration": 1000,
           "eigenTolerance": 0.000001,
@@ -421,7 +431,7 @@
           "conditionId": "surfacePressure",
           "smpPath": "Load",
           "values": {
-            "value": 100000000
+            "value": -100000000
           }
         }
       ],

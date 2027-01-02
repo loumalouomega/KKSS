@@ -224,7 +224,7 @@ export const cases = [
   {
     // Quarter model of a plate with a central hole under uniaxial tension:
     // full plate 100 x 200 mm, hole diameter 20 mm (d/W = 0.2), traction
-    // 100 MPa on the cut edge. Symmetry supports fix only the normal
+    // 100 MPa on the cut edge, a negative pressure. Symmetry supports fix only the normal
     // component on each cut plane. Checked against Kirsch/Heywood.
     id: 'plate-hole', title: 'Plate with a hole (stress concentration)', problemtype: 'structural',
     plateHole: { widthMm: 50, heightMm: 100, radiusMm: 10, arcSegments: 16 },
@@ -239,7 +239,7 @@ export const cases = [
       assignment('parts', 'Domain'),
       assignment('displacement', 'SymLeft', { value: [0, 0, 0], constrained: [true, false, false] }),
       assignment('displacement', 'SymBottom', { value: [0, 0, 0], constrained: [false, true, false] }),
-      assignment('surfacePressure', 'Load', { value: 100000000 }),
+      assignment('surfacePressure', 'Load', { value: -100000000 }),
     ],
     materials: [material('Domain', 'linear_elastic_plane_stress', { DENSITY: 7850, YOUNG_MODULUS: 210000000000, POISSON_RATIO: 0.3 })],
     field: 'DISPLACEMENT',
