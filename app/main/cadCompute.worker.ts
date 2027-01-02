@@ -61,6 +61,7 @@ import * as interfaceDetection from "../../cad/src/interfaceDetection";
 import * as smallFeatureHost from "../../cad/src/smallFeatureHost";
 import * as hexReadinessHost from "../../cad/src/hexReadinessHost";
 import * as disassemblyHost from "../../cad/src/disassemblyHost";
+import * as faceOutlineHost from "../../cad/src/faceOutlineHost";
 import * as ruleMeasure from "../../cad/src/ruleMeasure";
 // The parsed-B-rep cache holds live OCCT handles, so it lives here rather than
 // in the host (see the module's own doc comment).
@@ -129,6 +130,7 @@ const modules: Array<[string, object]> = [
   ["smallFeatureHost", smallFeatureHost],
   ["hexReadinessHost", hexReadinessHost],
   ["disassemblyHost", disassemblyHost],
+  ["faceOutlineHost", faceOutlineHost],
   ["ruleMeasure", ruleMeasure],
   ["cadBRepCache", brepCache],
 ];

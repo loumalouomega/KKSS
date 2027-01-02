@@ -6,6 +6,8 @@
  *                           and optional drag; a clean solve writes numbers back.
  *   sketchCreateRequest     click-to-place ops + inferred constraints, solve,
  *                           persist together and replay.
+ *   sketchFromFaceRequest   a flat face as curves, constraints and variables,
+ *                           persisted together.
  *   sketchUnderlayRequest   session-only reference-image picker payload.
  *   sketchDimensionRequest  document variable + expr-bound driving constraint,
  *                           persisted with the solved ops only on a clean solve.
@@ -22,6 +24,8 @@ import { evaluateVariables, type ParamVariable } from "../../../cad/src/editVari
 import { effectiveVariables, type ConfigurationState } from "../../../cad/src/configurations";
 import { describeSketchConstraint, MAX_SKETCH_CONSTRAINTS, type SketchConstraint } from "../../../cad/src/sketchConstraints";
 import { createSketchEntities, validateSketchCreateRequest } from "../../../cad/src/sketchCreate";
+import type { FaceOutline } from "../../../cad/src/sketchFromFace";
+import { describeFaceSketch, planFaceSketch } from "../../../cad/src/sketchFromFace";
 import { prepareSketchDimension } from "../../../cad/src/sketchDimension";
 import { trimSketchOp, extendSketchOp } from "../../../cad/src/sketchTrimExtend";
 import type { SketchSolveResult } from "../../../cad/src/sketchSolver";
@@ -33,6 +37,7 @@ export type SketchHostMessage = Extract<
     type:
       | "sketchSolveRequest"
       | "sketchCreateRequest"
+      | "sketchFromFaceRequest"
       | "sketchUnderlayRequest"
       | "sketchDimensionRequest"
       | "sketchTrimExtendRequest";
@@ -61,6 +66,8 @@ export interface SketchHostDeps {
     values?: Record<string, number>;
     drag?: Extract<SketchHostMessage, { type: "sketchSolveRequest" }>["drag"];
   }) => Promise<SketchSolveResult>;
+  /** The edges of a flat face of the model as shown. */
+  faceOutline: (face: string) => Promise<FaceOutline>;
   isCurrent: () => boolean;
 }
 
@@ -141,6 +148,32 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
     } catch (err) {
       deps.postSketchState(`Sketch creation failed: ${(err as Error).message}`);
       deps.post({ type: "status", text: `Sketch creation failed: ${(err as Error).message}` });
+    }
+    return true;
+  }
+
+  if (msg.type === "sketchFromFaceRequest") {
+    try {
+      if (!deps.isOcct) throw new Error("Only a model of exact surfaces has flat faces to redraw.");
+      const before = deps.edits();
+      const outline = await deps.faceOutline(msg.face);
+      const plan = await planFaceSketch({ ops: before, constraints: deps.constraints(), variables: deps.variables() }, outline, { dimensions: msg.dimensions === true }, (input) => deps.solveSketch(input));
+      if (!deps.isCurrent()) return true;
+      if (deps.edits() !== before) throw new Error("The model changed meanwhile. Press From face again.");
+      deps.setEdits(plan.ops);
+      deps.setVariables(plan.variables);
+      deps.setConstraints(plan.constraints);
+      deps.clearReport();
+      await deps.writeEdits(plan.ops, plan.variables, plan.constraints);
+      // Before the geometry: the webview selects these curves once they are there.
+      deps.post({ type: "sketchFromFaceResult", ops: plan.loops.flatMap((l) => l.ops) });
+      deps.postEdits();
+      deps.loadModel();
+      deps.post({ type: "status", text: `Sketch from ${msg.face}: ${describeFaceSketch(plan)}.` });
+    } catch (err) {
+      if (!deps.isCurrent()) return true;
+      deps.postSketchState((err as Error).message);
+      deps.post({ type: "status", text: (err as Error).message });
     }
     return true;
   }

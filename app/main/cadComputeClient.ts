@@ -47,6 +47,7 @@ import type * as interfaceDetection from "../../cad/src/interfaceDetection";
 import type * as smallFeatureHost from "../../cad/src/smallFeatureHost";
 import type * as hexReadinessHost from "../../cad/src/hexReadinessHost";
 import type * as disassemblyHost from "../../cad/src/disassemblyHost";
+import type * as faceOutlineHost from "../../cad/src/faceOutlineHost";
 import type * as ruleMeasure from "../../cad/src/ruleMeasure";
 // cad 4.0.0: the B-rep panel kernels (provider ports in cadHost.ts). The two
 // STEP fact reads bind their *ForBytes entry points under the
@@ -295,6 +296,7 @@ export const cadCompute = {
   unfoldSheetMetal: rpc<typeof sheetMetal.unfoldSheetMetal>("unfoldSheetMetal"),
   extractFlowVolumeModel: rpc<typeof flowVolume.extractFlowVolumeModel>("extractFlowVolumeModel"),
   solveSketch: rpc<typeof sketchSolver.solveSketch>("solveSketch"),
+  faceOutline: rpc<typeof faceOutlineHost.faceOutline>("faceOutline"),
   // cad 4.3/4.4 interactive panel ports: B-rep refit, interface detection,
   // small features and the FE mesh panel's size-map reader.
   rebuildBrepFromSurface: rpc<typeof brepRefit.rebuildBrepFromSurface>("rebuildBrepFromSurface"),
