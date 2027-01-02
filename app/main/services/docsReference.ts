@@ -155,6 +155,7 @@ export interface ChooserRow {
 export const CHOOSER_ROWS: readonly ChooserRow[] = [
   { problem: "Will this bracket bend, yield or resonate?", id: "structural", fidelity: "Linear/nonlinear solid mechanics; verified against beam theory in the tutorial", needs: "Standard Kratos application set", tutorial: "tutorial-structural" },
   { problem: "What are its first mode shapes and frequencies?", id: "structural", fidelity: "Eigenvalue analysis on the structural case", needs: "Standard Kratos application set", tutorial: "tutorial-eigen" },
+  { problem: "Does this building or rack withstand an earthquake?", id: "structural", fidelity: "Peaks of the vibration modes from a response spectrum (EN 1998-1 or a table), linear", needs: "Standard Kratos application set", tutorial: "" },
   { problem: "How does air or water flow through this passage?", id: "fluid", fidelity: "Incompressible Navier–Stokes, laminar model", needs: "FluidDynamicsApplication", tutorial: "tutorial-fluid" },
   { problem: "Turbulent flow past an obstacle — separation and wake?", id: "rans", fidelity: "RANS with k–ε/k–ω SST turbulence models", needs: "FluidDynamics + turbulence applications", tutorial: "tutorial-rans" },
   { problem: "Gas at speed, compressibility matters (low supersonic)?", id: "compressibleFluid", fidelity: "Compressible potential-flow formulation", needs: "CompressiblePotentialFlowApplication", tutorial: "" },
