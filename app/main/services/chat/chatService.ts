@@ -401,8 +401,8 @@ of the generic MMG_Domain_Inside/_Outside pair; noSplitBlocks/noSplitParts name 
 cut; rmc deletes components below a volume fraction; baseRefBlocks/baseRefParts delete any split domain not \
 touching a named boundary), smoothing, RCM/Morton/Hilbert renumbering, \
 space-filling-curve partitioning (mesh_split by:"partition" also takes method kahip, minimizing the edge cut through the full meshio++ artifact, or auto for KaHIP when installed), refine (its round option, like linearToQuadratic's, puts new nodes on cylinders and spheres found in the mesh or on a CAD or surface file, instead of on straight chords; whole mesh, cells a per-cell field marks, or a SubModelPart — \
-selected cells split fully and their neighbours get the smallest partial split that keeps the mesh \
-conforming, so there are no hanging nodes; triangles and tetrahedra only), linear↔quadratic conversion, simplexification, box/plane \
+selected cells split fully; triangles and tetrahedra beside them split to fit, while hexahedra, quadrilaterals and wedges stay whole with the hanging \
+nodes tied to them, which case_generate accepts only for static, implicit dynamic and eigenvalue cases of solids and heat conduction), linear↔quadratic conversion, simplexification, box/plane \
 cropping, a field calculator and nodal↔elemental averaging, mesh merging (N files in one op; native File > \
 Import Mesh uses this same undoable operation without welding, retaining incompatible imported fields under unique names), id renumbering, \
 the five SubModelPart-tree ops (create/move/merge/add/remove entities), field gradient, Hessian, \
