@@ -92,6 +92,8 @@ export default defineConfig({
               { text: 'Transient Wall Cooling', link: '/guide/tutorial-wall-cooling' },
               { text: 'Heat Generation', link: '/guide/tutorial-thermal-generation' },
               { text: 'NAFEMS Heat Benchmarks', link: '/guide/tutorial-nafems' },
+              { text: 'NAFEMS Stress Benchmarks', link: '/guide/tutorial-nafems-stress' },
+              { text: 'Cook’s Membrane', link: '/guide/tutorial-cooks-membrane' },
               { text: 'Spinning Disc Benchmark', link: '/guide/tutorial-rotating-disc' },
               { text: 'Large-Bend Cantilever', link: '/guide/tutorial-large-bend' },
               { text: 'Clamped Square Plate', link: '/guide/tutorial-clamped-plate' },
