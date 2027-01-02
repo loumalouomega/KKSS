@@ -267,6 +267,7 @@ describe("recovery listing + restore + project root", () => {
       editorDirty: () => false,
       toastEditorBusy: () => { events.push("editorBusy"); },
       openRecoveredEditor: (p) => { events.push(`openEditor:${p}`); },
+      settleOnClose: (i) => { events.push(`settleOnClose:${i.entry.id}`); },
       checkpointEditor: async () => { events.push("checkpoint"); return true; },
       discardAndRepush: () => { events.push("discard"); },
       ...over,
@@ -305,7 +306,7 @@ describe("recovery listing + restore + project root", () => {
     const clean = fakeRestoreDeps({ listed: () => editorItem });
     await runRestoreRecovery(clean.deps, "4242-1700000000/e2");
     await new Promise((r) => setTimeout(r, 0));
-    expect(clean.events).toEqual(["openEditor:/m/notes.md", "checkpoint", "discard"]);
+    expect(clean.events).toEqual(["openEditor:/m/notes.md", "settleOnClose:e2", "checkpoint", "discard"]);
   });
 
   it("projectRootPayloadOf shows only an explicit root", () => {
