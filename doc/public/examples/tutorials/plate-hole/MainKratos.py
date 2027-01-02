@@ -328,9 +328,25 @@ def CreateAnalysisStageWithFlushInstance(cls, global_model, parameters):
         def Initialize(self):
             super().Initialize()
             sys.stdout.flush()
+            self._kkss_live_monitors = None
+            try:
+                _kkss_live_config = os.path.join(os.path.dirname(os.path.abspath(__file__)), "kkss-live-monitors.json")
+                if os.path.exists(_kkss_live_config):
+                    import kkss_live_monitors
+                    self._kkss_live_monitors = kkss_live_monitors.KkssLiveMonitors(self)
+            except Exception as _kkss_live_error:
+                print("[live monitors unavailable] %s" % _kkss_live_error)
+                sys.stdout.flush()
 
         def FinalizeSolutionStep(self):
             super().FinalizeSolutionStep()
+            _kkss_live = getattr(self, "_kkss_live_monitors", None)
+            if _kkss_live is not None:
+                try:
+                    _kkss_live.Write()
+                except Exception as _kkss_live_error:
+                    print("[live monitors unavailable] %s" % _kkss_live_error)
+                    sys.stdout.flush()
 
             if self.parallel_type == "OpenMP":
                 now = time.time()

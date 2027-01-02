@@ -3,7 +3,7 @@
   "source": "plate-hole.brep",
   "parts": [
     {
-      "id": "2364831f-7c72-419d-8469-87bf8ed80f0b",
+      "id": "1dd587c5-3819-44ca-af8a-1c6de724ea07",
       "name": "Domain",
       "color": "#e6194b",
       "volumes": [],
@@ -14,7 +14,7 @@
       "points": []
     },
     {
-      "id": "d2e9d3a8-5058-47b3-b9a7-82c3a6b897b3",
+      "id": "bdf296b4-9db4-4272-a969-dbb380e9e4c6",
       "name": "SymLeft",
       "color": "#3cb44b",
       "volumes": [],
@@ -25,7 +25,7 @@
       "points": []
     },
     {
-      "id": "66337f89-4f59-445d-ae36-5973b732f31b",
+      "id": "699d3d48-c5d0-4c40-a49c-62d069fdee5d",
       "name": "SymBottom",
       "color": "#4363d8",
       "volumes": [],
@@ -36,7 +36,7 @@
       "points": []
     },
     {
-      "id": "27a3a7eb-4285-44b5-9088-5d494e8669ef",
+      "id": "e33aac5d-c0d1-4423-8e53-0cf459dc88c0",
       "name": "Load",
       "color": "#f58231",
       "volumes": [],
@@ -47,7 +47,7 @@
       "points": []
     },
     {
-      "id": "5b5bf23d-e8b4-45af-ae32-ffa34bff8818",
+      "id": "b06ee1cb-f6bf-4930-9cda-88ffbde6c72d",
       "name": "Hole",
       "color": "#911eb4",
       "volumes": [],
