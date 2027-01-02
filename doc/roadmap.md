@@ -143,11 +143,11 @@ The proposals below are KKSS’s own. They come from [reading the three code bas
 
 ### Ideas from the FreeCAD review {#freecad-proposals}
 
-The proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with the published benchmarks: they need no upstream work.
+The proposals below come from the [FreeCAD review](#freecad-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). The published benchmarks need no upstream work.
 
 ### Benchmarks with published answers
 
-Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. FreeCAD’s worked examples point to three good ones: NAFEMS T2 radiation (927 K), a rotating disc with cyclic symmetry (109.78 MPa peak von Mises stress) and buckling of a slender column. Effort: **S each**.
+Add tutorials whose expected answer comes from outside KKSS, using the existing case runner (`tools/tutorials/cases.mjs`) and its checks. Only the GPU comparison under **Vectorized CFD** is open. Effort: **S each**.
 
 - **First test.** [NAFEMS T2, T3 and T4](./guide/tutorial-nafems.md), the [spinning disc](./guide/tutorial-rotating-disc.md), the [large-bend cantilever](./guide/tutorial-large-bend.md) and the [clamped square plate](./guide/tutorial-clamped-plate.md) are published. The spinning disc is also solved with **Cyclic symmetry**, and a [pressurised thick pipe](./guide/tutorial-pressurised-pipe.md) is published. The [buckling column](./guide/tutorial-buckling-column.md) is within 0.1% of Euler’s load.
 - **Failure case.** A case that misses its tolerance stays marked as failing; the tolerance is not widened to make it pass. FreeCAD labels the disc value an analytical solution without showing the working, so derive it independently before using it.
@@ -158,6 +158,7 @@ Add tutorials whose expected answer comes from outside KKSS, using the existing 
 
 - **Rotated supports.** [Roller supports](./guide/mesh-mode.md#roller-supports) have two analytical checks in `tools/tutorials/rollerSupport.mjs`. The 30° block checks free sliding and normal reactions. The pressurised annulus checks tangential restraint and radial displacement against Lamé’s plane-stress solution at two refinements.
 
+- **Published stress and deflection.** [NAFEMS LE1 and LE10](./guide/tutorial-nafems-stress.md) read within 0.5 % of their published stress and [Cook’s membrane](./guide/tutorial-cooks-membrane.md) within 0.1 % of its deflection. LE1 exposed a pressure on 2D bodies that left out the thickness and could pull instead of push; it is corrected.
 - **From ElmerStudio’s documentation.** The [vibrating bar under load](./guide/tutorial-loaded-bar.md) is published: 45.8 Hz without load, 55.2 Hz under 30 MPa of tension and 33.8 Hz under 30 MPa of compression, each reproduced within 1%.
 - **From FreeCAD’s examples.** The [two charged spheres](./guide/tutorial-two-spheres.md) are published: 6.68 pF, reproduced within 1% on the fine mesh. So is the [heated wire](./guide/tutorial-heated-wire.md): 351.09 K after 50 s.
 - **From SimWB’s benchmarks.** The [MBB beam](./guide/tutorial-mbb-beam.md) for topology optimisation is published: a compliance of 192.4 against the paper’s 189.14, and exactly the paper’s value at the starting point.
