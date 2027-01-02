@@ -1,7 +1,7 @@
 {
-  "revision": "2bf3575c6b89124a7f4e9b3c29eefe7a68c7a4fe",
+  "revision": "0199de0f63e7a9ec93da8249136f9f72e4ce60d1",
   "bytes": 159946,
-  "sha256": "15ac6177066bd7a4bcd22fef54ff2932e3109c73e7b854238183c786245c7680",
+  "sha256": "7cc51230b55a5a803bf4ec7cf62b63de9fa293438173a403addb0fa350ccad6a",
   "cantilever": {
     "beam_displacement_relative_error": {
       "measured": 0.017862294714982505,
@@ -58,7 +58,7 @@
       "id": "plate-hole",
       "title": "Plate with a hole (stress concentration)",
       "family": "Structural mechanics",
-      "bytes": 464235
+      "bytes": 465650
     },
     {
       "id": "adaptive-l",
