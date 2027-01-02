@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import * as path from "node:path";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingPaperChoices, drawingSectionAxisChoices, drawingSectionChoices, drawingSectionParentChoices, drawingSheetFormatChoices, drawingSheetOptionsOf, drawingSheetRefusal, drawingSheetStatusText, drawingSheetViews, exportDefaultPathOf, EXPORT_OVER_SOURCE_MESSAGE, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, holeCalloutChoices, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, parseSectionOffset, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CURVATURE_ROUTE_MESSAGE, curvatureMessage, draftMessage, printabilityMessage, SHEET_ROUTE_MESSAGE, sheetMessage, sketchConflictText, sketchSolveClean, sketchSolvedText, SYMMETRY_ROUTE_MESSAGE, symmetryMessage, TURNTABLE_DISCARDED_MESSAGE, TURNTABLE_SAME_PATH_MESSAGE, turntableDefaultPath, turntableExtensionOf, turntableFailedText, turntableSavedText, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, blankModelFailedText, compareSourceOf, DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE, DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE, loadPreprocessFailedText, partsEqualByJson, preprocessSavedText, runExportModel, runExportSheet, runExportSilhouette, rebindStatsChanged, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runHandleBRep, runHandleMeshio, runHealPartSelectors, runLoadModel, runLoadPreprocess, runMeshioOpsSaveFlow, runNewBlankModel, runRebindPartsOnChange, runSavePreprocess, savePreprocessDefaultPath, SHEET_SECTION_LAYER_NOTE, silhouetteTitleOf, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runCurvature, runDecomposeExport, runDecomposeSaveMacro, runDraft, runEntityFacts, runFitMeshToCad, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runPrintability, runPromoteToBrep, runRecordTurntable, runRepairMesh, runSheet, runSketchSolve, runSurfaceTool, runSymmetry, SURFACE_TOOL_CANCELLED_MESSAGE, SURFACE_TOOL_NOT_MESH_MESSAGE, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, sectionLabelOf, sectionOffsetRefusal, sheetSectionOf, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, drawingSheetRefusal, exportDefaultPathOf, EXPORT_OVER_SOURCE_MESSAGE, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, INTERFACE_DROP_DECLINED_NOTE, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, meshingResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, BOM_NO_PARTS_WARNING, BOM_ROUTE_MESSAGE, bomEmptyMessage, BREP_HEALTH_ROUTE_MESSAGE, brepHealthOptionsOf, COLOR_FIELD_ROUTE_MESSAGE, colorFieldMessage, colorFieldMissingMessage, CURVATURE_ROUTE_MESSAGE, curvatureMessage, draftMessage, printabilityMessage, SHEET_ROUTE_MESSAGE, sheetMessage, sketchConflictText, sketchSolveClean, sketchSolvedText, SYMMETRY_ROUTE_MESSAGE, symmetryMessage, TURNTABLE_DISCARDED_MESSAGE, TURNTABLE_SAME_PATH_MESSAGE, turntableDefaultPath, turntableExtensionOf, turntableFailedText, turntableSavedText, MASS_PROPERTIES_ROUTE_MESSAGE, meshHealDecimatedReport, macroNoOpsMessage, macroNotFoundMessage, macroRecordedEntry, macroRunStatusText, macroSaveCurrentRefusal, meshPresetEntryOf, meshPresetSaveStatusText, namedLibraryDeleteRefusal, MESHIO_OPS_OPENFOAM_MESSAGE, MESHIO_OPS_ROUTE_MESSAGE, MESHIO_OPS_UNKNOWN_MESSAGE, meshioOpsRouteRefusal, meshioOpsSpecsOf, meshPresetApplyStatusText, meshPresetNotFoundMessage, OP_PREVIEW_INVALID_MESSAGE, opPreviewMessage, rebaseBucketQueryOf, selectEntitiesOptionsOf, selectorSynthesizeCountRefusal, STANDARD_PARTS_THUMB_LIMIT, standardPartsInsertDefaultPath, standardPartsPngById, standardPartsSearchMessage, synthesizeEntryOf, synthesizeReplayOpOf, thumbIdsOf, CLASH_CLEARANCE_MESSAGE, CLASH_ROUTE_MESSAGE, clashAllNamedPairs, clashAllOptionsOf, clashAllUsableRefusal, clashClearanceRefusal, clashOperandVolumes, clashPairCountRefusal, clashRouteRefusal, HOLE_TABLE_ROUTE_MESSAGE, holeTableMessage, MEASURE_EXACT_ROUTE_MESSAGE, occtRouteRefusal, PASSAGES_ROUTE_MESSAGE, passagesSizeMaxOf, PRIMITIVE_ROUTE_MESSAGE, QUALITY_GATE_NO_MESH_MESSAGE, FLOW_VOLUME_ROUTE_MESSAGE, FLOW_VOLUME_SAME_PATH_MESSAGE, flowVolumeDefaultPath, flowVolumeRouteRefusal, flowVolumeSamePathRefusal, flowVolumeStatusText, MESH_DEVIATION_NO_CORNERS_MESSAGE, MESH_DEVIATION_NO_INPUT_MESSAGE, MESH_DEVIATION_NO_REFERENCE_MESSAGE, MESH_DEVIATION_UNSUPPORTED_MESSAGE, meshDeviationMessage, REMESH_ADAPT_GENERATED_MESSAGE, REMESH_FILE_MODE_MESSAGE, REMESH_UNBAKED_WARNING, remeshFileModeRefusal, blankModelFailedText, compareSourceOf, DECOMPOSE_NO_PRIMITIVES_EXPORT_MESSAGE, DECOMPOSE_NO_PRIMITIVES_SAVE_MESSAGE, loadPreprocessFailedText, partsEqualByJson, preprocessSavedText, runExportModel, runExportSilhouette, rebindStatsChanged, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runHandleBRep, runHandleMeshio, runHealPartSelectors, runLoadModel, runLoadPreprocess, runMeshioOpsSaveFlow, runNewBlankModel, runRebindPartsOnChange, runSavePreprocess, savePreprocessDefaultPath, silhouetteTitleOf, runBom, runBrepHealth, runClashCheck, runClashCheckAll, runColorField, runCurvature, runDecomposeExport, runDecomposeSaveMacro, runDraft, runEntityFacts, runFitMeshToCad, runFitRegion, runFlowVolumeExtract, runHoleTable, runImportText, runMacroDelete, runMacroRun, runMacroSaveCurrent, runMassProperties, runMeasureExact, runMeshHeal, runMeshPresetApply, runMeshPresetDelete, runMeshPresetSaveCurrent, runPrintability, runPromoteToBrep, runRecordTurntable, runRepairMesh, runSheet, runSketchSolve, runSurfaceTool, runSymmetry, SURFACE_TOOL_CANCELLED_MESSAGE, SURFACE_TOOL_NOT_MESH_MESSAGE, runMeshDeviation, runMeshioOps, runMeshingExport, runOpPreview, runPassages, runPrimitiveRecognize, runQualityGate, runResolveSelector, runSelectEntities, runSelectorSynthesize, runStandardPartsInsert, runStandardPartsSearch, runStandardPartsThumbs, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, sigNumber, stepFaceColoursAction, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, sweepRunStartText, writeCompanionFixup, xaoCompanionName, type MeshingExportDeps, type MeshDeviationDeps, type FlowVolumeExtractDeps, type ClashCheckDeps, type ClashCheckAllDeps, type RemeshJobBodyDeps } from "../app/main/services/cadExportText";
 import { SVG_VIEWS } from "../cad/src/svgSilhouette";
 import { routeFile, type FileRoute } from "../cad/src/fileRouter";
 import type { MeshSweepOutcome } from "../cad/src/meshSweep";
@@ -462,7 +462,7 @@ describe("exportTargetChoices / preprocessRouteRefusal", () => {
   });
 });
 
-describe("drawing sheet gate and choices", () => {
+describe("drawing sheet gate", () => {
   it("accepts OCCT and comparable-mesh sources, refuses others by name or generically", () => {
     expect(drawingSheetRefusal(routeFile("a.step")!)).toBeNull();
     expect(drawingSheetRefusal(routeFile("a.stl")!)).toBeNull();
@@ -471,51 +471,9 @@ describe("drawing sheet gate and choices", () => {
     const generic = drawingSheetRefusal(routeFile("a.vtk")!);
     expect(generic).toContain("STEP/IGES/BREP/CSG/SCAD or STL/OBJ/PLY/glTF");
   });
-
-  it("labels the format and paper picks", () => {
-    expect(drawingSheetFormatChoices().map((c) => c.format)).toEqual(["svg", "dxf", "pdf"]);
-    expect(drawingPaperChoices(["fit", "A3", "A4"])).toEqual([
-      { label: "Fit (1:1)", description: "sheet sized to the views at full scale", paper: "fit" },
-      { label: "A3", description: "landscape — largest standard scale that fits", paper: "A3" },
-      { label: "A4", description: "landscape — largest standard scale that fits", paper: "A4" },
-    ]);
-  });
 });
 
-describe("drawing section picks and assembly", () => {
-  it("offers no-section/section, the four parents and the three axis planes", () => {
-    expect(drawingSectionChoices().map((c) => c.section)).toEqual([false, true]);
-    expect(drawingSectionParentChoices().map((c) => c.view)).toEqual(["front", "top", "right", "iso-ftr"]);
-    expect(drawingSectionAxisChoices().map((c) => c.normal)).toEqual([[1, 0, 0], [0, 1, 0], [0, 0, 1]]);
-    expect(holeCalloutChoices().map((c) => c.holeCallouts)).toEqual([false, true]);
-  });
-
-  it("parses offsets and labels with the refusal wording", () => {
-    expect(parseSectionOffset("2.5")).toBe(2.5);
-    expect(parseSectionOffset(" -3 ")).toBe(-3);
-    expect(parseSectionOffset("abc")).toBeNull();
-    expect(sectionOffsetRefusal("abc")).toContain('"abc"');
-    expect(sectionLabelOf("  B-B ")).toBe("B-B");
-    expect(sectionLabelOf("   ")).toBe("A");
-    expect(sectionLabelOf("")).toBe("A");
-  });
-
-  it("assembles one section: slug id, origin on the plane", () => {
-    expect(sheetSectionOf({ labelText: "Section A A", view: "front", normal: [0, 1, 0], offset: 2.5 })).toEqual([{
-      id: "Section-A-A", label: "Section A A", view: "front", origin: [0, 2.5, 0], normal: [0, 1, 0],
-    }]);
-    expect(sheetSectionOf({ labelText: "", view: "iso-ftr", normal: [1, 0, 0], offset: -4 })[0]).toMatchObject({ id: "A", label: "A", origin: [-4, 0, 0] });
-  });
-});
-
-describe("drawingSheetViews / promote gate", () => {
-  it("assembles the four sheet views from cad's tables (iso-ftr reads ISO)", () => {
-    const views = drawingSheetViews();
-    expect(views.map((v) => v.name)).toEqual(["front", "top", "right", "iso-ftr"]);
-    expect(views[0]).toEqual({ name: "front", ...SVG_VIEWS.FRONT });
-    expect(views[3]).toEqual({ name: "iso-ftr", ...SVG_VIEWS.ISO });
-  });
-
+describe("promote gate", () => {
   it("promote refuses non-comparable sources by name or generically", () => {
     expect(promoteRefusal(routeFile("a.stl")!)).toBeNull();
     expect(promoteRefusal(routeFile("a.step")!)).toContain("STL/OBJ/PLY/glTF");
@@ -648,36 +606,6 @@ describe("fit choices, summary and primitive-export gate", () => {
     expect(meshOpStepText({ op: "decimate", applied: true, detail: "ok" })).toBe("Mesh op decimate: ok");
     expect(meshOpStepText({ op: "decimate", applied: false, detail: "nope" })).toBe("Mesh op decimate: skipped — nope");
     expect(remeshAlreadyExistsMessage("/out/x.med")).toContain("Already exists: /out/x.med");
-  });
-});
-
-describe("drawingSheetOptionsOf / status", () => {
-  const base = {
-    views: drawingSheetViews(), format: "svg" as const, paper: "A4" as const,
-    annotations: [], title: "case.step", date: "2026-12-15",
-  };
-
-  it("assembles first-angle options, omitting absent optionals", () => {
-    const opts = drawingSheetOptionsOf(base);
-    expect(opts).toMatchObject({ format: "svg", paper: "A4", projection: "first", title: "case.step", date: "2026-12-15" });
-    expect(opts).not.toHaveProperty("layerFilter");
-    expect(opts).not.toHaveProperty("sections");
-    expect(opts).not.toHaveProperty("holeCallouts");
-    expect(opts.views).toHaveLength(4);
-  });
-
-  it("spreads layer filter, sections and hole callouts only when present", () => {
-    const layerFilter = [{ layerId: "l1", entityIds: [] }] as never;
-    const sections = sheetSectionOf({ labelText: "A", view: "front", normal: [1, 0, 0], offset: 0 });
-    const opts = drawingSheetOptionsOf({ ...base, layerFilter, sections, holeCallouts: true });
-    expect(opts.layerFilter).toBe(layerFilter);
-    expect(opts.sections).toBe(sections);
-    expect(opts.holeCallouts).toBe(true);
-    expect(drawingSheetOptionsOf({ ...base, holeCallouts: false })).not.toHaveProperty("holeCallouts");
-  });
-
-  it("renders the completion status from the result", () => {
-    expect(drawingSheetStatusText({ views: [{}, {}, {}, {}], scaleLabel: "1:2" })).toBe("Drawing sheet: 4 views at 1:2");
   });
 });
 
@@ -2520,85 +2448,12 @@ describe("runExportSilhouette", () => {
   });
 });
 
-describe("compareSourceOf + runExportSheet", () => {
+describe("compareSourceOf", () => {
   it("compareSourceOf picks brep/gltf/mesh kinds", () => {
     const bytes = Buffer.from("S");
     expect(compareSourceOf(routeFile("/m/case.stp")!, bytes, "step", [])).toMatchObject({ kind: "brep", format: "step" });
     expect(compareSourceOf(routeFile("/m/case.gltf")!, bytes, "gltf", [], undefined)).toMatchObject({ kind: "gltf" });
     expect(compareSourceOf(routeFile("/m/case.stl")!, bytes, "stl", [])).toMatchObject({ kind: "stl" });
-  });
-
-  function fakeSheetDeps(over: Record<string, unknown> = {}) {
-    const events: string[] = [];
-    const statuses: string[] = [];
-    const errors: string[] = [];
-    const seen: { options?: { sections?: unknown; layerFilter?: unknown; holeCallouts?: boolean; date?: string } } = {};
-    const base = {
-      pickFormat: async () => { events.push("format"); return { format: "svg" as never }; },
-      pickPaper: async () => { events.push("paper"); return { paper: "a3" } as never; },
-      pickSectionChoice: async () => { events.push("sectionChoice"); return { section: false }; },
-      pickSectionParent: async () => { events.push("parent"); return { view: "front" as never }; },
-      pickSectionAxis: async () => { events.push("axis"); return { normal: [-4, 0, 0] as [number, number, number] }; },
-      promptOffset: async () => { events.push("offset"); return "0"; },
-      promptLabel: async () => { events.push("label"); return "A"; },
-      pickLayersFilter: async () => { events.push("layers"); return undefined; },
-      pickHoleCallouts: async () => { events.push("holes"); return { holeCallouts: true }; },
-      promptSaveAndWrite: async (ext: string, _l: string, getBytes: (p: string) => Promise<Uint8Array>) => {
-        events.push(`prompt:${ext}`);
-        await getBytes(`/out/x.${ext}`);
-        return `/out/x.${ext}`;
-      },
-      readOcctSource: async (warnings: string[]) => { warnings.push("scad-warn"); return { bytes: Buffer.from("S"), format: "step" }; },
-      tailOps: () => [],
-      gltfBuffers: async () => undefined,
-      exportDrawingSheet: async (_s: unknown, options: { sections?: unknown; layerFilter?: unknown; holeCallouts?: boolean; date?: string }) => {
-        seen.options = options;
-        events.push("export");
-        return { content: "SHEET", warnings: ["sheet-warn"], views: [1], scaleLabel: "1:1" };
-      },
-      annotations: () => [],
-      today: () => "2026-12-15",
-      postStatus: (t: string) => { statuses.push(t); },
-      postError: (m: string) => { errors.push(m); },
-      ...over,
-    };
-    return { base, events, statuses, errors, seen };
-  }
-
-  const sheetArgs = () => ({ modelPath: "/m/case.stp", route: routeFile("/m/case.stp")! });
-
-  it("plain sheet: format → paper → no section → layers → holes → export with today's date", async () => {
-    const { base, events, statuses, seen } = fakeSheetDeps();
-    await runExportSheet(base as never, sheetArgs());
-    expect(events).toEqual(["format", "paper", "sectionChoice", "layers", "holes", "prompt:svg", "export"]);
-    expect(seen.options?.date).toBe("2026-12-15");
-    expect(seen.options?.holeCallouts).toBe(true);
-    expect(statuses).toContain("scad-warn");
-    expect(statuses).toContain("sheet-warn");
-  });
-
-  it("section path: skips the layer pick, posts the cannot-combine note, sections reach the kernel", async () => {
-    const { base, events, statuses, seen } = fakeSheetDeps({
-      pickSectionChoice: async () => ({ section: true }),
-    });
-    await runExportSheet(base as never, sheetArgs());
-    expect(events).not.toContain("layers");
-    expect(statuses).toContain(SHEET_SECTION_LAYER_NOTE);
-    expect(seen.options?.sections).toHaveLength(1);
-  });
-
-  it("dismissed picks write nothing; bad offset refuses with the core sentence", async () => {
-    const noPaper = fakeSheetDeps({ pickPaper: async () => undefined });
-    await runExportSheet(noPaper.base as never, sheetArgs());
-    expect(noPaper.events).toEqual(["format"]);
-
-    const badOffset = fakeSheetDeps({
-      pickSectionChoice: async () => ({ section: true }),
-      promptOffset: async () => "abc",
-    });
-    await runExportSheet(badOffset.base as never, sheetArgs());
-    expect(badOffset.errors).toHaveLength(1);
-    expect(badOffset.events).not.toContain("export");
   });
 });
 

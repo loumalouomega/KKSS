@@ -15,6 +15,7 @@ vi.mock("../app/main/services/staticReport", () => ({
 }));
 vi.mock("../app/main/services/plotPanel", () => ({
   createPlotPanel: vi.fn(() => ({ webview: { html: "plot workspace" } })),
+  createSheetFormPanel: vi.fn(() => ({ webview: { html: "sheet form" } })),
 }));
 
 const store: Record<string, unknown> = {};

@@ -7,6 +7,10 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- **Hexahedra for more shapes.** Circles and cylinders can be **divided** into blocks that take structured hexahedra, and **Swept** hexahedra run through a stack of solids, such as a layered plate or a pin in its hole. **Check** beside a Part's divisions in the FE Mesh panel says which solids take hexahedra and selects the faces at fault.
+- **Frames fit at their joints.** **Fit ends** cuts members along the faces they meet, overlaps that remain are named with their volume, **Hinges** free member ends at joints you select, and **Frame ▸ Export beams…** writes the beam mesh for Kratos.
+- **Drawing sheets open one settings form** instead of a row of questions. It adds stepped sections, breaks in long parts, hole dimensions, a parts list with balloons, hatch patterns from a `.pat` file and templates you can save. Right-click an edge or face to pin a **weld or finish symbol**, which sheets and technical drawings show.
+- Drawings show the outline of round parts from the side, and a section no longer shows what lies behind it through the hatching.
 - Sketch constraints stay on their curves when you delete or move an edit. They pointed at the wrong curve afterwards.
 - The Home screen shows the lips alone above its title. The application icon there repeated the name, in other colours and on a dark tile.
 - **Look closer at a hot spot.** **Check and share ▸ Look closer at a hot spot** on the Home screen solves only the region around the highest stress again, with much smaller elements. The run review compares both stresses and warns when the region is too small or the peak lies in a sharp corner. See [Looking closer at a hot spot](./doc/guide/problemtypes.md#looking-closer-at-a-hot-spot).
