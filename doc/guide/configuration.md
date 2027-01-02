@@ -53,7 +53,7 @@ It needs a host with **WebAssembly JSPI** (`WebAssembly.Suspending`) and WebGL2,
 | `kratos.mpiRanks` | Ranks for guided queue solves; `0` keeps OpenMP threads. A positive value launches the solve under MPI on one node (here or on the ssh host); needs an MPI launcher and an MPI-enabled Kratos, otherwise the preview refuses. Solver Threads then means threads per rank | `0` (off) |
 | `kratos.threads` | Verified OpenMP threads per Kratos solve; `0` selects Auto (`available CPUs − 1`, minimum 1) | `0` (Auto) |
 | `kratos.installPath` | Compiled Kratos install, or a source checkout built in-tree. Prepended to `PYTHONPATH` and the shared-library path | pip-installed Kratos |
-| `kratos.extraEnv` | Extra variables; they override computed ones | — |
+| `kratos.extraEnv` | Extra variables; they override computed ones, such as `GOMP_SPINCOUNT=1000` on Linux, which lets idle threads sleep so that runs at once do not slow each other down | — |
 | `kratos.problemtypes.extraPaths` | Folders under the project folder scanned for user problemtypes | `.kratos/problemtypes` |
 | `kratos.run.stopOnWindowClose` | Kill running solvers when KKSS quits | on |
 | `kratos.run.isolate` | Give every Mesh Problemtype run its own workspace (`<case folder>/<runs folder>/<stem>-<run id>/`): the mesh and case state are copied there, the case files are generated there and the solver writes `vtk_output/` there | off |

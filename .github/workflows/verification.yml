@@ -92,6 +92,11 @@ jobs:
         run: |
           node tools/tutorials/frameHandoff.mjs --solve
           node tools/tutorials/frameHandoff.mjs --two-bay --solve
+      - name: Check the mass balance of a pipe tee on hexahedra and tetrahedra
+        env:
+          KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python
+          OMP_NUM_THREADS: '2'
+        run: node tools/tutorials/pipeTee.mjs --report "$RUNNER_TEMP/tutorial-verification/pipe-tee.json"
       - name: Generate, solve and verify
         env:
           KKSS_TUTORIAL_PYTHON: ${{ runner.temp }}/kratos/bin/python

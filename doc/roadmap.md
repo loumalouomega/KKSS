@@ -124,8 +124,7 @@ These ideas are open for discussion. Each states the user outcome, a small first
 | Theme | Proposal | Effort | Waits for |
 | --- | --- | --- | --- |
 | **Trust a result** | [Benchmarks with published answers](#benchmarks-with-published-answers) | S each | — |
-| **Set up a case** | [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra) | S–M | CAD splitting the pipe tee into blocks |
-|  | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
+| **Set up a case** | [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case) | L | CAD IFC and steel sections |
 |  | [Check the drawing read-back with real models](#check-the-drawing-read-back-with-real-models) | M | — |
 |  | [Score the assistant’s CAD models](#score-the-assistant-s-cad-models) | S–M | An API key |
 |  | [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss) | S–M | — |
@@ -180,7 +179,7 @@ Take a building model to a solved beam frame: read columns and beams, keep their
 
 ### Ideas from the SALOME review {#salome-proposals}
 
-The first nine proposals below come from the [SALOME review](#salome-review), and the last five from its second pass. Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with scoring the assistant’s models: it needs no upstream work.
+The proposals below come from the [SALOME review](#salome-review). Their viewer-side halves are in the [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) and the [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md). Start with scoring the assistant’s models: it needs no upstream work.
 
 ### Score the assistant’s CAD models
 
@@ -207,14 +206,6 @@ Open a mesh and geometry exported from SALOME as one study, with its groups read
 - **MED 6.** Gmsh 5 writes MED 6.0.1, and the meshio++ reader stops at 4.1 with a clear message. Newer SALOME versions may do the same.
 - **Failure case.** SALOME’s own `.hdf` study is refused, with instructions for exporting the two files.
 - **Assistant parity.** The existing wizard and problemtype tools apply the choices; a read-only tool returns the matched groups.
-
-### Pipe-tee study with hexahedra
-
-Provide a worked example that goes from a pipe tee to a flow or pressure result on a hexahedral mesh. It is the case SALOME’s own T-shape plugin was built for. Effort: **S–M**, after CAD can split its pipe tee into blocks, checked by “Hex-readiness check”. CAD already builds the tee; naming its wall, ends and bore is CAD’s “Parts and thinner ends for the pipe tee”.
-
-- **First test.** Steady flow through a tee with two inlets: mass in equals mass out within 0.5%, and hexahedral and tetrahedral meshes agree on the pressure drop within a stated tolerance.
-- **Failure case.** If part of the tee cannot be split, the study names it and offers the tetrahedral route. It never mixes the two without saying so.
-- **Assistant parity.** No new tool: it uses the CAD, mesh and queue tools in place.
 
 ### Ideas from the second ElmerStudio, PrePoMax and SimWB review {#solver-apps-proposals}
 
@@ -271,7 +262,6 @@ A few items must land in order, and getting the order wrong causes rework:
 - **CAD “Standard steel sections for frames” → CAD “Open IFC and turn members into frame parts” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** The frame tools now support I and U sections. IFC member mapping remains open.
 - **CAD “Frames and trusses with three or more members at a joint” + Problemtypes “Hinged member ends” → [Building frame from IFC to a solved case](#building-frame-from-ifc-to-a-solved-case).** CAD can plan multi-member butt joints and export a connected beam skeleton. Pinned connections still need releases.
 - **CAD “Open and export XAO” → [Bring a SALOME study into KKSS](#bring-a-salome-study-into-kkss).** MED meshes open today; the geometry and its groups wait for the viewer to read XAO.
-- **CAD “Hex-readiness check” → CAD splitting the pipe tee into blocks → [Pipe-tee study with hexahedra](#pipe-tee-study-with-hexahedra).** The check proves the split before a study relies on it.
 - **CAD “Mark keep and keep-empty regions for optimisation” + Problemtypes “Keep or empty regions in topology optimisation” → KKSS **Check this shape**.** The shipped check refuses a cut that eats a support or loaded face, which is common until those regions can be marked keep.
 - **Upstream Kratos wake-assembly fix → finite wing lift.** The conforming wake geometry is ready-made; until the pinned solver selects airfoil circulation on it, no lift check can pass honestly.
 
@@ -368,7 +358,7 @@ Main revisions: GEOM `eda1cc9`, SHAPER `a27c069`, SMESH `0caf79e`, HOMARD `2b39b
 
 | Where the findings live | Items |
 | --- | --- |
-| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, pipe-tee study, mesh changes across engine updates |
+| Here, under [Ideas from the SALOME review](#salome-proposals) | Sensor placement, field rebuilding, parameter calibration, scoring the assistant’s models, drawing to specification, SALOME studies, mesh changes across engine updates |
 | [CAD-Preview roadmap](https://github.com/loumalouomega/CAD-Preview/blob/master/doc/roadmap.md) | Hex-readiness check, divided disks and cylinders, pipe tee, pipe network, Parts on a revised file, sketch from a face, waterline, selection by solid and opposite edge, XAO, terrain surface |
 | [Mesh roadmap](https://github.com/loumalouomega/VSCode-MDPA-Preview/blob/master/doc/roadmap.md) | Interfaces between many parts, transfer that keeps the total or the range, refinement criteria, coarsening, extra mesh checks, hexahedral refinement |
 | [Problemtypes roadmap](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/roadmap.md) | Kratos defaults check and particle–structure coupling, both delivered; the [ball on a plate](./guide/tutorial-ball-on-plate.md) is published |
