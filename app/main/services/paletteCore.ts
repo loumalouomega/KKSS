@@ -216,6 +216,8 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Transient Wall Cooling", path: "guide/tutorial-wall-cooling.html" },
   { title: "Heat Generation", path: "guide/tutorial-thermal-generation.html" },
   { title: "NAFEMS Heat Benchmarks", path: "guide/tutorial-nafems.html" },
+  { title: "NAFEMS Stress Benchmarks", path: "guide/tutorial-nafems-stress.html" },
+  { title: "Cook’s Membrane", path: "guide/tutorial-cooks-membrane.html" },
   { title: "Spinning Disc Benchmark", path: "guide/tutorial-rotating-disc.html" },
   { title: "Large-Bend Cantilever", path: "guide/tutorial-large-bend.html" },
   { title: "Clamped Square Plate", path: "guide/tutorial-clamped-plate.html" },
