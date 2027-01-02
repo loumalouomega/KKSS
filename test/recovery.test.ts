@@ -89,6 +89,32 @@ describe("RecoveryService", () => {
     expect(await s.checkpointEditor("editor", null, "x".repeat(RECOVERY_EDITOR_MAX_BYTES + 1))).toBe(false);
   });
 
+  it("a clean close settles an entry that is open again, and a crash keeps it", async () => {
+    const planted = async (pid: number) => crashedSession(pid, async (s) => { await s.checkpointEditor("editor", null, "lost work"); await s.checkpointEditor("other", null, "more"); });
+    await planted(8101);
+    const folder = path.join(root, sessionDirName({ pid: 8101, startSeconds: 1000 }));
+    const open = async (pid: number) => {
+      const live = new RecoveryService(root, { pid, liveStart: p => (p === pid ? 1000 : null) });
+      live.settleOnClose((await live.list()).find(l => l.entry.id === "editor")!);
+      return live;
+    };
+    await open(8102); // no dispose: this run crashed before its checkpoint was on disk
+    expect(fs.existsSync(path.join(folder, "editor.json"))).toBe(true);
+
+    (await open(8103)).dispose();
+    expect(fs.readdirSync(folder).sort()).toEqual(["other.json", "session.json"]); // nobody decided about the other one
+  });
+
+  it("a close in the middle of discard() finishes it", async () => {
+    await crashedSession(8201, async (s) => { await s.checkpointEditor("editor", null, "lost work"); });
+    const live = new RecoveryService(root, { pid: 8202, liveStart: p => (p === 8202 ? 1000 : null) });
+    const [item] = await live.list();
+    const discarding = live.discard(item);
+    live.dispose();
+    expect(fs.existsSync(item.directory)).toBe(false);
+    await discarding; // the files it still meant to remove are gone, which is no error
+  });
+
   it("discard() removes the entry and then the emptied session folder", async () => {
     await crashedSession(9201, async (s, a) => { await s.checkpointMesh("m", a, writeRecipe()); });
     const live = new RecoveryService(root, { pid: 9202, liveStart: DEAD });
