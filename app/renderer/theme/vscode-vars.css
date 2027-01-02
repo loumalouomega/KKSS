@@ -117,6 +117,7 @@
   --vscode-list-inactiveSelectionBackground: #37373d;
   --vscode-sideBarSectionHeader-background: transparent;
   --vscode-testing-iconPassed: #73c991;
+  --vscode-testing-iconFailed: #f14c4c;
 }
 
 /* VS Code Light Modern. */
@@ -200,6 +201,7 @@
   --vscode-list-inactiveSelectionBackground: #e4e6f1;
   --vscode-sideBarSectionHeader-background: transparent;
   --vscode-testing-iconPassed: #388a34;
+  --vscode-testing-iconFailed: #f14c4c;
 }
 
 /* VS Code Dark High Contrast. */
@@ -283,6 +285,7 @@
   --vscode-list-inactiveSelectionBackground: rgba(255, 255, 255, 0.12);
   --vscode-sideBarSectionHeader-background: #000000;
   --vscode-testing-iconPassed: #73c991;
+  --vscode-testing-iconFailed: #f14c4c;
 }
 
 /* VS Code Light High Contrast. */
@@ -366,6 +369,7 @@
   --vscode-list-inactiveSelectionBackground: #e0e0e0;
   --vscode-sideBarSectionHeader-background: #ffffff;
   --vscode-testing-iconPassed: #374e06;
+  --vscode-testing-iconFailed: #b5200d;
 }
 
 /* Give every page the editor look (the palette above follows the theme kind). */

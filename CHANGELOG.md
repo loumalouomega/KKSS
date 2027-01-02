@@ -7,6 +7,9 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- **Will it still fit?** Give a variable a tolerance such as ±0.1 or an ISO 286 class such as H7, and **Advanced ▸ Analysis ▸ Design Rules** shows what it does to a gap, a mass or a volume: the worst case, the likely range, the parts expected outside your limits and the share of each dimension. See [Design rules and tolerances](doc/guide/cad-mode.md#design-rules-and-tolerances).
+- **Design rules** stay with the model and say when an edit breaks one, for example a mass of at most 50 g or a gap of at least 0.2 mm. The assistant can set and check them too.
+- Sweeping a variable also moves the variables computed from it. They kept their old values, so the swept models were wrong.
 - **Hexahedra for more shapes.** Circles and cylinders can be **divided** into blocks that take structured hexahedra, and **Swept** hexahedra run through a stack of solids, such as a layered plate or a pin in its hole. **Check** beside a Part's divisions in the FE Mesh panel says which solids take hexahedra and selects the faces at fault.
 - **Frames fit at their joints.** **Fit ends** cuts members along the faces they meet, overlaps that remain are named with their volume, **Hinges** free member ends at joints you select, and **Frame ▸ Export beams…** writes the beam mesh for Kratos.
 - **Drawing sheets open one settings form** instead of a row of questions. It adds stepped sections, breaks in long parts, hole dimensions, a parts list with balloons, hatch patterns from a `.pat` file and templates you can save. Right-click an edge or face to pin a **weld or finish symbol**, which sheets and technical drawings show.

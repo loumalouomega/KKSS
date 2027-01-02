@@ -570,6 +570,13 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__shrinkwrap_mesh: "write",
   cad__sketch_dimension: "write",
 
+  // Design rules in the parts sidecar, and the tolerance analysis of the
+  // variables, which rebuilds the model in memory and writes nothing.
+  cad__set_design_rule: "write",
+  cad__delete_design_rule: "write",
+  cad__check_design_rules: "read",
+  cad__analyze_tolerances: "read",
+
   // ---- kratos-mdpa (76) ---------------------------------------------------
   mesh__mesh_resample: "write",
   mesh__mesh_periodic: "write",

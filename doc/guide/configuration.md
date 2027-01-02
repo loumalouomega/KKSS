@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 210 | 146 | 64 | 0 |
-| `cad` | 155 | 70 | 85 | 81 |
+| `cad` | 159 | 72 | 87 | 83 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 86 | 34 | 52 | 40 |
@@ -713,7 +713,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (155)</summary>
+<details><summary><code>cad</code> (159)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -721,6 +721,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__analyze_deviation` | write | paths: `path`, `referencePath`, `outputPath` |
 | `cad__analyze_passages` | read | — |
 | `cad__analyze_surface_geometry` | read | — |
+| `cad__analyze_tolerances` | read | — |
 | `cad__apply_edit_ops` | write | paths: `path` |
 | `cad__apply_mesh_preset` | write | paths: `path`, `libraryPath` |
 | `cad__assign_layer` | write | paths: `path` |
@@ -729,6 +730,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__carry_parts` | write | paths: `path`, `previousPath` |
 | `cad__check_brep_health` | read | — |
 | `cad__check_curvature` | read | — |
+| `cad__check_design_rules` | read | — |
 | `cad__check_draft` | read | — |
 | `cad__check_handoff_manifest` | read | — |
 | `cad__check_hex_readiness` | read | — |
@@ -751,6 +753,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__create_wake_region` | write | paths: `path` |
 | `cad__cut_to_symmetry_half` | write | paths: `path` |
 | `cad__decompose_to_primitives` | write | paths: `path`, `outputPath`, `saveScript.libraryPath` |
+| `cad__delete_design_rule` | write | paths: `path` |
 | `cad__delete_joint` | write | paths: `path` |
 | `cad__delete_named_pose` | write | paths: `path` |
 | `cad__describe_capabilities` | read | — |
@@ -853,6 +856,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__select_entities` | read | — |
 | `cad__select_mesh_region` | read | — |
 | `cad__set_configuration` | write | paths: `path` |
+| `cad__set_design_rule` | write | paths: `path` |
 | `cad__set_edit_op_state` | write | paths: `path` |
 | `cad__set_joint` | write | paths: `path` |
 | `cad__set_layer` | write | paths: `path` |
