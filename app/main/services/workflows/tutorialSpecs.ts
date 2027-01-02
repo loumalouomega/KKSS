@@ -65,7 +65,7 @@ export const TUTORIALS: Record<string, TutorialSpec> = {
       ["parts","Domain",{}],
       ["displacement","SymLeft",{"value":[0,0,0],"constrained":[true,false,false]}],
       ["displacement","SymBottom",{"value":[0,0,0],"constrained":[false,true,false]}],
-      ["surfacePressure","Load",{"value":100000000}],
+      ["surfacePressure","Load",{"value":-100000000}],
     ],
     materials: [["Domain",{"DENSITY":7850,"YOUNG_MODULUS":210000000000,"POISSON_RATIO":0.3}]],
   },
