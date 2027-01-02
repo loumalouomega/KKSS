@@ -584,6 +584,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   mesh__mesh_capabilities: "read",
   mesh__industrial_portal: "read",
   mesh__beam_section: "read",
+  mesh__steel_member_check: "write", // Optional CSV table.
   mesh__plot_table_read: "read",
   mesh__plot_dataset: "write", // Optional CSV/provenance export.
   // mesh 5.10.0: a named preset (sectionComparison/volumeTotal/

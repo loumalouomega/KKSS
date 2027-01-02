@@ -17,6 +17,7 @@
  * Nothing is solved or written.
  */
 import type { AppTool } from "../chat/appTools";
+import { resolveBeamRuns, type RunCombinationsOptions } from "./beamRunCases";
 
 export type ActionType = "permanent" | "variable" | "accidental";
 export type SignRule = "positive" | "negative" | "either";
@@ -700,7 +701,7 @@ export function evaluateLoadCombinations(options: LoadCombinationsOptions): Load
       "Direct-solve comparisons use difference = direct − linear and relativeDifferencePercent = 100 × difference / max(|linear|, |direct|); when both values are near zero (scale <= 1e-12) relative difference is null and absolute difference <= 1e-9 is checked instead. A comparison with missing responses or units is incomplete with withinTolerance null; available linear responses still form the envelope unless they are null/unavailable.",
     ],
     exclusions: [
-      "No structural solver, linear combination of fields, meshes or internal forces is run; responses are caller-supplied scalar values per load case and combination, not field interpolation or stress reconstruction.",
+      "No structural solver, linear combination of fields, meshes or internal forces is run; responses are scalar values per load case and combination, typed or read from a beam run at a node or a place on an element, not field interpolation or stress reconstruction.",
       "Generated code combinations (for example automatic leading/trailing variable-action selection or factor tables from a standard) are not constructed: users enter combination rows, factors, exclusivity groups and sign rules explicitly, and the tool previews their consequences.",
       "Changing contact, plasticity and geometric nonlinearity are only boolean case flags here; the tool requires dedicated solves and cannot verify that a provided direct solve actually activated the intended nonlinear model beyond checking the declared stiffness revision.",
       "Compatibility checks cover active stiffness revisions and response units only; mesh revisions, material revisions, solver settings, load directions, time-step histories and multi-field sign semantics are not validated and must be supplied consistently.",
@@ -709,15 +710,37 @@ export function evaluateLoadCombinations(options: LoadCombinationsOptions): Load
   };
 }
 
+const RUN_SCHEMA = {
+  type: "object", additionalProperties: false, required: ["path"],
+  description: "A solved beam run (beam-results.jsonl) to read the responses from, instead of typed values",
+  properties: {
+    path: { type: "string", minLength: 1 },
+    frame: { anyOf: [{ type: "integer", minimum: 1 }, { type: "string", enum: ["last"] }] },
+  },
+};
+
 export function loadCombinationsTool(): AppTool {
   return {
     name: "app__run_load_combinations",
     description:
-      "Read-only load cases, combinations and envelopes over explicit scalar case responses. Declares permanent/variable/accidental cases with stiffnessRevision, optional changeContact/plasticity/geometricNonlinearity flags, responses [{id, value, unit?}], combination factors per case id, optional exclusivityGroups and signRules (positive/negative/either), optional directSolves [{combinationId, stiffnessRevision, responses}] and units. Evaluates active factors, sign/exclusivity exclusions, compatible linear superposition Σ f_c R_c with missing/unit conflicts left null with reasons, refuses linear superposition when a case changes contact/plasticity/geometric nonlinearity or stiffness revisions differ, requires dedicated solves for those combinations, rejects mismatched direct-solve stiffness revisions, compares matching direct solves against linear responses with per-response differences/tolerance, returns governing combination per response envelope (min/max), a factor/status table, solve counts, findings, formula, assumptions and exclusions. Never solves or writes.",
+      "Read-only load cases, combinations and envelopes over scalar case responses, typed or read from solved beam runs. For runs, give each case run {path to beam-results.jsonl, frame?} and list what to read once in the top-level responses: {id, node, displacement: x|y|z} or {id, element, force: N|Vy|Vz|T|My|Mz, at?: 0..1}; the stiffness revision then comes from the model in the run, so runs of different models are not combined. Declares permanent/variable/accidental cases with stiffnessRevision, optional changeContact/plasticity/geometricNonlinearity flags, responses [{id, value, unit?}], combination factors per case id, optional exclusivityGroups and signRules (positive/negative/either), optional directSolves [{combinationId, stiffnessRevision, responses}] and units. Evaluates active factors, sign/exclusivity exclusions, compatible linear superposition Σ f_c R_c with missing/unit conflicts left null with reasons, refuses linear superposition when a case changes contact/plasticity/geometric nonlinearity or stiffness revisions differ, requires dedicated solves for those combinations, rejects mismatched direct-solve stiffness revisions, compares matching direct solves against linear responses with per-response differences/tolerance, returns governing combination per response envelope (min/max), a factor/status table, solve counts, findings, formula, assumptions and exclusions. Never solves or writes.",
     inputSchema: {
       type: "object", additionalProperties: false, required: ["cases", "combinations"],
       properties: {
         comparisonTolerancePercent: { type: "number", minimum: 0 },
+        responses: {
+          type: "array", minItems: 1, maxItems: 200,
+          description: "What to read from every run: a displacement of a node in m, or a section force of an element in N or N·m",
+          items: {
+            type: "object", additionalProperties: false, required: ["id"],
+            properties: {
+              id: { type: "string", minLength: 1 }, label: { type: "string", minLength: 1 },
+              node: { type: "integer", minimum: 1 }, displacement: { type: "string", enum: ["x", "y", "z"] },
+              element: { type: "integer", minimum: 1 }, force: { type: "string", enum: ["N", "Vy", "Vz", "T", "My", "Mz"] },
+              at: { type: "number", minimum: 0, maximum: 1, description: "Place along the element from its first node (default 0.5)" },
+            },
+          },
+        },
         units: { type: "object", additionalProperties: { type: "string", minLength: 1 } },
         signRules: { type: "object", additionalProperties: { type: "string", enum: ["positive", "negative", "either"] } },
         exclusivityGroups: {
@@ -726,8 +749,9 @@ export function loadCombinationsTool(): AppTool {
         cases: {
           type: "array", minItems: 1, maxItems: 200,
           items: {
-            type: "object", additionalProperties: false, required: ["id", "actionType", "stiffnessRevision", "responses"],
+            type: "object", additionalProperties: false, required: ["id", "actionType"],
             properties: {
+              run: RUN_SCHEMA,
               id: { type: "string", minLength: 1 },
               actionType: { type: "string", enum: ["permanent", "variable", "accidental"] },
               label: { type: "string", minLength: 1 },
@@ -764,8 +788,9 @@ export function loadCombinationsTool(): AppTool {
         directSolves: {
           type: "array", maxItems: 500,
           items: {
-            type: "object", additionalProperties: false, required: ["combinationId", "stiffnessRevision", "responses"],
+            type: "object", additionalProperties: false, required: ["combinationId"],
             properties: {
+              run: RUN_SCHEMA,
               combinationId: { type: "string", minLength: 1 },
               stiffnessRevision: { type: "string", minLength: 1 },
               responses: {
@@ -784,6 +809,6 @@ export function loadCombinationsTool(): AppTool {
         },
       },
     },
-    invoke: async (args) => evaluateLoadCombinations(args as unknown as LoadCombinationsOptions),
+    invoke: async (args) => evaluateLoadCombinations(await resolveBeamRuns(args as unknown as RunCombinationsOptions)),
   };
 }

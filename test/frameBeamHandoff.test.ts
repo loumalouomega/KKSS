@@ -6,6 +6,7 @@ import { caseBeamProfiles, matchBeamProfiles, sweepBeamProfiles } from "../mesh-
 import { parseMdpa } from "../mesh-host/src/parser/mdpaParser";
 import { parseHandoff } from "../mesh-host/src/problemtype/handoff";
 import { suggestHandoffAssignments, applyHandoffSuggestions } from "../mesh-host/src/problemtype/handoffSuggestions";
+import { sectionProperties } from "../mesh-host/src/problemtype/beamSection";
 import { structural } from "../mesh-host/src/problemtype/builtins/structural";
 import { defaultCaseState } from "../mesh-host/src/problemtype/api";
 import { TOOL_ACCESS } from "../app/main/services/chat/toolPolicy";
@@ -28,11 +29,19 @@ it("maps CAD member sections into the matching structural materials by SubModelP
   const materials = applyHandoffSuggestions(state, structural.decl, report).state.materials;
   expect(materials).toHaveLength(4);
   const values = (i: number) => materials.find(m => m.smpPath === parts[i].name)!.values;
-  expect(values(0).CROSS_AREA).toBeCloseTo(0.00099026, 12);
-  expect(values(0).I33).toBeCloseTo(1.633226782e-6, 14);
+  // Rolled sections bring their dimensions, and the case writes constants with the root fillets.
+  expect(values(0)).toMatchObject({ sectionShape: "i", sectionWidth: expect.closeTo(0.055, 12), sectionHeight: expect.closeTo(0.1, 12), sectionWall: expect.closeTo(0.0041, 12), sectionFlange: expect.closeTo(0.0057, 12), sectionRadius: expect.closeTo(0.007, 12) });
+  const ipe100 = sectionProperties(values(0))!;
+  // EN 10365: A 10.3 cm², I_y 171 cm⁴, I_z 15.9 cm⁴.
+  expect(ipe100.CROSS_AREA).toBeCloseTo(0.00103232, 8);
+  expect(ipe100.I33 / 1.71e-6).toBeCloseTo(1, 2);
+  expect(ipe100.I22 / 1.592e-7).toBeCloseTo(1, 2);
   expect(values(1)).toMatchObject({ sectionShape: "pipe", sectionDiameter: expect.closeTo(0.0483, 14), sectionWall: 0.0032 });
-  expect(values(2).CROSS_AREA).toBeCloseTo(0.001348, 12);
-  expect(values(3).CROSS_AREA).toBeCloseTo(0.002, 12);
+  // No radius is known for this channel, so its corners stay sharp.
+  expect(values(2)).toMatchObject({ sectionShape: "u" });
+  expect(sectionProperties(values(2))!.CROSS_AREA).toBeCloseTo(0.001348, 12);
+  // HEA100: 21.2 cm².
+  expect(sectionProperties(values(3))!.CROSS_AREA).toBeCloseTo(0.00212361, 7);
 });
 
 it("requires write approval and scopes both frame paths", () => {
