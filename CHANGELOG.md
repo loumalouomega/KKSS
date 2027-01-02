@@ -95,6 +95,7 @@ full auto-generated compare links.
 
 - Enable vectorized CFD case generation for GPU and OpenMP with the shared Fluid Dynamics problemtype.
 - Include the spatial Timoshenko bending sign correction and explicit CrLinear bending release reporting.
+- Update the VTK-wasm renderer to 9.7.20261227, and `ws`, which `pyodide` uses, for a high-severity advisory.
 
 ## [4.6.0] - 2026-12-30
 
