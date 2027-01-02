@@ -12,6 +12,7 @@ import { readHatchFile } from "../../../cad/src/hatchFileStore";
 import { resolveLayerDrawFilter, type LayerDrawSubset } from "../../../cad/src/layersSidecar";
 import { exportFrameMeshTool, type Pipeline } from "../../../cad/src/mcpTools";
 import type { CompareSource } from "../../../cad/src/modelDiffHost";
+import type { ExplodedView } from "../../../cad/src/explodedViews";
 import type { Annotation, HostToWebview, Layer, Part } from "../../../cad/src/protocol";
 import type { EditOp } from "../../../cad/src/editOps";
 import type { FileRoute } from "../../../cad/src/fileRouter";
@@ -46,6 +47,7 @@ export interface SheetDocument {
   route: FileRoute;
   runtimePath: string;
   parts: Part[];
+  explodedViews: readonly ExplodedView[];
   layers: Layer[];
   annotations: Annotation[];
   selectedFaces: string[];
@@ -73,6 +75,7 @@ export async function exportSheet(deps: SheetDeps, doc: SheetDocument): Promise<
     initial: lastSettings,
     layers: doc.layers.map((l) => ({ id: l.id, name: l.name })),
     ...(brep && doc.selectedFaces.length > 0 ? { selectedFaces: doc.selectedFaces } : {}),
+    ...(brep ? { explodedViews: doc.explodedViews.map((v) => ({ name: v.name, steps: v.steps.length })) } : {}),
     templates: async () => {
       const user = parseSheetTemplatesJson(await textOf(libraryPath));
       const { merged } = mergeSheetTemplates(parseSheetTemplatesJson(await textOf(bundledSheetTemplatesPath(doc.runtimePath))), user);
@@ -113,7 +116,7 @@ export async function exportSheet(deps: SheetDeps, doc: SheetDocument): Promise<
       warnings.forEach(status);
       const source = compareSourceOf(doc.route, src.bytes, src.format, deps.tailOps(), doc.route.format === "gltf" ? await deps.gltfBuffers(src.bytes) : undefined);
       const hatchText = settings.hatchPatterns ? await readHatchFile(doc.modelPath, settings.hatchPatterns.file) : undefined;
-      const fromParts = sheetPartOptions(settings, needsParts(settings) ? doc.parts : [], source.kind === "brep", hatchText);
+      const fromParts = sheetPartOptions(settings, needsParts(settings) ? doc.parts : [], source.kind === "brep", hatchText, doc.explodedViews);
       fromParts.warnings.forEach(status);
       const result = await deps.exportDrawingSheet(source, {
         ...sheetExportOptions(settings, fromParts, layerFilter),

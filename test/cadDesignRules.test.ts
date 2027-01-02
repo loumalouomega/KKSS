@@ -1,4 +1,4 @@
-/** Design rules in KKSS's own CAD host: kernel inputs, the sidecar, and rules that follow an edit. */
+/** Design rules and exploded views in KKSS's own CAD host: kernel inputs, the sidecar, and ids that follow an edit. */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import * as fs from "node:fs/promises";
 import * as os from "node:os";
@@ -6,11 +6,12 @@ import * as path from "node:path";
 
 vi.mock("electron", () => ({ app: { getPath: () => os.tmpdir(), isPackaged: false }, dialog: {}, shell: {}, BrowserWindow: class {}, ipcMain: { on: () => undefined } }));
 
-import { documentRules, rebindWithRules, type DocumentRulesDeps } from "../app/main/services/cadDesignRules";
+import { documentRules, openStored, rebindWithStored, type DocumentRulesDeps, type StoredDeps } from "../app/main/services/cadDesignRules";
 import { applyScadOverrides } from "../app/main/services/cadScadOverrides";
 import { readPartsFile, writeParts } from "../app/main/cadSidecars";
 import { runRebindPartsOnChange } from "../app/main/services/cadLoaders";
 import type { DesignRule } from "../cad/src/designRules";
+import type { ExplodedView } from "../cad/src/explodedViews";
 import type { HostToWebview, Part } from "../cad/src/protocol";
 
 let dir = "";
@@ -90,7 +91,7 @@ describe("rules that follow an edit", () => {
   it("moves the measured faces with the edit and saves them, without showing them as Parts", async () => {
     const { rules } = open(), save = vi.fn(async () => undefined);
     rules.adopt([gap]);
-    const result = await rebindWithRules(rules, [bar], async (all) => { expect(all.length).toBeGreaterThan(1); return { parts: swap(all), moved: 1 }; }, save);
+    const result = await rebindWithStored(rules, undefined, [bar], async (all) => { expect(all.length).toBeGreaterThan(1); return { parts: swap(all), moved: 1 }; }, save);
     expect(result).toEqual({ parts: [bar], moved: 1 });
     expect(rules.rules).toEqual([{ ...gap, a: { id: "face-5" } }]);
     expect(save).toHaveBeenCalledOnce();
@@ -98,7 +99,7 @@ describe("rules that follow an edit", () => {
 
   it("leaves a document without rules alone", async () => {
     const save = vi.fn(async () => undefined), rebind = vi.fn(async (parts: Part[]) => ({ parts }));
-    expect(await rebindWithRules(undefined, [bar], rebind, save)).toEqual({ parts: [bar] });
+    expect(await rebindWithStored(undefined, undefined, [bar], rebind, save)).toEqual({ parts: [bar] });
     expect(rebind).toHaveBeenCalledWith([bar]);
     expect(save).not.toHaveBeenCalled();
   });
@@ -113,6 +114,65 @@ describe("rules that follow an edit", () => {
       } as never, args as never).catch(() => undefined);
       expect(rebind).toHaveBeenCalledTimes(hasRules ? 1 : 0);
     }
+  });
+});
+
+describe("exploded views of an open document", () => {
+  const apart: ExplodedView = { name: "Service", steps: [{ move: [{ id: "solid-1" }], direction: [0, 0, 1], distance: 5 }] };
+  const plane = { id: "plane-1", name: "Lid", origin: [0, 0, 4], normal: [0, 0, 1] };
+  const opened = (over: Partial<StoredDeps> = {}) => {
+    const posts: HostToWebview[] = [], asked: unknown[][] = [], save = vi.fn(async () => undefined);
+    const answer = { ways: [], blocked: [], overlapping: [], steps: [], stuck: [], units: [], warnings: [] };
+    const [rules, assembly] = openStored({
+      brep: true, runtimePath: "/runtime", save, progress: () => ({}) as never, post: (m) => void posts.push(m),
+      state: () => ({ ops: [box, { ...(box as object), center: [20, 0, 0] } as never], variables: [], config: { configurations: [], activeConfiguration: null, configSuppressed: [] } as never, bakedThrough: 1, planes: [plane] as never, parts: [bar] }),
+      read: async () => ({ bytes: new Uint8Array([7]), format: "step" }),
+      kernel: {
+        measureRules: async () => ({ readings: [{ value: 1 }], skipped: [], counts: { solids: 1, faces: 6, edges: 12 }, ms: 1 }),
+        checkPartRemoval: async (...a: unknown[]) => { asked.push(a); return answer; }, planAssemblySteps: async (...a: unknown[]) => { asked.push(a); return answer; },
+      } as never,
+      ...over,
+    }, { parts: [bar], poses: [], joints: [], rules: [light], explodedViews: [apart] });
+    return { rules, assembly, posts, asked, save };
+  };
+
+  it("hands the stored views over and asks the kernel about the edits that are not in the file yet", async () => {
+    const { rules, assembly, posts, asked } = opened();
+    expect(rules.rules).toEqual([light]);
+    expect(posts).toContainEqual({ type: "explodedViews", views: [apart] });
+    await assembly.removal({ type: "removalRequest", requestId: "1", part: "Bar" });
+    await assembly.plan({ type: "disassemblyRequest", requestId: "2", allowance: 0.1 });
+    expect(asked).toEqual([
+      ["/runtime", new Uint8Array([7]), "step", [expect.objectContaining({ center: [20, 0, 0] })], [{ id: "p1", name: "Bar", solids: ["solid-0"] }], "p1", {}],
+      ["/runtime", new Uint8Array([7]), "step", [expect.objectContaining({ center: [20, 0, 0] })], [{ id: "p1", name: "Bar", solids: ["solid-0"] }], { allowance: 0.1 }],
+    ]);
+    expect(posts.slice(-2).map((p) => p.type)).toEqual(["removalResult", "disassemblyResult"]);
+  });
+
+  it("says that a mesh cannot be taken apart", async () => {
+    const { assembly, posts, asked } = opened({ brep: false });
+    await assembly.plan({ type: "disassemblyRequest", requestId: "1" });
+    expect(asked).toEqual([]);
+    expect(posts.at(-1)).toMatchObject({ type: "assemblyError", requestId: "1", message: expect.stringMatching(/solids/) });
+  });
+
+  it("follows renumbered solids with no Part and no rule on them, and saves", async () => {
+    const { assembly, save } = opened(), none = vi.fn(async () => undefined);
+    const to2 = async (all: Part[]) => ({ parts: all.map((p) => ({ ...p, volumes: p.volumes.map((id) => (id === "solid-1" ? "solid-2" : id)) })) });
+    expect(await rebindWithStored(undefined, assembly, [], to2, none)).toEqual({ parts: [] });
+    expect(assembly.views[0]!.steps[0]!.move).toEqual([{ id: "solid-2" }]);
+    expect(none).toHaveBeenCalledOnce();
+    await assembly.change([]);
+    expect(save).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the views that a Parts write does not name", async () => {
+    const model = path.join(dir, "case.step");
+    await writeParts(model, [bar], undefined, undefined, [light], [apart]);
+    await writeParts(model, [{ ...bar, name: "Rod" }]);
+    expect(await readPartsFile(model)).toMatchObject({ parts: [{ name: "Rod" }], rules: [light], explodedViews: [apart] });
+    await writeParts(model, [bar], undefined, undefined, undefined, []);
+    expect(await readPartsFile(model)).toMatchObject({ rules: [light], explodedViews: [] });
   });
 });
 

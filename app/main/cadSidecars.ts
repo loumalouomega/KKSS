@@ -11,8 +11,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { CAD_SIDECAR, MACRO_LIBRARY_NAME, MESH_PRESET_LIBRARY_NAME } from "./services/sidecarSuffixes";
 import { writeFileAtomic } from "./services/atomicWrite";
-import { parsePartsFile, parsePartsJson, serializePartsFile, type PartsFile } from "../../cad/src/partsSidecar";
+import { emptyPartsFile, parsePartsFile, parsePartsJson, serializePartsFile, type PartsFile } from "../../cad/src/partsSidecar";
 import type { DesignRule } from "../../cad/src/designRules";
+import type { ExplodedView } from "../../cad/src/explodedViews";
 import { readFcstdAnalyses } from "../../cad/src/fcstdFem";
 import { readXao } from "../../cad/src/xao";
 import type { IntentPart } from "./services/workflows/contracts";
@@ -45,7 +46,7 @@ export const readPartsFile = async (
   try {
     return parsePartsFile(await fs.readFile(`${modelPath}${CAD_SIDECAR.parts}`, "utf8"));
   } catch {
-    return { parts: [], poses: [], joints: [], rules: [] };
+    return emptyPartsFile();
   }
 };
 export const readParts = async (modelPath: string): Promise<Part[]> => {
@@ -66,21 +67,22 @@ export const readIntentParts = async (modelPath: string): Promise<Pick<IntentPar
     a.conditions.flatMap((c) => (c.suppressed ? [] : [{ name: c.name, ...(c.role ? { role: c.role } : {}), condition: { kind: c.kind } }])));
 };
 /**
- * Writes the sidecar beside the model. `poses`, `joints` and `rules` default to
- * what is already on disk (cad's partsStore rule), so a Parts-panel write never
- * drops MCP-authored named poses, checking-only joints or design rules.
+ * Writes the sidecar beside the model. What is not given stays as it is on disk
+ * (cad's partsStore rule), so a Parts-panel write never drops named poses,
+ * checking-only joints, design rules or exploded views.
  */
 export const writeParts = async (
   modelPath: string,
   parts: Part[],
   poses?: readonly NamedPose[],
   joints?: readonly Joint[],
-  rules?: readonly DesignRule[]
+  rules?: readonly DesignRule[],
+  explodedViews?: readonly ExplodedView[]
 ): Promise<void> => {
-  const existing = poses === undefined || joints === undefined || rules === undefined ? await readPartsFile(modelPath) : undefined;
+  const existing = poses === undefined || joints === undefined || rules === undefined || explodedViews === undefined ? await readPartsFile(modelPath) : undefined;
   await writeFileAtomic(
     `${modelPath}${CAD_SIDECAR.parts}`,
-    serializePartsFile(path.basename(modelPath), parts, poses ?? existing!.poses, joints ?? existing!.joints, rules ?? existing!.rules)
+    serializePartsFile(path.basename(modelPath), parts, poses ?? existing!.poses, joints ?? existing!.joints, rules ?? existing!.rules, explodedViews ?? existing!.explodedViews)
   );
 };
 
