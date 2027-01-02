@@ -91,6 +91,17 @@ Use this to find out whether a part can be taken out, and to draw how an assembl
 
 Only straight moves are tried. "No straight way out" therefore does not mean that the part cannot be assembled: it may need a turn or a flexible part. Large assemblies are compared with triangles once 300 exact checks are used, and the result says so.
 
+## Redraw an imported part
+
+An imported STEP or IGES file has faces but no sketch and no dimensions. This turns a flat face into a sketch that you can change, and the sketch into a new solid.
+
+1. Select one flat face in **Surf** mode, open **Advanced ▸ Analysis ▸ Sketch** and press **From face**. Keep **With dimensions** on to get the lengths, radii and positions as variables.
+2. The outline and every hole are now curves and stay selected. Choose **Extrude** and give the thickness. The holes stay open.
+3. Delete the original with **Delete solids**.
+4. Change a variable in **Variables**, for example `length_1`, and press **Solve** in the Sketch panel.
+
+Splines and ellipses are left out and named, and their loop stays open there. The sketch keeps no link to the face.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:
@@ -198,7 +209,7 @@ The ribbon's tabs are **View · Model · Inspect · Mesh · Export**, with **Sel
 
 ![Surface Tools panel](/screenshots/cad-surface-tools.png)
 
-- **CAD-Preview 3.47.0 additions**: the **B-rep Health** panel gains an opt-in **Self-intersection** checkbox (the model is tessellated, welded and tested with meshio++; the report lists same-solid face pairs that cross, sampled, never proof of absence — the assistant's `check_brep_health` takes `selfIntersection: true`). **STEP face colours** (display-only, lowest colour layer; **Settings ▸ CAD Viewer ▸ Show STEP Face Colours**) are wired through but not yet shown in KKSS: the host's colour read is dormant until a kernel crash on the reload after a second File ▸ Save is resolved. The heaviest mesh loops (weld, components, topology census, STL/OBJ/PLY parsing, deviation map, draft and silhouette walks) run in a small Rust/WebAssembly core for meshes of 20,000 triangles or more, with the TypeScript kept as the fallback; `CAD_PREVIEW_CAD_CORE=off` disables it.
+- **CAD-Preview 3.47.0 additions**: the **B-rep Health** panel gains an opt-in **Self-intersection** checkbox (the model is tessellated, welded and tested with meshio++; the report lists same-solid face pairs that cross, sampled, never proof of absence — the assistant's `check_brep_health` takes `selfIntersection: true`). **STEP face colours** (display-only, lowest colour layer; **Settings ▸ CAD Viewer ▸ Show STEP Face Colours**) show the colours that the file gives its faces, until the model is edited. The heaviest mesh loops (weld, components, topology census, STL/OBJ/PLY parsing, deviation map, draft and silhouette walks) run in a small Rust/WebAssembly core for meshes of 20,000 triangles or more, with the TypeScript kept as the fallback; `CAD_PREVIEW_CAD_CORE=off` disables it.
 - **CAD-Preview 4.0.0 additions**:
   - **Constrained sketches.** Sketch ops (`addLine`, `addPoint`) can carry **constraints** — coincident, horizontal/vertical, point-to-point distance/X/Y, equal length, or a fixed point — stored beside the op list in `<model>.edits.json`. The **Sketch** panel lists them and **Solve** runs them with the bundled PlaneGCS solver: a clean solve writes the solved numbers back into the ops (the model replays and the document reads dirty until you **Save**) and reports the degrees of freedom; a conflicting sketch names the conflicting constraints and changes nothing. An expression-bound component counts as fixed. The assistant has `solve_sketch` (a write, like the panel's Solve).
   - **Curvature, symmetry, sheet metal and flow volume panels.** **Curvature** reports each face's minimum radius of curvature (empty for planes) and can colour the view by gaussian/mean curvature with iso-lines. **Symmetry** tests reflection about the three principal planes through the centre of mass and reports the common-volume ratio per plane. **Sheet Metal** develops a folded constant-thickness part at a K-factor — bend radii/angles, flat length and width, outline and bend lines — or refuses by name (non-sheet part, variable thickness, non-cylindrical bends). **Flow Volume** writes the fluid region as a **new** STEP beside the model (box, C-shape or internal cavity, margins in body diagonals) with inlet/outlet/wall/far-field Parts — the source file is never written. All four are B-rep only and refuse mesh sources by name; the assistant has `check_curvature`, `find_symmetry`, `unfold_sheet_metal` and `extract_flow_volume`.

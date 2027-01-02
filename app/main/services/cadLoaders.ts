@@ -22,7 +22,7 @@ import type { cadCompute } from "../cadComputeClient";
 import { rebaseOpOutcomes } from "../cadOpOutcomes";
 import {
   applyInterfaceDrop, geometryMessage, loadMeshBytesMessage, meshioPartsOutcome, partsEqualByJson,
-  rebaseMidSurfaceFacts, rebaseSketchEntities, stepFaceColoursAction, stepPmiMessage,
+  rebaseMidSurfaceFacts, rebaseSketchEntities, stepPmiMessage,
 } from "./cadExportText";
 import {
   buildPartsFromCsgColors, csgColorPartsNote,
@@ -43,11 +43,6 @@ import {
 } from "./cadExportText";
 
 /** What the B-rep load hands back: base-shape colour groups, STEP layer facts and the latest mid-surface fact. */
-/** Set once the session's single STEP layer/material read has been attempted. */
-let layerReadDone = false;
-/** Test hook: forget that the layer read has run. */
-export function resetLayerReadForTests(): void { layerReadDone = false; }
-
 export interface HandleBRepFacts {
   csgColors: CsgColorGroup[] | undefined;
   stepLayerFacts: XcafLayerFactsReport | null;
@@ -66,7 +61,8 @@ export interface HandleBRepDeps {
   bakedPrefixKinds: () => Parameters<typeof rebaseOpOutcomes>[3];
   rememberOpOutcomes: (outcomes: BRepLoadResult["opOutcomes"]) => void;
   resolveAssemblyTree: () => Promise<TreeNode | null | undefined>;
-  stepColourGate: () => { readEnabled: boolean; wanted: boolean; bakedThisSession: boolean };
+  /** The Show STEP Face Colours setting. */
+  wantsStepColours: () => boolean;
   readStepFaceColours: (bytes: Uint8Array) => Promise<{ colours: Array<{ faceId: string; rgb: number }> } | null>;
   readStepPmiFacts: (bytes: Uint8Array) => Promise<unknown>;
   partsSidecarEmpty: () => Promise<boolean>;
@@ -79,9 +75,8 @@ export interface HandleBRepDeps {
  * The B-rep load pipeline (extracted from cadHost's handleBRep): read the
  * (possibly .scad-converted) source, tessellate with the replayed tail,
  * post warnings → geometry (op outcomes/buckets/sketch entities re-based
- * onto full-history rows) → tree (with the dormant assembly-upgrade path),
- * then the STEP-only display extras (per-face colours awaited so they
- * never overlap the next save's OCCT session; PMI fire-and-forget) and
+ * onto full-history rows) → tree (upgraded once the STEP assembly is read),
+ * then the STEP-only display extras (per-face colours, PMI) and
  * finally the layer/material facts for an unedited STEP with an empty
  * Parts sidecar. Returns the csg colour groups + layer facts for the
  * caller to turn into Parts; undefined when superseded or failed (the
@@ -164,8 +159,7 @@ export async function runHandleBRep(
     // cad 3.14.0 "Post geometry before the XCAF assembly tree": the kernel
     // deferred the STEP assembly read so the geometry above went out first.
     // Upgrade the flat tree in a second message once it finishes. Non-fatal
-    // by design — any failure or supersede leaves the flat tree. Dormant
-    // while the synchronous read above stays in place.
+    // by design — any failure or supersede leaves the flat tree.
     if (assemblyPending) {
       void deps.resolveAssemblyTree()
         .then((nested) => {
@@ -182,15 +176,9 @@ export async function runHandleBRep(
     // `face-N`, so any replayed op posts an empty list to clear. Non-fatal,
     // epoch-guarded; `cadPreview.showStepColors: false` opts out.
     if (effectiveFormat === "step") {
-      const gate = deps.stepColourGate();
-      // Never on the reload that follows a File ▸ Save bake (see
-      // stepFaceColoursAction in cadExportText.ts for the gate).
-      if (stepFaceColoursAction({ ...gate, opsLength: args.ops.length }) === "clear") {
+      if (!deps.wantsStepColours() || args.ops.length > 0) {
         deps.post({ type: "faceColours", colours: [] });
       } else {
-        // Awaited, not fire-and-forget: the read shares the one OCCT
-        // singleton with the next save/export/reload, and an overlapping
-        // STEP session crashed the app in CI (cad-save second save).
         try {
           const report = await deps.readStepFaceColours(bytes);
           if (deps.isCurrent()) deps.post({ type: "faceColours", colours: report?.colours ?? [] });
@@ -204,11 +192,7 @@ export async function runHandleBRep(
     // document (an empty report clears the list once ops replay), after
     // geometry, non-fatal, never persisted.
     if (effectiveFormat === "step") {
-      // Same hazard as the colour read: every STEPCAF read shares the one OCCT
-      // singleton, and an overlapping or post-bake session crashes the kernel
-      // (SIGSEGV on the reload after a second File > Save, CI cad-save). So the
-      // read is awaited (never fire-and-forget) and skipped after a bake.
-      if (args.ops.length > 0 || deps.stepColourGate().bakedThisSession) {
+      if (args.ops.length > 0) {
         deps.post(stepPmiMessage(null));
       } else {
         try {
@@ -225,14 +209,9 @@ export async function runHandleBRep(
     // Awaited (unlike the fire-and-forget PMI above) because the caller
     // creates Parts from the returned facts; non-fatal on any failure.
     let stepLayerFacts: XcafLayerFactsReport | null = null;
-    // One layer read per app session: a second STEPCAF layer parse in the same OCCT
-    // instance killed the process in CI (cad-submodule-features, the second STEP opened),
-    // the same crash class as the colour read. Later documents simply get no auto-Parts
-    // from layers/materials; PMI and everything else are unaffected.
-    if (effectiveFormat === "step" && args.ops.length === 0 && !deps.stepColourGate().bakedThisSession && !layerReadDone) {
+    if (effectiveFormat === "step" && args.ops.length === 0) {
       try {
         if (await deps.partsSidecarEmpty()) {
-          layerReadDone = true;
           stepLayerFacts = await deps.readStepLayerFacts(bytes).catch(() => null);
         }
       } catch { /* no Parts from layers/materials this load */ }

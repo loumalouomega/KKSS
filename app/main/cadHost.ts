@@ -288,7 +288,7 @@ import { writeFileAtomic } from "./services/atomicWrite";
 import { CAD_SIDECAR } from "./services/sidecarSuffixes";
 import { ViewRequestCorrelator } from "./services/viewRequestCorrelator";
 import { macroSummaries, meshPresetSummaries } from "./services/cadLibrarySummaries";
-import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, bomOrigins, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runSizeReport, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runRebindPartsOnChange, sendFrameProfilesTo, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepFaceColoursAction, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
+import { applyInterfaceDrop, baseStemOf, blankModelDefaultPath, BLANK_MODEL_CREATED_MESSAGE, blankModelExistsMessage, blankModelRouteRefusal, comparableMeshRefusal, deviationMaxOf, exportDefaultPathOf, exportTargetChoices, exportUnitChoices, fitLevelByLabel, fitLevelChoices, fitOutcomeMessage, fixupGeoUnrolledXao, geometryMessage, h5CompanionName, LAYER_FILTER_BREP_ONLY_MESSAGE, LAYER_FILTER_EMPTY_MESSAGE, layerFilterChoices, layerFilterNames, layerFilterOmitted, loadMeshBytesMessage, meshioOpsExtension, meshioPartsOutcome, meshOpStepText, meshSweepResultMessage, overwriteExistingMessage, partitionOutputsOf, partitionStatusText, partitionStemOf, preprocessRouteRefusal, primitiveExportRefusal, primitiveMacroNamePrompt, primitiveMacroProbeRefusal, primitiveMacroScriptDoc, prismLayerOverwriteRefusal, prismLayerRows, projectToCadRows, promoteFormatChoices, promoteRefusal, rebaseSketchEntities, remeshAlreadyExistsMessage, remeshCancelledMessage, remeshDefaultPath, remeshResultMessage, remeshTargetRefusal, remeshTargets, rewriteCompanionReference, ENTITY_FACTS_ROUTE_MESSAGE, runBom, bomOrigins, runBrepHealth, runClashCheck, runColorField, runEntityFacts, runFitRegion, runResolveSelector, runClashCheckAll, runFlowVolumeExtract, runHoleTable, runMassProperties, runMeasureExact, runMeshHeal, runMeshDeviation, runMeshingExport, runPassages, runPrimitiveRecognize, runQualityGate, runSelectEntities, runSelectorSynthesize, OP_PREVIEW_ROUTE_MESSAGE, runMeshioOps, runOpPreview, runMacroRun, runMacroSaveCurrent, runMacroDelete, runMeshPresetApply, runMeshPresetSaveCurrent, runMeshPresetDelete, runRecordTurntable, runDraft, runSizeReport, runCurvature, runSheet, runSymmetry, runPrintability, runSketchSolve, runPromoteToBrep, runRepairMesh, runSurfaceTool, runFitMeshToCad, runDecomposeExport, runDecomposeSaveMacro, runExportSilhouette, runExportModel, runNewBlankModel, runHealPartSelectors, runSavePreprocess, runLoadPreprocess, runMeshioOpsSaveFlow, runHandleBRep, runHandleMeshio, runLoadModel, runAutoCreateCsgColorParts, runAutoCreateStepLayerParts, runAutoCreateMidSurfaceParts, runRebindPartsOnChange, sendFrameProfilesTo, type HandleBRepFacts, runStandardPartsSearch, runStandardPartsThumbs, runStandardPartsInsert, runImportText, runMeshingGenerate, runMeshingSweepBody, runRemeshJobBody, savedMacroMessage, shouldConsiderCsgColorParts, shouldConsiderStepLayerParts, silhouetteContentOf, silhouetteRefusal, silhouetteViewChoices, stepPmiMessage, surfaceToolDefaultPath, surfaceToolOverwriteRefusal, surfaceToolRefusal, writeCompanionFixup, xaoCompanionName } from "./services/cadExportText";
 import { BREP_FORMATS, cadDocumentDirty, configStateOf, configSuppressionSaveRefusalOf, effectiveEditsOf, loadRouteKind, nextDocumentInfoSync, panelSource, relativePathOf, requireBRepFormat, requireComparableMeshFormat, requireMeshFormat, type OcctSourceFormat } from "./services/cadConfigState";
 
 /**
@@ -429,16 +429,6 @@ const SAVE_FS: SaveFs = {
   rm: (p) => fs.rm(p, { force: true }),
 };
 
-/**
- * cad 3.47.0 STEP per-face colours need a STEPCAF read in the shared OCCT
- * instance. With that read on, the kernel crashes on the reload after the second
- * File ▸ Save in CI (`tools/e2e/cad-save.mjs`) — the same SIGSEGV family
- * `deferAssemblyTree: false` works around — so the read is dormant (the viewer
- * is sent an empty list) until it is proven safe. `cadPreview.showStepColors`
- * and the `faceColours` message wiring stay in place, like `assemblyPending`.
- */
-const STEP_COLOUR_READ = false;
-
 export class CadHost {
   private doc: { path: string; route: FileRoute | undefined } | undefined;
   /** Webview round-trips with no timeout of their own (mesh export,
@@ -564,8 +554,6 @@ export class CadHost {
    *  replayed against the loaded body. Read from the sidecar and advanced by
    *  File ▸ Save (`saveDocument`) or by another process (`cad__save_model`). */
   private currentBakedThrough = 0;
-  /** A File ▸ Save bake committed in this session (reset with the document). */
-  private bakedThisSession = false;
   private currentParts: Part[] = [];
   /** Named poses / checking-only joints stored in `<model>.parts.json` (cad
    *  4.3/4.4): hydrated with the parts and posted so the viewer pickers work. */
@@ -1114,7 +1102,6 @@ export class CadHost {
       this.currentBakedThrough = before;
       throw err;
     }
-    this.bakedThisSession = true;
   }
 
   /** Persists and posts whichever of Parts/annotations/layers a save's rebind changed. */
@@ -1204,7 +1191,6 @@ export class CadHost {
     this.currentConfigurations = [];
     this.currentActiveConfiguration = null;
     this.currentBakedThrough = 0;
-    this.bakedThisSession = false;
     this.currentParts = [];
     this.currentNamedPoses = [];
     this.currentJoints = [];
@@ -2883,7 +2869,7 @@ export class CadHost {
     // forked kernel child).
     if (
       msg.type === "sketchSolveRequest" ||
-      msg.type === "sketchCreateRequest" ||
+      msg.type === "sketchCreateRequest" || msg.type === "sketchFromFaceRequest" ||
       msg.type === "sketchUnderlayRequest" ||
       msg.type === "sketchDimensionRequest" ||
       msg.type === "sketchTrimExtendRequest"
@@ -2900,6 +2886,10 @@ export class CadHost {
         postSketchState: (message) => this.postSketchState(message), post: (message) => this.post(message),
         rememberReport: (result) => { this.lastSketchReport = result.report; this.lastSketchSkipped = result.skipped; },
         clearReport: () => { this.lastSketchReport = null; this.lastSketchSkipped = []; },
+        faceOutline: async (face) => {
+          const src = await this.readOcctSource(doc.path, doc.route!.format, []);
+          return cadCompute.faceOutline(this.runtimePath, src.bytes, src.format as OcctSourceFormat, resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops, face);
+        },
         solveSketch: (input) => cadCompute.solveSketch(input), isCurrent: () => epoch === this.epoch,
       }, msg);
       return;
@@ -3211,12 +3201,9 @@ export class CadHost {
           tessellationParamsFor(normalizeTessellationQuality(
             stateStore.get(CAD_DEFAULT_KEYS.tessellationQuality, DEFAULT_TESSELLATION_QUALITY)
           )),
-          // cad 3.14.0's deferred STEP assembly read crashes the kernel
-          // (SIGSEGV) on the reload after a second File > Save, so the read
-          // is synchronous until that is fixed upstream. The
-          // `assemblyPending` upgrade stays wired and dormant while false.
+          // The assembly tree of a STEP file follows once the geometry is on screen.
           {
-            deferAssemblyTree: false,
+            deferAssemblyTree: true,
             detailEdgeAreaRatio: normalizeDetailEdgeAreaRatio(stateStore.get(CAD_DEFAULT_KEYS.detailEdgeAreaRatio)),
           }
         ),
@@ -3224,11 +3211,7 @@ export class CadHost {
       bakedPrefixKinds: () => this.currentEdits.slice(0, this.currentBakedThrough).map((o) => o.op),
       rememberOpOutcomes: (outcomes) => { this.lastOpOutcomes = outcomes; },
       resolveAssemblyTree: () => cadCompute.resolveAssemblyTreeForDocument(this.sessionId, this.runtimePath),
-      stepColourGate: () => ({
-        readEnabled: STEP_COLOUR_READ,
-        wanted: stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false,
-        bakedThisSession: this.bakedThisSession,
-      }),
+      wantsStepColours: () => stateStore.get<boolean>(CAD_DEFAULT_KEYS.showStepColors, true) !== false,
       readStepFaceColours: (bytes) => cadCompute.readStepFaceColours(this.runtimePath, bytes),
       readStepPmiFacts: (bytes) => cadCompute.readStepPmiFacts(this.runtimePath, bytes),
       partsSidecarEmpty: async () => (await readParts(modelPath)).length === 0,
