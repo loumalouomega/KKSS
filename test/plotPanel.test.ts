@@ -52,3 +52,24 @@ it("isolates messages by sender and disposes listeners/controller with the windo
   second.dispose(); expect(ipcMain.listenerCount("plots:toHost")).toBe(0);
   expect(ipcMain.listenerCount("plots:initialState")).toBe(0);
 });
+
+it("opens cad's drawing sheet form with the theme, and lets only its own script run", async () => {
+  const { createSheetFormPanel, sheetFormPage } = await import("../app/main/services/plotPanel");
+  const { drawingSheetFormHtml } = await import("../cad/src/drawingSheetFormHtml");
+  const html = drawingSheetFormHtml({ defaultTitle: "<b>plate</b>.step" }, "abc123");
+  const page = sheetFormPage(html, ":root { --x: $&; }", "vscode-light");
+  expect(page).toContain('<body class="vscode-light">');
+  expect(page).toContain("<style>:root { --x: $&; }</style>");
+  expect(page.match(/<script nonce="abc123">/g)).toHaveLength(2);
+  expect(page.indexOf("acquireVsCodeApi = ")).toBeLessThan(page.indexOf("= acquireVsCodeApi()"));
+  expect(page).not.toContain("<b>plate</b>");
+  expect(() => sheetFormPage("<html><head></head><body></body></html>", "", "vscode-dark")).toThrow(/nonce/);
+  const panel = createSheetFormPanel("Sheet"), win = state.windows[0], receive = vi.fn();
+  expect(win.options.webPreferences).toMatchObject({ contextIsolation: true, nodeIntegration: false, sandbox: true, additionalArguments: ["--kkss-channel=sheet"] });
+  panel.webview.onDidReceiveMessage(receive);
+  ipcMain.emit("plots:toHost", { sender: win.webContents }, { type: "ready" });
+  expect(receive).not.toHaveBeenCalled();
+  ipcMain.emit("sheet:toHost", { sender: win.webContents }, { type: "ready" });
+  expect(receive).toHaveBeenCalledOnce();
+  panel.dispose();
+});

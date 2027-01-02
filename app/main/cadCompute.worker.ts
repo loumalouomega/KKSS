@@ -59,6 +59,7 @@ import * as scadWasm from "../../cad/src/scadWasmService";
 import * as brepRefit from "../../cad/src/brepRefit";
 import * as interfaceDetection from "../../cad/src/interfaceDetection";
 import * as smallFeatureHost from "../../cad/src/smallFeatureHost";
+import * as hexReadinessHost from "../../cad/src/hexReadinessHost";
 // The parsed-B-rep cache holds live OCCT handles, so it lives here rather than
 // in the host (see the module's own doc comment).
 import * as brepCache from "./cadBRepCache";
@@ -124,6 +125,7 @@ const modules: Array<[string, object]> = [
   ["brepRefit", brepRefit],
   ["interfaceDetection", interfaceDetection],
   ["smallFeatureHost", smallFeatureHost],
+  ["hexReadinessHost", hexReadinessHost],
   ["cadBRepCache", brepCache],
 ];
 
