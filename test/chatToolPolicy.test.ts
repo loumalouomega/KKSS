@@ -232,7 +232,7 @@ describe("the table itself", () => {
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(584);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(585);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -258,7 +258,7 @@ describe("the table itself", () => {
     for (const n of ["cad__find_mesh_intersections", "cad__measure_mesh_thickness", "cad__select_mesh_region", "mesh__mesh_intersections"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("read");
     }
-    expect(mesh).toHaveLength(86);
+    expect(mesh).toHaveLength(87);
     expect(TOOL_ACCESS.mesh__beam_section).toBe("read");
     for (const n of ["mesh__mesh_section_resultant", "mesh__mesh_linearize_stress", "mesh__mesh_combine"]) {
       expect(TOOL_ACCESS[n as keyof typeof TOOL_ACCESS]).toBe("write");
@@ -669,6 +669,7 @@ describe("the table itself", () => {
       "mesh__problem_unpack",
       "mesh__problemtype_describe",
       "mesh__problemtype_list",
+      "mesh__steel_member_check",
       "mesh__view_render",
       "mesh__wind_tunnel_generate",
     ]);
