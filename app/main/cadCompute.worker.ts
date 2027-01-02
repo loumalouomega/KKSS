@@ -60,6 +60,7 @@ import * as brepRefit from "../../cad/src/brepRefit";
 import * as interfaceDetection from "../../cad/src/interfaceDetection";
 import * as smallFeatureHost from "../../cad/src/smallFeatureHost";
 import * as hexReadinessHost from "../../cad/src/hexReadinessHost";
+import * as ruleMeasure from "../../cad/src/ruleMeasure";
 // The parsed-B-rep cache holds live OCCT handles, so it lives here rather than
 // in the host (see the module's own doc comment).
 import * as brepCache from "./cadBRepCache";
@@ -126,10 +127,12 @@ const modules: Array<[string, object]> = [
   ["interfaceDetection", interfaceDetection],
   ["smallFeatureHost", smallFeatureHost],
   ["hexReadinessHost", hexReadinessHost],
+  ["ruleMeasure", ruleMeasure],
   ["cadBRepCache", brepCache],
 ];
 
-const api: Record<string, (...args: never[]) => unknown> = {};
+/** Every function the client can call by name. Exported for the test that compares the two lists. */
+export const api: Record<string, (...args: never[]) => unknown> = {};
 const owner = new Map<string, string>();
 for (const [name, mod] of modules) {
   for (const [key, value] of Object.entries(mod)) {

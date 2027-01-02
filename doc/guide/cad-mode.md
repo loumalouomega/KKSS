@@ -67,6 +67,19 @@ The weekly and manually triggered **Verification** workflow runs both frame chec
 
 Open a mesh such as an STL in Pre-Processing. The **Repair Mesh** panel checks the surface automatically. Select a defect row to locate the affected region. Expand **Options** to adjust the treatment of holes and intersections, then select **Repair automatically…** and choose a new STL filename. KKSS preserves the original and refuses to replace an existing file. Inspect the reported defects after repair before using the new surface.
 
+## Design rules and tolerances
+
+Use this to find out whether parts still fit when their sizes vary, and to keep limits that an edit must not break. It needs a model of exact surfaces (STEP, IGES, BREP, OpenSCAD or a drawn model).
+
+1. Give a variable a tolerance in the **±** field of its row: `±0.1`, `+0.2/-0.1`, or an ISO 286 class such as `H7` or `g6`.
+2. Open **Advanced ▸ Analysis ▸ Design Rules** and choose what to measure: mass, volume, distance or gap. Select one or two faces in the view and press **From selection**, or type the name of a Part.
+3. Give a lowest value, a highest value or both, and press **Save rule**. ✓ is met, ✗ is broken and ? cannot be checked.
+4. Press **±** beside the rule. KKSS rebuilds the model with each toleranced variable at its limits and shows the worst case, the likely range, the parts expected outside your limits and the share of each dimension. Tighten the one with the largest share first.
+
+A quick model is checked again after every edit. A slow one marks its rules **Out of date** until you press **Check**. A rule whose face or Part is gone is never counted as met. Rules are saved with the Parts beside the model and follow their faces when an edit moves them.
+
+The likely range assumes that each dimension is normally distributed about the middle of its tolerance. Real production can differ, so use the worst case where a part must always fit.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:

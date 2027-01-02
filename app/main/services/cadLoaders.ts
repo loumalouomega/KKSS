@@ -527,6 +527,8 @@ export interface RebindPartsDeps {
     annotations: RebindResult["annotations"];
     layers: RebindResult["layers"];
     layersNextId: number;
+    /** Design rules measure entities too: an edit has to move their ids even with no Part. */
+    hasRules?: boolean;
   };
   applyRebind: (change: {
     parts?: Part[];
@@ -555,7 +557,7 @@ export async function runRebindPartsOnChange(
   args: { previousOps: EditOp[]; newOps: EditOp[]; bakedThrough: number },
 ): Promise<void> {
   const state = deps.currentState();
-  if (state.parts.length === 0 && state.annotations.length === 0 && state.layers.length === 0) return;
+  if (state.parts.length === 0 && state.annotations.length === 0 && state.layers.length === 0 && !state.hasRules) return;
   if (JSON.stringify(args.previousOps) === JSON.stringify(args.newOps)) return;
   const previousTail = replayTail(args.previousOps, args.bakedThrough);
   const newTail = replayTail(args.newOps, args.bakedThrough);
