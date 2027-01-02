@@ -534,6 +534,7 @@ async function copyArtifacts() {
       .map(name => [`app/renderer/picker/previews/${name}`, out(`renderer/picker/previews/${name}`)]),
     ["app/renderer/home/index.html", out("renderer/home/index.html")],
     ["app/renderer/home/home.css", out("renderer/home/home.css")],
+    ["icons/app/lips.svg", out("renderer/home/lips.svg")],
     ["app/renderer/about/about.html", out("renderer/about/about.html")],
     ["app/renderer/about/about.css", out("renderer/about/about.css")],
     ["app/renderer/shortcuts/shortcuts.html", out("renderer/shortcuts/shortcuts.html")],

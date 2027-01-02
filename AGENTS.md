@@ -3151,8 +3151,10 @@ No pdflatex? tectonic + poppler via micromamba is a verified drop-in for the
 **app icon** is `icons/tikz-app/kkss.tex` (teal lips over a tessellated KKSS wordmark
 with a wireframe second K) → `icons/app/icon{,-256,-1024}.png`, consumed by
 `electron-builder.yml` and copied to `out/icon.png` for the Linux window icon.
-Regenerate with `npm run build:icons`; commit sources + regenerated artifacts
-together. `node icons/icon-sheet.mjs` (`test/iconSheet.test.ts`) validates every SVG/PNG icon against `shellIcons.ts` and writes a labelled contact sheet.
+Home shows `icons/app/lips.svg` (`tikz-app/lips.tex`): the same lips alone, with no
+tile or lettering, because the page has its own KKSS title and theme background. Both
+read `tikz-app/lips-mesh.inc`. Regenerate with `npm run build:icons`; commit sources +
+regenerated artifacts together. `node icons/icon-sheet.mjs` (`test/iconSheet.test.ts`) validates every SVG/PNG icon against `shellIcons.ts` and writes a labelled contact sheet.
 
 ## License
 

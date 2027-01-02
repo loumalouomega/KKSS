@@ -71,21 +71,23 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
     const isCurrent = () => epochCurrent && deps.isCurrent();
     try {
       const { values: sketchValues } = evaluateVariables(effectiveVariables(deps.variables(), deps.configState()).variables);
+      const constraints = deps.constraints();
       await runSketchSolve({
         solveSketch: () => deps.solveSketch({
           ops: deps.edits(),
-          constraints: deps.constraints(),
+          constraints,
           values: sketchValues,
           ...(msg.drag ? { drag: msg.drag } : {}),
         }),
         rememberReport: (result) => deps.rememberReport(result),
         persistCleanSolve: async (result) => {
           deps.setEdits(result.ops);
-          await deps.writeEdits(result.ops, deps.variables(), deps.constraints());
+          deps.setConstraints(constraints);
+          await deps.writeEdits(result.ops, deps.variables(), constraints);
           deps.postEdits();
           if (deps.isOcct) deps.loadModel();
         },
-        describeConstraint: (index) => describeSketchConstraint(deps.constraints()[index]),
+        describeConstraint: (index) => describeSketchConstraint(constraints[index]),
         isCurrent,
         postSketchState: (message) => deps.postSketchState(message),
         post: (message) => deps.post(message),
@@ -241,6 +243,8 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
         deps.postSketchState(result.reason);
         deps.post({ type: "status", text: `Sketch ${msg.action} refused — ${result.reason}` });
       } else {
+        // The constraints of an undone op go: the new list has no redo.
+        deps.setConstraints(deps.constraints());
         deps.setEdits(result.ops);
         deps.clearReport();
         await deps.writeEdits(result.ops, deps.variables(), deps.constraints());

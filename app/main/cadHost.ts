@@ -141,8 +141,9 @@ import {
 } from "../../cad/src/xcafLayerParts";
 import { formatPmiDimension } from "../../cad/src/xcafPmi";
 import { PALETTE } from "../../cad/src/webview/partsModel";
-import { describeSketchConstraint, type SketchConstraint } from "../../cad/src/sketchConstraints";
+import { describeSketchConstraint, remapSketchConstraints, sameIndices, type SketchConstraint } from "../../cad/src/sketchConstraints";
 import { handleSketchHostMessage } from "./services/cadSketchHost";
+import { applyScadOverrides } from "./services/cadScadOverrides";
 import type { SketchSolveReport } from "../../cad/src/sketchSolver";
 import { DISPLAY_ONLY_MESH_FORMATS, displayOnlyMeshMessage } from "../../cad/src/fileRouter";
 import { normalizeDetailEdgeAreaRatio } from "../../cad/src/detailEdges";
@@ -456,8 +457,10 @@ export class CadHost {
   /** Sketch constraints (cad 4.0.0, roadmap 6.4 Phase 1): adopted from the edits
    *  sidecar wherever the ops are; the panel lists them and Solve runs them
    *  host-side. `lastSketchReport`/`lastSketchSkipped` are the last solve's
-   *  facts (cleared when the ops change underneath them). */
+   *  facts (cleared when the ops change underneath them). Keeps those of an
+   *  undone op too, as redo brings it back: read `liveSketchConstraints`. */
   private currentSketchConstraints: SketchConstraint[] = [];
+  private liveSketchConstraints = (): SketchConstraint[] => remapSketchConstraints(this.currentSketchConstraints, sameIndices(this.currentEdits.length));
   private lastSketchReport: SketchSolveReport | null = null;
   private lastSketchSkipped: Array<{ index: number; reason: string }> = [];
   /** The sidebar panel the webview last reported focused (`panelFocused`, cad
@@ -830,7 +833,7 @@ export class CadHost {
       .map(({ op, index }) => ({ op: index, kind: op.op }));
     this.post({
       type: "sketchState",
-      constraints: this.currentSketchConstraints.map((c, index) => ({ index, description: describeSketchConstraint(c) })),
+      constraints: this.liveSketchConstraints().map((c, index) => ({ index, description: describeSketchConstraint(c) })),
       report: this.lastSketchReport,
       skipped: this.lastSketchSkipped,
       curves,
@@ -919,7 +922,7 @@ export class CadHost {
         writeParts(this.doc.path, this.currentParts),
         writeLayers(this.doc.path, this.currentLayers, this.currentLayersNextId),
         writePlanes(this.doc.path, this.currentPlanes),
-        writeEdits(this.doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.currentSketchConstraints),
+        writeEdits(this.doc.path, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.liveSketchConstraints()),
         writeAnnotations(this.doc.path, this.currentAnnotations),
         ...(this.currentViewState ? [writeViewState(this.doc.path, this.currentViewState)] : []),
         ...(this.currentMeshOptions
@@ -1095,7 +1098,7 @@ export class CadHost {
     const before = this.currentBakedThrough;
     this.currentBakedThrough = next;
     try {
-      await writeEdits(doc.path, this.currentEdits, this.currentVariables, next, this.configState(), this.currentSketchConstraints);
+      await writeEdits(doc.path, this.currentEdits, this.currentVariables, next, this.configState(), this.liveSketchConstraints());
     } catch (err) {
       this.currentBakedThrough = before;
       throw err;
@@ -1552,38 +1555,13 @@ export class CadHost {
     // sidecar watcher to reconcile either (the same reason `edits.externalFrom`
     // is not ported).
     if (msg.type === "scadApplyOverrides") {
-      if (!doc.route || doc.route.format !== "scad") return;
-      void (async () => {
-        try {
-          const text = await fs.readFile(doc.path, "utf8");
-          const { defines, warnings } = validateScadOverrides(parseScadParameters(text), msg.overrides);
-          this.currentScadOverrides = defines;
-          try {
-            await writeScadOverrides(doc.path, this.currentScadOverrides);
-          } catch (err) {
-            this.post({
-              type: "error",
-              message: `Could not save Customizer overrides: ${(err as Error).message}`,
-            });
-            return;
-          }
-          this.post({ type: "scadOverrides", overrides: this.currentScadOverrides });
-          for (const w of warnings) this.post({ type: "status", text: w });
-          if (this.currentParts.length > 0 || this.currentAnnotations.length > 0) {
-            this.post({
-              type: "status",
-              text: "Customizer overrides changed the base shape — Part and annotation ids may have shifted; check highlights before meshing.",
-            });
-          }
-          this.loadModel(true);
-        } catch (err) {
-          this.post({
-            type: "error",
-            message: `Could not apply Customizer overrides: ${(err as Error).message}`,
-          });
-        }
-      })();
-      return;
+      if (doc.route?.format !== "scad") return;
+      return void applyScadOverrides(doc.path, msg.overrides, {
+        write: writeScadOverrides, post: (message) => this.post(message),
+        set: (defines) => { this.currentScadOverrides = defines; },
+        hasEntityIds: () => this.currentParts.length > 0 || this.currentAnnotations.length > 0,
+        reload: () => this.loadModel(true),
+      });
     }
 
     if (msg.type === "exportVariables") {
@@ -1597,6 +1575,11 @@ export class CadHost {
 
     if (msg.type === "editsChanged") {
       const previousOps = this.currentEdits;
+      if (msg.indexMap) {
+        const live = this.liveSketchConstraints(), gone = live.length - remapSketchConstraints(live, msg.indexMap).length;
+        this.currentSketchConstraints = remapSketchConstraints(this.currentSketchConstraints, msg.indexMap);
+        if (gone > 0) this.post({ type: "status", text: `Removed ${gone} sketch constraint(s) together with the edit they used.` });
+      }
       this.currentEdits = msg.ops;
       this.currentVariables = msg.variables;
       // The ops moved: a prior solve report no longer describes them.
@@ -1618,7 +1601,7 @@ export class CadHost {
           this.currentVariables,
           this.currentBakedThrough,
           this.configState(),
-          this.currentSketchConstraints
+          this.liveSketchConstraints()
         ).then(undefined, (err) =>
           this.post({ type: "error", message: `Could not save edits: ${(err as Error).message}` })
         );
@@ -2862,7 +2845,7 @@ export class CadHost {
         isOcct: doc.route?.strategy === "occt",
         edits: () => this.currentEdits, setEdits: (ops) => { this.currentEdits = ops; },
         variables: () => this.currentVariables, setVariables: (v) => { this.currentVariables = v; },
-        constraints: () => this.currentSketchConstraints, setConstraints: (c) => { this.currentSketchConstraints = c; },
+        constraints: () => this.liveSketchConstraints(), setConstraints: (c) => { this.currentSketchConstraints = c; },
         configState: () => this.configState(),
         writeEdits: (ops, variables, constraints) => writeEdits(doc.path, ops, variables, this.currentBakedThrough, this.configState(), constraints),
         postEdits: () => this.postEdits(), loadModel: () => this.loadModel(),
