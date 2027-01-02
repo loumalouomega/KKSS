@@ -34,7 +34,7 @@ import {
 } from "../../../cad/src/xcafLayerParts";
 import { PALETTE } from "../../../cad/src/webview/partsModel";
 import { midSurfacePartsFromFact, midSurfacePartsNote, type MidSurfaceOpFact } from "../../../cad/src/midSurface";
-import { pipeParts, pipePartsNote } from "../../../cad/src/pipeNetworkParts";
+import { pipePart, pipeParts, pipePartsNote } from "../../../cad/src/pipeNetworkParts";
 import type { TeePartSpec } from "../../../cad/src/pipeTeeParts";
 import { randomUUID } from "node:crypto";
 import { replayTail } from "../../../cad/src/editsSidecar";
@@ -431,23 +431,16 @@ export async function runAutoCreateMidSurfaceParts(
   deps: AutoCreatePartsDeps,
   args: { fact: MidSurfaceOpFact | undefined; pipes?: NamedPipes },
 ): Promise<void> {
-  const named = args.pipes?.specs ?? [];
-  if (!args.fact && named.length === 0) return;
+  const pipes = args.pipes?.specs ?? [];
+  if (!args.fact && pipes.length === 0) return;
   try {
     if (deps.currentPartsCount() > 0) return;
     if ((await deps.readPartsOnDisk()).length > 0) return;
-    const specs: Array<{ name: string; surfaces: string[]; thicknessMm?: number }> = args.fact ? midSurfacePartsFromFact(args.fact) : [...named];
-    if (specs.length === 0) return;
-    const parts: Part[] = specs.map((s, i) => ({
-      id: randomUUID(),
-      name: s.name,
-      color: PALETTE[i % PALETTE.length],
-      volumes: [],
-      surfaces: s.surfaces,
-      lines: [],
-      points: [],
-      ...(s.thicknessMm !== undefined ? { thicknessMm: s.thicknessMm } : {}),
-    }));
+    const named: Array<Omit<Part, "id" | "color">> = args.fact
+      ? midSurfacePartsFromFact(args.fact).map((s) => ({ name: s.name, volumes: [], surfaces: s.surfaces, lines: [], points: [], thicknessMm: s.thicknessMm }))
+      : pipes.map(pipePart);
+    if (named.length === 0) return;
+    const parts: Part[] = named.map((p, i) => ({ id: randomUUID(), color: PALETTE[i % PALETTE.length], ...p }));
     await deps.applyParts(parts);
     deps.postStatus(args.fact ? midSurfacePartsNote(parts.length) : pipePartsNote(args.pipes?.op, parts.length));
   } catch (err) {

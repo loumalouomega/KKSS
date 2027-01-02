@@ -36,3 +36,35 @@ await scenario('cad-pipe-network', async c => {
   assert.equal(saved('edits').ops.length, 2, 'in the same edit');
   assert.deepEqual(fs.readFileSync(file), source, 'the STEP file is untouched');
 });
+
+/** A tee divided into blocks, and the hexahedra that fill them. */
+await scenario('cad-pipe-hexahedra', async c => {
+  const file = c.copy('cad/examples/STP/block.stp', 'tee.stp');
+  fs.writeFileSync(`${file}.edits.json`, JSON.stringify({ version: 1, source: 'tee.stp', bakedThrough: 0, ops: [{ op: 'deleteSolids', targets: ['solid-0'] }], variables: [] }));
+  const parts = () => { try { return JSON.parse(fs.readFileSync(`${file}.parts.json`, 'utf8')).parts; } catch { return []; } };
+  const app = await c.launch(file);
+  const cad = await c.page(app, 'cad');
+  await cad.locator('#doc-chip-name').getByText('tee.stp', { exact: true }).waitFor();
+  const form = cad.locator('#edits-params'), report = form.locator('.pipe-table-report');
+  await cad.evaluate(() => [...document.querySelectorAll('.op-btn')].find(b => b.querySelector('.op-name')?.textContent === 'Pipe network').click());
+  const choose = (option) => form.locator('select').filter({ has: cad.locator('option', { hasText: option }) }).selectOption({ label: option });
+  await choose('Fluid inside');
+  await choose('Hexahedra');
+  await form.locator('.pipe-table-text').fill('node,Run,,-50,0,0\nnode,Tee,,0,0,0\nnode,Out,,80,0,0\nnode,Branch,,0,50,0\nrun,,,Run,Tee,Out\nrun,20,2,Tee,Branch');
+  await report.getByText('the pipes at Tee differ in size').waitFor();
+  await form.locator('.pipe-table-text').fill('node,Run,,-50,0,0\nnode,Tee,,0,0,0\nnode,Out,,80,0,0\nnode,Branch,,0,50,0\nrun,,,Run,Tee,Out\nrun,,,Tee,Branch');
+  await report.getByText('24 blocks for hexahedra').waitFor();
+  await form.getByRole('button', { name: 'Add', exact: true }).click();
+  await until(() => parts().length === 5, 'the blocks, the wall and the open ends become Parts');
+  const fluid = parts()[0];
+  assert.deepEqual([fluid.name, fluid.volumes.length, fluid.meshStructured], ['Fluid', 24, { divisions: 3, bySize: true }]);
+
+  // The sidebar shows one panel at a time.
+  await cad.locator('.panel-tools select').selectOption('meshing-panel');
+  await cad.locator('#meshing-generate').click();
+  const counts = async () => /Nodes: ([\d,.]+) · Elements: ([\d,.]+)/.exec(await cad.locator('#meshing-status').innerText())?.slice(1).map(n => Number(n.replace(/\D/g, '')));
+  await until(async () => (await counts())?.[1] > 0, 'the mesh is generated', 120_000);
+  const [nodes, elements] = await counts();
+  assert.ok(nodes > elements, `hexahedra have fewer cells than nodes, tetrahedra many more (got ${nodes} nodes, ${elements} elements)`);
+  if (process.env.KKSS_E2E_SHOTS) await cad.screenshot({ path: `${process.env.KKSS_E2E_SHOTS}/pipe-hexahedra.png` });
+});

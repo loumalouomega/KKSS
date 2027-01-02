@@ -86,6 +86,7 @@ export default defineConfig({
               { text: 'Cantilever Eigenmodes', link: '/guide/tutorial-eigen' },
               { text: 'Fluid Channel', link: '/guide/tutorial-fluid' },
               { text: 'Circular Pipe Flow', link: '/guide/tutorial-pipe-flow' },
+              { text: 'Pipe Tee on Hexahedra', link: '/guide/tutorial-pipe-tee' },
               { text: 'Turbulent Obstacle Flow', link: '/guide/tutorial-rans' },
               { text: 'Conduction', link: '/guide/tutorial-thermal' },
               { text: 'Convective End', link: '/guide/tutorial-thermal-convective' },
