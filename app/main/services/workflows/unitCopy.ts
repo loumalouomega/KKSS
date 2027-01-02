@@ -100,7 +100,7 @@ export function millimetreMdpa(text: string): string {
 }
 
 /** How each field reads in the restated case. */
-const READS: Record<string, number> = { DISPLACEMENT: 1e3, ROTATION: 1, REACTION: 1, REACTION_MOMENT: 1e3, VON_MISES_STRESS: 1e-6 };
+const READS: Record<string, number> = { DISPLACEMENT: 1e3, ROTATION: 1, REACTION: 1, REACTION_MOMENT: 1e3, VON_MISES_STRESS: 1e-6, RECOVERED_STRESS: 1e-6 };
 const key = (q: Quantity) => [q.field, q.kind, q.component, q.region, q.reduction, q.time].join("|");
 
 export function compareMillimetres(original: readonly Quantity[], restated: readonly Quantity[], tolerance = 1e-3): EffectReport {

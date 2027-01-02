@@ -193,6 +193,28 @@ For a finished topology study, **Check this shape** on the Home screen (or `app_
 
 The check is refused, and creates nothing, when the cut leaves loose pieces or removes part of a support or loaded face; loads are never moved to another surface. An optimiser that was free to remove material under the load usually ends this way. It handles cases with one material region. The cut surface follows the density on the nodes and is not smoothed, so peak stresses at sharp corners depend on the mesh.
 
+## Looking closer at a hot spot
+
+The highest stress of a part often depends on the mesh, and a finer mesh everywhere is slow. **Check and share ▸ Look closer at a hot spot** on the Home screen (or `app__study_zoom`) solves only the region around the peak again, with much smaller elements.
+
+1. Solve a static, linear study of a solid part. Use quadratic elements if you can, for the reason below.
+2. Choose **Look closer at a hot spot**. Leave the point empty to take the highest stress of the run, or give one. Leave the size empty to take a few elements each way.
+3. KKSS makes a new study. It cuts a box out of the mesh, halves the elements twice, follows round faces and makes the elements quadratic. The cut faces move as they did in the solved part. Your study is not changed.
+4. Plan and run the new study, then open **Review run**. **Closer look at a hot spot** shows the highest stress now and before, and how far the two runs are apart on the cut faces.
+
+Supports and loads inside the box stay. Those outside are left out and listed: their effect comes in through the cut faces.
+
+**The review warns when the answer is not reliable:**
+
+- The stress on the cut faces differs by more than 5%. The box is too small, or the first mesh too coarse.
+- The highest stress lies at the cut, so the box does not hold the peak.
+- The peak lies in a sharp inner corner. The stress there rises with every finer mesh. Give the corner its real radius.
+- The first run used linear elements. The region keeps the movement of the first run, with its error.
+
+On a plate with a hole, the peak after a quadratic first run came within 0.2% of a mesh that is fine everywhere. After linear quadrilaterals or hexahedra it stayed about 2% low, and after linear tetrahedra 5% low.
+
+A **Total force** that the box would cut is refused, because only a share of it would act. So are links between two parts when only one is inside. Shells, beams, nonlinear and moving cases are not covered yet.
+
 ## Checking a crack in KKSS
 
 A scan found a flaw, or a rule asks you to assume one. **Check and share ▸ Check a crack** on the Home screen (or `app__study_cracked_copy`) tells you whether it grows under the loads of a study.
@@ -205,7 +227,7 @@ A scan found a flaw, or a rule asks you to assume one. **Check and share ▸ Che
 
 A small circular crack in a large block has a published answer, K = 2σ√(a/π). With elements a quarter, a sixth and a ninth of the radius, the highest value came out 3.6 %, 1.6 % and 0.2 % too low.
 
-- The copies use quadratic elements and the AMGCL linear solver when the study left the solver on automatic. Kratos’s automatic choice needs minutes and gigabytes at these sizes; AMGCL needs seconds.
+- The copies use quadratic elements and the AMGCL linear solver when the study left the solver on automatic. Kratos’s automatic choice needs minutes and gigabytes at these sizes; AMGCL needs seconds. The run stops when the forces do not balance, so an unfinished solve cannot pass for an answer.
 - An even pressure on both faces of the crack counts. Other loads on the faces, thermal strain, several stiffnesses and moving loads are refused.
 - The method holds while the material stays elastic. The review warns when the material law can yield or the result shows plastic strain.
 - The verdict is for one load and one crack. It does not cover growth over many load cycles.

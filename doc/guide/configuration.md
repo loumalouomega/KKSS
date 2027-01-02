@@ -489,14 +489,14 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
-| `app` | 209 | 146 | 63 | 0 |
+| `app` | 210 | 146 | 64 | 0 |
 | `cad` | 155 | 70 | 85 | 81 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
-| `mesh` | 85 | 33 | 52 | 40 |
+| `mesh` | 86 | 34 | 52 | 40 |
 | `pdf` | 12 | 12 | 0 | 0 |
 
-<details><summary><code>app</code> (209)</summary>
+<details><summary><code>app</code> (210)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -693,6 +693,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `app__study_transient_from_steady` | write | — |
 | `app__study_turned_copy` | write | — |
 | `app__study_uncertainty_set` | write | — |
+| `app__study_zoom` | write | — |
 | `app__turn_changes` | read | — |
 | `app__tutorial_fetch` | write | — |
 | `app__tutorial_list` | read | — |
@@ -1005,7 +1006,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>mesh</code> (85)</summary>
+<details><summary><code>mesh</code> (86)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -1079,6 +1080,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `mesh__mesh_split` | write | paths: `path`, `outputDir` |
 | `mesh__mesh_symmetry_plane` | read | — |
 | `mesh__mesh_transform` | write | paths: `path`, `recipePath`, `outputPath` |
+| `mesh__mesh_zoom_check` | read | — |
 | `mesh__plot_dataset` | write | — |
 | `mesh__plot_preset` | write | — |
 | `mesh__plot_run_bind` | read | — |
