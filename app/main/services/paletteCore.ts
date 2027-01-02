@@ -210,6 +210,7 @@ export const MANUAL_PAGES: readonly { title: string; path: string }[] = [
   { title: "Cantilever Eigenmodes", path: "guide/tutorial-eigen.html" },
   { title: "Fluid Channel", path: "guide/tutorial-fluid.html" },
   { title: "Circular Pipe Flow", path: "guide/tutorial-pipe-flow.html" },
+  { title: "Pipe Tee on Hexahedra", path: "guide/tutorial-pipe-tee.html" },
   { title: "Turbulent Obstacle Flow", path: "guide/tutorial-rans.html" },
   { title: "Conduction", path: "guide/tutorial-thermal.html" },
   { title: "Convective End", path: "guide/tutorial-thermal-convective.html" },

@@ -133,6 +133,8 @@ run,,,Split,Side
 
 A fault is named with its line, for example a bend too tight for its leg, and nothing is added. In a model without Parts, the walls, the bore and every open end become Parts such as `Pipe end Inlet`. Use them for materials, pressures and flow conditions.
 
+**Mesh ▸ Hexahedra** divides the pipes and the fluid into blocks that share their faces, also at branches. Their Parts are ready for structured hexahedra: press **Generate** in **FE Mesh**. At every joint the pipes need one size and have to lie in one plane. Where they do not, the form names the node; choose **Tetrahedra** there. [Pipe tee on hexahedra](./tutorial-pipe-tee.md) takes such a network to a checked flow result.
+
 To change a network, press **Edit table** on its row in the history, change the table and press **Replace**. Numbers in the table can use variables of the model. A pipe cannot change its size along the way.
 
 ## What you can do

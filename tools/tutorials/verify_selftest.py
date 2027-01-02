@@ -14,6 +14,7 @@ import verify  # noqa: E402
 import cavity  # noqa: E402
 import verifyWall  # noqa: E402
 import verifyPipe  # noqa: E402
+import verifyPipeTee  # noqa: E402
 import verifyInterface  # noqa: E402
 import verifyTip  # noqa: E402
 import verifyMok  # noqa: E402
@@ -587,6 +588,39 @@ def pipe_controls():
     assert not verifyPipe.checks(space, startup, control)['startup_flow']
 
 
+def tee_controls():
+    # A unit square turned out of the axes, as a quadrilateral and as two triangles, with the integrand 3 + 2 s + 4 t.
+    c, s = math.cos(0.3), math.sin(0.3)
+    square = [(0, 0, 0), (c, s, 0), (c, s, 1), (0, 0, 1)]
+    values = [3, 5, 9, 7]
+    for faces in ([(0, 1, 2, 3)], [(0, 1, 2), (0, 2, 3)]):
+        parts = [verifyPipeTee.integrate([square[i] for i in f], [values[i] for i in f]) for f in faces]
+        assert math.isclose(sum(a for a, _ in parts), 1) and math.isclose(sum(v for _, v in parts), 6)
+
+    def result(imbalance=0.002, loss=17.4, gradient=0.02, change=1e-5, cells=(0, 100)):
+        return dict(imbalance=imbalance, loss={'Run': loss, 'Branch': loss - 1}, gradient_error=gradient, change=change,
+                    cells=dict(zip((4, 8), cells)))
+
+    tets = (100, 0)
+    hexahedra = [result(loss=18, gradient=0.1), result(loss=17.6, gradient=0.05)]
+    tetrahedra = [result(cells=tets, gradient=0.04), result(cells=tets)]
+    control = result(imbalance=0.01)
+    assert all(verifyPipeTee.checks(hexahedra, tetrahedra, control).values())
+    for series, wrong, failed in [
+        ((0, 1), result(imbalance=0.006, loss=17.6, gradient=0.05), 'mass_balance'),
+        ((0, 1), result(loss=17.6, gradient=0.05, change=0.01), 'steady'),
+        ((0, 1), result(loss=17.6, gradient=0.05, cells=(1, 99)), 'cells_not_mixed'),
+        ((0, 1), result(loss=18.2, gradient=0.05), 'same_loss'),
+        ((0, 1), result(loss=17.6, gradient=0.12), 'straight_pipe'),
+        ((1, 1), result(cells=(99, 1)), 'cells_not_mixed'),
+        ((2, 0), result(), 'lost_mass_detected'),
+    ]:
+        runs = [list(hexahedra), list(tetrahedra), [control]]
+        runs[series[0]][series[1]] = wrong
+        verdict = verifyPipeTee.checks(runs[0], runs[1], runs[2][0])
+        assert [name for name, ok in verdict.items() if not ok] == [failed], (failed, verdict)
+
+
 def wall_controls():
     flux, heat = verifyWall.analytical()
     assert math.isclose(flux, 2522.60963948, rel_tol=1e-10)
@@ -656,6 +690,7 @@ def main():
         interior_mesh_controls()
         tip_controls()
         pipe_controls()
+        tee_controls()
         wall_controls()
         cavity_controls(root)
         benchmark_controls(root)

@@ -31,6 +31,15 @@ describe("pipe Parts in the CAD host", () => {
     expect((await run(0, network)).statuses).toEqual([expect.stringContaining("pipe network")]);
   });
 
+  it("keeps the solids and the hexahedra of divided pipes", async () => {
+    const meshStructured = { divisions: 3, bySize: true as const }, applied: unknown[] = [];
+    await runAutoCreateMidSurfaceParts({
+      tailLength: () => 0, currentPartsCount: () => 0, readPartsOnDisk: async () => [], postStatus: () => undefined,
+      applyParts: async (parts) => { applied.push(...parts); },
+    }, { fact: undefined, pipes: { op: network, specs: [{ name: "Fluid", surfaces: [], volumes: ["solid-0", "solid-1"], meshStructured }] } });
+    expect(applied).toEqual([expect.objectContaining({ name: "Fluid", volumes: ["solid-0", "solid-1"], surfaces: [], meshStructured })]);
+  });
+
   it("leaves an authored Part list alone", async () => {
     expect((await run(1)).applied).toEqual([]);
   });
