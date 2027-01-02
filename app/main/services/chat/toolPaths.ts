@@ -128,6 +128,8 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__trim_extend_sketch: ["path"],
   cad__set_design_rule: ["path"],
   cad__delete_design_rule: ["path"],
+  cad__set_exploded_view: ["path"],
+  cad__delete_exploded_view: ["path"],
   // cad 4.5.0–4.8.0: symmetry half-cut and sketch dimension persist sidecar ops,
   // frame_cut_list writes an optional DXF, import_dxf reads the DXF and writes
   // edits, and shrinkwrap_mesh reads a target and writes an optional output.

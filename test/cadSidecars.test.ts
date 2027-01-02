@@ -103,13 +103,13 @@ describe("cadSidecars", () => {
     const poses = [{ name: "open", pose: { Body: { translate: [1, 0, 0] } }, partIds: { Body: "p1" } }];
     const joints = [{ name: "hinge", type: "revolute", part: "Body", partId: "p1", axisPoint: [0, 0, 0], axisDir: [0, 0, 1], min: 0, max: 90 }];
     await writeParts(model, parts as never, poses as never, joints as never);
-    expect(await readPartsFile(model)).toEqual({ parts, poses, joints, rules: [] });
+    expect(await readPartsFile(model)).toEqual({ parts, poses, joints, rules: [], explodedViews: [] });
     expect(await readParts(model)).toEqual(parts);
     // A Parts-panel write omitting poses/joints (provider writeParts rule) keeps them.
     await writeParts(model, [{ ...parts[0], name: "Frame" }] as never);
     expect(await readPartsFile(model)).toMatchObject({ poses, joints, parts: [{ id: "p1", name: "Frame" }] });
     await writeParts(model, parts as never, [], []);
-    expect(await readPartsFile(model)).toEqual({ parts, poses: [], joints: [], rules: [] });
+    expect(await readPartsFile(model)).toEqual({ parts, poses: [], joints: [], rules: [], explodedViews: [] });
   });
 
   it("tolerates corrupt sidecar text as empty, never throws", async () => {

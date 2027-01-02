@@ -575,6 +575,10 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__set_design_rule: "write",
   cad__delete_design_rule: "write",
   cad__check_design_rules: "read",
+  cad__check_part_removal: "read",
+  cad__plan_disassembly: "read",
+  cad__set_exploded_view: "write",
+  cad__delete_exploded_view: "write",
   cad__analyze_tolerances: "read",
 
   // ---- kratos-mdpa (76) ---------------------------------------------------

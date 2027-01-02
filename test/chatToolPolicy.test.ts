@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 159 cad + 86 mesh tools + 4 in-process mcp__ tools + 210 app__ tools
+    // 163 cad + 86 mesh tools + 4 in-process mcp__ tools + 210 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(585);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(589);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -241,7 +241,7 @@ describe("the table itself", () => {
     const mesh = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mesh__"));
     const meta = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mcp__"));
     const app = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("app__"));
-    expect(cad).toHaveLength(159);
+    expect(cad).toHaveLength(163);
     expect(TOOL_ACCESS.cad__compare_part_revision).toBe("read");
     expect(TOOL_ACCESS.cad__inspect_fem_setup).toBe("read");
     expect(TOOL_ACCESS.cad__diagnose_mesh).toBe("read");
@@ -548,6 +548,7 @@ describe("the table itself", () => {
       "cad__cut_to_symmetry_half",
       "cad__decompose_to_primitives",
       "cad__delete_design_rule",
+      "cad__delete_exploded_view",
       "cad__delete_joint",
       "cad__delete_named_pose",
       "cad__download_standard_part",
@@ -604,6 +605,7 @@ describe("the table itself", () => {
       "cad__set_configuration",
       "cad__set_design_rule",
       "cad__set_edit_op_state",
+      "cad__set_exploded_view",
       "cad__set_joint",
       "cad__set_layer",
       "cad__set_mesh_options",

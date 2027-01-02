@@ -38,7 +38,7 @@ function setUp(answer: SheetSettingsInput | undefined | ((form: Form) => Promise
     ...over,
   };
   const doc: SheetDocument = {
-    modelPath: path.join(dir, "case.stp"), route: routeFile("case.stp")!, runtimePath, parts: [], layers: [], annotations: [], selectedFaces: [], ...document,
+    modelPath: path.join(dir, "case.stp"), route: routeFile("case.stp")!, runtimePath, parts: [], layers: [], annotations: [], selectedFaces: [], explodedViews: [], ...document,
   };
   const of = (type: "status" | "error") => posts.flatMap((p) => (p.type === type ? [(p as { text?: string; message?: string }).text ?? (p as { message: string }).message] : []));
   return { run: () => exportSheet(deps, doc), seen, written, status: () => of("status"), errors: () => of("error") };
@@ -122,6 +122,19 @@ describe("drawing sheets", () => {
     }, {}, { pickPatFile: async () => pat });
     await t.run();
     expect(t.seen.options!.cutHatch).toBeDefined();
+  });
+
+  it("offers the saved exploded views and draws the chosen one", async () => {
+    const lid = { id: "p1", name: "Lid", color: "#fff", volumes: ["solid-1"], surfaces: [], lines: [], points: [] };
+    const views = [{ name: "Service", steps: [{ move: [{ part: "Lid", partId: "p1" }], direction: [0, 0, 1] as [number, number, number], distance: 40 }] }];
+    const t = setUp({ views: ["front", "iso-ftr"], exploded: { "iso-ftr": "Service" } }, { parts: [lid], explodedViews: views });
+    await t.run();
+    expect(t.seen.form).toMatchObject({ explodedViews: [{ name: "Service", steps: 1 }] });
+    expect(t.errors()).toEqual([]);
+    expect(JSON.stringify(t.seen.options)).toContain("solid-1");
+    const mesh = setUp({}, { route: routeFile("a.stl")!, explodedViews: views });
+    await mesh.run();
+    expect(mesh.seen.form).not.toHaveProperty("explodedViews");
   });
 
   it("names the selected faces only when the viewer listed all of them", () => {
