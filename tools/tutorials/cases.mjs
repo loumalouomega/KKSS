@@ -457,7 +457,7 @@ export const cases = [
     warp: 1, manualTimeout: 7200000,
   },
   {
-    id: 'cosim', title: 'Partitioned coupling (weak CoSimulation with ALE)', problemtype: 'cosim', coupled3d: true,
+    id: 'cosim', title: 'Partitioned coupling (strong CoSimulation with ALE)', problemtype: 'cosim', coupled3d: true,
     coupled: { widthMm: 2000, fluidHeightMm: 600, solidHeightMm: 50, depthMm: 100 },
     source: 'cad/examples/BREP/blank.brep',
     geometry: 'coupled-channel.brep',
@@ -466,11 +466,11 @@ export const cases = [
       { op: 'addBox', center: [1000, -25, 50], size: [2000, 50, 100] },
     ],
     options: { dimension: 3, sizeMin: 100, sizeMax: 100 },
-    // cosim sections are coupling/fluid/structure. Weak coupling exchanges
-    // data once per step (no criterion to converge); ALE moves the fluid mesh.
-    // Strong coupling is the same case with couplingType strong (needs ALE).
+    // cosim sections are coupling/fluid/structure. Strong coupling repeats each
+    // step until the interface agrees; ALE moves the fluid mesh. With one exchange
+    // per step the slab swings too far, because it is no denser than the fluid.
     values: {
-      coupling: { couplingType: 'weak', aleMesh: true, mapperType: 'nearest_element', endTime: 0.15 },
+      coupling: { couplingType: 'strong', aleMesh: true, mapperType: 'nearest_element', endTime: 0.15 },
       // Bossak: this Kratos branch segfaults in BDF2 Predict on 3D monolithic
       // fluid (verified live); Bossak runs cleanly and stays monolithic.
       // Compute reactions: the structure pulls the fluid REACTION as its load —
