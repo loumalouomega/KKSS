@@ -193,4 +193,4 @@ These are tutorial checks with the tolerances shown, not formal solver certifica
 
 ## Reproduce and download
 
-[Download this runnable case](/examples/tutorials/cosim.zip). The archive holds the CAD source, the generation setup, the generated case, the verification record with SHA-256 provenance, and the convergence log. It was verified with CAD-Preview `8b3ff32` and mesh `3f7564c`. It has no VTK timeline, so run the case to produce one. Downloaded cases are starting points: rerunning overwrites their generated outputs.
+[Download this runnable case](/examples/tutorials/cosim.zip). The archive holds the CAD source, the generation setup, the generated case, the verification record with SHA-256 provenance, and the convergence log. It was verified with CAD-Preview `2cd5c38`, mesh `fc5e9b3` and KKSS-Problemtypes `808d3c7`. It has no VTK timeline, so run the case to produce one. Downloaded cases are starting points: rerunning overwrites their generated outputs.
