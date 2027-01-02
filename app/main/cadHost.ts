@@ -143,9 +143,9 @@ import { formatPmiDimension } from "../../cad/src/xcafPmi";
 import { PALETTE } from "../../cad/src/webview/partsModel";
 import { describeSketchConstraint, remapSketchConstraints, sameIndices, type SketchConstraint } from "../../cad/src/sketchConstraints";
 import { handleSketchHostMessage } from "./services/cadSketchHost";
-import type { DesignRule } from "../../cad/src/designRules";
+import type { AssemblyHost } from "../../cad/src/assemblyHost";
 import type { RulesHost } from "../../cad/src/rulesHost";
-import { documentRules, rebindWithRules } from "./services/cadDesignRules";
+import { openStored, rebindWithStored } from "./services/cadDesignRules";
 import { applyScadOverrides } from "./services/cadScadOverrides";
 import { showDrawingSheetForm } from "../../cad/src/drawingSheetForm";
 import { answerHexReadiness, exportFrameBeams, exportSheet, rebuildBrep, selectedFaces } from "./services/cadDrawingSheet";
@@ -185,7 +185,7 @@ import {
   type SaveRecoveryDeps,
   type SaveRecoveryResult,
 } from "../../cad/src/saveRecovery";
-import { parsePartsJson, type PartsFile } from "../../cad/src/partsSidecar";
+import { emptyPartsFile, parsePartsJson, type PartsFile } from "../../cad/src/partsSidecar";
 import {
   parseLayersFile,
   layersWithDefault,
@@ -573,8 +573,9 @@ export class CadHost {
   private currentJoints: Joint[] = [];
   /** Design rules (cad's Design Rules panel), once the Parts sidecar is read. Until then a write keeps the file's own. */
   private rules: RulesHost | undefined;
+  private assembly: AssemblyHost | undefined;
   private saveParts(modelPath: string, parts = this.currentParts): Promise<void> {
-    return writeParts(modelPath, parts, undefined, undefined, this.rules?.rules);
+    return writeParts(modelPath, parts, undefined, undefined, this.rules?.rules, this.assembly?.views);
   }
   private currentLayers: Layer[] = [];
   /** Never-recycled `layer-N` allocation counter, persisted in the sidecar. */
@@ -1032,7 +1033,7 @@ export class CadHost {
           exportBRep: (src, tail, unit, parts) =>
             cadCompute.exportBRep(this.runtimePath, src.bytes, src.format as OcctSourceFormat, format, tail, unit, true, parts),
           rebindAcrossSave: (oldBytes, oldFormat, oldOps, newBytes, parts, annotations, layers) =>
-            rebindWithRules(this.rules, parts, (all) => cadCompute.rebindPartsAcrossSave(
+            rebindWithStored(this.rules, this.assembly, parts, (all) => cadCompute.rebindPartsAcrossSave(
               this.runtimePath,
               oldBytes,
               oldFormat as OcctSourceFormat,
@@ -1207,7 +1208,7 @@ export class CadHost {
     this.currentParts = [];
     this.currentNamedPoses = [];
     this.currentJoints = [];
-    this.rules = undefined;
+    this.rules = this.assembly = undefined;
     this.currentLayers = [];
     this.currentLayersNextId = 0;
     this.currentAnnotations = [];
@@ -1341,8 +1342,8 @@ export class CadHost {
     await runRebindPartsOnChange({
       readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
       rebind: (bytes, format, previousTail, newTail, parts, annotations, layers) =>
-        rebindWithRules(
-          this.rules, parts,
+        rebindWithStored(
+          this.rules, this.assembly, parts,
           (all) => cadCompute.rebindPartsAcrossOps(this.runtimePath, bytes, format as OcctSourceFormat, previousTail, newTail, all, annotations, layers),
           async () => { if (epoch === this.epoch) await this.saveParts(doc.path); },
         ),
@@ -1353,7 +1354,7 @@ export class CadHost {
         annotations: this.currentAnnotations,
         layers: this.currentLayers,
         layersNextId: this.currentLayersNextId,
-        hasRules: !!this.rules?.rules.length,
+        hasRules: !!(this.rules?.rules.length || this.assembly?.views.length),
       }),
       applyRebind: (change) => {
         if (change.parts) this.currentParts = change.parts;
@@ -1447,11 +1448,12 @@ export class CadHost {
       // The meshio route's own handleMeshio (in loadModel) owns the parts
       // round trip for that route — calling both would double-post "parts".
       if (this.doc.route.strategy !== "meshio") {
-        void this.sendParts().then(async ({ parts, poses, joints, rules }) => {
+        void this.sendParts().then(async (stored) => {
+          const { parts, poses, joints } = stored;
           this.currentParts = parts;
           this.currentNamedPoses = poses;
           this.currentJoints = joints;
-          this.openRules(rules);
+          this.openRules(stored);
           // Heal a stale selector cache on open: a part whose query still hits
           // keeps its stored ids, anything else freezes with a status line —
           // the same terms as the edit-driven path in rebindPartsOnChange
@@ -2829,6 +2831,11 @@ export class CadHost {
 
     if (msg.type === "designRulesCheck") return void this.rules?.check();
     if (msg.type === "toleranceRequest") return void this.rules?.analyse(msg);
+    if (msg.type === "removalRequest") return void this.assembly?.removal(msg);
+    if (msg.type === "disassemblyRequest") return void this.assembly?.plan(msg);
+    if (msg.type === "explodedViewsChanged") {
+      return void this.assembly?.change(msg.views).catch((err: Error) => this.post({ type: "error", message: `Could not save the exploded views: ${err.message}` }));
+    }
     if (msg.type === "designRulesChanged") {
       return void this.rules?.change(msg.rules).catch((err: Error) => this.post({ type: "error", message: `Could not save the design rules: ${err.message}` }));
     }
@@ -3266,35 +3273,34 @@ export class CadHost {
    * flushes a stale `[]` over the sidecar.
    */
   private async sendParts(): Promise<PartsFile> {
-    if (!this.doc) return { parts: [], poses: [], joints: [], rules: [] };
+    if (!this.doc) return emptyPartsFile();
     try {
-      const { parts, poses, joints, rules } = await readPartsFile(this.doc.path);
+      const stored = await readPartsFile(this.doc.path), { parts, poses, joints } = stored;
       this.post({ type: "parts", parts });
       this.post({ type: "namedPoses", poses });
       this.post({ type: "joints", joints });
-      return { parts, poses, joints, rules };
+      return stored;
     } catch {
       this.post({ type: "parts", parts: [] });
       this.post({ type: "namedPoses", poses: [] });
       this.post({ type: "joints", joints: [] });
-      return { parts: [], poses: [], joints: [], rules: [] };
+      return emptyPartsFile();
     }
   }
 
-  /** Design rules of the open document (provider's rulesHost). */
-  private openRules(stored: DesignRule[]): void {
+  /** Design rules and exploded views of the open document (provider's rulesHost and assemblyHost). */
+  private openRules(stored: PartsFile): void {
     const doc = this.doc, epoch = this.epoch;
     if (!doc) return;
-    this.rules = documentRules({
+    [this.rules, this.assembly] = openStored({
       brep: doc.route?.strategy === "occt",
       state: () => ({ ops: this.currentEdits, variables: this.currentVariables, config: this.configState(), bakedThrough: this.currentBakedThrough, planes: this.currentPlanes, parts: this.currentParts }),
       read: () => this.readOcctSource(doc.path, doc.route!.format, []),
-      measure: (bytes, format, ops, rules, parts) => cadCompute.measureRules(this.runtimePath, bytes, format, ops, rules, parts),
-      save: (rules) => writeParts(doc.path, this.currentParts, undefined, undefined, rules),
+      kernel: cadCompute, runtimePath: this.runtimePath,
+      save: () => this.saveParts(doc.path),
       progress: () => progressToast("Analysing tolerances…", true),
       post: (message) => { if (epoch === this.epoch) this.post(message); },
-    });
-    this.rules.adopt(stored);
+    }, stored);
   }
 
   private async sendMeshOptions(): Promise<void> {
@@ -3665,7 +3671,7 @@ export class CadHost {
       exportDrawingSheet: (source, options) => cadCompute.exportDrawingSheet(this.runtimePath, source, options),
       post: (message) => this.post(message),
     }, {
-      modelPath, route: this.panelMesh().route, runtimePath: this.runtimePath, parts: this.currentParts, layers: this.currentLayers, annotations: this.currentAnnotations,
+      modelPath, route: this.panelMesh().route, runtimePath: this.runtimePath, parts: this.currentParts, explodedViews: this.assembly?.views ?? [], layers: this.currentLayers, annotations: this.currentAnnotations,
       selectedFaces: selectedFaces(this.selection),
     });
   }

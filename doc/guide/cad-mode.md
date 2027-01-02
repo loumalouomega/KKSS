@@ -80,6 +80,17 @@ A quick model is checked again after every edit. A slow one marks its rules **Ou
 
 The likely range assumes that each dimension is normally distributed about the middle of its tolerance. Real production can differ, so use the worst case where a part must always fit.
 
+## Assembly steps
+
+Use this to find out whether a part can be taken out, and to draw how an assembly comes apart. It needs a model of exact surfaces with at least two solids.
+
+1. Open **Advanced ▸ Analysis ▸ Assembly Steps**. Type the name of a part, or select it in the view and press **From selection**. Then press **Can it come out?** The answer names the directions that are free and what blocks the others.
+2. Press **Plan all steps** to get the order in which the parts come off. Give the overlap to ignore, in millimetres, when threads or press fits overlap in the model.
+3. Play the steps with the slider, change them if you like, and press **Save view**.
+4. In **Drawing Sheet**, choose the saved steps to draw the assembly apart, with trail lines and balloons.
+
+Only straight moves are tried. "No straight way out" therefore does not mean that the part cannot be assembled: it may need a turn or a flexible part. Large assemblies are compared with triangles once 300 exact checks are used, and the result says so.
+
 ## What you can do
 
 - **CAD-Preview 4.5–4.8 additions**:
