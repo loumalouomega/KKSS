@@ -575,7 +575,6 @@ async function pushRecovery(): Promise<void> {
   });
 }
 
-
 /** Restore into new work, then discard the entry only once an equivalent live checkpoint exists. */
 async function restoreRecovery(key: string): Promise<void> {
   await runRestoreRecovery({
@@ -597,6 +596,7 @@ async function restoreRecovery(key: string): Promise<void> {
     editorDirty: () => editor?.isDirty() ?? false,
     toastEditorBusy: () => toast("warning", t("Save or close the text editor's current changes before restoring another buffer.")),
     openRecoveredEditor: (p, content) => editor!.openRecovered(p, content),
+    settleOnClose: (item) => recovery!.settleOnClose(item),
     checkpointEditor: () => editor!.checkpointCurrent(),
     discardAndRepush: (item) => { void recovery?.discard(item).then(pushRecovery); },
   }, key);

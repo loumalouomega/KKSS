@@ -52,6 +52,8 @@ export class RecoveryService {
   private readonly now: () => number;
   readonly sessionDirectory: string;
   private disposed = false;
+  /** Entries the user has decided about whose files may still be on disk. */
+  private readonly settling = new Set<ListedRecovery>();
 
   constructor(readonly root: string, options: RecoveryOptions = {}) {
     const pid = options.pid ?? process.pid;
@@ -123,6 +125,23 @@ export class RecoveryService {
   dispose(): void {
     this.disposed = true;
     try { fs.rmSync(this.sessionDirectory, { recursive: true, force: true }); } catch { /* best effort */ }
+    for (const listed of this.settling) this.discardSync(listed);
+  }
+
+  /**
+   * The entry's text is unsaved work in the editor again. Its files stay until a
+   * new checkpoint holds the same work, so a crash loses nothing. A clean close
+   * asks about unsaved work first, so after one the entry is settled either way:
+   * without this, a quit that overtakes the checkpoint offers it once more.
+   */
+  settleOnClose(listed: ListedRecovery): void { this.settling.add(listed); }
+
+  private discardSync(listed: ListedRecovery): void {
+    try {
+      for (const f of listed.files) fs.rmSync(path.join(listed.directory, f), { force: true });
+      if (listed.directory === this.root) return;
+      if (fs.readdirSync(listed.directory).every(f => f === "session.json")) fs.rmSync(listed.directory, { recursive: true, force: true });
+    } catch { /* best effort, and the folder may be gone already */ }
   }
 
   /** Quit-path write of a flat entry (same shape, no session ownership). */
@@ -193,9 +212,12 @@ export class RecoveryService {
 
   /** The user decided: remove the entry's files, and its folder once empty. */
   async discard(listed: ListedRecovery): Promise<void> {
+    this.settling.add(listed); // a quit in between finishes it
     await Promise.all(listed.files.map(f => fs.promises.rm(path.join(listed.directory, f), { force: true })));
-    if (listed.directory === this.root) return;
-    const left = (await this.safeReaddir(listed.directory)).filter(f => f !== "session.json");
-    if (left.length === 0) await fs.promises.rm(listed.directory, { recursive: true, force: true });
+    if (listed.directory !== this.root) {
+      const left = (await this.safeReaddir(listed.directory)).filter(f => f !== "session.json");
+      if (left.length === 0) await fs.promises.rm(listed.directory, { recursive: true, force: true });
+    }
+    this.settling.delete(listed);
   }
 }
