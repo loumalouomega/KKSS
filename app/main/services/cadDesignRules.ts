@@ -9,7 +9,7 @@ import type { PlanReport, RemovalOptions, RemovalReport, UnitSpec } from "../../
 import { carryStored } from "../../../cad/src/explodedViews";
 import { RulesHost } from "../../../cad/src/rulesHost";
 import type { RuleReadings } from "../../../cad/src/ruleMeasure";
-import { evaluateVariables, resolveEditOps, type ParamVariable } from "../../../cad/src/editVariables";
+import type { ParamVariable } from "../../../cad/src/editVariables";
 import { applySuppression, effectiveVariables, findConfiguration, type ConfigurationState } from "../../../cad/src/configurations";
 import type { EditOp } from "../../../cad/src/editOps";
 import { replayTail } from "../../../cad/src/editsSidecar";
@@ -24,6 +24,8 @@ export interface DocumentRulesDeps {
   /** The document as it is now. */
   state: () => { ops: EditOp[]; variables: ParamVariable[]; config: ConfigurationState; bakedThrough: number; planes: ConstructionPlane[]; parts: Part[] };
   read: () => Promise<{ bytes: Uint8Array; format: string }>;
+  /** What the kernel replays for other values of some variables. */
+  replayedWith: (overrides: Record<string, number>) => Promise<{ ops: EditOp[] }>;
   measure: (bytes: Uint8Array, format: OcctSourceFormat, ops: EditOp[], rules: DesignRule[], parts: Part[]) => Promise<RuleReadings>;
   save: (rules: DesignRule[]) => Promise<void>;
   progress: () => ProgressToast;
@@ -36,11 +38,9 @@ export function documentRules(deps: DocumentRulesDeps): RulesHost {
     measure: async (rules, overrides) => {
       if (!deps.brep) throw new Error("Design rules need a model of exact surfaces. A mesh has no faces to measure between.");
       const src = await deps.read(), now = deps.state();
-      const ops = overrides
-        ? resolveEditOps(now.ops, evaluateVariables(effectiveVariables(now.variables, now.config).variables.map((v) => (v.name in overrides ? { ...v, expr: String(overrides[v.name]) } : v))).values).ops
-        : now.ops;
-      const tail = replayTail(applySuppression(ops, findConfiguration(now.config, now.config.activeConfiguration)), now.bakedThrough);
-      return deps.measure(src.bytes, src.format as OcctSourceFormat, resolvePlaneRefs(tail, now.planes).ops, rules, now.parts);
+      const ops = overrides ? (await deps.replayedWith(overrides)).ops
+        : resolvePlaneRefs(replayTail(applySuppression(now.ops, findConfiguration(now.config, now.config.activeConfiguration)), now.bakedThrough), now.planes).ops;
+      return deps.measure(src.bytes, src.format as OcctSourceFormat, ops, rules, now.parts);
     },
     variables: () => { const now = deps.state(); return effectiveVariables(now.variables, now.config).variables; },
     save: deps.save,
@@ -78,7 +78,7 @@ export function documentAssembly(deps: DocumentAssemblyDeps): AssemblyHost {
 }
 
 /** What both need of the document, once its Parts sidecar is read. */
-export interface StoredDeps extends Pick<DocumentRulesDeps, "brep" | "state" | "read" | "progress" | "post"> {
+export interface StoredDeps extends Pick<DocumentRulesDeps, "brep" | "state" | "read" | "replayedWith" | "progress" | "post"> {
   kernel: Pick<typeof import("../cadComputeClient").cadCompute, "measureRules" | "checkPartRemoval" | "planAssemblySteps">;
   runtimePath: string;
   /** Writes the Parts with the rules and views as they are now. */

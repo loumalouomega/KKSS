@@ -12,6 +12,7 @@ import { readPartsFile, writeParts } from "../app/main/cadSidecars";
 import { runRebindPartsOnChange } from "../app/main/services/cadLoaders";
 import type { DesignRule } from "../cad/src/designRules";
 import type { ExplodedView } from "../cad/src/explodedViews";
+import { resolveEditOps } from "../cad/src/editVariables";
 import type { HostToWebview, Part } from "../cad/src/protocol";
 
 let dir = "";
@@ -26,10 +27,12 @@ const settle = () => new Promise((r) => setTimeout(r, 5));
 function open(over: Partial<DocumentRulesDeps> = {}) {
   const posts: HostToWebview[] = [], calls: { ops: unknown[]; rules: DesignRule[]; parts: Part[] }[] = [];
   const toast = { report: vi.fn(), done: vi.fn(), onCancel: vi.fn() };
+  const ops = [{ op: "addBox", center: [0, 0, 0], size: [10, 10, 60], exprs: { "size[2]": "L" } }] as never;
   const rules = documentRules({
     brep: true,
+    replayedWith: async (values) => resolveEditOps(ops, values),
     state: () => ({
-      ops: [{ op: "addBox", center: [0, 0, 0], size: [10, 10, 60], exprs: { "size[2]": "L" } }] as never, bakedThrough: 0, planes: [], parts: [bar],
+      ops, bakedThrough: 0, planes: [], parts: [bar],
       variables: [{ name: "L", expr: "60", value: 60, tol: { plus: 1, minus: 1 } }] as never, config: { configurations: [], activeConfiguration: undefined } as never,
     }),
     read: async () => ({ bytes: new Uint8Array(), format: "step" }),
@@ -124,7 +127,7 @@ describe("exploded views of an open document", () => {
     const posts: HostToWebview[] = [], asked: unknown[][] = [], save = vi.fn(async () => undefined);
     const answer = { ways: [], blocked: [], overlapping: [], steps: [], stuck: [], units: [], warnings: [] };
     const [rules, assembly] = openStored({
-      brep: true, runtimePath: "/runtime", save, progress: () => ({}) as never, post: (m) => void posts.push(m),
+      brep: true, runtimePath: "/runtime", save, replayedWith: async () => ({ ops: [] }), progress: () => ({}) as never, post: (m) => void posts.push(m),
       state: () => ({ ops: [box, { ...(box as object), center: [20, 0, 0] } as never], variables: [], config: { configurations: [], activeConfiguration: null, configSuppressed: [] } as never, bakedThrough: 1, planes: [plane] as never, parts: [bar] }),
       read: async () => ({ bytes: new Uint8Array([7]), format: "step" }),
       kernel: {

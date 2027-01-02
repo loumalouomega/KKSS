@@ -98,9 +98,20 @@ An imported STEP or IGES file has faces but no sketch and no dimensions. This tu
 1. Select one flat face in **Surf** mode, open **Advanced ▸ Analysis ▸ Sketch** and press **From face**. Keep **With dimensions** on to get the lengths, radii and positions as variables.
 2. The outline and every hole are now curves and stay selected. Choose **Extrude** and give the thickness. The holes stay open.
 3. Delete the original with **Delete solids**.
-4. Change a variable in **Variables**, for example `length_1`, and press **Solve** in the Sketch panel.
+4. Change a variable in **Variables**, for example `length_1`. The sketch and the solid follow.
 
 Splines and ellipses are left out and named, and their loop stays open there. The sketch keeps no link to the face.
+
+## Dimension a sketch from the part
+
+Use this to keep a hole at a fixed distance from an edge while the part changes.
+
+1. Draw the hole with the **Circle** tool of the Sketch panel on the face that it goes into.
+2. Select the edge in **Line** mode and press **Use edge**. It appears in the sketch as a dashed guide curve.
+3. Select the circle and the edge, type the distance and press **Dimension**.
+4. Extrude the circle and subtract it. When the part gets wider, the hole keeps its distance.
+
+Straight and round edges can be used. If an edit gives the edge another number, the sketch keeps to the edge in the same place. If the edge is gone, its curve keeps its last position and the panel says so. If the dimensions contradict each other, the sketch keeps its last shape and the panel names it. The plane of the sketch itself does not move.
 
 ## What you can do
 

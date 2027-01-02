@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { answerVariablesRequest, runVariableRange, runVariableSweep } from "../app/main/services/cadVariableSweep";
+import { resolveEditOps } from "../cad/src/editVariables";
 import type { FileRoute } from "../cad/src/fileRouter";
 
 const route = { strategy: "occt", format: "step" } as FileRoute;
 const deps = (over: Partial<Parameters<typeof runVariableSweep>[0]> = {}) => ({
   readOcctSource: async () => ({ bytes: new Uint8Array(1), format: "step" }),
   variables: () => [{ name: "w", expr: "2" }] as never,
-  tailOps: () => [],
+  replayedWith: async () => ({ ops: [], issues: [] }),
   computeVolume: async () => 8,
   isCancelled: () => false,
   ...over,
@@ -24,6 +25,15 @@ describe("variable sweep", () => {
     });
     expect(out.cancelled).toBe(false);
     expect(out.rows.map((r) => r.volume ?? r.error)).toEqual([1, "boom"]);
+  });
+  it("asks for the model of each point, and a sketch that cannot follow fails only its own row", async () => {
+    const asked: unknown[] = [];
+    const out = await runVariableSweep(deps({
+      replayedWith: async (v) => { asked.push(v); if (v.w === 9) throw new Error("The sketch of edit 2 could not follow."); return { ops: [{ op: "addSphere", center: [0, 0, 0], radius: v.w! }], issues: [] }; },
+      computeVolume: async (_bytes, _format, ops) => (ops[0] as { radius: number }).radius,
+    }), { route, points: [{ index: 0, overrides: { w: 9 } }, { index: 1, overrides: { w: 3 } }] });
+    expect(asked).toEqual([{ w: 9 }, { w: 3 }]);
+    expect(out.rows).toMatchObject([{ error: "The sketch of edit 2 could not follow." }, { volume: 3 }]);
   });
   it("stops on cancellation, keeping completed rows, and caps at 32 points", async () => {
     let calls = 0;
@@ -48,7 +58,7 @@ describe("runVariableRange", () => {
   const range = (over: Partial<Parameters<typeof runVariableRange>[0]> = {}) => ({
     readOcctSource: async () => ({ bytes: new Uint8Array(), format: "step" }),
     variables: () => [{ name: "L", expr: "10", value: 10 }],
-    tailOps: () => [{ op: "translate", targets: ["solid-0"], vec: [10, 0, 0], exprs: { "vec[0]": "L" } } as never],
+    replayedWith: async (v: Record<string, number>) => resolveEditOps([{ op: "translate", targets: ["solid-0"], vec: [10, 0, 0], exprs: { "vec[0]": "L" } } as never], v),
     parts: () => [],
     loadBRep: async (_bytes: Uint8Array, _format: string, ops: unknown[]) => model((ops[0] as { vec: number[] }).vec[0] > 14 ? 2 : 1),
     ...over,

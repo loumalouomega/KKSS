@@ -142,6 +142,8 @@ import {
 import { formatPmiDimension } from "../../cad/src/xcafPmi";
 import { PALETTE } from "../../cad/src/webview/partsModel";
 import { describeSketchConstraint, remapSketchConstraints, sameIndices, type SketchConstraint } from "../../cad/src/sketchConstraints";
+import type { LiveSketches } from "../../cad/src/sketchHost";
+import { documentSketches, replayedWith } from "./services/cadLiveSketches";
 import { handleSketchHostMessage } from "./services/cadSketchHost";
 import type { AssemblyHost } from "../../cad/src/assemblyHost";
 import type { RulesHost } from "../../cad/src/rulesHost";
@@ -434,13 +436,8 @@ export class CadHost {
   /** Webview round-trips with no timeout of their own (mesh export,
    *  screenshot): settled by id, rejected wholesale on dispose. */
   private readonly pendingExports = new ViewRequestCorrelator("kkss-export");
-  private partsSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private layersSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private editsSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private meshSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private annotationsSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private viewSaveTimer: ReturnType<typeof setTimeout> | undefined;
-  private planesSaveTimer: ReturnType<typeof setTimeout> | undefined;
+  /** The waiting write of each sidecar, by the name in {@link saveSoon}. */
+  private readonly saveTimers = new Map<string, ReturnType<typeof setTimeout>>();
   private currentPlanes: ConstructionPlane[] = [];
   private currentEdits: EditOp[] = [];
   private readonly cancelledVariableSweeps = new Set<string>();
@@ -561,6 +558,7 @@ export class CadHost {
   private currentJoints: Joint[] = [];
   /** Design rules (cad's Design Rules panel), once the Parts sidecar is read. Until then a write keeps the file's own. */
   private rules: RulesHost | undefined;
+  private sketches: LiveSketches | undefined;
   private assembly: AssemblyHost | undefined;
   private saveParts(modelPath: string, parts = this.currentParts): Promise<void> {
     return writeParts(modelPath, parts, undefined, undefined, this.rules?.rules, this.assembly?.views);
@@ -837,13 +835,13 @@ export class CadHost {
       skipped: this.lastSketchSkipped,
       curves,
       canDraw: this.doc?.route?.strategy === "occt",
-      ...(message !== undefined ? { message } : {}),
+      ...(message !== undefined ? { message } : this.sketches?.notes.length ? { message: this.sketches.notes.join("\n") } : {}),
     });
   }
 
   /** Every place the host tells the webview about the op list also settles the
    *  watermark, so post + chip resync are one call. */
-  private postEdits(externalFrom?: number): void {
+  private postEdits(marks: { externalFrom?: number; followed?: number } = {}): void {
     this.post({
       type: "edits",
       ops: this.currentEdits,
@@ -851,7 +849,7 @@ export class CadHost {
       configurations: this.currentConfigurations,
       activeConfiguration: this.currentActiveConfiguration,
       bakedThrough: this.currentBakedThrough,
-      ...(externalFrom !== undefined ? { externalFrom } : {}),
+      ...marks,
     });
     this.postSketchState();
     this.syncDocumentInfo();
@@ -861,7 +859,7 @@ export class CadHost {
   reloadFromDisk(markExternalFrom?: number): void {
     if (!this.doc) return;
     if (markExternalFrom !== undefined) {
-      this.postEdits(markExternalFrom);
+      this.postEdits({ externalFrom: markExternalFrom });
     }
     this.openPath(this.doc.path);
   }
@@ -908,14 +906,9 @@ export class CadHost {
 
   /** The sidecar half of File ▸ Save (provider flushSidecars) — `saveDocument` adds the bake. */
   async flushSidecars(): Promise<void> {
+    if (this.sketches?.idle()) await this.sketches.idle();
     if (!this.doc) return;
-    if (this.partsSaveTimer) clearTimeout(this.partsSaveTimer);
-    if (this.layersSaveTimer) clearTimeout(this.layersSaveTimer);
-    if (this.editsSaveTimer) clearTimeout(this.editsSaveTimer);
-    if (this.meshSaveTimer) clearTimeout(this.meshSaveTimer);
-    if (this.annotationsSaveTimer) clearTimeout(this.annotationsSaveTimer);
-    if (this.viewSaveTimer) clearTimeout(this.viewSaveTimer);
-    if (this.planesSaveTimer) clearTimeout(this.planesSaveTimer);
+    this.cancelSaves();
     try {
       await Promise.all([
         this.saveParts(this.doc.path),
@@ -1092,8 +1085,7 @@ export class CadHost {
   private async commitWatermark(next: number): Promise<void> {
     const doc = this.doc;
     if (!doc) throw new Error("The document was closed while saving.");
-    if (this.editsSaveTimer) clearTimeout(this.editsSaveTimer);
-    this.editsSaveTimer = undefined;
+    this.cancelSaves("edits");
     const before = this.currentBakedThrough;
     this.currentBakedThrough = next;
     try {
@@ -1168,17 +1160,10 @@ export class CadHost {
 
   private disposeSession(): void {
     this.epoch++;
+    this.sketches?.stop();
+    this.sketches = undefined;
     this.cancelledVariableSweeps.clear();
-    if (this.partsSaveTimer) clearTimeout(this.partsSaveTimer);
-    if (this.layersSaveTimer) clearTimeout(this.layersSaveTimer);
-    if (this.editsSaveTimer) clearTimeout(this.editsSaveTimer);
-    if (this.meshSaveTimer) clearTimeout(this.meshSaveTimer);
-    if (this.annotationsSaveTimer) clearTimeout(this.annotationsSaveTimer);
-    if (this.viewSaveTimer) clearTimeout(this.viewSaveTimer);
-    if (this.planesSaveTimer) clearTimeout(this.planesSaveTimer);
-    this.partsSaveTimer = this.editsSaveTimer = this.meshSaveTimer = undefined;
-    this.layersSaveTimer = undefined;
-    this.annotationsSaveTimer = this.viewSaveTimer = this.planesSaveTimer = undefined;
+    this.cancelSaves();
     this.pendingExports.rejectAll(new Error("Document closed"));
     this.currentEdits = [];
     this.currentVariables = [];
@@ -1220,9 +1205,14 @@ export class CadHost {
 
   /**
    * (Re)tessellates a B-rep source with the current edits, (re)loads a mesh, or
-   * (re)converts a meshio-only source.
+   * (re)converts a meshio-only source, once its sketches are up to date. With
+   * `previousOps` the stored ids follow from that list to the one shown.
    */
-  private loadModel(autoFit = true): void {
+  private loadModel(autoFit = true, previousOps?: EditOp[]): void {
+    void this.sketches?.load(() => this.startLoad(autoFit), previousOps);
+  }
+
+  private startLoad(autoFit: boolean): void {
     if (!this.doc?.route) return;
     runLoadModel({
       postLoadUrl: (docPath, format) => this.post({ type: "loadUrl", url: toKkssUrl(docPath), format }),
@@ -1237,8 +1227,7 @@ export class CadHost {
       // cad 2.5.0: a profile op may be authored on a named plane and carry
       // no center/normal/up of its own — resolve against the current planes
       // before every replay, or the kernel skips it (provider.loadModel).
-      planeResolvedTailOps: () =>
-        resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+      planeResolvedTailOps: () => this.shownOps(),
       autoCreateCsg: (groups) => this.autoCreateCsgColorParts(groups),
       autoCreateStepLayer: (facts) => this.autoCreateStepLayerParts(facts),
       autoCreateMidSurface: (fact, tee) => {
@@ -1385,6 +1374,8 @@ export class CadHost {
       return;
     }
     if (msg.type === "colorFieldSelection") return void this.viewRequests.settle(msg.requestId, { ok: msg.ok, field: msg.field, kind: msg.kind, available: msg.available, reason: msg.reason });
+    // An answer about the model waits for sketches that are being solved again.
+    if (/Request$|^export|^meshingGenerate$/.test(msg.type) && this.sketches?.idle()) await this.sketches.idle();
     if (msg.type === "ready") {
       // Before any early return: a blank tab's status bar shows readiness too.
       this.post({ type: "kernelStatus", state: kernelState() });
@@ -1400,6 +1391,8 @@ export class CadHost {
       // document state did not change. Force the ready handshake to resend
       // documentInfo instead of treating the unchanged value as a duplicate.
       this.lastDocumentInfo = "";
+      this.sketches?.stop();
+      this.openSketches(this.doc);
       // cad 3.7.0's recoverable mesh save-in-place (roadmap 1.5): repair an
       // interrupted transaction FIRST, so the hydration below reads whatever
       // watermark recovery landed. The interactive bake and `cad__save_model`
@@ -1506,7 +1499,7 @@ export class CadHost {
       const next = msg.parts;
       this.currentParts = next;
       this.rules?.partsEdited(previous, next);
-      if (this.partsSaveTimer) { clearTimeout(this.partsSaveTimer); this.partsSaveTimer = undefined; }
+      this.cancelSaves("parts");
       const removed = diffPartIdentities(previous, next).deleted;
       if (removed.length > 0 && this.hooks.confirmPartRemoval) {
         const epoch = this.epoch;
@@ -1529,11 +1522,7 @@ export class CadHost {
         })();
         return;
       }
-      this.partsSaveTimer = setTimeout(() => {
-        void this.saveParts(doc.path, next).then(undefined, (err) =>
-          this.post({ type: "error", message: `Could not save parts: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("parts", () => this.saveParts(doc.path, next));
       return;
     }
 
@@ -1541,12 +1530,7 @@ export class CadHost {
       const layersMsg = msg as unknown as { type: "layersChanged"; layers: Layer[]; nextId: number };
       this.currentLayers = layersMsg.layers;
       this.currentLayersNextId = layersMsg.nextId;
-      if (this.layersSaveTimer) clearTimeout(this.layersSaveTimer);
-      this.layersSaveTimer = setTimeout(() => {
-        void writeLayers(doc.path, layersMsg.layers, layersMsg.nextId).then(undefined, (err) =>
-          this.post({ type: "error", message: `Could not save layers: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("layers", () => writeLayers(doc.path, layersMsg.layers, layersMsg.nextId));
       return;
     }
 
@@ -1582,6 +1566,7 @@ export class CadHost {
 
     if (msg.type === "editsChanged") {
       const previousOps = this.currentEdits;
+      if (this.sketches) this.sketches.changes++;
       if (msg.indexMap) {
         const live = this.liveSketchConstraints(), gone = live.length - remapSketchConstraints(live, msg.indexMap).length;
         this.currentSketchConstraints = remapSketchConstraints(this.currentSketchConstraints, msg.indexMap);
@@ -1600,26 +1585,12 @@ export class CadHost {
       // On EVERY edit, not only when dirty: undoing back to the save point
       // empties the tail, which must clear the chip's dot (provider L1656).
       this.syncDocumentInfo();
-      if (this.editsSaveTimer) clearTimeout(this.editsSaveTimer);
-      this.editsSaveTimer = setTimeout(() => {
-        void writeEdits(
-          doc.path,
-          this.currentEdits,
-          this.currentVariables,
-          this.currentBakedThrough,
-          this.configState(),
-          this.liveSketchConstraints()
-        ).then(undefined, (err) =>
-          this.post({ type: "error", message: `Could not save edits: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveEditsSoon(doc.path);
       // B-rep edits are applied in the host, so re-tessellate immediately. Mesh
       // edits are applied in the webview itself, which already updated the view.
       if (doc.route && doc.route.strategy === "occt") {
-        this.loadModel();
-        const changed = JSON.stringify(previousOps) !== JSON.stringify(this.currentEdits), rules = this.rules;
-        void this.rebindPartsOnChange(previousOps, this.currentEdits).finally(() => { if (changed) rules?.edited(); });
-      }
+        this.loadModel(undefined, previousOps);
+      } else if (this.sketches?.pending()) void this.sketches.settle();
       return;
     }
 
@@ -1627,24 +1598,14 @@ export class CadHost {
       // Pinned measurements — their own sidecar and debounce timer, same
       // pattern as parts/edits/mesh options.
       this.currentAnnotations = msg.annotations;
-      if (this.annotationsSaveTimer) clearTimeout(this.annotationsSaveTimer);
-      this.annotationsSaveTimer = setTimeout(() => {
-        void writeAnnotations(doc.path, this.currentAnnotations).then(undefined, (err) =>
-          this.post({ type: "error", message: `Could not save annotations: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("annotations", () => writeAnnotations(doc.path, this.currentAnnotations));
       return;
     }
 
     if (msg.type === "viewChanged") {
       // Camera / display mode / ortho / clip plane, persisted per document.
       this.currentViewState = msg.view;
-      if (this.viewSaveTimer) clearTimeout(this.viewSaveTimer);
-      this.viewSaveTimer = setTimeout(() => {
-        void writeViewState(doc.path, msg.view).then(undefined, (err) =>
-          this.post({ type: "error", message: `Could not save view state: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("view state", () => writeViewState(doc.path, msg.view));
       return;
     }
 
@@ -1758,13 +1719,7 @@ export class CadHost {
 
     if (msg.type === "meshingChanged") {
       this.currentMeshOptions = msg.options;
-      if (this.meshSaveTimer) clearTimeout(this.meshSaveTimer);
-      this.meshSaveTimer = setTimeout(() => {
-        void Promise.all([writeMeshOptions(doc.path, msg.options), writeGeoScript(doc.path, msg.options)]).then(
-          undefined,
-          (err) => this.post({ type: "error", message: `Could not save mesh options: ${(err as Error).message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("mesh options", () => Promise.all([writeMeshOptions(doc.path, msg.options), writeGeoScript(doc.path, msg.options)]));
       return;
     }
 
@@ -1821,7 +1776,7 @@ export class CadHost {
           showSaveDialog: async (defaultPath) =>
             (await showSaveDialog({ defaultPath, filters: [{ name: "STEP files", extensions: ["step"] }] })) ?? undefined,
           readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
-          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          tailOps: () => this.shownOps(),
           extract: (bytes, format, ops, options) =>
             cadCompute.extractFlowVolumeModel(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
           writeFile: (file, bytes) => fs.writeFile(file, bytes),
@@ -2055,7 +2010,7 @@ export class CadHost {
         route: doc.route,
         readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
         variables: () => effectiveVariables(this.currentVariables, this.configState()).variables,
-        tailOps: () => replayTail(this.currentEdits, this.currentBakedThrough),
+        replayedWith: (overrides) => this.replayedWith(overrides),
         parts: () => this.currentParts,
         loadBRep: (bytes, format, ops) => cadCompute.loadBRep(this.runtimePath, bytes, format as OcctSourceFormat, ops),
         computeVolume: async (bytes, format, ops) =>
@@ -2118,12 +2073,7 @@ export class CadHost {
     if (msg.type === "planesChanged") {
       // Debounced autosave with its own timer — mirrors partsChanged.
       this.currentPlanes = msg.planes;
-      if (this.planesSaveTimer) clearTimeout(this.planesSaveTimer);
-      this.planesSaveTimer = setTimeout(() => {
-        void writePlanes(doc.path, this.currentPlanes).catch((err: Error) =>
-          this.post({ type: "error", message: `Could not save construction planes: ${err.message}` })
-        );
-      }, PARTS_SAVE_DEBOUNCE_MS);
+      this.saveSoon("construction planes", () => writePlanes(doc.path, this.currentPlanes));
       return;
     }
 
@@ -2869,7 +2819,7 @@ export class CadHost {
     // forked kernel child).
     if (
       msg.type === "sketchSolveRequest" ||
-      msg.type === "sketchCreateRequest" || msg.type === "sketchFromFaceRequest" ||
+      msg.type === "sketchCreateRequest" || msg.type === "sketchFromFaceRequest" || msg.type === "sketchUseEdgeRequest" ||
       msg.type === "sketchUnderlayRequest" ||
       msg.type === "sketchDimensionRequest" ||
       msg.type === "sketchTrimExtendRequest"
@@ -2882,14 +2832,19 @@ export class CadHost {
         constraints: () => this.liveSketchConstraints(), setConstraints: (c) => { this.currentSketchConstraints = c; },
         configState: () => this.configState(),
         writeEdits: (ops, variables, constraints) => writeEdits(doc.path, ops, variables, this.currentBakedThrough, this.configState(), constraints),
-        postEdits: () => this.postEdits(), loadModel: () => this.loadModel(),
+        postEdits: () => this.postEdits(), loadModel: (previousOps) => this.loadModel(undefined, previousOps),
         postSketchState: (message) => this.postSketchState(message), post: (message) => this.post(message),
         rememberReport: (result) => { this.lastSketchReport = result.report; this.lastSketchSkipped = result.skipped; },
         clearReport: () => { this.lastSketchReport = null; this.lastSketchSkipped = []; },
         faceOutline: async (face) => {
           const src = await this.readOcctSource(doc.path, doc.route!.format, []);
-          return cadCompute.faceOutline(this.runtimePath, src.bytes, src.format as OcctSourceFormat, resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops, face);
+          return cadCompute.faceOutline(this.runtimePath, src.bytes, src.format as OcctSourceFormat, this.shownOps(), face);
         },
+        edgesForReference: async (edges) => {
+          const src = await this.readOcctSource(doc.path, doc.route!.format, []);
+          return cadCompute.edgesForReference(this.runtimePath, src.bytes, src.format as OcctSourceFormat, this.shownOps(), edges);
+        },
+        planes: () => this.currentPlanes,
         solveSketch: (input) => cadCompute.solveSketch(input), isCurrent: () => epoch === this.epoch,
       }, msg);
       return;
@@ -2900,7 +2855,7 @@ export class CadHost {
       try {
         await runCurvature({
           readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
-          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          tailOps: () => this.shownOps(),
           computeCurvature: (bytes, format, ops, options) =>
             cadCompute.computeCurvature(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
           isCurrent: () => epoch === this.epoch,
@@ -2919,7 +2874,7 @@ export class CadHost {
       try {
         await runSheet({
           readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
-          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          tailOps: () => this.shownOps(),
           unfoldSheetMetal: (bytes, format, ops, options) =>
             cadCompute.unfoldSheetMetal(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops, options),
           isCurrent: () => epoch === this.epoch,
@@ -2938,7 +2893,7 @@ export class CadHost {
       try {
         await runSymmetry({
           readOcctSource: (warnings) => this.readOcctSource(doc.path, doc.route!.format, warnings),
-          tailOps: () => resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops,
+          tailOps: () => this.shownOps(),
           computeSymmetry: (bytes, format, ops) =>
             cadCompute.computeSymmetry(this.runtimePath, bytes, format as Extract<CadFormat, "step" | "iges" | "brep" | "csg">, ops),
           isCurrent: () => epoch === this.epoch,
@@ -3271,13 +3226,64 @@ export class CadHost {
     }
   }
 
+  private cancelSaves(...what: string[]): void {
+    for (const k of what.length > 0 ? what : [...this.saveTimers.keys()]) { clearTimeout(this.saveTimers.get(k)); this.saveTimers.delete(k); }
+  }
+
+  /** Writes one sidecar when no newer change of it has come for a moment. `what` names it in the error message. */
+  private saveSoon(what: string, write: () => Promise<unknown>): void {
+    this.cancelSaves(what);
+    this.saveTimers.set(what, setTimeout(() => {
+      this.saveTimers.delete(what);
+      write().catch((err: Error) => this.post({ type: "error", message: `Could not save ${what}: ${err.message}` }));
+    }, PARTS_SAVE_DEBOUNCE_MS));
+  }
+
+  private saveEditsSoon(docPath: string): void {
+    this.saveSoon("edits", () => writeEdits(docPath, this.currentEdits, this.currentVariables, this.currentBakedThrough, this.configState(), this.liveSketchConstraints()));
+  }
+
+  /** The unbaked edits as the kernel replays them for the model on screen. */
+  private shownOps(): EditOp[] {
+    return resolvePlaneRefs(replayTail(this.effectiveEdits(), this.currentBakedThrough), this.currentPlanes).ops;
+  }
+
+  private documentState() {
+    return { ops: this.currentEdits, variables: this.currentVariables, config: this.configState(), bakedThrough: this.currentBakedThrough, planes: this.currentPlanes, parts: this.currentParts };
+  }
+
+  private replayedWith(overrides: Record<string, number>) {
+    return replayedWith(this.sketches!, effectiveVariables(this.currentVariables, this.configState()).variables, overrides);
+  }
+
+  /** Solves the sketches of the open document again when what they use has changed (provider's liveSketches). */
+  private openSketches(doc: NonNullable<CadHost["doc"]>): void {
+    const epoch = this.epoch;
+    this.sketches = documentSketches({
+      brep: doc.route?.strategy === "occt", path: doc.path,
+      state: () => this.documentState(), constraints: () => this.liveSketchConstraints(),
+      read: () => this.readOcctSource(doc.path, doc.route!.format, []),
+      kernel: cadCompute, runtimePath: this.runtimePath,
+      store: (ops, constraints, seen) => {
+        [this.currentEdits, this.currentSketchConstraints] = [ops, constraints];
+        this.postEdits({ followed: seen });
+        this.saveEditsSoon(doc.path);
+      },
+      rebind: async (from, to) => {
+        if (epoch === this.epoch) await this.rebindPartsOnChange(from, to).finally(() => { if (JSON.stringify(from) !== JSON.stringify(to)) this.rules?.edited(); });
+      },
+      postState: () => this.postSketchState(), post: (message) => this.post(message),
+    });
+  }
+
   /** Design rules and exploded views of the open document (provider's rulesHost and assemblyHost). */
   private openRules(stored: PartsFile): void {
     const doc = this.doc, epoch = this.epoch;
     if (!doc) return;
     [this.rules, this.assembly] = openStored({
       brep: doc.route?.strategy === "occt",
-      state: () => ({ ops: this.currentEdits, variables: this.currentVariables, config: this.configState(), bakedThrough: this.currentBakedThrough, planes: this.currentPlanes, parts: this.currentParts }),
+      state: () => this.documentState(),
+      replayedWith: (overrides) => this.replayedWith(overrides),
       read: () => this.readOcctSource(doc.path, doc.route!.format, []),
       kernel: cadCompute, runtimePath: this.runtimePath,
       save: () => this.saveParts(doc.path),

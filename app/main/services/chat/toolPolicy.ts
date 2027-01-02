@@ -578,6 +578,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   cad__check_part_removal: "read",
   cad__plan_disassembly: "read",
   cad__sketch_from_face: "write",
+  cad__sketch_use_edge: "write",
   cad__set_exploded_view: "write",
   cad__delete_exploded_view: "write",
   cad__analyze_tolerances: "read",

@@ -1,4 +1,4 @@
-import { evaluateVariables, resolveEditOps, type ParamVariable } from "../../../cad/src/editVariables";
+import { evaluateVariables, type ParamVariable } from "../../../cad/src/editVariables";
 import { probedModel, variableRangeOf, type RangePart, type VariableRange } from "../../../cad/src/variableRange";
 import type { EditOp } from "../../../cad/src/editOps";
 import type { FileRoute } from "../../../cad/src/fileRouter";
@@ -8,7 +8,8 @@ import type { HostToWebview, WebviewToHost } from "../../../cad/src/protocol";
 export interface VariableSweepDeps {
   readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
   variables: () => ParamVariable[];
-  tailOps: () => EditOp[];
+  /** What the kernel replays for other values of some variables. */
+  replayedWith: (overrides: Record<string, number>) => Promise<{ ops: EditOp[]; issues: string[] }>;
   computeVolume: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<number | null>;
   isCancelled: () => boolean;
 }
@@ -37,8 +38,6 @@ export async function runVariableSweep(
 ): Promise<{ cancelled: boolean; rows: VariableSweepRow[] }> {
   if (!args.route || args.route.strategy !== "occt") throw new Error("Parametric variable sweeps require a B-rep source.");
   const src = await deps.readOcctSource([]);
-  const baseVars = deps.variables();
-  const baseOps = deps.tailOps();
   const rows: VariableSweepRow[] = [];
   let cancelled = false;
   for (const pt of args.points.slice(0, MAX_SWEEP_POINTS)) {
@@ -48,11 +47,7 @@ export async function runVariableSweep(
     }
     const row: VariableSweepRow = { index: pt.index, overrides: pt.overrides };
     try {
-      const overridden = baseVars.map((v) =>
-        Object.prototype.hasOwnProperty.call(pt.overrides, v.name) ? { ...v, expr: String(pt.overrides[v.name]) } : v
-      );
-      const { values } = evaluateVariables(overridden);
-      row.volume = await deps.computeVolume(src.bytes, src.format, resolveEditOps(baseOps, values).ops);
+      row.volume = await deps.computeVolume(src.bytes, src.format, (await deps.replayedWith(pt.overrides)).ops);
       row.bbox = null;
     } catch (err) {
       row.error = (err as Error).message;
@@ -66,7 +61,8 @@ export async function runVariableSweep(
 export interface VariableRangeDeps {
   readOcctSource: (warnings: string[]) => Promise<{ bytes: Uint8Array; format: string }>;
   variables: () => ParamVariable[];
-  tailOps: () => EditOp[];
+  /** What the kernel replays for other values of some variables. */
+  replayedWith: (overrides: Record<string, number>) => Promise<{ ops: EditOp[]; issues: string[] }>;
   parts: () => RangePart[];
   loadBRep: (bytes: Uint8Array, format: string, ops: EditOp[]) => Promise<Parameters<typeof probedModel>[0]>;
 }
@@ -81,13 +77,10 @@ export async function runVariableRange(
 ): Promise<{ current: number; lower: VariableRange["lower"]; upper: VariableRange["upper"] }> {
   if (!args.route || args.route.strategy !== "occt") throw new Error("Finding a variable's range needs a B-rep source.");
   const src = await deps.readOcctSource([]);
-  const vars = deps.variables();
-  const ops = deps.tailOps();
-  const current = evaluateVariables(vars).values[args.variable];
+  const current = evaluateVariables(deps.variables()).values[args.variable];
   if (!Number.isFinite(current)) throw new Error(`Unknown variable '${args.variable}'.`);
   const { lower, upper } = await variableRangeOf(current, deps.parts(), async (value) => {
-    const overridden = vars.map((v) => (v.name === args.variable ? { ...v, expr: String(value) } : v));
-    const resolved = resolveEditOps(ops, evaluateVariables(overridden).values);
+    const resolved = await deps.replayedWith({ [args.variable]: value });
     return probedModel(await deps.loadBRep(src.bytes, src.format, resolved.ops), resolved.issues);
   });
   return { current, lower, upper };
