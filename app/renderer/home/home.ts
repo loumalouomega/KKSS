@@ -707,6 +707,17 @@ document.getElementById("study-turn")!.addEventListener("click", () => {
   form.open(t("Make a turned copy"), [{ name: "transform", label: t("Create a new study on a copy of the mesh, with loads and supports changed too. The original is unchanged."), choices: [t("Turned 90° about Z"), mirror, mm], value: t("Turned 90° about Z") }],
     values => workflowCall("study_turned_copy", { studyId: study.id, ...(values.transform === mirror ? { transform: "mirror" } : values.transform === mm ? { transform: "millimetres" } : {}) }));
 });
+document.getElementById("study-zoom")!.addEventListener("click", () => {
+  const study = selectedStudy; if (!study) return;
+  const numbers = (text?: string) => { const list = (text ?? "").split(/[,;\s]+/).filter(Boolean).map(Number); return list.length ? list : undefined; };
+  form.open(t("Look closer at a hot spot"), [
+    { name: "center", label: t("Point to look at (x, y, z; empty for the highest stress of the run):"), optional: true },
+    { name: "size", label: t("Size of the box around it, in m (empty to choose for me):"), optional: true },
+    { name: "levels", label: t("How many times to halve the elements there:"), choices: ["1", "2", "3", "4"], value: "2" },
+  ], values => workflowCall("study_zoom", {
+    studyId: study.id, ...(selectedRunId ? { runId: selectedRunId } : {}), center: numbers(values.center), size: numbers(values.size)?.[0], levels: Number(values.levels),
+  }), t("Makes a new study of a box cut out of the mesh, refined and moved at its cut faces as in the solved part. Run it and open its review: it compares the stress with the whole part and says whether the box is large enough. This study is not changed."));
+});
 document.getElementById("study-crack")!.addEventListener("click", () => {
   const study = selectedStudy; if (!study) return;
   const shapes = new Map([[t("Ellipse or circle"), "ellipse"], [t("Rectangle"), "rectangle"], [t("Straight, from an edge"), "straight"]]);
@@ -1599,7 +1610,7 @@ api.onMessage((raw) => {
     if (saved?.detail) review.textContent = `${t("Your prediction")}: ${saved.detail}${saved.writtenAfterResult ? " " + t("(written after the result)") : ""}\n\n${JSON.stringify(value, null, 2)}`;
     else if (saved && saved.status === undefined) review.textContent = t("Prediction saved: {0} to {1} {2}.", {0: String(saved.low), 1: String(saved.high), 2: saved.unit ?? ""}) + (saved.writtenAfterResult ? " " + t("(written after the result)") : "");
     // A comparison with another program, or a shrunk case, reads as its sentences, not as raw data.
-    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { crackedCopies?: boolean } | null)?.crackedCopies === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
+    else if (((value as { shrink?: boolean } | null)?.shrink === true || (value as { calibration?: boolean } | null)?.calibration === true || (value as { sensorMarks?: boolean } | null)?.sensorMarks === true || (value as { crackedCopies?: boolean } | null)?.crackedCopies === true || (value as { hotSpotZoom?: boolean } | null)?.hotSpotZoom === true || (value as { comparison?: boolean } | null)?.comparison === true || (value as { assimilation?: boolean } | null)?.assimilation === true || (value as { highlight?: boolean } | null)?.highlight === true || (value as { formulaCheck?: boolean } | null)?.formulaCheck === true || typeof (value as { comparison?: unknown } | null)?.comparison === "object") && typeof (value as { summary?: unknown }).summary === "string") review.textContent = (value as { summary: string }).summary;
     else review.textContent = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   else if (message?.type === "workflowBusy") (document.getElementById("workflow-check") as HTMLButtonElement).disabled = message.busy;

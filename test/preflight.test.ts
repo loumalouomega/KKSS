@@ -77,6 +77,18 @@ describe("study preflight", () => {
     expect(report.findings).toEqual(expect.arrayContaining([expect.objectContaining({ check: "pressure-face", region: "Load", severity: "blocking" })]));
   });
 
+  it("leaves the edges of a 2D body to Generate, which turns them", () => {
+    const mesh = (name: string, edge: string) => `Begin Nodes\n1 0 0 0\n2 1 0 0\n3 1 1 0\n4 0 1 0\nEnd Nodes\nBegin Elements Element2D4N\n1 1 1 2 3 4\nEnd Elements\nBegin Conditions ${name}\n1 0 ${edge}\nEnd Conditions\nBegin SubModelPart Load\nBegin SubModelPartNodes\n2\n3\nEnd SubModelPartNodes\nBegin SubModelPartConditions\n1\nEnd SubModelPartConditions\nEnd SubModelPart\n`;
+    const check = (mdpaText: string) => {
+      const report = runPreflight({ mdpaText, caseSettings: { assignments: [{ conditionId: "surfacePressure", smpPath: "Load", values: { value: 1 } }] } });
+      return [...report.findings, ...report.incomplete].filter(f => f.check === "pressure-face");
+    };
+    expect(check(mesh("LineCondition2D2N", "2 3"))).toEqual([]);
+    expect(check(mesh("LineCondition2D2N", "3 2"))).toEqual([]);
+    // A face in space still has to match one solid.
+    expect(check(mesh("SurfaceCondition3D4N", "1 2 3 4"))).toHaveLength(1);
+  });
+
   it("is incomplete, never ready, without a readable mesh", () => {
     const report = runPreflight({ caseSettings: settings(), meshUnavailableReason: "mesh.mdpa could not be read" });
     expect(report.status).toBe("incomplete");

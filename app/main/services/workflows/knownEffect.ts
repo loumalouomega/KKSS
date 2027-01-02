@@ -13,7 +13,7 @@ const record = (v: unknown): v is Record<string, unknown> => typeof v === "objec
 /** Loads given as a modulus along a direction. */
 const MODULUS_LOADS = new Set(["pointLoad", "pointMoment", "imaginaryPointLoad", "lineLoad", "surfaceLoad", "selfWeight"]);
 /** Result fields that grow in proportion to the loads. Energies grow as the square. */
-const PROPORTIONAL = /^(DISPLACEMENT|ROTATION|REACTION|REACTION_MOMENT|VON_MISES_STRESS|CAUCHY_STRESS\w*|PK2_STRESS\w*|GREEN_LAGRANGE_STRAIN\w*)$/;
+const PROPORTIONAL = /^(DISPLACEMENT|ROTATION|REACTION|REACTION_MOMENT|VON_MISES_STRESS|RECOVERED_STRESS|CAUCHY_STRESS\w*|PK2_STRESS\w*|GREEN_LAGRANGE_STRAIN\w*)$/;
 
 export function doubleLoads(caseSettings: Json): { settings: Json; changes: string[] } {
   if (!record(caseSettings)) throw new Error("This study has no case settings.");

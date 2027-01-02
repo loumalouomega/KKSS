@@ -8,6 +8,7 @@ import { parseReadings, type Reading } from "./assimilate";
 import { assimilate } from "./assimilateRun";
 import type { AppTool } from "../chat/appTools";
 import { describeShrink, shrinkStudy, type ShrinkRunDeps } from "./shrinkRun";
+import { withFullSourcePaths } from "./fieldSources";
 import { readiness, resolveReference } from "./project";
 import type { Study } from "./contracts";
 
@@ -28,7 +29,7 @@ async function onCopies<T>(host: CopyRunHost, label: string, folder: string, wor
   const item = progress.begin({ source: "kratos", label, cancel: () => { stopped = true; } });
   try {
     return await work({ call: host.call, python: environment.python, env: { ...environment.env, ...environment.extraEnv }, stopped: () => stopped, progress: text => progress.update(item, { label: `${label}: ${text}` }) },
-      { directory: path.join(root, ".kkss", folder, randomUUID().slice(0, 8)), meshPath: resolveReference(root, study.mesh), caseSettings: study.caseSettings as Study["caseSettings"] & object });
+      { directory: path.join(root, ".kkss", folder, randomUUID().slice(0, 8)), meshPath: resolveReference(root, study.mesh), caseSettings: withFullSourcePaths(root, study.caseSettings) as Study["caseSettings"] & object });
   } finally { progress.finish(item, stopped ? "cancelled" : "done"); }
 }
 

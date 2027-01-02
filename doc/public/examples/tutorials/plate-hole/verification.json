@@ -1,6 +1,6 @@
 {
   "case": "plate-hole",
-  "python": "3.12.14",
+  "python": "3.13.18",
   "kratos": "10.4.3",
   "threads": 2,
   "nodes": 1769,
@@ -33,41 +33,41 @@
       "reason": "The stress peak must sit on the hole surface at the crown, 10 mm from the centre; a peak far from the hole means the concentration is somewhere else entirely."
     },
     "symmetry_reaction_balance_relative_error": {
-      "measured": 0.00966124020000007,
+      "measured": 0.009661090899999999,
       "maximum": 0.05,
       "reason": "Equilibrium: the symmetry-plane reaction balances the applied traction on the quarter section; 5 % bounds nodal reaction recovery error."
     },
     "symmetry_shear_reaction_residual_relative": {
-      "measured": 0.00675246562,
+      "measured": 0.00675228903,
       "maximum": 0.02,
       "reason": "By symmetry the net shear reaction on the horizontal cut plane is zero; 2 % of the applied load bounds recovery error."
     },
-    "symmetry_reaction_x_N": -9903387.598,
-    "symmetry_reaction_y_N": -67524.6562,
+    "symmetry_reaction_x_N": -9903389.091,
+    "symmetry_reaction_y_N": -67522.8903,
     "load_face_mean_ux_m": {
-      "measured": 0.000025033126156862743,
+      "measured": 0.00002503312982352941,
       "minimum": 0.000001,
       "reason": "Positive mean displacement of the loaded face proves the traction is tensile (pulling out), not compressive; a sign error flips this."
     }
   },
   "files": {
-    "kkss-convergence-v2.jsonl": "73373a61b7b82f0ceec7acff5abca0207568830cc0e9dea4278a5bfe7fc72e2b",
+    "kkss-convergence-v2.jsonl": "246c5726c0e7827d64f0da3bf36d21b5640f193e169d696c148ae8d9f93c60b3",
     "LICENSE": "8486a10c4393cee1c25392769ddd3b2d6c242d6ec7928e1414efff7dfb2f07ef",
-    "MainKratos.py": "7b579e0ae8edf61fada94c52e43e7d07e6f44060d6101bd348d9a4d0d26d728f",
-    "mesh_case.mdpa": "59d450020ca288dc2ed355ec1fe63ed09ba3a553d99d3a7fa2adf548424d3bae",
-    "mesh.kratoscase.json": "66e4c512bb832a37dd543a0294da5f824dda98104171eb7d1cc634d3ee3eabb9",
+    "MainKratos.py": "db3b8edd36d2a4ae6aef6aebcb0db05b081cdda44199f6b5a9a557d919d06ef0",
+    "mesh_case.mdpa": "e905ab9aa216ac58967a06a33e0fbec2025929658c32ee209c75c1726e0cb8cf",
+    "mesh.kratoscase.json": "6f03be1abb895ab084bb99bb1037750007a49ca927b613e68944f60ce43e4ef8",
     "mesh.mdpa": "cf226d2a9224328e5a16dce8a867338cdf591552e48b80f145c2dbad4a38a17a",
     "plate-hole.brep": "d94d6764f1a229976a427da3d54079d14917079076fe7de18881302f3f5820d7",
     "plate-hole.brep.edits.json": "c2c8d815e96b9917a0dc14999ebc61c54dfdd58e1dc0e3c9594edcc3ee02a8b0",
     "plate-hole.brep.mesh.json": "b97385375d9a5f1df7ed286d48d43fc2803c57a3395f0aae78ee10e283639759",
-    "plate-hole.brep.parts.json": "29ba3523bf35ee19b59b0857f3908a3044db1f97c3749ed1fb969ab070a5db96",
-    "ProjectParameters.json": "680546769b4369d153097d4b636ce2c98e90fb75f0d614f71e5c3ce4ae31251d",
-    "recipe.json": "34cdc11b0002904def9ae30a3568d238589e8d51764e704b4462c2faf214964a",
+    "plate-hole.brep.parts.json": "c0bf6e9d50aa0d45ef2cb5609fb5c223afb470bc869da192de43fc05d72171aa",
+    "ProjectParameters.json": "238099fbf4059e39f334731d61e95f806d21020359e8563bbd15d73688f5e5bf",
+    "recipe.json": "d041b7a2dbd4b369bd964e0c6eda8fa8223f43f300f4d0da6d091bd2e2f1cfae",
     "StructuralMaterials.json": "7448f2822adef3907c6d58fa7948126b8219a8edd3d34169787e375e697c6143"
   },
   "source": "cad/examples/BREP/blank.brep",
   "revisions": {
-    "cad": "6868cd9bf76e86893df3f1a1b908a43d58698542",
-    "mesh": "a601dfd692b9a6094b2074d91277e38cbb8100e1"
+    "cad": "8374164707dad20b5f4be17cdcb85c6eb96dfc7e",
+    "mesh": "3df5e637a5ec39a9f35438dece859d3f62a82635"
   }
 }

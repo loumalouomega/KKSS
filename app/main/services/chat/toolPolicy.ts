@@ -161,6 +161,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   app__study_shaft_set: "write",
   app__study_crack_set: "write",
   app__study_cracked_copy: "write",
+  app__study_zoom: "write",
   app__study_uncertainty_set: "write",
   app__run_verification_bundle: "write",
   app__study_turned_copy: "write",
@@ -620,6 +621,7 @@ export const TOOL_ACCESS: Readonly<Record<string, ToolAccess>> = {
   mesh__mesh_mass_properties: "read",
   mesh__mesh_geodesic_path: "read",
   mesh__mesh_critical_points: "read",
+  mesh__mesh_zoom_check: "read",
   mesh__mesh_symmetry_plane: "read",
   mesh__mesh_fit_cad_iterate: "write",
   // mesh 5.40.0 (meshio++ 20.1): pairs slave nodes to master facets; the reply
