@@ -7,6 +7,7 @@ full auto-generated compare links.
 
 ## [Unreleased]
 
+- Recovered text that you restored and then chose not to save could be offered again at the next start, when you quit right after restoring it. It no longer is.
 - Sketch constraints stay on their curves when you delete or move an edit. They pointed at the wrong curve afterwards.
 - The Home screen shows the lips alone above its title. The application icon there repeated the name, in other colours and on a dark tile.
 - **Look closer at a hot spot.** **Check and share ▸ Look closer at a hot spot** on the Home screen solves only the region around the highest stress again, with much smaller elements. The run review compares both stresses and warns when the region is too small or the peak lies in a sharp corner. See [Looking closer at a hot spot](./doc/guide/problemtypes.md#looking-closer-at-a-hot-spot).

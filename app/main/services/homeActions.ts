@@ -245,6 +245,7 @@ export interface RestoreRecoveryDeps {
   editorDirty: () => boolean;
   toastEditorBusy: () => void;
   openRecoveredEditor: (path: string | null, content: string) => void;
+  settleOnClose: (item: ListedRecovery) => void;
   checkpointEditor: () => Promise<boolean>;
   discardAndRepush: (item: ListedRecovery) => void;
 }
@@ -275,6 +276,7 @@ export async function runRestoreRecovery(deps: RestoreRecoveryDeps, key: string)
   if (!deps.editorAvailable()) return;
   if (deps.editorDirty()) { deps.toastEditorBusy(); return; }
   deps.openRecoveredEditor(entry.originalPath, entry.content);
+  deps.settleOnClose(item);
   void deps.checkpointEditor().then((ok) => { if (ok) done(); });
 }
 
