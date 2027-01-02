@@ -1,4 +1,4 @@
-// Kratos provenance: {"source":{"file":"mesh.mdpa","format":".mdpa"},"notes":[{"category":"operations","detail":"fieldCalc"},{"category":"parameters","detail":"[{\"op\":\"fieldCalc\",\"expr\":\"sqrt(max(abs(x) - 1, 0)^2 + max(abs(y + 0.1) - 0.9, 0)^2) + min(max(abs(x) - 1, abs(y + 0.1) - 0.9), 0)\",\"location\":\"Nodal\",\"output\":\"DISTANCE\",\"label\":\"Field calculator\"}]"},{"category":"tool","detail":"Kratos MDPA Preview MCP server"},{"category":"kernel","detail":"meshio++ 17.3.0"}]}
+// Kratos provenance: {"source":{"file":"mesh.mdpa","format":".mdpa"},"notes":[{"category":"operations","detail":"fieldCalc"},{"category":"parameters","detail":"[{\"op\":\"fieldCalc\",\"expr\":\"sqrt(max(abs(x) - 1, 0)^2 + max(abs(y + 0.1) - 0.9, 0)^2) + min(max(abs(x) - 1, abs(y + 0.1) - 0.9), 0)\",\"location\":\"Nodal\",\"output\":\"DISTANCE\",\"label\":\"Field calculator\"}]"},{"category":"tool","detail":"Kratos MDPA Preview MCP server"},{"category":"kernel","detail":"meshio++ 23.1.1"}]}
 Begin Properties 0
 End Properties
 

@@ -120,7 +120,7 @@ Press **Open results**, pick a field in the Field panel and move the timeline to
 
 ![Speed on the final step](/screenshots/tutorial-rans-results.png)
 
-*Speed on the final step, on the frame's own scale. Look for the slow wake directly behind the obstacle, where the record's minimum axial velocity is −0.33 m/s.*
+*Speed on the final step, on the frame's own scale. Look for the slow wake directly behind the obstacle, where the record's minimum axial velocity is −0.32 m/s.*
 
 ![Pressure on the final step](/screenshots/tutorial-rans-pressure.png)
 
@@ -128,11 +128,11 @@ Press **Open results**, pick a field in the Field panel and move the timeline to
 
 ![Turbulent kinetic energy on the final step](/screenshots/tutorial-rans-tke.png)
 
-*Turbulent kinetic energy on the final step. The record's largest value is 3.36 m²/s², with an undershoot of 5.3 % of that peak. Look for the energy in the shear layers and the wake.*
+*Turbulent kinetic energy on the final step. The record's largest value is 3.35 m²/s², with an undershoot of 5.3 % of that peak. Look for the energy in the shear layers and the wake.*
 
 ![Eddy viscosity on the final step](/screenshots/tutorial-rans-viscosity.png)
 
-*Eddy viscosity on the final step. The record's largest value is 0.088 m²/s. Look for it in the wake, where the turbulence is most active.*
+*Eddy viscosity on the final step. The record's largest value is 0.029 m²/s. Look for it in the wake, where the turbulence is most active.*
 
 ![Dissipation rate on the final step](/screenshots/tutorial-rans-dissipation.png)
 
@@ -140,7 +140,7 @@ Press **Open results**, pick a field in the Field panel and move the timeline to
 
 ![Velocity vectors in the wake](/screenshots/tutorial-rans-wake-vectors.png)
 
-*Velocity arrows on the final step. Just behind the obstacle they point upstream, where the axial velocity reaches −0.33 m/s.*
+*Velocity arrows on the final step. Just behind the obstacle they point upstream, where the axial velocity reaches −0.32 m/s.*
 
 ![Pressure history at the front and back of the obstacle](/screenshots/tutorial-rans-pressure-history.png)
 
@@ -153,48 +153,48 @@ Press **Open results**, pick a field in the Field panel and move the timeline to
 ## Verify
 
 <!-- tutorial:verified:begin -->
-Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 654 nodes and 1202 cells, 51 frames through t = 5.
+Verified with Python 3.13.18, Kratos 10.4.3, 2 OpenMP threads: 654 nodes and 1202 cells, 51 frames through t = 5.
 
 | Check | Measured | Limit |
 |---|---|---|
 | `inlet_velocity_error_m_per_s` | 0 | ≤ 0.000001 |
 | `outlet_pressure_error_Pa` | 0 | ≤ 0.000001 |
-| `flux_imbalance_m2_per_s` | 0.00002296767 | ≤ 0.001 |
+| `flux_imbalance_m2_per_s` | 0.00003182222 | ≤ 0.001 |
 | `inlet_flux_m2_per_s` | 0.6 |  |
-| `outlet_flux_m2_per_s` | 0.600023 |  |
+| `outlet_flux_m2_per_s` | 0.6000318 |  |
 | `obstacle_boundary_nodes` | 16 |  |
 | `wall_y_plus_stations` | 6 |  |
-| `wall_y_plus_min` | 18.93675 |  |
-| `wall_y_plus_max` | 40.89591 |  |
-| `mean_wall_y_plus` | 32.82783 | ≥ 30 |
-| `mean_wall_y_plus_limit` | 32.82783 | ≤ 300 |
+| `wall_y_plus_min` | 18.87943 |  |
+| `wall_y_plus_max` | 40.26173 |  |
+| `mean_wall_y_plus` | 32.35606 | ≥ 30 |
+| `mean_wall_y_plus_limit` | 32.35606 | ≤ 300 |
 | `wall_y_plus_log_layer_share` | 0.6666667 |  |
-| `turbulent_kinetic_energy_maximum` | 3.361962 | ≥ 0.000001 |
-| `turbulent_kinetic_energy_undershoot_ratio` | 0.0531492 | ≤ 0.1 |
-| `turbulent_viscosity_maximum` | 0.08800177 | ≥ 0 |
-| `turbulent_viscosity_minimum` | -9.399035e-13 | ≤ 1e-12 |
-| `drag_x_N_per_m` | 0.1275926 | ≥ 0 |
+| `turbulent_kinetic_energy_maximum` | 3.351826 | ≥ 0.000001 |
+| `turbulent_kinetic_energy_undershoot_ratio` | 0.05338714 | ≤ 0.1 |
+| `turbulent_viscosity_maximum` | 0.02914081 | ≥ 0 |
+| `turbulent_viscosity_minimum` | -1e-12 | ≤ 1e-12 |
+| `drag_x_N_per_m` | 0.1310353 | ≥ 0 |
 | `drag_steps` | 51 |  |
-| `drag_final_N_per_m` | 0.1397803 |  |
-| `drag_coefficient` | 1.766233 |  |
-| `drag_coefficient_minimum` | 1.766233 | ≥ 1.5 |
-| `drag_coefficient_maximum` | 1.766233 | ≤ 4.5 |
-| `momentum_predicted_drag_N_per_m` | 0.1425709 |  |
-| `drag_vs_momentum_relative_error` | 0.117391 | ≤ 0.15 |
-| `near_wake_velocity_deficit_m_per_s` | 1.33046 | ≥ 0.025 |
-| `pressure_range_Pa` | 1.419605 | ≥ 0.05 |
+| `drag_final_N_per_m` | 0.1443178 |  |
+| `drag_coefficient` | 1.813889 |  |
+| `drag_coefficient_minimum` | 1.813889 | ≥ 1.5 |
+| `drag_coefficient_maximum` | 1.813889 | ≤ 4.5 |
+| `momentum_predicted_drag_N_per_m` | 0.1473473 |  |
+| `drag_vs_momentum_relative_error` | 0.1244848 | ≤ 0.15 |
+| `near_wake_velocity_deficit_m_per_s` | 1.320062 | ≥ 0.025 |
+| `pressure_range_Pa` | 1.421005 | ≥ 0.05 |
 | `reynolds_number` | 7916.712 |  |
 | `wake_sample_nodes` | 10 |  |
-| `minimum_near_wake_axial_velocity_m_per_s` | -0.3304596 |  |
+| `minimum_near_wake_axial_velocity_m_per_s` | -0.3200625 |  |
 
 These are tutorial checks with the tolerances shown, not formal solver certification.
 <!-- tutorial:verified:end -->
 
-Boundary values hold exactly, and mass is conserved: the inlet and outlet fluxes are 0.60000002 and 0.60002299 m²/s per metre of depth. The turbulence stays physical, with k undershooting its peak by 5.3 % and the eddy viscosity non-negative to rounding.
+Boundary values hold exactly, and mass is conserved: the inlet and outlet fluxes are 0.60000002 and 0.60003184 m²/s per metre of depth. The turbulence stays physical, with k undershooting its peak by 5.3 % and the eddy viscosity non-negative to rounding.
 
-The check does not read y+ from the output. It takes the velocity gradient across the first row, u_τ = √(ν dU/dy), at each shoulder node and excludes the stagnation and base points, where the wall shear vanishes. The mean over the six stations is 32.8, and four of the six lie inside the 30 to 300 band.
+The check does not read y+ from the output. It takes the velocity gradient across the first row, u_τ = √(ν dU/dy), at each shoulder node and excludes the stagnation and base points, where the wall shear vanishes. The mean over the six stations is 32.4, and four of the six lie inside the 30 to 300 band.
 
-The drag monitor is averaged over the final steps of the run, giving 0.1276 N/m, because the wake keeps shedding and the final step alone reads 0.1398 N/m. That gives a drag coefficient of 1.77, inside a window of 1.5 to 4.5 chosen for this confined case rather than taken from a benchmark. A momentum balance from the inlet and outlet pressures and fluxes predicts 0.1426 N/m, 11.7 % from the monitor: the second, independent route to the same force.
+The drag monitor is averaged over the final steps of the run, giving 0.1310 N/m, because the wake keeps shedding and the final step alone reads 0.1443 N/m. That gives a drag coefficient of 1.81, inside a window of 1.5 to 4.5 chosen for this confined case rather than taken from a benchmark. A momentum balance from the inlet and outlet pressures and fluxes predicts 0.1473 N/m, 12.4 % from the monitor: the second, independent route to the same force.
 
 ## Troubleshooting
 

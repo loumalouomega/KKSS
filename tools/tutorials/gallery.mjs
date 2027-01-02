@@ -14,7 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { closeApp, sleep } from '../e2eShared.mjs';
-import { LAST_SHIPPED, eigenResultsDir, resultsDir, root } from './results.mjs';
+import { LAST_SHIPPED, eigenResultsDir, resultsDir, root, seriesFromFrames } from './results.mjs';
 import { CATALOG } from './shots.mjs';
 import {
   canvasShot, command, fieldNames, fit, gotoFrame, launchWindow, loadPlotRecipe, openFieldPanel, plotShot, plotTraces,
@@ -181,8 +181,11 @@ async function plotShots(caseId, entries, caseDir, results, stage, log) {
     const recipe = path.join(caseDir, shot.recipe);
     fs.mkdirSync(path.dirname(recipe), { recursive: true });
     fs.writeFileSync(recipe, git(['cat-file', 'blob', `${LAST_SHIPPED}:${shippedPath(caseId, shot.recipe)}`]));
-    const csvPath = shippedPath(caseId, shot.recipe.replace(/\.json$/, '.csv'));
-    const published = publishedSeries(git(['cat-file', 'blob', `${LAST_SHIPPED}:${csvPath}`]).toString('utf8'));
+    // The shipped frames came with the CSV of each plot. A case that was solved again is checked against its own frames.
+    const shipped = results.source === 'git';
+    const reference = shipped ? shippedPath(caseId, shot.recipe.replace(/\.json$/, '.csv')) : results.vtkDir;
+    const published = shipped ? publishedSeries(git(['cat-file', 'blob', `${LAST_SHIPPED}:${reference}`]).toString('utf8'))
+      : seriesFromFrames(JSON.parse(fs.readFileSync(recipe, 'utf8')), results.families, (name) => fs.readFileSync(path.join(results.vtkDir, name), 'utf8'));
     const file = firstFile(caseDir, results, undefined);
     const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'kkss-gallery-profile-'));
     clearViewState(caseDir);
@@ -199,7 +202,7 @@ async function plotShots(caseId, entries, caseDir, results, stage, log) {
       for (const trace of traces) assertTraceMatches(trace, published.get(trace.name), `${shot.file}`);
       const staged = path.join(stage, shot.file);
       const bytes = await plotShot(page, staged);
-      log(`${shot.file}: ${status}; ${traces.length} traces match ${csvPath}; ${bytes} bytes`);
+      log(`${shot.file}: ${status}; ${traces.length} traces match ${reference}; ${bytes} bytes`);
       const errors = output().split('\n').filter((l) => /Uncaught|TypeError/.test(l));
       assert.equal(errors.length, 0, `${shot.file}: errors in the viewer log`);
     } finally {

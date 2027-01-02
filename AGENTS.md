@@ -3023,7 +3023,7 @@ formal certification or manual screen-reader sign-off.
 ## Geometry-to-results tutorials (Tier 1, verified)
 
 `doc/guide/tutorial-geometry-to-results.md` is the landing page for eleven manual
-CAD → MDPA → Problemtype → Kratos → VTK walkthroughs, all eleven solver-verified (structural statics and eigenmodes, laminar and RANS flow, thermal, potential flow, shallow water, the partitioned FSI Mok benchmark, weak CoSimulation channel-slab coupling, the two-fluid dam break and a virtual wind tunnel). Each has a downloadable case and verification record. Solver output is not shipped (`b9f83b1` removed it), so rerun a case to reproduce its VTK. The tutorial figures are captured by `tools/tutorials/gallery.mjs` from the recovered output that `tools/tutorials/results.mjs` locates, and by `tools/tutorials/manual.mjs`, which reruns each case in the app; the catalog `tools/tutorials/shots.mjs` is the source of truth. `tools/tutorials/writeDocs.mjs` renders the page islands (the same staleness check runs in `test/tutorialDocs.test.ts`), and the rest of each page is hand-written. `runtimeAlias.mjs` writes the two-fluid solver's one-file alias into the tier-4 runtime before its solve, and `publish.mjs` scrubs machine paths from the text it ships. The eigenmode figures come from `eigenModes.py`, which rewrites the solver's raw eigenvector records as VTK: this build's GiD binary reader misreads their vector values (most nodes come back as zero or another node's value), so do not capture modes from `EigenResults/*.post.bin`. `KKSS_TUTORIAL_SOLVE=1` lets `results.mjs` solve a missing case into a scratch generation. Shared definitions live in
+CAD → MDPA → Problemtype → Kratos → VTK walkthroughs, all eleven solver-verified (structural statics and eigenmodes, laminar and RANS flow, thermal, potential flow, shallow water, the partitioned FSI Mok benchmark, strong CoSimulation channel-slab coupling, the two-fluid dam break and a virtual wind tunnel). Each has a downloadable case and verification record. Solver output is not shipped (`b9f83b1` removed it), so rerun a case to reproduce its VTK. The tutorial figures are captured by `tools/tutorials/gallery.mjs` from the recovered output that `tools/tutorials/results.mjs` locates, and by `tools/tutorials/manual.mjs`, which reruns each case in the app; the catalog `tools/tutorials/shots.mjs` is the source of truth. `tools/tutorials/writeDocs.mjs` renders the page islands (the same staleness check runs in `test/tutorialDocs.test.ts`), and the rest of each page is hand-written. `publish.mjs` scrubs machine paths from the text it ships. The eigenmode figures come from `eigenModes.py`, which rewrites the solver's raw eigenvector records as VTK: this build's GiD binary reader misreads their vector values (most nodes come back as zero or another node's value), so do not capture modes from `EigenResults/*.post.bin`. `KKSS_TUTORIAL_SOLVE=1` lets `results.mjs` solve a missing case into a scratch generation. Shared definitions live in
 `tools/tutorials/cases.mjs`; `generate.mjs` creates clean cases through the
 real CAD and mesh MCP servers, runs Kratos, and invokes `verify.py` for
 physical checks. `publish.mjs` freezes measured results, input hashes and
@@ -3048,9 +3048,9 @@ exchanges on different cases: FSI reproduces the Mok benchmark through our own
 pipeline (planar channel with a flexible wall, MVQN to 1e-8 within 25 iterations;
 Δt = 0.05 s because the structure Newton stops converging at t ≈ 4 s with the
 published Δt = 0.1 s on this Kratos build — the upstream Kratos-7.0 files diverge
-here too, at t ≈ 6.7 s), CoSimulation runs weak coupling on the 3D channel-slab
-case — one data exchange per step, average-value predictor, nearest-element
-mapper. Three upstream
+here too, at t ≈ 6.7 s), CoSimulation runs strong coupling on the 3D channel-slab
+case (MVQN, nearest-element mapper). It ran weak coupling until 2027-01-02, which
+overloads a slab that is no denser than the fluid. Three upstream
 mesh fixes came out of the work: a one-node point load in a sibling `<part>`
 submodel part no longer lands in the wrong model part (`68f1ebc`), the CoSimulation
 fluid participant applies `apply_noslip_process` on its interface so the wall load

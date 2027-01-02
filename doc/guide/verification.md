@@ -102,12 +102,12 @@ A cantilever bending under its own weight, solved by Kratos on tetrahedra and by
 | conjugate-channel | `mass_flux_imbalance_relative` | passed | 0 | ≤ 0.02 | For incompressible flow the face-mean axial velocity at outlet must match the imposed inlet value; 2% bounds node-mean quadrature on a developing profile. | 10.4.3 | 2481 nodes / 9744 cells |
 | conjugate-channel | `inlet_reynolds_number` | passed | 1000 | ≤ 2300 | The duct Reynolds number (~1000) confirms the laminar regime the slip-wall channel model assumes; above 2300 the case would need a turbulence model it does not carry. | 10.4.3 | 2481 nodes / 9744 cells |
 | conjugate-channel | `outlet_bulk_rise_K` | passed | 2.648993 | ≥ 0.5 | Node-mean outlet temperature minus the imposed 300 K inlet: the air must measurably warm (published ~2.6 K on this estimator). The warm layer hugs the interface, so the estimator is crude — hence a 0.5 K floor, not a balance claim. | 10.4.3 | 2481 nodes / 9744 cells |
-| cosim | `inlet_velocity_error_m_per_s` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 561 nodes / 1436 cells |
-| cosim | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 561 nodes / 1436 cells |
-| cosim | `inlet_face_mean_m_per_s` | passed | 0.01 | ≤ 0.02 |  | 10.4.3 | 561 nodes / 1436 cells |
-| cosim | `ale_mass_balance_error` | passed | 0.1955442 | ≤ 0.35 |  | 10.4.3 | 561 nodes / 1436 cells |
-| cosim | `peak_structure_displacement_m` | passed | 0.001555044 | ≥ 1e-7 |  | 10.4.3 | 561 nodes / 1436 cells |
-| cosim | `peak_structure_displacement_limit_m` | passed | 0.001555044 | ≤ 0.02 |  | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `inlet_velocity_error_m_per_s` | passed | 0 | ≤ 0.000001 | The inlet velocity is a Dirichlet condition the solver imposes exactly; anything above round-off means it was not applied. | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 | The outlet pressure is a Dirichlet condition (zero) the solver imposes exactly; anything above round-off means it was not applied. | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `inlet_face_mean_m_per_s` | passed | 0.01 | ≤ 0.02 | Interior inlet nodes carry the imposed profile; the allowance covers the two corner nodes that follow the moving wall (no-slip coupling). | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `ale_mass_balance_error` | passed | 0.09498337 | ≤ 0.35 | Net flux through inlet and outlet equals minus the volume change of the moving fluid domain; the trapezoid rule over a few samples of a fast transient is coarse, hence 35 %. | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `peak_structure_displacement_m` | passed | 0.002202321 | ≥ 1e-7 | Proves the structure moved at all; a coupled run with a frozen structure would pass every flow check. | 10.4.3 | 561 nodes / 1436 cells |
+| cosim | `peak_structure_displacement_limit_m` | passed | 0.002202321 | ≤ 0.02 | Bounds the deflection to a physically sensible 20 mm; more signals divergence. | 10.4.3 | 561 nodes / 1436 cells |
 | eigen | `first_lateral_frequency_relative_error` | passed | 0.03737617 | ≤ 0.1 | The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %). | 10.4.3 | 1048 nodes / 3896 cells |
 | eigen | `second_vertical_frequency_relative_error` | passed | 0.004749856 | ≤ 0.1 | The 18 x 4 x 5 mm solid has a 6:1 length aspect, so shear and rotary inertia move it off Euler-Bernoulli by several percent; the tolerance is per mesh level in the recipe (coarse 30 %, published and fine 10 %). | 10.4.3 | 1048 nodes / 3896 cells |
 | eigen | `first_lateral_timoshenko_relative_error` | passed | 0.06784586 | ≤ 0.1 | Timoshenko theory adds shear deformation and rotary inertia to Euler-Bernoulli; the tolerance is per mesh level (coarse 30 %, published 10 %, fine 5 %) and the three levels converge toward this reference. | 10.4.3 | 1048 nodes / 3896 cells |
@@ -164,21 +164,21 @@ A cantilever bending under its own weight, solved by Kratos on tetrahedra and by
 | plate-hole | `symmetry_shear_reaction_residual_relative` | passed | 0.006752289 | ≤ 0.02 | By symmetry the net shear reaction on the horizontal cut plane is zero; 2 % of the applied load bounds recovery error. | 10.4.3 | 1769 nodes / 3361 cells |
 | plate-hole | `load_face_mean_ux_m` | passed | 0.00002503313 | ≥ 0.000001 | Positive mean displacement of the loaded face proves the traction is tensile (pulling out), not compressive; a sign error flips this. | 10.4.3 | 1769 nodes / 3361 cells |
 | potential-flow | `potential_gradient_error_m_per_s` | passed | 0.00003276014 | ≤ 0.001 |  | 10.4.3 | 150 nodes / 248 cells |
-| rans | `inlet_velocity_error_m_per_s` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `flux_imbalance_m2_per_s` | passed | 0.00002296767 | ≤ 0.001 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `mean_wall_y_plus` | passed | 32.82783 | ≥ 30 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `mean_wall_y_plus_limit` | passed | 32.82783 | ≤ 300 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `turbulent_kinetic_energy_maximum` | passed | 3.361962 | ≥ 0.000001 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `turbulent_kinetic_energy_undershoot_ratio` | passed | 0.0531492 | ≤ 0.1 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `turbulent_viscosity_maximum` | passed | 0.08800177 | ≥ 0 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `turbulent_viscosity_minimum` | passed | -9.399035e-13 | ≤ 1e-12 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `drag_x_N_per_m` | passed | 0.1275926 | ≥ 0 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `drag_coefficient_minimum` | passed | 1.766233 | ≥ 1.5 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `drag_coefficient_maximum` | passed | 1.766233 | ≤ 4.5 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `drag_vs_momentum_relative_error` | passed | 0.117391 | ≤ 0.15 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `near_wake_velocity_deficit_m_per_s` | passed | 1.33046 | ≥ 0.025 |  | 10.4.3 | 654 nodes / 1202 cells |
-| rans | `pressure_range_Pa` | passed | 1.419605 | ≥ 0.05 |  | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `inlet_velocity_error_m_per_s` | passed | 0 | ≤ 0.000001 | The inlet velocity is a Dirichlet condition the solver imposes exactly; anything above round-off means it was not applied. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 | The outlet pressure is a Dirichlet condition (zero) the solver imposes exactly; anything above round-off means it was not applied. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `flux_imbalance_m2_per_s` | passed | 0.00003182222 | ≤ 0.001 | An incompressible steady flow conserves volume flux; inlet and outlet fluxes differ only by the boundary-node trapezoid sum. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `mean_wall_y_plus` | passed | 32.35606 | ≥ 30 | Wall functions need the first cell in the log layer: y+ at least 30. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `mean_wall_y_plus_limit` | passed | 32.35606 | ≤ 300 | Wall functions need the first cell in the log layer: y+ at most 300. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `turbulent_kinetic_energy_maximum` | passed | 3.351826 | ≥ 0.000001 | Turbulence must be produced somewhere; an all-zero field means the model was inactive. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `turbulent_kinetic_energy_undershoot_ratio` | passed | 0.05338714 | ≤ 0.1 | k is non-negative by definition; 10 % of the peak bounds numerical undershoot. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `turbulent_viscosity_maximum` | passed | 0.02914081 | ≥ 0 | Eddy viscosity must be positive somewhere for the model to act. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `turbulent_viscosity_minimum` | passed | -1e-12 | ≤ 1e-12 | Eddy viscosity cannot be negative; the limit is round-off. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `drag_x_N_per_m` | passed | 0.1310353 | ≥ 0 | Drag opposes the flow, so its streamwise component is positive. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `drag_coefficient_minimum` | passed | 1.813889 | ≥ 1.5 | A band that catches orders-of-magnitude errors in the drag monitor, not a calibration against a benchmark. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `drag_coefficient_maximum` | passed | 1.813889 | ≤ 4.5 | A band that catches orders-of-magnitude errors in the drag monitor, not a calibration against a benchmark. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `drag_vs_momentum_relative_error` | passed | 0.1244848 | ≤ 0.15 | The monitored drag must agree with the momentum budget of the channel to 15 %; the budget neglects wall shear. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `near_wake_velocity_deficit_m_per_s` | passed | 1.320062 | ≥ 0.025 | Flow past a bluff body must leave a velocity deficit behind it; a missing deficit means the obstacle had no effect. | 10.4.3 | 654 nodes / 1202 cells |
+| rans | `pressure_range_Pa` | passed | 1.421005 | ≥ 0.05 | A flow past an obstacle needs a pressure difference to drive it; a flat field means the flow physics did not run. | 10.4.3 | 654 nodes / 1202 cells |
 | shake-table | `eigenfrequency_2_relative_error` | passed | 0 | ≤ 0.05 | The pre-stage eigenvalue must reproduce the eigen tutorial’s vertical-bending frequency on this mesh (same geometry and mesh settings); 5 % bounds eigensolver tolerance. | 10.4.3 | 1048 nodes / 3896 cells |
 | shake-table | `peak_frequency_relative_error` | passed | 0.009257962 | ≤ 0.05 | The sweep steps are about 517 Hz (4 % of the mode), so the sampled peak can sit at most about one step from the eigenfrequency; 5 % still separates the right mode from its neighbour 20 % away. | 10.4.3 | 1048 nodes / 3896 cells |
 | shake-table | `amplification_ratio_error` | passed | 0.09133218 | ≤ 0.35 | The sampled peak misses the exact resonance by up to half a sweep step and the modal basis truncates at 20 modes, together worth tens of percent against 1/(2*zeta); 35 % still separates the set damping from none (peak limited only by step offset, ~2x too high) or double. | 10.4.3 | 1048 nodes / 3896 cells |
@@ -198,11 +198,11 @@ A cantilever bending under its own weight, solved by Kratos on tetrahedra and by
 | thermal-stress-clamped | `clamped_bar_max_axial_displacement_m` | passed | 6.130302e-7 | ≤ 0.000002 | Both ends are fixed, so axial displacement vanishes everywhere in the exact solution; 2 micrometres bounds solver and recovery noise. | 10.4.3 | 1048 nodes / 3896 cells |
 | thermal-stress-free | `free_bar_expansion_relative_error` | passed | 0.0345545 | ≤ 0.1 | A bar free to expand lengthens by alpha*dT*L exactly; 10 % separates the right coefficient and temperature rise from a missing thermal law (no movement). | 10.4.3 | 1048 nodes / 3896 cells |
 | thermal-stress-free | `free_bar_interior_stress_MPa` | passed | 0.1049208 | ≤ 2 | Away from the fixed end the free bar is stress-free; 2 MPa bounds the end-restraint field that decays within about one section depth. | 10.4.3 | 1048 nodes / 3896 cells |
-| two-fluids | `column_area_error_at_start` | passed | 0.000008645698 | ≤ 0.01 |  | 10.4.3 | 2475 nodes / 4724 cells |
-| two-fluids | `water_area_drift` | passed | 0.005252038 | ≤ 0.02 |  | 10.4.3 | 2475 nodes / 4724 cells |
-| two-fluids | `front_advance_m` | passed | 1.148354 | ≥ 0.5 |  | 10.4.3 | 2475 nodes / 4724 cells |
-| two-fluids | `peak_speed_m_per_s` | passed | 4.875288 | ≤ 10 |  | 10.4.3 | 2475 nodes / 4724 cells |
-| two-fluids | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 |  | 10.4.3 | 2475 nodes / 4724 cells |
+| two-fluids | `column_area_error_at_start` | passed | 0.000008645698 | ≤ 0.01 | The level set must reproduce the initial water column area (0.8 m2) to 1 %. | 10.4.3 | 2475 nodes / 4724 cells |
+| two-fluids | `water_area_drift` | passed | 0.005252038 | ≤ 0.02 | Level-set advection conserves the water area to 2 % over the run. | 10.4.3 | 2475 nodes / 4724 cells |
+| two-fluids | `front_advance_m` | passed | 1.148354 | ≥ 0.5 | A dam break must advance; a stationary front means the flow never started. | 10.4.3 | 2475 nodes / 4724 cells |
+| two-fluids | `peak_speed_m_per_s` | passed | 4.875288 | ≤ 10 | Speeds stay bounded for a dam break at this scale; larger values signal blow-up. | 10.4.3 | 2475 nodes / 4724 cells |
+| two-fluids | `outlet_pressure_error_Pa` | passed | 0 | ≤ 0.000001 | The outlet pressure is a Dirichlet condition (zero) the solver imposes exactly; anything above round-off means it was not applied. | 10.4.3 | 2475 nodes / 4724 cells |
 | wind-tunnel | `wall_y_plus_ratio_limit` | passed | 0.4721385 | ≤ 2.5 |  | 10.4.3 | 14840 nodes / 82804 cells |
 | wind-tunnel | `wall_y_plus_ratio_minimum` | passed | 0.4721385 | ≥ 0.4 |  | 10.4.3 | 14840 nodes / 82804 cells |
 | wind-tunnel | `flux_imbalance_relative` | passed | 0.003568199 | ≤ 0.05 |  | 10.4.3 | 14840 nodes / 82804 cells |

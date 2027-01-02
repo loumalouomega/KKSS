@@ -7,8 +7,8 @@
  *
  *   KKSS_TUTORIAL_WAYLAND=<socket> node tools/tutorials/animations.mjs [file ...]
  *
- * Structure displacement GIFs (warped for display) are not regenerated here:
- * they are catalogued as legacy and stay as they were.
+ * The structure displacement GIF of the fsi case (warped for display) is not
+ * regenerated here: it is catalogued as legacy and stays as it was.
  */
 import fs from 'node:fs';
 import os from 'node:os';
@@ -19,7 +19,7 @@ import { closeApp, sleep } from '../e2eShared.mjs';
 import { encodeGif } from '../lib/gif.mjs';
 import { resultsDir, root } from './results.mjs';
 import { CATALOG } from './shots.mjs';
-import { canvasCropRect, command, fit, gotoFrame, launchWindow, resetView, setField, setModes, setRange, setScalarBar, waitForDocument } from './capture.mjs';
+import { canvasCropRect, command, fit, gotoFrame, launchWindow, resetView, setDeformBy, setField, setModes, setRange, setScalarBar, setWarp, waitForDocument } from './capture.mjs';
 
 /** Every GIF must stay under this, so doc/public does not balloon. */
 export const GIF_BUDGET_BYTES = 1_500_000;
@@ -80,6 +80,10 @@ export async function captureAnimation(entry, out) {
       await sleep(1200);
       await setField(page, entry.field);
       await setModes(page, entry.modes ?? ['Contour']);
+      if (entry.warp) {
+        await setDeformBy(page, 'DISPLACEMENT');
+        await setWarp(page, entry.warp);
+      }
       await setRange(page, entry.range[0], entry.range[1]);
       await setScalarBar(page, true);
       if (entry.clip) await command(page, `clip on axis=${entry.clip.axis} pos=${entry.clip.pos}`);

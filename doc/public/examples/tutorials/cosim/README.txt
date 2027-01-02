@@ -1,4 +1,4 @@
-Partitioned coupling (weak CoSimulation with ALE)
+Partitioned coupling (strong CoSimulation with ALE)
 
 Open coupled-channel.brep in KKSS Pre-Processing. Sidecars replay the documented geometry edits and named Parts.
 Open mesh.mdpa in Post-Processing for the saved Problemtype setup.

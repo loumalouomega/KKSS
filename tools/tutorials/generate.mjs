@@ -6,7 +6,6 @@ import { createHash } from 'node:crypto';
 import { benchmarkChecks, changedVerificationInputs, passedChecks } from './verificationInputs.mjs';
 import { cases } from './cases.mjs';
 import { root, python, servers } from './mcp.mjs';
-import { ensureSolverAlias } from './runtimeAlias.mjs';
 
 const exec = promisify(execFile);
 const args = process.argv.slice(2);
@@ -499,9 +498,6 @@ try {
         ? [...c.ops, { op: 'addSurfaceFromLines', edges: Array.from({ length: 4 + c.obstacle.sides }, (_, n) => `edge-${n}`) }]
         : c.ops, exportUnit: 'm', inventory, exported, preflight }, null, 2));
       console.log(`${c.id}: generated; solving`);
-      // A case whose stock solver wrapper imports a module name the package
-      // does not ship gets the documented one-file alias first (idempotent).
-      if (c.solverAlias) await ensureSolverAlias(c.solverAlias);
       const required = benchmarkChecks[c.verificationFamily];
       // Freeze benchmark inputs before starting Kratos. Other tutorials may generate inputs during the run.
       async function snapshotInputs() {

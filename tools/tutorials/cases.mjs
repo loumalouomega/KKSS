@@ -626,11 +626,6 @@ export const cases = [
     // geometry by signedDistance. Both fluid materials live on the same Domain
     // part, water first then air, in solver order. The top is an outlet at zero
     // pressure, which gives the pressure its reference (a closed tank drifts).
-    // The stock Kratos 10.4.3 serial wrapper imports the singular module name
-    // navier_stokes_two_fluid_solver, which the package does not ship (its file
-    // is navier_stokes_two_fluids_solver.py); solverAlias writes that one-file
-    // alias before the solve, and the published case README tells users to
-    // create the same file.
     id: 'two-fluids', title: 'Two-fluid dam break (level set)', problemtype: 'twoFluids', twoFluids: true,
     source: 'cad/examples/BREP/blank.brep', geometry: 'tank.brep',
     tank: { widthMm: 4000, heightMm: 1000, waterWidthMm: 1000, waterHeightMm: 800 },
@@ -660,7 +655,6 @@ export const cases = [
       expr: 'sqrt(max(abs(x) - 1, 0)^2 + max(abs(y + 0.1) - 0.9, 0)^2) + min(max(abs(x) - 1, abs(y + 0.1) - 0.9), 0)',
       output: 'DISTANCE',
     },
-    solverAlias: { name: 'navier_stokes_two_fluid_solver', target: 'navier_stokes_two_fluids_solver' },
     // The setup cards and mesh shot are replayed like eigen's (manual.mjs stops after geometry only for 'geometry').
     manual: 'setup',
     field: 'VELOCITY', timeout: 600000,

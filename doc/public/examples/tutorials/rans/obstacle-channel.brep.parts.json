@@ -3,6 +3,7 @@
   "source": "obstacle-channel.brep",
   "parts": [
     {
+      "id": "06bc2dac-db89-4117-bfe9-577d2e4796a9",
       "name": "Domain",
       "color": "#e6194b",
       "volumes": [],
@@ -13,6 +14,7 @@
       "points": []
     },
     {
+      "id": "0a5c138a-ba70-4e1e-8355-fd62d06ad753",
       "name": "Inlet",
       "color": "#3cb44b",
       "volumes": [],
@@ -23,6 +25,7 @@
       "points": []
     },
     {
+      "id": "ce80f460-7007-4fdb-8537-1cadac114b5e",
       "name": "Outlet",
       "color": "#4363d8",
       "volumes": [],
@@ -33,6 +36,7 @@
       "points": []
     },
     {
+      "id": "2d347849-37e9-44c4-b603-eb19c25effca",
       "name": "Walls",
       "color": "#f58231",
       "volumes": [],
@@ -44,6 +48,7 @@
       "points": []
     },
     {
+      "id": "30f335f3-9267-4c5e-99f6-8e04134a76ce",
       "name": "Obstacle",
       "color": "#911eb4",
       "volumes": [],

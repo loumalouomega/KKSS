@@ -91,7 +91,8 @@
                 "kratos_module": "KratosMultiphysics.FluidDynamicsApplication",
                 "process_name": "ApplySlipProcess",
                 "Parameters": {
-                    "model_part_name": "FluidModelPart.Walls"
+                    "model_part_name": "FluidModelPart.Walls",
+                    "slip_tangential_correction": false
                 }
             },
             {
@@ -101,11 +102,21 @@
                 "Parameters": {
                     "model_part_name": "FluidModelPart.Interface"
                 }
+            },
+            {
+                "python_module": "kkss_flow_boundaries",
+                "process_name": "WallNodesProcess",
+                "Parameters": {
+                    "wall_parts": [
+                        "FluidModelPart.Interface"
+                    ]
+                }
             }
         ],
         "loads_process_list": [],
         "list_other_processes": [],
         "initial_conditions_process_list": [],
+        "auxiliar_process_list": [],
         "ale_boundary_conditions": [
             {
                 "python_module": "fix_vector_variable_process",

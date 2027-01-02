@@ -20,7 +20,6 @@ A column of water 1 m wide and 0.8 m tall stands against the left wall of a 4 m 
 - Why the level set is set from the geometry with a field expression rather than measured against a helper surface: the helper gave every water node a distance of exactly zero.
 - Why the top of the tank is an outlet at zero pressure: a closed tank has no pressure reference, and its gauge drifts.
 - What the solver checks against: the water area, the front position and the outlet pressure.
-- The one-file alias that the stock Kratos 10.4.3 serial two-fluid wrapper needs.
 
 ## The physical model
 
@@ -93,7 +92,7 @@ Check the field before running. `DISTANCE` is negative at the water's interior c
 
 ## Run
 
-Create the alias file described in [Reproduce and download](#reproduce-and-download) first. Then run `python MainKratos.py` with `OMP_NUM_THREADS=2`. The solver writes `vtk_output/FluidModelPart_0_<step>.vtk` every five steps.
+Run `python MainKratos.py` with `OMP_NUM_THREADS=2`. The solver writes `vtk_output/FluidModelPart_0_<step>.vtk` every five steps.
 
 ## Inspect the results
 
@@ -135,7 +134,7 @@ The verification record checks the solver output frame by frame, not the case se
 These are tutorial checks with the tolerances shown, not formal solver certification.
 
 <!-- tutorial:verified:begin -->
-Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 2475 nodes and 4724 cells, 20 frames through t = 0.5.
+Verified with Python 3.13.18, Kratos 10.4.3, 2 OpenMP threads: 2475 nodes and 4724 cells, 20 frames through t = 0.5.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -150,7 +149,7 @@ These are tutorial checks with the tolerances shown, not formal solver certifica
 
 ## Troubleshooting
 
-- **`ModuleNotFoundError: ... navier_stokes_two_fluid_solver`**: the alias file is missing. Create it as described in the reproduction section.
+- **`ModuleNotFoundError: ... navier_stokes_two_fluid_solver`**: the case comes from an earlier KKSS. Kratos 10.4.3 asks for this module under a name that it does not ship, and the `MainKratos.py` of a new case supplies it. Generate the case again.
 - **`Trying to generate the intersection skin ... for a non-split element`**: the level set has exact zeros on mesh edges, usually because the free surface lies on a node line. Move the mesh size so the free surface falls between nodes, or move the surface.
 - **Exit 134 or 139 right after the mesh is read**: the same cause, reached through a different path. Check the `DISTANCE` block for exact zeros first.
 - **Pressure of order 10¹¹ Pa**: a closed tank. Without a pressure reference the gauge drifts; the pressure differences inside the water stay correct, but the colour range is useless. Keep the outlet at the top.
@@ -165,14 +164,5 @@ These are tutorial checks with the tolerances shown, not formal solver certifica
 
 ## Reproduce and download
 
-The zip below contains the case, its mesh and the verification record. The alias file is not a case file, so create it once in the Kratos install you run with:
-
-```bash
-echo 'from KratosMultiphysics.FluidDynamicsApplication.navier_stokes_two_fluids_solver import *' \
-  > <kratos>/KratosMultiphysics/FluidDynamicsApplication/navier_stokes_two_fluid_solver.py
-```
-
-Kratos 10.4.3's serial wrapper asks for the singular module name; the package ships the plural one. The alias is a one-line re-export and changes no physics.
-
-Then run `python MainKratos.py` with `OMP_NUM_THREADS=2`.
+The zip below contains the case, its mesh and the verification record. Run `python MainKratos.py` with `OMP_NUM_THREADS=2`.
 

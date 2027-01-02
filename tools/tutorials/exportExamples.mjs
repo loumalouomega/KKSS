@@ -252,6 +252,7 @@ function describeCaseFile(name) {
     [/^(?:(?:Structural|Fluid|Solid|Buoyancy|ConvectionDiffusion|Topography))?Materials\.json$/, 'Generated Kratos materials file'],
     [/^MainKratos.*\.py$/, 'KKSS runner script for the standalone Kratos solve'],
     [/^kkss_multistage_stages\.py$/, 'Multi-stage orchestration helper for the eigen and harmonic stages'],
+    [/^kkss_\w+\.py$/, 'KKSS helper that the runner script or the problem parameters load'],
     [/\.edits\.json$/, 'Saved CAD edit history sidecar replayed on open'],
     [/\.parts\.json$/, 'Named Parts sidecar'],
     [/\.mesh\.json$/, 'Saved mesh-settings sidecar'],
@@ -437,17 +438,6 @@ function renderCaseReadme(rootDir, id, { caseEntry, report, payloadNames, shots,
     '```',
     '',
   );
-  if (id === 'two-fluids') {
-    lines.push(
-      'Kratos 10.4.3’s stock serial two-fluid wrapper imports the singular module name `navier_stokes_two_fluid_solver` while the package ships the plural one. Create the one-line alias once in the interpreter you use (see the [tutorial’s reproduction section](' + tutorialUrl(id) + '#reproduce-and-download)):',
-      '',
-      '```bash',
-      "echo 'from KratosMultiphysics.FluidDynamicsApplication.navier_stokes_two_fluids_solver import *' \\",
-      '  > <kratos>/KratosMultiphysics/FluidDynamicsApplication/navier_stokes_two_fluid_solver.py',
-      '```',
-      '',
-    );
-  }
   if (id === 'adaptive-l') {
     lines.push('The command above runs the base cycle; the tutorial’s **Reproduce and download** section explains solving the adapted cycles with their own mesh stems.', '');
   }
@@ -581,7 +571,7 @@ function renderRootReadme(rootDir, caseIds, reportById, shotsByCase) {
     'OMP_NUM_THREADS=2 python MainKratos.py',
     '```',
     '',
-    `The CoSimulation case uses \`MainKratosCoSim.py\`; the two-fluid dam-break case needs a one-file alias for the stock Kratos ${KRATOS_VERSION} serial two-fluid wrapper, described in its [tutorial](${GUIDE_BASE}/tutorial-two-fluids#reproduce-and-download) and its README. The recorded verification used Python 3.12.14, Kratos Multiphysics ${KRATOS_VERSION} and two OpenMP threads (\`OMP_NUM_THREADS=2\`). Rerunning overwrites generated outputs. The cases under \`examples/kratos/\` also ship their VTK results and run with the same command inside each case folder; \`examples/fit-cad/\` and \`examples/openscad/\` are CAD-side examples opened in KKSS.`,
+    `The CoSimulation case uses \`MainKratosCoSim.py\`. The recorded verification used Python 3.12.14, Kratos Multiphysics ${KRATOS_VERSION} and two OpenMP threads (\`OMP_NUM_THREADS=2\`). Rerunning overwrites generated outputs. The cases under \`examples/kratos/\` also ship their VTK results and run with the same command inside each case folder; \`examples/fit-cad/\` and \`examples/openscad/\` are CAD-side examples opened in KKSS.`,
     '',
     '## Verification',
     '',

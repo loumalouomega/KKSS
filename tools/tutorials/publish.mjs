@@ -95,7 +95,7 @@ for (const { c, source, dest, verification } of ready) {
     // (verification ran against it there); the published case carries the
     // inputs, the generated case and the verification record.
     if (name === 'kkss-convergence-v2.jsonl' || name === c.geometry || name === 'obstacle-channel.svg' || name.startsWith(c.geometry + '.') && !name.endsWith('.geo') ||
-        /^(mesh(?:_case|_Fluid|_Structural)?\.mdpa|mesh\.kratoscase\.json|ProjectParameters(?:CoSim|CFD|CSM)?\.json|.*Materials\.json|MainKratos(?:CoSim)?\.py|kkss_multistage_stages\.py)$/.test(name)) {
+        /^(mesh(?:_case|_Fluid|_Structural)?\.mdpa|mesh\.kratoscase\.json|ProjectParameters(?:CoSim|CFD|CSM)?\.json|.*Materials\.json|MainKratos(?:CoSim)?\.py|kkss_\w+\.py)$/.test(name)) {
       await copyPublished(name);
     }
     // The wizard names its own files after the stem, not after the mesh.
@@ -124,7 +124,7 @@ for (const { c, source, dest, verification } of ready) {
   verification.files = hashes;
   verification.source = c.source;
   verification.revisions = {};
-  for (const name of ['cad', 'mesh']) {
+  for (const name of ['cad', 'mesh', 'problemtypes']) {
     const revision = await exec('git', ['-C', path.join(root, name), 'rev-parse', 'HEAD'], { encoding: 'utf8' });
     verification.revisions[name] = revision.stdout.trim();
   }
@@ -144,7 +144,7 @@ for (const { c, source, dest, verification } of ready) {
     ].join('\n'));
   } else await fs.writeFile(path.join(dest, 'README.txt'), c.windTunnel
     ? `${c.title}\n\nOpen ${c.geometry} in KKSS Pre-Processing (a CAD sphere sidecar-less: the body is one addSphere op). The wizard mesh and case are published as ${c.windTunnel.stem}.mdpa with ${c.windTunnel.stem}.kratosvwt.json (plan + report) and ${c.windTunnel.stem}.kratoscase.json (prepared case).\nRun MainKratos.py with Kratos 10.4.3 and the RANS + LinearSolvers applications, using OMP_NUM_THREADS=2.\nSee https://loumalouomega.github.io/KKSS/guide/tutorial-${c.id}\n\nverification.json records solver-produced results and SHA-256 hashes. Values are tutorial checks, not formal solver certification.\nGeometry source: ${c.source}; source and derived tutorial assets distributed under KKSS's AGPL-3.0-or-later license.\n`
-    : `${c.title}\n\nOpen ${c.geometry} in KKSS Pre-Processing. Sidecars replay the documented geometry edits and named Parts.\nOpen mesh.mdpa in Post-Processing for the saved Problemtype setup.\n${c.solverAlias ? `Before the run, create ${c.solverAlias.name}.py in the KratosMultiphysics/FluidDynamicsApplication package directory with the single line: from KratosMultiphysics.FluidDynamicsApplication.${c.solverAlias.target} import *\nThe serial two-fluid wrapper of Kratos 10.4.3 asks for the singular module name; the package ships the plural one.\n` : ''}Run ${c.driver ?? 'MainKratos.py'} with Kratos 10.4.3 and the required application, using OMP_NUM_THREADS=2.\nSee https://loumalouomega.github.io/KKSS/guide/tutorial-${c.id}\n\nverification.json records solver-produced results and SHA-256 hashes. Values are tutorial checks, not formal solver certification.\nGeometry source: ${c.source}; source and derived tutorial assets distributed under KKSS's AGPL-3.0-or-later license.\n`);
+    : `${c.title}\n\nOpen ${c.geometry} in KKSS Pre-Processing. Sidecars replay the documented geometry edits and named Parts.\nOpen mesh.mdpa in Post-Processing for the saved Problemtype setup.\nRun ${c.driver ?? 'MainKratos.py'} with Kratos 10.4.3 and the required application, using OMP_NUM_THREADS=2.\nSee https://loumalouomega.github.io/KKSS/guide/tutorial-${c.id}\n\nverification.json records solver-produced results and SHA-256 hashes. Values are tutorial checks, not formal solver certification.\nGeometry source: ${c.source}; source and derived tutorial assets distributed under KKSS's AGPL-3.0-or-later license.\n`);
   await exec(python, ['-c', `import pathlib,sys,zipfile
 source=pathlib.Path(sys.argv[1])
 with zipfile.ZipFile(sys.argv[2], 'w', zipfile.ZIP_DEFLATED) as z:

@@ -3,6 +3,7 @@
   "source": "tank.brep",
   "parts": [
     {
+      "id": "f754f126-31c7-4d26-9053-df8cf0871e0c",
       "name": "Domain",
       "color": "#e6194b",
       "volumes": [],
@@ -13,6 +14,7 @@
       "points": []
     },
     {
+      "id": "b51fec8e-bed2-4332-8cd4-f54a2447059d",
       "name": "Walls",
       "color": "#3cb44b",
       "volumes": [],
@@ -25,6 +27,7 @@
       "points": []
     },
     {
+      "id": "0db29087-3bc3-4784-a83b-5ba93d46860b",
       "name": "Outlet",
       "color": "#4363d8",
       "volumes": [],

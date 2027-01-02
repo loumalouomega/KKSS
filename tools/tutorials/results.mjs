@@ -5,7 +5,9 @@
 //   2. a cache under node_modules/.cache filled from the last commit that did
 //      ship the frames (b9f83b1^), byte for byte,
 //   3. a local generation directory whose mesh hashes to the published record
-//      (never chosen by recency: the mesh hash alone decides).
+//      (never chosen by recency).
+// A case that was solved again on the same mesh has other numbers in its
+// record, so 2 and 3 also ask that the checks of both records agree.
 // Nothing read here is written back into doc/public.
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
@@ -53,26 +55,37 @@ function blobAt(rev, file) {
   return git(['rev-parse', '--verify', '--quiet', `${rev}:${file}`], { encoding: 'utf8' }).trim();
 }
 
-/** True when the published mesh is byte-identical to the one the shipped frames came from. */
+/** True when two verification records hold the same value in every check that both have. */
+export function sameChecks(a, b) {
+  return Object.entries(a?.checks ?? {}).every(([name, value]) => !(name in (b?.checks ?? {})) || JSON.stringify(value) === JSON.stringify(b.checks[name]));
+}
+
+/** True when the published mesh is byte-identical to the one the shipped frames came from, and the record is theirs. */
 export function matchesShipped(id) {
   const hashFile = hashFileFor(id);
   const published = path.join(publishedDir, id, hashFile);
   if (!fs.existsSync(published)) return false;
   const current = git(['hash-object', published], { encoding: 'utf8' }).trim();
   const shipped = blobAt(LAST_SHIPPED, `doc/public/examples/tutorials/${id}/${hashFile}`);
-  return current === shipped;
+  if (current !== shipped) return false;
+  return sameChecks(publishedVerification(id), JSON.parse(git(['cat-file', 'blob', `${LAST_SHIPPED}:doc/public/examples/tutorials/${id}/verification.json`], { encoding: 'utf8' })));
 }
 
-/** Local generation directories (node_modules/.cache/tutorials-*\/<id>) whose mesh hashes to the published record. */
+/** Local generation directories (node_modules/.cache/tutorials-*\/<id>) with the mesh and the checks of the published record. */
 export function localGenerations(id) {
   if (!fs.existsSync(cacheRoot)) return [];
   const hashFile = hashFileFor(id);
-  const expected = publishedVerification(id).files?.[hashFile];
+  const published = publishedVerification(id);
+  const expected = published.files?.[hashFile];
   if (!expected) return [];
+  const solvedFor = (dir) => {
+    const record = path.join(dir, 'verification.json');
+    return !fs.existsSync(record) || sameChecks(published, JSON.parse(fs.readFileSync(record, 'utf8')));
+  };
   return fs.readdirSync(cacheRoot)
     .filter((name) => name.startsWith('tutorials-'))
     .map((name) => path.join(cacheRoot, name, id))
-    .filter((dir) => fs.existsSync(path.join(dir, hashFile)) && sha256(path.join(dir, hashFile)) === expected);
+    .filter((dir) => fs.existsSync(path.join(dir, hashFile)) && sha256(path.join(dir, hashFile)) === expected && solvedFor(dir));
 }
 
 function describe(dir, source, id) {
@@ -141,6 +154,77 @@ export function resultsDir(id) {
   }
   if (process.env.KKSS_TUTORIAL_SOLVE === '1') return solveScratch(id);
   throw new Error(`${id}: no solver output. Either set KKSS_TUTORIAL_RESULTS to a folder holding ${id}/vtk_output, generate the case with \`node tools/tutorials/generate.mjs ${id}\`, or set KKSS_TUTORIAL_SOLVE=1 to solve it into a scratch folder.`);
+}
+
+/** Points, cells and fields by point of one legacy VTK text frame. */
+export function readFrame(text) {
+  const words = text.split(/\s+/);
+  const points = [], cells = [], fields = {};
+  let at = words.indexOf('POINTS') + 1;
+  const count = Number(words[at]);
+  at += 2;
+  for (let i = 0; i < count; i++, at += 3) points.push([Number(words[at]), Number(words[at + 1]), Number(words[at + 2])]);
+  at = words.indexOf('CELLS', at) + 1;
+  const cellCount = Number(words[at]);
+  at += 2;
+  for (let i = 0; i < cellCount; i++) {
+    const size = Number(words[at]);
+    cells.push(words.slice(at + 1, at + 1 + size).map(Number));
+    at += 1 + size;
+  }
+  at = words.indexOf('POINT_DATA', at) + 2;
+  const arrays = Number(words[at + 2]);
+  at += 3;
+  for (let a = 0; a < arrays; a++) {
+    const [name, size, rows] = [words[at], Number(words[at + 1]), Number(words[at + 2])];
+    at += 4;
+    fields[name] = Array.from({ length: rows }, (_, row) => words.slice(at + row * size, at + (row + 1) * size).map(Number));
+    at += rows * size;
+  }
+  return { points, cells, fields };
+}
+
+/** The value of a field of a flat frame at one point, interpolated in the triangle that holds it. */
+function valueAt({ points, cells, fields }, variable, [x, y]) {
+  let best = null;
+  for (const cell of cells) {
+    if (cell.length !== 3) continue;
+    const [a, b, c] = cell.map((node) => points[node]);
+    const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+    const v = ((x - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (y - a[1])) / area;
+    const w = ((b[0] - a[0]) * (y - a[1]) - (x - a[0]) * (b[1] - a[1])) / area;
+    const weights = [1 - v - w, v, w];
+    const inside = Math.min(...weights);
+    if (!best || inside > best.inside) best = { inside, weights, cell };
+  }
+  if (!best || best.inside < -1e-6) return null;
+  return fields[variable][best.cell[0]].map((_, k) => best.cell.reduce((sum, node, i) => sum + best.weights[i] * fields[variable][node][k], 0));
+}
+
+/**
+ * The points that a plot recipe has to draw, read straight from the frames of a
+ * case. `read(name)` returns the text of a frame. Covers the two sources the
+ * tutorials use: the history of one node, and samples along a line in 2D.
+ */
+export function seriesFromFrames(recipe, families, read) {
+  const out = new Map();
+  for (const series of recipe.series) {
+    const source = recipe.sources.find((s) => s.id === series.source);
+    const frames = families.get(parseFrame(path.basename(source.path)).family);
+    const component = Number(series.y.slice(1));
+    const factor = (series.transforms ?? []).reduce((f, t) => f * (t.op === 'convert' ? t.factor : NaN), 1);
+    if (source.type === 'history') {
+      out.set(series.name, frames.map(({ name }, i) => ({ x: source.times?.[i] ?? i + 1, y: factor * readFrame(read(name)).fields[source.variable][source.entityId - 1][component] })));
+    } else if (source.type === 'probe') {
+      const frame = readFrame(read(frames[source.timeStep].name));
+      const [from, to] = source.points;
+      const length = Math.hypot(...from.map((a, k) => to[k] - a));
+      out.set(series.name, Array.from({ length: source.samples }, (_, i) => i / (source.samples - 1))
+        .map((t) => ({ x: t * length, value: valueAt(frame, source.variable, from.map((a, k) => a + t * (to[k] - a))) }))
+        .filter((row) => row.value).map((row) => ({ x: row.x, y: factor * row.value[component] })));
+    } else throw new Error(`${series.name}: a ${source.type} source cannot be read from the frames`);
+  }
+  return out;
 }
 
 /** Working directory a generate.mjs run announced ("Working directory: <dir>"), or null. */

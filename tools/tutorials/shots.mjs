@@ -69,16 +69,16 @@ const setupShots = (caseId, { solver = true, mesh = true } = {}) => [
 export const CATALOG = [
   // ---- Turbulent flow around an obstacle (RANS k-epsilon) ----
   ...setupShots('rans'),
-  fieldShot('rans', 'results', 'VELOCITY', { frame: 'last', view: 'front', bar: true }),
-  fieldShot('rans', 'pressure', 'PRESSURE', { frame: 'last', range: [-0.61, 0.82], view: 'front', bar: true }),
-  fieldShot('rans', 'tke', 'TURBULENT_KINETIC_ENERGY', { frame: 'last', range: [0, 3.4], view: 'front', bar: true }),
-  fieldShot('rans', 'viscosity', 'TURBULENT_VISCOSITY', { frame: 'last', range: [0, 0.09], view: 'front', bar: true }),
-  fieldShot('rans', 'dissipation', 'TURBULENT_ENERGY_DISSIPATION_RATE', { frame: 'last', range: [-7.9, 135.5], view: 'front', bar: true }),
-  fieldShot('rans', 'wake-vectors', 'VELOCITY', { frame: 'last', modes: ['Quiver'], view: 'front', bar: true }),
+  fieldShot('rans', 'results', 'VELOCITY', { frame: 'last', view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('rans', 'pressure', 'PRESSURE', { frame: 'last', range: [-0.6, 0.83], view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('rans', 'tke', 'TURBULENT_KINETIC_ENERGY', { frame: 'last', range: [0, 3.4], view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('rans', 'viscosity', 'TURBULENT_VISCOSITY', { frame: 'last', range: [0, 0.03], view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('rans', 'dissipation', 'TURBULENT_ENERGY_DISSIPATION_RATE', { frame: 'last', range: [-8, 132.5], view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('rans', 'wake-vectors', 'VELOCITY', { frame: 'last', modes: ['Quiver'], view: 'front', bar: true, zoomOut: 1 }),
   plotShot('rans', 'pressure-history', 'plots/pressure-history.json'),
   plotShot('rans', 'wake-profile', 'plots/wake-profile.json'),
-  gif('rans', 'velocity', 'VELOCITY', { range: [0, 1.2] }),
-  gif('rans', 'tke', 'TURBULENT_KINETIC_ENERGY', { range: [0, 3.4] }),
+  gif('rans', 'velocity', 'VELOCITY', { range: [0, 1.2], zoomOut: 1 }),
+  gif('rans', 'tke', 'TURBULENT_KINETIC_ENERGY', { range: [0, 3.4], zoomOut: 1 }),
 
   // ---- Laminar flow around an obstacle ----
   ...setupShots('fluid'),
@@ -137,16 +137,16 @@ export const CATALOG = [
   legacy('fsi', 'displacement', 'gif'),
   windowShot('fsi', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 1, view: 'front', zoomOut: 1 }),
 
-  // ---- Partitioned coupling (weak CoSimulation) ----
+  // ---- Partitioned coupling (strong CoSimulation) ----
   ...setupShots('cosim', { solver: true }),
-  fieldShot('cosim', 'results', 'VELOCITY', { frame: 'last', view: 'front', bar: true }),
-  fieldShot('cosim', 'pressure', 'PRESSURE', { frame: 'last', view: 'front', bar: true }),
-  fieldShot('cosim', 'mesh-displacement', 'MESH_DISPLACEMENT', { frame: 'last', view: 'front', bar: true }),
+  fieldShot('cosim', 'results', 'VELOCITY', { frame: 'last', view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('cosim', 'pressure', 'PRESSURE', { frame: 'last', view: 'front', bar: true, zoomOut: 1 }),
+  fieldShot('cosim', 'mesh-displacement', 'MESH_DISPLACEMENT', { frame: 'last', view: 'front', bar: true, zoomOut: 1 }),
   plotShot('cosim', 'interface-displacement-history', 'plots/interface-displacement-history.json'),
   plotShot('cosim', 'pressure-history', 'plots/pressure-history.json'),
-  gif('cosim', 'velocity', 'VELOCITY', { range: [0, 0.15] }),
-  legacy('cosim', 'displacement', 'gif'),
-  windowShot('cosim', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 200, view: 'front', zoomOut: 3 }),
+  gif('cosim', 'velocity', 'VELOCITY', { range: [0, 0.22], zoomOut: 1 }),
+  gif('cosim', 'displacement', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 100, range: [0, 0.0025], view: 'front', zoomOut: 3 }),
+  windowShot('cosim', 'structure', 'DISPLACEMENT', { participant: 'Structure_', modes: ['Contour', 'Deformed'], warp: 100, view: 'front', zoomOut: 3 }),
 
   // ---- Virtual wind tunnel (sphere, RANS k-omega SST) ----
   manualShot('wind-tunnel', 'geometry'),

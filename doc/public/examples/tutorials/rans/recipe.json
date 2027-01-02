@@ -309,18 +309,24 @@
     "problemtype": "rans",
     "source": "generated/rans/mesh.kratoscase.json",
     "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": null,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
     "applications": [
       "FluidDynamicsApplication",
       "RANSApplication"
     ],
     "issues": [],
     "advisories": [
-      "Material \"rans_wall\" on \"Obstacle\" is not on any computing part of its domain."
+      "Material \"rans_wall\" on \"Obstacle\" is not on any computing part of its domain.",
+      "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
     ],
     "counts": {
       "error": 0,
       "warning": 1,
-      "info": 0
+      "info": 1
     },
     "findings": [
       {
@@ -331,6 +337,65 @@
           "smpPath": "Obstacle",
           "lawId": "rans_wall"
         }
+      },
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "sizeAdvice": {
+      "rule": "wall-y-plus",
+      "firstCellHeight": 0.00038217210307117525,
+      "layers": 15,
+      "inputs": {
+        "velocity": 1,
+        "density": 1.204,
+        "dynamicViscosity": 0.00001825,
+        "referenceLength": 2,
+        "targetYPlus": 30
+      },
+      "basis": "laminar flat plate (Re below 5e+5): 15 layers across the Blasius thickness",
+      "note": "Flat-plate estimate over the mesh's longest side; a guide for the first wall cell, not a prediction for the actual geometry."
+    },
+    "materialContents": [
+      {
+        "smpPath": "Domain",
+        "lawId": "rans_newtonian_2d",
+        "law": "RansNewtonian2DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1.204
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.00001825
+          }
+        ]
+      },
+      {
+        "smpPath": "Obstacle",
+        "lawId": "rans_wall",
+        "law": "rans_wall",
+        "rows": [
+          {
+            "id": "WALL_SMOOTHNESS_BETA",
+            "label": "Wall smoothness constant B",
+            "required": false,
+            "status": "defaulted",
+            "value": 5.2
+          }
+        ]
       }
     ],
     "state": {

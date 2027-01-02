@@ -7,16 +7,27 @@
         "end_time": 0.15
     },
     "solver_settings": {
-        "type": "coupled_solvers.gauss_seidel_weak",
+        "type": "coupled_solvers.gauss_seidel_strong",
         "echo_level": 1,
-        "predictors": [
+        "num_coupling_iterations": 10,
+        "convergence_accelerators": [
             {
-                "type": "average_value_based",
+                "type": "mvqn",
                 "solver": "fluid",
                 "data_name": "fluid_interface_displacement",
-                "beta": 0.5
+                "alpha": 0.125
             }
         ],
+        "convergence_criteria": [
+            {
+                "type": "relative_norm_previous_residual",
+                "solver": "fluid",
+                "data_name": "fluid_interface_displacement",
+                "abs_tolerance": 0.00001,
+                "rel_tolerance": 0.00001
+            }
+        ],
+        "predictors": [],
         "data_transfer_operators": {
             "kratos_mapping": {
                 "type": "kratos_mapping",

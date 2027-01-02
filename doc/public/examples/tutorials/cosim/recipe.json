@@ -1,6 +1,6 @@
 {
   "id": "cosim",
-  "title": "Partitioned coupling (weak CoSimulation with ALE)",
+  "title": "Partitioned coupling (strong CoSimulation with ALE)",
   "problemtype": "cosim",
   "coupled3d": true,
   "coupled": {
@@ -46,7 +46,7 @@
   },
   "values": {
     "coupling": {
-      "couplingType": "weak",
+      "couplingType": "strong",
       "aleMesh": true,
       "mapperType": "nearest_element",
       "endTime": 0.15
@@ -225,6 +225,62 @@
       "info": 0
     },
     "findings": [],
+    "overrides": [],
+    "materialContents": [
+      {
+        "smpPath": "Fluid",
+        "lawId": "newtonian_3d",
+        "law": "Newtonian3DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1000
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.6
+          }
+        ]
+      },
+      {
+        "smpPath": "Structure",
+        "lawId": "linear_elastic_3d",
+        "law": "LinearElastic3DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1000
+          },
+          {
+            "id": "YOUNG_MODULUS",
+            "label": "Young modulus [Pa]",
+            "unit": "Pa",
+            "required": false,
+            "status": "provided",
+            "value": 500000000
+          },
+          {
+            "id": "POISSON_RATIO",
+            "label": "Poisson ratio",
+            "required": false,
+            "status": "provided",
+            "value": 0.3
+          }
+        ]
+      }
+    ],
     "state": {
       "version": 1,
       "problemtypeId": "cosim",
@@ -232,7 +288,7 @@
         "coupling": {
           "startTime": 0,
           "endTime": 0.15,
-          "couplingType": "weak",
+          "couplingType": "strong",
           "numCouplingIterations": 10,
           "absTolerance": 0.00001,
           "relTolerance": 0.00001,
@@ -251,7 +307,20 @@
         "fluid": {
           "f_strategy": "monolithic",
           "f_elementType": "qsvms",
+          "f_timeIntegrated": false,
+          "f_ficBeta": 0.8,
+          "f_soundVelocity": 1000000000000,
+          "f_nonNewtonian": false,
+          "f_powerLawK": 0.000001,
+          "f_powerLawN": 1,
+          "f_yieldStress": 0,
+          "f_regularization": 100,
+          "f_forceSteadyState": false,
+          "f_timeOrder": 2,
+          "f_useSlipConditions": true,
+          "f_considerPeriodic": false,
           "f_timeScheme": "bossak",
+          "f_bossakAlpha": -0.3,
           "f_oss": false,
           "f_dynamicTau": 1,
           "f_timeStepMode": "fixed",
@@ -288,6 +357,11 @@
           "s_analysisType": "non_linear",
           "s_elementBase": "SmallDisplacementElement",
           "s_schemeType": "bossak",
+          "s_timeIntegration": "implicit",
+          "s_explicitScheme": "central_differences",
+          "s_harmonicType": "modal",
+          "s_harmonicDamping": false,
+          "s_harmonicAssembleDamping": false,
           "s_convergenceCriterion": "residual_criterion",
           "s_residualRelTol": 0.0001,
           "s_residualAbsTol": 1e-9,
@@ -301,6 +375,10 @@
           "s_eigenCount": 5,
           "s_eigenMaxIteration": 1000,
           "s_eigenTolerance": 0.000001,
+          "s_eigenSolver": "eigen_eigensystem",
+          "s_eigenShift": 1,
+          "s_eigenModalDecomposition": false,
+          "s_eigenNormalizeEigenvectors": false,
           "s_linearSolver": "automatic",
           "s_linearMaxIteration": 200,
           "s_linearTolerance": 1e-7,

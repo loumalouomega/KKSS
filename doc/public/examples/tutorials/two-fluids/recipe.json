@@ -96,11 +96,7 @@
     "expr": "sqrt(max(abs(x) - 1, 0)^2 + max(abs(y + 0.1) - 0.9, 0)^2) + min(max(abs(x) - 1, abs(y + 0.1) - 0.9), 0)",
     "output": "DISTANCE"
   },
-  "solverAlias": {
-    "name": "navier_stokes_two_fluid_solver",
-    "target": "navier_stokes_two_fluids_solver"
-  },
-  "manual": "geometry",
+  "manual": "setup",
   "field": "VELOCITY",
   "timeout": 600000,
   "parts": [
@@ -131,17 +127,109 @@
     "problemtype": "twoFluids",
     "source": "generated/two-fluids/mesh.kratoscase.json",
     "warnings": [],
+    "solver": {
+      "resolved": "automatic",
+      "dofs": null,
+      "why": "Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    },
     "applications": [
       "FluidDynamicsApplication"
     ],
     "issues": [],
-    "advisories": [],
+    "advisories": [
+      "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+    ],
     "counts": {
       "error": 0,
       "warning": 0,
-      "info": 0
+      "info": 1
     },
-    "findings": [],
+    "findings": [
+      {
+        "severity": "info",
+        "code": "solver-choice",
+        "message": "Linear solver: automatic. Automatic writes no linear_solver_settings, so Kratos uses the default solver of the selected strategy."
+      }
+    ],
+    "overrides": [],
+    "sizeAdvice": {
+      "rule": "wall-y-plus",
+      "firstCellHeight": 0.0007793369943105817,
+      "layers": 17,
+      "inputs": {
+        "velocity": 1,
+        "density": 1000,
+        "dynamicViscosity": 0.001,
+        "referenceLength": 4,
+        "targetYPlus": 30
+      },
+      "basis": "turbulent flat plate, Cf = 0.026 Re^(-1/7), target y+ = 30",
+      "note": "Flat-plate estimate over the mesh's longest side; a guide for the first wall cell, not a prediction for the actual geometry."
+    },
+    "materialContents": [
+      {
+        "smpPath": "Domain",
+        "lawId": "phase_1_2d",
+        "law": "Newtonian2DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1000
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.001
+          },
+          {
+            "id": "SURFACE_TENSION_COEFFICIENT",
+            "label": "Surface tension coefficient [N/m]",
+            "unit": "N/m",
+            "required": false,
+            "status": "defaulted",
+            "value": 0
+          }
+        ]
+      },
+      {
+        "smpPath": "Domain",
+        "lawId": "phase_2_2d",
+        "law": "Newtonian2DLaw",
+        "rows": [
+          {
+            "id": "DENSITY",
+            "label": "Density [kg/m³]",
+            "unit": "kg/m³",
+            "required": false,
+            "status": "provided",
+            "value": 1
+          },
+          {
+            "id": "DYNAMIC_VISCOSITY",
+            "label": "Dynamic viscosity [Pa·s]",
+            "unit": "Pa·s",
+            "required": false,
+            "status": "provided",
+            "value": 0.000018
+          },
+          {
+            "id": "SURFACE_TENSION_COEFFICIENT",
+            "label": "Surface tension coefficient [N/m]",
+            "unit": "N/m",
+            "required": false,
+            "status": "defaulted",
+            "value": 0
+          }
+        ]
+      }
+    ],
     "state": {
       "version": 1,
       "problemtypeId": "twoFluids",
