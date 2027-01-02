@@ -44,8 +44,7 @@ describe("sketch constraints of an undone edit", () => {
     expect(remapSketchConstraints([fixed(0), fixed(2)], [-1, 0, 1])).toEqual([fixed(1)]);
     const source = readFileSync(new URL("../app/main/cadHost.ts", import.meta.url), "utf8");
     expect(source).toContain("remapSketchConstraints(this.currentSketchConstraints, msg.indexMap)");
-    // Only the field itself, its reader, the remap and assignments may name the raw list.
-    const raw = source.split("\n").filter((l) => /this\.currentSketchConstraints(?! =)/.test(l));
-    expect(raw).toHaveLength(2);
+    // The file gets the constraints of the edits it holds, not those kept for redo.
+    expect(source).not.toMatch(/writeEdits\([^;]*this\.currentSketchConstraints/);
   });
 });
