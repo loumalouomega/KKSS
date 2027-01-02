@@ -8,6 +8,7 @@
  *                           persist together and replay.
  *   sketchFromFaceRequest   a flat face as curves, constraints and variables,
  *                           persisted together.
+ *   sketchUseEdgeRequest    model edges as guide curves that follow the model.
  *   sketchUnderlayRequest   session-only reference-image picker payload.
  *   sketchDimensionRequest  document variable + expr-bound driving constraint,
  *                           persisted with the solved ops only on a clean solve.
@@ -18,16 +19,18 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { showOpenDialog } from "./dialogs";
-import type { HostToWebview, WebviewToHost } from "../../../cad/src/protocol";
-import type { EditOp } from "../../../cad/src/editOps";
+import type { ConstructionPlane, HostToWebview, WebviewToHost } from "../../../cad/src/protocol";
+import { planeOfSketch } from "../../../cad/src/edgeReference";
+import type { EditOp, Vec3 } from "../../../cad/src/editOps";
 import { evaluateVariables, type ParamVariable } from "../../../cad/src/editVariables";
 import { effectiveVariables, type ConfigurationState } from "../../../cad/src/configurations";
 import { describeSketchConstraint, MAX_SKETCH_CONSTRAINTS, type SketchConstraint } from "../../../cad/src/sketchConstraints";
 import { createSketchEntities, validateSketchCreateRequest } from "../../../cad/src/sketchCreate";
 import type { FaceOutline } from "../../../cad/src/sketchFromFace";
-import { describeFaceSketch, planFaceSketch } from "../../../cad/src/sketchFromFace";
+import { addReferences, describeFaceSketch, planFaceSketch, type FaceCurve } from "../../../cad/src/sketchFromFace";
 import { prepareSketchDimension } from "../../../cad/src/sketchDimension";
 import { trimSketchOp, extendSketchOp } from "../../../cad/src/sketchTrimExtend";
+import { withValues } from "../../../cad/src/sketchFollow";
 import type { SketchSolveResult } from "../../../cad/src/sketchSolver";
 import { runSketchSolve } from "./cadPanels";
 
@@ -38,6 +41,7 @@ export type SketchHostMessage = Extract<
       | "sketchSolveRequest"
       | "sketchCreateRequest"
       | "sketchFromFaceRequest"
+      | "sketchUseEdgeRequest"
       | "sketchUnderlayRequest"
       | "sketchDimensionRequest"
       | "sketchTrimExtendRequest";
@@ -55,7 +59,8 @@ export interface SketchHostDeps {
   configState: () => ConfigurationState;
   writeEdits: (ops: EditOp[], variables: ParamVariable[], constraints: SketchConstraint[]) => Promise<void>;
   postEdits: () => void;
-  loadModel: () => void;
+  /** With `previousOps` the stored ids follow from that list. */
+  loadModel: (previousOps?: EditOp[]) => void;
   postSketchState: (message?: string) => void;
   post: (message: HostToWebview) => void;
   rememberReport: (result: SketchSolveResult) => void;
@@ -68,6 +73,9 @@ export interface SketchHostDeps {
   }) => Promise<SketchSolveResult>;
   /** The edges of a flat face of the model as shown. */
   faceOutline: (face: string) => Promise<FaceOutline>;
+  /** These edges of the model before the sketch at the end of the list, and the mark of that model. */
+  edgesForReference: (edges: string[]) => Promise<{ curves: FaceCurve[]; of: string }>;
+  planes: () => ConstructionPlane[];
   isCurrent: () => boolean;
 }
 
@@ -88,11 +96,12 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
         }),
         rememberReport: (result) => deps.rememberReport(result),
         persistCleanSolve: async (result) => {
+          const previous = deps.edits(), solved = withValues(constraints, sketchValues);
           deps.setEdits(result.ops);
-          deps.setConstraints(constraints);
-          await deps.writeEdits(result.ops, deps.variables(), constraints);
+          deps.setConstraints(solved);
+          await deps.writeEdits(result.ops, deps.variables(), solved);
           deps.postEdits();
-          if (deps.isOcct) deps.loadModel();
+          if (deps.isOcct) deps.loadModel(previous);
         },
         describeConstraint: (index) => describeSketchConstraint(constraints[index]),
         isCurrent,
@@ -178,6 +187,32 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
     return true;
   }
 
+  if (msg.type === "sketchUseEdgeRequest") {
+    try {
+      if (!deps.isOcct) throw new Error("Only a model of exact surfaces has edges that a sketch can follow.");
+      const before = deps.edits(), picked = deps.planes().find((p) => p.id === msg.planeId);
+      const plane = picked ? { origin: picked.point as Vec3, normal: picked.normal as Vec3 } : planeOfSketch(before) ?? { origin: [0, 0, 0] as Vec3, normal: [0, 0, 1] as Vec3 };
+      const found = await deps.edgesForReference(msg.edges.slice(0, 200).map(String));
+      if (!deps.isCurrent()) return true;
+      if (deps.edits() !== before) throw new Error("The model changed meanwhile. Press Use edge again.");
+      const plan = addReferences(before, found.curves, plane, found.of);
+      if (plan.added > 0) {
+        deps.setEdits(plan.ops);
+        await deps.writeEdits(plan.ops, deps.variables(), deps.constraints());
+        deps.post({ type: "sketchFromFaceResult", ops: plan.references.map((r) => r.op) });
+        deps.postEdits();
+        deps.loadModel();
+      } else deps.postSketchState(plan.refused.join(". ") || undefined);
+      const used = plan.references.map((r) => r.edge).join(", ");
+      deps.post({ type: "status", text: [...(used ? [plan.added > 0 ? `The sketch follows ${used}.` : `The sketch has ${used} already.`] : []), ...plan.refused.map((r) => `${r}.`)].join(" ") });
+    } catch (err) {
+      if (!deps.isCurrent()) return true;
+      deps.postSketchState((err as Error).message);
+      deps.post({ type: "status", text: (err as Error).message });
+    }
+    return true;
+  }
+
   if (msg.type === "sketchUnderlayRequest") {
     try {
       const picked = await showOpenDialog({
@@ -243,12 +278,13 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
         result.report.conflicts.length === 0 &&
         !result.skipped.some((s) => s.index === newIndex);
       if (clean) {
+        const previous = deps.edits();
         deps.setEdits(result.ops);
         deps.setVariables(prepared.variables);
         deps.setConstraints(nextConstraints);
         await deps.writeEdits(result.ops, prepared.variables, nextConstraints);
         deps.postEdits();
-        if (deps.isOcct) deps.loadModel();
+        if (deps.isOcct) deps.loadModel(previous);
         deps.post({
           type: "status",
           text: `Sketch dimension ${prepared.variableName} = ${prepared.numericValue} — ${result.report.fullyConstrained ? "fully constrained" : "under-constrained"}; variable + constraint saved.`,
@@ -277,12 +313,13 @@ export async function handleSketchHostMessage(deps: SketchHostDeps, msg: SketchH
         deps.post({ type: "status", text: `Sketch ${msg.action} refused — ${result.reason}` });
       } else {
         // The constraints of an undone op go: the new list has no redo.
+        const previous = deps.edits();
         deps.setConstraints(deps.constraints());
         deps.setEdits(result.ops);
         deps.clearReport();
         await deps.writeEdits(result.ops, deps.variables(), deps.constraints());
         deps.postEdits();
-        if (deps.isOcct) deps.loadModel();
+        if (deps.isOcct) deps.loadModel(previous);
         deps.post({ type: "status", text: result.message });
       }
     } catch (err) {

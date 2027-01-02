@@ -490,7 +490,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | Server | Tools | Read | Write | Path-scoped |
 | --- | --- | --- | --- | --- |
 | `app` | 210 | 146 | 64 | 0 |
-| `cad` | 164 | 74 | 90 | 86 |
+| `cad` | 165 | 74 | 91 | 87 |
 | `kratos` | 113 | 48 | 65 | 44 |
 | `mcp` | 4 | 4 | 0 | 0 |
 | `mesh` | 87 | 34 | 53 | 40 |
@@ -713,7 +713,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 
 </details>
 
-<details><summary><code>cad</code> (164)</summary>
+<details><summary><code>cad</code> (165)</summary>
 
 | Tool | Class | Project-folder grant |
 | --- | --- | --- |
@@ -873,6 +873,7 @@ Generated from `app/main/services/chat/toolPolicy.ts` and `toolPaths.ts`. *Read*
 | `cad__shrinkwrap_mesh` | write | paths: `path`, `targetPath`, `outputPath` |
 | `cad__sketch_dimension` | write | paths: `path` |
 | `cad__sketch_from_face` | write | paths: `path` |
+| `cad__sketch_use_edge` | write | paths: `path` |
 | `cad__solve_sketch` | write | paths: `path` |
 | `cad__sweep_variables` | read | — |
 | `cad__synthesize_selector` | read | — |
