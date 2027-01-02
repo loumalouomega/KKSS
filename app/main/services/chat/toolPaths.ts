@@ -128,6 +128,7 @@ export const SCOPED_TOOL_PATH_ARGS: Readonly<Record<string, readonly string[]>> 
   cad__trim_extend_sketch: ["path"],
   cad__set_design_rule: ["path"],
   cad__delete_design_rule: ["path"],
+  cad__add_pipe_network: ["path", "fromPath"],
   cad__sketch_from_face: ["path"],
   cad__sketch_use_edge: ["path"],
   cad__set_exploded_view: ["path"],

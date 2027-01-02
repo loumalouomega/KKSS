@@ -227,12 +227,12 @@ describe("unclassifiedTools", () => {
 
 describe("the table itself", () => {
   it("covers bundled-server, aggregation, and app-owned tools explicitly", () => {
-    // 165 cad + 86 mesh tools + 4 in-process mcp__ tools + 210 app__ tools
+    // 166 cad + 86 mesh tools + 4 in-process mcp__ tools + 210 app__ tools
     // + 113 kratos-mcp-server tools + 12 pdf-insight-mcp tools (each reviewed at its pinned version).
     // A submodule or app-owned tool addition
     // leaves it unclassified — safe, but it must be a *noticed* omission, so
     // this count is asserted rather than inferred.
-    expect(Object.keys(TOOL_ACCESS)).toHaveLength(591);
+    expect(Object.keys(TOOL_ACCESS)).toHaveLength(592);
     expect(TOOL_ACCESS.app__queue_adaptive_preview).toBe("write");
     expect(TOOL_ACCESS.cad__diagnostics_report).toBe("read");
     expect(TOOL_ACCESS.cad__set_edit_op_state).toBe("write");
@@ -241,7 +241,7 @@ describe("the table itself", () => {
     const mesh = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mesh__"));
     const meta = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("mcp__"));
     const app = Object.keys(TOOL_ACCESS).filter((n) => n.startsWith("app__"));
-    expect(cad).toHaveLength(165);
+    expect(cad).toHaveLength(166);
     expect(TOOL_ACCESS.cad__compare_part_revision).toBe("read");
     expect(TOOL_ACCESS.cad__inspect_fem_setup).toBe("read");
     expect(TOOL_ACCESS.cad__diagnose_mesh).toBe("read");
@@ -532,6 +532,7 @@ describe("the table itself", () => {
       "app__variants_compare_export",
       "app__variants_create",
       "app__vault_note",
+      "cad__add_pipe_network",
       "cad__add_text",
       "cad__analyze_deviation",
       "cad__apply_edit_ops",
