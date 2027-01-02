@@ -82,7 +82,7 @@
                 "Parameters": {
                     "model_part_name": "Structure.Load",
                     "variable_name": "POSITIVE_FACE_PRESSURE",
-                    "value": 100000000,
+                    "value": -100000000,
                     "interval": [
                         0,
                         "End"

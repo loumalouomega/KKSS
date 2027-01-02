@@ -67,7 +67,7 @@ Open `mesh.mdpa` in **Post-Processing**, and select **Structural Mechanics**:
 
 - **Symmetry on SymLeft**: a Displacement condition with value `[0, 0, 0]` fixed in **X only**. The tangential direction must stay free, or the symmetry plane becomes a wall and the stress field changes.
 - **Symmetry on SymBottom**: a Displacement condition fixed in **Y only**.
-- **Surface pressure on Load**: 100 MPa tensile traction (positive pressure pulls outward on this face in the generated case; the check below confirms the loaded face moves outward).
+- **Surface pressure on Load**: −100 MPa. A positive pressure pushes on the plate, so a pull is negative.
 - **Materials**: on **Domain**, the plane-stress linear elastic law with `E = 210 GPa`, `ν = 0.3`, density 7850 kg/m³.
 
 Nothing is fixed at the hole or the top edge: the top edge is the symmetry counterpart of the bottom in the full plate's other half, and in the quarter model it is a free edge.
@@ -78,7 +78,7 @@ Nothing is fixed at the hole or the top edge: the top edge is the symmetry count
 
 ![The Conditions card for the plate with a hole](/screenshots/tutorial-plate-hole-setup-conditions.png)
 
-*The Conditions card: symmetry Displacements on SymLeft (X fixed) and SymBottom (Y fixed), and 100 MPa pressure on Load.*
+*The Conditions card: symmetry Displacements on SymLeft (X fixed) and SymBottom (Y fixed), and a pressure of −100 MPa on Load.*
 
 ![The Problem data card for the plate with a hole](/screenshots/tutorial-plate-hole-setup-solver.png)
 
@@ -106,7 +106,7 @@ The verifier checks four things against closed forms and equilibrium:
 - that the net shear reaction on the horizontal symmetry plane is near zero (within 2 %), and that the loaded face displaces outward (tension, not compression).
 
 <!-- tutorial:verified:begin -->
-Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 1769 nodes and 3361 cells, 1 frame through t = 1.
+Verified with Python 3.13.18, Kratos 10.4.3, 2 OpenMP threads: 1769 nodes and 3361 cells, 1 frame through t = 1.
 
 | Check | Measured | Limit |
 |---|---|---|
@@ -116,10 +116,10 @@ Verified with Python 3.12.14, Kratos 10.4.3, 2 OpenMP threads: 1769 nodes and 33
 | `stress_concentration_factor` | 3.094235 |  |
 | `peak_stress_radius_m` | 0.009987954 | ≤ 0.013 |
 | `peak_stress_min_radius_m` | 0.009987954 | ≥ 0.009 |
-| `symmetry_reaction_balance_relative_error` | 0.00966124 | ≤ 0.05 |
-| `symmetry_shear_reaction_residual_relative` | 0.006752466 | ≤ 0.02 |
-| `symmetry_reaction_x_N` | -9903388 |  |
-| `symmetry_reaction_y_N` | -67524.66 |  |
+| `symmetry_reaction_balance_relative_error` | 0.009661091 | ≤ 0.05 |
+| `symmetry_shear_reaction_residual_relative` | 0.006752289 | ≤ 0.02 |
+| `symmetry_reaction_x_N` | -9903389 |  |
+| `symmetry_reaction_y_N` | -67522.89 |  |
 | `load_face_mean_ux_m` | 0.00002503313 | ≥ 0.000001 |
 
 These are tutorial checks with the tolerances shown, not formal solver certification.
@@ -130,7 +130,7 @@ If a re-run exceeds a limit, check the symmetry conditions first (per-component,
 ## Troubleshooting
 
 - **The peak stress is near 100 MPa.** The hole is missing from the mesh, or the Hole part did not refine — check the Parts and the mesh size near the arc.
-- **The loaded face moves inward.** The pressure sign is reversed for this face.
+- **The loaded face moves inward.** The pressure is positive. Enter −100 MPa to pull.
 - **The run fails at import.** The interpreter lacks `KratosStructuralMechanicsApplication`. Fix the setting and check the environment again.
 - **The run stops early.** Use **File ▸ Stop Kratos Run**, then read the last lines of the terminal log.
 
