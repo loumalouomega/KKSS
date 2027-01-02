@@ -25,6 +25,8 @@ function entries(settings: Json): Array<[string, unknown]> {
     isObj(settings.values) ? settings.values.solver_settings : undefined,
     settings.solver_settings,
     settings,
+    // A case keeps its values by section, such as values.problem.solverType.
+    ...(isObj(settings.values) ? Object.values(settings.values) : []),
   ];
   const seen = new Set<unknown>();
   for (const root of roots) {
@@ -57,12 +59,13 @@ export function deriveModelAssumptions(settings: Json, userAssumptions: readonly
     const k = key.toLowerCase();
     if (typeof value === "string") {
       const v = value.trim();
-      if (/^(solver_?type|analysis_?type|analysis)$/.test(k) && v) {
+      if (/^(solver_?type|analysis_?type|analysis|scheme)$/.test(k) && v) {
         if (/static/i.test(v)) push("Static analysis (time-independent loads as configured)");
         else if (/transient|dynamic/i.test(v)) push("Transient/dynamic analysis as configured");
         else if (/eigen/i.test(v)) push("Eigenvalue (modal) analysis as configured");
+        else if (/^response_spectrum$/i.test(v)) push("Earthquake peaks of a linear structure, without permanent loads, accidental torsion or second-order effects");
         else if (/^buckling$/i.test(v)) push("Buckling of a perfect part: no imperfections or yielding");
-        else if (/steady/i.test(v)) push("Steady-state analysis as configured");
+        else if (/steady|stationary/i.test(v)) push("Steady-state analysis as configured");
       }
       if (/material_?law|law_?id|constitutive/.test(k) && v) {
         if (/hyperelastic|neo.?hookean|mooney/i.test(v)) push(`Hyperelastic material law (${v})`);
@@ -82,7 +85,8 @@ export function deriveModelAssumptions(settings: Json, userAssumptions: readonly
     }
     if ((/^(time_?step|dt)$/.test(k) || /^end_?time$/.test(k)) && typeof value === "number") sawTimeStepping = true;
   }
-  if (sawTimeStepping && !derived.some((d) => /transient|steady|static/i.test(d))) {
+  // Every case has a time step, also one that only looks for modes.
+  if (sawTimeStepping && !derived.some((d) => /transient|steady|static|eigenvalue|buckling|earthquake/i.test(d))) {
     push("Transient (time-stepped) analysis as configured");
   }
   for (const text of sanitizeUserAssumptions(userAssumptions)) {

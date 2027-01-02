@@ -8,6 +8,7 @@ Start from the question, not the application name. Each row names the built-in p
 | --- | --- | --- | --- | --- |
 | Will this bracket bend, yield or resonate? | `structural` | Linear/nonlinear solid mechanics; verified against beam theory in the tutorial | Standard Kratos application set | [tutorial-structural](/guide/tutorial-structural) |
 | What are its first mode shapes and frequencies? | `structural` | Eigenvalue analysis on the structural case | Standard Kratos application set | [tutorial-eigen](/guide/tutorial-eigen) |
+| Does this building or rack withstand an earthquake? | `structural` | Peaks of the vibration modes from a response spectrum (EN 1998-1 or a table), linear | Standard Kratos application set | — |
 | How does air or water flow through this passage? | `fluid` | Incompressible Navier–Stokes, laminar model | FluidDynamicsApplication | [tutorial-fluid](/guide/tutorial-fluid) |
 | Turbulent flow past an obstacle — separation and wake? | `rans` | RANS with k–ε/k–ω SST turbulence models | FluidDynamics + turbulence applications | [tutorial-rans](/guide/tutorial-rans) |
 | Gas at speed, compressibility matters (low supersonic)? | `compressibleFluid` | Compressible potential-flow formulation | CompressiblePotentialFlowApplication | — |

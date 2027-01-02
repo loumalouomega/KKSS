@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { deriveModelAssumptions, sanitizeUserAssumptions } from "../app/main/services/workflows/assumptions";
 import { makeReview, reviewHtml, summarizeRunReview } from "../app/main/services/workflows/review";
+import { defaultCaseState } from "../mesh-host/src/problemtype/api";
+import { BUILTIN_PROBLEMTYPES } from "../mesh-host/src/problemtype/builtins";
 import type { Run, Study } from "../app/main/services/workflows/contracts";
 
 const settings = (values: Record<string, unknown>, problemtypeId = "structural") => ({
@@ -29,6 +31,20 @@ describe("deriveModelAssumptions", () => {
     expect(deriveModelAssumptions(settings({ turbulenceModel: "laminar" }, "fluid"))).toEqual([
       "Laminar flow model (no turbulence model)",
     ]);
+  });
+
+  it("reads the sections of a real case", () => {
+    const real = (id: string, problem: Record<string, unknown> = {}) => {
+      const state = defaultCaseState(BUILTIN_PROBLEMTYPES.find((p) => p.decl.id === id)!.decl);
+      Object.assign(state.values.problem, problem);
+      return deriveModelAssumptions(state as never);
+    };
+    expect(real("structural")).toEqual(["Static analysis (time-independent loads as configured)"]);
+    expect(real("structural", { solverType: "eigen_value" })).toEqual(["Eigenvalue (modal) analysis as configured"]);
+    expect(real("structural", { solverType: "buckling" })).toEqual(["Buckling of a perfect part: no imperfections or yielding"]);
+    expect(real("convectionDiffusion", { solverType: "stationary" })).toEqual(["Steady-state analysis as configured"]);
+    expect(real("rans")).toEqual(["Turbulence model: k_epsilon", "Steady-state analysis as configured"]);
+    expect(real("fluid")).toEqual(["Transient (time-stepped) analysis as configured"]);
   });
 
   it("falls back to time-stepped only when no solver type speaks", () => {

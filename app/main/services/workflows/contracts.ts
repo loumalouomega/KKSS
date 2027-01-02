@@ -142,6 +142,8 @@ export interface Evidence {
   quantities: Quantity[];
   /** Load factors of a buckling run, or the frequencies of a loaded part, from the run's own result files. */
   stability?: RecordedResults['stability'];
+  /** Modes, force on the ground and peak movements of an earthquake run. */
+  earthquake?: RecordedResults['earthquake'];
   /** Charges, capacitances, energy and the largest field of an electrostatic run. */
   electrostatics?: RecordedResults['electrostatics'];
   /** Currents, resistance, heat and the highest temperature of a run with resistive heating. */

@@ -257,6 +257,14 @@ Both need a linear elastic material and an element that follows large displaceme
 
 The run review lists the load factors, or the frequencies with and without the loads. Imperfections and yielding are not included, so a real part can buckle earlier. The [buckling column](./tutorial-buckling-column.md) and the [vibrating bar under load](./tutorial-loaded-bar.md) can be solved step by step.
 
+## Earthquake response
+
+Set **Analysis** to **Earthquake (response spectrum)** to get the force on the ground, the largest movements and the peak forces in beams. Give the parts their density, add the weight that stands on the structure as **Point mass**, and choose a spectrum: EN 1998-1 from the ground type and the ground acceleration on rock, or your own table of period and acceleration.
+
+The run review lists the peaks, the share of the mass in the modes and every mode with its period. It warns when the modes hold less than 90 % of the mass, because the answer then misses a part. Ask for more modes and run again.
+
+The peaks have no sign and do not act at the same time. To check a steel frame, solve the permanent loads as a static case, open the earthquake run in the Section Designer, add the other runs under **Steel check** and combine them as `G + 0.3*Q + E`. Permanent loads, accidental torsion, second-order effects and stresses in solids and shells are not included. [What the settings mean](https://github.com/loumalouomega/KKSS-Problemtypes/blob/master/doc/guide/simulation.md#earthquake-response) is in the Problemtypes guide.
+
 ## Electric field and capacitance
 
 Pick **Electrostatics** to find the field between conductors, the charge on each and the capacitance between them. Mesh the insulation, not the conductors: assign **Insulating body** to each insulating part with its relative permittivity, and **Electrode** to the surfaces of the conductors with their voltages.
