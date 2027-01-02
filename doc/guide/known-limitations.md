@@ -4,6 +4,7 @@ What KKSS does not do, or does only partly. Each entry names the reason and, whe
 
 ## Solving and results
 
+- **Partly refined hexahedra solve in some case types only.** Static, implicit dynamic and vibration cases of solids and heat conduction accept tied hanging nodes, from **Refine** or from an octree with hanging nodes. Flow, shells, buckling, explicit dynamics, contact and coupled cases refuse them, because they were not checked or Kratos handles them wrongly. Refine the whole mesh there, or run **Simplexify** before refining a part.
 - **Cyclic symmetry needs matching cut faces.** Both cut faces must have their nodes in the same places after rotation, which meshing from CAD does not guarantee. When they differ the case is refused, and the message blames the sector angle even if the angle is right. For a sector that is also mirror-symmetric, hold each cut face in its normal direction instead.
 - **A face heat flux spreads in a conjugate heat transfer case.** Kratos reads it from the nodes, so faces that share an edge with the loaded one receive part of it. The pre-solve check warns about it; put the same power into a thin Part as a volume source instead. Thermal cases without a coupled fluid are not affected.
 - **Material interfaces in reduced-order and MPI thermal cases.** A reduced-order case uses the conductivity of one material in the mesh layer beside an interface, and Generate says so. Refine the mesh there. A thermal case with touching materials does not run under MPI.
