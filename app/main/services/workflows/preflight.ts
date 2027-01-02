@@ -44,7 +44,7 @@ export interface PreflightReport {
 export interface MdpaGeometry {
   nodes: Map<number, [number, number, number]>;
   elements: { id: number; nodes: number[]; tet?: boolean; shape?: Shape; corners?: number; quadratic?: boolean; edgeNodes?: number }[];
-  conditions: { id: number; nodes: number[] }[];
+  conditions: { id: number; nodes: number[]; edge2D?: boolean }[];
   regions: Map<string, { nodes: Set<number>; elements: Set<number>; conditions: Set<number> }>;
 }
 
@@ -90,7 +90,7 @@ function elementShape(name: string): { tet?: boolean; shape?: Shape; corners?: n
 export function parseMdpaGeometry(text: string): MdpaGeometry {
   const geometry: MdpaGeometry = { nodes: new Map(), elements: [], conditions: [], regions: new Map() };
   const stack: string[] = [];
-  let block: (ReturnType<typeof elementShape> & { keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other" }) | undefined;
+  let block: (ReturnType<typeof elementShape> & { keyword: string; kind: "nodes" | "elements" | "conditions" | "smpNodes" | "smpElements" | "smpConditions" | "other"; edge2D?: boolean }) | undefined;
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.split("//", 1)[0].trim();
     if (!line) continue;
@@ -106,7 +106,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
       const kind = keyword === "Nodes" ? "nodes" : keyword === "Elements" ? "elements" : keyword === "Conditions" ? "conditions"
         : keyword === "SubModelPartNodes" ? "smpNodes" : keyword === "SubModelPartElements" ? "smpElements"
           : keyword === "SubModelPartConditions" ? "smpConditions" : "other";
-      block = { keyword, kind, ...(kind === "elements" ? elementShape(name ?? "") : {}) };
+      block = { keyword, kind, ...(kind === "elements" ? elementShape(name ?? "") : kind === "conditions" && /Line\w*2D[23]N$/.test(name ?? "") ? { edge2D: true } : {}) };
       continue;
     }
     if (/^End\s+SubModelPart\b/.test(line) && !block) { stack.pop(); continue; }
@@ -122,7 +122,7 @@ export function parseMdpaGeometry(text: string): MdpaGeometry {
         break;
       }
       case "elements": geometry.elements.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(({ keyword: _, kind: __, ...shape }) => shape)(block) }); break;
-      case "conditions": geometry.conditions.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number) }); break;
+      case "conditions": geometry.conditions.push({ id: Number(parts[0]), nodes: parts.slice(2).map(Number), ...(block.edge2D ? { edge2D: true } : {}) }); break;
       case "smpNodes": if (region) for (const p of parts) region.nodes.add(Number(p)); break;
       case "smpElements": if (region) for (const p of parts) region.elements.add(Number(p)); break;
       case "smpConditions": if (region) for (const p of parts) region.conditions.add(Number(p)); break;
@@ -403,9 +403,11 @@ export function runPreflight(input: PreflightInput): PreflightReport {
           findings.push({ check: "pressure-face", severity: "blocking", region: p.smpPath, message: `Pressure on "${p.smpPath}" cannot be applied: ${face.reason}`, fix: { kind: "studyStage", stage: "case" } });
           continue;
         }
-        let outward = 0, inward = 0, unknown = 0;
+        let outward = 0, inward = 0, unknown = 0, edges = 0;
         for (const id of region.conditions) {
           const c = conditionById.get(id);
+          // Generate turns the edges of a 2D body so that a positive pressure pushes on it.
+          if (c?.edge2D) { edges++; continue; }
           const pts = c?.nodes.map(n => geometry!.nodes.get(n)).filter((q): q is [number, number, number] => !!q);
           if (!c || !pts || pts.length < 3 || pts.length !== c.nodes.length) { unknown++; continue; }
           const normal = cross(sub(pts[1], pts[0]), sub(pts[2], pts[0]));
@@ -418,7 +420,7 @@ export function runPreflight(input: PreflightInput): PreflightReport {
         }
         const total = outward + inward;
         if (total === 0) {
-          incomplete.push({ check: "pressure-face", reason: `Region "${p.smpPath}": no boundary facet could be matched to exactly one solid element, so its orientation is unknown.` });
+          if (edges === 0) incomplete.push({ check: "pressure-face", reason: `Region "${p.smpPath}": no boundary facet could be matched to exactly one solid element, so its orientation is unknown.` });
         } else if (inward > outward) {
           findings.push({ check: "pressure-face", severity: "blocking", region: p.smpPath, message: `Pressure face "${p.smpPath}" is reversed: ${inward} of ${total} facets have winding normals pointing into the solid, so a positive pressure would pull instead of push.`, fix: { kind: "studyStage", stage: "mesh" } });
         } else if (inward > 0) {
